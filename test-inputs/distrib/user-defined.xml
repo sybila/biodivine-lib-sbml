@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" 
+  xmlns:distrib="http://www.sbml.org/sbml/level3/version1/distrib/version1" 
+  level="3" version="1" distrib:required="true">
+  <model>
+    <listOfParameters>
+      <parameter id="V" constant="true">
+        <distrib:listOfUncertainties>
+          <distrib:uncertainty>
+            <distrib:uncertParameter distrib:var="V_pop" distrib:type="mean"/>
+            <distrib:uncertParameter distrib:var="V_omega" distrib:type="standardDeviation"/>
+          </distrib:uncertainty>
+        </distrib:listOfUncertainties>
+      </parameter>
+      <parameter id="V_pop" value="100" constant="true"/>
+      <parameter id="V_omega" value="0.25" constant="true"/>
+    </listOfParameters>
+    <listOfInitialAssignments>
+      <initialAssignment symbol="V">
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <apply>
+            <csymbol encoding="text"
+              definitionURL="http://www.sbml.org/sbml/symbols/distrib/normal"> normal
+            </csymbol>
+            <ci> V_pop </ci>
+            <ci> V_omega </ci>
+          </apply>
+        </math>
+        <distrib:listOfUncertainties>
+          <distrib:uncertainty>
+            <distrib:uncertParameter distrib:var="V_pop" distrib:type="mean"/>
+            <distrib:uncertParameter distrib:var="V_omega" distrib:type="standardDeviation"/>
+          </distrib:uncertainty>
+        </distrib:listOfUncertainties>
+      </initialAssignment>
+    </listOfInitialAssignments>
+  </model>
+</sbml>

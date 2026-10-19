@@ -115,9 +115,10 @@ def main() -> int:
     }
     known_documents = {document for (document, _rule) in reported if (document, "") in expected}
     # Only a specification rule can be *duplicated* in the sense this tool is about: the library's
-    # own diagnostics (`not-validated`, `SANITY_CHECK`, `unused-namespace`) are never expected by the
-    # corpus, so every one of them "exceeds" its expectation by construction and they are counted
-    # rather than listed.
+    # own diagnostics are never expected by the corpus, so every one of them "exceeds" its
+    # expectation by construction and they are counted rather than listed. The ids are collected
+    # from the dump instead of being named here, so the summary names exactly the diagnostics the
+    # count covers and a new one cannot leave the line describing the old set.
     duplicates = sorted(
         (
             (document, rule, count, expected[document, rule])
@@ -127,6 +128,15 @@ def main() -> int:
             and has_spec_provenance(rule)
         ),
         key=lambda it: (-(it[2] - it[3]), it[0], it[1]),
+    )
+    lint_rules = sorted(
+        {
+            rule
+            for (_document, rule), count in reported.items()
+            if expected[_document, rule] == 0
+            and count > 0
+            and not has_spec_provenance(rule)
+        }
     )
     lints = sum(
         1
@@ -151,9 +161,10 @@ def main() -> int:
     )
     for document, rule, count, expected_count in duplicates:
         print(f"{count:>4} reported, {expected_count:>3} expected  {rule:<14} {document}")
+    named = ", ".join(f"`{rule}`" for rule in lint_rules)
     print(
         f"## Library lints: {lints} (document, rule) pair(s), which no expectation can cover"
-        " (`not-validated`, `SANITY_CHECK`, `unused-namespace`)"
+        f" ({named})"
     )
     if unknown:
         print(

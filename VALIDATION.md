@@ -57,7 +57,8 @@ suite present):
 | `KnownDifference` entries | **103** (83 `Reported`, 20 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
 | unfiltered census | **2815 documents over 7637 events** (error 1272 / 1348; warning 2006 / 6285; info 4 / 4) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
-| library lints no expectation can cover | **375** pairs (`not-validated`, `SANITY_CHECK`, `unused-namespace`) | the same command |
+| library lints no expectation can cover | **1662** pairs (`SANITY_CHECK`, `not-validated`, `unmodelled-package`, `unused-namespace`) | the same command |
+| `unmodelled-package` documents | **1287** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `unused-namespace` documents | **6** | `awk -F'\|' '$2=="unused-namespace"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `not-validated` notes / documents | **341 / 341** | `awk -F'\|' '$2=="not-validated"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| wc -l` |
 | `xsi:type` values in the compared halves | **1132** | `grep -rho 'xsi:type="[^"]*"' syntactic --include="*-l3v1.xml" --include="*-l3v2.xml" \| wc -l` |
@@ -155,11 +156,15 @@ The library reports two kinds of issue, and the snapshots above treat them diffe
   * a **library lint** is a diagnostic the library raises on its own initiative: no rule of
     the standard requires it, its id is not a specification rule id, and its severity is
     `Info` unless the diagnostic means that a typed read of the document is impossible.
-    The library lints are `SANITY_CHECK` (the document cannot be read as typed SBML, for
-    example because an attribute value does not parse; severity `Error`, because the typed
-    view of the document is unavailable) and `unused-namespace` (an SBML namespace is
-    declared on an element that does not use it, so the declaration is dead; severity
-    `Info`, because the document is perfectly valid SBML without it).
+    There are five, and each answers a question the verdict on conformance cannot:
+    `SANITY_CHECK` (the document cannot be read as typed SBML, for example because an
+    attribute value does not parse; severity `Error`, because the typed view of the document
+    is unavailable), `not-validated` (one per subtree the walk skipped for that reason;
+    `Info`), `unused-namespace` (an SBML namespace is declared on an element that does not use
+    it, so the declaration is dead; `Info`), `unmodelled-level` (the document declares a
+    published level and version this crate does not model; `Info`) and `unmodelled-package`
+    (the document uses an SBML package this crate does not type, so the content of that
+    package was not validated; `Info`).
 
 The classification is data: every issue carries the kind of the rule that produced it
 (`SbmlIssue::kind`), and every rule id is described once in the crate's rule table
@@ -185,9 +190,10 @@ issue, so the disagreement stays visible in the recorded data; the alternative w
 correct check or to disable its rule id, and neither is acceptable. Three entries exist today, all
 for rule `10215` (`20212-fail-01-02`, `20229-fail-01-02`, `21172-fail-01-03`).
 
-The `not-validated` lint is the third diagnostic of the library, and it is how a caller detects
-that a part of a document was not validated. `Sbml::validate` runs the type check, then the
-`unused-namespace` lint, then the walk of the object model; the walk visits every object whose own
+The `not-validated` lint is how a caller detects that a part of a document was not validated.
+`Sbml::validate` runs the type check, then the document-level lints (`unused-namespace`, the
+package attribute rules, `unmodelled-level`, `unmodelled-package`), then the walk of the object
+model; the walk visits every object whose own
 element is type-consistent and, for the objects whose element is not, reports one `not-validated`
 issue (severity `Info`) that names the element and the rule the type check rejected it with, and
 does not descend into it. A report without such an issue therefore means that every object of the
@@ -215,6 +221,43 @@ should be reviewed as one of the two.
 This lint covers the *declared-but-unused* half of namespace handling. The other half — a name
 whose namespace is not declared in scope, and a declaration that binds a used prefix to the wrong
 namespace — is decided by the XML layer and reported as a specification rule.
+
+The `unmodelled-package` lint is the other thing a report of "no issues" cannot say by itself. The
+crate types three packages (FBC, Layout, Qual) and accepts the namespace of every published version
+of them; a document that declares any other package of the standard is read, edited and written
+correctly, and the content of that package is not validated, because there are no types and no
+tables for it. The lint reports that in one issue per document, naming every untyped package the
+document declares with its namespace URI, and it does not depend on the package's `required`
+attribute: an optional package is unvalidated content just as a required one is. It fires on
+**1287** documents of the corpus. By package, the documents that bind one of the untyped packages
+are `spatial` 777, `comp` 246, `multi` 146 and `groups` 106, and 36 documents of the `99107`,
+`99108`, `comp-90115` and `comp-90116` families declare an invented package (`appear`, `extra`) to
+test what a consumer does with a package nobody publishes; 24 documents bind one of each kind, so
+the counts do not add up to the total. The per-package numbers come from the namespaces each of the
+reported documents declares:
+
+    python3 - <<'EOF'
+    import re, pathlib, collections
+    docs = set()
+    for line in pathlib.Path('scripts/full-corpus-baseline/test_suite_issues.txt.sorted').read_text().splitlines():
+        n, _, rest = line.strip().partition(' ')
+        doc, rule, _severity = rest.split('|')
+        if rule == 'unmodelled-package':
+            docs.add(doc)
+    pattern = re.compile(r'http://www\.sbml\.org/sbml/level\d/version\d+/([A-Za-z0-9_]+)/version\d+')
+    counts = collections.Counter()
+    for doc in docs:
+        text = pathlib.Path('syntactic', doc).read_text(errors='replace')
+        for package in {m.group(1) for m in pattern.finditer(text)} - {'fbc', 'layout', 'qual'}:
+            counts[package] += 1
+    print(len(docs), dict(counts))
+    EOF
+
+The state it has to be told apart from is
+"the crate types the package but the package's rules are not implemented": that state reports
+nothing, and the module documentation of the package says which of its rules are checked. The
+recorded number moves in one direction only, because typing a package removes its documents from the
+lint, which is why the lint reports one line per document rather than one per package.
 
 #### The package-attribute rules and the formula rule
 

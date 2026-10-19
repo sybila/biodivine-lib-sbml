@@ -31,7 +31,7 @@ use std::path::PathBuf;
 use biodivine_lib_sbml::core::Model;
 use biodivine_lib_sbml::extension::{ExtensionCast, ExtensionOf, ExtensionValidation};
 use biodivine_lib_sbml::xml::OptionalXmlChild;
-use biodivine_lib_sbml::{RuleSet, Sbml, SbmlError, SbmlIssueSeverity, URL_SBML_CORE};
+use biodivine_lib_sbml::{RuleKind, RuleSet, Sbml, SbmlError, SbmlIssueSeverity, URL_SBML_CORE};
 
 use extension_example::{MyExtensionRules, MY_EXTENSION};
 
@@ -252,11 +252,18 @@ fn an_injected_rule_set_keeps_the_harness_invariants_intact() {
 
 /// A package whose namespace URL is not shaped like a namespace of the standard makes the core type
 /// check report every element and attribute it adds, while a package with a spec-shaped URL is not
-/// reported at all: the contract [`ExtensionOf::PACKAGE`] documents, asserted rather than described.
+/// reported by the *type check* at all: the contract [`ExtensionOf::PACKAGE`] documents, asserted
+/// rather than described.
 ///
 /// The three cases are the ones an extension author meets, and the rule each one is reported under
 /// is part of the contract: an element of an undefined namespace is rule `10102` itself, and an
 /// attribute of one is reported under the rule this crate's tables give the element it is on.
+///
+/// The assertion is about the *specification* rules, because a spec-shaped package namespace is one
+/// this crate does not type, and such a document is reported once by the `unmodelled-package`
+/// library lint. That lint is the correct answer about the package content (the example package is
+/// typed by the extension, not by the crate), so the test states the split instead of asserting an
+/// empty report: no specification rule is reported, and the one lint is.
 #[test]
 fn the_namespace_url_of_a_package_decides_what_the_core_type_check_reports() {
     let document = |url: &str, body: &str| {
@@ -277,11 +284,28 @@ fn the_namespace_url_of_a_package_decides_what_the_core_type_check_reports() {
             .map(|issue| issue.rule().to_string())
             .collect::<Vec<_>>()
     };
+    // The specification rules of the same report: what the core type check says, without the
+    // library lints that talk about the package's content.
+    let spec_rules_of = |url: &str, body: &str| {
+        let document = Sbml::read_str(&document(url, body)).expect("The document is well formed.");
+        document
+            .validate()
+            .expect("No cancellation trigger is registered.")
+            .into_iter()
+            .filter(|issue| issue.kind() == RuleKind::SpecRule)
+            .map(|issue| issue.rule().to_string())
+            .collect::<Vec<_>>()
+    };
 
     // (a) An element of the package's namespace, with the URL the example's package declares:
     //     nothing is reported, and the cast to the package's view succeeds.
     let element = "  <model><pkg:listOfThings/></model>";
-    assert!(rules_of(MY_EXTENSION.1, element).is_empty());
+    assert!(spec_rules_of(MY_EXTENSION.1, element).is_empty());
+    assert_eq!(
+        rules_of(MY_EXTENSION.1, element),
+        vec!["unmodelled-package".to_string()],
+        "the crate does not type the example's package, so its content is reported as untyped"
+    );
     let declared = Sbml::read_str(&document(MY_EXTENSION.1, element)).expect("Well-formed.");
     let model = declared.model().get().expect("The document has a model.");
     assert!(model.cast::<extension_example::MyExtensionModel>().is_ok());
@@ -308,5 +332,5 @@ fn the_namespace_url_of_a_package_decides_what_the_core_type_check_reports() {
         reports.contains(&"20517".to_string()),
         "an attribute of an undefined SBML namespace on a compartment is reported by 20517: {reports:?}"
     );
-    assert!(rules_of(MY_EXTENSION.1, attribute).is_empty());
+    assert!(spec_rules_of(MY_EXTENSION.1, attribute).is_empty());
 }

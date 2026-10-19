@@ -30,7 +30,9 @@ use biodivine_lib_sbml::core::Model;
 ///   `notes`, `annotation` or MathML content;
 /// * the object model resolves for a document of a level and version this library models. A
 ///   document of another published level still parses, reports no model and says so with the
-///   `unmodelled-level` lint, so "no issues" is never reported for a document nothing checked.
+///   `unmodelled-level` lint, so "no issues" is never reported for a document nothing checked;
+/// * the same holds for one part of a document: a package this library does not type is readable
+///   and writable, and its content is reported as unchecked by the `unmodelled-package` lint.
 #[pyclass(name = "Sbml", module = "biodivine_sys.sbml", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PySbml {
@@ -338,7 +340,9 @@ impl PySbml {
     ///
     /// A document whose model could not be resolved (a foreign root namespace, or a published level
     /// this library does not model) is *not* silently valid: it reports `20101` or
-    /// `unmodelled-level`.
+    /// `unmodelled-level`. Neither is a document that uses a package this library does not type: its
+    /// package content was not checked, and the `unmodelled-package` lint says which package that
+    /// is.
     ///
     /// Raises:
     ///     SbmlCancelledError: if a cancellation trigger fires.

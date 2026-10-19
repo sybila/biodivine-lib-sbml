@@ -115,6 +115,13 @@ never renames or removes the declarations a document already has. The policing i
 * a *declared but unused* SBML namespace is reported by the `unused-namespace` library lint, which is
   the one namespace diagnostic no specification rule covers - it is therefore a lint (severity `Info`)
   and never a rule id;
+* a namespace the crate *does* know a rule about but does not model - a package it has no types for,
+  or a level and version it has no tables for - is reported by the `unmodelled-package` and
+  `unmodelled-level` lints. They are the answer to "was this part of the document checked at all",
+  which the report of the checks that did run cannot give, and they are lints for the same reason: no
+  rule of the standard asks a library to describe its own scope. A document that uses several untyped
+  packages gets one issue naming all of them, so that the recorded corpus snapshot moves once per
+  document when a package is typed;
 * a package declaration missing its `<prefix>:required` attribute is not a declaration at all, which is
   what `Sbml::declared_package_prefix` and the extension cast both check.
 

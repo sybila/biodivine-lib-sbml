@@ -912,6 +912,17 @@ class Generator:
     }}
 '''
                 return
+            # An identifier-valued accessor: the value is a Rust newtype over a string, and Python
+            # holds the string (the same conversion an attribute of that type gets).
+            if inner in {"SId", "MetaId", "SboTerm"}:
+                member.code = f'''
+    /// The `{name}` of this object, or `None`.
+    #[getter]
+    fn {name}(&self) -> Option<String> {{
+        {call}.map(|it| it.as_str().to_string())
+    }}
+'''
+                return
         if returns is not None and returns.startswith("Vec<") and returns.endswith(">"):
             inner = returns[len("Vec<") : -1].strip()
             class_name = self.generated_class(inner)

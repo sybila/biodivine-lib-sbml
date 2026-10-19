@@ -669,7 +669,10 @@ impl Sbml {
     ///
     ///  1. the type check of the whole document, which reports one issue per element that is not
     ///     type-consistent;
-    ///  2. the `unused-namespace` lint;
+    ///  2. the document-level library lints: `unused-namespace` (a declared SBML namespace that
+    ///     nothing uses), `unmodelled-level` (a published level and version this crate does not
+    ///     model) and `unmodelled-package` (a package this crate does not type, whose content is
+    ///     therefore not validated);
     ///  3. the walk of the object model, which visits every object whose own element is
     ///     type-consistent and, for the objects whose element is not, reports **one
     ///     `not-validated` issue** (a library lint of `Info` severity) that names the element and
@@ -715,14 +718,16 @@ impl Sbml {
     /// because a trigger registered for a long-running operation is expected to cover every step
     /// of that operation.
     ///
-    /// The four phases are all covered:
+    /// The phases are all covered:
     ///
     ///  1. the very first step of the call consults the triggers, so a trigger that has already
     ///     fired aborts the call before any work is done — in particular before the type check and
     ///     before the lints below, so an already-fired trigger produces `Cancelled` and no report
     ///     at all;
     ///  2. the type check of the document, one step per element;
-    ///  3. the `unused-namespace` lint pass, one step per element;
+    ///  3. the document-level lints, one step per element each: `unused-namespace` and
+    ///     `unmodelled-package` both walk the whole document, while `unmodelled-level` reads the
+    ///     root and accounts for the one step it takes;
     ///  4. the rule-by-rule walk of the object model, one step per object (the guard of the walk
     ///     accounts for the object before the object's own checks do).
     ///
@@ -852,6 +857,7 @@ impl Sbml {
         validation::validate_unused_namespaces(&self.sbml_root, &mut issues, &mut check)?;
         validation::validate_package_rules(&self.sbml_root, &mut issues, &mut check)?;
         validation::validate_unmodelled_level(&self.sbml_root, &mut issues, &mut check)?;
+        validation::validate_unmodelled_packages(&self.sbml_root, &mut issues, &mut check)?;
 
         // The walk runs for every document. What a type-check problem means for it is decided per
         // object by the guard of `SbmlValidable::validate`: the object whose element is not
@@ -2076,9 +2082,9 @@ mod tests {
     /// fires on a *later* consultation aborts the call after the walk has already accounted for
     /// more than a thousand steps.
     ///
-    /// The document has 800 `<parameter>` elements, so the call accounts for about 2400 steps —
-    /// one per element in the type check, one per element in the `unused-namespace` lint and one
-    /// per object in the rule-by-rule walk — and therefore consults the triggers three times: at
+    /// The document has 800 `<parameter>` elements, so the call accounts for about 3200 steps —
+    /// one per element in the type check, one per element in each of the two document-level lint
+    /// walks and one per object in the rule-by-rule walk — and therefore consults the triggers at
     /// the first step of the call and then about every 1024 steps. A trigger that fires on the
     /// second consultation can therefore only be seen by a tick *inside* a walk.
     ///

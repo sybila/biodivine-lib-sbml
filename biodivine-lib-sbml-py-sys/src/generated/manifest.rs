@@ -2443,6 +2443,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "active_objective",
                 "area_units",
                 "conversion_factor",
                 "extent_units",
@@ -2500,7 +2501,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "methods",
         PyList::new(
             py,
-            vec!["is_element"]
+            vec!["is_element", "set_active_objective"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,

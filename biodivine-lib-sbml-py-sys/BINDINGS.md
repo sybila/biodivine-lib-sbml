@@ -49,7 +49,7 @@ inventory (the script fails otherwise).
 | `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 71 |
 | `blanket-listing` | a member of the blanket `XmlSubtype` implementation on a supertype | **not bound** | - (the cast belongs to the subtypes) | Rustdoc lists the blanket `XmlSubtype` implementation on every wrapper type page, but it applies only to the *subtypes*: this type is a supertype (`impl XmlSupertype for it`), so the cast has no target. The same operations are bound on each subtype class (rule `subtype-cast`), which is where Python calls them. | 9 |
 | `supertype-cast` | a generic subtype lookup | **not bound** | - (the subtype class carries the same cast) | `try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and `is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of the subtype class (rule `subtype-cast`), so no capability is lost. | 28 |
-| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 22 |
+| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 24 |
 | `bound-type-member` | an inherent member of a bound non-wrapper type | **bound** | <Owner>.<name> | An inherent method of a type the binding exposes as a class (`MathNode`, `MathNodeKind`, `MathOperator`, `MathConstant`, `MathSymbol`, `SbmlUnits`, `RuleSet`, `RuleDescriptor`, `SbmlIssue`, `ExtensionError`): it becomes a method or a classmethod of that class. | 42 |
 | `foreign-member` | a member of an item re-exported from another crate | **not bound** | - (the other crate binds it) | The type belongs to `biodivine-lib-xml-dom`, and its operations are bound by that crate's `_sys` crate: Python calls them on the `xml_dom` class of the same object. | 57 |
 | `trait` | a trait | **not bound** | - (its capabilities arrive as class members) | A Rust trait is not a Python object: a Python class cannot implement it, and its methods are reached through the classes that implement it (see the rule that binds them). | 20 |
@@ -93,9 +93,9 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **4246 items** in total, of which **1779 are bound** and **2467 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **4248 items** in total, of which **1781 are bound** and **2467 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The second, independent measure is a scan of the crate sources, which finds 491 `pub fn`, 101 `pub struct`, 18 `pub enum`, 20 `pub trait`, 50 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The second, independent measure is a scan of the crate sources, which finds 493 `pub fn`, 101 `pub struct`, 18 `pub enum`, 20 `pub trait`, 50 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 
@@ -1337,6 +1337,7 @@ The second, independent measure is a scan of the crate sources, which finds 491 
 | `core::Model::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
 | `core::Model::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Model.XSI_TYPE | `sbml-object-identity` |
 | `core::Model::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `core::Model::active_objective` | method | bound | Model.active_objective | `wrapper-accessor` |
 | `core::Model::annotation` | method (SBase) | bound | Model.annotation | `trait-accessor` |
 | `core::Model::area_units` | method | bound | Model.area_units | `property` |
 | `core::Model::borrow` | method (Borrow) | not bound | - | `standard` |
@@ -1377,6 +1378,7 @@ The second, independent measure is a scan of the crate sources, which finds 491 
 | `core::Model::rules` | method | bound | Model.rules; Model.create_rules | `child` |
 | `core::Model::sbml_root` | method (SBase) | bound | Model.sbml_root | `sbase` |
 | `core::Model::sbo_term` | method (SBase) | bound | Model.sbo_term | `trait-accessor` |
+| `core::Model::set_active_objective` | method | bound | Model.set_active_objective | `wrapper-accessor` |
 | `core::Model::species` | method | bound | Model.species; Model.create_species | `child` |
 | `core::Model::strict` | method | bound | Model.strict | `property` |
 | `core::Model::substance_units` | method | bound | Model.substance_units | `property` |

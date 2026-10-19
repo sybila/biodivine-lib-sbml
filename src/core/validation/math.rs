@@ -3,7 +3,7 @@ use std::str::FromStr;
 use crate::cancellation::CancellationCheck;
 use crate::constants::element::{
     MATHML_ALLOWED_CHILDREN_BY_ATTR, MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES,
-    MATHML_BINARY_OPERATORS, MATHML_UNARY_OPERATORS,
+    MATHML_BINARY_OPERATORS, MATHML_PACKAGE_DEFINITION_URLS, MATHML_UNARY_OPERATORS,
 };
 use crate::core::validation::{
     apply_rule_10313, get_allowed_children, is_level_3_version_1, matches_unit_sid_pattern,
@@ -11,8 +11,7 @@ use crate::core::validation::{
 use crate::core::{BaseUnit, FunctionDefinition, KineticLaw, Model, SId};
 use crate::math::Math;
 use crate::xml::{RequiredXmlProperty, XmlElement, XmlWrapper};
-use crate::SbmlIssue;
-use crate::SbmlResult;
+use crate::{Sbml, SbmlIssue, SbmlResult};
 
 impl Math {
     /// ### Applies rules:
@@ -162,7 +161,6 @@ impl Math {
         }
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
     /// ### Rule 10205
     /// In SBML Level 3, the only values permitted for the attribute **definitionURL** on a
     /// **csymbol** are "**<http://www.sbml.org/sbml/symbols/time>**",
@@ -178,16 +176,43 @@ impl Math {
                 child.tag_name() == "csymbol" && child.has_attribute("definitionURL")
             });
 
+        // The permitted set is the core list for every document, and the package rows of
+        // `MATHML_PACKAGE_DEFINITION_URLS` for the packages the document declares. It is built at
+        // most once per formula, and only when a value is not one of the four core symbols, so a
+        // document that uses no package symbol never pays for it.
+        let mut permitted: Option<Vec<&'static str>> = None;
         for child in children_of_interest {
             // Unwrap is safe, because we only consider children where the attribute is set.
             let value = child.get_attribute("definitionURL").unwrap();
-            if !MATHML_ALLOWED_DEFINITION_URLS.contains(&value.as_str()) {
-                let message = format!(
-                    "Invalid definitionURL value found '{}'. Permitted values are: {:?}",
-                    value, MATHML_ALLOWED_DEFINITION_URLS
-                );
-                issues.push(SbmlIssue::new("10205", &child, message));
+            if MATHML_ALLOWED_DEFINITION_URLS.contains(&value.as_str()) {
+                continue;
             }
+            let permitted = permitted.get_or_insert_with(|| {
+                let mut permitted = MATHML_ALLOWED_DEFINITION_URLS.to_vec();
+                for extension in MATHML_PACKAGE_DEFINITION_URLS {
+                    // A package extends the rule only for the documents that declare it, which is
+                    // the specification's own condition ("the package must define
+                    // required='true' on the SBML container element"). The declaration is read
+                    // exactly as `Sbml::declared_package_prefix` reads it, so a package declared
+                    // under another prefix, or in another published version, is found just the
+                    // same; a package whose content this crate does not type (Distributions has no
+                    // type here) is found by its URL.
+                    let Some(document) = Sbml::try_for_child_element(self.xml_element()) else {
+                        continue;
+                    };
+                    if document.declared_package_prefix(extension.package).is_ok() {
+                        permitted.extend_from_slice(extension.permitted);
+                    }
+                }
+                permitted
+            });
+            if permitted.iter().any(|it| *it == value) {
+                continue;
+            }
+            let message = format!(
+                "Invalid definitionURL value found '{value}'. Permitted values are: {permitted:?}"
+            );
+            issues.push(SbmlIssue::new("10205", &child, message));
         }
     }
 
@@ -817,5 +842,197 @@ impl Math {
                 .and_then(|it| SId::try_from(it).ok());
             apply_rule_10313(ci.tag_name().as_str(), value, self.xml_element(), issues);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::validation::RuleKind;
+    use crate::{Sbml, SbmlIssue, SbmlIssueSeverity};
+
+    /// The Distributions examples of the specification repository, in `test-inputs/distrib/`.
+    ///
+    /// They are copied verbatim; `test-inputs/README.md` records the source path and the SHA-256 of
+    /// each one.
+    const DISTRIB_EXAMPLES: [&str; 4] = [
+        "confidence-intervals.xml",
+        "example_mh_mech.xml",
+        "pkpd.xml",
+        "user-defined.xml",
+    ];
+
+    const DISTRIB: &str = "http://www.sbml.org/sbml/level3/version1/distrib/version1";
+    const CORE_L3V1: &str = "http://www.sbml.org/sbml/level3/version1/core";
+
+    /// The issues of a document.
+    fn issues_of(document: &str) -> Vec<SbmlIssue> {
+        Sbml::read_str(document)
+            .expect("the test document is well-formed XML")
+            .validate()
+            .expect("validation cannot be cancelled")
+    }
+
+    /// The `definitionURL` value the tests use: the Distributions symbol rule 10205 is extended with.
+    const NORMAL: &str = "http://www.sbml.org/sbml/symbols/distrib/normal";
+
+    /// A Level 3 Version 1 document whose root declares `declarations` and whose model carries one
+    /// `<csymbol>` with the given `definitionURL`.
+    fn document_with_csymbol(declarations: &str, definition_url: &str) -> String {
+        format!(
+            r#"<sbml xmlns="{CORE_L3V1}" level="3" version="1" {declarations}>
+                 <model id="m">
+                   <listOfParameters><parameter id="V" constant="true"/></listOfParameters>
+                   <listOfInitialAssignments>
+                     <initialAssignment symbol="V">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">
+                         <apply>
+                           <csymbol encoding="text" definitionURL="{definition_url}">normal</csymbol>
+                           <ci>V</ci>
+                         </apply>
+                       </math>
+                     </initialAssignment>
+                   </listOfInitialAssignments>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// ### Rule 10205, and rule `distrib-10205` of the Distributions package
+    ///
+    /// The specification examples are valid documents, and three of the four use a `csymbol` whose
+    /// `definitionURL` is one of the twelve values the Distributions package adds to the permitted
+    /// set. They are copied into `test-inputs/distrib/` so that this stays pinned: a rule that
+    /// admits only the four core symbols reports five false-positive Errors over these documents
+    /// (`pkpd.xml` 3, `example_mh_mech.xml` 1, `user-defined.xml` 1).
+    ///
+    /// The assertion is per rule and not "the report is empty": the documents bind a package this
+    /// crate does not type, so each of them is reported once by the `unmodelled-package` lint, and
+    /// that report is the *correct* answer about the package content. What must not appear is a
+    /// specification-rule Error, and in particular not 10205.
+    #[test]
+    fn the_distrib_examples_validate_without_a_false_positive() {
+        for name in DISTRIB_EXAMPLES {
+            let path = format!("test-inputs/distrib/{name}");
+            let document = Sbml::read_path(&path)
+                .unwrap_or_else(|it| panic!("{path} must be a readable document: {it}"));
+            let issues = document.validate().expect("validation cannot be cancelled");
+
+            assert!(
+                !issues.iter().any(|it| it.rule() == "10205"),
+                "{name} is a valid Distributions document: {:?}",
+                issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+            );
+            let spec_errors = issues
+                .iter()
+                .filter(|it| {
+                    it.kind() == RuleKind::SpecRule && it.severity() == SbmlIssueSeverity::Error
+                })
+                .map(|it| it.rule())
+                .collect::<Vec<_>>();
+            assert!(
+                spec_errors.is_empty(),
+                "{name} is a valid document, so no specification rule may report an Error: \
+                 {spec_errors:?}"
+            );
+            // The one report the document earns is the lint of the package this crate does not
+            // type, and there is exactly one of them per document.
+            let lints = issues
+                .iter()
+                .filter(|it| it.kind() == RuleKind::LibraryLint)
+                .map(|it| it.rule())
+                .collect::<Vec<_>>();
+            assert_eq!(lints, vec!["unmodelled-package".to_string()], "{name}");
+        }
+    }
+
+    /// ### Rule 10205
+    /// A `definitionURL` that neither the core nor a declared package permits is reported, and the
+    /// message lists what the document would have permitted.
+    #[test]
+    fn an_unpermitted_definition_url_is_reported() {
+        let document = document_with_csymbol("", "http://example.org/a-symbol");
+        let issues = issues_of(&document);
+        assert_eq!(
+            issues.iter().filter(|it| it.rule() == "10205").count(),
+            1,
+            "{:?}",
+            issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+        );
+    }
+
+    /// ### Rule 10205
+    /// The Distributions symbols are permitted only for a document that declares the package: the
+    /// core rule's permitted set is closed, and the extension is the package's.
+    #[test]
+    fn a_package_symbol_is_reported_when_the_package_is_not_declared() {
+        // No declaration at all.
+        let document = document_with_csymbol("", NORMAL);
+        assert!(issues_of(&document).iter().any(|it| it.rule() == "10205"));
+
+        // The namespace is declared, but without the `<prefix>:required` attribute that makes it a
+        // package declaration (`Sbml::declared_package_prefix` is what reads it, and the
+        // specification's own sentence for the extension asks for `required="true"`).
+        let document = document_with_csymbol(&format!(r#"xmlns:distrib="{DISTRIB}""#), NORMAL);
+        let issues = issues_of(&document);
+        let report = issues
+            .iter()
+            .find(|it| it.rule() == "10205")
+            .expect("a declaration without `required` does not extend the rule");
+        // The message names the value that failed and the set the document would have permitted,
+        // which is the core set alone here.
+        assert!(report.message().contains(NORMAL), "{}", report.message());
+        assert!(
+            !report.message().contains("distrib/uniform"),
+            "{}",
+            report.message()
+        );
+    }
+
+    /// ### Rule 10205
+    /// A declared Distributions package extends the permitted set, and a declaration that says the
+    /// package is optional extends it as well: `required="false"` says a consumer may ignore the
+    /// package, not that its symbols are unknown.
+    #[test]
+    fn a_declared_package_extends_the_permitted_set() {
+        for required in ["true", "false"] {
+            let document = document_with_csymbol(
+                &format!(r#"xmlns:distrib="{DISTRIB}" distrib:required="{required}""#),
+                NORMAL,
+            );
+            let issues = issues_of(&document);
+            assert!(
+                !issues.iter().any(|it| it.rule() == "10205"),
+                "required=\"{required}\" ({:?})",
+                issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    /// ### Rule 10205
+    /// The report of a value nobody permits lists the package's values when the document declares
+    /// the package, so a reader can see what would have been accepted instead.
+    #[test]
+    fn the_report_lists_the_extended_set_of_a_declared_package() {
+        let document = document_with_csymbol(
+            &format!(r#"xmlns:distrib="{DISTRIB}" distrib:required="true""#),
+            "http://example.org/a-symbol",
+        );
+        let issues = issues_of(&document);
+        let report = issues
+            .iter()
+            .find(|it| it.rule() == "10205")
+            .expect("the value is not permitted by the core or by the package");
+        assert!(
+            report.message().contains("distrib/uniform"),
+            "{}",
+            report.message()
+        );
+        assert!(
+            report
+                .message()
+                .contains("http://www.sbml.org/sbml/symbols/time"),
+            "the core symbols stay in the list: {}",
+            report.message()
+        );
     }
 }

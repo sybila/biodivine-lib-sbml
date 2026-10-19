@@ -298,4 +298,5 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
     RuleDescriptor { id: "not-validated", kind: RuleKind::LibraryLint, severity: SbmlIssueSeverity::Info, summary: "An object was not validated, because a type check of its own element reported a problem" },
     RuleDescriptor { id: "unused-namespace", kind: RuleKind::LibraryLint, severity: SbmlIssueSeverity::Info, summary: "A declared SBML namespace is not used by any element or attribute in its scope." },
     RuleDescriptor { id: "unmodelled-level", kind: RuleKind::LibraryLint, severity: SbmlIssueSeverity::Info, summary: "The document declares a published SBML level and version that this library does not model, so no object model resolves for it." },
+    RuleDescriptor { id: "unmodelled-package", kind: RuleKind::LibraryLint, severity: SbmlIssueSeverity::Info, summary: "The document uses an SBML package that this library does not model, so the content of that package is not validated." },
 ];

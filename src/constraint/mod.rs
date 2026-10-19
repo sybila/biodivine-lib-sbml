@@ -21,13 +21,23 @@ mod tests {
     use crate::constraint::association::GeneProductRef;
     use crate::constraint::FbcReaction;
     use crate::core::SId;
+    use crate::validation::RuleKind;
     use crate::xml::{OptionalXmlChild, RequiredXmlProperty, XmlSupertype};
     use crate::Sbml;
 
     #[test]
     pub fn basic_test() {
         let doc = Sbml::read_path("test-inputs/test-fbc/example_fbc.xml");
-        assert!(doc.as_ref().unwrap().validate().unwrap().is_empty());
+        // The example also binds the Hierarchical Model Composition package, which this crate does
+        // not type, so it reports the `unmodelled-package` library lint. This test is about the FBC
+        // object model, so it asks for the specification rules and nothing else.
+        assert!(!doc
+            .as_ref()
+            .unwrap()
+            .validate()
+            .unwrap()
+            .iter()
+            .any(|issue| issue.kind() == RuleKind::SpecRule));
 
         let reactions = doc
             .unwrap()

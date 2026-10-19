@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+      xmlns:distrib="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+      distrib:required="true">
+  <model id="mh_mech_example">
+
+    <listOfParameters>
+      <parameter id="V_pop" value="0.70" constant="true"/>
+      <parameter id="V_omega" value="0.70" constant="true"/>
+      <parameter id="V" constant="true"/>
+    </listOfParameters>
+
+    <listOfInitialAssignments>
+      <initialAssignment symbol="V">
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <apply>
+            <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/distrib/normal">
+                     normal </csymbol>
+            <ci>V_pop</ci>
+            <ci>V_omega</ci>
+          </apply>
+        </math>
+      </initialAssignment>
+    </listOfInitialAssignments>
+  </model>
+</sbml>

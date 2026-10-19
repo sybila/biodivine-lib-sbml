@@ -203,7 +203,8 @@ impl PySbmlIssue {
     /// The id of the rule that found the issue.
     ///
     /// It is a rule id of the SBML specification for a specification rule, and a word such as
-    /// `not-validated` or `unused-namespace` for a library lint.
+    /// `not-validated`, `unused-namespace`, `unmodelled-level` or `unmodelled-package` for a library
+    /// lint.
     #[getter]
     fn rule(&self) -> &'static str {
         self.inner.rule()

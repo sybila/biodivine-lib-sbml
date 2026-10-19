@@ -246,6 +246,27 @@ pub const COMP_NAMESPACE_URLS: &[&str] = &[
     "http://www.sbml.org/sbml/level3/version2/comp/version2",
 ];
 
+/// The namespace URL of the **Distributions** package (Version 1), the only published version.
+///
+/// This crate does not model the package: it has no type, no accessor and no element row for any of
+/// its four elements, and its content is readable and writable only through the raw XML layer. The
+/// constant exists for the one fact about the package that the crate *does* need, which is that it
+/// extends the permitted `definitionURL` values of core rule 10205
+/// ([`MATHML_PACKAGE_DEFINITION_URLS`](crate::constants::element::MATHML_PACKAGE_DEFINITION_URLS)).
+///
+/// It is therefore deliberately **not** an entry of [`KNOWN_NAMESPACES`]: that table is the set of
+/// namespaces the crate types, and every entry has element rows and rule rows behind it. It is also
+/// absent from [`package_urls_of`], so no read path resolves the package, and the
+/// `unmodelled-package` lint reports a document that binds it.
+pub(crate) const URL_PACKAGE_DISTRIB: &str =
+    "http://www.sbml.org/sbml/level3/version1/distrib/version1";
+
+/// The namespace of the **Distributions** package, as a `(prefix, url)` pair.
+///
+/// Private for the same reason as [`URL_PACKAGE_DISTRIB`]: it is the key of the rule-10205 extension
+/// table, not a namespace the crate writes names with.
+pub(crate) const NS_DISTRIB: Namespace = ("distrib", URL_PACKAGE_DISTRIB);
+
 /// The accepted namespace URLs of the package whose conventional prefix is `prefix`.
 ///
 /// The lookup is the *version-aware* one, and it is deliberately separate from the crate-internal
@@ -480,6 +501,23 @@ pub(crate) fn is_foreign_namespace(url: &str) -> bool {
 /// takes one in the URL set of its package.
 const KNOWN_NAMESPACES: [Namespace; 4] = [NS_SBML_CORE, NS_LAYOUT, NS_QUAL, NS_FBC];
 
+/// The conventional prefixes of the SBML *packages* this crate types, in alphabetical order.
+///
+/// This is [KNOWN_NAMESPACES] without the core namespace: exactly the packages for which the crate
+/// has wrapper types and element tables. It is what a report that has to name "the packages this
+/// library models" reads, so the list cannot disagree with the table the rest of the crate uses.
+/// The order is sorted rather than the table's, so that a message which lists the packages reads
+/// the same whoever adds the next package.
+pub(crate) fn modelled_package_prefixes() -> Vec<&'static str> {
+    let mut prefixes = KNOWN_NAMESPACES
+        .iter()
+        .map(|namespace| namespace.0)
+        .filter(|prefix| !prefix.is_empty())
+        .collect::<Vec<_>>();
+    prefixes.sort_unstable();
+    prefixes
+}
+
 /// The namespace whose conventional prefix is `prefix`.
 ///
 /// The static rule tables name elements and attributes with a `prefix:local` string (for example
@@ -508,6 +546,131 @@ pub(crate) fn namespace_of_prefix(prefix: &str) -> Namespace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every element name the crate's tables mention, including the names of the rows themselves.
+    ///
+    /// A name is either a local name (a core element or attribute) or `prefix:local` (one of a
+    /// package), which is what [`belongs_to`] reads it for.
+    ///
+    /// The tables are keyed by the local name of an element and hold the *names* they permit, which
+    /// is why a row that belongs to a package is recognisable by the `prefix:` its entries carry.
+    /// This collects every name the six element tables hold, so the test can ask whether a
+    /// namespace has anything behind it at all.
+    fn mentioned_names() -> Vec<&'static str> {
+        use crate::constants::element::{
+            ALLOWED_ATTRIBUTES, ALLOWED_CHILDREN, ATTRIBUTE_TYPES, REQUIRED_ATTRIBUTES,
+            REQUIRED_CHILDREN, UNIQUE_CHILDREN,
+        };
+
+        let mut names = Vec::new();
+        for (_element, attributes) in ALLOWED_ATTRIBUTES.entries() {
+            names.extend(attributes.iter().copied());
+        }
+        for (element, attributes) in ATTRIBUTE_TYPES.entries() {
+            names.push(element);
+            names.extend(attributes.iter().map(|(name, _type)| *name));
+        }
+        for (element, attributes) in REQUIRED_ATTRIBUTES.entries() {
+            names.push(element);
+            names.extend(attributes.iter().copied());
+        }
+        names.extend(ALLOWED_ATTRIBUTES.keys().copied());
+        names.extend(REQUIRED_ATTRIBUTES.keys().copied());
+        for table in [ALLOWED_CHILDREN, REQUIRED_CHILDREN, UNIQUE_CHILDREN] {
+            for (element, children) in table.entries() {
+                names.push(element);
+                names.extend(children.iter().copied());
+            }
+        }
+        names
+    }
+
+    /// Whether `name` belongs to `namespace`, i.e. whether it carries that namespace's prefix.
+    ///
+    /// A core name is written without a prefix, so the empty namespace owns exactly the unprefixed
+    /// names; a package name is written `prefix:local`.
+    fn belongs_to(namespace: Namespace, name: &str) -> bool {
+        match name.split_once(':') {
+            Some((prefix, _local)) => !namespace.0.is_empty() && prefix == namespace.0,
+            None => namespace.0.is_empty(),
+        }
+    }
+
+    /// Every namespace in [KNOWN_NAMESPACES] has rows behind it, and the rows of the crate's tables
+    /// name no namespace that is not registered.
+    ///
+    /// Registering a namespace is the first half of adding a package and the half no other gate
+    /// checks: a namespace added to [KNOWN_NAMESPACES] with nothing behind it passes all 21 gates of
+    /// `scripts/verify.sh` (measured in `reports/02-package-assessment.md` section 6.3), and what it
+    /// would break at run time is the typed view of a document, not a check. The test therefore
+    /// states the invariant in the direction that fails loudly: a namespace the crate says it knows
+    /// must have at least one element-table row or package-rule row that uses it.
+    ///
+    /// The other direction is here too, because it is the same invariant read backwards: a row of
+    /// the tables that names a package prefix which is not a registered namespace describes an
+    /// element the crate cannot resolve a namespace for, and `namespace_of_prefix` would panic on
+    /// it. The tests of `constants::element` and `constants::package_rules` pin the rows they own;
+    /// this one pins the table of namespaces against them.
+    #[test]
+    fn every_registered_namespace_has_rows_behind_it() {
+        use crate::constants::package_rules::PACKAGE_ATTRIBUTE_RULES;
+
+        let names = mentioned_names();
+        // The namespaces and prefixes of the tables, as a set, so that a stale row is reported once.
+        for namespace in KNOWN_NAMESPACES {
+            let rows = names.iter().filter(|it| belongs_to(namespace, it)).count()
+                + PACKAGE_ATTRIBUTE_RULES
+                    .iter()
+                    .filter(|it| it.package == namespace)
+                    .count();
+            assert!(
+                rows > 0,
+                "The namespace {namespace:?} is registered but no element-table row or \
+                 package-rule row is behind it."
+            );
+        }
+
+        // A package prefix in the tables is a registered namespace, and the namespace's URL is the
+        // one the crate writes with.
+        for name in names {
+            let Some((prefix, _local)) = name.split_once(':') else {
+                continue;
+            };
+            if prefix == "xsi" {
+                // The `xsi:type` attribute is an XML Schema name, not an SBML namespace, and it is
+                // deliberately not in the table.
+                continue;
+            }
+            let Some(namespace) = KNOWN_NAMESPACES.iter().copied().find(|it| it.0 == prefix) else {
+                panic!(
+                    "The name {name} is written with the prefix {prefix}, which is not a \
+                     registered namespace."
+                );
+            };
+            assert_eq!(
+                written_url_of(prefix),
+                Some(namespace.1),
+                "The name {name} is written with a prefix whose namespace has no written URL."
+            );
+        }
+        for rule in PACKAGE_ATTRIBUTE_RULES {
+            assert_eq!(
+                namespace_of_prefix(rule.package.0),
+                rule.package,
+                "The row for {} names a namespace its prefix does not denote.",
+                rule.id
+            );
+        }
+
+        // No two entries may share a prefix or a URL: `namespace_of_prefix` and
+        // `written_url_of` both key on the prefix, and `is_package_namespace_of` on the URL.
+        for (index, namespace) in KNOWN_NAMESPACES.iter().enumerate() {
+            for other in KNOWN_NAMESPACES.iter().skip(index + 1) {
+                assert_ne!(namespace.0, other.0, "Two namespaces share a prefix.");
+                assert_ne!(namespace.1, other.1, "Two namespaces share a URL.");
+            }
+        }
+    }
 
     #[test]
     fn every_published_package_version_has_its_url_in_the_set_of_its_package() {

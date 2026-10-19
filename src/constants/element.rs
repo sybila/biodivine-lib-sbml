@@ -485,6 +485,49 @@ pub const MATHML_ALLOWED_DEFINITION_URLS: &[&str] = &[
     "http://www.sbml.org/sbml/symbols/rateOf",
 ];
 
+/// A package's extension of the permitted `definitionURL` values of core rule 10205.
+///
+/// Rule 10205 lists the four symbols of the SBML core and says that "an SBML package may allow new
+/// values for the `definitionURL` attribute of a `csymbol`, and if so, the package must define
+/// `required="true"` on the `<sbml>` container element". A row of this table is that permission as
+/// data: the package it belongs to, and the values it adds.
+///
+/// The table is separate from [`MATHML_ALLOWED_DEFINITION_URLS`] on purpose: the core list is what
+/// every document accepts, while a row here is accepted only by a document that declares the
+/// package, and a table that mixed the two would permit every package's symbols everywhere.
+pub(crate) struct DefinitionUrlExtension {
+    /// The namespace of the package that publishes the extension.
+    pub(crate) package: crate::constants::namespaces::Namespace,
+    /// The `definitionURL` values the package adds to the permitted set.
+    pub(crate) permitted: &'static [&'static str],
+}
+
+/// The `definitionURL` values that SBML packages add to the permitted set of rule 10205.
+///
+/// One row per package, and the values are the package's own: the Distributions row is the twelve
+/// values of rule `distrib-10205` (`sbml-level-3/version-1/distrib/apdx-validation.tex`), which
+/// states them as an extension of the core rule. The package has no other representation in this
+/// crate (see [`NS_DISTRIB`](crate::constants::namespaces::NS_DISTRIB)), so this row is the whole of
+/// the crate's Distributions support.
+pub(crate) const MATHML_PACKAGE_DEFINITION_URLS: &[DefinitionUrlExtension] =
+    &[DefinitionUrlExtension {
+        package: crate::constants::namespaces::NS_DISTRIB,
+        permitted: &[
+            "http://www.sbml.org/sbml/symbols/distrib/normal",
+            "http://www.sbml.org/sbml/symbols/distrib/uniform",
+            "http://www.sbml.org/sbml/symbols/distrib/bernoulli",
+            "http://www.sbml.org/sbml/symbols/distrib/binomial",
+            "http://www.sbml.org/sbml/symbols/distrib/cauchy",
+            "http://www.sbml.org/sbml/symbols/distrib/chisquare",
+            "http://www.sbml.org/sbml/symbols/distrib/exponential",
+            "http://www.sbml.org/sbml/symbols/distrib/gamma",
+            "http://www.sbml.org/sbml/symbols/distrib/laplace",
+            "http://www.sbml.org/sbml/symbols/distrib/lognormal",
+            "http://www.sbml.org/sbml/symbols/distrib/poisson",
+            "http://www.sbml.org/sbml/symbols/distrib/rayleigh",
+        ],
+    }];
+
 pub const MATHML_ALLOWED_TYPES: &[&str] = &["e-notation", "real", "integer", "rational"];
 
 // source: https://www.w3.org/TR/MathML2/chapter4.html#contm.funopqual

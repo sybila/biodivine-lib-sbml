@@ -33,6 +33,32 @@
 //! which list specification rule ids only. Since a lint is not a rule of the standard, it cannot
 //! make a document fail validation on its own either — it is an observation about the document,
 //! not a verdict.
+//!
+//! ## The library lints of this crate
+//!
+//! There are five, and each answers a question a caller has to be able to ask separately from "does
+//! this document conform":
+//!
+//!  * `SANITY_CHECK` ([`Error`](crate::SbmlIssueSeverity::Error), one per broken element): the
+//!    element is not type-consistent, so its typed view cannot be used (an attribute value does not
+//!    parse, a required attribute or child is missing, an attribute or child is not permitted). It
+//!    is the one lint of `Error` severity, because the typed view of that element is unavailable.
+//!  * `not-validated` (`Info`, one per skipped subtree): the element of this object was not
+//!    type-consistent, so the walk did not descend into it. This is the only one that reports
+//!    *part* of a document rather than the whole of it.
+//!  * `unused-namespace` (`Info`, one per declaration): a declared SBML namespace that no element
+//!    or attribute in its scope uses. The document is valid without it.
+//!  * `unmodelled-level` (`Info`, one per document): the document declares a published level and
+//!    version this crate does not model, so no object model resolves and only the rules about the
+//!    document root are checked.
+//!  * `unmodelled-package` (`Info`, one per document): the document uses an SBML package this crate
+//!    does not type, so the content of that package was not validated. A document that uses several
+//!    such packages gets one issue naming all of them.
+//!
+//! The last two exist for the same reason and are independent: a document of a modelled level can
+//! carry an unmodelled package, and a document of an unmodelled level carries nothing the crate
+//! can check at all. Without them, "no issues" would mean "not checked" for a whole class of
+//! documents. The rest of the report is a verdict on what *was* checked.
 
 use std::borrow::Cow;
 
@@ -42,12 +68,14 @@ mod issue;
 mod package_rules;
 mod rules;
 mod unmodelled_level;
+mod unmodelled_package;
 mod unused_namespace;
 
 pub use issue::SbmlIssue;
 
 pub(crate) use package_rules::validate_package_rules;
 pub(crate) use unmodelled_level::validate_unmodelled_level;
+pub(crate) use unmodelled_package::validate_unmodelled_packages;
 pub(crate) use unused_namespace::validate_unused_namespaces;
 
 /// What an issue means: a rule of the SBML standard, or a diagnostic of this library.

@@ -4511,6 +4511,22 @@ impl From<biodivine_lib_sbml::core::Model> for PyModel {
 
 #[pymethods]
 impl PyModel {
+    /// The `active_objective` of this object, or `None`.
+    #[getter]
+    fn active_objective(&self) -> Option<String> {
+        self.inner
+            .active_objective()
+            .map(|it| it.as_str().to_string())
+    }
+
+    /// Sets the `active_objective` of this object.
+    #[pyo3(signature = (objective))]
+    fn set_active_objective(&self, objective: &str) -> PyResult<()> {
+        let objective = SId::try_from(objective).map_err(value_err)?;
+        self.inner.set_active_objective(&objective);
+        Ok(())
+    }
+
     /// Creates a detached `<Model>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.

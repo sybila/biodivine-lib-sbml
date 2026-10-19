@@ -136,7 +136,8 @@ def provenance_of(rule: str) -> tuple[str, tuple[str, ...]]:
 
       * `("spec", packages)` - a specification document defines the id, in the named package(s);
       * `("lint", ())` - the id is a word, not a rule id of any specification: the library's own
-        diagnostics (`not-validated`, `unused-namespace`, `SANITY_CHECK`, `unmodelled-level`);
+        diagnostics (`SANITY_CHECK`, `not-validated`, `unused-namespace`, `unmodelled-level`,
+        `unmodelled-package`);
       * `(NO_OWNING_SPECIFICATION, ())` - the id has the *shape* of a rule id but no specification
         document in this checkout defines it. That is the disagreement with the numeric heuristic,
         and it is a decision, not an oversight: implementing such an id would implement somebody
