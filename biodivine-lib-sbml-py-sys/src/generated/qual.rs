@@ -9,6 +9,7 @@
 use crate::document::PySbml;
 use crate::element::PyElement;
 use crate::error::value_err;
+use crate::generated::comp::*;
 use crate::list::{PySbmlClass, PySbmlList};
 use crate::math::{PyMath, PyMathNode};
 use biodivine_lib_sbml::core::{MetaId, SId, SboTerm};
@@ -241,6 +242,63 @@ impl PyAbstractTerm {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PyElement::from(created.element().clone()))
+            }
+        }
+    }
+
+    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn replaced_elements(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::AbstractTerm as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
+            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
+    }
+
+    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::qual::AbstractTerm as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `replaced_by` child object, or `None` when it is absent.
+    #[getter]
+    fn replaced_by(&self) -> Option<PyReplacedBy> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::AbstractTerm as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
+            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
+    }
+
+    /// Creates the `replaced_by` child element if it does not exist and returns it.
+    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
+        let view = <biodivine_lib_sbml::qual::AbstractTerm as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyReplacedBy::from(
+                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyReplacedBy::from(created))
             }
         }
     }
@@ -578,6 +636,66 @@ impl PyDefaultTerm {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PyElement::from(created.element().clone()))
+            }
+        }
+    }
+
+    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn replaced_elements(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::DefaultTerm as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
+            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
+    }
+
+    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::qual::DefaultTerm as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `replaced_by` child object, or `None` when it is absent.
+    #[getter]
+    fn replaced_by(&self) -> Option<PyReplacedBy> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::DefaultTerm as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
+            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
+    }
+
+    /// Creates the `replaced_by` child element if it does not exist and returns it.
+    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
+        let view =
+            <biodivine_lib_sbml::qual::DefaultTerm as biodivine_lib_sbml::core::SBase>::replaced_by(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyReplacedBy::from(
+                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyReplacedBy::from(created))
             }
         }
     }
@@ -977,6 +1095,63 @@ impl PyFunctionTerm {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PyElement::from(created.element().clone()))
+            }
+        }
+    }
+
+    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn replaced_elements(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::FunctionTerm as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
+            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
+    }
+
+    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::qual::FunctionTerm as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `replaced_by` child object, or `None` when it is absent.
+    #[getter]
+    fn replaced_by(&self) -> Option<PyReplacedBy> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::FunctionTerm as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
+            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
+    }
+
+    /// Creates the `replaced_by` child element if it does not exist and returns it.
+    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
+        let view = <biodivine_lib_sbml::qual::FunctionTerm as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyReplacedBy::from(
+                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyReplacedBy::from(created))
             }
         }
     }
@@ -1438,6 +1613,70 @@ impl PyQualInput {
         }
     }
 
+    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn replaced_elements(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::QualInput as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
+            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
+    }
+
+    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::qual::QualInput as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `replaced_by` child object, or `None` when it is absent.
+    #[getter]
+    fn replaced_by(&self) -> Option<PyReplacedBy> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::qual::QualInput as biodivine_lib_sbml::core::SBase>::replaced_by(
+                &self.inner,
+            ),
+        )
+        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
+    }
+
+    /// Creates the `replaced_by` child element if it does not exist and returns it.
+    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
+        let view =
+            <biodivine_lib_sbml::qual::QualInput as biodivine_lib_sbml::core::SBase>::replaced_by(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyReplacedBy::from(
+                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -1832,6 +2071,70 @@ impl PyQualOutput {
         }
     }
 
+    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn replaced_elements(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::QualOutput as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
+            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
+    }
+
+    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::qual::QualOutput as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `replaced_by` child object, or `None` when it is absent.
+    #[getter]
+    fn replaced_by(&self) -> Option<PyReplacedBy> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::qual::QualOutput as biodivine_lib_sbml::core::SBase>::replaced_by(
+                &self.inner,
+            ),
+        )
+        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
+    }
+
+    /// Creates the `replaced_by` child element if it does not exist and returns it.
+    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
+        let view =
+            <biodivine_lib_sbml::qual::QualOutput as biodivine_lib_sbml::core::SBase>::replaced_by(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyReplacedBy::from(
+                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -2200,6 +2503,63 @@ impl PyQualitativeSpecies {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PyElement::from(created.element().clone()))
+            }
+        }
+    }
+
+    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn replaced_elements(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::QualitativeSpecies as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
+            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
+    }
+
+    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::qual::QualitativeSpecies as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `replaced_by` child object, or `None` when it is absent.
+    #[getter]
+    fn replaced_by(&self) -> Option<PyReplacedBy> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::QualitativeSpecies as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
+            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
+    }
+
+    /// Creates the `replaced_by` child element if it does not exist and returns it.
+    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
+        let view = <biodivine_lib_sbml::qual::QualitativeSpecies as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyReplacedBy::from(
+                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyReplacedBy::from(created))
             }
         }
     }
@@ -2609,6 +2969,70 @@ impl PyTransition {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PyElement::from(created.element().clone()))
+            }
+        }
+    }
+
+    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn replaced_elements(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::qual::Transition as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
+            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
+    }
+
+    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::qual::Transition as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `replaced_by` child object, or `None` when it is absent.
+    #[getter]
+    fn replaced_by(&self) -> Option<PyReplacedBy> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::qual::Transition as biodivine_lib_sbml::core::SBase>::replaced_by(
+                &self.inner,
+            ),
+        )
+        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
+    }
+
+    /// Creates the `replaced_by` child element if it does not exist and returns it.
+    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
+        let view =
+            <biodivine_lib_sbml::qual::Transition as biodivine_lib_sbml::core::SBase>::replaced_by(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyReplacedBy::from(
+                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyReplacedBy::from(created))
             }
         }
     }

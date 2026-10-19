@@ -41,7 +41,7 @@
 //!    SBML object;
 //!  * the **accessors** of the objects it extends, built from
 //!    [`OptionalSbmlChild`],
-//!    [`OptionalSbmlProperty`](crate::xml::OptionalSbmlProperty), [`XmlList`](crate::xml::XmlList)
+//!    [`OptionalSbmlProperty`](crate::xml::OptionalSbmlProperty), [`XmlList`]
 //!    and the other types of the [`xml`] module - or from the helpers of
 //!    [`ExtensionOf`], which apply the package namespace for the package;
 //!  * optionally, a [`RuleSet`] and the checks that report it ([`ExtensionValidation`]).

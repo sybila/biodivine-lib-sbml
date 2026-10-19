@@ -25,6 +25,9 @@ pub(crate) fn validate_package_rules(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     walk_and_report(root, issues, check)?;
+    // The rules of the Hierarchical Model Composition package are a pass of the same kind, and they
+    // are applied from here so that a document is walked once: see `crate::comp::validation`.
+    crate::comp::validation::validate_comp(root, issues, check)?;
     Ok(())
 }
 

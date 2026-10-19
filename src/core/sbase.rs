@@ -1,10 +1,11 @@
-use crate::constants::namespaces::{Namespace, NS_HTML, NS_MATHML, NS_SBML_CORE};
+use crate::comp::{ReplacedBy, ReplacedElement};
+use crate::constants::namespaces::{Namespace, NS_COMP, NS_HTML, NS_MATHML, NS_SBML_CORE};
 use crate::core::validation::{
     matches_sboterm_pattern, matches_sid_pattern, matches_xml_id_pattern,
 };
 use crate::xml::{
     Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild,
-    RequiredSbmlProperty, XmlElement, XmlPropertyType, XmlWrapper,
+    RequiredSbmlProperty, XmlElement, XmlList, XmlPropertyType, XmlWrapper,
 };
 use crate::Sbml;
 use embed_doc_image::embed_doc_image;
@@ -246,6 +247,32 @@ pub trait SBase: XmlWrapper {
         self.optional_sbml_child("annotation")
     }
 
+    /// The `listOfReplacedElements` child of this object, when the Hierarchical Model Composition
+    /// package applies: the submodel components that this object replaces.
+    ///
+    /// The package extends `SBase`, so the child is permitted on **every** SBML object, of the core
+    /// and of every other package ([`crate::comp`] documents the extension). The accessor is
+    /// therefore one default method of this trait rather than an accessor of each type: the object
+    /// holding the list is the one *doing* the replacing, and each item names what it replaces
+    /// ([`ReplacedElement`]).
+    ///
+    /// The read follows the comp namespace the *document* binds, and a document that does not
+    /// declare the package simply has no such child.
+    fn replaced_elements(&self) -> OptionalSbmlChild<'_, XmlList<ReplacedElement>> {
+        self.optional_package_child("listOfReplacedElements", NS_COMP, false)
+    }
+
+    /// The `replacedBy` child of this object, when the Hierarchical Model Composition package
+    /// applies: the submodel component that replaces this object.
+    ///
+    /// It is the converse of [`SBase::replaced_elements`], and like it a child the package adds to
+    /// every SBML object ([`crate::comp`] documents the extension). A `replacedBy` adds one
+    /// reference to a component of a submodel, and the object holding it is the one *being*
+    /// replaced ([`ReplacedBy`]).
+    fn replaced_by(&self) -> OptionalSbmlChild<'_, ReplacedBy> {
+        self.optional_package_child("replacedBy", NS_COMP, false)
+    }
+
     /// Returns the root [`Sbml`] object, assuming the root of the containing document is an
     /// `<sbml>` tag. For detached elements, this uses the internal [`Document`] reference
     /// to get the document root directly.
@@ -314,6 +341,28 @@ pub(crate) trait SbmlUtils: SBase {
         _required: bool,
     ) -> OptionalSbmlChild<'_, T> {
         OptionalSbmlChild::new(self.xml_element(), name, extension)
+    }
+
+    /// An optional package child whose element the specification declares under more than one
+    /// spelling: `name` is the one this crate writes and the one a read looks for first, and
+    /// `alternate_names` are further names a read accepts.
+    ///
+    /// The one user is the recursive `sBaseRef` child of the Hierarchical Model Composition package,
+    /// whose lower-case spelling `sbaseRef` is deprecated but legal (rule `comp-20711`). An element
+    /// with one spelling uses [`SbmlUtils::optional_package_child`] instead.
+    #[inline(always)]
+    fn optional_package_child_spelled<T: XmlWrapper>(
+        &self,
+        name: &'static str,
+        alternate_names: &'static [&'static str],
+        extension: Namespace,
+    ) -> OptionalSbmlChild<'_, T> {
+        OptionalSbmlChild::new_with_alternate_names(
+            self.xml_element(),
+            name,
+            alternate_names,
+            extension,
+        )
     }
 
     #[inline(always)]

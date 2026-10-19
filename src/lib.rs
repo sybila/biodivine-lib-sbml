@@ -140,8 +140,16 @@ use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::type_check::{type_check_problems, CanTypeCheck};
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, Model, SBase, SId};
-use crate::xml::{OptionalSbmlChild, OptionalXmlChild, SbmlObject, XmlElement, XmlWrapper};
+use crate::xml::{
+    OptionalSbmlChild, OptionalXmlChild, SbmlObject, XmlElement, XmlList, XmlWrapper,
+};
 
+/// The **Hierarchical Model Composition** package: [`Submodel`][comp::Submodel] and the model
+/// definitions it instantiates ([`ModelDefinition`][comp::ModelDefinition],
+/// [`ExternalModelDefinition`][comp::ExternalModelDefinition]), the [ports][comp::Port] a model
+/// exposes, and the [deletions][comp::Deletion] and [replacements][comp::ReplacedElement] that adapt
+/// an instantiation.
+pub mod comp;
 /// The **FBC** (Flux Balance Constraints) package: [`GeneProduct`][constraint::GeneProduct],
 /// [`Objective`][constraint::Objective], the flux bounds of a reaction and the gene-product
 /// association of FBC Version 2.
@@ -214,10 +222,10 @@ pub use crate::cancellation::CancellationCheck;
 /// extends; see its own documentation for exactly what a membership in that set means.
 pub use crate::constants::namespaces::{
     is_package_namespace_of, package_of_namespace_url, package_urls_of, written_url_of,
-    COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS, NS_EMPTY, NS_FBC, NS_HTML,
-    NS_LAYOUT, NS_MATHML, NS_QUAL, NS_SBML_CORE, NS_XSI, QUAL_NAMESPACE_URLS, SBML_ROOT_NAMESPACES,
-    URL_EMPTY, URL_HTML, URL_MATHML, URL_PACKAGE_FBC, URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL,
-    URL_SBML_CORE, URL_XSI,
+    COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS, NS_COMP, NS_EMPTY, NS_FBC,
+    NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_SBML_CORE, NS_XSI, QUAL_NAMESPACE_URLS,
+    SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML, URL_MATHML, URL_PACKAGE_COMP, URL_PACKAGE_FBC,
+    URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL, URL_SBML_CORE, URL_XSI,
 };
 
 /// Writes the `xsi:type` attribute of an element, declaring the XML Schema instance namespace on it
@@ -375,6 +383,33 @@ impl Sbml {
     /// The `model` child of the `<sbml>` container, if the document has one.
     pub fn model(&self) -> OptionalSbmlChild<'_, Model> {
         OptionalSbmlChild::new_object_model(&self.sbml_root, "model", NS_SBML_CORE)
+    }
+
+    /// The `listOfModelDefinitions` child of the `<sbml>` container, as a list of
+    /// [`ModelDefinition`](comp::ModelDefinition), if the document has one.
+    ///
+    /// The list belongs to the Hierarchical Model Composition package, which is the one package
+    /// whose objects live *outside* the model: a composed document holds its model definitions
+    /// beside its `<model>`, and its submodels instantiate them. The definition a
+    /// [`Submodel`](comp::Submodel) names in its `model_ref` is looked up here.
+    pub fn model_definitions(&self) -> OptionalSbmlChild<'_, XmlList<comp::ModelDefinition>> {
+        OptionalSbmlChild::new_object_model(&self.sbml_root, "listOfModelDefinitions", NS_COMP)
+    }
+
+    /// The `listOfExternalModelDefinitions` child of the `<sbml>` container, as a list of
+    /// [`ExternalModelDefinition`](comp::ExternalModelDefinition), if the document has one.
+    ///
+    /// The items are definitions that live in another document: each carries the location of that
+    /// document (`source`) and the identifier of the model inside it (`model_ref`). Neither is
+    /// resolved by this crate; the list is the declaration, not the content.
+    pub fn external_model_definitions(
+        &self,
+    ) -> OptionalSbmlChild<'_, XmlList<comp::ExternalModelDefinition>> {
+        OptionalSbmlChild::new_object_model(
+            &self.sbml_root,
+            "listOfExternalModelDefinitions",
+            NS_COMP,
+        )
     }
 
     /// The `level` attribute of the `<sbml>` container.

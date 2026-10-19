@@ -36,14 +36,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_abstract_rule.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_abstract_rule.set_item(
         "methods",
@@ -93,14 +98,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_abstract_term.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_abstract_term.set_item(
         "methods",
@@ -150,14 +160,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_algebraic_rule.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_algebraic_rule.set_item(
         "methods",
@@ -211,14 +226,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_and.set_item(
         "lists",
-        PyList::new(py, vec!["and"].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["and", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_and.set_item(
         "methods",
@@ -408,14 +428,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_assignment_rule.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_assignment_rule.set_item(
         "methods",
@@ -469,14 +494,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_association.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_association.set_item(
         "methods",
@@ -570,14 +600,25 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "dimensions", "notes", "position"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "annotation",
+                "dimensions",
+                "notes",
+                "position",
+                "replaced_by",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_bounding_box.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_bounding_box.set_item(
         "methods",
@@ -722,14 +763,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_compartment.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_compartment.set_item(
         "methods",
@@ -784,14 +830,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "bounding_box", "notes"]
+            vec!["annotation", "bounding_box", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_compartment_glyph.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_compartment_glyph.set_item(
         "methods",
@@ -846,14 +897,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "message", "notes"]
+            vec!["annotation", "math", "message", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_constraint.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_constraint.set_item(
         "methods",
@@ -956,6 +1012,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "base_point2",
                 "end",
                 "notes",
+                "replaced_by",
                 "start",
             ]
             .into_iter()
@@ -964,7 +1021,12 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
     entry_cubic_bezier.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_cubic_bezier.set_item(
         "methods",
@@ -1017,7 +1079,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1026,7 +1088,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["curve_segments"]
+            vec!["curve_segments", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1081,14 +1143,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_default_term.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_default_term.set_item(
         "methods",
@@ -1188,14 +1255,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_delay.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_delay.set_item(
         "methods",
@@ -1225,6 +1297,72 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Delay", entry_delay)?;
+    let entry_deletion = PyDict::new(py);
+    entry_deletion.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_deletion.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_deletion.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_deletion.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_deletion.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "expected_tag_name",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("Deletion", entry_deletion)?;
     let entry_dimensions = PyDict::new(py);
     entry_dimensions.set_item(
         "attributes",
@@ -1249,14 +1387,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_dimensions.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_dimensions.set_item(
         "methods",
@@ -1308,16 +1451,23 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "delay", "notes", "priority", "trigger"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "annotation",
+                "delay",
+                "notes",
+                "priority",
+                "replaced_by",
+                "trigger",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_event.set_item(
         "lists",
         PyList::new(
             py,
-            vec!["event_assignments"]
+            vec!["event_assignments", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1374,14 +1524,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_event_assignment.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_event_assignment.set_item(
         "methods",
@@ -1411,6 +1566,72 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("EventAssignment", entry_event_assignment)?;
+    let entry_external_model_definition = PyDict::new(py);
+    entry_external_model_definition.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "md5",
+                "meta_id",
+                "model_ref",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "source",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_external_model_definition.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_external_model_definition.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_external_model_definition.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_external_model_definition.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("ExternalModelDefinition", entry_external_model_definition)?;
     let entry_fbc_reaction = PyDict::new(py);
     entry_fbc_reaction.set_item(
         "attributes",
@@ -1434,14 +1655,24 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "gene_product_association", "notes"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "annotation",
+                "gene_product_association",
+                "notes",
+                "replaced_by",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_fbc_reaction.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_fbc_reaction.set_item(
         "methods",
@@ -1496,14 +1727,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_fbc_species.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_fbc_species.set_item(
         "methods",
@@ -1558,14 +1794,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_flux_objective.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_flux_objective.set_item(
         "methods",
@@ -1617,14 +1858,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_function_definition.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_function_definition.set_item(
         "methods",
@@ -1678,14 +1924,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_function_term.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_function_term.set_item(
         "methods",
@@ -1741,14 +1992,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_gene_product.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_gene_product.set_item(
         "methods",
@@ -1799,7 +2055,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "gene_product_ref", "notes"]
+            vec!["annotation", "gene_product_ref", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1808,7 +2064,9 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["and", "or"].into_iter().map(|it: &str| it.to_string()),
+            vec!["and", "or", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_gene_product_association.set_item(
@@ -1860,14 +2118,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_gene_product_ref.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_gene_product_ref.set_item(
         "methods",
@@ -1923,16 +2186,22 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "bounding_box", "curve", "notes"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "annotation",
+                "bounding_box",
+                "curve",
+                "notes",
+                "replaced_by",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_general_glyph.set_item(
         "lists",
         PyList::new(
             py,
-            vec!["reference_glyphs", "sub_glyphs"]
+            vec!["reference_glyphs", "replaced_elements", "sub_glyphs"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1990,14 +2259,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "bounding_box", "notes"]
+            vec!["annotation", "bounding_box", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_graphical_object.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_graphical_object.set_item(
         "methods",
@@ -2050,14 +2324,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_initial_assignment.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_initial_assignment.set_item(
         "methods",
@@ -2109,7 +2388,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2118,7 +2397,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["local_parameters"]
+            vec!["local_parameters", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2218,7 +2497,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "dimensions", "notes"]
+            vec!["annotation", "dimensions", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2231,6 +2510,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "additional_graph_obj",
                 "compartment_glyphs",
                 "reaction_glyphs",
+                "replaced_elements",
                 "species_glyphs",
                 "text_glyphs",
             ]
@@ -2294,6 +2574,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "base_point2",
                 "end",
                 "notes",
+                "replaced_by",
                 "start",
             ]
             .into_iter()
@@ -2302,7 +2583,12 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
     entry_line_segment.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_line_segment.set_item(
         "methods",
@@ -2355,14 +2641,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_local_parameter.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_local_parameter.set_item(
         "methods",
@@ -2467,7 +2758,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2486,10 +2777,13 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "layouts",
                 "objectives",
                 "parameters",
+                "ports",
                 "qual_species",
                 "reactions",
+                "replaced_elements",
                 "rules",
                 "species",
+                "submodels",
                 "transitions",
                 "unit_definitions",
             ]
@@ -2526,6 +2820,72 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Model", entry_model)?;
+    let entry_model_definition = PyDict::new(py);
+    entry_model_definition.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_model_definition.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_model_definition.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_model_definition.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_model_definition.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "expected_tag_name",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("ModelDefinition", entry_model_definition)?;
     let entry_modifier_species_reference = PyDict::new(py);
     entry_modifier_species_reference.set_item(
         "attributes",
@@ -2548,14 +2908,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_modifier_species_reference.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_modifier_species_reference.set_item(
         "methods",
@@ -2607,7 +2972,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2616,7 +2981,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["flux_objectives"]
+            vec!["flux_objectives", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2670,14 +3035,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_or.set_item(
         "lists",
-        PyList::new(py, vec!["or"].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["or", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_or.set_item(
         "methods",
@@ -2778,14 +3148,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_parameter.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_parameter.set_item(
         "methods",
@@ -2929,14 +3304,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_point.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_point.set_item(
         "methods",
@@ -2966,6 +3346,72 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Point", entry_point)?;
+    let entry_port = PyDict::new(py);
+    entry_port.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_port.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_port.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_port.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_port.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "expected_tag_name",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("Port", entry_port)?;
     let entry_priority = PyDict::new(py);
     entry_priority.set_item(
         "attributes",
@@ -2988,14 +3434,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_priority.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_priority.set_item(
         "methods",
@@ -3050,14 +3501,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_qual_input.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_qual_input.set_item(
         "methods",
@@ -3111,14 +3567,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_qual_output.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_qual_output.set_item(
         "methods",
@@ -3173,14 +3634,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_qualitative_species.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_qualitative_species.set_item(
         "methods",
@@ -3233,14 +3699,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_rate_rule.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_rate_rule.set_item(
         "methods",
@@ -3296,7 +3767,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "kinetic_law", "notes"]
+            vec!["annotation", "kinetic_law", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3305,7 +3776,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["modifiers", "products", "reactants"]
+            vec!["modifiers", "products", "reactants", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3361,16 +3832,22 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "bounding_box", "curve", "notes"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "annotation",
+                "bounding_box",
+                "curve",
+                "notes",
+                "replaced_by",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_reaction_glyph.set_item(
         "lists",
         PyList::new(
             py,
-            vec!["species_reference_glyphs"]
+            vec!["replaced_elements", "species_reference_glyphs"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3431,14 +3908,25 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "bounding_box", "curve", "notes"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "annotation",
+                "bounding_box",
+                "curve",
+                "notes",
+                "replaced_by",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_reference_glyph.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_reference_glyph.set_item(
         "methods",
@@ -3471,6 +3959,209 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("ReferenceGlyph", entry_reference_glyph)?;
+    let entry_replaced_by = PyDict::new(py);
+    entry_replaced_by.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "submodel_ref",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_replaced_by.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_replaced_by.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_replaced_by.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_replaced_by.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "expected_tag_name",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("ReplacedBy", entry_replaced_by)?;
+    let entry_replaced_element = PyDict::new(py);
+    entry_replaced_element.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "conversion_factor",
+                "deletion",
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "submodel_ref",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_replaced_element.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_replaced_element.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_replaced_element.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_replaced_element.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "expected_tag_name",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("ReplacedElement", entry_replaced_element)?;
+    let entry_s_base_ref = PyDict::new(py);
+    entry_s_base_ref.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "id_ref",
+                "meta_id",
+                "meta_id_ref",
+                "name",
+                "port_ref",
+                "sbml_root",
+                "sbo_term",
+                "unit_ref",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_s_base_ref.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by", "s_base_ref"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_s_base_ref.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_s_base_ref.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_s_base_ref.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("SBaseRef", entry_s_base_ref)?;
     let entry_semantics = PyDict::new(py);
     entry_semantics.set_item(
         "attributes",
@@ -3590,14 +4281,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_species.set_item(
         "methods",
@@ -3650,14 +4346,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "bounding_box", "notes"]
+            vec!["annotation", "bounding_box", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_glyph.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_species_glyph.set_item(
         "methods",
@@ -3714,14 +4415,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_reference.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_species_reference.set_item(
         "methods",
@@ -3776,14 +4482,25 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "bounding_box", "curve", "notes"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "annotation",
+                "bounding_box",
+                "curve",
+                "notes",
+                "replaced_by",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_reference_glyph.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_species_reference_glyph.set_item(
         "methods",
@@ -3816,6 +4533,72 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("SpeciesReferenceGlyph", entry_species_reference_glyph)?;
+    let entry_submodel = PyDict::new(py);
+    entry_submodel.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "extent_conversion_factor",
+                "id",
+                "meta_id",
+                "model_ref",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "time_conversion_factor",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_submodel.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_submodel.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["deletions", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_submodel.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_submodel.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("Submodel", entry_submodel)?;
     let entry_text_glyph = PyDict::new(py);
     entry_text_glyph.set_item(
         "attributes",
@@ -3841,14 +4624,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "bounding_box", "notes"]
+            vec!["annotation", "bounding_box", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_text_glyph.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_text_glyph.set_item(
         "methods",
@@ -3902,7 +4690,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3911,7 +4699,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["function_terms", "inputs", "outputs"]
+            vec!["function_terms", "inputs", "outputs", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3968,14 +4756,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "math", "notes"]
+            vec!["annotation", "math", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_trigger.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_trigger.set_item(
         "methods",
@@ -4031,14 +4824,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_unit.set_item(
         "lists",
-        PyList::new(py, vec![].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_unit.set_item(
         "methods",
@@ -4089,14 +4887,19 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "children",
         PyList::new(
             py,
-            vec!["annotation", "notes"]
+            vec!["annotation", "notes", "replaced_by"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_unit_definition.set_item(
         "lists",
-        PyList::new(py, vec!["units"].into_iter().map(|it: &str| it.to_string()))?,
+        PyList::new(
+            py,
+            vec!["replaced_elements", "units"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
     )?;
     entry_unit_definition.set_item(
         "methods",

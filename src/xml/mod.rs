@@ -11,7 +11,7 @@
 //!    type-safe access to a single attribute of an element.
 //!  - [XmlChild](crate::xml::XmlChild) (with the [OptionalXmlChild], [RequiredXmlChild](crate::xml::RequiredXmlChild) and [XmlChildDefault](crate::xml::XmlChildDefault)
 //!    variants): type-safe access to a single child element.
-//!  - [XmlList](crate::xml::XmlList): a typed list of child elements.
+//!  - [XmlList]: a typed list of child elements.
 //!  - [XmlPropertyType](crate::xml::XmlPropertyType): conversion between an attribute value and a Rust type.
 //!  - [XmlSubtype](crate::xml::XmlSubtype) / [XmlSupertype](crate::xml::XmlSupertype): a safe downcast/upcast mechanism between related object
 //!    types.

@@ -225,11 +225,12 @@ pub const LAYOUT_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_LAYOUT];
 /// occurrences). 91 documents of the compared corpus halves bind it.
 pub const QUAL_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_QUAL];
 
-/// The accepted namespace URL set of **Whole Model Hierarchical Composition** (`comp`), one entry
-/// per published version.
-///
-/// The crate does not model the content of this package yet, so these URLs are published as part of
-/// the extension surface and for the unit that implements it:
+/// The namespace URL of the **Hierarchical Model Composition** package (Version 1), which this
+/// crate writes with.
+pub const URL_PACKAGE_COMP: &str = "http://www.sbml.org/sbml/level3/version1/comp/version1";
+
+/// The accepted namespace URL set of **Hierarchical Model Composition** (`comp`), one entry per
+/// published version.
 ///
 /// | version | URL | source |
 /// | --- | --- | --- |
@@ -241,8 +242,15 @@ pub const QUAL_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_QUAL];
 /// `comp/version1` (the released PDF states it, which is what settles it). 246 documents of the
 /// compared corpus halves bind Version 1; **no document binds Version 2**, so that entry is pinned
 /// by its own test rather than by the corpus.
+///
+/// The content model this crate describes ([`crate::comp`]) is the Version 1 one: that is the
+/// version [`URL_PACKAGE_COMP`] names, the one the element tables are keyed on, and the one the
+/// crate writes. A document that binds the Version 2 URL is still a comp document on the read path
+/// (every child and property lookup follows the document's own URL), but its *checks* are the
+/// Version 1 ones, which the validation layer therefore keeps out of the content-model checks
+/// (see `crate::core::validation::type_check`).
 pub const COMP_NAMESPACE_URLS: &[&str] = &[
-    "http://www.sbml.org/sbml/level3/version1/comp/version1",
+    URL_PACKAGE_COMP,
     "http://www.sbml.org/sbml/level3/version2/comp/version2",
 ];
 
@@ -317,7 +325,8 @@ pub fn is_package_namespace_of(url: &str, prefix: &str) -> bool {
 }
 
 /// The URL of the package `prefix` that the crate writes with, i.e. the URL of its namespace
-/// constant ([`NS_FBC`], [`NS_LAYOUT`], [`NS_QUAL`], and [`URL_SBML_CORE`] for the core).
+/// constant ([`NS_FBC`], [`NS_LAYOUT`], [`NS_QUAL`], [`NS_COMP`], and [`URL_SBML_CORE`] for the
+/// core).
 ///
 /// A write always uses this URL and the conventional prefix; the accepted sets above are for reading
 /// a document somebody else wrote. The two questions are separate on purpose: an extension that
@@ -357,6 +366,14 @@ pub const NS_LAYOUT: Namespace = ("layout", URL_PACKAGE_LAYOUT);
 /// The namespace of the **Qual** package, as the `(prefix, url)` pair this crate writes names
 /// with.
 pub const NS_QUAL: Namespace = ("qual", URL_PACKAGE_QUAL);
+
+/// The namespace of the **Hierarchical Model Composition** package, as the `(prefix, url)` pair
+/// this crate writes names with.
+///
+/// The package is identified by [`COMP_NAMESPACE_URLS`] on the read path; this constant is the
+/// Version 1 URL, which is what the element tables of [`crate::comp`] describe and what a new
+/// `comp:` element or attribute is written with.
+pub const NS_COMP: Namespace = ("comp", URL_PACKAGE_COMP);
 
 /// Whether the document that owns `element` uses the package version the crate models, i.e. binds
 /// one of the namespace URLs of that package whose name the tables use.
@@ -446,7 +463,7 @@ pub(crate) fn qualified_name(
 /// The distinction matters for rule 10102, which is about an element or attribute "in an SBML
 /// namespace" that no specification defines: a URL under the SBML tree that is *not* shaped like a
 /// namespace of the standard (for example `http://www.sbml.org/sbml/version1`, which the corpus
-/// uses) is exactly that case, while a package namespace this crate does not model (spatial, comp,
+/// uses) is exactly that case, while a package namespace this crate does not model (spatial,
 /// multi, groups, fbc version 3, ...) is a namespace of the standard and its content is the
 /// package's business, not an error.
 pub(crate) fn is_well_formed_sbml_namespace(url: &str) -> bool {
@@ -499,7 +516,7 @@ pub(crate) fn is_foreign_namespace(url: &str) -> bool {
 /// ([`FBC_NAMESPACE_URLS`], ...), reached through [`package_urls_of`] and
 /// [`package_of_namespace_url`]. A package version therefore does not take a second entry here; it
 /// takes one in the URL set of its package.
-const KNOWN_NAMESPACES: [Namespace; 4] = [NS_SBML_CORE, NS_LAYOUT, NS_QUAL, NS_FBC];
+const KNOWN_NAMESPACES: [Namespace; 5] = [NS_SBML_CORE, NS_LAYOUT, NS_QUAL, NS_FBC, NS_COMP];
 
 /// The conventional prefixes of the SBML *packages* this crate types, in alphabetical order.
 ///
@@ -748,8 +765,14 @@ mod tests {
         assert_eq!(FBC_NAMESPACE_URLS[1], URL_PACKAGE_FBC);
         assert_eq!(written_url_of("layout"), Some(URL_PACKAGE_LAYOUT));
         assert_eq!(written_url_of("qual"), Some(URL_PACKAGE_QUAL));
-        // A package without a written representation (the crate models no COMP types) has none.
-        assert_eq!(written_url_of("comp"), None);
+        // comp writes its Version 1 URL, which is the first entry of its accepted set (the second
+        // entry is the Version 2 URL, which no document of the corpus binds and the crate never
+        // writes).
+        assert_eq!(written_url_of("comp"), Some(URL_PACKAGE_COMP));
+        assert_eq!(NS_COMP, ("comp", URL_PACKAGE_COMP));
+        assert_eq!(COMP_NAMESPACE_URLS[0], URL_PACKAGE_COMP);
+        // A package the crate describes no content model for has no written representation.
+        assert_eq!(written_url_of("spatial"), None);
         assert_eq!(package_urls_of("spatial"), None);
     }
 

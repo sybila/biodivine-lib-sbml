@@ -43,6 +43,7 @@ MODULE_FILES = {
     "layout": "layout.rs",
     "qual": "qual.rs",
     "constraint": "constraint.rs",
+    "comp": "comp.rs",
     "math": "math_elements.rs",
 }
 

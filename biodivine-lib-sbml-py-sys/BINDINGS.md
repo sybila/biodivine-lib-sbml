@@ -28,27 +28,27 @@ inventory (the script fails otherwise).
 | rule | matches | status | python surface | reason | items |
 | --- | --- | --- | --- | --- | --- |
 | `foreign` | an item re-exported from another crate | **bound** | {n/a: the other crate binds it} | The item is not this crate's type: `biodivine-lib-xml-dom` declares it, and its own `_sys` crate binds it. Python sees the one class of that crate (`biodivine_sys.xml_dom`), which is what makes the two libraries share document types instead of duplicating them. | 1 |
-| `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 16 |
-| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 71 |
-| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 134 |
-| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 77 |
+| `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 18 |
+| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 79 |
+| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 156 |
+| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 81 |
 | `math-accessor` | a MathML accessor | **bound** | `<Owner>.<name>` | Returns `MathNode` (a typed formula node) or a unit conversion; both have Python classes. | 47 |
 | `supertype-constructor` | the omitted constructor of a supertype | **not bound** | - (the concrete classes have constructors) | `AbstractRule`, `AbstractTerm` and `Association` are supertypes whose first declared name is that of a concrete sibling, so the crate deliberately omits their generated identity constructor: a bare element of such a type is not what a caller wants. The concrete classes (`AlgebraicRule`, `DefaultTerm`, `GeneProductRef`, ...) have their constructors, and the declared form of the omitted one is still reachable through those. | 1 |
-| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 111 |
+| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 127 |
 | `lookup` | a lookup by element or by identifier | **bound** | `<Owner>.<name>` | Answers a question about an element or a document; the element argument is the xml-dom `Element` the binding already exposes. | 3 |
-| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 312 |
-| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 56 |
-| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 72 |
-| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 72 |
+| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 480 |
+| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 64 |
+| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 80 |
+| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 80 |
 | `xml-default` | the `XmlDefault` constructor | **bound** | <Owner>.default | The trait's `default(document)` is the same as the generated `new_empty(document)`; the binding exposes it under the name the Rust API gives it. | 13 |
-| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 504 |
-| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 1564 |
-| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 143 |
+| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 560 |
+| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 1692 |
+| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 159 |
 | `value-newtype` | an SBML value type (`SId`, `MetaId`, `SboTerm`) | **not bound** | - (a `str` in Python) | A distinct Rust type for a value, not an element wrapper: it exists so that an identifier cannot be confused with a name inside Rust. Python passes the string, and the accessor validates it (`SId::try_from`), raising `ValueError` on a malformed identifier -- which is the same error the Rust conversion produces. | 3 |
 | `value-conversion` | a `XmlPropertyType` conversion member | **not bound** | - (the accessor converts the string) | The read/write half of the attribute conversion (`try_get`, `set`, `trims_whitespace`). It is what the flattened accessors call; Python sees the value (a number, a bool, a string) and never the conversion, exactly as `XmlProperty` hides it in Rust. | 24 |
-| `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 71 |
-| `blanket-listing` | a member of the blanket `XmlSubtype` implementation on a supertype | **not bound** | - (the cast belongs to the subtypes) | Rustdoc lists the blanket `XmlSubtype` implementation on every wrapper type page, but it applies only to the *subtypes*: this type is a supertype (`impl XmlSupertype for it`), so the cast has no target. The same operations are bound on each subtype class (rule `subtype-cast`), which is where Python calls them. | 9 |
-| `supertype-cast` | a generic subtype lookup | **not bound** | - (the subtype class carries the same cast) | `try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and `is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of the subtype class (rule `subtype-cast`), so no capability is lost. | 28 |
+| `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 91 |
+| `blanket-listing` | a member of the blanket `XmlSubtype` implementation on a supertype | **not bound** | - (the cast belongs to the subtypes) | Rustdoc lists the blanket `XmlSubtype` implementation on every wrapper type page, but it applies only to the *subtypes*: this type is a supertype (`impl XmlSupertype for it`), so the cast has no target. The same operations are bound on each subtype class (rule `subtype-cast`), which is where Python calls them. | 11 |
+| `supertype-cast` | a generic subtype lookup | **not bound** | - (the subtype class carries the same cast) | `try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and `is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of the subtype class (rule `subtype-cast`), so no capability is lost. | 36 |
 | `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 24 |
 | `bound-type-member` | an inherent member of a bound non-wrapper type | **bound** | <Owner>.<name> | An inherent method of a type the binding exposes as a class (`MathNode`, `MathNodeKind`, `MathOperator`, `MathConstant`, `MathSymbol`, `SbmlUnits`, `RuleSet`, `RuleDescriptor`, `SbmlIssue`, `ExtensionError`): it becomes a method or a classmethod of that class. | 42 |
 | `foreign-member` | a member of an item re-exported from another crate | **not bound** | - (the other crate binds it) | The type belongs to `biodivine-lib-xml-dom`, and its operations are bound by that crate's `_sys` crate: Python calls them on the `xml_dom` class of the same object. | 57 |
@@ -56,7 +56,7 @@ inventory (the script fails otherwise).
 | `view-struct` | a property/child view or list container | **not bound** | - (flattened into the owning class) | A borrowed view over one attribute, one child or a list of children. Its behaviour arrives in Python as the flattened accessor of the owning class (see the `property` and `child` rules) and as the `SbmlList` class for the list operations, so no view object is ever handed to Python. | 19 |
 | `xml-element` | `xml::XmlElement` | **not bound** | `biodivine_sys.xml_dom.Element` | This crate's element newtype wraps xml-dom's `Element` (which owns the namespace-aware operations); Python works with the `Element` directly, so it is one class rather than a wrapper around a wrapper. | 1 |
 | `type-alias` | a type alias | **not bound** | - | Python has no type aliases: `SbmlResult<T>` is expressed by exceptions, and `Namespace` (a pair of strings) appears as the namespace constants and as the `(prefix, url)` tuple of `ELEMENT_NAMESPACE`. | 2 |
-| `namespace-const` | a namespace constant | **bound** | module constant | The namespace prefixes and URLs are data an extension needs; they are module-level constants of the Python module, as `(prefix, url)` strings. | 16 |
+| `namespace-const` | a namespace constant | **bound** | module constant | The namespace prefixes and URLs are data an extension needs; they are module-level constants of the Python module, as `(prefix, url)` strings. | 18 |
 | `root-namespaces` | `SBML_ROOT_NAMESPACES` and the package namespace URL tables | **bound** | module constant | The published SBML root namespaces and the per-package URL tables, as frozen sets of strings (the identity matrix the model-resolution rules use). | 5 |
 | `version-const` | `VERSION` | **bound** | `__version__` | The version of the library crate, so that a consumer reports the number the library declares instead of repeating it; the Python module exposes it as `__version__`. | 1 |
 | `free-fn` | a free function | **bound** | module function | A plain function over values the binding exposes (namespace URLs, elements), so it maps to a module-level Python function of the same name. | 6 |
@@ -93,9 +93,9 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **4248 items** in total, of which **1781 are bound** and **2467 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **4728 items** in total, of which **2095 are bound** and **2633 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The second, independent measure is a scan of the crate sources, which finds 493 `pub fn`, 101 `pub struct`, 18 `pub enum`, 20 `pub trait`, 50 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The second, independent measure is a scan of the crate sources, which finds 531 `pub fn`, 109 `pub struct`, 18 `pub enum`, 20 `pub trait`, 52 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 
@@ -116,6 +116,7 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `CancellationCheck::type_id` | method (Any) | not bound | - | `cancellation` |
 | `FBC_NAMESPACE_URLS` | constant | bound | FBC_NAMESPACE_URLS | `root-namespaces` |
 | `LAYOUT_NAMESPACE_URLS` | constant | bound | LAYOUT_NAMESPACE_URLS | `root-namespaces` |
+| `NS_COMP` | constant | bound | NS_COMP | `namespace-const` |
 | `NS_EMPTY` | constant | bound | NS_EMPTY | `namespace-const` |
 | `NS_FBC` | constant | bound | NS_FBC | `namespace-const` |
 | `NS_HTML` | constant | bound | NS_HTML | `namespace-const` |
@@ -218,6 +219,7 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `Sbml::declares_modelled_package` | method | bound | Sbml.declares_modelled_package | `document` |
 | `Sbml::default` | method (Default) | not bound | - | `standard` |
 | `Sbml::element_names` | method (SbmlObject) | bound | Sbml.element_names | `sbml-object-identity` |
+| `Sbml::external_model_definitions` | method | bound | Sbml.external_model_definitions | `document` |
 | `Sbml::fmt` | method (Debug) | not bound | - | `standard` |
 | `Sbml::from` | method (From) | not bound | - | `standard` |
 | `Sbml::id` | method (SBase) | bound | Sbml.id | `trait-accessor` |
@@ -227,10 +229,13 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `Sbml::matches_element` | method (SbmlObject) | bound | Sbml.matches_element | `sbml-object-identity` |
 | `Sbml::meta_id` | method (SBase) | bound | Sbml.meta_id | `trait-accessor` |
 | `Sbml::model` | method | bound | Sbml.model; Sbml.create_model | `exception` |
+| `Sbml::model_definitions` | method | bound | Sbml.model_definitions | `document` |
 | `Sbml::name` | method (SBase) | bound | Sbml.name | `trait-accessor` |
 | `Sbml::notes` | method (SBase) | bound | Sbml.notes | `trait-accessor` |
 | `Sbml::read_path` | method | bound | Sbml.read_path | `exception` |
 | `Sbml::read_str` | method | bound | Sbml.read_str | `exception` |
+| `Sbml::replaced_by` | method (SBase) | bound | Sbml.replaced_by | `trait-accessor` |
+| `Sbml::replaced_elements` | method (SBase) | bound | Sbml.replaced_elements | `trait-accessor` |
 | `Sbml::root` | method | bound | Sbml.root | `document` |
 | `Sbml::sbml_root` | method (SBase) | bound | Sbml.sbml_root | `sbase` |
 | `Sbml::sbo_term` | method (SBase) | bound | Sbml.sbo_term | `trait-accessor` |
@@ -322,12 +327,366 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `URL_EMPTY` | constant | bound | URL_EMPTY | `namespace-const` |
 | `URL_HTML` | constant | bound | URL_HTML | `namespace-const` |
 | `URL_MATHML` | constant | bound | URL_MATHML | `namespace-const` |
+| `URL_PACKAGE_COMP` | constant | bound | URL_PACKAGE_COMP | `namespace-const` |
 | `URL_PACKAGE_FBC` | constant | bound | URL_PACKAGE_FBC | `namespace-const` |
 | `URL_PACKAGE_LAYOUT` | constant | bound | URL_PACKAGE_LAYOUT | `namespace-const` |
 | `URL_PACKAGE_QUAL` | constant | bound | URL_PACKAGE_QUAL | `namespace-const` |
 | `URL_SBML_CORE` | constant | bound | URL_SBML_CORE | `namespace-const` |
 | `URL_XSI` | constant | bound | URL_XSI | `namespace-const` |
 | `VERSION` | constant | bound | __version__ | `version-const` |
+| `comp::Deletion` | struct | bound | Deletion | `wrapper-type` |
+| `comp::Deletion::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `comp::Deletion::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | Deletion.ELEMENT_NAME | `sbml-object-identity` |
+| `comp::Deletion::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | Deletion.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `comp::Deletion::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `comp::Deletion::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `comp::Deletion::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Deletion.XSI_TYPE | `sbml-object-identity` |
+| `comp::Deletion::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `comp::Deletion::annotation` | method (SBase) | bound | Deletion.annotation | `trait-accessor` |
+| `comp::Deletion::borrow` | method (Borrow) | not bound | - | `standard` |
+| `comp::Deletion::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `comp::Deletion::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::Deletion::cast_from_super` | method (XmlSubtype) | bound | Deletion.cast_from_super | `subtype-cast` |
+| `comp::Deletion::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::Deletion::clone` | method (Clone) | not bound | - | `standard` |
+| `comp::Deletion::clone_from` | method (Clone) | not bound | - | `standard` |
+| `comp::Deletion::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `comp::Deletion::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::Deletion::element_names` | method (SbmlObject) | bound | Deletion.element_names | `sbml-object-identity` |
+| `comp::Deletion::expected_tag_name` | method (XmlNamedSubtype) | bound | Deletion.expected_tag_name | `subtype-cast` |
+| `comp::Deletion::fmt` | method (Debug) | not bound | - | `standard` |
+| `comp::Deletion::from` | method (From) | not bound | - | `standard` |
+| `comp::Deletion::id` | method | bound | Deletion.id | `property` |
+| `comp::Deletion::into` | method (Into) | not bound | - | `standard` |
+| `comp::Deletion::is_element` | method (SbmlObject) | bound | Deletion.is_element | `sbml-object-identity` |
+| `comp::Deletion::matches_element` | method (SbmlObject) | bound | Deletion.matches_element | `sbml-object-identity` |
+| `comp::Deletion::meta_id` | method (SBase) | bound | Deletion.meta_id | `trait-accessor` |
+| `comp::Deletion::name` | method | bound | Deletion.name | `property` |
+| `comp::Deletion::new` | method | bound | Deletion.new | `constructor` |
+| `comp::Deletion::new_empty` | method | bound | Deletion.new_empty | `constructor` |
+| `comp::Deletion::notes` | method (SBase) | bound | Deletion.notes | `trait-accessor` |
+| `comp::Deletion::replaced_by` | method (SBase) | bound | Deletion.replaced_by | `trait-accessor` |
+| `comp::Deletion::replaced_elements` | method (SBase) | bound | Deletion.replaced_elements | `trait-accessor` |
+| `comp::Deletion::sbml_root` | method (SBase) | bound | Deletion.sbml_root | `sbase` |
+| `comp::Deletion::sbo_term` | method (SBase) | bound | Deletion.sbo_term | `trait-accessor` |
+| `comp::Deletion::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `comp::Deletion::try_cast_from_super` | method (XmlSubtype) | bound | Deletion.try_cast_from_super | `subtype-cast` |
+| `comp::Deletion::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `comp::Deletion::try_from_element` | method (SbmlObject) | bound | Deletion.try_from_element | `sbml-object-identity` |
+| `comp::Deletion::try_into` | method (TryInto) | not bound | - | `standard` |
+| `comp::Deletion::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::Deletion::upcast` | method (XmlSubtype) | bound | Deletion.upcast | `subtype-cast` |
+| `comp::Deletion::xml_element` | method (XmlWrapper) | bound | Deletion.element | `xml-wrapper` |
+| `comp::ExternalModelDefinition` | struct | bound | ExternalModelDefinition | `wrapper-type` |
+| `comp::ExternalModelDefinition::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `comp::ExternalModelDefinition::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | ExternalModelDefinition.ELEMENT_NAME | `sbml-object-identity` |
+| `comp::ExternalModelDefinition::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | ExternalModelDefinition.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `comp::ExternalModelDefinition::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::XSI_TYPE` | associatedconstant (SbmlObject) | bound | ExternalModelDefinition.XSI_TYPE | `sbml-object-identity` |
+| `comp::ExternalModelDefinition::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::annotation` | method (SBase) | bound | ExternalModelDefinition.annotation | `trait-accessor` |
+| `comp::ExternalModelDefinition::borrow` | method (Borrow) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ExternalModelDefinition::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ExternalModelDefinition::clone` | method (Clone) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::clone_from` | method (Clone) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::element_names` | method (SbmlObject) | bound | ExternalModelDefinition.element_names | `sbml-object-identity` |
+| `comp::ExternalModelDefinition::fmt` | method (Debug) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::from` | method (From) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::id` | method | bound | ExternalModelDefinition.id | `property` |
+| `comp::ExternalModelDefinition::into` | method (Into) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::is_element` | method (SbmlObject) | bound | ExternalModelDefinition.is_element | `sbml-object-identity` |
+| `comp::ExternalModelDefinition::matches_element` | method (SbmlObject) | bound | ExternalModelDefinition.matches_element | `sbml-object-identity` |
+| `comp::ExternalModelDefinition::md5` | method | bound | ExternalModelDefinition.md5 | `property` |
+| `comp::ExternalModelDefinition::meta_id` | method (SBase) | bound | ExternalModelDefinition.meta_id | `trait-accessor` |
+| `comp::ExternalModelDefinition::model_ref` | method | bound | ExternalModelDefinition.model_ref | `property` |
+| `comp::ExternalModelDefinition::name` | method | bound | ExternalModelDefinition.name | `property` |
+| `comp::ExternalModelDefinition::new` | method | bound | ExternalModelDefinition.new | `constructor` |
+| `comp::ExternalModelDefinition::new_empty` | method | bound | ExternalModelDefinition.new_empty | `constructor` |
+| `comp::ExternalModelDefinition::notes` | method (SBase) | bound | ExternalModelDefinition.notes | `trait-accessor` |
+| `comp::ExternalModelDefinition::replaced_by` | method (SBase) | bound | ExternalModelDefinition.replaced_by | `trait-accessor` |
+| `comp::ExternalModelDefinition::replaced_elements` | method (SBase) | bound | ExternalModelDefinition.replaced_elements | `trait-accessor` |
+| `comp::ExternalModelDefinition::sbml_root` | method (SBase) | bound | ExternalModelDefinition.sbml_root | `sbase` |
+| `comp::ExternalModelDefinition::sbo_term` | method (SBase) | bound | ExternalModelDefinition.sbo_term | `trait-accessor` |
+| `comp::ExternalModelDefinition::source` | method | bound | ExternalModelDefinition.source | `property` |
+| `comp::ExternalModelDefinition::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::try_from_element` | method (SbmlObject) | bound | ExternalModelDefinition.try_from_element | `sbml-object-identity` |
+| `comp::ExternalModelDefinition::try_into` | method (TryInto) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::xml_element` | method (XmlWrapper) | bound | ExternalModelDefinition.element | `xml-wrapper` |
+| `comp::ModelDefinition` | struct | bound | ModelDefinition | `wrapper-type` |
+| `comp::ModelDefinition::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `comp::ModelDefinition::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | ModelDefinition.ELEMENT_NAME | `sbml-object-identity` |
+| `comp::ModelDefinition::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | ModelDefinition.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `comp::ModelDefinition::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `comp::ModelDefinition::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `comp::ModelDefinition::XSI_TYPE` | associatedconstant (SbmlObject) | bound | ModelDefinition.XSI_TYPE | `sbml-object-identity` |
+| `comp::ModelDefinition::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `comp::ModelDefinition::annotation` | method (SBase) | bound | ModelDefinition.annotation | `trait-accessor` |
+| `comp::ModelDefinition::borrow` | method (Borrow) | not bound | - | `standard` |
+| `comp::ModelDefinition::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `comp::ModelDefinition::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ModelDefinition::cast_from_super` | method (XmlSubtype) | bound | ModelDefinition.cast_from_super | `subtype-cast` |
+| `comp::ModelDefinition::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ModelDefinition::clone` | method (Clone) | not bound | - | `standard` |
+| `comp::ModelDefinition::clone_from` | method (Clone) | not bound | - | `standard` |
+| `comp::ModelDefinition::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `comp::ModelDefinition::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::ModelDefinition::element_names` | method (SbmlObject) | bound | ModelDefinition.element_names | `sbml-object-identity` |
+| `comp::ModelDefinition::expected_tag_name` | method (XmlNamedSubtype) | bound | ModelDefinition.expected_tag_name | `subtype-cast` |
+| `comp::ModelDefinition::fmt` | method (Debug) | not bound | - | `standard` |
+| `comp::ModelDefinition::from` | method (From) | not bound | - | `standard` |
+| `comp::ModelDefinition::id` | method (SBase) | bound | ModelDefinition.id | `trait-accessor` |
+| `comp::ModelDefinition::into` | method (Into) | not bound | - | `standard` |
+| `comp::ModelDefinition::is_element` | method (SbmlObject) | bound | ModelDefinition.is_element | `sbml-object-identity` |
+| `comp::ModelDefinition::matches_element` | method (SbmlObject) | bound | ModelDefinition.matches_element | `sbml-object-identity` |
+| `comp::ModelDefinition::meta_id` | method (SBase) | bound | ModelDefinition.meta_id | `trait-accessor` |
+| `comp::ModelDefinition::name` | method (SBase) | bound | ModelDefinition.name | `trait-accessor` |
+| `comp::ModelDefinition::new` | method | bound | ModelDefinition.new | `constructor` |
+| `comp::ModelDefinition::new_empty` | method | bound | ModelDefinition.new_empty | `constructor` |
+| `comp::ModelDefinition::notes` | method (SBase) | bound | ModelDefinition.notes | `trait-accessor` |
+| `comp::ModelDefinition::replaced_by` | method (SBase) | bound | ModelDefinition.replaced_by | `trait-accessor` |
+| `comp::ModelDefinition::replaced_elements` | method (SBase) | bound | ModelDefinition.replaced_elements | `trait-accessor` |
+| `comp::ModelDefinition::sbml_root` | method (SBase) | bound | ModelDefinition.sbml_root | `sbase` |
+| `comp::ModelDefinition::sbo_term` | method (SBase) | bound | ModelDefinition.sbo_term | `trait-accessor` |
+| `comp::ModelDefinition::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `comp::ModelDefinition::try_cast_from_super` | method (XmlSubtype) | bound | ModelDefinition.try_cast_from_super | `subtype-cast` |
+| `comp::ModelDefinition::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `comp::ModelDefinition::try_from_element` | method (SbmlObject) | bound | ModelDefinition.try_from_element | `sbml-object-identity` |
+| `comp::ModelDefinition::try_into` | method (TryInto) | not bound | - | `standard` |
+| `comp::ModelDefinition::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::ModelDefinition::upcast` | method (XmlSubtype) | bound | ModelDefinition.upcast | `subtype-cast` |
+| `comp::ModelDefinition::xml_element` | method (XmlWrapper) | bound | ModelDefinition.element | `xml-wrapper` |
+| `comp::Port` | struct | bound | Port | `wrapper-type` |
+| `comp::Port::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `comp::Port::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | Port.ELEMENT_NAME | `sbml-object-identity` |
+| `comp::Port::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | Port.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `comp::Port::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `comp::Port::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `comp::Port::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Port.XSI_TYPE | `sbml-object-identity` |
+| `comp::Port::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `comp::Port::annotation` | method (SBase) | bound | Port.annotation | `trait-accessor` |
+| `comp::Port::borrow` | method (Borrow) | not bound | - | `standard` |
+| `comp::Port::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `comp::Port::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::Port::cast_from_super` | method (XmlSubtype) | bound | Port.cast_from_super | `subtype-cast` |
+| `comp::Port::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::Port::clone` | method (Clone) | not bound | - | `standard` |
+| `comp::Port::clone_from` | method (Clone) | not bound | - | `standard` |
+| `comp::Port::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `comp::Port::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::Port::element_names` | method (SbmlObject) | bound | Port.element_names | `sbml-object-identity` |
+| `comp::Port::expected_tag_name` | method (XmlNamedSubtype) | bound | Port.expected_tag_name | `subtype-cast` |
+| `comp::Port::fmt` | method (Debug) | not bound | - | `standard` |
+| `comp::Port::from` | method (From) | not bound | - | `standard` |
+| `comp::Port::id` | method | bound | Port.id | `property` |
+| `comp::Port::into` | method (Into) | not bound | - | `standard` |
+| `comp::Port::is_element` | method (SbmlObject) | bound | Port.is_element | `sbml-object-identity` |
+| `comp::Port::matches_element` | method (SbmlObject) | bound | Port.matches_element | `sbml-object-identity` |
+| `comp::Port::meta_id` | method (SBase) | bound | Port.meta_id | `trait-accessor` |
+| `comp::Port::name` | method | bound | Port.name | `property` |
+| `comp::Port::new` | method | bound | Port.new | `constructor` |
+| `comp::Port::new_empty` | method | bound | Port.new_empty | `constructor` |
+| `comp::Port::notes` | method (SBase) | bound | Port.notes | `trait-accessor` |
+| `comp::Port::replaced_by` | method (SBase) | bound | Port.replaced_by | `trait-accessor` |
+| `comp::Port::replaced_elements` | method (SBase) | bound | Port.replaced_elements | `trait-accessor` |
+| `comp::Port::sbml_root` | method (SBase) | bound | Port.sbml_root | `sbase` |
+| `comp::Port::sbo_term` | method (SBase) | bound | Port.sbo_term | `trait-accessor` |
+| `comp::Port::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `comp::Port::try_cast_from_super` | method (XmlSubtype) | bound | Port.try_cast_from_super | `subtype-cast` |
+| `comp::Port::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `comp::Port::try_from_element` | method (SbmlObject) | bound | Port.try_from_element | `sbml-object-identity` |
+| `comp::Port::try_into` | method (TryInto) | not bound | - | `standard` |
+| `comp::Port::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::Port::upcast` | method (XmlSubtype) | bound | Port.upcast | `subtype-cast` |
+| `comp::Port::xml_element` | method (XmlWrapper) | bound | Port.element | `xml-wrapper` |
+| `comp::ReplacedBy` | struct | bound | ReplacedBy | `wrapper-type` |
+| `comp::ReplacedBy::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `comp::ReplacedBy::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | ReplacedBy.ELEMENT_NAME | `sbml-object-identity` |
+| `comp::ReplacedBy::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | ReplacedBy.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `comp::ReplacedBy::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `comp::ReplacedBy::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `comp::ReplacedBy::XSI_TYPE` | associatedconstant (SbmlObject) | bound | ReplacedBy.XSI_TYPE | `sbml-object-identity` |
+| `comp::ReplacedBy::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `comp::ReplacedBy::annotation` | method (SBase) | bound | ReplacedBy.annotation | `trait-accessor` |
+| `comp::ReplacedBy::borrow` | method (Borrow) | not bound | - | `standard` |
+| `comp::ReplacedBy::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `comp::ReplacedBy::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ReplacedBy::cast_from_super` | method (XmlSubtype) | bound | ReplacedBy.cast_from_super | `subtype-cast` |
+| `comp::ReplacedBy::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ReplacedBy::clone` | method (Clone) | not bound | - | `standard` |
+| `comp::ReplacedBy::clone_from` | method (Clone) | not bound | - | `standard` |
+| `comp::ReplacedBy::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `comp::ReplacedBy::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::ReplacedBy::element_names` | method (SbmlObject) | bound | ReplacedBy.element_names | `sbml-object-identity` |
+| `comp::ReplacedBy::expected_tag_name` | method (XmlNamedSubtype) | bound | ReplacedBy.expected_tag_name | `subtype-cast` |
+| `comp::ReplacedBy::fmt` | method (Debug) | not bound | - | `standard` |
+| `comp::ReplacedBy::from` | method (From) | not bound | - | `standard` |
+| `comp::ReplacedBy::id` | method (SBase) | bound | ReplacedBy.id | `trait-accessor` |
+| `comp::ReplacedBy::into` | method (Into) | not bound | - | `standard` |
+| `comp::ReplacedBy::is_element` | method (SbmlObject) | bound | ReplacedBy.is_element | `sbml-object-identity` |
+| `comp::ReplacedBy::matches_element` | method (SbmlObject) | bound | ReplacedBy.matches_element | `sbml-object-identity` |
+| `comp::ReplacedBy::meta_id` | method (SBase) | bound | ReplacedBy.meta_id | `trait-accessor` |
+| `comp::ReplacedBy::name` | method (SBase) | bound | ReplacedBy.name | `trait-accessor` |
+| `comp::ReplacedBy::new` | method | bound | ReplacedBy.new | `constructor` |
+| `comp::ReplacedBy::new_empty` | method | bound | ReplacedBy.new_empty | `constructor` |
+| `comp::ReplacedBy::notes` | method (SBase) | bound | ReplacedBy.notes | `trait-accessor` |
+| `comp::ReplacedBy::replaced_by` | method (SBase) | bound | ReplacedBy.replaced_by | `trait-accessor` |
+| `comp::ReplacedBy::replaced_elements` | method (SBase) | bound | ReplacedBy.replaced_elements | `trait-accessor` |
+| `comp::ReplacedBy::sbml_root` | method (SBase) | bound | ReplacedBy.sbml_root | `sbase` |
+| `comp::ReplacedBy::sbo_term` | method (SBase) | bound | ReplacedBy.sbo_term | `trait-accessor` |
+| `comp::ReplacedBy::submodel_ref` | method | bound | ReplacedBy.submodel_ref | `property` |
+| `comp::ReplacedBy::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `comp::ReplacedBy::try_cast_from_super` | method (XmlSubtype) | bound | ReplacedBy.try_cast_from_super | `subtype-cast` |
+| `comp::ReplacedBy::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `comp::ReplacedBy::try_from_element` | method (SbmlObject) | bound | ReplacedBy.try_from_element | `sbml-object-identity` |
+| `comp::ReplacedBy::try_into` | method (TryInto) | not bound | - | `standard` |
+| `comp::ReplacedBy::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::ReplacedBy::upcast` | method (XmlSubtype) | bound | ReplacedBy.upcast | `subtype-cast` |
+| `comp::ReplacedBy::xml_element` | method (XmlWrapper) | bound | ReplacedBy.element | `xml-wrapper` |
+| `comp::ReplacedElement` | struct | bound | ReplacedElement | `wrapper-type` |
+| `comp::ReplacedElement::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `comp::ReplacedElement::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | ReplacedElement.ELEMENT_NAME | `sbml-object-identity` |
+| `comp::ReplacedElement::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | ReplacedElement.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `comp::ReplacedElement::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `comp::ReplacedElement::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `comp::ReplacedElement::XSI_TYPE` | associatedconstant (SbmlObject) | bound | ReplacedElement.XSI_TYPE | `sbml-object-identity` |
+| `comp::ReplacedElement::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `comp::ReplacedElement::annotation` | method (SBase) | bound | ReplacedElement.annotation | `trait-accessor` |
+| `comp::ReplacedElement::borrow` | method (Borrow) | not bound | - | `standard` |
+| `comp::ReplacedElement::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `comp::ReplacedElement::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ReplacedElement::cast_from_super` | method (XmlSubtype) | bound | ReplacedElement.cast_from_super | `subtype-cast` |
+| `comp::ReplacedElement::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ReplacedElement::clone` | method (Clone) | not bound | - | `standard` |
+| `comp::ReplacedElement::clone_from` | method (Clone) | not bound | - | `standard` |
+| `comp::ReplacedElement::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `comp::ReplacedElement::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::ReplacedElement::conversion_factor` | method | bound | ReplacedElement.conversion_factor | `property` |
+| `comp::ReplacedElement::deletion` | method | bound | ReplacedElement.deletion | `property` |
+| `comp::ReplacedElement::element_names` | method (SbmlObject) | bound | ReplacedElement.element_names | `sbml-object-identity` |
+| `comp::ReplacedElement::expected_tag_name` | method (XmlNamedSubtype) | bound | ReplacedElement.expected_tag_name | `subtype-cast` |
+| `comp::ReplacedElement::fmt` | method (Debug) | not bound | - | `standard` |
+| `comp::ReplacedElement::from` | method (From) | not bound | - | `standard` |
+| `comp::ReplacedElement::id` | method (SBase) | bound | ReplacedElement.id | `trait-accessor` |
+| `comp::ReplacedElement::into` | method (Into) | not bound | - | `standard` |
+| `comp::ReplacedElement::is_element` | method (SbmlObject) | bound | ReplacedElement.is_element | `sbml-object-identity` |
+| `comp::ReplacedElement::matches_element` | method (SbmlObject) | bound | ReplacedElement.matches_element | `sbml-object-identity` |
+| `comp::ReplacedElement::meta_id` | method (SBase) | bound | ReplacedElement.meta_id | `trait-accessor` |
+| `comp::ReplacedElement::name` | method (SBase) | bound | ReplacedElement.name | `trait-accessor` |
+| `comp::ReplacedElement::new` | method | bound | ReplacedElement.new | `constructor` |
+| `comp::ReplacedElement::new_empty` | method | bound | ReplacedElement.new_empty | `constructor` |
+| `comp::ReplacedElement::notes` | method (SBase) | bound | ReplacedElement.notes | `trait-accessor` |
+| `comp::ReplacedElement::replaced_by` | method (SBase) | bound | ReplacedElement.replaced_by | `trait-accessor` |
+| `comp::ReplacedElement::replaced_elements` | method (SBase) | bound | ReplacedElement.replaced_elements | `trait-accessor` |
+| `comp::ReplacedElement::sbml_root` | method (SBase) | bound | ReplacedElement.sbml_root | `sbase` |
+| `comp::ReplacedElement::sbo_term` | method (SBase) | bound | ReplacedElement.sbo_term | `trait-accessor` |
+| `comp::ReplacedElement::submodel_ref` | method | bound | ReplacedElement.submodel_ref | `property` |
+| `comp::ReplacedElement::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `comp::ReplacedElement::try_cast_from_super` | method (XmlSubtype) | bound | ReplacedElement.try_cast_from_super | `subtype-cast` |
+| `comp::ReplacedElement::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `comp::ReplacedElement::try_from_element` | method (SbmlObject) | bound | ReplacedElement.try_from_element | `sbml-object-identity` |
+| `comp::ReplacedElement::try_into` | method (TryInto) | not bound | - | `standard` |
+| `comp::ReplacedElement::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::ReplacedElement::upcast` | method (XmlSubtype) | bound | ReplacedElement.upcast | `subtype-cast` |
+| `comp::ReplacedElement::xml_element` | method (XmlWrapper) | bound | ReplacedElement.element | `xml-wrapper` |
+| `comp::SBaseRef` | struct | bound | SBaseRef | `wrapper-type` |
+| `comp::SBaseRef::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `comp::SBaseRef::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SBaseRef.ELEMENT_NAME | `sbml-object-identity` |
+| `comp::SBaseRef::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SBaseRef.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `comp::SBaseRef::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `comp::SBaseRef::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `comp::SBaseRef::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SBaseRef.XSI_TYPE | `sbml-object-identity` |
+| `comp::SBaseRef::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `comp::SBaseRef::annotation` | method (SBase) | bound | SBaseRef.annotation | `trait-accessor` |
+| `comp::SBaseRef::borrow` | method (Borrow) | not bound | - | `standard` |
+| `comp::SBaseRef::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `comp::SBaseRef::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::SBaseRef::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `comp::SBaseRef::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::SBaseRef::clone` | method (Clone) | not bound | - | `standard` |
+| `comp::SBaseRef::clone_from` | method (Clone) | not bound | - | `standard` |
+| `comp::SBaseRef::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `comp::SBaseRef::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::SBaseRef::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `comp::SBaseRef::element_names` | method (SbmlObject) | bound | SBaseRef.element_names | `sbml-object-identity` |
+| `comp::SBaseRef::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
+| `comp::SBaseRef::fmt` | method (Debug) | not bound | - | `standard` |
+| `comp::SBaseRef::from` | method (From) | not bound | - | `standard` |
+| `comp::SBaseRef::id` | method (SBase) | bound | SBaseRef.id | `trait-accessor` |
+| `comp::SBaseRef::id_ref` | method | bound | SBaseRef.id_ref | `property` |
+| `comp::SBaseRef::into` | method (Into) | not bound | - | `standard` |
+| `comp::SBaseRef::is_element` | method (SbmlObject) | bound | SBaseRef.is_element | `sbml-object-identity` |
+| `comp::SBaseRef::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `comp::SBaseRef::matches_element` | method (SbmlObject) | bound | SBaseRef.matches_element | `sbml-object-identity` |
+| `comp::SBaseRef::meta_id` | method (SBase) | bound | SBaseRef.meta_id | `trait-accessor` |
+| `comp::SBaseRef::meta_id_ref` | method | bound | SBaseRef.meta_id_ref | `property` |
+| `comp::SBaseRef::name` | method (SBase) | bound | SBaseRef.name | `trait-accessor` |
+| `comp::SBaseRef::new` | method | bound | SBaseRef.new | `constructor` |
+| `comp::SBaseRef::new_empty` | method | bound | SBaseRef.new_empty | `constructor` |
+| `comp::SBaseRef::notes` | method (SBase) | bound | SBaseRef.notes | `trait-accessor` |
+| `comp::SBaseRef::port_ref` | method | bound | SBaseRef.port_ref | `property` |
+| `comp::SBaseRef::replaced_by` | method (SBase) | bound | SBaseRef.replaced_by | `trait-accessor` |
+| `comp::SBaseRef::replaced_elements` | method (SBase) | bound | SBaseRef.replaced_elements | `trait-accessor` |
+| `comp::SBaseRef::s_base_ref` | method | bound | SBaseRef.s_base_ref; SBaseRef.create_s_base_ref | `child` |
+| `comp::SBaseRef::sbml_root` | method (SBase) | bound | SBaseRef.sbml_root | `sbase` |
+| `comp::SBaseRef::sbo_term` | method (SBase) | bound | SBaseRef.sbo_term | `trait-accessor` |
+| `comp::SBaseRef::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `comp::SBaseRef::try_downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `comp::SBaseRef::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `comp::SBaseRef::try_from_element` | method (SbmlObject) | bound | SBaseRef.try_from_element | `sbml-object-identity` |
+| `comp::SBaseRef::try_into` | method (TryInto) | not bound | - | `standard` |
+| `comp::SBaseRef::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::SBaseRef::unit_ref` | method | bound | SBaseRef.unit_ref | `property` |
+| `comp::SBaseRef::xml_element` | method (XmlWrapper) | bound | SBaseRef.element | `xml-wrapper` |
+| `comp::Submodel` | struct | bound | Submodel | `wrapper-type` |
+| `comp::Submodel::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `comp::Submodel::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | Submodel.ELEMENT_NAME | `sbml-object-identity` |
+| `comp::Submodel::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | Submodel.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `comp::Submodel::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `comp::Submodel::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `comp::Submodel::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Submodel.XSI_TYPE | `sbml-object-identity` |
+| `comp::Submodel::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `comp::Submodel::annotation` | method (SBase) | bound | Submodel.annotation | `trait-accessor` |
+| `comp::Submodel::borrow` | method (Borrow) | not bound | - | `standard` |
+| `comp::Submodel::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `comp::Submodel::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::Submodel::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::Submodel::clone` | method (Clone) | not bound | - | `standard` |
+| `comp::Submodel::clone_from` | method (Clone) | not bound | - | `standard` |
+| `comp::Submodel::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `comp::Submodel::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::Submodel::deletions` | method | bound | Submodel.deletions; Submodel.create_deletions | `child` |
+| `comp::Submodel::element_names` | method (SbmlObject) | bound | Submodel.element_names | `sbml-object-identity` |
+| `comp::Submodel::extent_conversion_factor` | method | bound | Submodel.extent_conversion_factor | `property` |
+| `comp::Submodel::fmt` | method (Debug) | not bound | - | `standard` |
+| `comp::Submodel::from` | method (From) | not bound | - | `standard` |
+| `comp::Submodel::id` | method | bound | Submodel.id | `property` |
+| `comp::Submodel::into` | method (Into) | not bound | - | `standard` |
+| `comp::Submodel::is_element` | method (SbmlObject) | bound | Submodel.is_element | `sbml-object-identity` |
+| `comp::Submodel::matches_element` | method (SbmlObject) | bound | Submodel.matches_element | `sbml-object-identity` |
+| `comp::Submodel::meta_id` | method (SBase) | bound | Submodel.meta_id | `trait-accessor` |
+| `comp::Submodel::model_ref` | method | bound | Submodel.model_ref | `property` |
+| `comp::Submodel::name` | method | bound | Submodel.name | `property` |
+| `comp::Submodel::new` | method | bound | Submodel.new | `constructor` |
+| `comp::Submodel::new_empty` | method | bound | Submodel.new_empty | `constructor` |
+| `comp::Submodel::notes` | method (SBase) | bound | Submodel.notes | `trait-accessor` |
+| `comp::Submodel::replaced_by` | method (SBase) | bound | Submodel.replaced_by | `trait-accessor` |
+| `comp::Submodel::replaced_elements` | method (SBase) | bound | Submodel.replaced_elements | `trait-accessor` |
+| `comp::Submodel::sbml_root` | method (SBase) | bound | Submodel.sbml_root | `sbase` |
+| `comp::Submodel::sbo_term` | method (SBase) | bound | Submodel.sbo_term | `trait-accessor` |
+| `comp::Submodel::time_conversion_factor` | method | bound | Submodel.time_conversion_factor | `property` |
+| `comp::Submodel::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `comp::Submodel::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `comp::Submodel::try_from_element` | method (SbmlObject) | bound | Submodel.try_from_element | `sbml-object-identity` |
+| `comp::Submodel::try_into` | method (TryInto) | not bound | - | `standard` |
+| `comp::Submodel::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::Submodel::xml_element` | method (XmlWrapper) | bound | Submodel.element | `xml-wrapper` |
 | `constraint::And` | struct | bound | And | `wrapper-type` |
 | `constraint::And::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
 | `constraint::And::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | And.ELEMENT_NAME | `sbml-object-identity` |
@@ -359,6 +718,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::And::name` | method (SBase) | bound | And.name | `trait-accessor` |
 | `constraint::And::new_empty` | method | bound | And.new_empty | `constructor` |
 | `constraint::And::notes` | method (SBase) | bound | And.notes | `trait-accessor` |
+| `constraint::And::replaced_by` | method (SBase) | bound | And.replaced_by | `trait-accessor` |
+| `constraint::And::replaced_elements` | method (SBase) | bound | And.replaced_elements | `trait-accessor` |
 | `constraint::And::sbml_root` | method (SBase) | bound | And.sbml_root | `sbase` |
 | `constraint::And::sbo_term` | method (SBase) | bound | And.sbo_term | `trait-accessor` |
 | `constraint::And::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -400,6 +761,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::Association::meta_id` | method (SBase) | bound | Association.meta_id | `trait-accessor` |
 | `constraint::Association::name` | method (SBase) | bound | Association.name | `trait-accessor` |
 | `constraint::Association::notes` | method (SBase) | bound | Association.notes | `trait-accessor` |
+| `constraint::Association::replaced_by` | method (SBase) | bound | Association.replaced_by | `trait-accessor` |
+| `constraint::Association::replaced_elements` | method (SBase) | bound | Association.replaced_elements | `trait-accessor` |
 | `constraint::Association::sbml_root` | method (SBase) | bound | Association.sbml_root | `sbase` |
 | `constraint::Association::sbo_term` | method (SBase) | bound | Association.sbo_term | `trait-accessor` |
 | `constraint::Association::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -441,6 +804,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::FbcReaction::name` | method (SBase) | bound | FbcReaction.name | `trait-accessor` |
 | `constraint::FbcReaction::new_empty` | method | bound | FbcReaction.new_empty | `constructor` |
 | `constraint::FbcReaction::notes` | method (SBase) | bound | FbcReaction.notes | `trait-accessor` |
+| `constraint::FbcReaction::replaced_by` | method (SBase) | bound | FbcReaction.replaced_by | `trait-accessor` |
+| `constraint::FbcReaction::replaced_elements` | method (SBase) | bound | FbcReaction.replaced_elements | `trait-accessor` |
 | `constraint::FbcReaction::sbml_root` | method (SBase) | bound | FbcReaction.sbml_root | `sbase` |
 | `constraint::FbcReaction::sbo_term` | method (SBase) | bound | FbcReaction.sbo_term | `trait-accessor` |
 | `constraint::FbcReaction::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -484,6 +849,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::FbcSpecies::name` | method (SBase) | bound | FbcSpecies.name | `trait-accessor` |
 | `constraint::FbcSpecies::new_empty` | method | bound | FbcSpecies.new_empty | `constructor` |
 | `constraint::FbcSpecies::notes` | method (SBase) | bound | FbcSpecies.notes | `trait-accessor` |
+| `constraint::FbcSpecies::replaced_by` | method (SBase) | bound | FbcSpecies.replaced_by | `trait-accessor` |
+| `constraint::FbcSpecies::replaced_elements` | method (SBase) | bound | FbcSpecies.replaced_elements | `trait-accessor` |
 | `constraint::FbcSpecies::sbml_root` | method (SBase) | bound | FbcSpecies.sbml_root | `sbase` |
 | `constraint::FbcSpecies::sbo_term` | method (SBase) | bound | FbcSpecies.sbo_term | `trait-accessor` |
 | `constraint::FbcSpecies::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -550,6 +917,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::FluxObjective::new_empty` | method | bound | FluxObjective.new_empty | `constructor` |
 | `constraint::FluxObjective::notes` | method (SBase) | bound | FluxObjective.notes | `trait-accessor` |
 | `constraint::FluxObjective::reaction` | method | bound | FluxObjective.reaction | `property` |
+| `constraint::FluxObjective::replaced_by` | method (SBase) | bound | FluxObjective.replaced_by | `trait-accessor` |
+| `constraint::FluxObjective::replaced_elements` | method (SBase) | bound | FluxObjective.replaced_elements | `trait-accessor` |
 | `constraint::FluxObjective::sbml_root` | method (SBase) | bound | FluxObjective.sbml_root | `sbase` |
 | `constraint::FluxObjective::sbo_term` | method (SBase) | bound | FluxObjective.sbo_term | `trait-accessor` |
 | `constraint::FluxObjective::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -589,6 +958,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::GeneProduct::new` | method | bound | GeneProduct.new | `constructor` |
 | `constraint::GeneProduct::new_empty` | method | bound | GeneProduct.new_empty | `constructor` |
 | `constraint::GeneProduct::notes` | method (SBase) | bound | GeneProduct.notes | `trait-accessor` |
+| `constraint::GeneProduct::replaced_by` | method (SBase) | bound | GeneProduct.replaced_by | `trait-accessor` |
+| `constraint::GeneProduct::replaced_elements` | method (SBase) | bound | GeneProduct.replaced_elements | `trait-accessor` |
 | `constraint::GeneProduct::sbml_root` | method (SBase) | bound | GeneProduct.sbml_root | `sbase` |
 | `constraint::GeneProduct::sbo_term` | method (SBase) | bound | GeneProduct.sbo_term | `trait-accessor` |
 | `constraint::GeneProduct::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -628,6 +999,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::GeneProductAssociation::new_empty` | method | bound | GeneProductAssociation.new_empty | `constructor` |
 | `constraint::GeneProductAssociation::notes` | method (SBase) | bound | GeneProductAssociation.notes | `trait-accessor` |
 | `constraint::GeneProductAssociation::or` | method | bound | GeneProductAssociation.or; GeneProductAssociation.create_or | `child` |
+| `constraint::GeneProductAssociation::replaced_by` | method (SBase) | bound | GeneProductAssociation.replaced_by | `trait-accessor` |
+| `constraint::GeneProductAssociation::replaced_elements` | method (SBase) | bound | GeneProductAssociation.replaced_elements | `trait-accessor` |
 | `constraint::GeneProductAssociation::sbml_root` | method (SBase) | bound | GeneProductAssociation.sbml_root | `sbase` |
 | `constraint::GeneProductAssociation::sbo_term` | method (SBase) | bound | GeneProductAssociation.sbo_term | `trait-accessor` |
 | `constraint::GeneProductAssociation::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -668,6 +1041,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::GeneProductRef::new` | method | bound | GeneProductRef.new | `constructor` |
 | `constraint::GeneProductRef::new_empty` | method | bound | GeneProductRef.new_empty | `constructor` |
 | `constraint::GeneProductRef::notes` | method (SBase) | bound | GeneProductRef.notes | `trait-accessor` |
+| `constraint::GeneProductRef::replaced_by` | method (SBase) | bound | GeneProductRef.replaced_by | `trait-accessor` |
+| `constraint::GeneProductRef::replaced_elements` | method (SBase) | bound | GeneProductRef.replaced_elements | `trait-accessor` |
 | `constraint::GeneProductRef::sbml_root` | method (SBase) | bound | GeneProductRef.sbml_root | `sbase` |
 | `constraint::GeneProductRef::sbo_term` | method (SBase) | bound | GeneProductRef.sbo_term | `trait-accessor` |
 | `constraint::GeneProductRef::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -709,6 +1084,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::Objective::new` | method | bound | Objective.new | `constructor` |
 | `constraint::Objective::new_empty` | method | bound | Objective.new_empty | `constructor` |
 | `constraint::Objective::notes` | method (SBase) | bound | Objective.notes | `trait-accessor` |
+| `constraint::Objective::replaced_by` | method (SBase) | bound | Objective.replaced_by | `trait-accessor` |
+| `constraint::Objective::replaced_elements` | method (SBase) | bound | Objective.replaced_elements | `trait-accessor` |
 | `constraint::Objective::sbml_root` | method (SBase) | bound | Objective.sbml_root | `sbase` |
 | `constraint::Objective::sbo_term` | method (SBase) | bound | Objective.sbo_term | `trait-accessor` |
 | `constraint::Objective::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -748,6 +1125,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `constraint::Or::new_empty` | method | bound | Or.new_empty | `constructor` |
 | `constraint::Or::notes` | method (SBase) | bound | Or.notes | `trait-accessor` |
 | `constraint::Or::or` | method | bound | Or.or; Or.create_or | `child` |
+| `constraint::Or::replaced_by` | method (SBase) | bound | Or.replaced_by | `trait-accessor` |
+| `constraint::Or::replaced_elements` | method (SBase) | bound | Or.replaced_elements | `trait-accessor` |
 | `constraint::Or::sbml_root` | method (SBase) | bound | Or.sbml_root | `sbase` |
 | `constraint::Or::sbo_term` | method (SBase) | bound | Or.sbo_term | `trait-accessor` |
 | `constraint::Or::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -792,6 +1171,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::AbstractRule::meta_id` | method (SBase) | bound | AbstractRule.meta_id | `trait-accessor` |
 | `core::AbstractRule::name` | method (SBase) | bound | AbstractRule.name | `trait-accessor` |
 | `core::AbstractRule::notes` | method (SBase) | bound | AbstractRule.notes | `trait-accessor` |
+| `core::AbstractRule::replaced_by` | method (SBase) | bound | AbstractRule.replaced_by | `trait-accessor` |
+| `core::AbstractRule::replaced_elements` | method (SBase) | bound | AbstractRule.replaced_elements | `trait-accessor` |
 | `core::AbstractRule::sbml_root` | method (SBase) | bound | AbstractRule.sbml_root | `sbase` |
 | `core::AbstractRule::sbo_term` | method (SBase) | bound | AbstractRule.sbo_term | `trait-accessor` |
 | `core::AbstractRule::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -834,6 +1215,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::AlgebraicRule::name` | method (SBase) | bound | AlgebraicRule.name | `trait-accessor` |
 | `core::AlgebraicRule::new_empty` | method | bound | AlgebraicRule.new_empty | `constructor` |
 | `core::AlgebraicRule::notes` | method (SBase) | bound | AlgebraicRule.notes | `trait-accessor` |
+| `core::AlgebraicRule::replaced_by` | method (SBase) | bound | AlgebraicRule.replaced_by | `trait-accessor` |
+| `core::AlgebraicRule::replaced_elements` | method (SBase) | bound | AlgebraicRule.replaced_elements | `trait-accessor` |
 | `core::AlgebraicRule::sbml_root` | method (SBase) | bound | AlgebraicRule.sbml_root | `sbase` |
 | `core::AlgebraicRule::sbo_term` | method (SBase) | bound | AlgebraicRule.sbo_term | `trait-accessor` |
 | `core::AlgebraicRule::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -877,6 +1260,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::AssignmentRule::new` | method | bound | AssignmentRule.new | `constructor` |
 | `core::AssignmentRule::new_empty` | method | bound | AssignmentRule.new_empty | `constructor` |
 | `core::AssignmentRule::notes` | method (SBase) | bound | AssignmentRule.notes | `trait-accessor` |
+| `core::AssignmentRule::replaced_by` | method (SBase) | bound | AssignmentRule.replaced_by | `trait-accessor` |
+| `core::AssignmentRule::replaced_elements` | method (SBase) | bound | AssignmentRule.replaced_elements | `trait-accessor` |
 | `core::AssignmentRule::sbml_root` | method (SBase) | bound | AssignmentRule.sbml_root | `sbase` |
 | `core::AssignmentRule::sbo_term` | method (SBase) | bound | AssignmentRule.sbo_term | `trait-accessor` |
 | `core::AssignmentRule::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -970,6 +1355,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Compartment::new` | method | bound | Compartment.new | `constructor` |
 | `core::Compartment::new_empty` | method | bound | Compartment.new_empty | `constructor` |
 | `core::Compartment::notes` | method (SBase) | bound | Compartment.notes | `trait-accessor` |
+| `core::Compartment::replaced_by` | method (SBase) | bound | Compartment.replaced_by | `trait-accessor` |
+| `core::Compartment::replaced_elements` | method (SBase) | bound | Compartment.replaced_elements | `trait-accessor` |
 | `core::Compartment::sbml_root` | method (SBase) | bound | Compartment.sbml_root | `sbase` |
 | `core::Compartment::sbo_term` | method (SBase) | bound | Compartment.sbo_term | `trait-accessor` |
 | `core::Compartment::size` | method | bound | Compartment.size | `property` |
@@ -1013,6 +1400,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Constraint::name` | method (SBase) | bound | Constraint.name | `trait-accessor` |
 | `core::Constraint::new_empty` | method | bound | Constraint.new_empty | `constructor` |
 | `core::Constraint::notes` | method (SBase) | bound | Constraint.notes | `trait-accessor` |
+| `core::Constraint::replaced_by` | method (SBase) | bound | Constraint.replaced_by | `trait-accessor` |
+| `core::Constraint::replaced_elements` | method (SBase) | bound | Constraint.replaced_elements | `trait-accessor` |
 | `core::Constraint::sbml_root` | method (SBase) | bound | Constraint.sbml_root | `sbase` |
 | `core::Constraint::sbo_term` | method (SBase) | bound | Constraint.sbo_term | `trait-accessor` |
 | `core::Constraint::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1052,6 +1441,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Delay::name` | method (SBase) | bound | Delay.name | `trait-accessor` |
 | `core::Delay::new_empty` | method | bound | Delay.new_empty | `constructor` |
 | `core::Delay::notes` | method (SBase) | bound | Delay.notes | `trait-accessor` |
+| `core::Delay::replaced_by` | method (SBase) | bound | Delay.replaced_by | `trait-accessor` |
+| `core::Delay::replaced_elements` | method (SBase) | bound | Delay.replaced_elements | `trait-accessor` |
 | `core::Delay::sbml_root` | method (SBase) | bound | Delay.sbml_root | `sbase` |
 | `core::Delay::sbo_term` | method (SBase) | bound | Delay.sbo_term | `trait-accessor` |
 | `core::Delay::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1093,6 +1484,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Event::new_empty` | method | bound | Event.new_empty | `constructor` |
 | `core::Event::notes` | method (SBase) | bound | Event.notes | `trait-accessor` |
 | `core::Event::priority` | method | bound | Event.priority; Event.create_priority | `child` |
+| `core::Event::replaced_by` | method (SBase) | bound | Event.replaced_by | `trait-accessor` |
+| `core::Event::replaced_elements` | method (SBase) | bound | Event.replaced_elements | `trait-accessor` |
 | `core::Event::sbml_root` | method (SBase) | bound | Event.sbml_root | `sbase` |
 | `core::Event::sbo_term` | method (SBase) | bound | Event.sbo_term | `trait-accessor` |
 | `core::Event::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1134,6 +1527,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::EventAssignment::new` | method | bound | EventAssignment.new | `constructor` |
 | `core::EventAssignment::new_empty` | method | bound | EventAssignment.new_empty | `constructor` |
 | `core::EventAssignment::notes` | method (SBase) | bound | EventAssignment.notes | `trait-accessor` |
+| `core::EventAssignment::replaced_by` | method (SBase) | bound | EventAssignment.replaced_by | `trait-accessor` |
+| `core::EventAssignment::replaced_elements` | method (SBase) | bound | EventAssignment.replaced_elements | `trait-accessor` |
 | `core::EventAssignment::sbml_root` | method (SBase) | bound | EventAssignment.sbml_root | `sbase` |
 | `core::EventAssignment::sbo_term` | method (SBase) | bound | EventAssignment.sbo_term | `trait-accessor` |
 | `core::EventAssignment::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1175,6 +1570,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::FunctionDefinition::name` | method (SBase) | bound | FunctionDefinition.name | `trait-accessor` |
 | `core::FunctionDefinition::new_empty` | method | bound | FunctionDefinition.new_empty | `constructor` |
 | `core::FunctionDefinition::notes` | method (SBase) | bound | FunctionDefinition.notes | `trait-accessor` |
+| `core::FunctionDefinition::replaced_by` | method (SBase) | bound | FunctionDefinition.replaced_by | `trait-accessor` |
+| `core::FunctionDefinition::replaced_elements` | method (SBase) | bound | FunctionDefinition.replaced_elements | `trait-accessor` |
 | `core::FunctionDefinition::sbml_root` | method (SBase) | bound | FunctionDefinition.sbml_root | `sbase` |
 | `core::FunctionDefinition::sbo_term` | method (SBase) | bound | FunctionDefinition.sbo_term | `trait-accessor` |
 | `core::FunctionDefinition::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1214,6 +1611,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::InitialAssignment::new` | method | bound | InitialAssignment.new | `constructor` |
 | `core::InitialAssignment::new_empty` | method | bound | InitialAssignment.new_empty | `constructor` |
 | `core::InitialAssignment::notes` | method (SBase) | bound | InitialAssignment.notes | `trait-accessor` |
+| `core::InitialAssignment::replaced_by` | method (SBase) | bound | InitialAssignment.replaced_by | `trait-accessor` |
+| `core::InitialAssignment::replaced_elements` | method (SBase) | bound | InitialAssignment.replaced_elements | `trait-accessor` |
 | `core::InitialAssignment::sbml_root` | method (SBase) | bound | InitialAssignment.sbml_root | `sbase` |
 | `core::InitialAssignment::sbo_term` | method (SBase) | bound | InitialAssignment.sbo_term | `trait-accessor` |
 | `core::InitialAssignment::symbol` | method | bound | InitialAssignment.symbol | `property` |
@@ -1256,6 +1655,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::KineticLaw::name` | method (SBase) | bound | KineticLaw.name | `trait-accessor` |
 | `core::KineticLaw::new_empty` | method | bound | KineticLaw.new_empty | `constructor` |
 | `core::KineticLaw::notes` | method (SBase) | bound | KineticLaw.notes | `trait-accessor` |
+| `core::KineticLaw::replaced_by` | method (SBase) | bound | KineticLaw.replaced_by | `trait-accessor` |
+| `core::KineticLaw::replaced_elements` | method (SBase) | bound | KineticLaw.replaced_elements | `trait-accessor` |
 | `core::KineticLaw::sbml_root` | method (SBase) | bound | KineticLaw.sbml_root | `sbase` |
 | `core::KineticLaw::sbo_term` | method (SBase) | bound | KineticLaw.sbo_term | `trait-accessor` |
 | `core::KineticLaw::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1293,6 +1694,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::LocalParameter::new` | method | bound | LocalParameter.new | `constructor` |
 | `core::LocalParameter::new_empty` | method | bound | LocalParameter.new_empty | `constructor` |
 | `core::LocalParameter::notes` | method (SBase) | bound | LocalParameter.notes | `trait-accessor` |
+| `core::LocalParameter::replaced_by` | method (SBase) | bound | LocalParameter.replaced_by | `trait-accessor` |
+| `core::LocalParameter::replaced_elements` | method (SBase) | bound | LocalParameter.replaced_elements | `trait-accessor` |
 | `core::LocalParameter::sbml_root` | method (SBase) | bound | LocalParameter.sbml_root | `sbase` |
 | `core::LocalParameter::sbo_term` | method (SBase) | bound | LocalParameter.sbo_term | `trait-accessor` |
 | `core::LocalParameter::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1343,6 +1746,7 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Model::borrow` | method (Borrow) | not bound | - | `standard` |
 | `core::Model::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Model::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Model::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Model::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Model::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Model::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1352,8 +1756,10 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Model::constraints` | method | bound | Model.constraints; Model.create_constraints | `child` |
 | `core::Model::conversion_factor` | method | bound | Model.conversion_factor | `property` |
 | `core::Model::default` | method (XmlDefault) | bound | Model.default | `xml-default` |
+| `core::Model::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Model::element_names` | method (SbmlObject) | bound | Model.element_names | `sbml-object-identity` |
 | `core::Model::events` | method | bound | Model.events; Model.create_events | `child` |
+| `core::Model::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
 | `core::Model::extent_units` | method | bound | Model.extent_units | `property` |
 | `core::Model::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Model::for_child_element` | method | bound | Model.for_child_element | `lookup` |
@@ -1364,6 +1770,7 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Model::initial_assignments` | method | bound | Model.initial_assignments; Model.create_initial_assignments | `child` |
 | `core::Model::into` | method (Into) | not bound | - | `standard` |
 | `core::Model::is_element` | method (SbmlObject) | bound | Model.is_element | `sbml-object-identity` |
+| `core::Model::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Model::layouts` | method | bound | Model.layouts; Model.create_layouts | `child` |
 | `core::Model::length_units` | method | bound | Model.length_units | `property` |
 | `core::Model::matches_element` | method (SbmlObject) | bound | Model.matches_element | `sbml-object-identity` |
@@ -1373,18 +1780,23 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Model::notes` | method (SBase) | bound | Model.notes | `trait-accessor` |
 | `core::Model::objectives` | method | bound | Model.objectives; Model.create_objectives | `child` |
 | `core::Model::parameters` | method | bound | Model.parameters; Model.create_parameters | `child` |
+| `core::Model::ports` | method | bound | Model.ports; Model.create_ports | `child` |
 | `core::Model::qual_species` | method | bound | Model.qual_species; Model.create_qual_species | `child` |
 | `core::Model::reactions` | method | bound | Model.reactions; Model.create_reactions | `child` |
+| `core::Model::replaced_by` | method (SBase) | bound | Model.replaced_by | `trait-accessor` |
+| `core::Model::replaced_elements` | method (SBase) | bound | Model.replaced_elements | `trait-accessor` |
 | `core::Model::rules` | method | bound | Model.rules; Model.create_rules | `child` |
 | `core::Model::sbml_root` | method (SBase) | bound | Model.sbml_root | `sbase` |
 | `core::Model::sbo_term` | method (SBase) | bound | Model.sbo_term | `trait-accessor` |
 | `core::Model::set_active_objective` | method | bound | Model.set_active_objective | `wrapper-accessor` |
 | `core::Model::species` | method | bound | Model.species; Model.create_species | `child` |
 | `core::Model::strict` | method | bound | Model.strict | `property` |
+| `core::Model::submodels` | method | bound | Model.submodels; Model.create_submodels | `child` |
 | `core::Model::substance_units` | method | bound | Model.substance_units | `property` |
 | `core::Model::time_units` | method | bound | Model.time_units | `property` |
 | `core::Model::to_owned` | method (ToOwned) | not bound | - | `standard` |
 | `core::Model::transitions` | method | bound | Model.transitions; Model.create_transitions | `child` |
+| `core::Model::try_downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Model::try_from` | method (TryFrom) | not bound | - | `standard` |
 | `core::Model::try_from_element` | method (SbmlObject) | bound | Model.try_from_element | `sbml-object-identity` |
 | `core::Model::try_into` | method (TryInto) | not bound | - | `standard` |
@@ -1421,6 +1833,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::ModifierSpeciesReference::new` | method | bound | ModifierSpeciesReference.new | `constructor` |
 | `core::ModifierSpeciesReference::new_empty` | method | bound | ModifierSpeciesReference.new_empty | `constructor` |
 | `core::ModifierSpeciesReference::notes` | method (SBase) | bound | ModifierSpeciesReference.notes | `trait-accessor` |
+| `core::ModifierSpeciesReference::replaced_by` | method (SBase) | bound | ModifierSpeciesReference.replaced_by | `trait-accessor` |
+| `core::ModifierSpeciesReference::replaced_elements` | method (SBase) | bound | ModifierSpeciesReference.replaced_elements | `trait-accessor` |
 | `core::ModifierSpeciesReference::sbml_root` | method (SBase) | bound | ModifierSpeciesReference.sbml_root | `sbase` |
 | `core::ModifierSpeciesReference::sbo_term` | method (SBase) | bound | ModifierSpeciesReference.sbo_term | `trait-accessor` |
 | `core::ModifierSpeciesReference::species` | method (SimpleSpeciesReference) | bound | ModifierSpeciesReference.species | `trait-accessor` |
@@ -1460,6 +1874,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Parameter::new` | method | bound | Parameter.new | `constructor` |
 | `core::Parameter::new_empty` | method | bound | Parameter.new_empty | `constructor` |
 | `core::Parameter::notes` | method (SBase) | bound | Parameter.notes | `trait-accessor` |
+| `core::Parameter::replaced_by` | method (SBase) | bound | Parameter.replaced_by | `trait-accessor` |
+| `core::Parameter::replaced_elements` | method (SBase) | bound | Parameter.replaced_elements | `trait-accessor` |
 | `core::Parameter::sbml_root` | method (SBase) | bound | Parameter.sbml_root | `sbase` |
 | `core::Parameter::sbo_term` | method (SBase) | bound | Parameter.sbo_term | `trait-accessor` |
 | `core::Parameter::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1501,6 +1917,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Priority::name` | method (SBase) | bound | Priority.name | `trait-accessor` |
 | `core::Priority::new_empty` | method | bound | Priority.new_empty | `constructor` |
 | `core::Priority::notes` | method (SBase) | bound | Priority.notes | `trait-accessor` |
+| `core::Priority::replaced_by` | method (SBase) | bound | Priority.replaced_by | `trait-accessor` |
+| `core::Priority::replaced_elements` | method (SBase) | bound | Priority.replaced_elements | `trait-accessor` |
 | `core::Priority::sbml_root` | method (SBase) | bound | Priority.sbml_root | `sbase` |
 | `core::Priority::sbo_term` | method (SBase) | bound | Priority.sbo_term | `trait-accessor` |
 | `core::Priority::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1542,6 +1960,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::RateRule::new` | method | bound | RateRule.new | `constructor` |
 | `core::RateRule::new_empty` | method | bound | RateRule.new_empty | `constructor` |
 | `core::RateRule::notes` | method (SBase) | bound | RateRule.notes | `trait-accessor` |
+| `core::RateRule::replaced_by` | method (SBase) | bound | RateRule.replaced_by | `trait-accessor` |
+| `core::RateRule::replaced_elements` | method (SBase) | bound | RateRule.replaced_elements | `trait-accessor` |
 | `core::RateRule::sbml_root` | method (SBase) | bound | RateRule.sbml_root | `sbase` |
 | `core::RateRule::sbo_term` | method (SBase) | bound | RateRule.sbo_term | `trait-accessor` |
 | `core::RateRule::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1591,6 +2011,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Reaction::notes` | method (SBase) | bound | Reaction.notes | `trait-accessor` |
 | `core::Reaction::products` | method | bound | Reaction.products; Reaction.create_products | `child` |
 | `core::Reaction::reactants` | method | bound | Reaction.reactants; Reaction.create_reactants | `child` |
+| `core::Reaction::replaced_by` | method (SBase) | bound | Reaction.replaced_by | `trait-accessor` |
+| `core::Reaction::replaced_elements` | method (SBase) | bound | Reaction.replaced_elements | `trait-accessor` |
 | `core::Reaction::reversible` | method | bound | Reaction.reversible | `property` |
 | `core::Reaction::sbml_root` | method (SBase) | bound | Reaction.sbml_root | `sbase` |
 | `core::Reaction::sbo_term` | method (SBase) | bound | Reaction.sbo_term | `trait-accessor` |
@@ -1709,6 +2131,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Species::new` | method | bound | Species.new | `constructor` |
 | `core::Species::new_empty` | method | bound | Species.new_empty | `constructor` |
 | `core::Species::notes` | method (SBase) | bound | Species.notes | `trait-accessor` |
+| `core::Species::replaced_by` | method (SBase) | bound | Species.replaced_by | `trait-accessor` |
+| `core::Species::replaced_elements` | method (SBase) | bound | Species.replaced_elements | `trait-accessor` |
 | `core::Species::sbml_root` | method (SBase) | bound | Species.sbml_root | `sbase` |
 | `core::Species::sbo_term` | method (SBase) | bound | Species.sbo_term | `trait-accessor` |
 | `core::Species::substance_units` | method | bound | Species.substance_units | `property` |
@@ -1749,6 +2173,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::SpeciesReference::new` | method | bound | SpeciesReference.new | `constructor` |
 | `core::SpeciesReference::new_empty` | method | bound | SpeciesReference.new_empty | `constructor` |
 | `core::SpeciesReference::notes` | method (SBase) | bound | SpeciesReference.notes | `trait-accessor` |
+| `core::SpeciesReference::replaced_by` | method (SBase) | bound | SpeciesReference.replaced_by | `trait-accessor` |
+| `core::SpeciesReference::replaced_elements` | method (SBase) | bound | SpeciesReference.replaced_elements | `trait-accessor` |
 | `core::SpeciesReference::sbml_root` | method (SBase) | bound | SpeciesReference.sbml_root | `sbase` |
 | `core::SpeciesReference::sbo_term` | method (SBase) | bound | SpeciesReference.sbo_term | `trait-accessor` |
 | `core::SpeciesReference::species` | method (SimpleSpeciesReference) | bound | SpeciesReference.species | `trait-accessor` |
@@ -1793,6 +2219,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Trigger::new_empty` | method | bound | Trigger.new_empty | `constructor` |
 | `core::Trigger::notes` | method (SBase) | bound | Trigger.notes | `trait-accessor` |
 | `core::Trigger::persistent` | method | bound | Trigger.persistent | `property` |
+| `core::Trigger::replaced_by` | method (SBase) | bound | Trigger.replaced_by | `trait-accessor` |
+| `core::Trigger::replaced_elements` | method (SBase) | bound | Trigger.replaced_elements | `trait-accessor` |
 | `core::Trigger::sbml_root` | method (SBase) | bound | Trigger.sbml_root | `sbase` |
 | `core::Trigger::sbo_term` | method (SBase) | bound | Trigger.sbo_term | `trait-accessor` |
 | `core::Trigger::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1833,6 +2261,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::Unit::name` | method (SBase) | bound | Unit.name | `trait-accessor` |
 | `core::Unit::new_empty` | method | bound | Unit.new_empty | `constructor` |
 | `core::Unit::notes` | method (SBase) | bound | Unit.notes | `trait-accessor` |
+| `core::Unit::replaced_by` | method (SBase) | bound | Unit.replaced_by | `trait-accessor` |
+| `core::Unit::replaced_elements` | method (SBase) | bound | Unit.replaced_elements | `trait-accessor` |
 | `core::Unit::sbml_root` | method (SBase) | bound | Unit.sbml_root | `sbase` |
 | `core::Unit::sbo_term` | method (SBase) | bound | Unit.sbo_term | `trait-accessor` |
 | `core::Unit::scale` | method | bound | Unit.scale | `property` |
@@ -1871,6 +2301,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `core::UnitDefinition::name` | method (SBase) | bound | UnitDefinition.name | `trait-accessor` |
 | `core::UnitDefinition::new_empty` | method | bound | UnitDefinition.new_empty | `constructor` |
 | `core::UnitDefinition::notes` | method (SBase) | bound | UnitDefinition.notes | `trait-accessor` |
+| `core::UnitDefinition::replaced_by` | method (SBase) | bound | UnitDefinition.replaced_by | `trait-accessor` |
+| `core::UnitDefinition::replaced_elements` | method (SBase) | bound | UnitDefinition.replaced_elements | `trait-accessor` |
 | `core::UnitDefinition::sbml_root` | method (SBase) | bound | UnitDefinition.sbml_root | `sbase` |
 | `core::UnitDefinition::sbo_term` | method (SBase) | bound | UnitDefinition.sbo_term | `trait-accessor` |
 | `core::UnitDefinition::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1944,6 +2376,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::BoundingBox::new_empty` | method | bound | BoundingBox.new_empty | `constructor` |
 | `layout::BoundingBox::notes` | method (SBase) | bound | BoundingBox.notes | `trait-accessor` |
 | `layout::BoundingBox::position` | method | bound | BoundingBox.position; BoundingBox.create_position | `child` |
+| `layout::BoundingBox::replaced_by` | method (SBase) | bound | BoundingBox.replaced_by | `trait-accessor` |
+| `layout::BoundingBox::replaced_elements` | method (SBase) | bound | BoundingBox.replaced_elements | `trait-accessor` |
 | `layout::BoundingBox::sbml_root` | method (SBase) | bound | BoundingBox.sbml_root | `sbase` |
 | `layout::BoundingBox::sbo_term` | method (SBase) | bound | BoundingBox.sbo_term | `trait-accessor` |
 | `layout::BoundingBox::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -1987,6 +2421,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::CompartmentGlyph::new_empty` | method | bound | CompartmentGlyph.new_empty | `constructor` |
 | `layout::CompartmentGlyph::notes` | method (SBase) | bound | CompartmentGlyph.notes | `trait-accessor` |
 | `layout::CompartmentGlyph::order` | method | bound | CompartmentGlyph.order | `property` |
+| `layout::CompartmentGlyph::replaced_by` | method (SBase) | bound | CompartmentGlyph.replaced_by | `trait-accessor` |
+| `layout::CompartmentGlyph::replaced_elements` | method (SBase) | bound | CompartmentGlyph.replaced_elements | `trait-accessor` |
 | `layout::CompartmentGlyph::sbml_root` | method (SBase) | bound | CompartmentGlyph.sbml_root | `sbase` |
 | `layout::CompartmentGlyph::sbo_term` | method (SBase) | bound | CompartmentGlyph.sbo_term | `trait-accessor` |
 | `layout::CompartmentGlyph::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -2030,6 +2466,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::CubicBezier::new` | method | bound | CubicBezier.new | `constructor` |
 | `layout::CubicBezier::new_empty` | method | bound | CubicBezier.new_empty | `constructor` |
 | `layout::CubicBezier::notes` | method (SBase) | bound | CubicBezier.notes | `trait-accessor` |
+| `layout::CubicBezier::replaced_by` | method (SBase) | bound | CubicBezier.replaced_by | `trait-accessor` |
+| `layout::CubicBezier::replaced_elements` | method (SBase) | bound | CubicBezier.replaced_elements | `trait-accessor` |
 | `layout::CubicBezier::sbml_root` | method (SBase) | bound | CubicBezier.sbml_root | `sbase` |
 | `layout::CubicBezier::sbo_term` | method (SBase) | bound | CubicBezier.sbo_term | `trait-accessor` |
 | `layout::CubicBezier::start` | method | bound | CubicBezier.start; CubicBezier.create_start | `child` |
@@ -2072,6 +2510,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::Curve::new` | method | bound | Curve.new | `constructor` |
 | `layout::Curve::new_empty` | method | bound | Curve.new_empty | `constructor` |
 | `layout::Curve::notes` | method (SBase) | bound | Curve.notes | `trait-accessor` |
+| `layout::Curve::replaced_by` | method (SBase) | bound | Curve.replaced_by | `trait-accessor` |
+| `layout::Curve::replaced_elements` | method (SBase) | bound | Curve.replaced_elements | `trait-accessor` |
 | `layout::Curve::sbml_root` | method (SBase) | bound | Curve.sbml_root | `sbase` |
 | `layout::Curve::sbo_term` | method (SBase) | bound | Curve.sbo_term | `trait-accessor` |
 | `layout::Curve::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -2111,6 +2551,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::Dimensions::new` | method | bound | Dimensions.new | `constructor` |
 | `layout::Dimensions::new_empty` | method | bound | Dimensions.new_empty | `constructor` |
 | `layout::Dimensions::notes` | method (SBase) | bound | Dimensions.notes | `trait-accessor` |
+| `layout::Dimensions::replaced_by` | method (SBase) | bound | Dimensions.replaced_by | `trait-accessor` |
+| `layout::Dimensions::replaced_elements` | method (SBase) | bound | Dimensions.replaced_elements | `trait-accessor` |
 | `layout::Dimensions::sbml_root` | method (SBase) | bound | Dimensions.sbml_root | `sbase` |
 | `layout::Dimensions::sbo_term` | method (SBase) | bound | Dimensions.sbo_term | `trait-accessor` |
 | `layout::Dimensions::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -2156,6 +2598,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::GeneralGlyph::notes` | method (SBase) | bound | GeneralGlyph.notes | `trait-accessor` |
 | `layout::GeneralGlyph::reference` | method | bound | GeneralGlyph.reference | `property` |
 | `layout::GeneralGlyph::reference_glyphs` | method | bound | GeneralGlyph.reference_glyphs; GeneralGlyph.create_reference_glyphs | `child` |
+| `layout::GeneralGlyph::replaced_by` | method (SBase) | bound | GeneralGlyph.replaced_by | `trait-accessor` |
+| `layout::GeneralGlyph::replaced_elements` | method (SBase) | bound | GeneralGlyph.replaced_elements | `trait-accessor` |
 | `layout::GeneralGlyph::sbml_root` | method (SBase) | bound | GeneralGlyph.sbml_root | `sbase` |
 | `layout::GeneralGlyph::sbo_term` | method (SBase) | bound | GeneralGlyph.sbo_term | `trait-accessor` |
 | `layout::GeneralGlyph::sub_glyphs` | method | bound | GeneralGlyph.sub_glyphs; GeneralGlyph.create_sub_glyphs | `child` |
@@ -2202,6 +2646,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::GraphicalObject::new` | method | bound | GraphicalObject.new | `constructor` |
 | `layout::GraphicalObject::new_empty` | method | bound | GraphicalObject.new_empty | `constructor` |
 | `layout::GraphicalObject::notes` | method (SBase) | bound | GraphicalObject.notes | `trait-accessor` |
+| `layout::GraphicalObject::replaced_by` | method (SBase) | bound | GraphicalObject.replaced_by | `trait-accessor` |
+| `layout::GraphicalObject::replaced_elements` | method (SBase) | bound | GraphicalObject.replaced_elements | `trait-accessor` |
 | `layout::GraphicalObject::sbml_root` | method (SBase) | bound | GraphicalObject.sbml_root | `sbase` |
 | `layout::GraphicalObject::sbo_term` | method (SBase) | bound | GraphicalObject.sbo_term | `trait-accessor` |
 | `layout::GraphicalObject::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -2244,6 +2690,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::Layout::new_empty` | method | bound | Layout.new_empty | `constructor` |
 | `layout::Layout::notes` | method (SBase) | bound | Layout.notes | `trait-accessor` |
 | `layout::Layout::reaction_glyphs` | method | bound | Layout.reaction_glyphs; Layout.create_reaction_glyphs | `child` |
+| `layout::Layout::replaced_by` | method (SBase) | bound | Layout.replaced_by | `trait-accessor` |
+| `layout::Layout::replaced_elements` | method (SBase) | bound | Layout.replaced_elements | `trait-accessor` |
 | `layout::Layout::sbml_root` | method (SBase) | bound | Layout.sbml_root | `sbase` |
 | `layout::Layout::sbo_term` | method (SBase) | bound | Layout.sbo_term | `trait-accessor` |
 | `layout::Layout::species_glyphs` | method | bound | Layout.species_glyphs; Layout.create_species_glyphs | `child` |
@@ -2290,6 +2738,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::LineSegment::new` | method | bound | LineSegment.new | `constructor` |
 | `layout::LineSegment::new_empty` | method | bound | LineSegment.new_empty | `constructor` |
 | `layout::LineSegment::notes` | method (SBase) | bound | LineSegment.notes | `trait-accessor` |
+| `layout::LineSegment::replaced_by` | method (SBase) | bound | LineSegment.replaced_by | `trait-accessor` |
+| `layout::LineSegment::replaced_elements` | method (SBase) | bound | LineSegment.replaced_elements | `trait-accessor` |
 | `layout::LineSegment::sbml_root` | method (SBase) | bound | LineSegment.sbml_root | `sbase` |
 | `layout::LineSegment::sbo_term` | method (SBase) | bound | LineSegment.sbo_term | `trait-accessor` |
 | `layout::LineSegment::start` | method | bound | LineSegment.start; LineSegment.create_start | `child` |
@@ -2332,6 +2782,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::Point::new` | method | bound | Point.new | `constructor` |
 | `layout::Point::new_empty` | method | bound | Point.new_empty | `constructor` |
 | `layout::Point::notes` | method (SBase) | bound | Point.notes | `trait-accessor` |
+| `layout::Point::replaced_by` | method (SBase) | bound | Point.replaced_by | `trait-accessor` |
+| `layout::Point::replaced_elements` | method (SBase) | bound | Point.replaced_elements | `trait-accessor` |
 | `layout::Point::sbml_root` | method (SBase) | bound | Point.sbml_root | `sbase` |
 | `layout::Point::sbo_term` | method (SBase) | bound | Point.sbo_term | `trait-accessor` |
 | `layout::Point::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -2378,6 +2830,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::ReactionGlyph::new_empty` | method | bound | ReactionGlyph.new_empty | `constructor` |
 | `layout::ReactionGlyph::notes` | method (SBase) | bound | ReactionGlyph.notes | `trait-accessor` |
 | `layout::ReactionGlyph::reaction` | method | bound | ReactionGlyph.reaction | `property` |
+| `layout::ReactionGlyph::replaced_by` | method (SBase) | bound | ReactionGlyph.replaced_by | `trait-accessor` |
+| `layout::ReactionGlyph::replaced_elements` | method (SBase) | bound | ReactionGlyph.replaced_elements | `trait-accessor` |
 | `layout::ReactionGlyph::sbml_root` | method (SBase) | bound | ReactionGlyph.sbml_root | `sbase` |
 | `layout::ReactionGlyph::sbo_term` | method (SBase) | bound | ReactionGlyph.sbo_term | `trait-accessor` |
 | `layout::ReactionGlyph::species_reference_glyphs` | method | bound | ReactionGlyph.species_reference_glyphs; ReactionGlyph.create_species_reference_glyphs | `child` |
@@ -2425,6 +2879,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::ReferenceGlyph::new_empty` | method | bound | ReferenceGlyph.new_empty | `constructor` |
 | `layout::ReferenceGlyph::notes` | method (SBase) | bound | ReferenceGlyph.notes | `trait-accessor` |
 | `layout::ReferenceGlyph::reference` | method | bound | ReferenceGlyph.reference | `property` |
+| `layout::ReferenceGlyph::replaced_by` | method (SBase) | bound | ReferenceGlyph.replaced_by | `trait-accessor` |
+| `layout::ReferenceGlyph::replaced_elements` | method (SBase) | bound | ReferenceGlyph.replaced_elements | `trait-accessor` |
 | `layout::ReferenceGlyph::role` | method | bound | ReferenceGlyph.role | `property` |
 | `layout::ReferenceGlyph::sbml_root` | method (SBase) | bound | ReferenceGlyph.sbml_root | `sbase` |
 | `layout::ReferenceGlyph::sbo_term` | method (SBase) | bound | ReferenceGlyph.sbo_term | `trait-accessor` |
@@ -2500,6 +2956,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::SpeciesGlyph::new` | method | bound | SpeciesGlyph.new | `constructor` |
 | `layout::SpeciesGlyph::new_empty` | method | bound | SpeciesGlyph.new_empty | `constructor` |
 | `layout::SpeciesGlyph::notes` | method (SBase) | bound | SpeciesGlyph.notes | `trait-accessor` |
+| `layout::SpeciesGlyph::replaced_by` | method (SBase) | bound | SpeciesGlyph.replaced_by | `trait-accessor` |
+| `layout::SpeciesGlyph::replaced_elements` | method (SBase) | bound | SpeciesGlyph.replaced_elements | `trait-accessor` |
 | `layout::SpeciesGlyph::sbml_root` | method (SBase) | bound | SpeciesGlyph.sbml_root | `sbase` |
 | `layout::SpeciesGlyph::sbo_term` | method (SBase) | bound | SpeciesGlyph.sbo_term | `trait-accessor` |
 | `layout::SpeciesGlyph::species` | method | bound | SpeciesGlyph.species | `property` |
@@ -2545,6 +3003,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::SpeciesReferenceGlyph::new` | method | bound | SpeciesReferenceGlyph.new | `constructor` |
 | `layout::SpeciesReferenceGlyph::new_empty` | method | bound | SpeciesReferenceGlyph.new_empty | `constructor` |
 | `layout::SpeciesReferenceGlyph::notes` | method (SBase) | bound | SpeciesReferenceGlyph.notes | `trait-accessor` |
+| `layout::SpeciesReferenceGlyph::replaced_by` | method (SBase) | bound | SpeciesReferenceGlyph.replaced_by | `trait-accessor` |
+| `layout::SpeciesReferenceGlyph::replaced_elements` | method (SBase) | bound | SpeciesReferenceGlyph.replaced_elements | `trait-accessor` |
 | `layout::SpeciesReferenceGlyph::role` | method | bound | SpeciesReferenceGlyph.role | `property` |
 | `layout::SpeciesReferenceGlyph::sbml_root` | method (SBase) | bound | SpeciesReferenceGlyph.sbml_root | `sbase` |
 | `layout::SpeciesReferenceGlyph::sbo_term` | method (SBase) | bound | SpeciesReferenceGlyph.sbo_term | `trait-accessor` |
@@ -2593,6 +3053,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `layout::TextGlyph::new_empty` | method | bound | TextGlyph.new_empty | `constructor` |
 | `layout::TextGlyph::notes` | method (SBase) | bound | TextGlyph.notes | `trait-accessor` |
 | `layout::TextGlyph::origin_of_text` | method | bound | TextGlyph.origin_of_text | `property` |
+| `layout::TextGlyph::replaced_by` | method (SBase) | bound | TextGlyph.replaced_by | `trait-accessor` |
+| `layout::TextGlyph::replaced_elements` | method (SBase) | bound | TextGlyph.replaced_elements | `trait-accessor` |
 | `layout::TextGlyph::sbml_root` | method (SBase) | bound | TextGlyph.sbml_root | `sbase` |
 | `layout::TextGlyph::sbo_term` | method (SBase) | bound | TextGlyph.sbo_term | `trait-accessor` |
 | `layout::TextGlyph::text` | method | bound | TextGlyph.text | `property` |
@@ -3501,6 +3963,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `qual::AbstractTerm::meta_id` | method (SBase) | bound | AbstractTerm.meta_id | `trait-accessor` |
 | `qual::AbstractTerm::name` | method (SBase) | bound | AbstractTerm.name | `trait-accessor` |
 | `qual::AbstractTerm::notes` | method (SBase) | bound | AbstractTerm.notes | `trait-accessor` |
+| `qual::AbstractTerm::replaced_by` | method (SBase) | bound | AbstractTerm.replaced_by | `trait-accessor` |
+| `qual::AbstractTerm::replaced_elements` | method (SBase) | bound | AbstractTerm.replaced_elements | `trait-accessor` |
 | `qual::AbstractTerm::sbml_root` | method (SBase) | bound | AbstractTerm.sbml_root | `sbase` |
 | `qual::AbstractTerm::sbo_term` | method (SBase) | bound | AbstractTerm.sbo_term | `trait-accessor` |
 | `qual::AbstractTerm::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -3541,6 +4005,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `qual::DefaultTerm::new` | method | bound | DefaultTerm.new | `constructor` |
 | `qual::DefaultTerm::new_empty` | method | bound | DefaultTerm.new_empty | `constructor` |
 | `qual::DefaultTerm::notes` | method (SBase) | bound | DefaultTerm.notes | `trait-accessor` |
+| `qual::DefaultTerm::replaced_by` | method (SBase) | bound | DefaultTerm.replaced_by | `trait-accessor` |
+| `qual::DefaultTerm::replaced_elements` | method (SBase) | bound | DefaultTerm.replaced_elements | `trait-accessor` |
 | `qual::DefaultTerm::result_level` | method | bound | DefaultTerm.result_level | `property` |
 | `qual::DefaultTerm::sbml_root` | method (SBase) | bound | DefaultTerm.sbml_root | `sbase` |
 | `qual::DefaultTerm::sbo_term` | method (SBase) | bound | DefaultTerm.sbo_term | `trait-accessor` |
@@ -3585,6 +4051,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `qual::FunctionTerm::new` | method | bound | FunctionTerm.new | `constructor` |
 | `qual::FunctionTerm::new_empty` | method | bound | FunctionTerm.new_empty | `constructor` |
 | `qual::FunctionTerm::notes` | method (SBase) | bound | FunctionTerm.notes | `trait-accessor` |
+| `qual::FunctionTerm::replaced_by` | method (SBase) | bound | FunctionTerm.replaced_by | `trait-accessor` |
+| `qual::FunctionTerm::replaced_elements` | method (SBase) | bound | FunctionTerm.replaced_elements | `trait-accessor` |
 | `qual::FunctionTerm::result_level` | method | bound | FunctionTerm.result_level | `property` |
 | `qual::FunctionTerm::sbml_root` | method (SBase) | bound | FunctionTerm.sbml_root | `sbase` |
 | `qual::FunctionTerm::sbo_term` | method (SBase) | bound | FunctionTerm.sbo_term | `trait-accessor` |
@@ -3626,6 +4094,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `qual::QualInput::new_empty` | method | bound | QualInput.new_empty | `constructor` |
 | `qual::QualInput::notes` | method (SBase) | bound | QualInput.notes | `trait-accessor` |
 | `qual::QualInput::qualitative_species` | method | bound | QualInput.qualitative_species | `property` |
+| `qual::QualInput::replaced_by` | method (SBase) | bound | QualInput.replaced_by | `trait-accessor` |
+| `qual::QualInput::replaced_elements` | method (SBase) | bound | QualInput.replaced_elements | `trait-accessor` |
 | `qual::QualInput::sbml_root` | method (SBase) | bound | QualInput.sbml_root | `sbase` |
 | `qual::QualInput::sbo_term` | method (SBase) | bound | QualInput.sbo_term | `trait-accessor` |
 | `qual::QualInput::sign` | method | bound | QualInput.sign | `property` |
@@ -3668,6 +4138,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `qual::QualOutput::notes` | method (SBase) | bound | QualOutput.notes | `trait-accessor` |
 | `qual::QualOutput::output_level` | method | bound | QualOutput.output_level | `property` |
 | `qual::QualOutput::qualitative_species` | method | bound | QualOutput.qualitative_species | `property` |
+| `qual::QualOutput::replaced_by` | method (SBase) | bound | QualOutput.replaced_by | `trait-accessor` |
+| `qual::QualOutput::replaced_elements` | method (SBase) | bound | QualOutput.replaced_elements | `trait-accessor` |
 | `qual::QualOutput::sbml_root` | method (SBase) | bound | QualOutput.sbml_root | `sbase` |
 | `qual::QualOutput::sbo_term` | method (SBase) | bound | QualOutput.sbo_term | `trait-accessor` |
 | `qual::QualOutput::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -3710,6 +4182,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `qual::QualitativeSpecies::new` | method | bound | QualitativeSpecies.new | `constructor` |
 | `qual::QualitativeSpecies::new_empty` | method | bound | QualitativeSpecies.new_empty | `constructor` |
 | `qual::QualitativeSpecies::notes` | method (SBase) | bound | QualitativeSpecies.notes | `trait-accessor` |
+| `qual::QualitativeSpecies::replaced_by` | method (SBase) | bound | QualitativeSpecies.replaced_by | `trait-accessor` |
+| `qual::QualitativeSpecies::replaced_elements` | method (SBase) | bound | QualitativeSpecies.replaced_elements | `trait-accessor` |
 | `qual::QualitativeSpecies::sbml_root` | method (SBase) | bound | QualitativeSpecies.sbml_root | `sbase` |
 | `qual::QualitativeSpecies::sbo_term` | method (SBase) | bound | QualitativeSpecies.sbo_term | `trait-accessor` |
 | `qual::QualitativeSpecies::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -3777,6 +4251,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `qual::Transition::new_empty` | method | bound | Transition.new_empty | `constructor` |
 | `qual::Transition::notes` | method (SBase) | bound | Transition.notes | `trait-accessor` |
 | `qual::Transition::outputs` | method | bound | Transition.outputs; Transition.create_outputs | `child` |
+| `qual::Transition::replaced_by` | method (SBase) | bound | Transition.replaced_by | `trait-accessor` |
+| `qual::Transition::replaced_elements` | method (SBase) | bound | Transition.replaced_elements | `trait-accessor` |
 | `qual::Transition::sbml_root` | method (SBase) | bound | Transition.sbml_root | `sbase` |
 | `qual::Transition::sbo_term` | method (SBase) | bound | Transition.sbo_term | `trait-accessor` |
 | `qual::Transition::to_owned` | method (ToOwned) | not bound | - | `standard` |
@@ -4052,6 +4528,7 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `xml::OptionalSbmlChild::namespace` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::new` | method | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::new_object_model` | method | not bound | - | `view-struct` |
+| `xml::OptionalSbmlChild::new_with_alternate_names` | method | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::parent` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::qualified_name` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::set` | method (OptionalXmlChild) | not bound | - | `view-struct` |
@@ -4231,6 +4708,7 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `xml::SbmlChild::namespace` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::SbmlChild::new` | method | not bound | - | `view-struct` |
 | `xml::SbmlChild::new_object_model` | method | not bound | - | `view-struct` |
+| `xml::SbmlChild::new_with_alternate_names` | method | not bound | - | `view-struct` |
 | `xml::SbmlChild::parent` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::SbmlChild::qualified_name` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::SbmlChild::set_raw` | method (XmlChild) | not bound | - | `view-struct` |
@@ -4334,6 +4812,8 @@ The second, independent measure is a scan of the crate sources, which finds 493 
 | `xml::XmlList::pop` | method | not bound | - | `view-struct` |
 | `xml::XmlList::push` | method | not bound | - | `view-struct` |
 | `xml::XmlList::remove` | method | not bound | - | `view-struct` |
+| `xml::XmlList::replaced_by` | method (SBase) | not bound | - | `view-struct` |
+| `xml::XmlList::replaced_elements` | method (SBase) | not bound | - | `view-struct` |
 | `xml::XmlList::sbml_root` | method (SBase) | not bound | - | `view-struct` |
 | `xml::XmlList::sbo_term` | method (SBase) | not bound | - | `view-struct` |
 | `xml::XmlList::to_owned` | method (ToOwned) | not bound | - | `view-struct` |

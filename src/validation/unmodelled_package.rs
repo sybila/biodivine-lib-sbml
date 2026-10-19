@@ -287,8 +287,8 @@ mod tests {
     fn a_typed_and_an_untyped_package_together_report_only_the_untyped_one() {
         // The state the lint has to keep distinguishable from both of its neighbours: the document
         // *is* partly checked (FBC is typed) and partly not (multi is not), and the report names
-        // only the part that was not checked. The same document with `comp` in place of `multi` is
-        // the case a package unit flips: once comp is registered, this document reports nothing.
+        // only the part that was not checked. The same document with `comp` in place of `multi`
+        // reports nothing, because comp is typed as well; that case is the next assertion.
         let document = sbml_document(
             &format!(
                 r#"xmlns:fbc="{FBC_V2}" fbc:required="false" xmlns:multi="{MULTI}" multi:required="false""#
@@ -309,6 +309,26 @@ mod tests {
         assert!(found.contains("'multi'"), "{message}");
         assert!(!found.contains("'fbc'"), "{message}");
         assert!(!found.contains(FBC_V2), "{message}");
+
+        // comp is typed, so it is silent: two typed packages and one untyped one report the untyped
+        // one, and nothing else.
+        let document = sbml_document(
+            &format!(
+                r#"xmlns:fbc="{FBC_V2}" fbc:required="false" xmlns:comp="{COMP}" comp:required="true"
+                   xmlns:multi="{MULTI}" multi:required="false""#
+            ),
+            "",
+        );
+        let issues = lint_issues(&document);
+        assert_eq!(issues.len(), 1);
+        let message = issues.first().unwrap().message();
+        let found = message
+            .split("The packages this library models")
+            .next()
+            .expect("The message states what was found before it states what is modelled.");
+        assert!(found.contains("'multi'"), "{message}");
+        assert!(!found.contains("'comp'"), "{message}");
+        assert!(!found.contains(COMP), "{message}");
     }
 
     #[test]
@@ -448,7 +468,8 @@ mod tests {
     #[test]
     fn the_package_predicate_names_packages_and_rejects_core_namespaces() {
         assert_eq!(unmodelled_package_of(MULTI), Some("multi"));
-        assert_eq!(unmodelled_package_of(COMP), Some("comp"));
+        // comp is a package this crate types, so it is not unmodelled any more.
+        assert_eq!(unmodelled_package_of(COMP), None);
         assert_eq!(unmodelled_package_of(FBC_V1), None);
         assert_eq!(unmodelled_package_of(CORE), None);
         assert_eq!(

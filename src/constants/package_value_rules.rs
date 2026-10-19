@@ -19,7 +19,7 @@
 //! range row, and a well-formed value neither.
 
 use crate::constants::namespaces::{
-    namespace_of_prefix, separate_prefix_name, Namespace, NS_FBC, NS_LAYOUT, NS_QUAL,
+    namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_FBC, NS_LAYOUT, NS_QUAL,
 };
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
@@ -39,6 +39,14 @@ pub(crate) enum ValueConstraint {
     Double,
     /// The value must be `true` or `false`.
     Boolean,
+    /// The value must be `true`, and a value that is not a boolean at all is left to the rule that
+    /// states the data type.
+    ///
+    /// The partition is the one [`ValueConstraint::NegativeInteger`] makes and for the same reason:
+    /// a rule that says "must be set to `true`" is about a well-formed boolean, and a document that
+    /// writes `2` violates the type rule rather than this one. Reporting both would report one
+    /// mistake twice, which the specification's own validator does not do either.
+    BooleanTrue,
     /// The value must be one of these literals, lower-cased before the comparison.
     OneOf(&'static [&'static str]),
 }
@@ -61,6 +69,30 @@ pub(crate) struct AttributeValueRule {
 
 /// Every attribute-value rule of the packages, one row per specification rule.
 pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
+    // comp, rule comp-20202 (apdx-validation.tex, "General rules for the SBML container"): "The
+    // value of attribute 'comp:required' on the <sbml> object must be of the data type boolean."
+    AttributeValueRule {
+        element: "sbml",
+        attribute: "comp:required",
+        package: NS_COMP,
+        rule: "comp-20202",
+        requirement: "The value of the attribute 'comp:required' on the <sbml> object must be of \
+                      the data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    // comp, rule comp-20212 (same section): "The value of attribute 'comp:required' on the <sbml>
+    // object must be set to true." The SBML Editors removed rules comp-20203 and comp-20204 because
+    // the interpretation of `required` changed, and kept this one, so the crate follows the released
+    // text: a document that declares the package with `required="false"` violates it.
+    AttributeValueRule {
+        element: "sbml",
+        attribute: "comp:required",
+        package: NS_COMP,
+        rule: "comp-20212",
+        requirement: "The value of the attribute 'comp:required' on the <sbml> object must be set \
+                      to true.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
     AttributeValueRule {
         element: "model",
         attribute: "fbc:strict",
@@ -249,6 +281,8 @@ fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
         ValueConstraint::NegativeInteger => !value.parse::<i64>().is_ok_and(|it| it < 0),
         ValueConstraint::Double => value.parse::<f64>().is_ok() || spec_double(value),
         ValueConstraint::Boolean => value == "true" || value == "false",
+        // See the variant: a non-boolean belongs to the type rule.
+        ValueConstraint::BooleanTrue => !matches!(value, "false" | "0"),
         ValueConstraint::OneOf(literals) => {
             let value = value.to_lowercase();
             literals.iter().any(|it| *it == value)

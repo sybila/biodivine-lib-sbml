@@ -1,5 +1,6 @@
+use crate::comp::{Port, Submodel};
 use crate::constants::namespaces::NS_SBML_CORE;
-use crate::constants::namespaces::{NS_FBC, NS_LAYOUT, NS_QUAL};
+use crate::constants::namespaces::{NS_COMP, NS_FBC, NS_LAYOUT, NS_QUAL};
 use crate::constraint::{GeneProduct, Objective};
 use crate::core::sbase::{SId, SbmlUtils};
 use crate::core::{
@@ -228,6 +229,11 @@ use sbml_macros::{SBase, XmlWrapper};
 #[sbml_object(name = "model", namespace = NS_SBML_CORE)]
 pub struct Model(XmlElement);
 
+/// A model is the supertype of the comp package's `<modelDefinition>`
+/// ([`ModelDefinition`](crate::comp::ModelDefinition)), which has the content model of a model; the
+/// definition reaches the accessors of this type through `upcast`.
+impl XmlSupertype for Model {}
+
 impl XmlDefault for Model {
     fn default(document: Document) -> Self {
         Model::new_empty(document)
@@ -344,6 +350,23 @@ impl Model {
     /// The `listOfTransitions` child of this `<model>` element, as a list of [`Transition`].
     pub fn transitions(&self) -> OptionalSbmlChild<'_, XmlList<Transition>> {
         self.optional_package_child("listOfTransitions", NS_QUAL, true)
+    }
+
+    /// The `listOfSubmodels` child of this `<model>` element, as a list of [`Submodel`].
+    ///
+    /// A submodel is the use of a model definition inside this model. The definition it uses is
+    /// named by [`Submodel::model_ref`] and is not resolved here; the list to look it up in is
+    /// [`Sbml::model_definitions`](crate::Sbml::model_definitions).
+    pub fn submodels(&self) -> OptionalSbmlChild<'_, XmlList<Submodel>> {
+        self.optional_package_child("listOfSubmodels", NS_COMP, false)
+    }
+
+    /// The `listOfPorts` child of this `<model>` element, as a list of [`Port`].
+    ///
+    /// A port is the modeler's declaration of an interface to a component of this model, which the
+    /// models that instantiate it can refer to through `comp:portRef`.
+    pub fn ports(&self) -> OptionalSbmlChild<'_, XmlList<Port>> {
+        self.optional_package_child("listOfPorts", NS_COMP, false)
     }
 
     /// The `listOfQualitativeSpecies` child of this `<model>` element, as a list of [`QualitativeSpecies`].

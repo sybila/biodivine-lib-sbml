@@ -11,12 +11,70 @@ macro_rules! extended_sbase_children {
         &["notes", "annotation", $($y),*]
     };
 }
+
+/// The attributes of a core `<model>`, shared verbatim by the comp package's `<modelDefinition>`.
+///
+/// A `modelDefinition` *is* a model: `sbml-comp/sbml-comp.rng` wraps `model.datatype` inside the
+/// `<element name="modelDefinition">` of `listOfModelDefinitions.datatype`, so the content model of
+/// the two elements is the same one, plus comp's own two lists. The package attributes of the other
+/// packages (`fbc:strict`) are part of that content model too, because a package extends the
+/// *class* `Model` and a model definition is an instance of it.
+macro_rules! model_attributes {
+    () => {
+        extended_sbase_attributes!(
+            "substanceUnits",
+            "timeUnits",
+            "volumeUnits",
+            "areaUnits",
+            "lengthUnits",
+            "extentUnits",
+            "conversionFactor",
+            "fbc:strict"
+        )
+    };
+}
+/// The children of a `<model>`, shared verbatim by the comp package's `<modelDefinition>`.
+///
+/// The reason is the same one `model_attributes!` states: a model definition has the content model
+/// of a model. That includes the lists the *other* packages add to it (`listOfLayouts`,
+/// `listOfGeneProducts`, ...) and the two lists comp adds (`listOfSubmodels`, `listOfPorts`),
+/// because a package extends the class `Model` and both elements are instances of it.
+macro_rules! model_children {
+    () => {
+        extended_sbase_children!(
+            "listOfFunctionDefinitions",
+            "listOfUnitDefinitions",
+            "listOfCompartments",
+            "listOfSpecies",
+            "listOfParameters",
+            "listOfInitialAssignments",
+            "listOfRules",
+            "listOfConstraints",
+            "listOfReactions",
+            "listOfEvents",
+            "listOfLayouts",
+            "listOfGeneProducts",
+            "listOfObjectives",
+            "listOfTransitions",
+            "listOfQualitativeSpecies",
+            "listOfSubmodels",
+            "listOfPorts"
+        )
+    };
+}
 pub const ALLOWED_SBASE_ATTRIBUTES: &[&str] = extended_sbase_attributes!();
 pub const ALLOWED_SBASE_CHILDREN: &[&str] = extended_sbase_children!();
 
 pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
-    "sbml" => extended_sbase_attributes!("xmlns", "level", "version"),
-    "model"=> extended_sbase_attributes!("substanceUnits", "timeUnits", "volumeUnits", "areaUnits", "lengthUnits", "extentUnits", "conversionFactor", "fbc:strict"),
+    //  `comp:required` is comp's one attribute on a core element. It is listed and typed here, but
+    //  not required: whether a document that declares the package must carry it is rule comp-20201
+    //  ("the `SBML` object must include a value for `comp:required`") and comp-20202 (its value is a
+    //  `boolean`), and the *required*-attribute table is consulted before any of the package's own
+    //  rules run. FBC's `required` attribute on this same element is treated the same way (it is
+    //  absent from every table and left to the namespace-declaration rules), so the two packages
+    //  agree rather than one of them reporting a mistake the other does not.
+    "sbml" => extended_sbase_attributes!("xmlns", "level", "version", "comp:required"),
+    "model" => model_attributes!(),
     "listOfFunctionDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
     "functionDefinition" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfUnitDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
@@ -107,11 +165,26 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "output" => extended_sbase_attributes!("qual:id", "qual:name", "qual:qualitativeSpecies", "qual:transitionEffect", "qual:outputLevel"),
     "defaultTerm" => extended_sbase_attributes!("qual:resultLevel"),
     "functionTerm" => extended_sbase_attributes!("qual:resultLevel"),
+    //comp package
+    "modelDefinition" => model_attributes!(),
+    "listOfModelDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
+    "listOfExternalModelDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
+    "externalModelDefinition" => extended_sbase_attributes!("comp:id", "comp:name", "comp:modelRef", "comp:source", "comp:md5"),
+    "listOfSubmodels" => ALLOWED_SBASE_ATTRIBUTES,
+    "submodel" => extended_sbase_attributes!("comp:id", "comp:name", "comp:modelRef", "comp:timeConversionFactor", "comp:extentConversionFactor"),
+    "listOfPorts" => ALLOWED_SBASE_ATTRIBUTES,
+    "port" => extended_sbase_attributes!("comp:id", "comp:name", "comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef"),
+    "listOfDeletions" => ALLOWED_SBASE_ATTRIBUTES,
+    "deletion" => extended_sbase_attributes!("comp:id", "comp:name", "comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef"),
+    "listOfReplacedElements" => ALLOWED_SBASE_ATTRIBUTES,
+    "replacedElement" => extended_sbase_attributes!("comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef", "comp:submodelRef", "comp:deletion", "comp:conversionFactor"),
+    "replacedBy" => extended_sbase_attributes!("comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef", "comp:submodelRef"),
+    "sBaseRef" => extended_sbase_attributes!("comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef"),
 };
 
 // <String> attributes are omitted as their value is always considered valid nevertheless the actual value
 pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
-    "sbml" => &[("level", "positive_int"), ("version", "positive_int")],
+    "sbml" => &[("level", "positive_int"), ("version", "positive_int"), ("comp:required", "boolean")],
     "model" => &[("fbc:strict", "boolean")],
     "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
     "compartment" => &[("spatialDimensions", "double"), ("size", "double"), ("constant", "boolean")],
@@ -138,6 +211,20 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     //layout package
     "position" => &[("layout:x", "double"), ("layout:y", "double"), ("layout:z", "double")],
     "dimensions" => &[("layout:width", "double"), ("layout:height", "double"), ("layout:depth", "double")],
+    //comp package
+    //  `comp:portRef` and `comp:idRef` are the two attributes whose *syntax* this crate has a value
+    //  type for: both are `SId`-shaped (`PortSIdRef` and `SIdRef` are defined by the package as
+    //  `SId`). `comp:unitRef` is a `UnitSIdRef` and `comp:metaIdRef` an XML `ID`; the type check of
+    //  this crate has no registered name for either, so the two are absent here rather than mapped
+    //  to an approximation (`"sid"` for both would accept a value the specification refuses).
+    "modelDefinition" => &[("fbc:strict", "boolean")],
+    "externalModelDefinition" => &[("comp:id", "sid"), ("comp:modelRef", "sid")],
+    "submodel" => &[("comp:id", "sid"), ("comp:modelRef", "sid"), ("comp:timeConversionFactor", "sid"), ("comp:extentConversionFactor", "sid")],
+    "port" => &[("comp:id", "sid"), ("comp:portRef", "sid"), ("comp:idRef", "sid")],
+    "deletion" => &[("comp:id", "sid"), ("comp:portRef", "sid"), ("comp:idRef", "sid")],
+    "replacedElement" => &[("comp:portRef", "sid"), ("comp:idRef", "sid"), ("comp:submodelRef", "sid"), ("comp:deletion", "sid"), ("comp:conversionFactor", "sid")],
+    "replacedBy" => &[("comp:portRef", "sid"), ("comp:idRef", "sid"), ("comp:submodelRef", "sid")],
+    "sBaseRef" => &[("comp:portRef", "sid"), ("comp:idRef", "sid")],
 };
 
 pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
@@ -208,6 +295,30 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "output" => &["qual:qualitativeSpecies", "qual:transitionEffect"],
     "defaultTerm" => &["qual:resultLevel"],
     "functionTerm" => &["qual:resultLevel"],
+    //comp package
+    //  A model definition is a model, so it carries the requirement of the model row (`fbc:strict`
+    //  is required of every `Model` in FBC Version 2, and the check is skipped for a document that
+    //  does not declare FBC). The consequences for the three corpus documents that declare comp and
+    //  FBC at once are none today: the type check of a `modelDefinition` runs only once the walk
+    //  visits it, which is the rules batch's change.
+    "modelDefinition" => &["fbc:strict"],
+    //  `comp:id` and `comp:source` are the two required attributes of an `externalModelDefinition`;
+    //  `comp:modelRef` decides which model of the referenced file is the definition and is optional
+    //  (its absence means "the main model of that file").
+    "externalModelDefinition" => &["comp:id", "comp:source"],
+    //  `comp:modelRef` is what a submodel instantiates; without it the submodel has no meaning.
+    "submodel" => &["comp:id", "comp:modelRef"],
+    "port" => &["comp:id"],
+    //  `comp:submodelRef` names the submodel whose content is referenced, on both replacement
+    //  classes. `comp:portRef`/`comp:idRef`/`comp:unitRef`/`comp:metaIdRef` are *mutually
+    //  exclusive* alternatives of `SBaseRef` (`comp-20712`: exactly one, `comp-20713`: at most
+    //  one), which a whitelist of required names cannot express; that pair is a rule of the
+    //  package, not a table row.
+    "replacedElement" => &["comp:submodelRef"],
+    "replacedBy" => &["comp:submodelRef"],
+    //  Both attributes of a `deletion` are optional, and an `sBaseRef` has none of its own.
+    "deletion" => &[],
+    "sBaseRef" => &[],
 };
 
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -246,11 +357,22 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfFunctionTerms" => &["defaultTerm"],
     "listOfInputs" => &["input"],
     "listOfOutputs" => &["output"],
+    //comp package
+    //  Every `listOf*` container of the package that the specification says must not be empty, with
+    //  the rule that says so. The check is the one the crate applies to a container's members
+    //  (a missing item element of a present container); the rule ids are recorded here because the
+    //  report currently falls back to 10102 until the rules batch maps these tags.
+    "listOfModelDefinitions" => &["modelDefinition"], // comp-20206
+    "listOfExternalModelDefinitions" => &["externalModelDefinition"], // comp-20206
+    "listOfSubmodels" => &["submodel"],           // comp-20502
+    "listOfPorts" => &["port"],                   // comp-20502
+    "listOfDeletions" => &["deletion"],           // comp-20604
+    "listOfReplacedElements" => &["replacedElement"], // comp-20104
 };
 
 pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
-    "sbml" => extended_sbase_children!("model"),
-    "model" => extended_sbase_children!("listOfFunctionDefinitions", "listOfUnitDefinitions", "listOfCompartments", "listOfSpecies", "listOfParameters", "listOfInitialAssignments", "listOfRules", "listOfConstraints", "listOfReactions", "listOfEvents", "listOfLayouts", "listOfGeneProducts", "listOfObjectives", "listOfTransitions", "listOfQualitativeSpecies"),
+    "sbml" => extended_sbase_children!("model", "listOfModelDefinitions", "listOfExternalModelDefinitions"),
+    "model" => model_children!(),
     "listOfFunctionDefinitions" => extended_sbase_children!("functionDefinition"),
     "functionDefinition" => extended_sbase_children!("math"),
     "listOfUnitDefinitions" => extended_sbase_children!("unitDefinition"),
@@ -355,6 +477,25 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfFunctionTerms" => extended_sbase_children!("functionTerm", "defaultTerm"),
     "listOfInputs" => extended_sbase_children!("input"),
     "listOfOutputs" => extended_sbase_children!("output"),
+    //comp package
+    "modelDefinition" => model_children!(),
+    "listOfModelDefinitions" => extended_sbase_children!("modelDefinition"),
+    "listOfExternalModelDefinitions" => extended_sbase_children!("externalModelDefinition"),
+    "externalModelDefinition" => ALLOWED_SBASE_CHILDREN,
+    "listOfSubmodels" => extended_sbase_children!("submodel"),
+    "submodel" => extended_sbase_children!("listOfDeletions"),
+    "listOfPorts" => extended_sbase_children!("port"),
+    "port" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    "listOfDeletions" => extended_sbase_children!("deletion"),
+    "deletion" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    "listOfReplacedElements" => extended_sbase_children!("replacedElement"),
+    "replacedElement" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    "replacedBy" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    //  The recursive child of an `sBaseRef` is another `sBaseRef`. Both spellings are permitted
+    //  because both are accepted on the read side; the deprecated lower-case one is rule
+    //  `comp-20711`'s subject, which is a consistency warning of the rules batch and not a reason
+    //  to report the element under rule 10102 here.
+    "sBaseRef" => extended_sbase_children!("sBaseRef", "sbaseRef"),
 };
 
 /// This lists the (optional) child elements that must be unique in each SBML Core element.
@@ -362,8 +503,8 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
 /// For the most part, this is the same as [ALLOWED_CHILDREN], except for lists, where the item
 /// elements can obviously repeat.
 pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
-    "sbml" => extended_sbase_children!("model"),
-    "model" => extended_sbase_children!("listOfFunctionDefinitions", "listOfUnitDefinitions", "listOfCompartments", "listOfSpecies", "listOfParameters", "listOfInitialAssignments", "listOfRules", "listOfConstraints", "listOfReactions", "listOfEvents", "listOfLayouts", "listOfGeneProducts", "listOfObjectives", "listOfTransitions", "listOfQualitativeSpecies"),
+    "sbml" => extended_sbase_children!("model", "listOfModelDefinitions", "listOfExternalModelDefinitions"),
+    "model" => model_children!(),
     "listOfFunctionDefinitions" => extended_sbase_children!(),
     "functionDefinition" => extended_sbase_children!("math"),
     "listOfUnitDefinitions" => extended_sbase_children!(),
@@ -456,6 +597,24 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfFunctionTerms" => extended_sbase_children!("defaultTerm"),
     "listOfInputs" => ALLOWED_SBASE_CHILDREN,
     "listOfOutputs" => ALLOWED_SBASE_CHILDREN,
+    //comp package
+    "modelDefinition" => model_children!(),
+    "listOfModelDefinitions" => extended_sbase_children!(),
+    "listOfExternalModelDefinitions" => extended_sbase_children!(),
+    "externalModelDefinition" => extended_sbase_children!(),
+    "listOfSubmodels" => extended_sbase_children!(),
+    "submodel" => extended_sbase_children!("listOfDeletions"),
+    "listOfPorts" => extended_sbase_children!(),
+    //  "At most one" here is per spelling, because the table is keyed by the element name that is
+    //  written: `comp-20710` says "a single `SBaseRef` child" and owns the sum of the two, which a
+    //  whitelist cannot express.
+    "port" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    "listOfDeletions" => extended_sbase_children!(),
+    "deletion" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    "listOfReplacedElements" => extended_sbase_children!(),
+    "replacedElement" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    "replacedBy" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    "sBaseRef" => extended_sbase_children!("sBaseRef", "sbaseRef"),
 };
 
 // There are no required children in SBML core level 3 version 1

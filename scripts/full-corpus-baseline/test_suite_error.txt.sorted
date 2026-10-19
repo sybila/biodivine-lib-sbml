@@ -228,21 +228,11 @@
       1 Test comp-10309/comp-10309-fail-01-01-comp-10304-sev2-l3v1.xml: Missed issue comp-10309 (severity "Error").
       1 Test comp-10310/comp-10310-fail-01-01-10310-sev2-l3v1.xml: Missed issue comp-10310 (severity "Error").
       1 Test comp-20101/comp-20101-fail-01-01-sev2-l3v1.xml: Missed issue comp-20101 (severity "Error").
-      1 Test comp-20103/comp-20103-fail-01-01-sev2-l3v1.xml: Missed issue comp-20103 (severity "Error").
       1 Test comp-20103/comp-20103-fail-01-02-10103-sev2-l3v1.xml: Missed issue 10103 (severity "Error").
-      1 Test comp-20103/comp-20103-fail-01-02-10103-sev2-l3v1.xml: Missed issue comp-20103 (severity "Error").
       1 Test comp-20105/comp-20105-fail-01-01-sev2-l3v1.xml: Missed issue comp-20105 (severity "Error").
-      1 Test comp-20201/comp-20201-fail-01-01-sev2-l3v1.xml: Missed issue comp-20201 (severity "Error").
       1 Test comp-20202/comp-20202-fail-01-01-01016-sev2-l3v1.xml: Missed issue 01016 (severity "Error").
-      1 Test comp-20202/comp-20202-fail-01-01-01016-sev2-l3v1.xml: Missed issue comp-20202 (severity "Error").
       1 Test comp-20205/comp-20205-fail-01-01-sev2-l3v1.xml: Missed issue comp-20205 (severity "Error").
-      1 Test comp-20209/comp-20209-fail-01-01-sev2-l3v1.xml: Missed issue comp-20209 (severity "Error").
-      1 Test comp-20210/comp-20210-fail-01-01-sev2-l3v1.xml: Missed issue comp-20210 (severity "Error").
       1 Test comp-20211/comp-20211-fail-01-01-sev2-l3v1.xml: Missed issue comp-20211 (severity "Error").
-      1 Test comp-20212/comp-20212-fail-01-01-sev2-l3v1.xml: Missed issue comp-20212 (severity "Error").
-      1 Test comp-20301/comp-20301-fail-01-01-sev2-l3v1.xml: Missed issue comp-20301 (severity "Error").
-      1 Test comp-20303/comp-20303-fail-01-01-sev2-l3v1.xml: Missed issue comp-20303 (severity "Error").
-      1 Test comp-20303/comp-20303-fail-01-02-sev2-l3v1.xml: Missed issue comp-20303 (severity "Error").
       1 Test comp-20304/comp-20304-fail-01-01-sev2-l3v1.xml: Missed issue comp-20304 (severity "Error").
       1 Test comp-20305/comp-20305-fail-01-01-sev2-l3v1.xml: Missed issue comp-20305 (severity "Error").
       1 Test comp-20307/comp-20307-fail-01-01-comp-90101-sev2-l3v1.xml: Missed issue comp-20307 (severity "Error").
@@ -266,24 +256,14 @@
       1 Test comp-20310/comp-20310-fail-02-05-sev2-l3v1.xml: Missed issue comp-20310 (severity "Error").
       1 Test comp-20501/comp-20501-fail-01-01-sev2-l3v1.xml: Missed issue comp-20501 (severity "Error").
       1 Test comp-20501/comp-20501-fail-01-02-sev2-l3v1.xml: Missed issue comp-20501 (severity "Error").
-      1 Test comp-20505/comp-20505-fail-01-01-sev2-l3v1.xml: Missed issue comp-20505 (severity "Error").
       1 Test comp-20505/comp-20505-fail-01-02-10103-sev2-l3v1.xml: Missed issue 10103 (severity "Error").
-      1 Test comp-20505/comp-20505-fail-01-02-10103-sev2-l3v1.xml: Missed issue comp-20505 (severity "Error").
-      1 Test comp-20506/comp-20506-fail-01-01-sev2-l3v1.xml: Missed issue comp-20506 (severity "Error").
       1 Test comp-20506/comp-20506-fail-01-02-10103-sev2-l3v1.xml: Missed issue 10103 (severity "Error").
-      1 Test comp-20506/comp-20506-fail-01-02-10103-sev2-l3v1.xml: Missed issue comp-20506 (severity "Error").
-      1 Test comp-20601/comp-20601-fail-01-01-sev2-l3v1.xml: Missed issue comp-20601 (severity "Error").
       1 Test comp-20603/comp-20603-fail-01-01-sev2-l3v1.xml: Missed issue comp-20603 (severity "Error").
-      1 Test comp-20606/comp-20606-fail-01-01-sev2-l3v1.xml: Missed issue comp-20606 (severity "Error").
-      1 Test comp-20607/comp-20607-fail-01-01-sev2-l3v1.xml: Missed issue comp-20607 (severity "Error").
-      1 Test comp-20607/comp-20607-fail-01-02-sev2-l3v1.xml: Missed issue comp-20607 (severity "Error").
       1 Test comp-20608/comp-20608-fail-01-01-comp-20615-sev2-l3v1.xml: Missed issue comp-20608 (severity "Error").
-      1 Test comp-20608/comp-20608-fail-01-01-comp-20615-sev2-l3v1.xml: Missed issue comp-20615 (severity "Error").
       1 Test comp-20613/comp-20613-fail-01-01-comp-20622-sev2-l3v1.xml: Missed issue comp-20613 (severity "Error").
       1 Test comp-20613/comp-20613-fail-01-01-comp-20622-sev2-l3v1.xml: Missed issue comp-20622 (severity "Error").
       1 Test comp-20614/comp-20614-fail-01-01-comp-20623-sev2-l3v1.xml: Missed issue comp-20614 (severity "Error").
       1 Test comp-20614/comp-20614-fail-01-01-comp-20623-sev2-l3v1.xml: Missed issue comp-20623 (severity "Error").
-      1 Test comp-20615/comp-20615-fail-01-01-sev2-l3v1.xml: Missed issue comp-20615 (severity "Error").
       1 Test comp-20617/comp-20617-fail-01-01-sev2-l3v1.xml: Missed issue comp-20617 (severity "Error").
       1 Test comp-20617/comp-20617-fail-01-03-sev2-l3v1.xml: Missed issue comp-20617 (severity "Error").
       1 Test comp-20617/comp-20617-fail-01-04-sev2-l3v1.xml: Missed issue comp-20617 (severity "Error").
@@ -314,31 +294,10 @@
       1 Test comp-20709/comp-20709-fail-01-01-comp-20704-sev2-l3v1.xml: Missed issue comp-20704 (severity "Error").
       1 Test comp-20709/comp-20709-fail-01-01-comp-20704-sev2-l3v1.xml: Missed issue comp-20709 (severity "Error").
       1 Test comp-20710/comp-20710-fail-01-01-sev2-l3v1.xml: Missed issue comp-20710 (severity "Error").
-      1 Test comp-20801/comp-20801-fail-01-01-sev2-l3v1.xml: Missed issue comp-20801 (severity "Error").
-      1 Test comp-20802/comp-20802-fail-01-01-sev2-l3v1.xml: Missed issue comp-20802 (severity "Error").
-      1 Test comp-20802/comp-20802-fail-01-02-sev2-l3v1.xml: Missed issue comp-20802 (severity "Error").
-      1 Test comp-20802/comp-20802-fail-01-03-sev2-l3v1.xml: Missed issue comp-20802 (severity "Error").
-      1 Test comp-20802/comp-20802-fail-01-04-sev2-l3v1.xml: Missed issue comp-20802 (severity "Error").
-      1 Test comp-20803/comp-20803-fail-01-01-sev2-l3v1.xml: Missed issue comp-20803 (severity "Error").
-      1 Test comp-20803/comp-20803-fail-01-02-comp-20801-sev2-l3v1.xml: Missed issue comp-20801 (severity "Error").
-      1 Test comp-20803/comp-20803-fail-01-02-comp-20801-sev2-l3v1.xml: Missed issue comp-20803 (severity "Error").
       1 Test comp-20804/comp-20804-fail-01-01-sev2-l3v1.xml: Missed issue comp-20804 (severity "Error").
       1 Test comp-20804/comp-20804-fail-01-02-sev2-l3v1.xml: Missed issue comp-20804 (severity "Error").
       1 Test comp-20804/comp-20804-fail-01-03-sev2-l3v1.xml: Missed issue comp-20804 (severity "Error").
       1 Test comp-20804/comp-20804-fail-01-04-sev2-l3v1.xml: Missed issue comp-20804 (severity "Error").
-      1 Test comp-20901/comp-20901-fail-01-01-sev2-l3v1.xml: Missed issue comp-20901 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-01-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-02-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-03-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-04-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-05-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-06-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-07-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-08-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-09-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-10-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-20902/comp-20902-fail-01-11-sev2-l3v1.xml: Missed issue comp-20902 (severity "Error").
-      1 Test comp-21002/comp-21002-fail-01-01-sev2-l3v1.xml: Missed issue comp-21002 (severity "Error").
       1 Test comp-21006/comp-21006-fail-01-01-sev2-l3v1.xml: Missed issue comp-21006 (severity "Error").
       1 Test comp-21006/comp-21006-fail-01-02-sev2-l3v1.xml: Missed issue comp-21006 (severity "Error").
       1 Test comp-21010/comp-21010-fail-01-01-sev2-l3v1.xml: Missed issue comp-21010 (severity "Error").

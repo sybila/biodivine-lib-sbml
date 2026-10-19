@@ -9,6 +9,13 @@ use std::marker::PhantomData;
 pub struct SbmlChild<'a, T: XmlWrapper> {
     parent: &'a XmlElement,
     name: &'static str,
+    /// Further names a *read* accepts for the same child, in addition to [`SbmlChild::name`].
+    ///
+    /// The field exists for the one element of the standard whose spelling is not unique: the
+    /// Hierarchical Model Composition package declares its recursive `sBaseRef` child under two
+    /// names (`sBaseRef` and the deprecated `sbaseRef`, rule `comp-20711`), and a reader that has
+    /// only one of them would not see the other. The first name is always the one that is written.
+    alternate_names: &'static [&'static str],
     element_namespace: Namespace,
     /// Whether this child belongs to the *object model* of its document, which exists only when
     /// the document resolves a level and version this crate models.
@@ -26,9 +33,26 @@ pub struct RequiredSbmlChild<'a, T: XmlWrapper>(SbmlChild<'a, T>);
 impl<'a, T: XmlWrapper> SbmlChild<'a, T> {
     /// Creates a package-aware accessor for the child `name` of `parent`.
     pub fn new(parent: &'a XmlElement, name: &'static str, namespace: Namespace) -> Self {
+        Self::new_with_alternate_names(parent, name, &[], namespace)
+    }
+
+    /// A child whose element the specification declares under more than one spelling: `name` is the
+    /// one that is written and the one a read looks for first, and `alternate_names` are further
+    /// names a read accepts.
+    ///
+    /// This is deliberately a separate constructor rather than a parameter of [`SbmlChild::new`]:
+    /// an accessor for an element with one name must not be able to acquire a second one, and no
+    /// existing call site changes behaviour.
+    pub fn new_with_alternate_names(
+        parent: &'a XmlElement,
+        name: &'static str,
+        alternate_names: &'static [&'static str],
+        namespace: Namespace,
+    ) -> Self {
         Self {
             parent,
             name,
+            alternate_names,
             element_namespace: namespace,
             object_model: false,
             _marker: PhantomData,
@@ -53,6 +77,7 @@ impl<'a, T: XmlWrapper> SbmlChild<'a, T> {
         Self {
             parent,
             name,
+            alternate_names: &[],
             element_namespace: namespace,
             object_model: true,
             _marker: PhantomData,
@@ -73,6 +98,22 @@ impl<'a, T: XmlWrapper> OptionalSbmlChild<'a, T> {
         namespace: Namespace,
     ) -> Self {
         Self(SbmlChild::new_object_model(parent, name, namespace))
+    }
+
+    /// An optional child whose element the specification declares under more than one spelling; see
+    /// [`SbmlChild::new_with_alternate_names`].
+    pub fn new_with_alternate_names(
+        parent: &'a XmlElement,
+        name: &'static str,
+        alternate_names: &'static [&'static str],
+        namespace: Namespace,
+    ) -> Self {
+        Self(SbmlChild::new_with_alternate_names(
+            parent,
+            name,
+            alternate_names,
+            namespace,
+        ))
     }
 }
 
@@ -153,11 +194,31 @@ impl<'a, T: XmlWrapper> XmlChild<T> for SbmlChild<'a, T> {
             // `unmodelled-level` lint.
             return None;
         }
-        let name = self.qualified_name(false).ok()?;
-        find_child_with_name(self.parent, &name)
+        // The declared name first, then the alternate spellings: a document that writes the
+        // deprecated name reads through the same accessor, and a document that carries both (the
+        // uniqueness rule of its package forbids it) reads the declared one.
+        for name in std::iter::once(&self.name).chain(self.alternate_names.iter()) {
+            let qualified = self.qualified_name_of(name, false).ok()?;
+            if let Some(child) = find_child_with_name(self.parent, &qualified) {
+                return Some(child);
+            }
+        }
+        None
     }
 
     fn qualified_name(&self, write_doc: bool) -> Result<QualifiedName, String> {
+        self.qualified_name_of(self.name, write_doc)
+    }
+}
+
+impl<T: XmlWrapper> SbmlChild<'_, T> {
+    /// The expanded name of `name` in the namespace this child lives in; see
+    /// [`XmlChild::qualified_name`] for what `write_doc` permits.
+    fn qualified_name_of(
+        &self,
+        name: &'static str,
+        write_doc: bool,
+    ) -> Result<QualifiedName, String> {
         if self.element_namespace == NS_SBML_CORE {
             // A core element lives in the core namespace, which is resolved without an explicit
             // prefix (against the default SBML namespace declared on the <sbml> element). The core
@@ -171,8 +232,7 @@ impl<'a, T: XmlWrapper> XmlChild<T> for SbmlChild<'a, T> {
                 crate::constants::namespaces::document_core_namespace_for(&self.parent.document());
             let namespace = to_xml_namespace(namespace)
                 .expect("The SBML core namespace is a valid XML namespace.");
-            return QualifiedName::with_namespace(self.name, &namespace)
-                .map_err(|it| it.to_string());
+            return QualifiedName::with_namespace(name, &namespace).map_err(|it| it.to_string());
         }
 
         let Some(sbml_root) = Sbml::try_for_child_element(self.parent) else {
@@ -200,6 +260,6 @@ impl<'a, T: XmlWrapper> XmlChild<T> for SbmlChild<'a, T> {
                 self.element_namespace,
             )
         };
-        qualified_name(resolved, self.name)
+        qualified_name(resolved, name)
     }
 }

@@ -19,10 +19,10 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 
 | status | rules |
 | --- | --- |
-| `implemented` | 351 |
+| `implemented` | 407 |
 | `partial` | 151 |
 | `disabled` | 38 |
-| `missing` | 2008 |
+| `missing` | 1952 |
 | `harness-only` | 9 |
 | `not-machine-readable` | 4 |
 | **all** | **2561** |
@@ -38,15 +38,15 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | 2 | 3 | 31 | 5 | 6 | 118 | 1 | 0 | 161 |
 | 2 | 4 | 32 | 5 | 6 | 119 | 1 | 0 | 163 |
 | 2 | 5 | 33 | 5 | 6 | 120 | 2 | 0 | 166 |
-| 3 | 1 | 122 | 125 | 7 | 1290 | 2 | 1 | 1547 |
-| 3 | 2 | 104 | 6 | 8 | 274 | 2 | 0 | 394 |
+| 3 | 1 | 150 | 125 | 7 | 1262 | 2 | 1 | 1547 |
+| 3 | 2 | 132 | 6 | 8 | 246 | 2 | 0 | 394 |
 
 ## Per package, with the gap named
 
 | package | rules | `implemented` | `partial` | `missing` | what the gap is |
 | --- | --- | --- | --- | --- | --- |
 | `arrays` | 1 | 0 | 0 | 0 | Level 3 Version 1: While no document of the corpus binds the Arrays package, its rules stay unimplemented; the package's content is readable and editable through the raw XML layer. |
-| `comp` | 199 | 0 | 0 | 199 | Level 3 Version 1: The Hierarchical Model Composition package has no typed module. Its rules are the largest single in-scope gap of the corpus (140 mismatch events over the two Level 3 halves), and they need a per-version delta of their own (the package has a Version 1 and a Version 2 namespace, 199 table rows over 104 rule ids) before any of them can land. Level 3 Version 2: See the Level 3 Version 1 note: the package's Version 2 tables are the other half of the same gap. |
+| `comp` | 199 | 56 | 0 | 143 | Level 3 Version 1: The package has a typed module (`src/comp`), and the rules this crate checks are the ones about the attributes of a class: the set each class permits, the attributes each class requires, the single target each pointing class must name, and the resolution of a submodel's `comp:modelRef`. The rest are not checked: the data-type rules are detected by the core type check and reported under its own diagnostic rather than under the package's id (so this column understates what a document is told), and the flattening rules and the content model (allowed and unique children) are not checked at all. Level 3 Version 2: See the Level 3 Version 1 note: the crate's tables for the package describe Version 1, and this checkout ships no Version 2 schema to extend them from. |
 | `core` | 1104 | 331 | 32 | 692 | Level 1 Version 1: Level 1 ships no machine-readable rule list (schema and released PDF only), so the matrix can only say that the rules exist. The crate reads Level 1 documents and reports that their level is not modelled (`unmodelled-level`); it does not validate them. Level 1 Version 2: As Level 1 Version 1: no machine-readable rule list, so no per-rule coverage. Level 2 Version 1: As Level 1: Level 2 Version 1 ships no machine-readable rule list. Level 3 Version 1: The Level 3 Version 1 core is a *delta* over the Version 2 tables, and the audit enumerated the remainder: 123 core rules are still missing at Version 1, including the expression-typing family that needs the typed MathML tree. Level 3 Version 2: The Level 3 Version 2 core is the crate's base and the best-covered part, but the audit enumerated 127 rules that are still missing, most of them the unit-consistency and circular-dependency families that need a whole-model view. |
 | `distrib` | 52 | 0 | 0 | 52 | Level 3 Version 1: The Distributions package has no typed module and no corpus document binds its namespace, so its rules cannot move the syntactic test suite. Its content is readable and editable through the raw XML layer. |
 | `dyn` | 100 | 0 | 0 | 100 | Level 3 Version 1: The Dynamic Structures package has no typed module and one corpus event; its rules need the `rateOf` machinery the core already has, which is the natural place to start. Level 3 Version 2: See the Level 3 Version 1 note. |

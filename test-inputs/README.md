@@ -38,6 +38,57 @@ case of the same rule (a `definitionURL` nobody permits, which has to keep repor
 built inside that test rather than a file here, because there is nothing to copy: it is deliberately
 invalid.
 
+## The Hierarchical Model Composition fixtures
+
+Every file in `comp/` comes from one of two places, and the two are pinned differently because only
+one of them is a released document.
+
+The five specification files are copies of the sources of release 3 of the comp Version 1
+specification (`sbml-level-3/version-1/comp/spec/`, whose latest released document is
+`sbml-l3v1-comp-v1r3.pdf`), except `comp-example1.xml`, which ships with the RelaxNG schema
+distribution of the specification repository (`RelaxNG/`, a tree whose `NEWS.txt` records changes up
+to 2012-12 and which carries no release number of its own). The three `comp-*.xml` documents are
+documents of the SBML syntactic test suite, whose every document comes with an expectation file
+(`comp-*.txt`) that the corpus gate reads in place; they are copied here so that the typed tests can
+read a document the crate did not write. The corpus those three come from is identified by its
+fingerprint rather than by a date, because the checkout has no revision to pin:
+
+```
+scripts/full-corpus-baseline/fingerprint.txt:  rule_dirs=936 xml_files=7825 xml_bytes=12652556
+```
+
+The same three documents are also read by the corpus gate (`scripts/full_corpus_parity.sh`), which
+walks `syntactic/` itself; the copies here are for the typed tests in `src/comp/mod.rs`.
+
+| file | source in the specification | changed? |
+| --- | --- | --- |
+| `comp/comp-example1.xml` | `RelaxNG/test-data/comp/comp-example1.xml` | no |
+| `comp/eg-ports.xml` | `sbml-level-3/version-1/comp/spec/figs/eg-ports.xml` | no |
+| `comp/eg-replacement.xml` | `sbml-level-3/version-1/comp/spec/figs/eg-replacement.xml` | no |
+| `comp/eg-import-external.xml` | `sbml-level-3/version-1/comp/spec/figs/eg-import-external.xml` | no |
+| `comp/enzyme_model.xml` | `sbml-level-3/version-1/comp/spec/figs/enzyme_model.xml` | no |
+| `comp/comp-21001-pass-00-01-sev1-l3v1.xml` | `syntactic/comp-21001/comp-21001-pass-00-01-sev1-l3v1.xml` (with its `.txt` expectation file) | no |
+| `comp/comp-21101-pass-00-01-sev1-l3v1.xml` | `syntactic/comp-21101/comp-21101-pass-00-01-sev1-l3v1.xml` (with its `.txt` expectation file) | no |
+| `comp/comp-20305-pass-00-01-sev1-l3v1.xml` | `syntactic/comp-20305/comp-20305-pass-00-01-sev1-l3v1.xml` (with its `.txt` expectation file) | no |
+
+| file | SHA-256 of the copy |
+| --- | --- |
+| `comp/comp-example1.xml` | `45063a96a1b501083e3ee4d7907e61e43d55d8cf73f8b27c0e7c5905922b37a5` |
+| `comp/eg-ports.xml` | `e582d12b01019eec5117c54e7c151044e189fc3460ec5b6677776576577e51b9` |
+| `comp/eg-replacement.xml` | `760f7ec2c7e5ca608a77c800094c2f327fbc3b37dde19769bdd7ed6e2a008c82` |
+| `comp/eg-import-external.xml` | `4720f04bd9053577f6b783563984aaf1f07a59c6c926827593d0f6f3448dca41` |
+| `comp/enzyme_model.xml` | `68c0a55c3f5d60a852ce2db31593edc74db7757b7fbe7f63c660c5642892c1d1` |
+| `comp/comp-21001-pass-00-01-sev1-l3v1.xml` | `2e52a772a9900f8a34091d99b73a866b37911d09f19dd226f8c95dae05425324` |
+| `comp/comp-21101-pass-00-01-sev1-l3v1.xml` | `811014a0fa0d9d6c262e6c4cb1a0b43bda7bc6c7a4672a47e474dde3b2571724` |
+| `comp/comp-20305-pass-00-01-sev1-l3v1.xml` | `99f98356355cb4278166bc0ea0f35efeee3c4caf2081b8299a5d978713b84b15` |
+
+`eg-import-external.xml` refers to `enzyme_model.xml` by name in its `comp:source` attribute, so both
+are needed for that fixture to be self-contained; the same is true of `eg-ports.xml`, whose external
+model definition names the same file.
+
+The tests that read them are in the `tests` module of `src/comp/mod.rs`: one per fixture that walks
+the typed objects of the document, and one edit-and-serialize leg per document.
+
 ## The directories without a provenance note
 
 `test-fbc/`, `test-layout/` and `test-qual/` predate this note and carry no recorded provenance:

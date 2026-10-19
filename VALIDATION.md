@@ -52,13 +52,13 @@ suite present):
 
 | number | value | command |
 | --- | --- | --- |
-| enabled rules in the comparison set | **127** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
+| enabled rules in the comparison set | **155** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
 | documented-disabled rules | **9** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `fbc-20509`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
 | `KnownDifference` entries | **103** (83 `Reported`, 20 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
-| unfiltered census | **2815 documents over 7637 events** (error 1272 / 1348; warning 2006 / 6285; info 4 / 4) | `python3 scripts/corpus_census.py --baseline` |
+| unfiltered census | **2814 documents over 7596 events** (error 1237 / 1307; warning 2006 / 6285; info 4 / 4) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
-| library lints no expectation can cover | **1662** pairs (`SANITY_CHECK`, `not-validated`, `unmodelled-package`, `unused-namespace`) | the same command |
-| `unmodelled-package` documents | **1287** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
+| library lints no expectation can cover | **1441** pairs (`SANITY_CHECK`, `not-validated`, `unmodelled-package`, `unused-namespace`) | the same command |
+| `unmodelled-package` documents | **1065** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `unused-namespace` documents | **6** | `awk -F'\|' '$2=="unused-namespace"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `not-validated` notes / documents | **341 / 341** | `awk -F'\|' '$2=="not-validated"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| wc -l` |
 | `xsi:type` values in the compared halves | **1132** | `grep -rho 'xsi:type="[^"]*"' syntactic --include="*-l3v1.xml" --include="*-l3v2.xml" \| wc -l` |
@@ -68,7 +68,7 @@ four informational events are the `spatial-23254` documents; the pinned census i
 every tool prints which of the two it is reporting. `scripts/full_corpus_parity.sh` fails when the
 first three rows of the snapshot change, so the census, the duplicate count and the lint count are
 *gated*; the `xsi:type` count is documentation only. The *filtered* CI gate reports 0 mismatches over
-those 127 rules. A stage that adjudicates a rule moves the denominator of the
+those 155 rules. A stage that adjudicates a rule moves the denominator of the
 filtered gate, which is why the filtered metric is always reported together with the size of the
 list that produced it.
 
@@ -229,8 +229,9 @@ correctly, and the content of that package is not validated, because there are n
 tables for it. The lint reports that in one issue per document, naming every untyped package the
 document declares with its namespace URI, and it does not depend on the package's `required`
 attribute: an optional package is unvalidated content just as a required one is. It fires on
-**1287** documents of the corpus. By package, the documents that bind one of the untyped packages
-are `spatial` 777, `comp` 246, `multi` 146 and `groups` 106, and 36 documents of the `99107`,
+**1065** documents of the corpus. By package, the documents that bind one of the untyped packages
+are `spatial` 777, `multi` 146 and `groups` 106 (the 246 comp documents are typed now, which is what
+the drop from the batch-0 number records), and 36 documents of the `99107`,
 `99108`, `comp-90115` and `comp-90116` families declare an invented package (`appear`, `extra`) to
 test what a consumer does with a package nobody publishes; 24 documents bind one of each kind, so
 the counts do not add up to the total. The per-package numbers come from the namespaces each of the
@@ -255,7 +256,9 @@ reported documents declares:
 
 The state it has to be told apart from is
 "the crate types the package but the package's rules are not implemented": that state reports
-nothing, and the module documentation of the package says which of its rules are checked. The
+nothing, and the module documentation of the package says which of its rules are checked. `comp` is
+in that state for most of its rules: 28 of its 101 are checked, so a comp document reports no lint and
+only the 28 can fire (`src/comp` has the per-rule table). The
 recorded number moves in one direction only, because typing a package removes its documents from the
 lint, which is why the lint reports one line per document rather than one per package.
 
@@ -578,6 +581,7 @@ input and are run by hand.
 | example | what it is |
 | --- | --- |
 | `basic_example.rs` | the tour: read a document, validate it, edit the model, write it back |
+| `composition.rs` | a composed model walked as objects: the definitions beside the model, a submodel resolved to its definition, the ports of a definition, and the objects a replacement names |
 | `extension-example.rs` | a complete SBML package (see the extension chapter of the Biodivine Book) |
 | `verify-doc-example.rs` | the program behind the "reading a value" block above: it checks that the documented read of every defaulted attribute holds on a document of every modelled level |
 | `test-suite-syntactic.rs` | the corpus harness: it compares the library's report against the expectations of the SBML test suite for the rules of `validated-rules.txt` (`scripts/verify.sh` runs it that way) |
@@ -589,6 +593,15 @@ The same applies to `compartment@constant` and `parameter@constant` (default `tr
 `reaction@reversible` (`true`), `unit@exponent`/`@scale`/`@multiplier` (`1`/`0`/`1`) and the other
 rows of the table. A caller that follows the documented read therefore cannot panic on a valid
 document of any level this crate models, and the panic inventory over the whole corpus is empty.
+
+##### The one `SANITY_CHECK` line with multiplicity three
+
+The recorded issue dump has exactly one `SANITY_CHECK` line whose count is greater than one
+(`comp-20202-fail-01-01-01016-sev2-l3v1.xml`, three reports), and it is the signature of a defect
+rather than of the document: `src/core/validation/type_check.rs:131` re-checks each typed attribute
+once per attribute of its element, so a root with three attributes reports one bad value three times.
+The fix moves every type-check multiplicity in the corpus and is therefore its own unit; when it
+lands, that line must become a plain `1` and nothing else should move.
 
 ##### `not-validated` is a regression signal
 

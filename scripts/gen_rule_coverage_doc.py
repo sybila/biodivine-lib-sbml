@@ -47,12 +47,15 @@ GAPS = {
     ("2", "1", "core"): "As Level 1: Level 2 Version 1 ships no machine-readable rule list.",
     ("3", "1", "arrays"): "While no document of the corpus binds the Arrays package, its rules stay "
     "unimplemented; the package's content is readable and editable through the raw XML layer.",
-    ("3", "1", "comp"): "The Hierarchical Model Composition package has no typed module. Its rules are "
-    "the largest single in-scope gap of the corpus (140 mismatch events over the two Level 3 halves), "
-    "and they need a per-version delta of their own (the package has a Version 1 and a Version 2 "
-    "namespace, 199 table rows over 104 rule ids) before any of them can land.",
-    ("3", "2", "comp"): "See the Level 3 Version 1 note: the package's Version 2 tables are the other "
-    "half of the same gap.",
+    ("3", "1", "comp"): "The package has a typed module (`src/comp`), and the rules this crate checks "
+    "are the ones about the attributes of a class: the set each class permits, the attributes each "
+    "class requires, the single target each pointing class must name, and the resolution of a "
+    "submodel's `comp:modelRef`. The rest are not checked: the data-type rules are detected by the "
+    "core type check and reported under its own diagnostic rather than under the package's id (so "
+    "this column understates what a document is told), and the flattening rules and the content "
+    "model (allowed and unique children) are not checked at all.",
+    ("3", "2", "comp"): "See the Level 3 Version 1 note: the crate's tables for the package describe "
+    "Version 1, and this checkout ships no Version 2 schema to extend them from.",
     ("3", "1", "distrib"): "The Distributions package has no typed module and no corpus document binds "
     "its namespace, so its rules cannot move the syntactic test suite. Its content is readable and "
     "editable through the raw XML layer.",

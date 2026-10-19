@@ -121,6 +121,110 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
                   and 'fbc:name'; no other attribute of the Flux Balance Constraints namespace is \
                   permitted on it.",
     },
+    // comp, section 3.6 (rule comp-20103): "A ListOfReplacedElements object may have the optional attributes metaid and sboTerm defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core namespace or the Hierarchical Model Composition namespace are permitted"
+    PackageAttributeRule {
+        id: "comp-20103",
+        element: "listOfReplacedElements",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfReplacedElements> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.3 (rule comp-20209): the same sentence for ListOfModelDefinitions
+    PackageAttributeRule {
+        id: "comp-20209",
+        element: "listOfModelDefinitions",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfModelDefinitions> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.3 (rule comp-20210): the same sentence for ListOfExternalModelDefinitions
+    PackageAttributeRule {
+        id: "comp-20210",
+        element: "listOfExternalModelDefinitions",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfExternalModelDefinitions> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.2 (rule comp-20505): the same sentence for ListOfSubmodels
+    PackageAttributeRule {
+        id: "comp-20505",
+        element: "listOfSubmodels",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfSubmodels> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.2 (rule comp-20506): the same sentence for ListOfPorts
+    PackageAttributeRule {
+        id: "comp-20506",
+        element: "listOfPorts",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfPorts> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.4 (rule comp-20606): the same sentence for ListOfDeletions
+    PackageAttributeRule {
+        id: "comp-20606",
+        element: "listOfDeletions",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfDeletions> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.2 (rule comp-20607): "A Submodel object must have the attributes comp:id and comp:modelRef because they are required, and may also have the optional attributes comp:name, comp:timeConversionFactor, and/or comp:extentConversionFactor. No other attributes from the Hierarchical Model Composition namespace are permitted on a Submodel object."
+    PackageAttributeRule {
+        id: "comp-20607",
+        element: "submodel",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["id", "name", "modelRef", "timeConversionFactor", "extentConversionFactor"],
+        message: "A <submodel> object carries 'comp:id' and 'comp:modelRef' and may carry 'comp:name', 'comp:timeConversionFactor' and 'comp:extentConversionFactor'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.1 (rule comp-20303): "An ExternalModelDefinition object must have the attributes comp:id and comp:source because they are required, and may have the optional attributes comp:name, comp:modelRef, and comp:md5. No other attributes from the Hierarchical Model Composition namespace are permitted on an ExternalModelDefinition object."
+    PackageAttributeRule {
+        id: "comp-20303",
+        element: "externalModelDefinition",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["id", "name", "modelRef", "source", "md5"],
+        message: "An <externalModelDefinition> object carries 'comp:id' and 'comp:source' and may carry 'comp:name', 'comp:modelRef' and 'comp:md5'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.6 (rule comp-20713): "A given SBaseRef object can only have a value for one of the attributes comp:portRef, comp:idRef, comp:unitRef, or comp:metaIdRef. No other attributes from the Hierarchical Model Composition namespace are permitted on an SBaseRef object."
+    PackageAttributeRule {
+        id: "comp-20713",
+        element: "sBaseRef",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["portRef", "idRef", "unitRef", "metaIdRef"],
+        message: "An <sBaseRef> object points through one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.2 (rule comp-20803): "A Port object must have a value for the required attribute comp:id, and one, and only one, of the attributes comp:idRef, comp:unitRef, or comp:metaIdRef. It may also have the optional attribute comp:name. No other attributes from the Hierarchical Model Composition namespace are permitted on a Port object."
+    PackageAttributeRule {
+        id: "comp-20803",
+        element: "port",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["id", "name", "idRef", "unitRef", "metaIdRef"],
+        message: "A <port> object carries 'comp:id' and one of 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef', and may carry 'comp:name'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.4 (rule comp-20903): "A Deletion object must have a value for one, and only one, of the attributes comp:portRef, comp:idRef, comp:unitRef, or comp:metaIdRef. It may also have the optional attributes comp:id and comp:name. No other attributes from the Hierarchical Model Composition namespace are permitted on a Deletion object."
+    PackageAttributeRule {
+        id: "comp-20903",
+        element: "deletion",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["id", "name", "portRef", "idRef", "unitRef", "metaIdRef"],
+        message: "A <deletion> object points through one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef' and may carry 'comp:id' and 'comp:name'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.5 (rule comp-21003): "A ReplacedElement object must have a value for the required attribute comp:submodelRef, and a value for one, and only one, of the following attributes: comp:portRef, comp:idRef, comp:unitRef, comp:metaIdRef, or comp:deletion. It may also have a value for the optional attribute comp:conversionFactor. No other attributes from the Hierarchical Model Composition namespace are permitted on a ReplacedElement object."
+    PackageAttributeRule {
+        id: "comp-21003",
+        element: "replacedElement",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["submodelRef", "portRef", "idRef", "unitRef", "metaIdRef", "deletion", "conversionFactor"],
+        message: "A <replacedElement> object carries 'comp:submodelRef' and one of 'comp:portRef', 'comp:idRef', 'comp:unitRef', 'comp:metaIdRef' and 'comp:deletion', and may carry 'comp:conversionFactor'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.5 (rule comp-21103): "A ReplacedBy object must have a value for the required attribute comp:submodelRef, and a value for one, and only one, of the following other attributes: comp:portRef, comp:idRef, comp:unitRef, or comp:metaIdRef. No other attributes from the Hierarchical Model Composition namespace are permitted on a ReplacedBy object."
+    PackageAttributeRule {
+        id: "comp-21103",
+        element: "replacedBy",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["submodelRef", "portRef", "idRef", "unitRef", "metaIdRef"],
+        message: "A <replacedBy> object carries 'comp:submodelRef' and one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef'; no other attribute of the comp namespace is permitted on it.",
+    },
 ];
 
 /// Reports the package attributes of `element` that its rules do not permit, and the

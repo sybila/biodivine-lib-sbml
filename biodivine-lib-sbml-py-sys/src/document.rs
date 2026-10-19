@@ -3,19 +3,27 @@
 //! The doc comments on `#[pymethods]` become Python docstrings, so they are written for Python
 //! readers: plain text plus a `Raises:` section, without rustdoc links.
 
+use biodivine_lib_sbml::comp::ReplacedBy;
 use biodivine_lib_sbml::core::{MetaId, SBase, SId, SboTerm};
-use biodivine_lib_sbml::xml::{OptionalXmlChild, SbmlObject, XmlChild, XmlElement, XmlProperty};
+use biodivine_lib_sbml::xml::{
+    OptionalXmlChild, SbmlObject, XmlChild, XmlElement, XmlList, XmlProperty,
+};
 use biodivine_lib_sbml::Sbml;
 use biodivine_lib_sbml::{
-    xml::Namespace, NS_EMPTY, NS_FBC, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_SBML_CORE, NS_XSI,
+    xml::Namespace, NS_COMP, NS_EMPTY, NS_FBC, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL,
+    NS_SBML_CORE, NS_XSI,
 };
 use biodivine_lib_xml_dom_sys::PyElement;
 use pyo3::prelude::*;
 use pyo3::types::{PyTuple, PyType};
 
 use crate::error::value_err;
+use crate::generated::comp::{
+    PyExternalModelDefinition, PyModelDefinition, PyReplacedBy, PyReplacedElement,
+};
 use crate::generated::core::PyModel;
 use crate::interrupt::run_interruptible;
+use crate::list::PySbmlList;
 use crate::validation::PySbmlIssue;
 use biodivine_lib_sbml::core::Model;
 
@@ -119,6 +127,116 @@ impl PySbml {
                 let created = Model::new_empty(self.inner.root().document());
                 OptionalXmlChild::set(&view, created.clone());
                 PyModel::from(created)
+            }
+        }
+    }
+
+    /// The `listOfModelDefinitions` child, as a list of `ModelDefinition` objects, or `None`.
+    ///
+    /// The list belongs to the Hierarchical Model Composition package, which is the one package
+    /// whose objects live outside the model: a composed document holds its model definitions beside
+    /// its `<model>`. The definition a `Submodel.model_ref` names is looked up here.
+    #[getter]
+    fn model_definitions(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&self.inner.model_definitions())
+            .map(|list| PySbmlList::new::<PyModelDefinition>(XmlList::from(list)))
+    }
+
+    /// Creates the `model_definitions` list if it does not exist and returns it.
+    ///
+    /// The list element is written with the namespace it needs, so creating it declares the comp
+    /// package in the document.
+    fn create_model_definitions(&self) -> PyResult<PySbmlList> {
+        let view = self.inner.model_definitions();
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyModelDefinition>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = self.inner.root().element().document().create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyModelDefinition>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `listOfExternalModelDefinitions` child, as a list of `ExternalModelDefinition` objects.
+    ///
+    /// The items are definitions that live in another document: each carries the location of that
+    /// document (`source`) and the identifier of the model inside it (`model_ref`), neither of which
+    /// this library resolves.
+    #[getter]
+    fn external_model_definitions(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&self.inner.external_model_definitions())
+            .map(|list| PySbmlList::new::<PyExternalModelDefinition>(XmlList::from(list)))
+    }
+
+    /// Creates the `external_model_definitions` list if it does not exist and returns it.
+    fn create_external_model_definitions(&self) -> PyResult<PySbmlList> {
+        let view = self.inner.external_model_definitions();
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyExternalModelDefinition>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = self.inner.root().element().document().create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyExternalModelDefinition>(XmlList::from(
+                    created,
+                )))
+            }
+        }
+    }
+
+    /// The `listOfReplacedElements` child, as a list of `ReplacedElement` objects, or `None`.
+    ///
+    /// The comp package extends `SBase`, so the child is permitted on every SBML object, the
+    /// document container included; each item names a submodel component that this object replaces.
+    #[getter]
+    fn replaced_elements(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&SBase::replaced_elements(&self.inner))
+            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
+    }
+
+    /// Creates the `replaced_elements` list if it does not exist and returns it.
+    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
+        let view = SBase::replaced_elements(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = self.inner.root().element().document().create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `replacedBy` child object, or `None` when it is absent.
+    ///
+    /// It is the converse of `replaced_elements`: the object holding it is the one being replaced.
+    #[getter]
+    fn replaced_by(&self) -> Option<PyReplacedBy> {
+        XmlChild::get_raw(&SBase::replaced_by(&self.inner))
+            .map(|it| PyReplacedBy::from(ReplacedBy::from(it)))
+    }
+
+    /// Creates the `replacedBy` child element if it does not exist and returns it.
+    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
+        let view = SBase::replaced_by(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyReplacedBy::from(ReplacedBy::from(existing))),
+            None => {
+                let created = ReplacedBy::new_empty(self.inner.root().document());
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyReplacedBy::from(created))
             }
         }
     }
@@ -385,7 +503,7 @@ impl PySbml {
 /// The namespaces this library writes with, as the `(prefix, url)` pairs the Python module
 /// publishes. A namespace argument is looked up here, because the Rust API takes a
 /// `(&'static str, &'static str)` pair and a Python string is not one.
-const KNOWN_PREFIXES: [Namespace; 8] = [
+const KNOWN_PREFIXES: [Namespace; 9] = [
     NS_SBML_CORE,
     NS_MATHML,
     NS_XSI,
@@ -394,6 +512,7 @@ const KNOWN_PREFIXES: [Namespace; 8] = [
     NS_FBC,
     NS_LAYOUT,
     NS_QUAL,
+    NS_COMP,
 ];
 
 /// The namespace a `(prefix, url)` pair names, or `None` when this library does not know it.

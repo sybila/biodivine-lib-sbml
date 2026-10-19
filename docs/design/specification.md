@@ -33,12 +33,22 @@ crate models with typed objects are:
 | FBC (Flux Balance Constraints) | gene products, objectives, flux bounds - constraint-based models | [`constraint`](crate::constraint) |
 | Layout | the diagram of a model: glyphs, curve segments, bounding boxes | [`layout`](crate::layout) |
 | Qual (Qualitative Models) | qualitative species, transitions and their terms | [`qual`](crate::qual) |
+| comp (Hierarchical Model Composition) | one model built from other models: definitions, submodels, ports, replacements | [`comp`](crate::comp) |
 | MathML | not a package, but the formula language the core embeds | [`math`](crate::math) |
 
-The other Level 3 packages (Hierarchical Model Composition, Multi-state Species, Distributions,
-Dynamic Structures, Groups, Rendering, Spatial Processes, Required Elements, Arrays) are readable and
-editable through the raw XML layer but have no typed module; the coverage page says which of their
-rules are implemented and, for each, what the gap is.
+The other Level 3 packages (Multi-state Species, Distributions, Dynamic Structures, Groups,
+Rendering, Spatial Processes, Required Elements, Arrays) are readable and editable through the raw
+XML layer but have no typed module; the coverage page says which of their rules are implemented and,
+for each, what the gap is. Distributions is the one of them the crate has a rule for without having
+a type: it extends the permitted `definitionURL` values of core rule 10205, and that extension is
+table data.
+
+Typing a package does not mean validating it. The object model of a package is the set of its
+elements with typed accessors, and it is what makes a document's package content readable as
+objects; the package's *rules* are a separate body of work, and each package module says how many of
+them are checked. For comp that is 28 of the package's 101 rules (the attributes each class permits
+and requires, the single target each pointing class names, and the resolution of a submodel's
+`modelRef`), and the module documentation lists what the other 73 need.
 
 ## The shape of a document
 

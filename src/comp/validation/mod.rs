@@ -1,0 +1,814 @@
+//! The comp rules that the crate checks, as one pass over the document.
+//!
+//! The typed module is [`crate::comp`]: the objects of the package with their accessors. A typed
+//! object does not check itself, and this module is the part of the crate that turns the package's
+//! rules into reports. It is a pass over every element of the document, run by
+//! [`crate::validation::validate_package_rules`] next to the attribute rules of the other packages,
+//! rather than a step of the typed walk:
+//!
+//!  * the typed walk reaches an object through its parent's accessor, and comp's objects are not all
+//!    reachable that way - the definitions live outside `<model>`, and the `SBase` extension lives
+//!    on objects of the core and of every other package. Giving every one of them a `SbmlValidable`
+//!    implementation is a change to the walk of every package, which this unit does not make.
+//!  * the rules below are about one element and its own attributes, which a pass over the document
+//!    sees once each. That also keeps a report from being duplicated: a type check of one element
+//!    runs once per accessor that reaches it (measured for `species` and `qualitativeSpecies` in
+//!    `crate::constants::package_value_rules`), which is invisible while the report is a library
+//!    lint and a duplicate-report problem the moment it is a specification rule.
+//!
+//! ## What is checked here
+//!
+//! Every rule below is one row of data plus the same two questions:
+//!
+//!  * **the attributes the class permits** - the package-rule table, applied by the pass that calls
+//!    this module, for the comp-namespaced half; and [`CORE_ATTRIBUTE_RULES`] below for the core half
+//!    of the classes whose rule states it. A comp attribute the class does not permit is reported
+//!    under the class's own rule, and so is an unprefixed one the class does not permit.
+//!  * **the attributes the class requires** - [`REQUIRED_ATTRIBUTES`] for the comp-namespaced
+//!    entries of the element, reported under the rule of the element's class. The table is the same
+//!    one the core type check reads, so the two cannot disagree about what a class requires.
+//!  * **the one target a reference must name** - every class that points at another object names it
+//!    through one, and only one, of a fixed set of attributes ([`POINTING_RULES`]). The set differs
+//!    per class (`a port` cannot point through `comp:portRef`, `a replacedElement` may point at a
+//!    deletion), which is why it is data.
+//!  * **`comp:modelRef` of a submodel** - rule `comp-20615`: the identifier must name a model, a
+//!    model definition or an external model definition of the same document. That is the one rule
+//!    here that needs more than the element, so it is checked in a second walk, after the first one
+//!    has collected the identifiers.
+//!
+//! The data types of the attributes (`comp-20307`, `comp-20608`, `comp-20706` and the rest) are the
+//! element tables' work and are reported by the core type check, when the walk reaches the element;
+//! they are not repeated here. The rules that need a flattened model (`comp-20616`, `comp-20617`,
+//! `comp-21201`-`comp-21204`) and the rules about the *content* of a list (the allowed-children and
+//! unique-children families) are not checked, and [`crate::comp`] states which of the package's 101
+//! rules are covered.
+//!
+//! # Errors
+//!
+//! Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of the
+//! current thread has fired; the pass accounts for one step per element.
+
+use std::collections::BTreeSet;
+
+use crate::cancellation::CancellationCheck;
+use crate::constants::element::REQUIRED_ATTRIBUTES;
+use crate::constants::namespaces::{is_package_namespace_of, separate_prefix_name, NS_COMP};
+use crate::xml::XmlElement;
+use crate::SbmlIssue;
+use crate::SbmlResult;
+
+/// The attributes a class may point at another object with, and the two rules about the count.
+///
+/// `at_least_one` is the rule that says the class "must point to another object", `at_most_one` the
+/// rule that says it "can only point to one". The set is the class's own: a `<port>` names its
+/// target through `comp:idRef`, `comp:unitRef` or `comp:metaIdRef` and never through
+/// `comp:portRef`, because a port of the *enclosing* model cannot be the thing a port of this model
+/// points at.
+struct PointingRule {
+    /// The element the rule is about.
+    element: &'static str,
+    /// The attributes a value may be given through, by local name in the comp namespace.
+    attributes: &'static [&'static str],
+    /// The rule violated when none of them has a value.
+    at_least_one: &'static str,
+    /// The rule violated when more than one of them has a value.
+    at_most_one: &'static str,
+}
+
+/// The pointing rules of the package, one row per class that points at another object.
+const POINTING_RULES: &[PointingRule] = &[
+    // comp, section 3.6: "An SBaseRef object must always have a value for one of the attributes
+    // comp:portRef, comp:idRef, comp:unitRef, or comp:metaIdRef" (comp-20712) and "can only have a
+    // value for one of" them (comp-20713).
+    PointingRule {
+        element: "sBaseRef",
+        attributes: &["portRef", "idRef", "unitRef", "metaIdRef"],
+        at_least_one: "comp-20712",
+        at_most_one: "comp-20713",
+    },
+    // comp, section 3.2: comp-20801 / comp-20802, which name `comp:idRef`, `comp:unitRef` and
+    // `comp:metaIdRef` and not `comp:portRef`.
+    PointingRule {
+        element: "port",
+        attributes: &["idRef", "unitRef", "metaIdRef"],
+        at_least_one: "comp-20801",
+        at_most_one: "comp-20802",
+    },
+    // comp, section 3.4: comp-20901 / comp-20902, all four attributes.
+    PointingRule {
+        element: "deletion",
+        attributes: &["portRef", "idRef", "unitRef", "metaIdRef"],
+        at_least_one: "comp-20901",
+        at_most_one: "comp-20902",
+    },
+    // comp, section 3.5: comp-21001 / comp-21002, which add `comp:deletion` to the four.
+    PointingRule {
+        element: "replacedElement",
+        attributes: &["portRef", "idRef", "unitRef", "metaIdRef", "deletion"],
+        at_least_one: "comp-21001",
+        at_most_one: "comp-21002",
+    },
+    // comp, section 3.5: comp-21101 / comp-21102, the four attributes without `comp:deletion`.
+    PointingRule {
+        element: "replacedBy",
+        attributes: &["portRef", "idRef", "unitRef", "metaIdRef"],
+        at_least_one: "comp-21101",
+        at_most_one: "comp-21102",
+    },
+];
+
+/// The identifier a submodel's `comp:modelRef` may name, and the rule about it.
+const MODEL_REF_RULE: &str = "comp-20615";
+
+/// Reports the comp rules this crate checks.
+///
+/// Two walks: the first collects the identifiers a `comp:modelRef` may name, the second checks every
+/// comp element against the tables above. Both account for one step per element, so the pass is
+/// cancellable like every other phase of [`crate::Sbml::validate`].
+///
+/// # Errors
+///
+/// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of the
+/// current thread has fired.
+pub(crate) fn validate_comp(
+    root: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
+    check_package_declaration(root, issues);
+    let mut models: BTreeSet<String> = BTreeSet::new();
+    collect_model_identifiers(root, &mut models, check)?;
+    check_rules(root, &models, issues, check)?;
+    Ok(())
+}
+
+/// Reports a document that uses the package without saying, on the `<sbml>` container, whether the
+/// package is required.
+///
+/// Rule `comp-20201`: "In all SBML documents using the Hierarchical Model Composition package, the
+/// SBML object must include a value for the attribute `comp:required`", and the package's schema
+/// makes the attribute mandatory rather than optional. The check cannot live in the walk over comp
+/// elements, because the element it is about is the core `<sbml>` root; it is therefore the one
+/// check of this module that reads the root.
+///
+/// "Using the package" is the declaration the rest of the crate reads: a binding of one of the
+/// package's published namespaces on the root. The attribute itself is then read in that namespace,
+/// so a document that spells comp with a prefix of its own is checked just the same.
+fn check_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let declared = root
+        .element()
+        .namespace_declarations()
+        .into_values()
+        .flatten()
+        .any(|binding| is_package_namespace_of(binding.uri(), NS_COMP.0));
+    if !declared || comp_attribute(root, "required").is_some() {
+        return;
+    }
+    let message = "The document uses the Hierarchical Model Composition package but the <sbml> \
+                   object has no value for the attribute 'comp:required'. (Rule comp-20201.)"
+        .to_string();
+    issues.push(SbmlIssue::new("comp-20201", root, message));
+}
+
+/// Collects the identifiers of the models a submodel may instantiate: the `<model>` of the document,
+/// every `<comp:modelDefinition>` and every `<comp:externalModelDefinition>`.
+///
+/// # Errors
+///
+/// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of the
+/// current thread has fired.
+fn collect_model_identifiers(
+    element: &XmlElement,
+    models: &mut BTreeSet<String>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
+    check.tick()?;
+    let tag = element.tag_name();
+    // A `modelDefinition` is a model in the comp namespace, so its identifier is the core `id`; an
+    // `externalModelDefinition` is not a model and carries the package's own `comp:id`. Both rules
+    // about `modelRef` name the two classes explicitly, which is why the two spellings are here.
+    let identifier = if tag.as_str() == "modelDefinition" {
+        element.get_attribute("id")
+    } else if tag.as_str() == "externalModelDefinition" {
+        comp_attribute(element, "id")
+    } else if tag.as_str() == "model" {
+        element.get_attribute("id")
+    } else {
+        None
+    };
+    if let Some(identifier) = identifier {
+        models.insert(identifier);
+    }
+    for child in element.child_elements() {
+        collect_model_identifiers(&child, models, check)?;
+    }
+    Ok(())
+}
+
+/// Checks every comp element of `root` against the rules of this module.
+///
+/// # Errors
+///
+/// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of the
+/// current thread has fired.
+fn check_rules(
+    element: &XmlElement,
+    models: &BTreeSet<String>,
+    issues: &mut Vec<SbmlIssue>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
+    check.tick()?;
+    if is_comp_element(element) {
+        // Each check reports at most one issue per element and rule, with a rule id of its own, so
+        // an element that breaks one rule twice (a submodel missing both required attributes, a port
+        // missing one and carrying another it does not permit) is one report. That is the crate's
+        // convention and what the corpus's duplicate check enforces.
+        check_core_attributes(element, issues);
+        check_required_attributes(element, issues);
+        check_pointing(element, issues);
+        check_model_ref(element, models, issues);
+    }
+    for child in element.child_elements() {
+        check_rules(&child, models, issues, check)?;
+    }
+    Ok(())
+}
+
+/// Whether `element` is an element of the comp package.
+///
+/// Any published version of the package counts, which is what
+/// [`is_package_namespace_of`] answers; the two spellings of the
+/// recursive reference are the caller's business, and the tables of this module name the written one
+/// because a `sbaseRef` element carries the same attributes.
+fn is_comp_element(element: &XmlElement) -> bool {
+    element
+        .element()
+        .namespace()
+        .is_some_and(|it| is_package_namespace_of(it.uri(), NS_COMP.0))
+}
+
+/// The value of the comp-namespaced attribute `name` of `element`, if it has one.
+fn comp_attribute(element: &XmlElement, name: &str) -> Option<String> {
+    element
+        .attributes()
+        .into_iter()
+        .find_map(|(attribute, value)| {
+            (attribute.local_name_str() == name
+                && attribute
+                    .namespace()
+                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_COMP.0)))
+            .then(|| value.as_str().to_string())
+        })
+}
+
+/// A comp class whose rule states the *core* half of its attribute set, and the rule that says so.
+///
+/// A rule that reads "may have the optional attributes `metaid` and `sboTerm` defined by SBML Level 3
+/// Core. No other attributes from the SBML Level 3 Core namespace **or** the Hierarchical Model
+/// Composition namespace are permitted" covers both halves of the attribute set in one sentence, and
+/// the six list containers are worded that way. The other classes have two rules: a `<submodel>`
+/// states its comp attributes in `comp-20607` and its core ones in `comp-20601`. Both shapes are rows
+/// here, because the check is the same; the difference is only which rule the report names.
+const CORE_ATTRIBUTE_RULES: &[CoreAttributeRule] = &[
+    // The six list containers: one rule for both halves.
+    CoreAttributeRule {
+        element: "listOfReplacedElements",
+        rule: "comp-20103",
+        permitted: &["metaid", "sboTerm"],
+    },
+    CoreAttributeRule {
+        element: "listOfModelDefinitions",
+        rule: "comp-20209",
+        permitted: &["metaid", "sboTerm"],
+    },
+    CoreAttributeRule {
+        element: "listOfExternalModelDefinitions",
+        rule: "comp-20210",
+        permitted: &["metaid", "sboTerm"],
+    },
+    CoreAttributeRule {
+        element: "listOfSubmodels",
+        rule: "comp-20505",
+        permitted: &["metaid", "sboTerm"],
+    },
+    CoreAttributeRule {
+        element: "listOfPorts",
+        rule: "comp-20506",
+        permitted: &["metaid", "sboTerm"],
+    },
+    CoreAttributeRule {
+        element: "listOfDeletions",
+        rule: "comp-20606",
+        permitted: &["metaid", "sboTerm"],
+    },
+    // The two classes whose core half is a rule of its own.
+    CoreAttributeRule {
+        element: "submodel",
+        rule: "comp-20601",
+        permitted: &["metaid", "sboTerm"],
+    },
+    CoreAttributeRule {
+        element: "externalModelDefinition",
+        rule: "comp-20301",
+        permitted: &["metaid", "sboTerm"],
+    },
+];
+
+/// One row of [`CORE_ATTRIBUTE_RULES`].
+struct CoreAttributeRule {
+    /// The element the rule is about.
+    element: &'static str,
+    /// The rule violated by an unprefixed attribute the class does not permit.
+    rule: &'static str,
+    /// The unprefixed attributes the class permits.
+    permitted: &'static [&'static str],
+}
+
+/// Reports an unprefixed attribute of a comp element whose class permits only `metaid` and
+/// `sboTerm`.
+///
+/// This is the *core* half of the attribute set, and it is here because two mechanisms own the two
+/// halves of a result like "no other attributes from the SBML Level 3 Core namespace or the
+/// Hierarchical Model Composition namespace are permitted":
+///
+///  * the comp-namespaced half is a row of the package-rule table, applied to every element of
+///    the document by [`crate::validation::validate_package_rules`];
+///  * the core half is the element's row of
+///    [`ALLOWED_ATTRIBUTES`](crate::constants::element::ALLOWED_ATTRIBUTES), applied by the core type
+///    check - which cannot see a comp element, because the walk does not reach one. The six classes
+///    below are the ones whose rule covers both halves in one sentence, and the corpus pins the
+///    shape they are violated by (`<comp:listOfReplacedElements constant="false">`,
+///    `<comp:listOfModelDefinitions id="err">`).
+///
+/// The two classes below whose core half is a rule of its own are rows as well (`comp-20601` for a
+/// `<submodel>`, `comp-20301` for an `<externalModelDefinition>`), so this check is the whole of the
+/// package's core-half coverage: a comp class *not* in the table is one whose core half no rule of
+/// this crate states, and an unprefixed attribute of it is left alone.
+fn check_core_attributes(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let tag = element.tag_name();
+    let attributes = element.attributes();
+    for core_rule in CORE_ATTRIBUTE_RULES {
+        if core_rule.element != tag.as_str() {
+            continue;
+        }
+        // One report per element and rule: an element with two unpermitted attributes breaks the
+        // rule once in the terms the specification uses.
+        let unpermitted = attributes.keys().find(|attribute| {
+            attribute.namespace().is_none()
+                && !core_rule.permitted.contains(&attribute.local_name_str())
+        });
+        let Some(unpermitted) = unpermitted else {
+            return;
+        };
+        let message = format!(
+            "The attribute [{}] of the element <{tag}> is not permitted here. (Rule {}.)",
+            unpermitted.local_name_str(),
+            core_rule.rule
+        );
+        issues.push(SbmlIssue::new(core_rule.rule, element, message));
+        return;
+    }
+}
+
+/// Reports a required comp attribute of `element` that has no value, under the rule of its class.
+fn check_required_attributes(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let tag = element.tag_name();
+    let Some(required) = REQUIRED_ATTRIBUTES.get(tag.as_str()) else {
+        return;
+    };
+    // Only the package's own requirements: the row of a model definition inherits the core
+    // requirements of a model, and those belong to the core check and to the package that states
+    // them (FBC's `fbc:strict` is the one example).
+    let Some((prefix, local)) = required
+        .iter()
+        .map(|attribute| separate_prefix_name(attribute))
+        .find(|(prefix, local)| *prefix == NS_COMP.0 && comp_attribute(element, local).is_none())
+    else {
+        return;
+    };
+    debug_assert_eq!(prefix, NS_COMP.0);
+    // The rule of the class. A literal per class rather than a row of a table: the emitted-id check
+    // of this crate reads the emitted ids statically, and a table of tuples is not a shape it
+    // follows.
+    let rule = match tag.as_str() {
+        "submodel" => "comp-20607",
+        "externalModelDefinition" => "comp-20303",
+        "port" => "comp-20803",
+        "replacedElement" => "comp-21003",
+        "replacedBy" => "comp-21103",
+        _ => return,
+    };
+    let message = format!(
+        "The <{tag}> object must have a value for the required attribute 'comp:{local}'. (Rule \
+         {rule}.)"
+    );
+    issues.push(SbmlIssue::new(rule, element, message));
+}
+
+/// Reports a pointing class that names no target, or more than one, under the two rules of its row.
+fn check_pointing(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let tag = element.tag_name();
+    for pointing in POINTING_RULES {
+        if pointing.element != tag.as_str() {
+            continue;
+        }
+        let named = pointing
+            .attributes
+            .iter()
+            .filter(|attribute| comp_attribute(element, attribute).is_some())
+            .copied()
+            .collect::<Vec<_>>();
+        if named.is_empty() {
+            let message = format!(
+                "The <{tag}> object must have a value for one of the attributes {}: it points at \
+                 no object. (Rule {}.)",
+                named_list(pointing.attributes),
+                pointing.at_least_one
+            );
+            issues.push(SbmlIssue::new(pointing.at_least_one, element, message));
+        } else if named.len() > 1 {
+            let message = format!(
+                "The <{tag}> object can have a value for only one of the attributes {}, and it \
+                 has a value for {}. (Rule {}.)",
+                named_list(pointing.attributes),
+                named
+                    .iter()
+                    .map(|it| format!("'comp:{it}'"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                pointing.at_most_one
+            );
+            issues.push(SbmlIssue::new(pointing.at_most_one, element, message));
+        }
+        return;
+    }
+}
+
+/// The attributes of a pointing rule, spelled for a message: `'comp:portRef', 'comp:idRef'`.
+fn named_list(attributes: &[&str]) -> String {
+    attributes
+        .iter()
+        .map(|it| format!("'comp:{it}'"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Reports a submodel whose `comp:modelRef` names no model of the document.
+fn check_model_ref(element: &XmlElement, models: &BTreeSet<String>, issues: &mut Vec<SbmlIssue>) {
+    if element.tag_name().as_str() != "submodel" {
+        return;
+    }
+    let Some(model_ref) = comp_attribute(element, "modelRef") else {
+        // A missing one is the required-attribute rule's business, and that rule is checked first.
+        return;
+    };
+    if models.contains(&model_ref) {
+        return;
+    }
+    let message = format!(
+        "The 'comp:modelRef' attribute of this <submodel> names '{model_ref}', which is not the \
+         identifier of a <model>, a <comp:modelDefinition> or a <comp:externalModelDefinition> of \
+         this document. (Rule {MODEL_REF_RULE}.)"
+    );
+    issues.push(SbmlIssue::new("comp-20615", element, message));
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Sbml, SbmlIssue};
+
+    const CORE: &str = "http://www.sbml.org/sbml/level3/version1/core";
+    const COMP: &str = "http://www.sbml.org/sbml/level3/version1/comp/version1";
+
+    /// The comp issue ids of a document, so that an assertion names the rule it is about.
+    fn comp_issues(document: &str) -> Vec<String> {
+        Sbml::read_str(document)
+            .expect("the test document is well-formed XML")
+            .validate()
+            .expect("the tests register no cancellation trigger")
+            .into_iter()
+            .filter(|issue| issue.rule().starts_with("comp-"))
+            .map(|issue| issue.rule().to_string())
+            .collect()
+    }
+
+    fn issues(document: &str) -> Vec<SbmlIssue> {
+        Sbml::read_str(document)
+            .expect("the test document is well-formed XML")
+            .validate()
+            .expect("the tests register no cancellation trigger")
+    }
+
+    /// A document with a model and the given content, in the comp namespace.
+    fn sbml_document(content: &str) -> String {
+        format!(
+            r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3" version="1">
+                 <model id="m">{content}</model>
+               </sbml>"#
+        )
+    }
+
+    /// A document whose root carries the given content beside its model.
+    fn definitions_document(content: &str, definitions: &str) -> String {
+        format!(
+            r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3" version="1">
+                 <model id="m">{content}</model>
+                 <comp:listOfModelDefinitions>{definitions}</comp:listOfModelDefinitions>
+               </sbml>"#
+        )
+    }
+
+    #[test]
+    fn a_document_that_uses_the_package_without_comp_required_is_reported() {
+        // comp-20201: the attribute is mandatory for a document that uses the package, and the check
+        // reads the root because that is the element the rule is about.
+        let document = format!(
+            r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" level="3" version="1">
+                 <model id="m"/>
+               </sbml>"#
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20201".to_string()]);
+
+        // A document that does not use the package is not asked for it, and one that declares the
+        // package with the attribute is complete.
+        let without =
+            format!(r#"<sbml xmlns="{CORE}" level="3" version="1"><model id="m"/></sbml>"#);
+        assert!(comp_issues(&without).is_empty());
+        let with = format!(
+            r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3" version="1">
+                 <model id="m"/>
+               </sbml>"#
+        );
+        assert!(comp_issues(&with).is_empty());
+    }
+
+    #[test]
+    fn the_core_half_of_a_class_that_states_it_separately_is_reported_under_its_own_rule() {
+        // comp-20601: an unprefixed attribute of a `<submodel>` that is not `metaid`/`sboTerm`.
+        let document = sbml_document(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m" constant="true"/></comp:listOfSubmodels>"#,
+        );
+        let reported = comp_issues(&document);
+        assert!(reported.contains(&"comp-20601".to_string()), "{reported:?}");
+
+        // comp-20301: the same for an `<externalModelDefinition>`.
+        let document = format!(
+            r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3" version="1">
+                 <comp:listOfExternalModelDefinitions>
+                   <comp:externalModelDefinition comp:id="e" comp:source="x.xml" units="u"/>
+                 </comp:listOfExternalModelDefinitions>
+               </sbml>"#
+        );
+        let reported = comp_issues(&document);
+        assert!(reported.contains(&"comp-20301".to_string()), "{reported:?}");
+    }
+
+    #[test]
+    fn a_required_attribute_is_reported_under_the_rule_of_its_class() {
+        let document = sbml_document(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="s"/></comp:listOfSubmodels>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20607".to_string()]);
+
+        let document = sbml_document(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m"/></comp:listOfSubmodels>"#,
+        );
+        assert!(
+            comp_issues(&document).is_empty(),
+            "{:?}",
+            comp_issues(&document)
+        );
+    }
+
+    #[test]
+    fn a_pointing_class_that_points_at_nothing_is_reported() {
+        // A port with its required identifier but no target (comp-20801).
+        let document =
+            sbml_document(r#"<comp:listOfPorts><comp:port comp:id="p"/></comp:listOfPorts>"#);
+        assert_eq!(comp_issues(&document), vec!["comp-20801".to_string()]);
+
+        // A deletion with no target (comp-20901).
+        let document = sbml_document(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                 <comp:listOfDeletions><comp:deletion comp:id="d"/></comp:listOfDeletions>
+               </comp:submodel></comp:listOfSubmodels>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20901".to_string()]);
+    }
+
+    #[test]
+    fn a_pointing_class_that_points_at_two_objects_is_reported() {
+        let document = sbml_document(
+            r#"<comp:listOfPorts><comp:port comp:id="p" comp:idRef="x" comp:unitRef="y"/></comp:listOfPorts>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20802".to_string()]);
+
+        // The attribute that is *not* in the class's set does not count: a port pointing through
+        // both `comp:idRef` and `comp:portRef` has one target, and `comp:portRef` is reported by the
+        // permitted-attribute rule instead.
+        let document = sbml_document(
+            r#"<comp:listOfPorts><comp:port comp:id="p" comp:idRef="x" comp:portRef="y"/></comp:listOfPorts>"#,
+        );
+        let issues = comp_issues(&document);
+        assert!(issues.contains(&"comp-20803".to_string()), "{issues:?}");
+        assert!(!issues.contains(&"comp-20802".to_string()), "{issues:?}");
+    }
+
+    #[test]
+    fn a_submodel_whose_model_ref_names_nothing_is_reported() {
+        let document = sbml_document(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="nobody"/></comp:listOfSubmodels>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20615".to_string()]);
+    }
+
+    #[test]
+    fn a_submodel_may_name_the_model_the_definitions_or_an_external_definition() {
+        // The model of the document itself.
+        let document = sbml_document(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m"/></comp:listOfSubmodels>"#,
+        );
+        assert!(
+            comp_issues(&document).is_empty(),
+            "{:?}",
+            comp_issues(&document)
+        );
+
+        // A model definition beside the model.
+        let document = definitions_document(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="md"/></comp:listOfSubmodels>"#,
+            r#"<comp:modelDefinition id="md"/>"#,
+        );
+        assert!(
+            comp_issues(&document).is_empty(),
+            "{:?}",
+            comp_issues(&document)
+        );
+
+        // An external model definition, which names itself through `comp:id`.
+        let document = format!(
+            r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3" version="1">
+                 <model id="m">
+                   <comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="ext"/></comp:listOfSubmodels>
+                 </model>
+                 <comp:listOfExternalModelDefinitions>
+                   <comp:externalModelDefinition comp:id="ext" comp:source="other.xml"/>
+                 </comp:listOfExternalModelDefinitions>
+               </sbml>"#
+        );
+        assert!(
+            comp_issues(&document).is_empty(),
+            "{:?}",
+            comp_issues(&document)
+        );
+    }
+
+    #[test]
+    fn the_root_required_value_is_reported_under_its_two_rules() {
+        // A value that is not a boolean belongs to the type rule, and a well-formed `false` to the
+        // "must be true" rule: one mistake, one report.
+        let not_a_boolean = format!(
+            r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="2" level="3" version="1"/>"#
+        );
+        assert_eq!(comp_issues(&not_a_boolean), vec!["comp-20202".to_string()]);
+
+        let optional = format!(
+            r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="false" level="3" version="1"/>"#
+        );
+        assert_eq!(comp_issues(&optional), vec!["comp-20212".to_string()]);
+    }
+
+    /// Every wired rule fires on a document that breaks exactly it.
+    ///
+    /// The corpus exercises seventeen of the twenty-five wired ids, and the eight below it does not:
+    /// they are the rules of classes no corpus document violates (`comp-20712`, `comp-20713`,
+    /// `comp-20903`, `comp-21001`, `comp-21003`, `comp-21101`, `comp-21102`, `comp-21103`). An id
+    /// that is enabled in `validated-rules.txt` and fires nowhere would be "wired" on paper only,
+    /// which is what this test rules out; the corpus gate covers the other seventeen.
+    #[test]
+    fn every_wired_rule_that_the_corpus_does_not_exercise_fires_on_a_broken_document() {
+        // The element each rule is about, as a document that breaks only that rule.
+        let cases: &[(&str, &str)] = &[
+            // comp-20712: an SBaseRef that points at nothing, inside a port that points correctly.
+            (
+                "comp-20712",
+                r#"<comp:listOfPorts><comp:port comp:id="p" comp:idRef="x">
+                     <comp:sBaseRef/>
+                   </comp:port></comp:listOfPorts>"#,
+            ),
+            // comp-20713: an SBaseRef that points at two objects.
+            (
+                "comp-20713",
+                r#"<comp:listOfPorts><comp:port comp:id="p" comp:idRef="x">
+                     <comp:sBaseRef comp:idRef="a" comp:unitRef="b"/>
+                   </comp:port></comp:listOfPorts>"#,
+            ),
+            // comp-20903: a deletion with an attribute the class does not permit.
+            (
+                "comp-20903",
+                r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                     <comp:listOfDeletions>
+                       <comp:deletion comp:portRef="p" comp:conversionFactor="f"/>
+                     </comp:listOfDeletions>
+                   </comp:submodel></comp:listOfSubmodels>"#,
+            ),
+            // comp-21001: a replacedElement that points at nothing.
+            (
+                "comp-21001",
+                r#"<comp:listOfReplacedElements>
+                     <comp:replacedElement comp:submodelRef="s"/>
+                   </comp:listOfReplacedElements>"#,
+            ),
+            // comp-21003: a replacedElement that names no submodel.
+            (
+                "comp-21003",
+                r#"<comp:listOfReplacedElements>
+                     <comp:replacedElement comp:idRef="x"/>
+                   </comp:listOfReplacedElements>"#,
+            ),
+            // comp-21101: a replacedBy that points at nothing.
+            ("comp-21101", r#"<comp:replacedBy comp:submodelRef="s"/>"#),
+            // comp-21102: a replacedBy that points at two objects.
+            (
+                "comp-21102",
+                r#"<comp:replacedBy comp:submodelRef="s" comp:idRef="a" comp:unitRef="b"/>"#,
+            ),
+            // comp-21103: a replacedBy that names no submodel.
+            ("comp-21103", r#"<comp:replacedBy comp:idRef="a"/>"#),
+        ];
+        for (rule, content) in cases {
+            let document = sbml_document(content);
+            let reported = comp_issues(&document);
+            assert!(
+                reported.contains(&rule.to_string()),
+                "the document for {rule} must report it: {reported:?}\n{document}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_document_without_the_package_reports_no_comp_rule() {
+        let document = format!(
+            r#"<sbml xmlns="{CORE}" level="3" version="1"><model id="m">
+                 <listOfParameters><parameter id="p" constant="true"/></listOfParameters>
+               </model></sbml>"#
+        );
+        assert!(comp_issues(&document).is_empty());
+    }
+
+    #[test]
+    fn a_valid_comp_document_reports_none_of_the_wired_rules() {
+        // The whole set at once: two definitions, a submodel that names one, a port with a target,
+        // a replacement and a deletion, all written the way the package documents them.
+        let document = format!(
+            r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3" version="1">
+                 <model id="m">
+                   <comp:listOfSubmodels>
+                     <comp:submodel comp:id="s" comp:modelRef="outer">
+                       <comp:listOfDeletions>
+                         <comp:deletion comp:id="d" comp:portRef="p"/>
+                       </comp:listOfDeletions>
+                     </comp:submodel>
+                   </comp:listOfSubmodels>
+                   <comp:listOfPorts>
+                     <comp:port comp:id="p" comp:idRef="s"/>
+                   </comp:listOfPorts>
+                 </model>
+                 <comp:listOfModelDefinitions>
+                   <comp:modelDefinition id="outer"/>
+                 </comp:listOfModelDefinitions>
+               </sbml>"#
+        );
+        assert!(
+            comp_issues(&document).is_empty(),
+            "{:?}",
+            comp_issues(&document)
+        );
+
+        // The fixture of the typed module is the second proof: a valid document of the package.
+        let document = Sbml::read_path("test-inputs/comp/comp-example1.xml")
+            .expect("the fixture is a readable document");
+        let rules = document
+            .validate()
+            .expect("the tests register no cancellation trigger")
+            .into_iter()
+            .map(|issue| issue.rule().to_string())
+            .collect::<Vec<_>>();
+        assert!(
+            !rules.iter().any(|it| it.starts_with("comp-")),
+            "the specification's own example must report no comp rule: {rules:?}"
+        );
+    }
+
+    #[test]
+    fn the_lint_of_an_unmodelled_package_is_not_a_comp_rule() {
+        // The two report kinds stay distinguishable: a comp rule is a specification rule, and the
+        // document above reports no lint either because the package is typed now.
+        let document = sbml_document(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m"/></comp:listOfSubmodels>"#,
+        );
+        assert!(issues(&document)
+            .iter()
+            .all(|it| it.rule() != "unmodelled-package"));
+    }
+}
