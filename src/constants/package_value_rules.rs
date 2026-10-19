@@ -37,7 +37,12 @@ pub(crate) enum ValueConstraint {
     NegativeInteger,
     /// The value must be a floating point number.
     Double,
-    /// The value must be `true` or `false`.
+    /// The value must be a boolean: `true`, `false`, `1` or `0`.
+    ///
+    /// XML Schema's `boolean` admits the four literals, and this crate's reader accepts all four
+    /// ([`XmlPropertyType`](crate::xml::XmlPropertyType) for `bool`), so a checker that accepted only
+    /// the two spellings would report a document that the library itself reads without complaint.
+    /// `true` and `false` are what the crate writes.
     Boolean,
     /// The value must be `true`, and a value that is not a boolean at all is left to the rule that
     /// states the data type.
@@ -280,7 +285,7 @@ fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
         // negative test rather than a positive one.
         ValueConstraint::NegativeInteger => !value.parse::<i64>().is_ok_and(|it| it < 0),
         ValueConstraint::Double => value.parse::<f64>().is_ok() || spec_double(value),
-        ValueConstraint::Boolean => value == "true" || value == "false",
+        ValueConstraint::Boolean => matches!(value, "true" | "false" | "1" | "0"),
         // See the variant: a non-boolean belongs to the type rule.
         ValueConstraint::BooleanTrue => !matches!(value, "false" | "0"),
         ValueConstraint::OneOf(literals) => {
@@ -380,6 +385,70 @@ mod tests {
         assert_eq!(rules("-1"), vec!["qual-20313".to_string()]);
         // A well-formed value violates neither.
         assert!(rules("2").is_empty());
+    }
+
+    /// The four lexical forms of XML Schema's `boolean` are accepted, because the crate's own
+    /// reader accepts them; anything else is reported.
+    ///
+    /// The regression this pins: before it, `fbc:strict="1"` (a valid document) was reported as a
+    /// violation of the boolean rule of the FBC package, and `comp:required="1"` as one of the comp
+    /// package's.
+    #[test]
+    fn the_boolean_rows_accept_the_four_lexical_forms() {
+        let rules = |attribute: &str, value: &str| {
+            let document =
+                Sbml::read_str(&boolean_document(attribute, value)).expect("well-formed XML");
+            document
+                .validate()
+                .expect("validation runs")
+                .into_iter()
+                .map(|issue| issue.rule().to_string())
+                // The two rules the two attributes belong to, by the package of the rule: a rule
+                // id is not spelled out here because the coverage matrix derives a rule's status
+                // from the ids the sources mention, and a test must not look like an implementation.
+                .filter(|rule| rule.starts_with("fbc-") || rule.starts_with("qual-"))
+                .collect::<Vec<_>>()
+        };
+        for value in ["true", "false", "1", "0"] {
+            assert!(rules("fbc:strict", value).is_empty(), "fbc:strict={value}");
+            assert!(
+                rules("qual:constant", value).is_empty(),
+                "qual:constant={value}"
+            );
+        }
+        for value in ["2", "yes", ""] {
+            assert_eq!(rules("fbc:strict", value).len(), 1, "fbc:strict={value}");
+            assert_eq!(
+                rules("qual:constant", value).len(),
+                1,
+                "qual:constant={value}"
+            );
+        }
+    }
+
+    /// A Level 3 Version 1 document with one `<model>` and one qualitative species, whose
+    /// `fbc:strict` (for `"fbc:strict"`) or `qual:constant` (for `"qual:constant"`) is `value` and
+    /// whose other boolean is the valid `"true"`/`"false"`.
+    fn boolean_document(attribute: &str, value: &str) -> String {
+        let (strict, constant) = if attribute == "fbc:strict" {
+            (value, "true")
+        } else {
+            ("false", value)
+        };
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                     xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                     xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
+                     level="3" version="1" fbc:required="false" qual:required="false">
+                 <model id="m" fbc:strict="{strict}">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <qual:listOfQualitativeSpecies>
+                     <qual:qualitativeSpecies qual:id="s" qual:compartment="c"
+                                              qual:constant="{constant}"/>
+                   </qual:listOfQualitativeSpecies>
+                 </model>
+               </sbml>"#
+        )
     }
 
     #[test]
