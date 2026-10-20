@@ -44,6 +44,7 @@ MODULE_FILES = {
     "qual": "qual.rs",
     "constraint": "constraint.rs",
     "comp": "comp.rs",
+    "groups": "groups.rs",
     "math": "math_elements.rs",
 }
 
@@ -80,6 +81,7 @@ VALUE_TYPES: dict[str, tuple[str, str, str]] = {
 ENUM_VALUE_TYPES = {
     "BaseUnit",
     "FbcType",
+    "GroupKind",
     "Sign",
     "Role",
     "TransitionInputEffect",

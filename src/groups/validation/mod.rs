@@ -1,0 +1,543 @@
+//! The Groups rules that need a view of the whole document.
+//!
+//! Most rules of the package are answered by one element and the tables of the crate: the type check
+//! reads the attributes and children of a `group`, a `listOfMembers` and a `member` from
+//! `constants::element`, and the value-rule table (`constants::package_value_rules`) reads the
+//! attributes the package types. Everything that reaches a groups element from `Model::groups`
+//! therefore reports through the same mechanism as a core rule, and [`crate::groups`] says which id
+//! each row reports.
+//!
+//! Five rules are different, because they are statements about the *document* rather than about one
+//! element:
+//!
+//!  * `groups-20101`: the `<sbml>` container of a document that uses the package must carry
+//!    `groups:required`. The element the rule is about is the root, which is not an element of the
+//!    package (the same shape as `comp-20201`);
+//!  * `groups-10301`: the `groups:id` of a group, a `listOfMembers` and a member take part in the
+//!    identifier uniqueness of the enclosing model, together with the core classes the rule names;
+//!  * `groups-20313`: membership may not be circular, and the rule spans every member of every
+//!    group of the model;
+//!  * `groups-20405` and `groups-20406`: the identifier a member names must exist in the enclosing
+//!    model, which is a statement about a set of objects the element cannot see.
+//!
+//! This module is that pass. It is called once per document from
+//! [`crate::validation::validate_package_rules`], next to `comp::validation::validate_comp`, and it
+//! walks the document itself rather than taking part in the object walk: the object walk visits the
+//! objects a *typed accessor* reaches, and the four cross-object rules need the document's whole
+//! content, including the identifiers of the objects of a package this crate does not model (see
+//! "What a member may name" below).
+//!
+//! ## Why the two passes stay separate
+//!
+//! The comp pass and this one have the same shape - one walk, a collected index, per-element rules -
+//! but they collect different things and neither is a special case of the other: comp collects the
+//! identifiers a `comp:modelRef` may name, and this pass collects two sets (what a member may refer
+//! to, and what the identifier rules must keep apart) plus the reference graph of `groups-20313`. A
+//! shared helper would be a function of the union of the two indices with a flag per caller, which is
+//! the shape the crate's own table mechanism exists to avoid. The two stay separate, and each states
+//! what it collects.
+//!
+//! ## What the pass does not report
+//!
+//! It reports only for a document that declares a published namespace of the package on its root, the
+//! declaration `Sbml::declared_package_prefix` resolves the package through: a document that binds
+//! the namespace anywhere else has no groups content the crate reads as a group either, because
+//! every accessor of the package resolves the namespace at the element it reads from and a groups
+//! element without a declaration in scope is not a groups element at all.
+//!
+//! ## What a member may name
+//!
+//! The two resolution rules accept a reference generously, because the rule states that a member
+//! names "an existing `SBase` object defined in the enclosing `Model`" and says nothing about the
+//! package the object belongs to. The pass therefore collects the identifier of an element of the
+//! model if it is
+//!
+//!  * an unqualified `id` or `metaid`, which every core object and every package object may carry, or
+//!  * a `<prefix>:id` in a namespace [`is_well_formed_sbml_namespace`](crate::constants::namespaces::is_well_formed_sbml_namespace)
+//!    accepts, which covers the packages this crate models and the packages it does not (`fbc`,
+//!    `qual` and `comp` on one side, `multi`, `spatial` and `dyn` on the other).
+//!
+//! The alternative - reading only the namespaces this crate models - would report `groups-20405` for
+//! a member that names an object of a package whose content the crate leaves to the reader, which is
+//! a false positive on a document the rule permits. The cost of the generous reading is the other
+//! direction: a member that names an object the document does not define, in a namespace *no*
+//! specification defines (`http://anything`), is accepted rather than reported. Both directions are
+//! deliberate, and the identifier rule below is not affected by either, because `groups-10301` names
+//! the classes whose identifiers it keeps apart and the pass collects exactly those.
+//!
+//! A reference that names an object of a package this crate does not model is therefore resolved;
+//! `tests::a_member_may_name_an_object_of_an_unmodelled_package` pins it.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::cancellation::CancellationCheck;
+use crate::constants::namespaces::{is_package_namespace_of, NS_GROUPS};
+use crate::xml::XmlElement;
+use crate::SbmlIssue;
+use crate::SbmlResult;
+
+mod group;
+mod member;
+
+/// The identifiers of a model that the group rules of this module are stated over.
+///
+/// One walk of the `<model>` element builds it, and the rules read it afterwards: the two resolution
+/// rules need to know what a member may name, and the identifier rule needs to know where a `groups:id`
+/// collides. Building it once is what keeps the pass linear in the size of the document however many
+/// members the document has.
+struct ModelIndex {
+    /// The `id` of every element of the model, counted: the objects `groups-20405` lets a member
+    /// name. An unqualified `id` is a core one, and a namespaced `id` counts when its namespace is
+    /// one [`is_well_formed_sbml_namespace`](crate::constants::namespaces::is_well_formed_sbml_namespace)
+    /// accepts, which includes the packages this crate does not model.
+    ///
+    /// The count is what the circularity rule needs: a reference that two objects share names no
+    /// one object, so the rule that reports the missing resolution (`groups-20405`) and the rule
+    /// that reports the duplication (`groups-10301`) own that document, not the circularity rule.
+    ids: BTreeMap<String, usize>,
+    /// The `metaid` of every element of the model, counted, for the same two rules.
+    meta_ids: BTreeMap<String, usize>,
+    /// The `id` of every element of a core class that the identifier rule names, counted. A class the
+    /// rule does not name is absent, so a duplicate of an unnamed class cannot be reported.
+    core_ids: BTreeMap<String, usize>,
+    /// Every groups object of the model, in document order.
+    objects: Vec<GroupObject>,
+}
+
+/// One element of the Groups package, as the cross-object rules see it.
+struct GroupObject {
+    /// The element itself.
+    element: XmlElement,
+    /// Which of the package's classes it is.
+    class: GroupClass,
+    /// Its `groups:id`, if it has one.
+    id: Option<String>,
+    /// Its `metaid`, if it has one.
+    meta_id: Option<String>,
+    /// The index in [`ModelIndex::objects`] of the `listOfMembers` this element belongs to, for a
+    /// member.
+    parent_list: Option<usize>,
+    /// The index in [`ModelIndex::objects`] of the `group` this element belongs to, for a
+    /// `listOfMembers` and for a member.
+    parent_group: Option<usize>,
+    /// The `groups:idRef` of a member.
+    id_ref: Option<String>,
+    /// The `groups:metaIdRef` of a member.
+    meta_id_ref: Option<String>,
+}
+
+/// The four classes of the package, as the index distinguishes them.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum GroupClass {
+    /// `<groups:listOfGroups>`, the container of a model.
+    ListOfGroups,
+    /// `<groups:group>`.
+    Group,
+    /// `<groups:listOfMembers>`, the container of a group.
+    ListOfMembers,
+    /// `<groups:member>`.
+    Member,
+}
+
+/// Reports the rules of the Groups package that this module owns.
+///
+/// # Errors
+///
+/// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of the
+/// current thread has fired; the pass accounts for one step per element it visits.
+pub(crate) fn validate_groups(
+    root: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
+    check_package_declaration(root, issues);
+    if !declares_package(root) {
+        return Ok(());
+    }
+    let Some(model) = model_of(root) else {
+        return Ok(());
+    };
+    let index = collect_model(&model, check)?;
+    report_identifier_conflicts(&index, issues);
+    report_unresolved_references(&index, issues);
+    report_circular_membership(&index, issues);
+    Ok(())
+}
+
+/// Whether the document declares a published namespace of the package on its `<sbml>` element.
+fn declares_package(root: &XmlElement) -> bool {
+    root.element()
+        .namespace_declarations()
+        .into_values()
+        .flatten()
+        .any(|binding| is_package_namespace_of(binding.uri(), NS_GROUPS.0))
+}
+
+/// The `<model>` child of the document root, if it has one.
+fn model_of(root: &XmlElement) -> Option<XmlElement> {
+    root.child_elements()
+        .into_iter()
+        .find(|it| it.tag_name().as_str() == "model")
+}
+
+/// ### Rule groups-20101
+/// "In all SBML documents using the Groups package, the `SBML` object must have the `groups:required`
+/// attribute."
+///
+/// The check cannot live in the walk over groups elements, because the element it is about is the
+/// core `<sbml>` root. It is therefore the one rule of this module that reads the root, and it reads
+/// the attribute in the namespace the *document* binds, so a document that spells the package with a
+/// prefix of its own is checked just the same.
+fn check_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    if !declares_package(root) || groups_attribute(root, "required").is_some() {
+        return;
+    }
+    let message =
+        "The document uses the Groups package but the <sbml> object has no value for the \
+                   attribute 'groups:required'. (Rule groups-20101.)"
+            .to_string();
+    issues.push(SbmlIssue::new("groups-20101", root, message));
+}
+
+/// Builds the index of one model: its identifiers, and every groups object with the links the rules
+/// need.
+///
+/// # Errors
+///
+/// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of the
+/// current thread has fired.
+fn collect_model(model: &XmlElement, check: &mut CancellationCheck) -> SbmlResult<ModelIndex> {
+    let mut index = ModelIndex {
+        ids: BTreeMap::new(),
+        meta_ids: BTreeMap::new(),
+        core_ids: BTreeMap::new(),
+        objects: Vec::new(),
+    };
+    collect_element(model, None, None, &mut index, check)?;
+    Ok(index)
+}
+
+/// Whether the document's own version of rule 10301 is the Level 3 Version 1 one, whose class list is
+/// shorter than the Version 2 list.
+///
+/// A groups document is a Level 3 Version 1 document in practice; the version is resolved the way the
+/// core rule resolves it, so the two rules cannot disagree about the classes they name.
+fn identifier_classes(element: &XmlElement) -> &'static [&'static str] {
+    if crate::core::validation::is_level_3_version_1(element) {
+        crate::core::validation::RULES_10301_CLASSES_L3V1
+    } else {
+        crate::core::validation::RULES_10301_CLASSES
+    }
+}
+
+/// Collects one element and its descendants into the index.
+///
+/// # Errors
+///
+/// Returns [`SbmlError::Cancelled`](`crate::SbmlError::Cancelled`) if a cancellation trigger of the
+/// current thread has fired.
+fn collect_element(
+    element: &XmlElement,
+    parent_group: Option<usize>,
+    parent_list: Option<usize>,
+    index: &mut ModelIndex,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
+    check.tick()?;
+
+    // Every identifier of the model: the objects a member may name. An unqualified `id` is a core
+    // identifier, and a namespaced one belongs to a package; the rule names no package, so a
+    // well-formed package namespace counts whether or not this crate models the package (see the
+    // module documentation for the two directions this trade-off has).
+    for (attribute, value) in element.attributes() {
+        if attribute.local_name_str() != "id" {
+            continue;
+        }
+        let nameable = attribute.namespace().is_none_or(|namespace| {
+            crate::constants::namespaces::is_well_formed_sbml_namespace(namespace.uri())
+        });
+        if nameable {
+            *index.ids.entry(value.as_str().to_string()).or_insert(0) += 1;
+        }
+    }
+    let meta_id = element
+        .get_attribute("metaid")
+        .map(|value| value.to_string());
+    if let Some(meta_id) = meta_id.as_ref() {
+        *index.meta_ids.entry(meta_id.clone()).or_insert(0) += 1;
+    }
+    if identifier_classes(element).contains(&element.tag_name().as_str()) {
+        if let Some(id) = element.get_attribute("id") {
+            *index.core_ids.entry(id).or_insert(0) += 1;
+        }
+    }
+
+    // The links a member needs: which list and which group it belongs to. A group and a list are
+    // objects of the index as well, so their position is what the links name.
+    let mut child_parent_group = parent_group;
+    let mut child_parent_list = parent_list;
+    if let Some(class) = group_class(element) {
+        let object = GroupObject {
+            element: element.clone(),
+            class,
+            id: groups_attribute(element, "id"),
+            meta_id,
+            parent_list,
+            parent_group,
+            id_ref: groups_attribute(element, "idRef"),
+            meta_id_ref: groups_attribute(element, "metaIdRef"),
+        };
+        let position = index.objects.len();
+        index.objects.push(object);
+        match class {
+            GroupClass::Group => child_parent_group = Some(position),
+            GroupClass::ListOfMembers => child_parent_list = Some(position),
+            GroupClass::ListOfGroups | GroupClass::Member => {}
+        }
+    }
+
+    for child in element.child_elements() {
+        collect_element(&child, child_parent_group, child_parent_list, index, check)?;
+    }
+
+    Ok(())
+}
+
+/// The class of a groups element, if `element` is one.
+fn group_class(element: &XmlElement) -> Option<GroupClass> {
+    if !element
+        .element()
+        .namespace()
+        .is_some_and(|it| is_package_namespace_of(it.uri(), NS_GROUPS.0))
+    {
+        return None;
+    }
+    match element.tag_name().as_str() {
+        "listOfGroups" => Some(GroupClass::ListOfGroups),
+        "group" => Some(GroupClass::Group),
+        "listOfMembers" => Some(GroupClass::ListOfMembers),
+        "member" => Some(GroupClass::Member),
+        _ => None,
+    }
+}
+
+/// The value of the groups-namespaced attribute `name` of `element`, if it has one.
+fn groups_attribute(element: &XmlElement, name: &str) -> Option<String> {
+    element
+        .attributes()
+        .into_iter()
+        .find_map(|(attribute, value)| {
+            (attribute.local_name_str() == name
+                && attribute
+                    .namespace()
+                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_GROUPS.0)))
+            .then(|| value.as_str().to_string())
+        })
+}
+
+/// ### Rule groups-10301
+/// "Within a `Model` object, the values of the attributes `id` and `groups:id` on every instance of
+/// the following classes of objects must be unique across the set of all `id` and `groups:id`
+/// attribute values of all such objects in a model: the `Model` itself, plus all contained
+/// `FunctionDefinition`, `Compartment`, `Species`, `Reaction`, `SpeciesReference`,
+/// `ModifierSpeciesReference`, `Event`, and `Parameter` objects, plus the `Group`, `ListOfMembers`,
+/// and `Member` objects defined by the Groups package."
+///
+/// The core rule 10301 collects the first half of that set as the walk visits the objects; this half
+/// is the package's, and it is reported only where a `groups:id` takes part, because a collision of
+/// two core identifiers is the core rule's report and reporting it twice would name the wrong rule
+/// for the object that carries no `groups:id`.
+///
+/// One report per conflicting value: the document `groups-10301-fail-02-01` of the corpus has two
+/// (`c` collides with a compartment and `p` with a parameter) and its expectation file lists the rule
+/// twice.
+fn report_identifier_conflicts(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for (id, count) in index.core_ids.iter() {
+        *counts.entry(id.as_str()).or_insert(0) += count;
+    }
+    for object in index.objects.iter() {
+        if let Some(id) = object.id.as_deref() {
+            *counts.entry(id).or_insert(0) += 1;
+        }
+    }
+    let mut reported: BTreeSet<String> = BTreeSet::new();
+    for object in index.objects.iter() {
+        let Some(id) = object.id.as_deref() else {
+            continue;
+        };
+        if counts.get(id).copied().unwrap_or(0) < 2 || !reported.insert(id.to_string()) {
+            continue;
+        }
+        let tag = object.element.tag_name();
+        let message = format!(
+            "The 'groups:id' value '{id}' of this <{tag}> is already the identifier of an object of \
+             the model. Rule groups-10301 extends the core rule 10301 to the identifiers of the \
+             Groups package."
+        );
+        issues.push(SbmlIssue::new("groups-10301", &object.element, message));
+    }
+}
+
+/// ### Rules groups-20405 and groups-20406
+/// "The value of the attribute `groups:idRef` of a `Member` object must be the identifier of an
+/// existing `SBase` object defined in the enclosing `Model` object", and the same for
+/// `groups:metaIdRef` and a `metaid`.
+///
+/// A member whose reference names nothing is not an error the typed walk can see: an `SId` read of a
+/// value that names no object succeeds, because the read is about the syntax of the identifier and
+/// not about the model.
+fn report_unresolved_references(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
+    for object in index.objects.iter() {
+        if object.class != GroupClass::Member {
+            continue;
+        }
+        if let Some(id_ref) = object.id_ref.as_deref() {
+            if !index.ids.contains_key(id_ref) && object.id.as_deref() != Some(id_ref) {
+                let message = format!(
+                    "The 'groups:idRef' value '{id_ref}' of this <member> is the identifier of no \
+                     object of the model. (Rule groups-20405.)"
+                );
+                issues.push(SbmlIssue::new("groups-20405", &object.element, message));
+            }
+        }
+        if let Some(meta_id_ref) = object.meta_id_ref.as_deref() {
+            if !index.meta_ids.contains_key(meta_id_ref)
+                && object.meta_id.as_deref() != Some(meta_id_ref)
+            {
+                let message = format!(
+                    "The 'groups:metaIdRef' value '{meta_id_ref}' of this <member> is the meta \
+                     identifier of no object of the model. (Rule groups-20406.)"
+                );
+                issues.push(SbmlIssue::new("groups-20406", &object.element, message));
+            }
+        }
+    }
+}
+
+/// ### Rule groups-20313
+/// "Member references may not be circular: no `Member`'s `idRef` or `metaIdRef` may reference
+/// itself, its parent `ListOfMembers`, nor its parent `Group`. If a `Member` references a `Group` or
+/// a `ListOfMembers`, the same restrictions apply to that subgroup's children: they may not
+/// reference the `Member`, its parent `ListOfMembers`, nor its parent `Group`, and if any of those
+/// children reference a `Group`, the same restrictions apply to them, etc."
+///
+/// The check is a reachability search per member: starting from what the member names, follow the
+/// references of the objects it reaches (a referenced group or list contributes its members, a
+/// referenced member contributes its own reference) and report if the search reaches the member, its
+/// list or its group. A reference that names an object outside the package (a species, a rule) ends
+/// the search, because such an object has no members that could lead back.
+///
+/// One report per document: a cycle that closes through two members is one circular reference in the
+/// terms the rule states, and the corpus's own report of these documents is one issue.
+fn report_circular_membership(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
+    let by_id = group_objects_by(index, |object| object.id.as_deref());
+    let by_meta_id = group_objects_by(index, |object| object.meta_id.as_deref());
+    // The members of a group and of a list, so that following a reference to one of them is a
+    // lookup rather than a scan of the whole model: without it the search below would be quadratic
+    // in the number of objects for a document whose members are all in one group.
+    let mut members_of: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (position, object) in index.objects.iter().enumerate() {
+        if object.class != GroupClass::Member {
+            continue;
+        }
+        for parent in [object.parent_group, object.parent_list]
+            .into_iter()
+            .flatten()
+        {
+            members_of.entry(parent).or_default().push(position);
+        }
+    }
+    for (position, member) in index.objects.iter().enumerate() {
+        if member.class != GroupClass::Member {
+            continue;
+        }
+        let mut forbidden = vec![position];
+        forbidden.extend(member.parent_list);
+        forbidden.extend(member.parent_group);
+        let mut visited: BTreeSet<usize> = BTreeSet::new();
+        let mut pending: Vec<usize> = Vec::new();
+        if let Some(target) = referenced_object(member, &by_id, &by_meta_id) {
+            pending.push(target);
+        }
+        while let Some(current) = pending.pop() {
+            if !visited.insert(current) {
+                continue;
+            }
+            if forbidden.contains(&current) {
+                let message =
+                    "The membership of this <member> is circular: the reference it holds \
+                               leads back to the member itself, to its <listOfMembers> or to its \
+                               <group>. (Rule groups-20313.)"
+                        .to_string();
+                issues.push(SbmlIssue::new("groups-20313", &member.element, message));
+                return;
+            }
+            let reached = &index.objects[current];
+            match reached.class {
+                GroupClass::Member => {
+                    if let Some(target) = referenced_object(reached, &by_id, &by_meta_id) {
+                        pending.push(target);
+                    }
+                }
+                GroupClass::Group | GroupClass::ListOfMembers => {
+                    pending.extend(members_of.get(&current).into_iter().flatten().copied());
+                }
+                GroupClass::ListOfGroups => {}
+            }
+        }
+    }
+}
+
+/// The groups objects of the index keyed by one of their identifiers, where exactly one object of
+/// the model carries it.
+///
+/// An identifier that two objects share is left out: the circularity rule is about what a reference
+/// *means*, and a reference that could name either of two objects means neither. The duplication is
+/// rule `groups-10301`'s report, and resolving it arbitrarily would add a second, unrelated report
+/// to the same document.
+fn group_objects_by<F>(index: &ModelIndex, identifier: F) -> BTreeMap<String, usize>
+where
+    F: for<'a> Fn(&'a GroupObject) -> Option<&'a str>,
+{
+    let mut result: BTreeMap<String, usize> = BTreeMap::new();
+    let mut ambiguous: BTreeSet<String> = BTreeSet::new();
+    for (position, object) in index.objects.iter().enumerate() {
+        let Some(identifier) = identifier(object) else {
+            continue;
+        };
+        if result.insert(identifier.to_string(), position).is_some() {
+            ambiguous.insert(identifier.to_string());
+        }
+    }
+    // An identifier a core object carries as well is ambiguous too, whichever group carries it.
+    for identifier in result.keys() {
+        if index.ids.get(identifier).copied().unwrap_or(0) > 1
+            || index.meta_ids.get(identifier).copied().unwrap_or(0) > 1
+        {
+            ambiguous.insert(identifier.clone());
+        }
+    }
+    result.retain(|identifier, _position| !ambiguous.contains(identifier));
+    result
+}
+
+/// The groups object that a member names, if it names one.
+fn referenced_object(
+    member: &GroupObject,
+    by_id: &BTreeMap<String, usize>,
+    by_meta_id: &BTreeMap<String, usize>,
+) -> Option<usize> {
+    if let Some(id_ref) = member.id_ref.as_deref() {
+        if let Some(position) = by_id.get(id_ref) {
+            return Some(*position);
+        }
+    }
+    member
+        .meta_id_ref
+        .as_deref()
+        .and_then(|meta_id_ref| by_meta_id.get(meta_id_ref).copied())
+}
+
+#[cfg(test)]
+mod tests;

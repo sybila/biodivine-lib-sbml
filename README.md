@@ -164,7 +164,7 @@ Future roadmap, including estimated development priorities:
    * [ ] **[medium]** Distributions (one rule: the `csymbol` values it adds to core rule 10205)
    * [ ] **[low]** Dynamic structures
    * [x] **[medium]** Flux balance constraints (`constraint`: 4 of its 109 rules, 32 more partly)
-   * [ ] **[low]** Groups
+   * [x] **[medium]** Groups (`groups`: 26 of its 32 rules)
    * [x] **[high]** Layout (`layout`: 3 of its 145 rules, 61 more partly)
    * [ ] **[high]** Rendering
    * [ ] **[medium]** Extended MathML

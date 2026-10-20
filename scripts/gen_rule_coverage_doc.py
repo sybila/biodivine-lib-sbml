@@ -71,7 +71,17 @@ GAPS = {
     ("3", "1", "fbc"): "The FBC package has a typed module and 20 of its rules are enabled, but the "
     "remaining bar rules (the ones that unlock the most documents) are not implemented; the report "
     "names the cut point of that work.",
-    ("3", "1", "groups"): "The Groups package has no typed module; 48 corpus events sit on its rules.",
+    ("3", "1", "groups"): "The package has a typed module (`src/groups`), and the rules this crate "
+    "checks are the ones a reader of one element can answer (the attributes each class permits and "
+    "requires, the content model of each class, the value of `groups:kind` and the syntax of the two "
+    "references) plus the four that need a view of the document: the declaration of the package on "
+    "the root, the identifier uniqueness the package extends, circular membership, and whether a "
+    "member's reference names an object of the model. The six that are not checked are the two rules "
+    "about the namespace declaration itself, the three whose value is `xs:string` (the crate's only "
+    "string matcher is the known false positive of core rule 10312) and the one consistency rule. "
+    "The corpus agrees rule by rule: the 43 events it expects on the enabled ids are reported, none "
+    "of its documents gains a report, and the five `groups-20312` events of the consistency rule stay "
+    "missed.",
     ("3", "1", "layout"): "The Layout package has a typed module (the glyphs, the curve segments, the "
     "bounding boxes) and its structural rules are checked, but many of its layout-geometry rules are "
     "not implemented.",

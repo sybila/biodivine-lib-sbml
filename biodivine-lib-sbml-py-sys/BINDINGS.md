@@ -29,43 +29,43 @@ inventory (the script fails otherwise).
 | --- | --- | --- | --- | --- | --- |
 | `foreign` | an item re-exported from another crate | **bound** | {n/a: the other crate binds it} | The item is not this crate's type: `biodivine-lib-xml-dom` declares it, and its own `_sys` crate binds it. Python sees the one class of that crate (`biodivine_sys.xml_dom`), which is what makes the two libraries share document types instead of duplicating them. | 1 |
 | `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 18 |
-| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 79 |
-| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 156 |
-| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 81 |
+| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 81 |
+| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 163 |
+| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 83 |
 | `math-accessor` | a MathML accessor | **bound** | `<Owner>.<name>` | Returns `MathNode` (a typed formula node) or a unit conversion; both have Python classes. | 47 |
 | `supertype-constructor` | the omitted constructor of a supertype | **not bound** | - (the concrete classes have constructors) | `AbstractRule`, `AbstractTerm` and `Association` are supertypes whose first declared name is that of a concrete sibling, so the crate deliberately omits their generated identity constructor: a bare element of such a type is not what a caller wants. The concrete classes (`AlgebraicRule`, `DefaultTerm`, `GeneProductRef`, ...) have their constructors, and the declared form of the omitted one is still reachable through those. | 1 |
-| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 127 |
+| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 131 |
 | `lookup` | a lookup by element or by identifier | **bound** | `<Owner>.<name>` | Answers a question about an element or a document; the element argument is the xml-dom `Element` the binding already exposes. | 3 |
-| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 480 |
-| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 64 |
-| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 80 |
-| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 80 |
+| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 492 |
+| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 66 |
+| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 82 |
+| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 82 |
 | `xml-default` | the `XmlDefault` constructor | **bound** | <Owner>.default | The trait's `default(document)` is the same as the generated `new_empty(document)`; the binding exposes it under the name the Rust API gives it. | 13 |
-| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 560 |
-| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 1692 |
-| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 159 |
+| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 574 |
+| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 1754 |
+| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 163 |
 | `value-newtype` | an SBML value type (`SId`, `MetaId`, `SboTerm`) | **not bound** | - (a `str` in Python) | A distinct Rust type for a value, not an element wrapper: it exists so that an identifier cannot be confused with a name inside Rust. Python passes the string, and the accessor validates it (`SId::try_from`), raising `ValueError` on a malformed identifier -- which is the same error the Rust conversion produces. | 3 |
-| `value-conversion` | a `XmlPropertyType` conversion member | **not bound** | - (the accessor converts the string) | The read/write half of the attribute conversion (`try_get`, `set`, `trims_whitespace`). It is what the flattened accessors call; Python sees the value (a number, a bool, a string) and never the conversion, exactly as `XmlProperty` hides it in Rust. | 24 |
+| `value-conversion` | a `XmlPropertyType` conversion member | **not bound** | - (the accessor converts the string) | The read/write half of the attribute conversion (`try_get`, `set`, `trims_whitespace`). It is what the flattened accessors call; Python sees the value (a number, a bool, a string) and never the conversion, exactly as `XmlProperty` hides it in Rust. | 27 |
 | `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 91 |
 | `blanket-listing` | a member of the blanket `XmlSubtype` implementation on a supertype | **not bound** | - (the cast belongs to the subtypes) | Rustdoc lists the blanket `XmlSubtype` implementation on every wrapper type page, but it applies only to the *subtypes*: this type is a supertype (`impl XmlSupertype for it`), so the cast has no target. The same operations are bound on each subtype class (rule `subtype-cast`), which is where Python calls them. | 11 |
 | `supertype-cast` | a generic subtype lookup | **not bound** | - (the subtype class carries the same cast) | `try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and `is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of the subtype class (rule `subtype-cast`), so no capability is lost. | 36 |
-| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 24 |
+| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 26 |
 | `bound-type-member` | an inherent member of a bound non-wrapper type | **bound** | <Owner>.<name> | An inherent method of a type the binding exposes as a class (`MathNode`, `MathNodeKind`, `MathOperator`, `MathConstant`, `MathSymbol`, `SbmlUnits`, `RuleSet`, `RuleDescriptor`, `SbmlIssue`, `ExtensionError`): it becomes a method or a classmethod of that class. | 42 |
 | `foreign-member` | a member of an item re-exported from another crate | **not bound** | - (the other crate binds it) | The type belongs to `biodivine-lib-xml-dom`, and its operations are bound by that crate's `_sys` crate: Python calls them on the `xml_dom` class of the same object. | 57 |
 | `trait` | a trait | **not bound** | - (its capabilities arrive as class members) | A Rust trait is not a Python object: a Python class cannot implement it, and its methods are reached through the classes that implement it (see the rule that binds them). | 20 |
 | `view-struct` | a property/child view or list container | **not bound** | - (flattened into the owning class) | A borrowed view over one attribute, one child or a list of children. Its behaviour arrives in Python as the flattened accessor of the owning class (see the `property` and `child` rules) and as the `SbmlList` class for the list operations, so no view object is ever handed to Python. | 19 |
 | `xml-element` | `xml::XmlElement` | **not bound** | `biodivine_sys.xml_dom.Element` | This crate's element newtype wraps xml-dom's `Element` (which owns the namespace-aware operations); Python works with the `Element` directly, so it is one class rather than a wrapper around a wrapper. | 1 |
 | `type-alias` | a type alias | **not bound** | - | Python has no type aliases: `SbmlResult<T>` is expressed by exceptions, and `Namespace` (a pair of strings) appears as the namespace constants and as the `(prefix, url)` tuple of `ELEMENT_NAMESPACE`. | 2 |
-| `namespace-const` | a namespace constant | **bound** | module constant | The namespace prefixes and URLs are data an extension needs; they are module-level constants of the Python module, as `(prefix, url)` strings. | 18 |
-| `root-namespaces` | `SBML_ROOT_NAMESPACES` and the package namespace URL tables | **bound** | module constant | The published SBML root namespaces and the per-package URL tables, as frozen sets of strings (the identity matrix the model-resolution rules use). | 5 |
+| `namespace-const` | a namespace constant | **bound** | module constant | The namespace prefixes and URLs are data an extension needs; they are module-level constants of the Python module, as `(prefix, url)` strings. | 20 |
+| `root-namespaces` | `SBML_ROOT_NAMESPACES` and the package namespace URL tables | **bound** | module constant | The published SBML root namespaces and the per-package URL tables, as frozen sets of strings (the identity matrix the model-resolution rules use). | 6 |
 | `version-const` | `VERSION` | **bound** | `__version__` | The version of the library crate, so that a consumer reports the number the library declares instead of repeating it; the Python module exposes it as `__version__`. | 1 |
 | `free-fn` | a free function | **bound** | module function | A plain function over values the binding exposes (namespace URLs, elements), so it maps to a module-level Python function of the same name. | 6 |
 | `validation-issue` | `SbmlIssue` | **bound** | `SbmlIssue` | One finding of a validation pass: rule id, kind, severity, message and the element it was found on, with Python accessors and a readable `__repr__`. | 1 |
 | `rule-set` | `RuleSet` / `RuleDescriptor` | **bound** | `RuleSet` / `RuleDescriptor` | The rule table as data: an extension (or a curious user) can read the id, kind, severity and summary of every rule this crate reports. `RuleSet::CORE` is a class attribute. | 2 |
-| `value-enum` | a value enumeration | **bound** | Python class with the variants as attributes | The variants are values that appear in attributes (`BaseUnit::Metre`, `FbcType::Linear`), so Python gets the variant names as attributes and converts to and from the strings the document uses. | 15 |
+| `value-enum` | a value enumeration | **bound** | Python class with the variants as attributes | The variants are values that appear in attributes (`BaseUnit::Metre`, `FbcType::Linear`), so Python gets the variant names as attributes and converts to and from the strings the document uses. | 16 |
 | `error-enum` | the error type | **bound** | exception hierarchy | `SbmlError` is how a failed read or write is reported; each variant becomes an exception class (with the XML and I/O causes as their own exceptions), because Python reports failures by raising. | 6 |
 | `error-variant` | a variant of the extension error | **not bound** | - (the class exposes the questions, not the variants) | The variants carry data and are built by the library when a cast fails; a Python caller asks `ExtensionError.package` and `ExtensionError.is_not_declared` instead of comparing variants. | 3 |
-| `enum-variant` | a variant of a bound enumeration | **bound** | class attribute of the enumeration | One value of an enumeration that Python exposes; see the enumeration's own rule. | 164 |
+| `enum-variant` | a variant of a bound enumeration | **bound** | class attribute of the enumeration | One value of an enumeration that Python exposes; see the enumeration's own rule. | 167 |
 | `units-plumbing` | a property-view plumbing member of `SbmlUnits` | **not bound** | - (`SbmlUnits` performs the same call) | How the Rust view resolves its attribute (`qualified_name`, `simple_name`, `get_raw`, `set_raw`). The Python class offers `get`, `set`, `set_raw`, `get_raw`, `is_set`, `clear` and `element` instead, so nothing is lost and no namespace machinery leaks into Python. | 2 |
 | `sbml-units` | `SbmlUnits` | **bound** | `SbmlUnits` | The unit conversion helpers of an SBML document (`convert_to_si`, `is_consistent`), as a class holding the element they read. | 10 |
 | `extension-error` | the extension surface | **bound** | `ExtensionError` / `activate_package` / `is_package_namespace_of` | The published surface an SBML package needs: the cast error with its package name and `is_not_declared`, package activation and the namespace predicates. The trait-based half (`ExtensionOf`, `ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rule `R-trait`/`R-blanket-cast`) and `validate_with` is not bound at all (rule `R-validate-with`). | 1 |
@@ -93,9 +93,9 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **4728 items** in total, of which **2095 are bound** and **2633 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **4853 items** in total, of which **2149 are bound** and **2704 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The second, independent measure is a scan of the crate sources, which finds 531 `pub fn`, 109 `pub struct`, 18 `pub enum`, 20 `pub trait`, 52 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The second, independent measure is a scan of the crate sources, which finds 544 `pub fn`, 111 `pub struct`, 19 `pub enum`, 20 `pub trait`, 55 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 
@@ -115,10 +115,12 @@ The second, independent measure is a scan of the crate sources, which finds 531 
 | `CancellationCheck::try_into` | method (TryInto) | not bound | - | `cancellation` |
 | `CancellationCheck::type_id` | method (Any) | not bound | - | `cancellation` |
 | `FBC_NAMESPACE_URLS` | constant | bound | FBC_NAMESPACE_URLS | `root-namespaces` |
+| `GROUPS_NAMESPACE_URLS` | constant | bound | GROUPS_NAMESPACE_URLS | `root-namespaces` |
 | `LAYOUT_NAMESPACE_URLS` | constant | bound | LAYOUT_NAMESPACE_URLS | `root-namespaces` |
 | `NS_COMP` | constant | bound | NS_COMP | `namespace-const` |
 | `NS_EMPTY` | constant | bound | NS_EMPTY | `namespace-const` |
 | `NS_FBC` | constant | bound | NS_FBC | `namespace-const` |
+| `NS_GROUPS` | constant | bound | NS_GROUPS | `namespace-const` |
 | `NS_HTML` | constant | bound | NS_HTML | `namespace-const` |
 | `NS_LAYOUT` | constant | bound | NS_LAYOUT | `namespace-const` |
 | `NS_MATHML` | constant | bound | NS_MATHML | `namespace-const` |
@@ -329,6 +331,7 @@ The second, independent measure is a scan of the crate sources, which finds 531 
 | `URL_MATHML` | constant | bound | URL_MATHML | `namespace-const` |
 | `URL_PACKAGE_COMP` | constant | bound | URL_PACKAGE_COMP | `namespace-const` |
 | `URL_PACKAGE_FBC` | constant | bound | URL_PACKAGE_FBC | `namespace-const` |
+| `URL_PACKAGE_GROUPS` | constant | bound | URL_PACKAGE_GROUPS | `namespace-const` |
 | `URL_PACKAGE_LAYOUT` | constant | bound | URL_PACKAGE_LAYOUT | `namespace-const` |
 | `URL_PACKAGE_QUAL` | constant | bound | URL_PACKAGE_QUAL | `namespace-const` |
 | `URL_SBML_CORE` | constant | bound | URL_SBML_CORE | `namespace-const` |
@@ -1766,6 +1769,7 @@ The second, independent measure is a scan of the crate sources, which finds 531 
 | `core::Model::from` | method (From) | not bound | - | `standard` |
 | `core::Model::function_definitions` | method | bound | Model.function_definitions; Model.create_function_definitions | `child` |
 | `core::Model::gene_products` | method | bound | Model.gene_products; Model.create_gene_products | `child` |
+| `core::Model::groups` | method | bound | Model.groups; Model.create_groups | `child` |
 | `core::Model::id` | method (SBase) | bound | Model.id | `trait-accessor` |
 | `core::Model::initial_assignments` | method | bound | Model.initial_assignments; Model.create_initial_assignments | `child` |
 | `core::Model::into` | method (Into) | not bound | - | `standard` |
@@ -2344,6 +2348,127 @@ The second, independent measure is a scan of the crate sources, which finds 531 
 | `extension::ExtensionError::type_id` | method (Any) | not bound | - | `standard` |
 | `extension::ExtensionOf` | trait | not bound | - | `trait` |
 | `extension::ExtensionValidation` | trait | not bound | - | `trait` |
+| `groups::Group` | struct | bound | Group | `wrapper-type` |
+| `groups::Group::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `groups::Group::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | Group.ELEMENT_NAME | `sbml-object-identity` |
+| `groups::Group::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | Group.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `groups::Group::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `groups::Group::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `groups::Group::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Group.XSI_TYPE | `sbml-object-identity` |
+| `groups::Group::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `groups::Group::annotation` | method (SBase) | bound | Group.annotation | `trait-accessor` |
+| `groups::Group::borrow` | method (Borrow) | not bound | - | `standard` |
+| `groups::Group::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `groups::Group::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `groups::Group::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `groups::Group::clone` | method (Clone) | not bound | - | `standard` |
+| `groups::Group::clone_from` | method (Clone) | not bound | - | `standard` |
+| `groups::Group::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `groups::Group::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `groups::Group::element_names` | method (SbmlObject) | bound | Group.element_names | `sbml-object-identity` |
+| `groups::Group::fmt` | method (Debug) | not bound | - | `standard` |
+| `groups::Group::from` | method (From) | not bound | - | `standard` |
+| `groups::Group::id` | method | bound | Group.id | `property` |
+| `groups::Group::into` | method (Into) | not bound | - | `standard` |
+| `groups::Group::is_element` | method (SbmlObject) | bound | Group.is_element | `sbml-object-identity` |
+| `groups::Group::kind` | method | bound | Group.kind | `property` |
+| `groups::Group::matches_element` | method (SbmlObject) | bound | Group.matches_element | `sbml-object-identity` |
+| `groups::Group::member_list_id` | method | bound | Group.member_list_id | `wrapper-accessor` |
+| `groups::Group::member_list_name` | method | bound | Group.member_list_name | `wrapper-accessor` |
+| `groups::Group::members` | method | bound | Group.members; Group.create_members | `child` |
+| `groups::Group::meta_id` | method (SBase) | bound | Group.meta_id | `trait-accessor` |
+| `groups::Group::name` | method | bound | Group.name | `property` |
+| `groups::Group::new` | method | bound | Group.new | `constructor` |
+| `groups::Group::new_empty` | method | bound | Group.new_empty | `constructor` |
+| `groups::Group::notes` | method (SBase) | bound | Group.notes | `trait-accessor` |
+| `groups::Group::replaced_by` | method (SBase) | bound | Group.replaced_by | `trait-accessor` |
+| `groups::Group::replaced_elements` | method (SBase) | bound | Group.replaced_elements | `trait-accessor` |
+| `groups::Group::sbml_root` | method (SBase) | bound | Group.sbml_root | `sbase` |
+| `groups::Group::sbo_term` | method (SBase) | bound | Group.sbo_term | `trait-accessor` |
+| `groups::Group::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `groups::Group::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `groups::Group::try_from_element` | method (SbmlObject) | bound | Group.try_from_element | `sbml-object-identity` |
+| `groups::Group::try_into` | method (TryInto) | not bound | - | `standard` |
+| `groups::Group::type_id` | method (Any) | not bound | - | `standard` |
+| `groups::Group::xml_element` | method (XmlWrapper) | bound | Group.element | `xml-wrapper` |
+| `groups::GroupKind` | enum | bound | GroupKind | `value-enum` |
+| `groups::GroupKind::Classification` | variant | bound | GroupKind.CLASSIFICATION | `enum-variant` |
+| `groups::GroupKind::Collection` | variant | bound | GroupKind.COLLECTION | `enum-variant` |
+| `groups::GroupKind::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `groups::GroupKind::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `groups::GroupKind::Partonomy` | variant | bound | GroupKind.PARTONOMY | `enum-variant` |
+| `groups::GroupKind::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `groups::GroupKind::borrow` | method (Borrow) | not bound | - | `standard` |
+| `groups::GroupKind::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `groups::GroupKind::clamp` | method (Ord) | not bound | - | `standard` |
+| `groups::GroupKind::clone` | method (Clone) | not bound | - | `standard` |
+| `groups::GroupKind::clone_from` | method (Clone) | not bound | - | `standard` |
+| `groups::GroupKind::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `groups::GroupKind::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `groups::GroupKind::cmp` | method (Ord) | not bound | - | `standard` |
+| `groups::GroupKind::eq` | method (PartialEq) | not bound | - | `standard` |
+| `groups::GroupKind::fmt` | method (Debug) | not bound | - | `standard` |
+| `groups::GroupKind::from` | method (From) | not bound | - | `standard` |
+| `groups::GroupKind::ge` | method (PartialOrd) | not bound | - | `standard` |
+| `groups::GroupKind::gt` | method (PartialOrd) | not bound | - | `standard` |
+| `groups::GroupKind::hash` | method (Hash) | not bound | - | `standard` |
+| `groups::GroupKind::hash_slice` | method (Hash) | not bound | - | `standard` |
+| `groups::GroupKind::into` | method (Into) | not bound | - | `standard` |
+| `groups::GroupKind::le` | method (PartialOrd) | not bound | - | `standard` |
+| `groups::GroupKind::lt` | method (PartialOrd) | not bound | - | `standard` |
+| `groups::GroupKind::max` | method (Ord) | not bound | - | `standard` |
+| `groups::GroupKind::min` | method (Ord) | not bound | - | `standard` |
+| `groups::GroupKind::ne` | method (PartialEq) | not bound | - | `standard` |
+| `groups::GroupKind::partial_cmp` | method (PartialOrd) | not bound | - | `standard` |
+| `groups::GroupKind::set` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `groups::GroupKind::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `groups::GroupKind::to_string` | method (ToString) | not bound | - | `standard` |
+| `groups::GroupKind::trims_whitespace` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `groups::GroupKind::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `groups::GroupKind::try_get` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `groups::GroupKind::try_into` | method (TryInto) | not bound | - | `standard` |
+| `groups::GroupKind::type_id` | method (Any) | not bound | - | `standard` |
+| `groups::Member` | struct | bound | Member | `wrapper-type` |
+| `groups::Member::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `groups::Member::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | Member.ELEMENT_NAME | `sbml-object-identity` |
+| `groups::Member::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | Member.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `groups::Member::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `groups::Member::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `groups::Member::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Member.XSI_TYPE | `sbml-object-identity` |
+| `groups::Member::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `groups::Member::annotation` | method (SBase) | bound | Member.annotation | `trait-accessor` |
+| `groups::Member::borrow` | method (Borrow) | not bound | - | `standard` |
+| `groups::Member::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `groups::Member::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `groups::Member::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `groups::Member::clone` | method (Clone) | not bound | - | `standard` |
+| `groups::Member::clone_from` | method (Clone) | not bound | - | `standard` |
+| `groups::Member::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `groups::Member::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `groups::Member::element_names` | method (SbmlObject) | bound | Member.element_names | `sbml-object-identity` |
+| `groups::Member::fmt` | method (Debug) | not bound | - | `standard` |
+| `groups::Member::from` | method (From) | not bound | - | `standard` |
+| `groups::Member::id` | method | bound | Member.id | `property` |
+| `groups::Member::id_ref` | method | bound | Member.id_ref | `property` |
+| `groups::Member::into` | method (Into) | not bound | - | `standard` |
+| `groups::Member::is_element` | method (SbmlObject) | bound | Member.is_element | `sbml-object-identity` |
+| `groups::Member::matches_element` | method (SbmlObject) | bound | Member.matches_element | `sbml-object-identity` |
+| `groups::Member::meta_id` | method (SBase) | bound | Member.meta_id | `trait-accessor` |
+| `groups::Member::meta_id_ref` | method | bound | Member.meta_id_ref | `property` |
+| `groups::Member::name` | method | bound | Member.name | `property` |
+| `groups::Member::new` | method | bound | Member.new | `constructor` |
+| `groups::Member::new_empty` | method | bound | Member.new_empty | `constructor` |
+| `groups::Member::notes` | method (SBase) | bound | Member.notes | `trait-accessor` |
+| `groups::Member::replaced_by` | method (SBase) | bound | Member.replaced_by | `trait-accessor` |
+| `groups::Member::replaced_elements` | method (SBase) | bound | Member.replaced_elements | `trait-accessor` |
+| `groups::Member::sbml_root` | method (SBase) | bound | Member.sbml_root | `sbase` |
+| `groups::Member::sbo_term` | method (SBase) | bound | Member.sbo_term | `trait-accessor` |
+| `groups::Member::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `groups::Member::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `groups::Member::try_from_element` | method (SbmlObject) | bound | Member.try_from_element | `sbml-object-identity` |
+| `groups::Member::try_into` | method (TryInto) | not bound | - | `standard` |
+| `groups::Member::type_id` | method (Any) | not bound | - | `standard` |
+| `groups::Member::xml_element` | method (XmlWrapper) | bound | Member.element | `xml-wrapper` |
 | `is_package_namespace_of` | fn | bound | is_package_namespace_of | `free-fn` |
 | `layout::BoundingBox` | struct | bound | BoundingBox | `wrapper-type` |
 | `layout::BoundingBox::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |

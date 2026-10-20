@@ -44,7 +44,8 @@
 //! the same package is that version's business, exactly as in the element tables.
 
 use crate::constants::namespaces::{
-    namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_FBC, NS_LAYOUT, NS_QUAL,
+    namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_FBC, NS_GROUPS, NS_LAYOUT,
+    NS_QUAL,
 };
 use crate::core::validation::{
     matches_sid_pattern, matches_unit_sid_pattern, matches_xml_id_pattern,
@@ -80,6 +81,16 @@ pub(crate) enum ValueConstraint {
     /// writes `2` violates the type rule rather than this one. Reporting both would report one
     /// mistake twice, which the specification's own validator does not do either.
     BooleanTrue,
+    /// The value must be `false`, and a value that is not a boolean at all is left to the rule that
+    /// states the data type.
+    ///
+    /// The mirror image of [`ValueConstraint::BooleanTrue`], and the same partition: the rule of a
+    /// package's `required` attribute that says "must be set to `false`" is about a well-formed
+    /// boolean, and the data-type rule reports the values that are not booleans at all. The two
+    /// values that break this constraint are therefore `true` and `1`, and a document that writes
+    /// `groups:required="-3.4"` is reported under `groups-20102` only (the corpus's
+    /// `groups-20102-fail-01-01` and `groups-20103-fail-01-01` are the two cases).
+    BooleanFalse,
     /// The value must be one of these literals, lower-cased before the comparison.
     OneOf(&'static [&'static str]),
     /// The value must be an SBML `SId`: a letter or underscore followed by letters, digits and
@@ -483,6 +494,86 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         requirement: "The attribute 'qual:resultLevel' in <functionTerm> must not be negative.",
         constraint: ValueConstraint::NegativeInteger,
     },
+    // groups, rules about the attributes of the package. The sentences are the ones of the Groups
+    // Version 1 appendix (`sbml-level-3/version-1/groups/specification/apdx-validation.tex`).
+    // `groups-10302` is about `groups:id`, which three classes carry, so one row names all three
+    // and the rule is counted once.
+    AttributeValueRule {
+        elements: &["group", "listOfMembers", "member"],
+        attribute: "groups:id",
+        package: NS_GROUPS,
+        rule: "groups-10302",
+        requirement: "The value of a 'groups:id' must conform to the syntax of the SBML data type \
+                      'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    // groups, rule groups-20102 (apdx-validation.tex, "Rules for the extended SBML class"): "The
+    // value of attribute groups:required on the SBML object must be of data type boolean."
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "groups:required",
+        package: NS_GROUPS,
+        rule: "groups-20102",
+        requirement: "The value of attribute 'groups:required' on the <sbml> object must be of \
+                      data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    // groups, rule groups-20103: "The value of attribute groups:required on the SBML object must be
+    // set to false." The package cannot change the mathematics of a model, so a document that
+    // declares it as required is wrong about its own content.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "groups:required",
+        package: NS_GROUPS,
+        rule: "groups-20103",
+        requirement: "The value of attribute 'groups:required' on the <sbml> object must be set to \
+                      false.",
+        constraint: ValueConstraint::BooleanFalse,
+    },
+    // groups, rule groups-20305: "The value of the attribute groups:kind of a Group object must
+    // conform to the syntax of SBML data type groupKind and may only take on the allowed values of
+    // groupKind defined in SBML; that is, the value must be one of the following: 'classification',
+    // 'partonomy' or 'collection'."
+    AttributeValueRule {
+        elements: &["group"],
+        attribute: "groups:kind",
+        package: NS_GROUPS,
+        rule: "groups-20305",
+        requirement: "The value of the attribute 'groups:kind' of a <group> object must be one of \
+                      'classification', 'partonomy' and 'collection'.",
+        constraint: ValueConstraint::OneOf(&["classification", "partonomy", "collection"]),
+    },
+    // groups, rule groups-20407: "The value of a groups:idRef attribute on Member objects must
+    // conform to the syntax of the SBML data type SIdRef." The schema defines `SIdRef.simpleType`
+    // as a restriction of `SId` (`RelaxNG/sbml-groups/sbml-groups.rng`, which references
+    // `SIdRef.simpleType` of the core grammar), so the row uses the crate's `SId` matcher: the two
+    // types have the same lexical space, and a second matcher would be a second implementation of
+    // one syntax.
+    AttributeValueRule {
+        elements: &["member"],
+        attribute: "groups:idRef",
+        package: NS_GROUPS,
+        rule: "groups-20407",
+        requirement: "The value of the attribute 'groups:idRef' of a <member> object must conform \
+                      to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    // groups, rule groups-20408: "The value of a groups:metaIdRef attribute on Member objects must
+    // conform to the syntax of the SBML data type IDREF." The row uses the crate's XML `ID` matcher,
+    // whose pattern is the XML 1.0 `Name` production: `ID` and `IDREF` share the lexical space of
+    // `NCName`, which is `Name` without a colon, so the matcher accepts every value the type admits
+    // and one shape it does not (a value with a colon). It therefore cannot report a valid
+    // reference, which is the property a rule has to have; the under-check is a colon inside a
+    // value, which no corpus document contains.
+    AttributeValueRule {
+        elements: &["member"],
+        attribute: "groups:metaIdRef",
+        package: NS_GROUPS,
+        rule: "groups-20408",
+        requirement: "The value of the attribute 'groups:metaIdRef' of a <member> object must \
+                      conform to the syntax of the XML data type 'IDREF'.",
+        constraint: ValueConstraint::MetaId,
+    },
 ];
 
 /// Whether `value` satisfies `constraint`.
@@ -495,8 +586,10 @@ fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
         ValueConstraint::NegativeInteger => !value.parse::<i64>().is_ok_and(|it| it < 0),
         ValueConstraint::Double => value.parse::<f64>().is_ok() || spec_double(value),
         ValueConstraint::Boolean => matches!(value, "true" | "false" | "1" | "0"),
-        // See the variant: a non-boolean belongs to the type rule.
+        // See the variants: a non-boolean belongs to the type rule, so each of these two is
+        // violated by exactly the well-formed booleans that are the wrong one.
         ValueConstraint::BooleanTrue => !matches!(value, "false" | "0"),
+        ValueConstraint::BooleanFalse => !matches!(value, "true" | "1"),
         ValueConstraint::OneOf(literals) => {
             let value = value.to_lowercase();
             literals.iter().any(|it| *it == value)
@@ -645,7 +738,7 @@ mod tests {
     /// that nothing exercises would be a rule the crate claims to check and does not.
     #[test]
     fn every_identifier_rule_fires() {
-        let reported: std::collections::BTreeSet<&str> = COMP_DOCUMENTS
+        let reported: std::collections::BTreeSet<&str> = IDENTIFIER_DOCUMENTS
             .iter()
             .flat_map(|document| rules_of(document))
             .collect();
@@ -767,12 +860,27 @@ mod tests {
         )
     }
 
-    /// One document per element that carries a comp attribute whose syntax is an identifier.
+    /// One document per element that carries an attribute whose syntax is an identifier.
     ///
-    /// Between them they exercise every comp row of the table; the documents are not valid comp
+    /// Between them they exercise every identifier row of the table; the documents are not valid
     /// documents (a submodel refers to a definition that is not there, a port to an object that does
-    /// not exist), and no rule other than the data types is asserted about them.
-    const COMP_DOCUMENTS: &[&str] = &[
+    /// not exist, a group identifier that is no `SId`), and no rule other than the data types is
+    /// asserted about them.
+    const IDENTIFIER_DOCUMENTS: &[&str] = &[
+        // the three groups classes that carry a groups:id, and both references of a member
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+                 groups:required="false">
+             <model>
+               <groups:listOfGroups>
+                 <groups:group groups:id="1bad" groups:kind="collection">
+                   <groups:listOfMembers groups:id="2bad">
+                     <groups:member groups:id="3bad" groups:idRef="4 bad" groups:metaIdRef="5 bad"/>
+                   </groups:listOfMembers>
+                 </groups:group>
+               </groups:listOfGroups>
+             </model>
+           </sbml>"#,
         // an external model definition: comp:id, comp:modelRef
         r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
                  xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"

@@ -66,7 +66,8 @@ macro_rules! model_children {
             "listOfTransitions",
             "listOfQualitativeSpecies",
             "listOfSubmodels",
-            "listOfPorts"
+            "listOfPorts",
+            "listOfGroups"
         )
     };
 }
@@ -81,7 +82,13 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  rules run. FBC's `required` attribute on this same element is treated the same way (it is
     //  absent from every table and left to the namespace-declaration rules), so the two packages
     //  agree rather than one of them reporting a mistake the other does not.
-    "sbml" => extended_sbase_attributes!("xmlns", "level", "version", "comp:required"),
+    "sbml" => extended_sbase_attributes!(
+        "xmlns",
+        "level",
+        "version",
+        "comp:required",
+        "groups:required"
+    ),
     "model" => model_attributes!(),
     "listOfFunctionDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
     "functionDefinition" => ALLOWED_SBASE_ATTRIBUTES,
@@ -188,11 +195,35 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "replacedElement" => extended_sbase_attributes!("comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef", "comp:submodelRef", "comp:deletion", "comp:conversionFactor"),
     "replacedBy" => extended_sbase_attributes!("comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef", "comp:submodelRef"),
     "sBaseRef" => extended_sbase_attributes!("comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef"),
+    //groups package
+    //  A container of the package permits only the two core attributes the package's rules name:
+    //  `metaid` and `sboTerm`. It carries no core `id` or `name` (its identifier, where it has one,
+    //  is `groups:id`), which is why the row is written out rather than built from
+    //  `extended_sbase_attributes!`, whose first four entries are the two core attributes this class
+    //  does *not* permit.
+    "listOfGroups" => &["metaid", "sboTerm"],
+    //  A `group` states its own attributes in `groups:kind`, `groups:id` and `groups:name`; the core
+    //  half is the same two attributes as the container's (rule `groups-20301`).
+    "group" => &["metaid", "sboTerm", "groups:id", "groups:name", "groups:kind"],
+    "listOfMembers" => &["metaid", "sboTerm", "groups:id", "groups:name"],
+    "member" => &[
+        "metaid",
+        "sboTerm",
+        "groups:id",
+        "groups:name",
+        "groups:idRef",
+        "groups:metaIdRef",
+    ],
 };
 
 // <String> attributes are omitted as their value is always considered valid nevertheless the actual value
 pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
-    "sbml" => &[("level", "positive_int"), ("version", "positive_int"), ("comp:required", "boolean")],
+    "sbml" => &[
+        ("level", "positive_int"),
+        ("version", "positive_int"),
+        ("comp:required", "boolean"),
+        ("groups:required", "boolean"),
+    ],
     "model" => &[("fbc:strict", "boolean")],
     "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
     "compartment" => &[("spatialDimensions", "double"), ("size", "double"), ("constant", "boolean")],
@@ -233,6 +264,15 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     "replacedElement" => &[("comp:portRef", "sid"), ("comp:idRef", "sid"), ("comp:submodelRef", "sid"), ("comp:deletion", "sid"), ("comp:conversionFactor", "sid")],
     "replacedBy" => &[("comp:portRef", "sid"), ("comp:idRef", "sid"), ("comp:submodelRef", "sid")],
     "sBaseRef" => &[("comp:portRef", "sid"), ("comp:idRef", "sid")],
+    //groups package
+    //  `groups:kind` is the package's own enumeration (`GroupKind`); `groups:id` and `groups:idRef`
+    //  are `SId`-shaped (`SIdRef` is a restriction of `SId`), and `groups:metaIdRef` is an XML
+    //  `IDREF`, whose lexical space is the `Name` the crate's `MetaId` read accepts. The reads are
+    //  the type check's second opinion: the value-rule table reports the rule of each of these
+    //  attributes, so a value that does not parse is reported there and not as a sanity check.
+    "group" => &[("groups:id", "sid"), ("groups:kind", "group_kind")],
+    "listOfMembers" => &[("groups:id", "sid")],
+    "member" => &[("groups:id", "sid"), ("groups:idRef", "sid")],
 };
 
 pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
@@ -327,6 +367,13 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  Both attributes of a `deletion` are optional, and an `sBaseRef` has none of its own.
     "deletion" => &[],
     "sBaseRef" => &[],
+    //groups package
+    //  `groups:kind` is what the group *means*; without it a group states no relationship at all
+    //  (rule `groups-20303`). `groups:required` is required of a document that uses the package, but
+    //  it is not in the row of `<sbml>` above: the requirement belongs to rule `groups-20101`, which
+    //  is checked by the package's own pass, and putting it here would report it before the package's
+    //  rules run (the same division comp uses for `comp:required`).
+    "group" => &["groups:kind"],
 };
 
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -376,6 +423,11 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfPorts" => &["port"],                   // comp-20502
     "listOfDeletions" => &["deletion"],           // comp-20604
     "listOfReplacedElements" => &["replacedElement"], // comp-20104
+    //groups package
+    //  The two containers of the package that must not be empty when present, with the rule that
+    //  says so: a `listOfGroups` of a model and a `listOfMembers` of a group.
+    "listOfGroups" => &["group"],          // groups-20202
+    "listOfMembers" => &["member"],        // groups-20307
 };
 
 pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -512,6 +564,11 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     //  `comp-20711`'s subject, which is a consistency warning of the rules batch and not a reason
     //  to report the element under rule 10102 here.
     "sBaseRef" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    //groups package
+    "listOfGroups" => extended_sbase_children!("group"),
+    "group" => extended_sbase_children!("listOfMembers"),
+    "listOfMembers" => extended_sbase_children!("member"),
+    "member" => ALLOWED_SBASE_CHILDREN,
 };
 
 /// This lists the (optional) child elements that must be unique in each SBML Core element.
@@ -642,6 +699,13 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "replacedElement" => extended_sbase_children!(),
     "replacedBy" => extended_sbase_children!(),
     "sBaseRef" => extended_sbase_children!(),
+    //groups package
+    //  A model has at most one list of groups and a group at most one list of members; the items of
+    //  the two lists repeat freely, which is why their rows carry the empty list.
+    "listOfGroups" => extended_sbase_children!(),
+    "group" => extended_sbase_children!("listOfMembers"),
+    "listOfMembers" => extended_sbase_children!(),
+    "member" => extended_sbase_children!(),
 };
 
 // There are no required children in SBML core level 3 version 1

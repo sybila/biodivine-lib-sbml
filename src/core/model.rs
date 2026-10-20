@@ -1,6 +1,6 @@
 use crate::comp::{Port, Submodel};
 use crate::constants::namespaces::NS_SBML_CORE;
-use crate::constants::namespaces::{NS_COMP, NS_FBC, NS_LAYOUT, NS_QUAL};
+use crate::constants::namespaces::{NS_COMP, NS_FBC, NS_GROUPS, NS_LAYOUT, NS_QUAL};
 use crate::constraint::{GeneProduct, Objective};
 use crate::core::sbase::{SId, SbmlUtils};
 use crate::core::{
@@ -8,6 +8,7 @@ use crate::core::{
     FunctionDefinition, InitialAssignment, Parameter, Reaction, Rule, SBase, Species,
     UnitDefinition,
 };
+use crate::groups::Group;
 use crate::layout::Layout;
 use crate::qual::{get_outputs_from_transition, QualOutput, QualitativeSpecies, Transition};
 use crate::xml::{
@@ -372,6 +373,17 @@ impl Model {
     /// The `listOfQualitativeSpecies` child of this `<model>` element, as a list of [`QualitativeSpecies`].
     pub fn qual_species(&self) -> OptionalSbmlChild<'_, XmlList<QualitativeSpecies>> {
         self.optional_package_child("listOfQualitativeSpecies", NS_QUAL, true)
+    }
+
+    /// The `listOfGroups` child of this `<model>` element, as a list of [`Group`].
+    ///
+    /// The Groups package puts the groups of a model in this one optional list, and a group says
+    /// nothing about the model except which objects belong to it and how (see
+    /// [`Group::kind`](crate::groups::Group::kind)). The members of a group are references, so
+    /// reading the membership of a group means reading its members and finding the objects they
+    /// name; [`crate::groups`] has a worked example.
+    pub fn groups(&self) -> OptionalSbmlChild<'_, XmlList<Group>> {
+        self.optional_package_child("listOfGroups", NS_GROUPS, false)
     }
 }
 

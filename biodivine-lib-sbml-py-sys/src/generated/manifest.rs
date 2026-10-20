@@ -2301,6 +2301,72 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("GraphicalObject", entry_graphical_object)?;
+    let entry_group = PyDict::new(py);
+    entry_group.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "kind",
+                "member_list_id",
+                "member_list_name",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_group.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_group.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["members", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_group.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_group.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("Group", entry_group)?;
     let entry_initial_assignment = PyDict::new(py);
     entry_initial_assignment.set_item(
         "attributes",
@@ -2728,6 +2794,71 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Logbase", entry_logbase)?;
+    let entry_member = PyDict::new(py);
+    entry_member.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "id_ref",
+                "meta_id",
+                "meta_id_ref",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_member.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_member.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_member.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_member.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("Member", entry_member)?;
     let entry_model = PyDict::new(py);
     entry_model.set_item(
         "attributes",
@@ -2773,6 +2904,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "events",
                 "function_definitions",
                 "gene_products",
+                "groups",
                 "initial_assignments",
                 "layouts",
                 "objectives",

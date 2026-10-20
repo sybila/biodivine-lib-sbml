@@ -2,13 +2,13 @@
 //!
 //! Five kinds of check live here, and they are complementary:
 //!
-//!  * the **79-row identity table** is exercised row by row — every type must accept its own
+//!  * the **81-row identity table** is exercised row by row — every type must accept its own
 //!    element name(s) in its own namespace, and must reject a foreign local name and a foreign
 //!    namespace, and a namespace that is the same URI under another prefix must still be accepted;
 //!  * the **constructor table** constructs every type that has an identity-derived constructor and
 //!    checks the result with the same function the negative probes use: the constructor must write
 //!    the element the declaration describes, in the declared namespace, and a planted wrong name or
-//!    wrong namespace must be rejected. The row arithmetic (constructed + omitted = 79, and the
+//!    wrong namespace must be rejected. The row arithmetic (constructed + omitted = 81, and the
 //!    omitted rows are exactly the declared, derived set) is asserted, so the table cannot cover
 //!    fewer types by accident;
 //!  * the **special cases** get their own tests: the `xsi:type` discrimination of the curve segment
@@ -29,7 +29,7 @@ use crate::comp::{
     SBaseRef, Submodel,
 };
 use crate::constants::namespaces::{
-    NS_COMP, NS_FBC, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_SBML_CORE, URL_MATHML,
+    NS_COMP, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_SBML_CORE, URL_MATHML,
     URL_SBML_CORE, URL_XSI,
 };
 use crate::constraint::{
@@ -42,6 +42,7 @@ use crate::core::{
     ModifierSpeciesReference, Parameter, Priority, RateRule, Reaction, Species, SpeciesReference,
     Trigger, Unit, UnitDefinition,
 };
+use crate::groups::{Group, Member};
 use crate::layout::{
     BoundingBox, CompartmentGlyph, CubicBezier, Curve, Dimensions, GeneralGlyph, GraphicalObject,
     Layout, LineSegment, Point, ReactionGlyph, ReferenceGlyph, SpeciesGlyph, SpeciesReferenceGlyph,
@@ -61,7 +62,7 @@ use crate::Sbml;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-/// The names of all 79 wrapper types of this crate, in one place, so that the checks below cannot
+/// The names of all 81 wrapper types of this crate, in one place, so that the checks below cannot
 /// cover 78 of them by accident. Every macro that is applied to this list fails to compile when a
 /// type is added to it without an implementation of the trait it exercises.
 macro_rules! for_each_object_type {
@@ -151,7 +152,10 @@ macro_rules! for_each_object_type {
             Deletion,
             ReplacedElement,
             ReplacedBy,
-            SBaseRef
+            SBaseRef,
+            // groups
+            Group,
+            Member
         )
     };
 }
@@ -303,14 +307,14 @@ fn the_identity_table_covers_every_wrapper_type_exactly_once() {
     let identities = identities();
     assert_eq!(
         identities.len(),
-        79,
-        "The table must cover all 79 wrapper types."
+        81,
+        "The table must cover all 81 wrapper types."
     );
     let names = identities
         .iter()
         .map(|(type_name, ..)| *type_name)
         .collect::<BTreeSet<_>>();
-    assert_eq!(names.len(), 79, "Two rows share a type name.");
+    assert_eq!(names.len(), 81, "Two rows share a type name.");
 
     // Every element name is recognized by at least one type of its namespace, and every
     // namespace that appears is one of the namespaces this crate supports.
@@ -320,6 +324,7 @@ fn the_identity_table_covers_every_wrapper_type_exactly_once() {
         NS_QUAL.1,
         NS_FBC.1,
         NS_COMP.1,
+        NS_GROUPS.1,
         crate::constants::namespaces::URL_MATHML,
     ]);
     for (type_name, _, _, namespace) in identities.iter() {
@@ -565,8 +570,8 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     // constructed, and the table cannot shrink silently.
     let rows = identities().len();
     assert_eq!(
-        rows, 79,
-        "The identity table must cover all 79 wrapper types."
+        rows, 81,
+        "The identity table must cover all 81 wrapper types."
     );
     assert_eq!(
         constructed.len() + omitted.len(),
@@ -576,8 +581,8 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     );
     assert_eq!(
         constructed.len(),
-        76,
-        "Exactly the 76 types that declare an element of their own have a constructor."
+        78,
+        "Exactly the 78 types that declare an element of their own have a constructor."
     );
     assert_eq!(
         omitted.iter().copied().collect::<BTreeSet<_>>(),
@@ -642,6 +647,7 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
             (NS_FBC.1, 7),       // fbc: 8 declarations, `Association` omitted
             (URL_MATHML, 16),    // the MathML formula element and the 15 structural constructs
             (NS_COMP.1, 8),      // comp: all 8 declarations have a constructor
+            (NS_GROUPS.1, 2),    // groups: both declarations have a constructor
         ]),
         "The namespaces the constructors produced changed."
     );
@@ -1225,8 +1231,8 @@ fn the_creation_paths_of_the_crate_are_enumerated() {
         "The child-accessor scan found {read_pairs} sites instead of 32: a changed count is either          a new accessor (add it to the pins and to the identity table) or a lost one. The two          sites the comp package added are `SBase::replaced_by` (a default method of the trait, so          every SBML object reads it) and `SBaseRef::s_base_ref` (the recursive reference); its          list-typed sibling `SBase::replaced_elements` is not a single-child accessor and is          covered by the creation scan instead."
     );
     assert_eq!(
-        identity_sites, 57,
-        "The creation scan found {identity_sites} identity-derived creation sites instead of 57: a          changed count is either a new constructor or a site that stopped deriving its element          from its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by          name; the scan now skips every `tests.rs` (test sources are not the surface it pins), so          the one site of `math/tests.rs` no longer takes part in it. The comp package added eight          sites, one per typed constructor."
+        identity_sites, 59,
+        "The creation scan found {identity_sites} identity-derived creation sites instead of 59: a          changed count is either a new constructor or a site that stopped deriving its element          from its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by          name; the scan now skips every `tests.rs` (test sources are not the surface it pins), so          the one site of `math/tests.rs` no longer takes part in it. The comp package added eight          sites, one per typed constructor, and the groups package two (`Group` and `Member`)."
     );
 }
 
@@ -1754,15 +1760,15 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // MathML content dictionary rather than the object model. So the counts and the findings are
     // unchanged, and a delta here would mean a MathML name leaked into an SBML table.
     assert_eq!(
-        checked, 1330,
-        "The element-name scan checked {checked} names instead of 938."
+        checked, 1382,
+        "The element-name scan checked {checked} names instead of 1382."
     );
     assert_eq!(
         counts,
         BTreeMap::from([
-            ("REQUIRED_CHILDREN", (30, 31)),
-            ("ALLOWED_CHILDREN", (102, 570)),
-            ("UNIQUE_CHILDREN", (101, 496)),
+            ("REQUIRED_CHILDREN", (32, 33)),
+            ("ALLOWED_CHILDREN", (106, 591)),
+            ("UNIQUE_CHILDREN", (105, 515)),
         ]),
         "The per-table key/value counts changed."
     );
@@ -1788,15 +1794,16 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
              {candidates:?}"
         );
     }
-    // A container key is counted once per table it is a key of, so 101 is 83 plus the comp package's
-    // six containers in three tables.
+    // A container key is counted once per table it is a key of, so 107 is 83 plus the comp package's
+    // six containers in three tables and the groups package's two (`listOfGroups` in three tables,
+    // `listOfMembers` in four).
     //
     // 83 rather than 84 since the `ListOfSubGlyphs` row left `REQUIRED_CHILDREN`: layout-20812 says
     // a `ListOfSubGlyphs` *may* contain eight kinds of glyph, so it has no required child at all and
     // only its `ALLOWED_CHILDREN` row describes it.
     assert_eq!(
-        containers, 101,
-        "The container rule saw {containers} `listOf*` keys instead of 101."
+        containers, 107,
+        "The container rule saw {containers} `listOf*` keys instead of 107."
     );
 
     let found = findings

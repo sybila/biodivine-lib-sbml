@@ -103,3 +103,32 @@ by content. They are listed here so that the absence is visible rather than assu
 tests read it by a relative path. A `cargo test` on the unpacked published crate therefore fails on
 the tests that read a fixture. That is a repository-wide packaging question, not a property of one
 fixture; it is recorded here because a reader of this directory is the one who will meet it.
+
+## The Groups fixtures
+
+The four documents in `groups/` are copies of the Groups package examples that ship with the RelaxNG
+schema distribution of the specification repository (`RelaxNG/test-data/groups/`), whose `NEWS.txt`
+records changes up to 2012-12 and which carries no release number of its own. They are Level 3
+Version 1 documents. The typed tests of `src/groups/mod.rs` read them; the corpus gate reads the
+corpus's own copies separately, because a document of the suite comes with an expectation file the
+harness compares against.
+
+| file | source in the specification | changed? |
+| --- | --- | --- |
+| `groups/groups_example1.xml` | `RelaxNG/test-data/groups/groups_example1.xml` | no |
+| `groups/groups_rule_example.xml` | `RelaxNG/test-data/groups/groups_rule_example.xml` | no |
+| `groups/groups_speciestype_example.xml` | `RelaxNG/test-data/groups/groups_speciestype_example.xml` | no |
+| `groups/groups-nested-example.xml` | `RelaxNG/test-data/groups/groups-nested-example.xml` | no |
+
+| file | SHA-256 of the copy |
+| --- | --- |
+| `groups/groups_example1.xml` | `001010f8528ee91a8be9d56c6f742a121bc37dac42166634e281aba7ba16f5cd` |
+| `groups/groups_rule_example.xml` | `34f0f91617e723a5d089294486e634d40a33d79cfe6a17672763632d1f8b24a1` |
+| `groups/groups_speciestype_example.xml` | `21284740b384ee3ca71ef19d632d0c368baddf1839056d960d231f647f6826c6` |
+| `groups/groups-nested-example.xml` | `1406e3a40b0f96988d7b19d489ee8698411fa70d3f8a73446563dd1050698055` |
+
+Two of them are worth a sentence beyond their provenance, because they are the shapes a hand-written
+document would not have produced: `groups_speciestype_example.xml` and `groups-nested-example.xml`
+put a *default* namespace declaration on the `listOfGroups` element, so their group and member
+elements are in the package namespace without a prefix, and the crate reads them through the same
+accessors. The edited-and-written test of the package therefore covers both spellings.

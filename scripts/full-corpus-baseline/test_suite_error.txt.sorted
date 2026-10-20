@@ -474,49 +474,6 @@
       1 Test fbc-21403/fbc-21403-fail-01-01-sev2-l3v1.xml: Missed issue fbc-21403 (severity "Error").
       1 Test fbc-21403/fbc-21403-fail-01-02-sev2-l3v1.xml: Missed issue fbc-21403 (severity "Error").
       1 Test fbc-21409/fbc-21409-fail-01-01-sev2-l3v1.xml: Missed issue fbc-21409 (severity "Error").
-      1 Test groups-10301/groups-10301-fail-01-01-sev2-l3v1.xml: Missed issue groups-10301 (severity "Error").
-      1 Test groups-10301/groups-10301-fail-01-02-sev2-l3v1.xml: Missed issue groups-10301 (severity "Error").
-      1 Test groups-10301/groups-10301-fail-01-03-sev2-l3v1.xml: Missed issue groups-10301 (severity "Error").
-      1 Test groups-10301/groups-10301-fail-01-04-sev2-l3v1.xml: Missed issue groups-10301 (severity "Error").
-      1 Test groups-10301/groups-10301-fail-01-05-sev2-l3v1.xml: Missed issue groups-10301 (severity "Error").
-      1 Test groups-10301/groups-10301-fail-01-06-sev2-l3v1.xml: Missed issue groups-10301 (severity "Error").
-      1 Test groups-10301/groups-10301-fail-02-01-sev2-l3v1.xml: Missed issue groups-10301 (severity "Error").
-      1 Test groups-10302/groups-10302-fail-01-01-sev2-l3v1.xml: Missed issue groups-10302 (severity "Error").
-      1 Test groups-10302/groups-10302-fail-01-02-sev2-l3v1.xml: Missed issue groups-10302 (severity "Error").
-      1 Test groups-10302/groups-10302-fail-01-03-sev2-l3v1.xml: Missed issue groups-10302 (severity "Error").
-      1 Test groups-20101/groups-20101-fail-01-01-sev2-l3v1.xml: Missed issue groups-20101 (severity "Error").
-      1 Test groups-20102/groups-20102-fail-01-01-sev2-l3v1.xml: Missed issue groups-20102 (severity "Error").
-      1 Test groups-20103/groups-20103-fail-01-01-sev2-l3v1.xml: Missed issue groups-20103 (severity "Error").
-      1 Test groups-20201/groups-20201-fail-01-01-sev2-l3v1.xml: Missed issue groups-20201 (severity "Error").
-      1 Test groups-20204/groups-20204-fail-01-01-sev2-l3v1.xml: Missed issue groups-20204 (severity "Error").
-      1 Test groups-20301/groups-20301-fail-01-01-sev2-l3v1.xml: Missed issue groups-20301 (severity "Error").
-      1 Test groups-20303/groups-20303-fail-01-01-sev2-l3v1.xml: Missed issue groups-20303 (severity "Error").
-      1 Test groups-20303/groups-20303-fail-01-02-sev2-l3v1.xml: Missed issue groups-20303 (severity "Error").
-      1 Test groups-20304/groups-20304-fail-01-01-sev2-l3v1.xml: Missed issue groups-20304 (severity "Error").
-      1 Test groups-20305/groups-20305-fail-01-01-sev2-l3v1.xml: Missed issue groups-20305 (severity "Error").
-      1 Test groups-20309/groups-20309-fail-01-01-sev2-l3v1.xml: Missed issue groups-20309 (severity "Error").
-      1 Test groups-20310/groups-20310-fail-01-01-sev2-l3v1.xml: Missed issue groups-20310 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-01-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-02-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-03-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-04-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-05-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-06-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-07-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-08-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-09-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-10-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20313/groups-20313-fail-01-11-sev2-l3v1.xml: Missed issue groups-20313 (severity "Error").
-      1 Test groups-20401/groups-20401-fail-01-01-sev2-l3v1.xml: Missed issue groups-20401 (severity "Error").
-      1 Test groups-20403/groups-20403-fail-01-01-sev2-l3v1.xml: Missed issue groups-20403 (severity "Error").
-      1 Test groups-20403/groups-20403-fail-01-02-sev2-l3v1.xml: Missed issue groups-20403 (severity "Error").
-      1 Test groups-20403/groups-20403-fail-01-03-sev2-l3v1.xml: Missed issue groups-20403 (severity "Error").
-      1 Test groups-20405/groups-20405-fail-01-01-sev2-l3v1.xml: Missed issue groups-20405 (severity "Error").
-      1 Test groups-20406/groups-20406-fail-01-01-sev2-l3v1.xml: Missed issue groups-20406 (severity "Error").
-      1 Test groups-20407/groups-20407-fail-01-01-groups-20405-sev2-l3v1.xml: Missed issue groups-20405 (severity "Error").
-      1 Test groups-20407/groups-20407-fail-01-01-groups-20405-sev2-l3v1.xml: Missed issue groups-20407 (severity "Error").
-      1 Test groups-20408/groups-20408-fail-01-01-groups-20406-sev2-l3v1.xml: Missed issue groups-20406 (severity "Error").
-      1 Test groups-20408/groups-20408-fail-01-01-groups-20406-sev2-l3v1.xml: Missed issue groups-20408 (severity "Error").
       1 Test layout-10301/layout-10301-fail-01-01-sev2-l3v1.xml: Missed issue layout-10301 (severity "Error").
       1 Test layout-10301/layout-10301-fail-01-02-sev2-l3v1.xml: Missed issue layout-10301 (severity "Error").
       1 Test layout-10301/layout-10301-fail-01-03-sev2-l3v1.xml: Found unexpected issue layout-21011 (severity "Error").

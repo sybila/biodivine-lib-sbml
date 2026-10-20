@@ -392,6 +392,66 @@ impl PyFbcType {
     }
 }
 
+/// The values of the `groups::GroupKind` enumeration, as the strings the document uses.
+#[pyclass(
+    name = "GroupKind",
+    module = "biodivine_sys.sbml",
+    frozen,
+    from_py_object
+)]
+#[derive(Debug, Clone, Copy)]
+pub struct PyGroupKind;
+
+#[pymethods]
+impl PyGroupKind {
+    /// The `Classification` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "CLASSIFICATION")]
+    fn classification() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::groups::GroupKind::Classification)
+            .unwrap_or_default()
+    }
+    /// The `Collection` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "COLLECTION")]
+    fn collection() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::groups::GroupKind::Collection).unwrap_or_default()
+    }
+    /// The `Partonomy` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "PARTONOMY")]
+    fn partonomy() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::groups::GroupKind::Partonomy).unwrap_or_default()
+    }
+
+    /// Every value of the enumeration, as the strings the document uses.
+    #[classattr]
+    #[pyo3(name = "ALL")]
+    fn all_values() -> Vec<String> {
+        [
+            biodivine_lib_sbml::groups::GroupKind::Classification,
+            biodivine_lib_sbml::groups::GroupKind::Collection,
+            biodivine_lib_sbml::groups::GroupKind::Partonomy,
+        ]
+        .into_iter()
+        .map(|value| XmlPropertyType::set(&value).unwrap_or_default())
+        .collect()
+    }
+
+    /// The string the document uses for `value`, which is the value itself.
+    #[staticmethod]
+    fn name(value: &str) -> &str {
+        value
+    }
+
+    /// The value a document spells `name`, or `None` when the enumeration has no such value.
+    #[staticmethod]
+    fn from_name(name: &str) -> Option<String> {
+        let known = Self::all_values();
+        known.into_iter().find(|value| value == name)
+    }
+}
+
 /// The values of the `layout::Role` enumeration, as the strings the document uses.
 #[pyclass(name = "Role", module = "biodivine_sys.sbml", frozen, from_py_object)]
 #[derive(Debug, Clone, Copy)]
@@ -707,6 +767,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyBaseUnit>()?;
     module.add_class::<PyCnType>()?;
     module.add_class::<PyFbcType>()?;
+    module.add_class::<PyGroupKind>()?;
     module.add_class::<PyRole>()?;
     module.add_class::<PySign>()?;
     module.add_class::<PyTransitionInputEffect>()?;

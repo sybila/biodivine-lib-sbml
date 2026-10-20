@@ -10,6 +10,7 @@ pub(crate) mod comp;
 pub(crate) mod constraint;
 pub(crate) mod core;
 pub(crate) mod enums;
+pub(crate) mod groups;
 pub(crate) mod layout;
 pub(crate) mod manifest;
 pub(crate) mod math_elements;
@@ -61,6 +62,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<core::PyTrigger>()?;
     module.add_class::<core::PyUnit>()?;
     module.add_class::<core::PyUnitDefinition>()?;
+    module.add_class::<groups::PyGroup>()?;
+    module.add_class::<groups::PyMember>()?;
     module.add_class::<layout::PyBoundingBox>()?;
     module.add_class::<layout::PyCompartmentGlyph>()?;
     module.add_class::<layout::PyCubicBezier>()?;

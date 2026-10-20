@@ -98,7 +98,7 @@ pub(crate) fn apply_rule_10301(
 /// `Parameter`. A class the Version 2 list adds (a rule, a constraint, a delay, the container
 /// classes, ...) is not part of the Version 1 rule, so a Version 1 document is not reported for a
 /// conflict on one of them.
-const RULES_10301_CLASSES_L3V1: &[&str] = &[
+pub(crate) const RULES_10301_CLASSES_L3V1: &[&str] = &[
     "model",
     "functionDefinition",
     "compartment",
@@ -110,7 +110,7 @@ const RULES_10301_CLASSES_L3V1: &[&str] = &[
     "parameter",
 ];
 
-const RULES_10301_CLASSES: &[&str] = &[
+pub(crate) const RULES_10301_CLASSES: &[&str] = &[
     "algebraicRule",
     "assignmentRule",
     "compartment",

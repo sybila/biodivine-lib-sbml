@@ -34,14 +34,14 @@ crate models with typed objects are:
 | Layout | the diagram of a model: glyphs, curve segments, bounding boxes | [`layout`](crate::layout) |
 | Qual (Qualitative Models) | qualitative species, transitions and their terms | [`qual`](crate::qual) |
 | comp (Hierarchical Model Composition) | one model built from other models: definitions, submodels, ports, replacements | [`comp`](crate::comp) |
+| groups (Groups) | sets of components that belong together, with the kind of relationship the set states | [`Group`](crate::groups::Group) |
 | MathML | not a package, but the formula language the core embeds | [`math`](crate::math) |
 
-The other Level 3 packages (Multi-state Species, Distributions, Dynamic Structures, Groups,
-Rendering, Spatial Processes, Required Elements, Arrays) are readable and editable through the raw
-XML layer but have no typed module; the coverage page says which of their rules are implemented and,
-for each, what the gap is. Distributions is the one of them the crate has a rule for without having
-a type: it extends the permitted `definitionURL` values of core rule 10205, and that extension is
-table data.
+The other Level 3 packages (Multi-state Species, Distributions, Dynamic Structures, Rendering,
+Spatial Processes, Required Elements, Arrays) are readable and editable through the raw XML layer but
+have no typed module; the coverage page says which of their rules are implemented and, for each,
+what the gap is. Distributions is the one of them the crate has a rule for without having a type: it
+extends the permitted `definitionURL` values of core rule 10205, and that extension is table data.
 
 Typing a package does not mean validating it. The object model of a package is the set of its
 elements with typed accessors, and it is what makes a document's package content readable as
@@ -49,7 +49,9 @@ objects; the package's *rules* are a separate body of work, and each package mod
 them are checked. For comp that is 59 of the package's 101 rules (the attributes each class permits
 and requires, the data type of the attributes the package defines, the content model of each class,
 the single target each pointing class names, and the resolution of a submodel's `modelRef`), and the
-module documentation lists what the other 42 need.
+module documentation lists what the other 42 need. For groups it is 26 of 32, and the six that are
+not checked are the two rules about the namespace declaration itself, the three whose value is
+`xs:string`, and the one consistency rule; the crate's page for the package lists them by id.
 
 ## The shape of a document
 
@@ -88,7 +90,7 @@ identifier cannot be confused with a free-form string.
 | --- | --- |
 | the container, the model and the core objects | [`Sbml`](crate::Sbml), [`core`](crate::core) |
 | the MathML formulas | [`math`](crate::math): a typed tree over the subset SBML uses |
-| the extension packages with typed support | [`constraint`](crate::constraint), [`layout`](crate::layout), [`qual`](crate::qual) |
+| the extension packages with typed support | [`constraint`](crate::constraint), [`layout`](crate::layout), [`qual`](crate::qual), [`comp`](crate::comp), [`groups`](crate::groups) |
 | a package written outside this crate | [`extension`](crate::extension): the cast to a package's view and the injection of its rules |
 | the XML document itself | [`xml`](crate::xml), a thin layer over [`biodivine_lib_xml_dom`] |
 | the conformance rules | [`Sbml::validate`](crate::Sbml::validate), [`RuleSet`](crate::RuleSet), [`SbmlIssue`](crate::SbmlIssue) |

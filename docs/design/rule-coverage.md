@@ -19,10 +19,10 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 
 | status | rules |
 | --- | --- |
-| `implemented` | 474 |
+| `implemented` | 500 |
 | `partial` | 146 |
 | `disabled` | 38 |
-| `missing` | 1890 |
+| `missing` | 1864 |
 | `harness-only` | 9 |
 | `not-machine-readable` | 4 |
 | **all** | **2561** |
@@ -38,7 +38,7 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | 2 | 3 | 31 | 4 | 6 | 119 | 1 | 0 | 161 |
 | 2 | 4 | 32 | 4 | 6 | 120 | 1 | 0 | 163 |
 | 2 | 5 | 33 | 4 | 6 | 121 | 2 | 0 | 166 |
-| 3 | 1 | 185 | 124 | 7 | 1228 | 2 | 1 | 1547 |
+| 3 | 1 | 211 | 124 | 7 | 1202 | 2 | 1 | 1547 |
 | 3 | 2 | 164 | 6 | 8 | 214 | 2 | 0 | 394 |
 
 ## Per package, with the gap named
@@ -51,7 +51,7 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | `distrib` | 52 | 0 | 0 | 52 | Level 3 Version 1: The Distributions package has no typed module and no corpus document binds its namespace, so its rules cannot move the syntactic test suite. Its content is readable and editable through the raw XML layer. |
 | `dyn` | 100 | 2 | 0 | 98 | Level 3 Version 1: The Dynamic Structures package has no typed module and one corpus event; its rules need the `rateOf` machinery the core already has, which is the natural place to start. The two rows this table counts as `implemented` (one per version) are the draft appendix's reuse of the id `comp-20101` for a rule about `dyn:cboTerm`; the crate reports `comp-20101` for the comp rule of that id, not for the dyn one, so the count is an artefact of a shared id in a draft text rather than coverage of this package. Level 3 Version 2: See the Level 3 Version 1 note. |
 | `fbc` | 109 | 4 | 32 | 72 | Level 3 Version 1: The FBC package has a typed module and 20 of its rules are enabled, but the remaining bar rules (the ones that unlock the most documents) are not implemented; the report names the cut point of that work. |
-| `groups` | 32 | 0 | 0 | 32 | Level 3 Version 1: The Groups package has no typed module; 48 corpus events sit on its rules. |
+| `groups` | 32 | 26 | 0 | 6 | Level 3 Version 1: The package has a typed module (`src/groups`), and the rules this crate checks are the ones a reader of one element can answer (the attributes each class permits and requires, the content model of each class, the value of `groups:kind` and the syntax of the two references) plus the four that need a view of the document: the declaration of the package on the root, the identifier uniqueness the package extends, circular membership, and whether a member's reference names an object of the model. The six that are not checked are the two rules about the namespace declaration itself, the three whose value is `xs:string` (the crate's only string matcher is the known false positive of core rule 10312) and the one consistency rule. The corpus agrees rule by rule: the 43 events it expects on the enabled ids are reported, none of its documents gains a report, and the five `groups-20312` events of the consistency rule stay missed. |
 | `layout` | 145 | 3 | 61 | 81 | Level 3 Version 1: The Layout package has a typed module (the glyphs, the curve segments, the bounding boxes) and its structural rules are checked, but many of its layout-geometry rules are not implemented. |
 | `multi` | 156 | 0 | 0 | 156 | Level 3 Version 1: The Multi-state and Multicompartment Species package has no typed module and 83 corpus events; it is the second-largest unstarted package after `comp`. |
 | `qual` | 72 | 16 | 25 | 31 | Level 3 Version 1: The Qual package has a typed module and its transition/term structure is checked; the rules about the *values* of a qualitative model (the level ranges and the term semantics) are partly implemented. |

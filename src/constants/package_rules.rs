@@ -225,6 +225,42 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         permitted: &["submodelRef", "portRef", "idRef", "unitRef", "metaIdRef"],
         message: "A <replacedBy> object carries 'comp:submodelRef' and one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef'; no other attribute of the comp namespace is permitted on it.",
     },
+    // groups, section 3.2 (rule groups-20303): "A Group object must have the required attribute
+    // groups:kind, and may have the optional attributes groups:id and groups:name. No other
+    // attributes from the SBML Level 3 Groups namespaces are permitted on a Group object."
+    PackageAttributeRule {
+        id: "groups-20303",
+        element: "group",
+        package: crate::constants::namespaces::NS_GROUPS,
+        permitted: &["kind", "id", "name"],
+        message: "A <group> object carries 'groups:kind' and may carry 'groups:id' and \
+                  'groups:name'; no other attribute of the Groups namespace is permitted on it.",
+    },
+    // groups, section 3.3 (rule groups-20310): "A ListOfMembers object may have the optional
+    // attributes groups:id and groups:name. No other attributes from the SBML Level 3 Groups
+    // namespaces are permitted on a ListOfMembers object."
+    PackageAttributeRule {
+        id: "groups-20310",
+        element: "listOfMembers",
+        package: crate::constants::namespaces::NS_GROUPS,
+        permitted: &["id", "name"],
+        message: "A <listOfMembers> object may carry 'groups:id' and 'groups:name'; no other \
+                  attribute of the Groups namespace is permitted on it.",
+    },
+    // groups, section 3.4 (rule groups-20403): "A Member object may have the optional attributes
+    // groups:id and groups:name and must have a value for one (and exactly one) of the attributes
+    // groups:idRef and groups:metaIdRef. No other attributes from the SBML Level 3 Groups
+    // namespaces are permitted on a Member object." The "exactly one" half is not a permitted set,
+    // so `crate::groups::validation` checks it; this row is the permitted set.
+    PackageAttributeRule {
+        id: "groups-20403",
+        element: "member",
+        package: crate::constants::namespaces::NS_GROUPS,
+        permitted: &["id", "name", "idRef", "metaIdRef"],
+        message: "A <member> object may carry 'groups:id', 'groups:name', 'groups:idRef' and \
+                  'groups:metaIdRef', of which exactly one of the two references must be present; \
+                  no other attribute of the Groups namespace is permitted on it.",
+    },
 ];
 
 /// Reports the package attributes of `element` that its rules do not permit, and the

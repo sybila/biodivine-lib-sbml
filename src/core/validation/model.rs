@@ -87,6 +87,9 @@ impl SbmlValidable for Model {
         if let Some(list_of_qual_species) = self.qual_species().get() {
             validate_list_of_objects(&list_of_qual_species, issues, identifiers, meta_ids, check)?;
         }
+        if let Some(list_of_groups) = self.groups().get() {
+            validate_list_of_objects(&list_of_groups, issues, identifiers, meta_ids, check)?;
+        }
         if let Some(list_of_layouts) = self.layouts().get() {
             validate_list_of_objects(&list_of_layouts, issues, identifiers, meta_ids, check)?;
         }
@@ -147,6 +150,9 @@ impl CanTypeCheck for Model {
         }
         if let Some(list_of_layouts) = self.layouts().get() {
             type_check_of_list(&list_of_layouts, issues, check)?;
+        }
+        if let Some(list_of_groups) = self.groups().get() {
+            type_check_of_list(&list_of_groups, issues, check)?;
         }
         Ok(())
     }

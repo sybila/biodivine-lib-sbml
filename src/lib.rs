@@ -169,6 +169,9 @@ pub mod documentation;
 /// view the package adds ([`ExtensionOf`], [`ExtensionCast`]) and the injection of the package's
 /// validation rules into a document's validation ([`ExtensionValidation`]).
 pub mod extension;
+/// The **Groups** package: the [`Group`][groups::Group] objects a model uses to say which components
+/// belong together, and the [`Member`][groups::Member] references that make them members.
+pub mod groups;
 /// The **Layout** package: [`Layout`][layout::Layout], the glyphs it draws and the curve segments
 /// between them.
 pub mod layout;
@@ -222,10 +225,11 @@ pub use crate::cancellation::CancellationCheck;
 /// extends; see its own documentation for exactly what a membership in that set means.
 pub use crate::constants::namespaces::{
     is_package_namespace_of, package_of_namespace_url, package_urls_of, written_url_of,
-    COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS, NS_COMP, NS_EMPTY, NS_FBC,
-    NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_SBML_CORE, NS_XSI, QUAL_NAMESPACE_URLS,
-    SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML, URL_MATHML, URL_PACKAGE_COMP, URL_PACKAGE_FBC,
-    URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL, URL_SBML_CORE, URL_XSI,
+    COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS, NS_COMP,
+    NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_SBML_CORE, NS_XSI,
+    QUAL_NAMESPACE_URLS, SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML, URL_MATHML, URL_PACKAGE_COMP,
+    URL_PACKAGE_FBC, URL_PACKAGE_GROUPS, URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL, URL_SBML_CORE,
+    URL_XSI,
 };
 
 /// Writes the `xsi:type` attribute of an element, declaring the XML Schema instance namespace on it

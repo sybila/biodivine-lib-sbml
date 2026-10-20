@@ -8,6 +8,7 @@ use crate::constants::package_value_rules;
 use crate::constants::version::document_level_version_or_base;
 use crate::constraint::FbcType;
 use crate::core::SId;
+use crate::groups::GroupKind;
 use crate::qual::{Sign, TransitionInputEffect, TransitionOutputEffect};
 use crate::xml::{
     OptionalSbmlProperty, SbmlObject, SbmlProperty, XmlElement, XmlList, XmlProperty,
@@ -155,6 +156,7 @@ fn type_check_of_attribute(
         "boolean" => read_attribute::<bool>(xml_element, attribute),
         "sid" => read_attribute::<SId>(xml_element, attribute),
         "fbc_type" => read_attribute::<FbcType>(xml_element, attribute),
+        "group_kind" => read_attribute::<GroupKind>(xml_element, attribute),
         "sign" => read_attribute::<Sign>(xml_element, attribute),
         "input_effect" => read_attribute::<TransitionInputEffect>(xml_element, attribute),
         "output_effect" => read_attribute::<TransitionOutputEffect>(xml_element, attribute),
@@ -664,6 +666,18 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
             "lowerFluxBound" | "upperFluxBound" => Some("fbc-20703"),
             _ => Some("21110"),
         },
+        // groups package. A class of the package states its core half and its package half in two
+        // rules (a `group` states the core one in `groups-20301` and the package one in
+        // `groups-20303`), so the map answers per (element, attribute) the way it does for
+        // `species`. The missing-required-attribute case reads the same map, which is why
+        // `groups:kind` has a row of its own: it is required by `groups-20303`.
+        "listOfGroups" => Some("groups-20204"),
+        "group" => match attr_name {
+            "groups:kind" => Some("groups-20303"),
+            _ => Some("groups-20301"),
+        },
+        "listOfMembers" => Some("groups-20309"),
+        "member" => Some("groups-20401"),
         "speciesReference" => Some("21116"),
         "modifierSpeciesReference" => Some("21117"),
         "listOfLocalParameters" => Some("21129"),
@@ -785,6 +799,15 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfPorts" => Some("comp-20504"),
         "submodel" => Some("comp-20602"),
         "listOfDeletions" => Some("comp-20605"),
+        // groups: the two container rules of the package and the two classes whose only permitted
+        // children are the core payloads. The map is keyed by the parent element alone, so it cannot
+        // tell a core child from a package child; `groups-20302` and `groups-20402` are the core
+        // halves of the `group` and `member`, and the package half of a `group`'s content model is a
+        // matter of cardinality, which `groups-20304` states and the unique-children row reports.
+        "listOfGroups" => Some("groups-20203"),
+        "group" => Some("groups-20302"),
+        "listOfMembers" => Some("groups-20308"),
+        "member" => Some("groups-20402"),
         _ => None,
     }
 }
@@ -823,6 +846,9 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfModelDefinitions" | "listOfExternalModelDefinitions" => Some("comp-20206"),
         "listOfSubmodels" | "listOfPorts" => Some("comp-20502"),
         "listOfDeletions" => Some("comp-20604"),
+        // groups: the two containers the package says must not be empty when they are present.
+        "listOfGroups" => Some("groups-20202"),
+        "listOfMembers" => Some("groups-20307"),
         _ => None,
     }
 }
@@ -860,6 +886,9 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         ("sbml", "listOfModelDefinitions") => Some("comp-20205"),
         ("sbml", "listOfExternalModelDefinitions") => Some("comp-20211"),
         ("model", "listOfSubmodels") | ("model", "listOfPorts") => Some("comp-20501"),
+        // groups: a model has at most one list of groups and a group at most one list of members.
+        ("model", "listOfGroups") => Some("groups-20201"),
+        ("group", "listOfMembers") => Some("groups-20304"),
         ("submodel", "listOfDeletions") => Some("comp-20603"),
         // The two `SBase` children: any object may carry at most one of each (`comp-20101` and
         // `comp-20105`), whatever element it is.

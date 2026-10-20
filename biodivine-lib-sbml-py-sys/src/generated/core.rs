@@ -11,6 +11,7 @@ use crate::element::PyElement;
 use crate::error::value_err;
 use crate::generated::comp::*;
 use crate::generated::constraint::*;
+use crate::generated::groups::*;
 use crate::generated::layout::*;
 use crate::generated::qual::*;
 use crate::list::{PySbmlClass, PySbmlList};
@@ -5983,6 +5984,37 @@ impl PyModel {
                 Ok(PySbmlList::new::<PyQualitativeSpecies>(XmlList::from(
                     created,
                 )))
+            }
+        }
+    }
+
+    /// The `groups` child, as a list of [`Group`](biodivine_lib_sbml::Group) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn groups(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&self.inner.groups())
+            .map(|list| PySbmlList::new::<PyGroup>(XmlList::from(list)))
+    }
+
+    /// Creates the `groups` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_groups(&self) -> PyResult<PySbmlList> {
+        let view = self.inner.groups();
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyGroup>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyGroup>(XmlList::from(created)))
             }
         }
     }

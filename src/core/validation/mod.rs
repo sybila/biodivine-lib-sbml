@@ -30,6 +30,7 @@ mod parameter;
 mod reaction;
 mod rule;
 pub(crate) mod sbase;
+pub(crate) use sbase::{RULES_10301_CLASSES, RULES_10301_CLASSES_L3V1};
 mod species;
 use crate::core::validation::type_check::type_check_probe;
 

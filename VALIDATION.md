@@ -52,15 +52,15 @@ suite present):
 
 | number | value | command |
 | --- | --- | --- |
-| enabled rules in the comparison set | **155** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
+| enabled rules in the comparison set | **215** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
 | documented-disabled rules | **9** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `fbc-20509`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
-| `KnownDifference` entries | **103** (83 `Reported`, 20 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
-| unfiltered census | **2814 documents over 7596 events** (error 1237 / 1307; warning 2006 / 6285; info 4 / 4) | `python3 scripts/corpus_census.py --baseline` |
+| `KnownDifference` entries | **113** (93 `Reported`, 20 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
+| unfiltered census | **2786 documents over 7524 events** (error 1118 / 1235; warning 2006 / 6285; info 4 / 4) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
-| library lints no expectation can cover | **1441** pairs (`SANITY_CHECK`, `not-validated`, `unmodelled-package`, `unused-namespace`) | the same command |
-| `unmodelled-package` documents | **1065** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
+| library lints no expectation can cover | **1321** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | the same command |
+| `unmodelled-package` documents | **959** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `unused-namespace` documents | **6** | `awk -F'\|' '$2=="unused-namespace"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
-| `not-validated` notes / documents | **341 / 341** | `awk -F'\|' '$2=="not-validated"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| wc -l` |
+| `not-validated` notes / documents | **356 / 356** | `awk -F'\|' '$2=="not-validated"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| wc -l` |
 | `xsi:type` values in the compared halves | **1132** | `grep -rho 'xsi:type="[^"]*"' syntactic --include="*-l3v1.xml" --include="*-l3v2.xml" \| wc -l` |
 
 The census counts an *event* per mismatch line and a *document* once, so the two columns differ. The
@@ -223,19 +223,18 @@ whose namespace is not declared in scope, and a declaration that binds a used pr
 namespace — is decided by the XML layer and reported as a specification rule.
 
 The `unmodelled-package` lint is the other thing a report of "no issues" cannot say by itself. The
-crate types three packages (FBC, Layout, Qual) and accepts the namespace of every published version
-of them; a document that declares any other package of the standard is read, edited and written
-correctly, and the content of that package is not validated, because there are no types and no
-tables for it. The lint reports that in one issue per document, naming every untyped package the
-document declares with its namespace URI, and it does not depend on the package's `required`
-attribute: an optional package is unvalidated content just as a required one is. It fires on
-**1065** documents of the corpus. By package, the documents that bind one of the untyped packages
-are `spatial` 777, `multi` 146 and `groups` 106 (the 246 comp documents are typed now, which is what
-the drop from the batch-0 number records), and 36 documents of the `99107`,
-`99108`, `comp-90115` and `comp-90116` families declare an invented package (`appear`, `extra`) to
-test what a consumer does with a package nobody publishes; 24 documents bind one of each kind, so
-the counts do not add up to the total. The per-package numbers come from the namespaces each of the
-reported documents declares:
+crate types five packages (FBC, Layout, Qual, comp and groups) and accepts the namespace of every
+published version of them; a document that declares any other package of the standard is read,
+edited and written correctly, and the content of that package is not validated, because there are no
+types and no tables for it. The lint reports that in one issue per document, naming every untyped
+package the document declares with its namespace URI, and it does not depend on the package's
+`required` attribute: an optional package is unvalidated content just as a required one is. It fires
+on **959** documents of the corpus. By package, the documents that bind one of the untyped packages
+are `spatial` 777 and `multi` 146, and 40 documents of the `99107`, `99108`, `comp-90115` and
+`comp-90116` families declare an invented package (`appear`, `extra`) to test what a consumer does
+with a package nobody publishes. The 246 comp documents and the 106 groups documents are typed now,
+which is what the drop from the earlier numbers records. The per-package numbers come from the
+namespaces each of the reported documents declares:
 
     python3 - <<'EOF'
     import re, pathlib, collections
@@ -249,7 +248,8 @@ reported documents declares:
     counts = collections.Counter()
     for doc in docs:
         text = pathlib.Path('syntactic', doc).read_text(errors='replace')
-        for package in {m.group(1) for m in pattern.finditer(text)} - {'fbc', 'layout', 'qual'}:
+        packages = {m.group(1) for m in pattern.finditer(text)} - {'fbc', 'layout', 'qual', 'comp', 'groups'}
+        for package in packages:
             counts[package] += 1
     print(len(docs), dict(counts))
     EOF
@@ -257,8 +257,9 @@ reported documents declares:
 The state it has to be told apart from is
 "the crate types the package but the package's rules are not implemented": that state reports
 nothing, and the module documentation of the package says which of its rules are checked. `comp` is
-in that state for most of its rules: 59 of its 101 are checked, so a comp document reports no lint
-and only the 59 can fire (`src/comp` has the per-rule table). The
+in that state for most of its rules (59 of its 101 are checked, so a comp document reports no lint
+and only the 59 can fire; `src/comp` has the per-rule table), and so is `groups` (26 of its 32;
+`src/groups`). The
 recorded number moves in one direction only, because typing a package removes its documents from the
 lint, which is why the lint reports one line per document rather than one per package.
 
@@ -337,6 +338,7 @@ in the crate's public API next to the namespace constants:
 | `LAYOUT_NAMESPACE_URLS` | `layout/version1` | 247 |
 | `QUAL_NAMESPACE_URLS` | `qual/version1` | 91 |
 | `COMP_NAMESPACE_URLS` | `comp/version1`, `.../level3/version2/comp/version2` | 246 / **0** |
+| `GROUPS_NAMESPACE_URLS` | `groups/version1` | 106 |
 
 Every URL is cited to the released specification document it was read from, and each is pinned by a
 test (see the constants' documentation; the corpus document counts above are measured over the two

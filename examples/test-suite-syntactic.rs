@@ -1148,6 +1148,112 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
                  reports are the documents whose value is one - `layout-21008-fail-01-01-sev2-l3v1` \
                  is the one that keeps reporting the rule after the modifier-referent fix.",
     },
+    KnownDifference {
+        rule: "groups-10301",
+        document: "groups-20313/groups-20313-fail-01-07-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives two <member> objects of one <listOfMembers> the same \
+                 `groups:id` ('m_1_2'), which rule groups-10301 forbids: it extends core rule 10301 \
+                 so that the `groups:id` values of the Group, ListOfMembers and Member objects take \
+                 part in the identifier uniqueness of the model. The expectation file lists only \
+                 the circularity rule the document is about.",
+    },
+    KnownDifference {
+        rule: "groups-20401",
+        document: "groups-20313/groups-20313-fail-01-07-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives a <member> a core `id` attribute, which rule groups-20401 \
+                 forbids: a Member may have the optional SBML Level 3 Core attributes `metaid` and \
+                 `sboTerm` and no other attribute of the core namespace, and the core SBase \
+                 datatype of the Level 3 Version 1 schema permits exactly those two \
+                 (`RelaxNG/sbml-core/sbml-sbase-l3v1.rng`, `SBase_attrib`). The expectation file \
+                 lists only the circularity rule the document is about.",
+    },
+    KnownDifference {
+        rule: "groups-10301",
+        document: "groups-20313/groups-20313-fail-01-08-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives two <member> objects of one <listOfMembers> the same \
+                 `groups:id` ('m_1_2'), which rule groups-10301 forbids: it extends core rule 10301 \
+                 so that the `groups:id` values of the Group, ListOfMembers and Member objects take \
+                 part in the identifier uniqueness of the model. The expectation file lists only \
+                 the circularity rule the document is about.",
+    },
+    KnownDifference {
+        rule: "groups-20401",
+        document: "groups-20313/groups-20313-fail-01-08-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives a <member> a core `id` attribute, which rule groups-20401 \
+                 forbids: a Member may have the optional SBML Level 3 Core attributes `metaid` and \
+                 `sboTerm` and no other attribute of the core namespace, and the core SBase \
+                 datatype of the Level 3 Version 1 schema permits exactly those two \
+                 (`RelaxNG/sbml-core/sbml-sbase-l3v1.rng`, `SBase_attrib`). The expectation file \
+                 lists only the circularity rule the document is about.",
+    },
+    KnownDifference {
+        rule: "groups-10301",
+        document: "groups-20313/groups-20313-fail-01-09-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives two <member> objects of one <listOfMembers> the same \
+                 `groups:id` ('m_1_2'), which rule groups-10301 forbids: it extends core rule 10301 \
+                 so that the `groups:id` values of the Group, ListOfMembers and Member objects take \
+                 part in the identifier uniqueness of the model. The expectation file lists only \
+                 the circularity rule the document is about.",
+    },
+    KnownDifference {
+        rule: "groups-20401",
+        document: "groups-20313/groups-20313-fail-01-09-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives a <member> a core `id` attribute, which rule groups-20401 \
+                 forbids: a Member may have the optional SBML Level 3 Core attributes `metaid` and \
+                 `sboTerm` and no other attribute of the core namespace, and the core SBase \
+                 datatype of the Level 3 Version 1 schema permits exactly those two \
+                 (`RelaxNG/sbml-core/sbml-sbase-l3v1.rng`, `SBase_attrib`). The expectation file \
+                 lists only the circularity rule the document is about.",
+    },
+    KnownDifference {
+        rule: "groups-10301",
+        document: "groups-20313/groups-20313-fail-01-10-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives two <member> objects of one <listOfMembers> the same \
+                 `groups:id` ('m_1_2'), which rule groups-10301 forbids: it extends core rule 10301 \
+                 so that the `groups:id` values of the Group, ListOfMembers and Member objects take \
+                 part in the identifier uniqueness of the model. The expectation file lists only \
+                 the circularity rule the document is about.",
+    },
+    KnownDifference {
+        rule: "groups-20401",
+        document: "groups-20313/groups-20313-fail-01-10-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives a <member> a core `id` attribute, which rule groups-20401 \
+                 forbids: a Member may have the optional SBML Level 3 Core attributes `metaid` and \
+                 `sboTerm` and no other attribute of the core namespace, and the core SBase \
+                 datatype of the Level 3 Version 1 schema permits exactly those two \
+                 (`RelaxNG/sbml-core/sbml-sbase-l3v1.rng`, `SBase_attrib`). The expectation file \
+                 lists only the circularity rule the document is about.",
+    },
+    KnownDifference {
+        rule: "groups-10301",
+        document: "groups-20313/groups-20313-fail-01-11-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives two <member> objects of one <listOfMembers> the same \
+                 `groups:id` ('m_1_2'), which rule groups-10301 forbids: it extends core rule 10301 \
+                 so that the `groups:id` values of the Group, ListOfMembers and Member objects take \
+                 part in the identifier uniqueness of the model. The expectation file lists only \
+                 the circularity rule the document is about.",
+    },
+    KnownDifference {
+        rule: "groups-20401",
+        document: "groups-20313/groups-20313-fail-01-11-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives a <member> a core `id` attribute, which rule groups-20401 \
+                 forbids: a Member may have the optional SBML Level 3 Core attributes `metaid` and \
+                 `sboTerm` and no other attribute of the core namespace, and the core SBase \
+                 datatype of the Level 3 Version 1 schema permits exactly those two \
+                 (`RelaxNG/sbml-core/sbml-sbase-l3v1.rng`, `SBase_attrib`). The expectation file \
+                 lists only the circularity rule the document is about.",
+    },
+
 ];
 
 /// The message this example prints when a document cannot be validated because a cancellation

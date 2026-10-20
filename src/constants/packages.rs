@@ -99,6 +99,13 @@ pub(crate) const PACKAGE_VERSIONS: &[PackageVersion] = &[
         generation: LevelVersion::L3V1,
         modelled: true,
     },
+    // Groups: one published version, against Level 3 Version 1.
+    PackageVersion {
+        prefix: "groups",
+        url: "http://www.sbml.org/sbml/level3/version1/groups/version1",
+        generation: LevelVersion::L3V1,
+        modelled: true,
+    },
     // Hierarchical Model Composition: Version 1 is the one the tables describe. Version 2 is
     // published against Level 3 Version 2, and the naming convention misleads once here: the URL
     // ends in `comp/version2`, not `comp/version1`.
@@ -161,8 +168,8 @@ pub(crate) fn modelled_url_of(prefix: &str) -> Option<&'static str> {
 mod tests {
     use super::*;
     use crate::constants::namespaces::{
-        level_version_of_namespace, COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, KNOWN_NAMESPACES,
-        LAYOUT_NAMESPACE_URLS, QUAL_NAMESPACE_URLS,
+        level_version_of_namespace, COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS,
+        KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS, QUAL_NAMESPACE_URLS,
     };
     use std::collections::BTreeSet;
 
@@ -173,6 +180,7 @@ mod tests {
             ("layout", LAYOUT_NAMESPACE_URLS),
             ("qual", QUAL_NAMESPACE_URLS),
             ("comp", COMP_NAMESPACE_URLS),
+            ("groups", GROUPS_NAMESPACE_URLS),
         ]
     }
 
