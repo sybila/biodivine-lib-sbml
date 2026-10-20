@@ -48,12 +48,14 @@ GAPS = {
     ("3", "1", "arrays"): "While no document of the corpus binds the Arrays package, its rules stay "
     "unimplemented; the package's content is readable and editable through the raw XML layer.",
     ("3", "1", "comp"): "The package has a typed module (`src/comp`), and the rules this crate checks "
-    "are the ones about the attributes of a class: the set each class permits, the attributes each "
-    "class requires, the single target each pointing class must name, and the resolution of a "
-    "submodel's `comp:modelRef`. The rest are not checked: the data-type rules are detected by the "
-    "core type check and reported under its own diagnostic rather than under the package's id (so "
-    "this column understates what a document is told), and the flattening rules and the content "
-    "model (allowed and unique children) are not checked at all.",
+    "are the ones a reader of one element can answer: the set of attributes each class permits, the "
+    "attributes each class requires, the data type of every attribute the package defines (reported "
+    "under the package's own ids), the single target each pointing class must name, and the "
+    "resolution of a submodel's `comp:modelRef`. The rest are not checked: three data-type rules are "
+    "about values no XML document can violate (`xs:string` and `xs:anyURI`), the content model "
+    "(allowed children, unique children and non-empty containers) needs the package's children on "
+    "every element row of the tables, and the flattening rules need a composed model rather than a "
+    "document.",
     ("3", "2", "comp"): "See the Level 3 Version 1 note: the crate's tables for the package describe "
     "Version 1, and this checkout ships no Version 2 schema to extend them from.",
     ("3", "1", "distrib"): "The Distributions package has no typed module and no corpus document binds "

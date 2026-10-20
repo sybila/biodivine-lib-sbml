@@ -5,6 +5,7 @@ use crate::constants::namespaces::{
     separate_prefix_name, uses_modelled_package_version, NS_SBML_CORE, URL_MATHML, URL_PACKAGE_FBC,
     URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL,
 };
+use crate::constants::package_value_rules;
 use crate::constants::version::document_level_version_or_base;
 use crate::constraint::FbcType;
 use crate::core::SId;
@@ -64,9 +65,15 @@ pub(crate) trait CanTypeCheck: XmlWrapper {
 /// any discovered issues to the correct rule ID (and defaults to 10102 or other appropriate rule
 /// when an element-specific rule does not exist).
 ///
-/// Any failing check is logged into `issues`.
-pub(crate) fn internal_type_check(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    let attributes = xml_element.attributes();
+/// Any failing check is logged into `issues`, except a package attribute value that a row of
+/// [`crate::constants::package_value_rules`] covers when `findings` is
+/// [`TypeCheckFindings::Reported`]: that pass reports the specification's rule for it, and one
+/// mistake is reported once (see [`TypeCheckFindings`]).
+fn internal_type_check(
+    xml_element: &XmlElement,
+    findings: TypeCheckFindings,
+    issues: &mut Vec<SbmlIssue>,
+) {
     let element_name = xml_element.tag_name();
 
     // Checks that:
@@ -118,56 +125,99 @@ pub(crate) fn internal_type_check(xml_element: &XmlElement, issues: &mut Vec<Sbm
         }
     }
 
-    // Typecheck all relevant attributes.
-    for attr in attributes.keys() {
-        let attr_name = attr.local_name_str();
-        let (_prefix, name) = separate_prefix_name(attr_name);
-        let Some(types) = deltas::attribute_types(element_name.as_str(), version) else {
-            break;
-        };
-
-        // t => (attribute name, attribute value)
-        for (attr_id, attr_type) in types.iter() {
-            let (_prefix, name2) = separate_prefix_name(attr_name);
-            // TODO:
-            //  This ignores namespace prefixes as simply assumes that if we find the
-            //  right name, it is the specified attribute.
-            if name == name2 {
-                match *attr_type {
-                    "positive_int" => type_check_of_property::<u32>(attr_id, xml_element, issues),
-                    "int" => type_check_of_property::<i32>(attr_id, xml_element, issues),
-                    "double" => type_check_of_property::<f64>(attr_id, xml_element, issues),
-                    "boolean" => type_check_of_property::<bool>(attr_id, xml_element, issues),
-                    "sid" => type_check_of_property::<SId>(attr_id, xml_element, issues),
-                    "fbc_type" => type_check_of_property::<FbcType>(attr_id, xml_element, issues),
-                    "sign" => type_check_of_property::<Sign>(attr_id, xml_element, issues),
-                    "input_effect" => type_check_of_property::<TransitionInputEffect>(
-                        attr_id,
-                        xml_element,
-                        issues,
-                    ),
-                    "output_effect" => type_check_of_property::<TransitionOutputEffect>(
-                        attr_id,
-                        xml_element,
-                        issues,
-                    ),
-                    _ => (),
-                }
-            };
+    // Type-check every typed attribute of the element, once each. The element's table names its
+    // attributes, so this walks the table rather than the document: a document attribute with no
+    // row is not this check's business, and a row is read once however many attributes the element
+    // carries. Of the rows of `ATTRIBUTE_TYPES`, only those in a package namespace can report
+    // anything: the read of a core attribute is skipped before it happens (`read_attribute`).
+    if let Some(types) = deltas::attribute_types(element_name.as_str(), version) {
+        for (attribute, type_name) in types.iter() {
+            type_check_of_attribute(xml_element, attribute, type_name, findings, issues);
         }
     }
 }
 
-/// The element-local findings of [`internal_type_check`], as a value instead of a report.
+/// Read one typed attribute of `element` and report a value that does not parse.
+///
+/// `type_name` is the crate's name for the attribute's type in the element tables, and `findings`
+/// decides what happens with a package attribute value that a row of
+/// [`crate::constants::package_value_rules`] already covers (see [`TypeCheckFindings`]).
+fn type_check_of_attribute(
+    xml_element: &XmlElement,
+    attribute: &'static str,
+    type_name: &str,
+    findings: TypeCheckFindings,
+    issues: &mut Vec<SbmlIssue>,
+) {
+    let error = match type_name {
+        "positive_int" => read_attribute::<u32>(xml_element, attribute),
+        "int" => read_attribute::<i32>(xml_element, attribute),
+        "double" => read_attribute::<f64>(xml_element, attribute),
+        "boolean" => read_attribute::<bool>(xml_element, attribute),
+        "sid" => read_attribute::<SId>(xml_element, attribute),
+        "fbc_type" => read_attribute::<FbcType>(xml_element, attribute),
+        "sign" => read_attribute::<Sign>(xml_element, attribute),
+        "input_effect" => read_attribute::<TransitionInputEffect>(xml_element, attribute),
+        "output_effect" => read_attribute::<TransitionOutputEffect>(xml_element, attribute),
+        _ => None,
+    };
+    let Some(error) = error else {
+        return;
+    };
+    // A row of the package value rules covers this attribute: the document-wide pass reports the
+    // specification's rule for it, once per element, so this pass reports the lint only where no
+    // rule exists. The guard's own findings keep the violation (under the rule that reports it),
+    // because the typed view of the element is unusable whichever rule speaks about it.
+    let covered = match findings {
+        TypeCheckFindings::All => {
+            package_value_rules::report_violation(xml_element, attribute, issues)
+        }
+        TypeCheckFindings::Reported => package_value_rules::violation_of(xml_element, attribute),
+    };
+    if covered {
+        return;
+    }
+    let message = format!("Sanity check failed: {error} On the attribute [{attribute}].");
+    issues.push(SbmlIssue::new("SANITY_CHECK", xml_element, message));
+}
+
+/// What [`internal_type_check`] reports about an attribute value.
+#[derive(Copy, Clone, Eq, PartialEq)]
+enum TypeCheckFindings {
+    /// Every finding, including the ones a package rule reports. The walk guard asks this: a value
+    /// that does not parse makes the typed view of the element unusable, and the guard has to know
+    /// that whichever rule ends up reporting it.
+    All,
+    /// The findings this pass reports itself. A package attribute value that a row of
+    /// [`crate::constants::package_value_rules`] covers is reported by the document-wide pass under
+    /// the specification's rule, so reporting the library's `SANITY_CHECK` here as well would report
+    /// one mistake twice.
+    Reported,
+}
+
+/// The findings the type-check pass reports about one element.
+///
+/// A standard failing check is reported here; a package attribute value that a row of
+/// [`crate::constants::package_value_rules`] covers is not, because the document-wide pass reports
+/// it under the specification's rule (see [`TypeCheckFindings`]).
+pub(crate) fn type_check_problems(xml_element: &XmlElement) -> Vec<SbmlIssue> {
+    let mut problems = Vec::new();
+    internal_type_check(xml_element, TypeCheckFindings::Reported, &mut problems);
+    crate::layout::validation::curve::check_curve_segment_element(xml_element, &mut problems);
+    problems
+}
+
+/// Every element-local finding of [`internal_type_check`], as a value instead of a report.
 ///
 /// The walk of the object model asks this question before it reads an object's typed properties:
 /// a type-check problem means the typed view of that object is unusable, so the walk skips the
 /// object and reports that it did instead of panicking inside a property read. The probe runs the
 /// very same checks as the type-check pass (into a report of its own, so it cannot add the same
-/// finding to the caller's report twice) - a check that exists for one purpose exists for the other.
-pub(crate) fn type_check_problems(xml_element: &XmlElement) -> Vec<SbmlIssue> {
+/// finding to the caller's report twice) and keeps the findings a package rule reports, under the
+/// rule's id: a check that exists for one purpose exists for the other.
+pub(crate) fn type_check_probe(xml_element: &XmlElement) -> Vec<SbmlIssue> {
     let mut probe = Vec::new();
-    internal_type_check(xml_element, &mut probe);
+    internal_type_check(xml_element, TypeCheckFindings::All, &mut probe);
     crate::layout::validation::curve::check_curve_segment_element(xml_element, &mut probe);
     probe
 }
@@ -274,41 +324,45 @@ fn is_package_of_the_modelled_version(url: &str) -> bool {
     url == URL_PACKAGE_FBC || url == URL_PACKAGE_LAYOUT || url == URL_PACKAGE_QUAL
 }
 
-/// Performs a type check of a value of a specific attribute.
-/// If check fails, error is logged in *issues*.
-fn type_check_of_property<T: XmlPropertyType>(
-    attribute_name: &'static str,
+/// The error of the typed read of `attribute` (spelled `prefix:local`, as the element tables
+/// spell it), if the read fails.
+///
+/// `None` covers both "the value parses" and "there is nothing to read": an attribute of a package
+/// the document does not declare, an attribute of a package version whose tables these are not, and
+/// an absent attribute. A package's attribute values are the version's own, so the read is done only
+/// for the version whose name the tables use (see `uses_modelled_package_version`).
+///
+/// **Every attribute of the core namespace falls into the first case, so no core attribute value is
+/// checked at all.** The declaration test above asks `declared_package_prefix` for the attribute's
+/// namespace, and that method requires the `<sbml>` element to carry a `required` attribute in the
+/// namespace it matched; the core namespace has no `required` attribute, so the lookup fails for it
+/// and the read is skipped. A `<compartment id="c" size="1e" spatialDimensions="three"
+/// constant="yes"/>` reports nothing: not a rule, not a `SANITY_CHECK`. The same is true of every
+/// core attribute the element tables type (`initialAmount`, `stoichiometry`, `reversible`, ...).
+/// Repairing it is a unit of its own, because a core value that does not read changes the walk
+/// guard for many elements and therefore the report of the whole corpus.
+fn read_attribute<T: XmlPropertyType>(
     xml_element: &XmlElement,
-    issues: &mut Vec<SbmlIssue>,
-) {
-    let (prefix, name) = separate_prefix_name(attribute_name);
+    attribute: &'static str,
+) -> Option<String> {
+    let (prefix, name) = separate_prefix_name(attribute);
     let namespace = namespace_of_prefix(prefix);
     let package_declaration = Sbml::try_for_child(xml_element)
         .unwrap()
         .declared_package_prefix(namespace);
     if package_declaration.is_err() {
-        // This package is not declared, hence it's required attributes are not relevant.
-        return;
+        // This package is not declared, hence its attributes are not relevant.
+        return None;
     }
     if !uses_modelled_package_version(xml_element, namespace) {
         // The attribute's *type* is described by the version this crate models; a document that
         // declares another published version is not checked against it (see the required-attribute
         // loop for the measured reason).
-        return;
+        return None;
     }
-    let property = OptionalSbmlProperty::<T>::new(xml_element, name, namespace, namespace);
-    if let Some(err) = property.get_checked().err() {
-        // TODO:
-        //  This also maps to a lot of concrete rule IDs based on the tag/attribute and
-        //  will need a separate method to resolve - the package rules that *do* have an id are
-        //  reported by `constants::package_value_rules`, which runs once per element instead of
-        //  once per property read.
-        let message = format!(
-            "Sanity check failed: {0} On the attribute [{1}].",
-            err, attribute_name
-        );
-        issues.push(SbmlIssue::new("SANITY_CHECK", xml_element, message));
-    }
+    OptionalSbmlProperty::<T>::new(xml_element, name, namespace, namespace)
+        .get_checked()
+        .err()
 }
 
 /// ### Rule 10102
@@ -841,7 +895,11 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
 
 #[cfg(test)]
 mod tests {
+    use crate::core::sbase::SBase;
+    use crate::core::validation::type_check_probe;
+    use crate::xml::{XmlElement, XmlWrapper};
     use crate::Sbml;
+    use crate::SbmlIssue;
     use std::collections::BTreeSet;
 
     fn rules_of(document: &str) -> BTreeSet<String> {
@@ -875,6 +933,170 @@ mod tests {
 </sbml>"#;
         let rules = rules_of(document);
         assert!(rules.contains("20517"), "expected 20517 in {rules:?}");
+    }
+
+    /// A data-type violation is reported once per element, however many attributes the element
+    /// carries.
+    ///
+    /// The regression this pins: the pass used to loop over the element's attributes and, for each
+    /// one, over the typed rows of the element's table, so one bad value was reported once per
+    /// attribute. A `<qual:input>` with five attributes and one bad `qual:sign` reported five
+    /// `SANITY_CHECK` lines and no rule; it reports one `qual-20505`.
+    #[test]
+    fn a_typed_attribute_is_reported_once_per_element() {
+        // The attribute list of the element, so the element carries five attributes: two that are
+        // valid, two of the package's identifiers and the bad one.
+        let document = input_document(
+            r#"qual:id="i" qual:qualitativeSpecies="s" qual:sign="bogus"
+               qual:transitionEffect="none" qual:thresholdLevel="1""#,
+        );
+        let issues = issues_of(&document);
+        let id = |rule: &str| issues.iter().filter(|it| it.rule() == rule).count();
+        assert_eq!(id("qual-20505"), 1, "{issues:?}");
+        assert_eq!(id("SANITY_CHECK"), 0, "{issues:?}");
+        let reported: Vec<&SbmlIssue> = issues
+            .iter()
+            .filter(|it| it.rule() == "qual-20505")
+            .collect();
+        assert_eq!(reported[0].element().local_name().as_str(), "input");
+    }
+
+    /// The number of *reads* behind that report is one, not one per attribute.
+    ///
+    /// A report cannot show this: the document pass visits each element once whatever the type check
+    /// does, so a covered value is reported once either way. The guard's probe is the place where
+    /// the count is observable, because it is the type check's own answer about one element.
+    #[test]
+    fn a_typed_attribute_is_read_once_per_element() {
+        // `qual:thresholdLevel` is read as `positive_int`, whose read *fails* on this value, so the
+        // type check has a finding to make; a value the read swallows (an `SId`, or the `sign`
+        // enumeration) produces no finding and cannot show the count.
+        let document = Sbml::read_str(&input_document(
+            r#"qual:id="i" qual:qualitativeSpecies="s" qual:sign="positive"
+               qual:transitionEffect="none" qual:thresholdLevel="2.5""#,
+        ))
+        .expect("well-formed XML");
+        let element = element_named(document.sbml_root().xml_element(), "input")
+            .expect("the document has an input");
+        let findings = type_check_probe(&element);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].rule(), "qual-20507");
+    }
+
+    /// A value that a row of `package_value_rules` covers is reported under the specification's
+    /// rule, and the library's own `SANITY_CHECK` does not stand in for it as well.
+    #[test]
+    fn no_sanity_check_stands_in_for_a_specification_rule() {
+        let document = qual_document(
+            r#"qual:id="s" qual:compartment="c" qual:constant="false" qual:maxLevel="2.5""#,
+            VALID_INPUT,
+            VALID_OUTPUT,
+        );
+        let issues = issues_of(&document);
+        let id = |rule: &str| issues.iter().filter(|it| it.rule() == rule).count();
+        assert_eq!(id("qual-20307"), 1, "{issues:?}");
+        assert_eq!(id("SANITY_CHECK"), 0, "{issues:?}");
+    }
+
+    /// The walk guard is not weakened by the suppression: a value that does not parse makes the
+    /// typed view of the element unusable, so the walk still reports that it did not validate it,
+    /// and the note names the rule that reports the problem.
+    #[test]
+    fn the_walk_guard_sees_a_violation_that_a_package_rule_reports() {
+        let document = qual_document(
+            r#"qual:id="s" qual:compartment="c" qual:constant="false" qual:maxLevel="2.5""#,
+            VALID_INPUT,
+            VALID_OUTPUT,
+        );
+        let issues = issues_of(&document);
+        let skipped: Vec<SbmlIssue> = issues
+            .into_iter()
+            .filter(SbmlIssue::is_not_validated)
+            .collect();
+        assert_eq!(skipped.len(), 1, "the species is reported once as skipped");
+        assert_eq!(
+            skipped[0].element().local_name().as_str(),
+            "qualitativeSpecies"
+        );
+        assert!(
+            skipped[0].message().contains("qual-20307"),
+            "the note names the rule that reports the problem: {}",
+            skipped[0].message()
+        );
+    }
+
+    /// A Level 3 Version 1 document with one compartment, one qualitative species and a transition
+    /// that reads and writes it.
+    ///
+    /// The three parameters are the attribute lists of the species, of the transition's input and of
+    /// its output, so a test can break exactly one value and leave the rest of the document valid.
+    fn qual_document(
+        species_attributes: &str,
+        input_attributes: &str,
+        output_attributes: &str,
+    ) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                     xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
+                     qual:required="false">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <qual:listOfQualitativeSpecies>
+                     <qual:qualitativeSpecies {species_attributes}/>
+                   </qual:listOfQualitativeSpecies>
+                   <qual:listOfTransitions>
+                     <qual:transition qual:id="t">
+                       <qual:listOfInputs>
+                         <qual:input {input_attributes}/>
+                       </qual:listOfInputs>
+                       <qual:listOfOutputs>
+                         <qual:output {output_attributes}/>
+                       </qual:listOfOutputs>
+                       <qual:listOfFunctionTerms>
+                         <qual:defaultTerm qual:resultLevel="0"/>
+                       </qual:listOfFunctionTerms>
+                     </qual:transition>
+                   </qual:listOfTransitions>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// A document whose qualitative species and output are valid, and whose `<qual:input>` carries
+    /// `input_attributes`.
+    fn input_document(input_attributes: &str) -> String {
+        qual_document(VALID_SPECIES, input_attributes, VALID_OUTPUT)
+    }
+
+    /// The first element called `name` in the subtree of `element`.
+    fn element_named(element: &XmlElement, name: &str) -> Option<XmlElement> {
+        if element.tag_name() == name {
+            return Some(element.clone());
+        }
+        element
+            .child_elements()
+            .iter()
+            .find_map(|child| element_named(child, name))
+    }
+
+    /// The attribute list of a qualitative species of the helper document that violates no rule of
+    /// the package.
+    const VALID_SPECIES: &str = r#"qual:id="s" qual:compartment="c" qual:constant="false""#;
+
+    /// The attribute list of the helper document's input that violates no rule of the package.
+    const VALID_INPUT: &str =
+        r#"qual:qualitativeSpecies="s" qual:sign="positive" qual:transitionEffect="none""#;
+
+    /// The attribute list of the helper document's output that violates no rule of the package.
+    const VALID_OUTPUT: &str =
+        r#"qual:qualitativeSpecies="s" qual:transitionEffect="assignmentLevel""#;
+
+    /// Every issue of `document`, in report order.
+    fn issues_of(document: &str) -> Vec<SbmlIssue> {
+        Sbml::read_str(document)
+            .expect("the document is well-formed XML")
+            .validate()
+            .expect("validation cannot be cancelled")
     }
 
     /// An element in an undefined SBML namespace is the same rule, and a *package* namespace the

@@ -1,7 +1,7 @@
 use crate::cancellation::CancellationCheck;
 use crate::constraint::fbc_reaction::FbcReaction;
 use crate::core::sbase::SbmlUtils;
-use crate::core::validation::type_check::{internal_type_check, CanTypeCheck};
+use crate::core::validation::type_check::{type_check_problems, CanTypeCheck};
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, Parameter, SBase, SId, SimpleSpeciesReference, SpeciesReference};
 use crate::xml::{
@@ -167,7 +167,7 @@ impl CanTypeCheck for FbcReaction {
         if let Some(gene_product_association) = self.gene_product_association().get() {
             gene_product_association.type_check(issues, check)?;
         } else {
-            internal_type_check(self.xml_element(), issues)
+            issues.extend(type_check_problems(self.xml_element()))
         }
         Ok(())
     }

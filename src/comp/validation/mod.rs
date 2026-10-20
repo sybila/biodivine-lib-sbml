@@ -36,12 +36,14 @@
 //!    here that needs more than the element, so it is checked in a second walk, after the first one
 //!    has collected the identifiers.
 //!
-//! The data types of the attributes (`comp-20307`, `comp-20608`, `comp-20706` and the rest) are the
-//! element tables' work and are reported by the core type check, when the walk reaches the element;
-//! they are not repeated here. The rules that need a flattened model (`comp-20616`, `comp-20617`,
-//! `comp-21201`-`comp-21204`) and the rules about the *content* of a list (the allowed-children and
-//! unique-children families) are not checked, and [`crate::comp`] states which of the package's 101
-//! rules are covered.
+//! The data types of the attributes (`comp-20608`, `comp-20706` and the rest) are rows of the
+//! value-rule table ([`crate::constants::package_value_rules`]), which the same document pass applies
+//! once per element, so they are not repeated here and are not reported by the type check: the type
+//! check never reaches a comp element, and the read of an `SId` answers `None` for a value that does
+//! not parse. The rules that need a flattened model (`comp-20616`, `comp-20617`,
+//! `comp-21201`-`comp-21204`) and the rules about the *content* of a list (the allowed-children,
+//! unique-children and non-empty-container families) are not checked, and [`crate::comp`] states
+//! which of the package's 101 rules are covered.
 //!
 //! # Errors
 //!

@@ -31,7 +31,7 @@ mod reaction;
 mod rule;
 pub(crate) mod sbase;
 mod species;
-use crate::core::validation::type_check::type_check_problems;
+use crate::core::validation::type_check::type_check_probe;
 
 /// This module implements basic integrity checks that are necessary to enable full validation.
 /// In general, these should ensure that our XML abstractions work as expected and the model
@@ -59,7 +59,7 @@ pub(crate) trait SbmlValidable: XmlWrapper {
     /// Walk this object and its SBML children, unless its typed view is unusable.
     ///
     /// This method is the one entry point of the object walk, and it is a *guard*: it asks the
-    /// element-local type check of [`type_check_problems`] whether the object's own element has a
+    /// element-local type check of [`type_check_probe`] whether the object's own element has a
     /// problem - the type check is what tells the walk which typed reads are safe - and, if it has,
     /// it reports one `not-validated` issue for the object and returns without descending. The
     /// check is not skipped for the whole document any more: the walk of a document reaches every
@@ -87,7 +87,7 @@ pub(crate) trait SbmlValidable: XmlWrapper {
         // properties of the typed view, so they are reported here and the object is still walked:
         // see `type_check::validate_version_required_children` for why that distinction matters.
         validate_version_required_children(self.xml_element(), issues);
-        let problems = type_check_problems(self.xml_element());
+        let problems = type_check_probe(self.xml_element());
         if !problems.is_empty() {
             let element = self.xml_element().tag_name();
             let count = problems.len();
@@ -237,7 +237,7 @@ pub(crate) fn matches_xml_id_pattern(value: &Option<String>) -> bool {
 }
 
 /// Checks that a given value conform to the **UnitSId** syntax, which is the same as **SId** syntax.
-fn matches_unit_sid_pattern(value: &Option<String>) -> bool {
+pub(crate) fn matches_unit_sid_pattern(value: &Option<String>) -> bool {
     matches_sid_pattern(value)
 }
 

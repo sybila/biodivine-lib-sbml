@@ -46,9 +46,10 @@ table data.
 Typing a package does not mean validating it. The object model of a package is the set of its
 elements with typed accessors, and it is what makes a document's package content readable as
 objects; the package's *rules* are a separate body of work, and each package module says how many of
-them are checked. For comp that is 28 of the package's 101 rules (the attributes each class permits
-and requires, the single target each pointing class names, and the resolution of a submodel's
-`modelRef`), and the module documentation lists what the other 73 need.
+them are checked. For comp that is 40 of the package's 101 rules (the attributes each class permits
+and requires, the data type of the attributes the package defines, the single target each pointing
+class names, and the resolution of a submodel's `modelRef`), and the module documentation lists what
+the other 61 need.
 
 ## The shape of a document
 

@@ -73,69 +73,71 @@
 //! ## Which of the package's rules are checked
 //!
 //! The package defines 101 validation rules (`sbml-level-3/version-1/comp/spec/apdx-validation.tex`).
-//! This crate checks **28** of them, and the rest are not checked at all - no check reports them,
-//! and no report says they were skipped. The 25 are the rules about the attributes of a class, which
-//! are the ones a typed reader can answer without a flattened model:
+//! This crate checks **40** of them, and the rest are not checked at all - no check reports them,
+//! and no report says they were skipped. The 40 are the rules that a reader of one element can
+//! answer, without a flattened model:
 //!
 //! | what the rules are about | rules | where the check lives |
 //! | --- | --- | --- |
 //! | the attributes a class permits, and the attributes it requires | `comp-20103`, `comp-20209`, `comp-20210`, `comp-20301`, `comp-20303`, `comp-20505`, `comp-20506`, `comp-20601`, `comp-20606`, `comp-20607`, `comp-20803`, `comp-20903`, `comp-21003`, `comp-21103` | the package-rule tables (the permitted sets, as data) and the comp validation pass (the required ones and the core half) |
+//! | the data type of an attribute the package defines | `comp-10304`, `comp-10308`, `comp-10309`, `comp-10310`, `comp-20308`, `comp-20608`, `comp-20613`, `comp-20614`, `comp-20706`, `comp-20707`, `comp-20708`, `comp-20709` | the value-rule table in `constants::package_value_rules`, applied once per element by the document pass; a rule is one row there whose `elements` list names every element that carries the attribute, so six of these twelve rules (10304, 10308 and 20706-20709) name more than one element and each of them is still counted once |
 //! | the single target each pointing class must name (`>= 1` and `<= 1`) | `comp-20712`, `comp-20713`, `comp-20801`, `comp-20802`, `comp-20901`, `comp-20902`, `comp-21001`, `comp-21002`, `comp-21101`, `comp-21102` | the comp validation pass |
-//! | the declaration of the package on the `<sbml>` container | `comp-20201` (the attribute is present), `comp-20202` and `comp-20212` (its value is a boolean, and `true`) | the comp validation pass (the presence) and the package value-rule table, applied by the same pass as the other packages' value rules |
+//! | the declaration of the package on the `<sbml>` container | `comp-20201` (the attribute is present), `comp-20202` and `comp-20212` (its value is a boolean, and `true`) | the comp validation pass (the presence) and the value-rule table, applied by the same pass as the other packages' value rules |
 //! | the resolution of a submodel's `comp:modelRef` | `comp-20615` | the comp validation pass |
 //!
-//! The other 73 are not checked, for three reasons that are worth knowing before relying on the
+//! The other 61 are not checked, for three reasons that are worth knowing before relying on the
 //! report:
 //!
-//!  * **The data types of the attributes** (`comp-20307`, `comp-20608`, `comp-20613`, `comp-20614`,
-//!    `comp-20622`, `comp-20623`, `comp-20706`-`comp-20709` and their siblings) are described by the
-//!    element tables, and the core type check detects a value that does not match. It reports its own
-//!    diagnostic (`SANITY_CHECK`) rather than the package's rule id, so a document is *told* about
-//!    the problem but not in the package's terms. The exception is `comp:required`, which is a value
-//!    rule of its own (`comp-20202`, `comp-20212`) and is reported under its ids.
-//!  * **The content model** - the allowed-children and unique-children families (`comp-20205`,
-//!    `comp-20206`, `comp-20211`, `comp-20303`'s subobject half, `comp-20501`, `comp-20603` and the
-//!    rest) - is not checked for this package. `validate_allowed_children` and
-//!    `validate_unique_children` skip a child whose namespace belongs to a package they do not know
-//!    (see below), and the tables of this crate do not list the package's `SBase` children on every
-//!    element.
+//!  * **Three data-type rules whose value no document can violate.** `comp-10311` (`comp:name`) and
+//!    `comp-20309` (`comp:md5`) are `xs:string`, which every XML text satisfies, and `comp-20307`
+//!    (`comp:source`) is `xs:anyURI`, whose value space is the set of finite character sequences.
+//!    The crate has no checker for either type that would not report a value the specification
+//!    admits: its `string` check rejects the characters `&`, `'` and `"`, which `xs:string` allows,
+//!    and it is already a live false positive of core rule 10312 (a model named `a &amp; b` is
+//!    reported). These three rules are therefore left unwired rather than reported by a check that
+//!    is wrong, and the fix belongs to that matcher rather than to this table.
+//!  * **The content model** - the allowed-children, unique-children and non-empty-container families
+//!    (`comp-20101`, `comp-20102`, `comp-20104`, `comp-20105`, `comp-20205`-`comp-20208`,
+//!    `comp-20211`, `comp-20302`, `comp-20501`-`comp-20504`, `comp-20602`-`comp-20605`,
+//!    `comp-20710`) - is not checked for this package. The two checks that could express most of it
+//!    (`validate_allowed_children` and `validate_unique_children`) apply only to a child whose
+//!    namespace is one whose content model the crate's tables describe, and comp is not in that set
+//!    (see below); and the tables would have to list the two `SBase` children on every element of
+//!    every package.
 //!  * **The rules about a flattened model** - `comp-20616`, `comp-20617`, `comp-21201`-`comp-21204`
-//!    and the reference-resolution families `comp-20608`-`comp-20615`, `comp-21004`-`comp-21011`,
-//!    `comp-21104` - need the model the package describes, with every submodel instantiated and
-//!    every reference resolved. This crate reads a document, not a flattened model, and it does not
-//!    build one.
+//!    and the reference-resolution families `comp-20622`, `comp-20623`, `comp-20701`-`comp-20705`,
+//!    `comp-20804`, `comp-21004`-`comp-21011`, `comp-21104` - need the model the package describes,
+//!    with every submodel instantiated and every reference resolved. This crate reads a document,
+//!    not a flattened model, and it does not build one.
 //!
 //! The generated coverage page ([`crate::documentation::rule_coverage`]) is the maintained version
 //! of this count, per level and package.
 //!
-//! The measurement of the change on the syntactic corpus (`scripts/full_corpus_parity.sh` against
-//! the recorded baseline) agrees rule by rule: for every one of the 28 ids the crate reports the
-//! rule on exactly the documents whose expectation file lists it (41 events over the corpus), and
-//! no document gains a report the suite does not expect. Twenty of the 28 are exercised by the
-//! corpus; the eight it does not exercise (`comp-20712`, `comp-20713`, `comp-20903`, `comp-21001`,
+//! The measurement on the syntactic corpus (`scripts/full_corpus_parity.sh` against the recorded
+//! baseline) agrees rule by rule: for every one of the 40 ids the crate reports the rule on exactly
+//! the documents whose expectation file lists it (56 events over the corpus), and no document gains
+//! a report the suite does not expect. Thirty-one of the 40 are exercised by the corpus; the nine it
+//! does not exercise (`comp-20707`, `comp-20712`, `comp-20713`, `comp-20903`, `comp-21001`,
 //! `comp-21003`, `comp-21101`, `comp-21102`, `comp-21103`) are pinned by a test that breaks exactly
 //! one rule per document, so no enabled id is "wired on paper only". A rule can appear in two rows
 //! of the table above (`comp-20713`, `comp-20903`, `comp-21003` and `comp-21103` state both the
-//! permitted set and the single target of their class), so the cells add up to more than 28; the
+//! permitted set and the single target of their class), so the cells add up to more than 40; the
 //! table counts rules, not cells.
 //!
 //! Registering the package also changes what the rest of the crate says about a comp document: the
-//! `unmodelled-package` lint stops naming it (222 of the corpus's 246 comp documents lose that
-//! line; the other 24 bind an invented package as well and keep the line for it), and
-//! `comp:required` on `<sbml>` is type-checked for every document, because the root is the one
-//! element the type check always reaches.
+//! `unmodelled-package` lint stops naming it, and `comp:required` on `<sbml>` is type-checked for
+//! every document, because the root is the one element the type check always reaches.
 //!
 //! ### The `SBase` children, and why no element row lists them
 //!
 //! The package extends `SBase`, so *every* SBML object may carry a `<listOfReplacedElements>` and a
-//! `<replacedBy>` child ([`SBase::replaced_elements`],
-//! [`SBase::replaced_by`]). The `ALLOWED_CHILDREN` and
-//! `UNIQUE_CHILDREN` tables therefore ought to list the two names on every row - and they do not,
-//! on purpose: the only consumer of those tables skips comp-namespaced children, because comp is not in
-//! `is_package_of_the_modelled_version`, so the rows would be inert data until a unit puts it there -
-//! and that unit turns every element row of every package into a comp row. The unit that enables the
-//! gate adds them, and the crate's own element-name scan (`src/xml/xml_object/tests.rs`) is what will
-//! fail if it forgets.
+//! `<replacedBy>` child ([`SBase::replaced_elements`], [`SBase::replaced_by`]). The
+//! `ALLOWED_CHILDREN` and `UNIQUE_CHILDREN` tables therefore ought to list the two names on every
+//! row, and they do not: the only consumer of those tables skips a comp-namespaced child, because
+//! comp is not a package whose content model the tables describe
+//! (`crate::core::validation::type_check::is_package_of_the_modelled_version`), so the rows would be
+//! inert data. The unit that makes the tables describe the package's content model adds them, and
+//! the crate's own element-name scan (`src/xml/xml_object/tests.rs`) is what will fail if it forgets.
 //!
 //! ## The `sBaseRef` spelling
 //!

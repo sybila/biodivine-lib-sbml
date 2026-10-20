@@ -1,34 +1,62 @@
 //! The package rules that constrain the *value* of an attribute, one row per specification rule.
 //!
-//! A package states a data type (or a range, or an enumeration) for the attributes it defines. The
-//! crate's element tables carry the type, so the *detection* already exists: the property read
-//! fails and `type_check_of_property` reports the library's own `SANITY_CHECK`. That lint is not a
-//! specification rule, so a document whose only problem is such a value is compared as a *miss* of
-//! the specification's rule plus a lint the comparison does not count.
+//! A package states a data type (or a range, or an enumeration) for the attributes it defines, and
+//! this module is where those rules live as data: one row per rule, with the constraint the rule
+//! states and the specification's sentence for it, evaluated **once per element** by
+//! [`crate::validation::validate_package_rules`], which visits each element of the document once.
 //!
-//! This module supplies the missing half: one row per rule, with the constraint the rule states and
-//! the specification's sentence for it, evaluated **once per element** - the property read happens
-//! once per accessor that reaches the attribute (six times for a `qualitativeSpecies`, measured),
-//! which is invisible while the report is a lint and a duplicate-report problem the moment it is a
-//! specification rule.
+//! ## Why the row carries the constraint instead of reading the attribute
+//!
+//! The element tables name a type for most of these attributes, and the type check reads each of
+//! them, so it is tempting to let that read be the detection. It cannot be, for two measured
+//! reasons:
+//!
+//!  * the read of an identifier type does not fail. `SId::try_get` and `MetaId::try_get` map a
+//!    value that does not parse to `Ok(None)`, the same answer as an absent attribute, so the typed
+//!    read of `fbc:id="1bad"`, `qual:id="1bad"` or `comp:modelRef="1bad"` reports nothing at all
+//!    (`src/core/sbase.rs`, `try_get` of `SId` and of `MetaId`);
+//!  * the type check does not reach every element. It walks the object model, and there is no
+//!    `CanTypeCheck` implementation under `src/comp/`, so a comp element is never type-checked: a
+//!    `<submodel comp:modelRef="1bad" comp:timeConversionFactor="2also">` reports `comp-20615`
+//!    (which reads the raw attribute) and no data-type report and no `SANITY_CHECK`.
+//!
+//! A row therefore states the syntax the rule requires, and the pass applies it to the value in the
+//! attribute, whether or not any accessor reads that attribute. Where a row fires, the type check
+//! stops reporting its own `SANITY_CHECK` for the attribute: one mistake, one report, under the
+//! specification's id (see `crate::core::validation::type_check`).
 //!
 //! Two rules can constrain the same attribute where the specification states the type and the range
 //! separately (`qual-20306` "must be of the data type integer" and `qual-20312` "must not be
 //! negative" on `qual:initialLevel`). They are two rows, and the constraint decides which one a value
 //! violates: a value that is not an integer violates the type row, a well-formed negative integer the
 //! range row, and a well-formed value neither.
+//!
+//! ## What a row does not cover
+//!
+//! A rule that constrains an attribute of *any* element (`comp-10304` is about `comp:id`, which four
+//! elements carry) is one row whose [`elements`](AttributeValueRule::elements) list names the
+//! elements the element tables describe; the rule is counted once, not once per element. The
+//! deprecated `sbaseRef` spelling of the comp element has no element-table rows and therefore no
+//! rows here either (see `crate::comp`).
+//!
+//! The rows apply to the namespace URL the crate writes with, which is the URL of the package
+//! version whose specification the row quotes. A document that binds another published version of
+//! the same package is that version's business, exactly as in the element tables.
 
 use crate::constants::namespaces::{
     namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_FBC, NS_LAYOUT, NS_QUAL,
+};
+use crate::core::validation::{
+    matches_sid_pattern, matches_unit_sid_pattern, matches_xml_id_pattern,
 };
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 
 /// The constraint a rule states about an attribute's value.
 ///
-/// [`satisfies`] answers "is the value outside what this rule allows", so the rows of one attribute
-/// partition the values between them: a value that is not an integer at all belongs to the type row
-/// and to no other.
+/// [`satisfies`] answers "does the value stay inside what this rule allows", so the rows of one
+/// attribute partition the values between them: a value that is not an integer at all belongs to the
+/// type row and to no other.
 pub(crate) enum ValueConstraint {
     /// The value must be an integer.
     Integer,
@@ -54,12 +82,32 @@ pub(crate) enum ValueConstraint {
     BooleanTrue,
     /// The value must be one of these literals, lower-cased before the comparison.
     OneOf(&'static [&'static str]),
+    /// The value must be an SBML `SId`: a letter or underscore followed by letters, digits and
+    /// underscores (`matches_sid_pattern`).
+    ///
+    /// This is the constraint that a typed read cannot supply, which is why it is here: the read of
+    /// an [`SId`](crate::core::SId) answers `None` for a value that does not parse, so no accessor
+    /// can tell an invalid identifier from an absent one.
+    SId,
+    /// The value must be an SBML `UnitSId`, which Level 3 defines as derived from `SId` (core
+    /// specification, "Type `UnitSId`"), so the syntax is the one of [`ValueConstraint::SId`]:
+    /// `matches_unit_sid_pattern` is that check, and core rule 10311 applies the same one.
+    UnitSId,
+    /// The value must be an XML 1.0 `ID`, the type of a `metaid` (`matches_xml_id_pattern`).
+    ///
+    /// The read of a [`MetaId`](crate::core::MetaId) answers `None` for a value that does not parse,
+    /// so this too is a syntax the typed read cannot report.
+    MetaId,
 }
 
 /// One specification rule about the value of an attribute.
 pub(crate) struct AttributeValueRule {
-    /// The element the attribute belongs to.
-    pub(crate) element: &'static str,
+    /// The elements the rule is about, by tag name.
+    ///
+    /// A rule of the form "the value of a `comp:id` attribute must be an `SId`" is about every
+    /// element that carries the attribute, so it is one row that names them all: the rule is counted
+    /// once, and its sentence and its constraint are written once.
+    pub(crate) elements: &'static [&'static str],
     /// The attribute, spelled with the package's conventional prefix (`qual:maxLevel`).
     pub(crate) attribute: &'static str,
     /// The package namespace the attribute lives in.
@@ -74,10 +122,64 @@ pub(crate) struct AttributeValueRule {
 
 /// Every attribute-value rule of the packages, one row per specification rule.
 pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
+    // comp, the data types of the attributes the package defines. The sentences are the ones of
+    // comp Version 1 (`sbml-level-3/version-1/comp/spec/apdx-validation.tex`), the version whose
+    // tables this crate describes. Four of them are about an attribute that several elements carry,
+    // so one row names all of them (`comp-10304` is about `comp:id`, which the four elements with an
+    // identifier carry) and the rule is counted once. The package's `comp:name` (`comp-10311`),
+    // `comp:source` (`comp-20307`) and `comp:md5` (`comp-20309`) rules have no row: the first two
+    // are `xs:string` and `xs:anyURI`, which no XML text violates, and the third is `xs:string`
+    // too; see `crate::comp` for that count.
+    AttributeValueRule {
+        elements: &["externalModelDefinition", "submodel", "port", "deletion"],
+        attribute: "comp:id",
+        package: NS_COMP,
+        rule: "comp-10304",
+        requirement: "The value of a 'comp:id' attribute must always conform to the syntax of the \
+                      SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["replacedElement", "replacedBy"],
+        attribute: "comp:submodelRef",
+        package: NS_COMP,
+        rule: "comp-10308",
+        requirement: "The value of a 'comp:submodelRef' attribute on ReplacedElement and \
+                      ReplacedBy objects must always conform to the syntax of the SBML data type \
+                      'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["replacedElement"],
+        attribute: "comp:deletion",
+        package: NS_COMP,
+        rule: "comp-10309",
+        requirement: "The value of a 'comp:deletion' attribute on a ReplacedElement object must \
+                      always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["replacedElement"],
+        attribute: "comp:conversionFactor",
+        package: NS_COMP,
+        rule: "comp-10310",
+        requirement: "The value of a 'comp:conversionFactor' attribute on a ReplacedElement \
+                      object must always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["externalModelDefinition"],
+        attribute: "comp:modelRef",
+        package: NS_COMP,
+        rule: "comp-20308",
+        requirement: "The value of a 'comp:modelRef' attribute on an ExternalModelDefinition \
+                      object must always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
     // comp, rule comp-20202 (apdx-validation.tex, "General rules for the SBML container"): "The
     // value of attribute 'comp:required' on the <sbml> object must be of the data type boolean."
     AttributeValueRule {
-        element: "sbml",
+        elements: &["sbml"],
         attribute: "comp:required",
         package: NS_COMP,
         rule: "comp-20202",
@@ -90,7 +192,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // the interpretation of `required` changed, and kept this one, so the crate follows the released
     // text: a document that declares the package with `required="false"` violates it.
     AttributeValueRule {
-        element: "sbml",
+        elements: &["sbml"],
         attribute: "comp:required",
         package: NS_COMP,
         rule: "comp-20212",
@@ -99,7 +201,72 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::BooleanTrue,
     },
     AttributeValueRule {
-        element: "model",
+        elements: &["submodel"],
+        attribute: "comp:modelRef",
+        package: NS_COMP,
+        rule: "comp-20608",
+        requirement: "The value of a 'comp:modelRef' attribute on a Submodel object must always \
+                      conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["submodel"],
+        attribute: "comp:timeConversionFactor",
+        package: NS_COMP,
+        rule: "comp-20613",
+        requirement: "The value of a 'comp:timeConversionFactor' attribute on a Submodel object \
+                      must always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["submodel"],
+        attribute: "comp:extentConversionFactor",
+        package: NS_COMP,
+        rule: "comp-20614",
+        requirement: "The value of a 'comp:extentConversionFactor' attribute on a Submodel object \
+                      must always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    // The four reference attributes are the ones an `SBaseRef` defines, so the rules are about
+    // every class derived from it (`port`, `deletion`, `replacedElement`, `replacedBy`) as well.
+    AttributeValueRule {
+        elements: &["sBaseRef", "port", "deletion", "replacedElement", "replacedBy"],
+        attribute: "comp:portRef",
+        package: NS_COMP,
+        rule: "comp-20706",
+        requirement: "The value of a 'comp:portRef' attribute on an SBaseRef object must always \
+                      conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["sBaseRef", "port", "deletion", "replacedElement", "replacedBy"],
+        attribute: "comp:idRef",
+        package: NS_COMP,
+        rule: "comp-20707",
+        requirement: "The value of a 'comp:idRef' attribute on an SBaseRef object must always \
+                      conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["sBaseRef", "port", "deletion", "replacedElement", "replacedBy"],
+        attribute: "comp:unitRef",
+        package: NS_COMP,
+        rule: "comp-20708",
+        requirement: "The value of a 'comp:unitRef' attribute on an SBaseRef object must always \
+                      conform to the syntax of the SBML data type 'UnitSId'.",
+        constraint: ValueConstraint::UnitSId,
+    },
+    AttributeValueRule {
+        elements: &["sBaseRef", "port", "deletion", "replacedElement", "replacedBy"],
+        attribute: "comp:metaIdRef",
+        package: NS_COMP,
+        rule: "comp-20709",
+        requirement: "The value of a 'comp:metaIdRef' attribute on an SBaseRef object must always \
+                      conform to the syntax of the XML data type 'ID'.",
+        constraint: ValueConstraint::MetaId,
+    },
+    AttributeValueRule {
+        elements: &["model"],
         attribute: "fbc:strict",
         package: NS_FBC,
         rule: "fbc-20210",
@@ -107,7 +274,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Boolean,
     },
     AttributeValueRule {
-        element: "objective",
+        elements: &["objective"],
         attribute: "fbc:type",
         package: NS_FBC,
         rule: "fbc-20505",
@@ -115,15 +282,19 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::OneOf(&["minimize", "maximize"]),
     },
     AttributeValueRule {
-        element: "fluxObjective",
+        elements: &["fluxObjective"],
         attribute: "fbc:coefficient",
         package: NS_FBC,
         rule: "fbc-20607",
         requirement: "The value of the attribute 'fbc:coefficient' of a <fluxObjective> object must conform to the syntax of the SBML data type 'double'.",
         constraint: ValueConstraint::Double,
     },
+    // Layout: the rule names a `<point>` element, and the schema has five of them (`Point` is the
+    // abstract class of the three coordinate attributes). The rows named `point`, an element that
+    // does not exist, so no document could violate them: a `<layout:position layout:x="sarah">`
+    // reported nothing.
     AttributeValueRule {
-        element: "point",
+        elements: &["position", "start", "end", "basePoint1", "basePoint2"],
         attribute: "layout:x",
         package: NS_LAYOUT,
         rule: "layout-21204",
@@ -131,7 +302,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Double,
     },
     AttributeValueRule {
-        element: "point",
+        elements: &["position", "start", "end", "basePoint1", "basePoint2"],
         attribute: "layout:y",
         package: NS_LAYOUT,
         rule: "layout-21204",
@@ -139,7 +310,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Double,
     },
     AttributeValueRule {
-        element: "point",
+        elements: &["position", "start", "end", "basePoint1", "basePoint2"],
         attribute: "layout:z",
         package: NS_LAYOUT,
         rule: "layout-21204",
@@ -147,7 +318,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Double,
     },
     AttributeValueRule {
-        element: "dimensions",
+        elements: &["dimensions"],
         attribute: "layout:width",
         package: NS_LAYOUT,
         rule: "layout-21704",
@@ -155,7 +326,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Double,
     },
     AttributeValueRule {
-        element: "dimensions",
+        elements: &["dimensions"],
         attribute: "layout:height",
         package: NS_LAYOUT,
         rule: "layout-21704",
@@ -163,7 +334,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Double,
     },
     AttributeValueRule {
-        element: "dimensions",
+        elements: &["dimensions"],
         attribute: "layout:depth",
         package: NS_LAYOUT,
         rule: "layout-21704",
@@ -171,7 +342,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Double,
     },
     AttributeValueRule {
-        element: "qualitativeSpecies",
+        elements: &["qualitativeSpecies"],
         attribute: "qual:constant",
         package: NS_QUAL,
         rule: "qual-20304",
@@ -179,7 +350,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Boolean,
     },
     AttributeValueRule {
-        element: "qualitativeSpecies",
+        elements: &["qualitativeSpecies"],
         attribute: "qual:initialLevel",
         package: NS_QUAL,
         rule: "qual-20306",
@@ -187,7 +358,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Integer,
     },
     AttributeValueRule {
-        element: "qualitativeSpecies",
+        elements: &["qualitativeSpecies"],
         attribute: "qual:initialLevel",
         package: NS_QUAL,
         rule: "qual-20312",
@@ -195,7 +366,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::NegativeInteger,
     },
     AttributeValueRule {
-        element: "qualitativeSpecies",
+        elements: &["qualitativeSpecies"],
         attribute: "qual:maxLevel",
         package: NS_QUAL,
         rule: "qual-20307",
@@ -203,15 +374,53 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Integer,
     },
     AttributeValueRule {
-        element: "qualitativeSpecies",
+        elements: &["qualitativeSpecies"],
         attribute: "qual:maxLevel",
         package: NS_QUAL,
         rule: "qual-20313",
         requirement: "The attribute 'qual:maxLevel' in <qualitativeSpecies> must not be negative.",
         constraint: ValueConstraint::NegativeInteger,
     },
+    // The three enumerations of the package. The crate's own `Sign`, `TransitionInputEffect` and
+    // `TransitionOutputEffect` types match the specification's value spaces exactly, and the type
+    // check could read them, but a value that does not parse has no rule to be reported under until
+    // the row below exists: the type check would report its own lint.
     AttributeValueRule {
-        element: "input",
+        elements: &["input"],
+        attribute: "qual:sign",
+        package: NS_QUAL,
+        rule: "qual-20505",
+        requirement: "The value of the attribute 'qual:sign' of an Input object must conform to the \
+                      syntax of the SBML data type 'sign' and may only take on the allowed values of \
+                      'sign' defined in SBML; that is, the value must be one of the following: \
+                      'positive', 'negative', 'dual' or 'unknown'.",
+        constraint: ValueConstraint::OneOf(&["positive", "negative", "dual", "unknown"]),
+    },
+    AttributeValueRule {
+        elements: &["input"],
+        attribute: "qual:transitionEffect",
+        package: NS_QUAL,
+        rule: "qual-20506",
+        requirement: "The value of the attribute 'qual:transitionEffect' of an Input object must \
+                      conform to the syntax of the SBML data type 'transitionInputEffect' and may \
+                      only take on the allowed values of 'transitionInputEffect' defined in SBML; \
+                      that is, the value must be one of the following: 'none' or 'consumption'.",
+        constraint: ValueConstraint::OneOf(&["none", "consumption"]),
+    },
+    AttributeValueRule {
+        elements: &["output"],
+        attribute: "qual:transitionEffect",
+        package: NS_QUAL,
+        rule: "qual-20605",
+        requirement: "The value of the attribute 'qual:transitionEffect' of an Output object must \
+                      conform to the syntax of the SBML data type 'transitionOutputEffect' and may \
+                      only take on the allowed values of 'transitionOutputEffect' defined in SBML; \
+                      that is, the value must be one of the following: 'production' or \
+                      'assignmentLevel'.",
+        constraint: ValueConstraint::OneOf(&["production", "assignmentlevel"]),
+    },
+    AttributeValueRule {
+        elements: &["input"],
         attribute: "qual:thresholdLevel",
         package: NS_QUAL,
         rule: "qual-20507",
@@ -219,7 +428,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Integer,
     },
     AttributeValueRule {
-        element: "input",
+        elements: &["input"],
         attribute: "qual:thresholdLevel",
         package: NS_QUAL,
         rule: "qual-20510",
@@ -227,7 +436,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::NegativeInteger,
     },
     AttributeValueRule {
-        element: "output",
+        elements: &["output"],
         attribute: "qual:outputLevel",
         package: NS_QUAL,
         rule: "qual-20606",
@@ -235,7 +444,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Integer,
     },
     AttributeValueRule {
-        element: "output",
+        elements: &["output"],
         attribute: "qual:outputLevel",
         package: NS_QUAL,
         rule: "qual-20610",
@@ -243,7 +452,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::NegativeInteger,
     },
     AttributeValueRule {
-        element: "defaultTerm",
+        elements: &["defaultTerm"],
         attribute: "qual:resultLevel",
         package: NS_QUAL,
         rule: "qual-20704",
@@ -251,7 +460,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Integer,
     },
     AttributeValueRule {
-        element: "defaultTerm",
+        elements: &["defaultTerm"],
         attribute: "qual:resultLevel",
         package: NS_QUAL,
         rule: "qual-20705",
@@ -259,7 +468,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::NegativeInteger,
     },
     AttributeValueRule {
-        element: "functionTerm",
+        elements: &["functionTerm"],
         attribute: "qual:resultLevel",
         package: NS_QUAL,
         rule: "qual-20805",
@@ -267,7 +476,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         constraint: ValueConstraint::Integer,
     },
     AttributeValueRule {
-        element: "functionTerm",
+        elements: &["functionTerm"],
         attribute: "qual:resultLevel",
         package: NS_QUAL,
         rule: "qual-20806",
@@ -292,6 +501,9 @@ fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
             let value = value.to_lowercase();
             literals.iter().any(|it| *it == value)
         }
+        ValueConstraint::SId => matches_sid_pattern(&Some(value.to_string())),
+        ValueConstraint::UnitSId => matches_unit_sid_pattern(&Some(value.to_string())),
+        ValueConstraint::MetaId => matches_xml_id_pattern(&Some(value.to_string())),
     }
 }
 
@@ -301,40 +513,91 @@ fn spec_double(value: &str) -> bool {
     matches!(value, "INF" | "-INF" | "NaN")
 }
 
+/// The message of `rule` for `element`, or `None` when the rule's attribute is absent from the
+/// element or its value satisfies the rule.
+///
+/// The attribute is the one `rule` names, in the namespace of the package the row belongs to, so a
+/// document that writes the attribute under another prefix but the same URL is still checked. No
+/// declaration of the package is required: the row is about a value that is in the package's
+/// namespace, and a document that writes such a value without declaring the package is that
+/// package's document as far as the value is concerned.
+fn row_violation(element: &XmlElement, rule: &AttributeValueRule) -> Option<String> {
+    let (prefix, name) = separate_prefix_name(rule.attribute);
+    if rule.package.0 != prefix {
+        return None;
+    }
+    let namespace = namespace_of_prefix(prefix);
+    let attributes = element.attributes();
+    let value = attributes.iter().find_map(|(attribute, value)| {
+        (attribute.local_name_str() == name
+            && attribute
+                .namespace()
+                .is_some_and(|it| it.uri() == namespace.1))
+        .then(|| value.as_str())
+    })?;
+    if satisfies(&rule.constraint, value) {
+        return None;
+    }
+    Some(format!(
+        "{requirement} The value is [{value}].",
+        requirement = rule.requirement
+    ))
+}
+
 /// Report every attribute of `element` whose value violates a rule of [`PACKAGE_VALUE_RULES`].
 ///
-/// The caller is the document-wide pass of `validation::package_values`, which visits each element
-/// once.
+/// The caller is the document-wide pass of [`crate::validation::validate_package_rules`], which
+/// visits each element once, so a rule is reported once per element however many accessors read the
+/// attribute.
 pub(crate) fn value_violations(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let tag_name = element.tag_name();
-    let attributes = element.attributes();
     for rule in PACKAGE_VALUE_RULES {
-        if rule.element != tag_name.as_str() {
+        if !rule.elements.contains(&tag_name.as_str()) {
             continue;
         }
-        let (prefix, name) = separate_prefix_name(rule.attribute);
-        if rule.package.0 != prefix {
-            continue;
+        if let Some(message) = row_violation(element, rule) {
+            issues.push(SbmlIssue::new(rule.rule, element, message));
         }
-        let namespace = namespace_of_prefix(prefix);
-        let Some(value) = attributes.iter().find_map(|(attribute, value)| {
-            (attribute.local_name_str() == name
-                && attribute
-                    .namespace()
-                    .is_some_and(|it| it.uri() == namespace.1))
-            .then(|| value.as_str())
-        }) else {
-            continue;
-        };
-        if satisfies(&rule.constraint, value) {
-            continue;
-        }
-        let message = format!(
-            "{requirement} The value is [{value}].",
-            requirement = rule.requirement
-        );
-        issues.push(SbmlIssue::new(rule.rule, element, message));
     }
+}
+
+/// Whether a row of [`PACKAGE_VALUE_RULES`] states a rule for `attribute` of `element` and the value
+/// violates it.
+///
+/// This is the question the type check asks before it reports its own `SANITY_CHECK` for the same
+/// attribute: the document pass reports the specification's rule, so the type check reports the
+/// lint only where no rule exists (see `crate::core::validation::type_check`). The attribute is
+/// spelled the way the element tables spell it (`qual:maxLevel`, or `initialConcentration` for a
+/// core attribute without a prefix).
+pub(crate) fn violation_of(element: &XmlElement, attribute: &str) -> bool {
+    let tag_name = element.tag_name();
+    PACKAGE_VALUE_RULES
+        .iter()
+        .filter(|rule| rule.elements.contains(&tag_name.as_str()) && rule.attribute == attribute)
+        .any(|rule| row_violation(element, rule).is_some())
+}
+
+/// Report the rule of [`PACKAGE_VALUE_RULES`] that covers `attribute` of `element`, if its value
+/// violates it, and answer whether one did.
+///
+/// The caller is the walk guard, which needs the finding - under the specification's own rule id -
+/// to know that the typed view of the element is unusable.
+pub(crate) fn report_violation(
+    element: &XmlElement,
+    attribute: &str,
+    issues: &mut Vec<SbmlIssue>,
+) -> bool {
+    let tag_name = element.tag_name();
+    for rule in PACKAGE_VALUE_RULES {
+        if !rule.elements.contains(&tag_name.as_str()) || rule.attribute != attribute {
+            continue;
+        }
+        if let Some(message) = row_violation(element, rule) {
+            issues.push(SbmlIssue::new(rule.rule, element, message));
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -362,6 +625,230 @@ mod tests {
             );
         }
     }
+
+    /// A data-type violation is reported under the package's own rule, on the element that carries
+    /// the bad value, exactly once - for each of the three packages whose attributes are typed.
+    ///
+    /// The three are the three ways a value can be wrong: a type the crate's own read rejects (fbc),
+    /// a type the value rules state themselves (qual), and an identifier, which no typed read can
+    /// reject because the read of an `SId` answers `None` for a value that does not parse (comp).
+    #[test]
+    fn a_data_type_violation_is_reported_under_the_rule_of_its_package() {
+        assert_one("fbc-20607", "fluxObjective", &fbc_document());
+        assert_one("qual-20307", "qualitativeSpecies", &qual_document());
+        assert_one("comp-20608", "submodel", &comp_document());
+    }
+
+    /// Every row of the identifier syntaxes fires on a document that breaks it.
+    ///
+    /// The rows are the ones a typed read cannot supply (see the module documentation), so a row
+    /// that nothing exercises would be a rule the crate claims to check and does not.
+    #[test]
+    fn every_identifier_rule_fires() {
+        let reported: std::collections::BTreeSet<&str> = COMP_DOCUMENTS
+            .iter()
+            .flat_map(|document| rules_of(document))
+            .collect();
+        let identifier_rows = PACKAGE_VALUE_RULES.iter().filter(|rule| {
+            matches!(
+                rule.constraint,
+                ValueConstraint::SId | ValueConstraint::UnitSId | ValueConstraint::MetaId
+            )
+        });
+        for rule in identifier_rows {
+            assert!(
+                reported.contains(rule.rule),
+                "no document makes `{}` fire ({} on <{}>)",
+                rule.rule,
+                rule.attribute,
+                rule.elements.join(">, <")
+            );
+        }
+    }
+
+    /// Every row names an element and an attribute that the element tables permit, so a row cannot
+    /// describe an attribute of a class the package does not put it on.
+    #[test]
+    fn every_row_names_a_permitted_attribute() {
+        use crate::constants::deltas;
+        use crate::constants::version::LevelVersion;
+        for rule in PACKAGE_VALUE_RULES {
+            for element in rule.elements {
+                let permitted = deltas::allowed_attributes(element, LevelVersion::L3V2)
+                    .unwrap_or_else(|| panic!("the element tables have no row for <{element}>"));
+                assert!(
+                    permitted.contains(&rule.attribute),
+                    "`{}` is not an attribute of <{element}> in the element tables",
+                    rule.attribute
+                );
+            }
+        }
+    }
+
+    /// `rule` is reported once for `document`, on `element`.
+    fn assert_one(rule: &str, element: &str, document: &str) {
+        let issues = Sbml::read_str(document)
+            .expect("well-formed XML")
+            .validate()
+            .expect("validation cannot be cancelled");
+        let reported: Vec<&crate::SbmlIssue> =
+            issues.iter().filter(|issue| issue.rule() == rule).collect();
+        assert_eq!(reported.len(), 1, "{rule} on {document}: {issues:?}");
+        assert_eq!(reported[0].element().local_name().as_str(), element);
+    }
+
+    /// The rule ids `document` reports.
+    fn rules_of(document: &str) -> std::collections::BTreeSet<&'static str> {
+        Sbml::read_str(document)
+            .expect("well-formed XML")
+            .validate()
+            .expect("validation cannot be cancelled")
+            .into_iter()
+            .map(|issue| issue.rule())
+            .collect()
+    }
+
+    /// A model with a flux objective whose `fbc:coefficient` is not a double.
+    fn fbc_document() -> String {
+        format!(
+            r#"<sbml xmlns="{core}" level="3" version="1"
+                     xmlns:fbc="{fbc}" fbc:required="false">
+                 <model id="m" fbc:strict="false">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <fbc:listOfObjectives fbc:activeObjective="o">
+                     <fbc:objective fbc:id="o" fbc:type="maximize">
+                       <fbc:listOfFluxObjectives>
+                         <fbc:fluxObjective fbc:reaction="r" fbc:coefficient="not a number"/>
+                       </fbc:listOfFluxObjectives>
+                     </fbc:objective>
+                   </fbc:listOfObjectives>
+                 </model>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+            fbc = crate::URL_PACKAGE_FBC,
+        )
+    }
+
+    /// A model with a qualitative species whose `qual:maxLevel` is not an integer.
+    fn qual_document() -> String {
+        format!(
+            r#"<sbml xmlns="{core}" level="3" version="1"
+                     xmlns:qual="{qual}" qual:required="false">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <qual:listOfQualitativeSpecies>
+                     <qual:qualitativeSpecies qual:id="s" qual:compartment="c"
+                                              qual:constant="false" qual:maxLevel="2.5"/>
+                   </qual:listOfQualitativeSpecies>
+                 </model>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+            qual = crate::URL_PACKAGE_QUAL,
+        )
+    }
+
+    /// A model with a submodel whose `comp:modelRef` is not an `SId`.
+    fn comp_document() -> String {
+        format!(
+            r#"<sbml xmlns="{core}" level="3" version="1"
+                     xmlns:comp="{comp}" comp:required="true">
+                 <comp:listOfModelDefinitions>
+                   <comp:modelDefinition id="d"/>
+                 </comp:listOfModelDefinitions>
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <comp:listOfSubmodels>
+                     <comp:submodel comp:id="s" comp:modelRef="1not an identifier"/>
+                   </comp:listOfSubmodels>
+                 </model>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+            comp = crate::URL_PACKAGE_COMP,
+        )
+    }
+
+    /// One document per element that carries a comp attribute whose syntax is an identifier.
+    ///
+    /// Between them they exercise every comp row of the table; the documents are not valid comp
+    /// documents (a submodel refers to a definition that is not there, a port to an object that does
+    /// not exist), and no rule other than the data types is asserted about them.
+    const COMP_DOCUMENTS: &[&str] = &[
+        // an external model definition: comp:id, comp:modelRef
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <comp:listOfExternalModelDefinitions>
+               <comp:externalModelDefinition comp:id="1bad" comp:source="a.xml" comp:modelRef="2bad"/>
+             </comp:listOfExternalModelDefinitions>
+           </sbml>"#,
+        // a submodel: comp:id, comp:modelRef, comp:timeConversionFactor, comp:extentConversionFactor
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <comp:listOfSubmodels>
+                 <comp:submodel comp:id="1bad" comp:modelRef="2bad"
+                                comp:timeConversionFactor="3bad"
+                                comp:extentConversionFactor="4bad"/>
+               </comp:listOfSubmodels>
+             </model>
+           </sbml>"#,
+        // a port, which carries all four reference attributes
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <comp:listOfPorts>
+                 <comp:port comp:id="1bad" comp:idRef="2bad" comp:unitRef="3bad"
+                            comp:metaIdRef="4 bad"/>
+               </comp:listOfPorts>
+             </model>
+           </sbml>"#,
+        // a deletion, which carries comp:id and comp:portRef
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <comp:listOfSubmodels>
+                 <comp:submodel comp:id="s" comp:modelRef="m">
+                   <comp:listOfDeletions>
+                     <comp:deletion comp:id="1bad" comp:portRef="2bad"/>
+                   </comp:listOfDeletions>
+                 </comp:submodel>
+               </comp:listOfSubmodels>
+             </model>
+           </sbml>"#,
+        // a replaced element and a replaced by, which carry the replacement attributes
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfSpecies>
+                 <species id="sp" compartment="c">
+                   <comp:listOfReplacedElements>
+                     <comp:replacedElement comp:submodelRef="1bad" comp:deletion="2bad"
+                                           comp:conversionFactor="3bad" comp:portRef="4bad"/>
+                   </comp:listOfReplacedElements>
+                   <comp:replacedBy comp:submodelRef="5bad" comp:portRef="6bad"/>
+                 </species>
+               </listOfSpecies>
+             </model>
+           </sbml>"#,
+        // the recursive sBaseRef child
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <comp:listOfPorts>
+                 <comp:port comp:id="p" comp:idRef="sp">
+                   <comp:sBaseRef comp:portRef="1bad" comp:unitRef="2bad"
+                                  comp:metaIdRef="3 bad"/>
+                 </comp:port>
+               </comp:listOfPorts>
+             </model>
+           </sbml>"#,
+    ];
 
     #[test]
     fn the_type_row_and_the_range_row_part_the_values_between_them() {

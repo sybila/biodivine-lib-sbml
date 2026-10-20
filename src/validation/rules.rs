@@ -15,7 +15,7 @@
 //! The summaries are adapted from the SBML specification; see the crate documentation for the
 //! attribution. They are the first sentence of the rule text, so they are a pointer to the
 //! rule, not a replacement for it. A rule whose first sentence is longer than one line is cut
-//! short and ends with `…` (108 of the 216 specification rules); the summary of such a rule is
+//! short and ends with `…` (133 of the 295 specification rules of the table); the summary of such a rule is
 //! a pointer to the specification, and the full text is the place to read the requirement.
 
 use crate::validation::{RuleDescriptor, RuleKind};
@@ -203,12 +203,14 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
     RuleDescriptor { id: "qual-20411", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfOutputs object may have the optional attributes metaid and sboTerm defined by SBML Level 3 Core" },
     RuleDescriptor { id: "qual-20412", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfFunctionTerms object may have the optional attributes metaid and sboTerm defined by SBML Level 3 Core" },
     RuleDescriptor { id: "qual-20503", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A Input object must have the required attributes qual:qualitativeSpecies as well as qual:transitionEffect, and may have the …" },
+    RuleDescriptor { id: "qual-20505", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the attribute qual:sign of an Input object must conform to the syntax of the SBML data type sign and may only take on the allowed values of sign defined in SBML; that is …" },
+    RuleDescriptor { id: "qual-20506", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the attribute qual:transitionEffect of an Input object must conform to the syntax of the SBML data type transitionInputEffect and may only take on the allowed values of …" },
     RuleDescriptor { id: "qual-20507", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The attribute 'qual:thresholdLevel' in Input must be of the data type integer." },
     RuleDescriptor { id: "qual-20508", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the attribute qual:qualitativeSpecies in an Input object must be the identifier of an existing QualitativeSpecies …" },
     RuleDescriptor { id: "qual-20509", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "An Input that refers to a QualitativeSpecies that has a qual:constant attribute set to true cannot have the attribute …" },
     RuleDescriptor { id: "qual-20510", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The attribute 'qual:thresholdLevel' in Input must not be negative." },
     RuleDescriptor { id: "qual-20603", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A Output object must have the required attributes qual:qualitativeSpecies as well as qual:transitionEffect, and may have the …" },
-    RuleDescriptor { id: "qual-20605", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the attribute 'qual:transitionEffect' of an Output must conform to the syntax of the SBML data type 'TransitionInputEffect'." },
+    RuleDescriptor { id: "qual-20605", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the attribute qual:transitionEffect of an Output object must conform to the syntax of the SBML data type transitionOutputEffect and may only take on the allowed values …" },
     RuleDescriptor { id: "qual-20606", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The attribute 'qual:outputLevel' in Output must be of the data type integer." },
     RuleDescriptor { id: "qual-20607", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the attribute qual:qualitativeSpecies in an Output object must be the identifier of an existing QualitativeSpecies …" },
     RuleDescriptor { id: "qual-20608", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The QualitativeSpecies referred to by the attribute qual:qualitativeSpecies in an Output object must have the value of its …" },
@@ -290,7 +292,13 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
 
     // Hierarchical Model Composition (comp). One row per rule this crate checks; the rule texts are
     // those of `sbml-level-3/version-1/comp/spec/apdx-validation.tex`, and `src/comp` says which of
-    // the package's 101 rules the crate does not check.
+    // the package's 101 rules the crate does not check. The `comp-103xx` and `comp-2xxx` data-type
+    // rules are applied by the attribute rows of `constants::package_value_rules`; `comp-10304` is
+    // one rule about an attribute that four elements carry.
+    RuleDescriptor { id: "comp-10304", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:id attribute must always conform to the syntax of the SBML data type SId." },
+    RuleDescriptor { id: "comp-10308", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:submodelRef attribute on ReplacedElement and ReplacedBy objects must always conform to the syntax of the SBML data type SId." },
+    RuleDescriptor { id: "comp-10309", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:deletion attribute on a ReplacedElement object must always conform to the syntax of the SBML data type SId." },
+    RuleDescriptor { id: "comp-10310", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:conversionFactor attribute on a ReplacedElement object must always conform to the syntax of the SBML data type SId." },
     RuleDescriptor { id: "comp-20103", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfReplacedElements object may have the optional attributes metaid and sboTerm defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core namespace or the …" },
     RuleDescriptor { id: "comp-20201", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "In all SBML documents using the Hierarchical Model Composition package, the SBML object must include a value for the attribute comp:required." },
     RuleDescriptor { id: "comp-20202", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of attribute comp:required on the SBML object must be of the data type boolean." },
@@ -299,12 +307,20 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
     RuleDescriptor { id: "comp-20212", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of attribute comp:required on the SBML object must be set to true." },
     RuleDescriptor { id: "comp-20301", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "An ExternalModelDefinition object may have the optional SBML Level 3 Core attributes metaid and sboTerm. No other attributes from the SBML Level 3 Core namespace are permitted on an ExternalModelDefinition." },
     RuleDescriptor { id: "comp-20303", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "An ExternalModelDefinition object must have the attributes comp:id and comp:source because they are required, and may have the optional attributes comp:name, comp:modelRef, and …" },
+    RuleDescriptor { id: "comp-20308", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:modelRef attribute on an ExternalModelDefinition object must always conform to the syntax of the SBML data type SId." },
     RuleDescriptor { id: "comp-20505", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfSubmodels object may have the optional attributes metaid and sboTerm defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core namespace or the Hierar …" },
     RuleDescriptor { id: "comp-20506", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfPorts object may have the optional attributes metaid and sboTerm defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core namespace or the Hierarchic …" },
     RuleDescriptor { id: "comp-20601", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A Submodel object may have the optional SBML Level 3 Core attributes metaid and sboTerm. No other attributes from the SBML Level 3 Core namespace are permitted on a Submodel object." },
     RuleDescriptor { id: "comp-20606", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfDeletions object may have the optional SBML core attributes metaid and sboTerm. No other attributes from the SBML Level 3 Core namespace or the comp namespace are permit …" },
     RuleDescriptor { id: "comp-20607", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A Submodel object must have the attributes comp:id and comp:modelRef because they are required, and may also have the optional attributes comp:name, comp:timeConversionFactor, a …" },
+    RuleDescriptor { id: "comp-20608", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:modelRef attribute on a Submodel object must always conform to the syntax of the SBML data type SId." },
+    RuleDescriptor { id: "comp-20613", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:timeConversionFactor attribute on a Submodel object must always conform to the syntax of the SBML data type SId." },
+    RuleDescriptor { id: "comp-20614", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:extentConversionFactor attribute on a Submodel object must always conform to the syntax of the SBML data type SId." },
     RuleDescriptor { id: "comp-20615", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:modelRef attribute on a Submodel must be the identifier of a Model or ExternalModelDefinition object in the same SBML object as the Submodel." },
+    RuleDescriptor { id: "comp-20706", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:portRef attribute on an SBaseRef object must always conform to the syntax of the SBML data type SId." },
+    RuleDescriptor { id: "comp-20707", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:idRef attribute on an SBaseRef object must always conform to the syntax of the SBML data type SId." },
+    RuleDescriptor { id: "comp-20708", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:unitRef attribute on an SBaseRef object must always conform to the syntax of the SBML data type UnitSId." },
+    RuleDescriptor { id: "comp-20709", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a comp:metaIdRef attribute on an SBaseRef object must always conform to the syntax of the XML data type ID." },
     RuleDescriptor { id: "comp-20712", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "An SBaseRef object must point to another object; that is, a SBaseRef object must always have a value for one of the attributes comp:portRef, comp:idRef, comp:unitRef, or comp:me …" },
     RuleDescriptor { id: "comp-20713", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "An SBaseRef object can only point to one other object; that is, a given SBaseRef object can only have a value for one of the attributes comp:portRef, comp:idRef, comp:unitRef, o …" },
     RuleDescriptor { id: "comp-20801", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A Port object must point to another object; that is, a Port object must always have a value for one of the attributes comp:idRef, comp:unitRef, or comp:metaIdRef." },

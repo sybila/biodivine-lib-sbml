@@ -257,8 +257,8 @@ reported documents declares:
 The state it has to be told apart from is
 "the crate types the package but the package's rules are not implemented": that state reports
 nothing, and the module documentation of the package says which of its rules are checked. `comp` is
-in that state for most of its rules: 28 of its 101 are checked, so a comp document reports no lint and
-only the 28 can fire (`src/comp` has the per-rule table). The
+in that state for most of its rules: 40 of its 101 are checked, so a comp document reports no lint
+and only the 40 can fire (`src/comp` has the per-rule table). The
 recorded number moves in one direction only, because typing a package removes its documents from the
 lint, which is why the lint reports one line per document rather than one per package.
 
