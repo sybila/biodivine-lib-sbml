@@ -977,6 +977,7 @@ RULES: list[Rule] = [
             "FBC_NAMESPACE_URLS",
             "GROUPS_NAMESPACE_URLS",
             "LAYOUT_NAMESPACE_URLS",
+            "REQ_NAMESPACE_URLS",
             "QUAL_NAMESPACE_URLS",
         },
     ),

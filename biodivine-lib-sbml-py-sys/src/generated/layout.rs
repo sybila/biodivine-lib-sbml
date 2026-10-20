@@ -10,6 +10,7 @@ use crate::document::PySbml;
 use crate::element::PyElement;
 use crate::error::value_err;
 use crate::generated::comp::*;
+use crate::generated::req::*;
 use crate::list::{PySbmlClass, PySbmlList};
 use biodivine_lib_sbml::core::{MetaId, SId, SboTerm};
 use biodivine_lib_sbml::layout::{Role, XsiType};
@@ -361,6 +362,37 @@ impl PyBoundingBox {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::BoundingBox as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::BoundingBox as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
             }
         }
     }
@@ -791,6 +823,37 @@ impl PyCompartmentGlyph {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::CompartmentGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::CompartmentGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
             }
         }
     }
@@ -1341,6 +1404,37 @@ impl PyCubicBezier {
         }
     }
 
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::CubicBezier as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::CubicBezier as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -1777,6 +1871,44 @@ impl PyCurve {
         }
     }
 
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::layout::Curve as biodivine_lib_sbml::core::SBase>::changed_maths(
+                &self.inner,
+            ),
+        )
+        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view =
+            <biodivine_lib_sbml::layout::Curve as biodivine_lib_sbml::core::SBase>::changed_maths(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -2199,6 +2331,37 @@ impl PyDimensions {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::Dimensions as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::Dimensions as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
             }
         }
     }
@@ -2719,6 +2882,37 @@ impl PyGeneralGlyph {
         }
     }
 
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::GeneralGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::GeneralGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -3149,6 +3343,37 @@ impl PyGraphicalObject {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::GraphicalObject as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::GraphicalObject as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
             }
         }
     }
@@ -3704,6 +3929,44 @@ impl PyLayout {
         }
     }
 
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::layout::Layout as biodivine_lib_sbml::core::SBase>::changed_maths(
+                &self.inner,
+            ),
+        )
+        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view =
+            <biodivine_lib_sbml::layout::Layout as biodivine_lib_sbml::core::SBase>::changed_maths(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -4198,6 +4461,37 @@ impl PyLineSegment {
         }
     }
 
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::LineSegment as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::LineSegment as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -4627,6 +4921,44 @@ impl PyPoint {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::layout::Point as biodivine_lib_sbml::core::SBase>::changed_maths(
+                &self.inner,
+            ),
+        )
+        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view =
+            <biodivine_lib_sbml::layout::Point as biodivine_lib_sbml::core::SBase>::changed_maths(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
             }
         }
     }
@@ -5107,6 +5439,37 @@ impl PyReactionGlyph {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::ReactionGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::ReactionGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
             }
         }
     }
@@ -5637,6 +6000,37 @@ impl PyReferenceGlyph {
         }
     }
 
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::ReferenceGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::ReferenceGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -6097,6 +6491,37 @@ impl PySpeciesGlyph {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::SpeciesGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::SpeciesGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
             }
         }
     }
@@ -6625,6 +7050,37 @@ impl PySpeciesReferenceGlyph {
         }
     }
 
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::SpeciesReferenceGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::SpeciesReferenceGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -7149,6 +7605,37 @@ impl PyTextGlyph {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyReplacedBy::from(created))
+            }
+        }
+    }
+
+    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::layout::TextGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::layout::TextGlyph as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
             }
         }
     }

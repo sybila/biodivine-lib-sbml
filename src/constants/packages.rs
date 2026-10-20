@@ -99,10 +99,19 @@ pub(crate) const PACKAGE_VERSIONS: &[PackageVersion] = &[
         generation: LevelVersion::L3V1,
         modelled: true,
     },
-    // Groups: one published version, against Level 3 Version 1.
+    // Groups and Required Elements: one namespace each, both spelled against Level 3 Version 1.
+    // Required Elements has no *released* specification document in this checkout - the only one is
+    // the draft `sbml-req-draft-2013-05-30.pdf`, "Version 1 Release 0.5 (Draft)" - but its namespace
+    // and its rules are what that draft and `RelaxNG/sbml-req/sbml-req.rng` state.
     PackageVersion {
         prefix: "groups",
         url: "http://www.sbml.org/sbml/level3/version1/groups/version1",
+        generation: LevelVersion::L3V1,
+        modelled: true,
+    },
+    PackageVersion {
+        prefix: "req",
+        url: "http://www.sbml.org/sbml/level3/version1/req/version1",
         generation: LevelVersion::L3V1,
         modelled: true,
     },
@@ -169,7 +178,7 @@ mod tests {
     use super::*;
     use crate::constants::namespaces::{
         level_version_of_namespace, COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS,
-        KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS, QUAL_NAMESPACE_URLS,
+        KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS,
     };
     use std::collections::BTreeSet;
 
@@ -181,6 +190,7 @@ mod tests {
             ("qual", QUAL_NAMESPACE_URLS),
             ("comp", COMP_NAMESPACE_URLS),
             ("groups", GROUPS_NAMESPACE_URLS),
+            ("req", REQ_NAMESPACE_URLS),
         ]
     }
 

@@ -1,8 +1,9 @@
 use crate::comp::{ReplacedBy, ReplacedElement};
-use crate::constants::namespaces::{Namespace, NS_COMP, NS_HTML, NS_MATHML, NS_SBML_CORE};
+use crate::constants::namespaces::{Namespace, NS_COMP, NS_HTML, NS_MATHML, NS_REQ, NS_SBML_CORE};
 use crate::core::validation::{
     matches_sboterm_pattern, matches_sid_pattern, matches_xml_id_pattern,
 };
+use crate::req::ChangedMath;
 use crate::xml::{
     Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild,
     RequiredSbmlProperty, XmlElement, XmlList, XmlPropertyType, XmlWrapper,
@@ -271,6 +272,22 @@ pub trait SBase: XmlWrapper {
     /// replaced ([`ReplacedBy`]).
     fn replaced_by(&self) -> OptionalSbmlChild<'_, ReplacedBy> {
         self.optional_package_child("replacedBy", NS_COMP, false)
+    }
+
+    /// The `listOfChangedMaths` child of this object, when the Required Elements package applies: the
+    /// statements that another package or a custom annotation changes this object's mathematics.
+    ///
+    /// The package extends `SBase`, so the child is permitted on **every** SBML object, of the core
+    /// and of every other package ([`crate::req`] documents the extension). As with
+    /// [`SBase::replaced_elements`] the extension is one default method of this trait rather than an
+    /// accessor of each type, because the object that carries the statements is any object at all.
+    ///
+    /// The read follows the req namespace the *document* binds, and a document that does not declare
+    /// the package simply has no such child. `None` and an empty list are different answers: the
+    /// specification says a `listOfChangedMaths` that is present must hold at least one statement
+    /// (rule `req-20104`), so an empty list is a document error rather than a state of the model.
+    fn changed_maths(&self) -> OptionalSbmlChild<'_, XmlList<ChangedMath>> {
+        self.optional_package_child("listOfChangedMaths", NS_REQ, false)
     }
 
     /// Returns the root [`Sbml`] object, assuming the root of the containing document is an

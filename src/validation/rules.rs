@@ -383,6 +383,20 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
     RuleDescriptor { id: "groups-20407", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a groups:idRef attribute on Member objects must conform to the syntax of the SBML data type SIdRef." },
     RuleDescriptor { id: "groups-20408", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a groups:metaIdRef attribute on Member objects must conform to the syntax of the SBML data type IDREF." },
 
+    // specification rules: req
+    RuleDescriptor { id: "req-10103", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of attribute req:required on the SBML object must be set to false." },
+    RuleDescriptor { id: "req-10202", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a req:id attribute must always conform to the syntax of the SBML data type SId." },
+    RuleDescriptor { id: "req-10205", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a req:viableWithoutChange attribute must always conform to the syntax of type boolean." },
+    RuleDescriptor { id: "req-20101", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "Any object derived from the SBase class may contain at most one instance of a ListOfChangedMaths subobject." },
+    RuleDescriptor { id: "req-20102", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "Apart from the general notes and annotation subobjects permitted on all SBML objects, a ListOfChangedMaths container object may only contain ChangedMath objects." },
+    RuleDescriptor { id: "req-20103", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfChangedMaths object may have the optional attributes metaid and sboTerm defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core namespace or …" },
+    RuleDescriptor { id: "req-20104", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The ListOfChangedMaths in an SBase object is optional, but if present, must not be empty." },
+    RuleDescriptor { id: "req-20201", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ChangedMath object may have the optional SBML Level 3 Core attributes metaid and sboTerm. No other attributes from the SBML Level 3 Core namespace are permitted on a …" },
+    RuleDescriptor { id: "req-20202", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ChangedMath object may have the optional SBML Level 3 Core subobjects for notes and annotation. No other subobjects from the SBML Level 3 Core namespace or the Required …" },
+    RuleDescriptor { id: "req-20203", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ChangedMath object may have the optional attributes req:id and req:name, and must have the required attributes req:changedBy and req:viableWithoutChange. No other attr …" },
+    RuleDescriptor { id: "req-20204", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the req:changedBy attribute on a ChangedMath object must reference the URI of an SBML Level 3 Version 1 package namespace, or the URI of a custom annotation …" },
+    RuleDescriptor { id: "req-20205", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the req:changedBy attribute on a ChangedMath object may not reference the URI of an SBML Level 3 Version 1 package namespace if the value of that package's …" },
+
     // library lints: diagnostics this crate raises on its own initiative, not specification
     // rules of the SBML standard. Their kind keeps them out of the comparison against the
     // test suite, and their severity is independent of their kind on purpose: a lint that

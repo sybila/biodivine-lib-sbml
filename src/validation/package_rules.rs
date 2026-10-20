@@ -26,11 +26,12 @@ pub(crate) fn validate_package_rules(
 ) -> SbmlResult<()> {
     walk_and_report(root, issues, check)?;
     // The document-wide rules of the packages are passes of the same kind, and they are applied from
-    // here so that the callers see one entry point: see `crate::comp::validation` and
-    // `crate::groups::validation`. Each of them reports only the rules that a per-element table
-    // cannot express.
+    // here so that the callers see one entry point: see `crate::comp::validation`,
+    // `crate::groups::validation` and `crate::req::validation`. Each of them reports only the rules
+    // that a per-element table cannot express.
     crate::comp::validation::validate_comp(root, issues, check)?;
     crate::groups::validation::validate_groups(root, issues, check)?;
+    crate::req::validation::validate_req(root, issues, check)?;
     Ok(())
 }
 

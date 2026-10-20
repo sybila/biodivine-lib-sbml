@@ -275,6 +275,21 @@ pub const URL_PACKAGE_GROUPS: &str = "http://www.sbml.org/sbml/level3/version1/g
 /// version of any other package would not.
 pub const GROUPS_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_GROUPS];
 
+/// The namespace URL of the **Required Elements** package (`req`), Version 1.
+pub const URL_PACKAGE_REQ: &str = "http://www.sbml.org/sbml/level3/version1/req/version1";
+
+/// The accepted namespace URL set of the **Required Elements** package.
+///
+/// The package has one namespace, and no *released* specification document is available for it: the
+/// document of this checkout is `sbml-level-3/version-1/req/specification/sbml-req-draft-2013-05-30.pdf`,
+/// titled "Version 1 Release 0.5 (Draft)" and dated 30 May 2013, and the header of the RelaxNG schema
+/// says the same (`RelaxNG/sbml-req/sbml-req.rng`: "current schema reflects Req Specification Version
+/// 1 Release 0.5 XX May 2013"). The namespace URL is the `ns` of that schema and appears 12 times in
+/// the package's LaTeX sources. **No document of the compared corpus halves binds it**, and the
+/// specification ships one example (`RelaxNG/test-data/req/req_example1.xml`), so every rule of this
+/// package is checked against documents the crate's tests build rather than against the corpus.
+pub const REQ_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_REQ];
+
 /// The namespace URL of the **Distributions** package (Version 1), the only published version.
 ///
 /// This crate does not model the package: it has no type, no accessor and no element row for any of
@@ -320,6 +335,7 @@ pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
         "qual" => Some(QUAL_NAMESPACE_URLS),
         "comp" => Some(COMP_NAMESPACE_URLS),
         "groups" => Some(GROUPS_NAMESPACE_URLS),
+        "req" => Some(REQ_NAMESPACE_URLS),
         _ => None,
     }
 }
@@ -423,6 +439,10 @@ pub(crate) fn separate_prefix_name(name: &str) -> (&str, &str) {
 /// The namespace of the **Groups** package, as the `(prefix, url)` pair this crate writes names
 /// with.
 pub const NS_GROUPS: Namespace = ("groups", URL_PACKAGE_GROUPS);
+
+/// The namespace of the **Required Elements** package, as the `(prefix, url)` pair this crate
+/// writes names with.
+pub const NS_REQ: Namespace = ("req", URL_PACKAGE_REQ);
 
 /// The namespace of the **FBC** package, as the `(prefix, url)` pair this crate writes names
 /// with.
@@ -538,8 +558,15 @@ pub(crate) fn is_foreign_namespace(url: &str) -> bool {
 /// ([`FBC_NAMESPACE_URLS`], ...), reached through [`package_urls_of`] and
 /// [`package_of_namespace_url`]. A package version therefore does not take a second entry here; it
 /// takes one in the URL set of its package.
-pub(crate) const KNOWN_NAMESPACES: [Namespace; 6] =
-    [NS_SBML_CORE, NS_LAYOUT, NS_QUAL, NS_FBC, NS_COMP, NS_GROUPS];
+pub(crate) const KNOWN_NAMESPACES: [Namespace; 7] = [
+    NS_SBML_CORE,
+    NS_LAYOUT,
+    NS_QUAL,
+    NS_FBC,
+    NS_COMP,
+    NS_GROUPS,
+    NS_REQ,
+];
 
 /// The conventional prefixes of the SBML *packages* this crate types, in alphabetical order.
 ///
@@ -745,6 +772,7 @@ mod tests {
         // `groups/version2` namespace that one figure of the Groups specification binds is a draft
         // of an unpublished version, and no corpus document binds it.
         assert_eq!(GROUPS_NAMESPACE_URLS, &[URL_PACKAGE_GROUPS]);
+        assert_eq!(REQ_NAMESPACE_URLS, &[URL_PACKAGE_REQ]);
     }
 
     #[test]
@@ -763,6 +791,7 @@ mod tests {
         assert_eq!(QUAL_NAMESPACE_URLS, &[URL_PACKAGE_QUAL]);
         assert_eq!(COMP_NAMESPACE_URLS.len(), 2);
         assert_eq!(GROUPS_NAMESPACE_URLS, &[URL_PACKAGE_GROUPS]);
+        assert_eq!(REQ_NAMESPACE_URLS, &[URL_PACKAGE_REQ]);
         // Every URL of a set resolves back to the package that owns it, and no URL of another
         // package or of another namespace does.
         for (prefix, urls) in [
@@ -771,6 +800,7 @@ mod tests {
             ("qual", QUAL_NAMESPACE_URLS),
             ("comp", COMP_NAMESPACE_URLS),
             ("groups", GROUPS_NAMESPACE_URLS),
+            ("req", REQ_NAMESPACE_URLS),
         ] {
             for url in urls {
                 assert_eq!(package_of_namespace_url(url), Some(prefix), "{url}");
@@ -801,9 +831,12 @@ mod tests {
         assert_eq!(written_url_of("comp"), Some(URL_PACKAGE_COMP));
         assert_eq!(NS_COMP, ("comp", URL_PACKAGE_COMP));
         assert_eq!(COMP_NAMESPACE_URLS[0], URL_PACKAGE_COMP);
-        // Groups has one published version, so the written URL is the only entry of its set.
+        // Groups and Required Elements have one namespace each, so the written URL is the only
+        // entry of their sets.
         assert_eq!(written_url_of("groups"), Some(URL_PACKAGE_GROUPS));
         assert_eq!(NS_GROUPS, ("groups", URL_PACKAGE_GROUPS));
+        assert_eq!(written_url_of("req"), Some(URL_PACKAGE_REQ));
+        assert_eq!(NS_REQ, ("req", URL_PACKAGE_REQ));
         // A package the crate describes no content model for has no written representation.
         assert_eq!(written_url_of("spatial"), None);
         assert_eq!(package_urls_of("spatial"), None);

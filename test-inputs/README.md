@@ -132,3 +132,28 @@ document would not have produced: `groups_speciestype_example.xml` and `groups-n
 put a *default* namespace declaration on the `listOfGroups` element, so their group and member
 elements are in the package namespace without a prefix, and the crate reads them through the same
 accessors. The edited-and-written test of the package therefore covers both spellings.
+
+## The Required Elements fixtures
+
+The Required Elements package has no released specification document in the checkout this crate was
+written against: the only one is `sbml-level-3/version-1/req/specification/sbml-req-draft-2013-05-30.pdf`,
+"Required Elements, Version 1 Release 0.5 (Draft)", dated 30 May 2013, and the header of its RelaxNG
+schema says the same. One fixture is that package's example from the schema distribution, and the
+other is written for the crate's typed tests, because the package's own example binds a second,
+untyped package and the crate's corpus contains no document of the package at all.
+
+| file | source | changed? |
+| --- | --- | --- |
+| `req/req_example1.xml` | `RelaxNG/test-data/req/req_example1.xml` | no |
+| `req/changed-math.sbml` | written for `src/req` (a model with two species, one of which carries a `listOfChangedMaths`) | not a copy |
+
+| file | SHA-256 of the copy |
+| --- | --- |
+| `req/req_example1.xml` | `a120e381e82516b394d96f65f9cec83be91a3d91477b7ce48766049b5f8a6889` |
+| `req/changed-math.sbml` | `9389ef46c89af5b8f217bae8360fd7844776042f592f5b9557eaafa7aeac079a` |
+
+The two are used for the two halves of the package's test: `req/changed-math.sbml` is the single-package
+document the typed tests and the module documentation's example read, and `req/req_example1.xml` is the
+preservation test, because it declares the Distributions package as well (`distrib:required="true"`,
+a `drawFromDistribution` child of the function definition the statement is about) and shows that a read,
+a typed edit and a write keep the content of the package this crate does not type.

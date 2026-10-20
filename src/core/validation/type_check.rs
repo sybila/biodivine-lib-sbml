@@ -678,6 +678,13 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         },
         "listOfMembers" => Some("groups-20309"),
         "member" => Some("groups-20401"),
+        // req package: each class states its core half in one rule (the attributes a class permits)
+        // and its package half in another, so the map answers per element.
+        "listOfChangedMaths" => Some("req-20103"),
+        "changedMath" => match attr_name {
+            "req:changedBy" | "req:viableWithoutChange" => Some("req-20203"),
+            _ => Some("req-20201"),
+        },
         "speciesReference" => Some("21116"),
         "modifierSpeciesReference" => Some("21117"),
         "listOfLocalParameters" => Some("21129"),
@@ -808,6 +815,9 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "group" => Some("groups-20302"),
         "listOfMembers" => Some("groups-20308"),
         "member" => Some("groups-20402"),
+        // req: the two elements of the package.
+        "listOfChangedMaths" => Some("req-20102"),
+        "changedMath" => Some("req-20202"),
         _ => None,
     }
 }
@@ -849,6 +859,8 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         // groups: the two containers the package says must not be empty when they are present.
         "listOfGroups" => Some("groups-20202"),
         "listOfMembers" => Some("groups-20307"),
+        // req: the container that must not be empty.
+        "listOfChangedMaths" => Some("req-20104"),
         _ => None,
     }
 }
@@ -889,6 +901,9 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         // groups: a model has at most one list of groups and a group at most one list of members.
         ("model", "listOfGroups") => Some("groups-20201"),
         ("group", "listOfMembers") => Some("groups-20304"),
+        // req: any object may carry at most one list of statements (`req-20101`), whatever element it
+        // is. The arm comes before the catch-alls below for the same reason the comp ones do.
+        (_, "listOfChangedMaths") => Some("req-20101"),
         ("submodel", "listOfDeletions") => Some("comp-20603"),
         // The two `SBase` children: any object may carry at most one of each (`comp-20101` and
         // `comp-20105`), whatever element it is.

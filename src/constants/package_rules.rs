@@ -261,6 +261,32 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
                   'groups:metaIdRef', of which exactly one of the two references must be present; \
                   no other attribute of the Groups namespace is permitted on it.",
     },
+    // req, section 3.3 (rule req-20103): "A ListOfChangedMaths object may have the optional
+    // attributes metaid and sboTerm defined by SBML Level 3 Core. No other attributes from the SBML
+    // Level 3 Core namespace or the Required Elements namespace are permitted on a ListOfChangedMaths
+    // object." The package defines no attribute for the class, so the permitted set is empty.
+    PackageAttributeRule {
+        id: "req-20103",
+        element: "listOfChangedMaths",
+        package: crate::constants::namespaces::NS_REQ,
+        permitted: &[],
+        message: "A <listOfChangedMaths> object may carry the optional 'metaid' and 'sboTerm' of \
+                  SBML Level 3 Core; no attribute of the Required Elements namespace is permitted on \
+                  it.",
+    },
+    // req, section 3.4 (rule req-20203): "A ChangedMath object may have the optional attributes
+    // req:id and req:name, and must have the required attributes req:changedBy and
+    // req:viableWithoutChange. No other attributes from the Required Elements namespace are
+    // permitted on a ChangedMath object." The required half is the row of `REQUIRED_ATTRIBUTES`.
+    PackageAttributeRule {
+        id: "req-20203",
+        element: "changedMath",
+        package: crate::constants::namespaces::NS_REQ,
+        permitted: &["id", "name", "changedBy", "viableWithoutChange"],
+        message: "A <changedMath> object carries 'req:changedBy' and 'req:viableWithoutChange' and \
+                  may carry 'req:id' and 'req:name'; no other attribute of the Required Elements \
+                  namespace is permitted on it.",
+    },
 ];
 
 /// Reports the package attributes of `element` that its rules do not permit, and the

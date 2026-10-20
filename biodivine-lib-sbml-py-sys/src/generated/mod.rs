@@ -16,6 +16,7 @@ pub(crate) mod manifest;
 pub(crate) mod math_elements;
 pub(crate) mod math_names;
 pub(crate) mod qual;
+pub(crate) mod req;
 
 use pyo3::prelude::*;
 
@@ -101,6 +102,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<qual::PyQualOutput>()?;
     module.add_class::<qual::PyQualitativeSpecies>()?;
     module.add_class::<qual::PyTransition>()?;
+    module.add_class::<req::PyChangedMath>()?;
     enums::register(module)?;
     manifest::register(module)?;
     Ok(())

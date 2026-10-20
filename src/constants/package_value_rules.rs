@@ -45,7 +45,7 @@
 
 use crate::constants::namespaces::{
     namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_FBC, NS_GROUPS, NS_LAYOUT,
-    NS_QUAL,
+    NS_QUAL, NS_REQ,
 };
 use crate::core::validation::{
     matches_sid_pattern, matches_unit_sid_pattern, matches_xml_id_pattern,
@@ -104,6 +104,18 @@ pub(crate) enum ValueConstraint {
     /// specification, "Type `UnitSId`"), so the syntax is the one of [`ValueConstraint::SId`]:
     /// `matches_unit_sid_pattern` is that check, and core rule 10311 applies the same one.
     UnitSId,
+    /// The value must be the URL of an SBML Level 3 package namespace, or a URL that is not an SBML
+    /// URL at all.
+    ///
+    /// This is how rule `req-20204` is expressed: "The value of the `req:changedBy` attribute on a
+    /// ChangedMath object must reference the URI of an SBML Level 3 Version 1 package namespace, or the
+    /// URI of a custom annotation namespace." The second half admits any URL, because a custom
+    /// annotation namespace is by definition one no specification defines, so the checkable half is
+    /// the first: an SBML URL that is not shaped like a package namespace is a violation. The core
+    /// namespace is the case the rule exists for (it is an SBML namespace, and it is not a package),
+    /// and a package namespace of a package this crate does not model is accepted, because the shape
+    /// is what the rule states and the table is not the whole of the standard.
+    PackageNamespaceUrl,
     /// The value must be an XML 1.0 `ID`, the type of a `metaid` (`matches_xml_id_pattern`).
     ///
     /// The read of a [`MetaId`](crate::core::MetaId) answers `None` for a value that does not parse,
@@ -574,6 +586,59 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
                       conform to the syntax of the XML data type 'IDREF'.",
         constraint: ValueConstraint::MetaId,
     },
+    // req, rules about the attributes of the package. The sentences are the ones of the Required
+    // Elements appendix (`sbml-level-3/version-1/req/specification/apdx-validation.tex`), which is the
+    // draft "Version 1 Release 0.5"; see `crate::req` for what that means for this crate.
+    //
+    // req, rule req-10103 (apdx-validation.tex, "General rules about the Required Elements package"):
+    // "The value of attribute req:required on the SBML object must be set to false." The package
+    // cannot change a model's mathematics, so a document that declares it as required is wrong about
+    // its own content.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "req:required",
+        package: NS_REQ,
+        rule: "req-10103",
+        requirement: "The value of attribute 'req:required' on the <sbml> object must be set to \
+                      false.",
+        constraint: ValueConstraint::BooleanFalse,
+    },
+    // req, rule req-10202: "The value of a req:id attribute must always conform to the syntax of the
+    // SBML data type SId."
+    AttributeValueRule {
+        elements: &["changedMath"],
+        attribute: "req:id",
+        package: NS_REQ,
+        rule: "req-10202",
+        requirement: "The value of a 'req:id' attribute must always conform to the syntax of the \
+                      SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    // req, rule req-10205: "The value of a req:viableWithoutChange attribute must always conform to
+    // the syntax of type boolean."
+    AttributeValueRule {
+        elements: &["changedMath"],
+        attribute: "req:viableWithoutChange",
+        package: NS_REQ,
+        rule: "req-10205",
+        requirement: "The value of a 'req:viableWithoutChange' attribute must always conform to the \
+                      syntax of type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    // req, rule req-20204: "The value of the req:changedBy attribute on a ChangedMath object must
+    // reference the URI of an SBML Level 3 Version 1 package namespace, or the URI of a custom
+    // annotation namespace." The second half admits any URL, so the constraint is the first half; see
+    // `ValueConstraint::PackageNamespaceUrl`.
+    AttributeValueRule {
+        elements: &["changedMath"],
+        attribute: "req:changedBy",
+        package: NS_REQ,
+        rule: "req-20204",
+        requirement: "The value of the 'req:changedBy' attribute on a <changedMath> object must \
+                      reference the URI of an SBML Level 3 package namespace, or the URI of a custom \
+                      annotation namespace.",
+        constraint: ValueConstraint::PackageNamespaceUrl,
+    },
 ];
 
 /// Whether `value` satisfies `constraint`.
@@ -597,7 +662,27 @@ fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
         ValueConstraint::SId => matches_sid_pattern(&Some(value.to_string())),
         ValueConstraint::UnitSId => matches_unit_sid_pattern(&Some(value.to_string())),
         ValueConstraint::MetaId => matches_xml_id_pattern(&Some(value.to_string())),
+        ValueConstraint::PackageNamespaceUrl => {
+            !is_sbml_namespace_url(value) || is_package_namespace_url(value)
+        }
     }
+}
+
+/// Whether `value` is a URL under the SBML namespace tree, at any level.
+fn is_sbml_namespace_url(value: &str) -> bool {
+    value.starts_with("http://www.sbml.org/sbml/")
+}
+
+/// Whether `value` is the URL of a package namespace: one of the shape
+/// `.../levelN/versionM/<package>/versionK`, including the packages this crate does not model.
+///
+/// The shape is what the rule states, so the answer is the shape: `is_well_formed_sbml_namespace` is
+/// the predicate the crate uses for "a namespace of the standard" (rules 10102 and 20204 need the
+/// same one), and a core namespace - the level's own, which is well formed as well - is not a
+/// package's.
+fn is_package_namespace_url(value: &str) -> bool {
+    crate::constants::namespaces::is_well_formed_sbml_namespace(value)
+        && !crate::constants::namespaces::is_core_namespace(value)
 }
 
 /// The `double` literals of the specification that Rust's parser does not take: the specification's
@@ -867,6 +952,23 @@ mod tests {
     /// not exist, a group identifier that is no `SId`), and no rule other than the data types is
     /// asserted about them.
     const IDENTIFIER_DOCUMENTS: &[&str] = &[
+        // a changedMath whose req:id is no SId
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:req="http://www.sbml.org/sbml/level3/version1/req/version1"
+                 req:required="false">
+             <model>
+               <listOfSpecies>
+                 <species id="s" compartment="c" constant="false"
+                          hasOnlySubstanceUnits="false" boundaryCondition="false">
+                   <req:listOfChangedMaths>
+                     <req:changedMath req:id="1bad"
+                                      req:changedBy="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+                                      req:viableWithoutChange="true"/>
+                   </req:listOfChangedMaths>
+                 </species>
+               </listOfSpecies>
+             </model>
+           </sbml>"#,
         // the three groups classes that carry a groups:id, and both references of a member
         r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
                  xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"

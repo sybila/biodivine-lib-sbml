@@ -45,7 +45,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -107,7 +107,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -169,7 +169,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -235,7 +235,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["and", "replaced_elements"]
+            vec!["and", "changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -437,7 +437,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -503,7 +503,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -615,7 +615,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -648,6 +648,71 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("BoundingBox", entry_bounding_box)?;
+    let entry_changed_math = PyDict::new(py);
+    entry_changed_math.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "changed_by",
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "viable_without_change",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_changed_math.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_changed_math.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_changed_math.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_changed_math.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("ChangedMath", entry_changed_math)?;
     let entry_ci = PyDict::new(py);
     entry_ci.set_item(
         "attributes",
@@ -772,7 +837,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -839,7 +904,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -906,7 +971,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1023,7 +1088,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1088,7 +1153,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["curve_segments", "replaced_elements"]
+            vec!["changed_maths", "curve_segments", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1152,7 +1217,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1264,7 +1329,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1327,7 +1392,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1396,7 +1461,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1467,7 +1532,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["event_assignments", "replaced_elements"]
+            vec!["changed_maths", "event_assignments", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1533,7 +1598,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1599,7 +1664,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1669,7 +1734,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1736,7 +1801,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1803,7 +1868,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1867,7 +1932,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -1933,7 +1998,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2001,7 +2066,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2064,7 +2129,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["and", "or", "replaced_elements"]
+            vec!["and", "changed_maths", "or", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2127,7 +2192,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2201,9 +2266,14 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["reference_glyphs", "replaced_elements", "sub_glyphs"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "reference_glyphs",
+                "replaced_elements",
+                "sub_glyphs",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_general_glyph.set_item(
@@ -2268,7 +2338,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2334,7 +2404,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["members", "replaced_elements"]
+            vec!["changed_maths", "members", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2399,7 +2469,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2463,7 +2533,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["local_parameters", "replaced_elements"]
+            vec!["changed_maths", "local_parameters", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2574,6 +2644,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "additional_graph_obj",
+                "changed_maths",
                 "compartment_glyphs",
                 "reaction_glyphs",
                 "replaced_elements",
@@ -2651,7 +2722,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2716,7 +2787,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2826,7 +2897,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -2899,6 +2970,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "changed_maths",
                 "compartments",
                 "constraints",
                 "events",
@@ -2982,7 +3054,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3049,7 +3121,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3113,7 +3185,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["flux_objectives", "replaced_elements"]
+            vec!["changed_maths", "flux_objectives", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3176,7 +3248,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["or", "replaced_elements"]
+            vec!["changed_maths", "or", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3289,7 +3361,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3445,7 +3517,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3508,7 +3580,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3575,7 +3647,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3642,7 +3714,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3708,7 +3780,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3775,7 +3847,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3840,7 +3912,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -3908,9 +3980,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["modifiers", "products", "reactants", "replaced_elements"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "modifiers",
+                "products",
+                "reactants",
+                "replaced_elements",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_reaction.set_item(
@@ -3979,9 +4057,13 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements", "species_reference_glyphs"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "replaced_elements",
+                "species_reference_glyphs",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_reaction_glyph.set_item(
@@ -4055,7 +4137,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4122,7 +4204,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4191,7 +4273,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4261,7 +4343,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4422,7 +4504,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4487,7 +4569,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4556,7 +4638,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4629,7 +4711,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4698,7 +4780,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["deletions", "replaced_elements"]
+            vec!["changed_maths", "deletions", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4765,7 +4847,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4831,9 +4913,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["function_terms", "inputs", "outputs", "replaced_elements"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "function_terms",
+                "inputs",
+                "outputs",
+                "replaced_elements",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_transition.set_item(
@@ -4897,7 +4985,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -4965,7 +5053,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements"]
+            vec!["changed_maths", "replaced_elements"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,
@@ -5028,7 +5116,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["replaced_elements", "units"]
+            vec!["changed_maths", "replaced_elements", "units"]
                 .into_iter()
                 .map(|it: &str| it.to_string()),
         )?,

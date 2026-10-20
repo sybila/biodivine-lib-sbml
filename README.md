@@ -167,6 +167,8 @@ Future roadmap, including estimated development priorities:
    * [x] **[medium]** Groups (`groups`: 26 of its 32 rules)
    * [x] **[high]** Layout (`layout`: 3 of its 145 rules, 61 more partly)
    * [ ] **[high]** Rendering
+   * [x] **[medium]** Required Elements (`req`: 12 of its 17 rules; the package has no released
+     specification document, so the crate implements the draft Release 0.5)
    * [ ] **[medium]** Extended MathML
    * [ ] **[high]** Multi-state species
    * [x] **[high]** Qualitative models (`qual`: 16 of its 72 rules, 25 more partly)

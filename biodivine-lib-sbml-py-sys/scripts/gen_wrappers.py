@@ -45,6 +45,7 @@ MODULE_FILES = {
     "constraint": "constraint.rs",
     "comp": "comp.rs",
     "groups": "groups.rs",
+    "req": "req.rs",
     "math": "math_elements.rs",
 }
 

@@ -19,10 +19,10 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 
 | status | rules |
 | --- | --- |
-| `implemented` | 500 |
+| `implemented` | 512 |
 | `partial` | 146 |
 | `disabled` | 38 |
-| `missing` | 1864 |
+| `missing` | 1852 |
 | `harness-only` | 9 |
 | `not-machine-readable` | 4 |
 | **all** | **2561** |
@@ -38,7 +38,7 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | 2 | 3 | 31 | 4 | 6 | 119 | 1 | 0 | 161 |
 | 2 | 4 | 32 | 4 | 6 | 120 | 1 | 0 | 163 |
 | 2 | 5 | 33 | 4 | 6 | 121 | 2 | 0 | 166 |
-| 3 | 1 | 211 | 124 | 7 | 1202 | 2 | 1 | 1547 |
+| 3 | 1 | 223 | 124 | 7 | 1190 | 2 | 1 | 1547 |
 | 3 | 2 | 164 | 6 | 8 | 214 | 2 | 0 | 394 |
 
 ## Per package, with the gap named
@@ -56,7 +56,7 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | `multi` | 156 | 0 | 0 | 156 | Level 3 Version 1: The Multi-state and Multicompartment Species package has no typed module and 83 corpus events; it is the second-largest unstarted package after `comp`. |
 | `qual` | 72 | 16 | 25 | 31 | Level 3 Version 1: The Qual package has a typed module and its transition/term structure is checked; the rules about the *values* of a qualitative model (the level ranges and the term semantics) are partly implemented. |
 | `render` | 238 | 0 | 0 | 238 | Level 3 Version 1: The Rendering package is modelled as a raw-DOM pass-through only: its elements are readable and editable and the general structural rules apply, but it has no typed wrappers and no package-specific validation (238 specification rules, zero corpus events). |
-| `req` | 17 | 0 | 0 | 17 | Level 3 Version 1: The Required Elements package has 17 rules and no corpus document binds its namespace; it is standard-completeness work that cannot move the metric. |
+| `req` | 17 | 12 | 0 | 5 | Level 3 Version 1: The package has a typed module (`src/req`) and no corpus document binds its namespace, so nothing here can move the measurable census: the crate's tests and the specification's own example are the whole of the evidence. Its document is a *draft* - the checkout holds `sbml-req-draft-2013-05-30.pdf`, "Version 1 Release 0.5 (Draft)", and the schema header says the same - so this row is what the crate implements of a package the SBML editors have not released. Twelve of the 17 rules are checked: the value of `req:required` on the container, the data type of `req:id` and `req:viableWithoutChange`, the URL space of `req:changedBy`, the attribute sets and required attributes of the two classes, their content models, the non-empty container, at most one container on any object, and the rule that a `changedBy` may not name a package the document declares optional. The five that are not checked are the two namespace-declaration rules, the two `xs:string` rules and one identifier rule; `src/req` names what a later batch would need for the last of them. |
 | `spatial` | 336 | 0 | 0 | 336 | Level 3 Version 1: The Spatial Processes package is modelled as a raw-DOM pass-through only. The report sizes the alternative: 37% of its 461 in-scope corpus events are table-shaped (212 rules, ~1,600 lines of table) and 63% need one function per rule (123 rules), plus a review of the 451 affected documents. |
 
 ## How to read the gap notes

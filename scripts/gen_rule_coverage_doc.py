@@ -93,8 +93,18 @@ GAPS = {
     ("3", "1", "render"): "The Rendering package is modelled as a raw-DOM pass-through only: its "
     "elements are readable and editable and the general structural rules apply, but it has no typed "
     "wrappers and no package-specific validation (238 specification rules, zero corpus events).",
-    ("3", "1", "req"): "The Required Elements package has 17 rules and no corpus document binds its "
-    "namespace; it is standard-completeness work that cannot move the metric.",
+    ("3", "1", "req"): "The package has a typed module (`src/req`) and no corpus document binds its "
+    "namespace, so nothing here can move the measurable census: the crate's tests and the "
+    "specification's own example are the whole of the evidence. Its document is a *draft* - the "
+    "checkout holds `sbml-req-draft-2013-05-30.pdf`, \"Version 1 Release 0.5 (Draft)\", and the "
+    "schema header says the same - so this row is what the crate implements of a package the SBML "
+    "editors have not released. Twelve of the 17 rules are checked: the value of `req:required` on "
+    "the container, the data type of `req:id` and `req:viableWithoutChange`, the URL space of "
+    "`req:changedBy`, the attribute sets and required attributes of the two classes, their content "
+    "models, the non-empty container, at most one container on any object, and the rule that a "
+    "`changedBy` may not name a package the document declares optional. The five that are not "
+    "checked are the two namespace-declaration rules, the two `xs:string` rules and one identifier "
+    "rule; `src/req` names what a later batch would need for the last of them.",
     ("3", "1", "spatial"): "The Spatial Processes package is modelled as a raw-DOM pass-through only. "
     "The report sizes the alternative: 37% of its 461 in-scope corpus events are table-shaped (212 "
     "rules, ~1,600 lines of table) and 63% need one function per rule (123 rules), plus a review of "

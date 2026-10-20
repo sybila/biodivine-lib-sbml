@@ -183,6 +183,10 @@ pub mod math;
 /// The **Qual** (Qualitative Models) package: [`QualitativeSpecies`][qual::QualitativeSpecies],
 /// [`Transition`][qual::Transition] and their inputs, outputs and terms.
 pub mod qual;
+/// The **Required Elements** package: the [`ChangedMath`][req::ChangedMath] statements with which an
+/// object says that another package or a custom annotation changes its mathematics, and whether the
+/// object is still usable without understanding that package.
+pub mod req;
 
 /// Defines [`Document`], [`XmlElement`], [`XmlWrapper`], [`XmlProperty`][xml::XmlProperty],
 /// [`XmlChild`][xml::XmlChild] and other utility types or traits that can be used to safely
@@ -226,10 +230,10 @@ pub use crate::cancellation::CancellationCheck;
 pub use crate::constants::namespaces::{
     is_package_namespace_of, package_of_namespace_url, package_urls_of, written_url_of,
     COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS, NS_COMP,
-    NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_SBML_CORE, NS_XSI,
-    QUAL_NAMESPACE_URLS, SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML, URL_MATHML, URL_PACKAGE_COMP,
-    URL_PACKAGE_FBC, URL_PACKAGE_GROUPS, URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL, URL_SBML_CORE,
-    URL_XSI,
+    NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_REQ, NS_SBML_CORE,
+    NS_XSI, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS, SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML,
+    URL_MATHML, URL_PACKAGE_COMP, URL_PACKAGE_FBC, URL_PACKAGE_GROUPS, URL_PACKAGE_LAYOUT,
+    URL_PACKAGE_QUAL, URL_PACKAGE_REQ, URL_SBML_CORE, URL_XSI,
 };
 
 /// Writes the `xsi:type` attribute of an element, declaring the XML Schema instance namespace on it

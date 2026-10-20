@@ -223,7 +223,7 @@ whose namespace is not declared in scope, and a declaration that binds a used pr
 namespace — is decided by the XML layer and reported as a specification rule.
 
 The `unmodelled-package` lint is the other thing a report of "no issues" cannot say by itself. The
-crate types five packages (FBC, Layout, Qual, comp and groups) and accepts the namespace of every
+crate types six packages (FBC, Layout, Qual, comp, groups and req) and accepts the namespace of every
 published version of them; a document that declares any other package of the standard is read,
 edited and written correctly, and the content of that package is not validated, because there are no
 types and no tables for it. The lint reports that in one issue per document, naming every untyped
@@ -258,8 +258,8 @@ The state it has to be told apart from is
 "the crate types the package but the package's rules are not implemented": that state reports
 nothing, and the module documentation of the package says which of its rules are checked. `comp` is
 in that state for most of its rules (59 of its 101 are checked, so a comp document reports no lint
-and only the 59 can fire; `src/comp` has the per-rule table), and so is `groups` (26 of its 32;
-`src/groups`). The
+and only the 59 can fire; `src/comp` has the per-rule table), and so are `groups` (26 of its 32;
+`src/groups`) and `req` (12 of its 17; `src/req`). The
 recorded number moves in one direction only, because typing a package removes its documents from the
 lint, which is why the lint reports one line per document rather than one per package.
 
@@ -339,6 +339,7 @@ in the crate's public API next to the namespace constants:
 | `QUAL_NAMESPACE_URLS` | `qual/version1` | 91 |
 | `COMP_NAMESPACE_URLS` | `comp/version1`, `.../level3/version2/comp/version2` | 246 / **0** |
 | `GROUPS_NAMESPACE_URLS` | `groups/version1` | 106 |
+| `REQ_NAMESPACE_URLS` | `req/version1` | **0**, and the package has no released specification document: its appendices are the draft Release 0.5 |
 
 Every URL is cited to the released specification document it was read from, and each is pinned by a
 test (see the constants' documentation; the corpus document counts above are measured over the two

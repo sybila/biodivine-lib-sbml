@@ -8,15 +8,28 @@ macro_rules! extended_sbase_attributes {
 
 /// The children every `SBase`-derived element permits, plus the ones a caller adds.
 ///
-/// The two names in the middle are the Hierarchical Model Composition package's extension of `SBase`
-/// itself: every SBML object may carry a `<listOfReplacedElements>` and a `<replacedBy>`, whichever
-/// package defines it (comp, Section 3.1). They are here rather than in the rows because a row that
-/// forgot them would report a legal comp document, and the table test
-/// `every_sbase_element_permits_the_comp_children` fails if a row is written out by hand and
-/// forgets.
+/// The three names in the middle are the extensions of `SBase` itself: every SBML object may carry a
+/// `<listOfReplacedElements>` and a `<replacedBy>` (the Hierarchical Model Composition package,
+/// Section 3.1) and a `<listOfChangedMaths>` (the Required Elements package, Section 3.3), whichever
+/// package defines the object. They are here rather than in the rows because a row that forgot them
+/// would report a legal document, and the table test `every_sbase_element_permits_the_package_children`
+/// fails if a row is written out by hand and forgets.
+///
+/// The three exceptions are the elements of the `SBase`-extending packages themselves, whose rows are
+/// written out: `listOfChangedMaths` may not contain itself, and a `changedMath` may not carry a
+/// `listOfChangedMaths` at all (rule `req-20202`, which the specification states in prose too: the
+/// element "has no mathematical meaning and no child Math object, so it may not itself have a
+/// ChangedMath child").
 macro_rules! extended_sbase_children {
     ($($y:expr),*) => {
-        &["notes", "annotation", "listOfReplacedElements", "replacedBy", $($y),*]
+        &[
+            "notes",
+            "annotation",
+            "listOfReplacedElements",
+            "replacedBy",
+            "listOfChangedMaths",
+            $($y),*
+        ]
     };
 }
 
@@ -87,7 +100,8 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
         "level",
         "version",
         "comp:required",
-        "groups:required"
+        "groups:required",
+        "req:required"
     ),
     "model" => model_attributes!(),
     "listOfFunctionDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
@@ -214,6 +228,22 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
         "groups:idRef",
         "groups:metaIdRef",
     ],
+    //req package
+    //  The container permits the two core attributes and nothing of the package (rule `req-20103`);
+    //  a `changedMath` permits the four attributes the package defines (rule `req-20203`) and the same
+    //  two core ones (rule `req-20201`). The rows list the package attributes as well even though the
+    //  permitted-attribute check only consults the unprefixed names: the table is the crate's
+    //  statement of what an element permits, and a row that listed two of six attributes would be
+    //  read as a claim.
+    "listOfChangedMaths" => &["metaid", "sboTerm"],
+    "changedMath" => &[
+        "metaid",
+        "sboTerm",
+        "req:id",
+        "req:name",
+        "req:changedBy",
+        "req:viableWithoutChange",
+    ],
 };
 
 // <String> attributes are omitted as their value is always considered valid nevertheless the actual value
@@ -223,6 +253,11 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
         ("version", "positive_int"),
         ("comp:required", "boolean"),
         ("groups:required", "boolean"),
+        // Required Elements states no rule about the *type* of its `required` attribute (rule
+        // `req-10103` is about its value), so the row is here for the type check alone: a value that
+        // is not a boolean is reported as the library's `SANITY_CHECK` lint, not under a rule of the
+        // package. See `crate::req` for the whole of the treatment.
+        ("req:required", "boolean"),
     ],
     "model" => &[("fbc:strict", "boolean")],
     "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
@@ -273,6 +308,15 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     "group" => &[("groups:id", "sid"), ("groups:kind", "group_kind")],
     "listOfMembers" => &[("groups:id", "sid")],
     "member" => &[("groups:id", "sid"), ("groups:idRef", "sid")],
+    //req package
+    //  These rows are the table's record of the element, not the live check: the type check never
+    //  visits a req element (no typed walk reaches one), so `req-10202` and `req-10205` are reported
+    //  by the value-rule rows of `constants::package_value_rules`, which the document pass applies to
+    //  every element. The rows are here because the table is the crate's one statement of what an
+    //  element's attributes are, and a reader who comes from a core element expects to find them.
+    //  `req:changedBy` is an `xs:string` in the schema and a URL by intent, so it has no type row:
+    //  the value rule that states the URL space is `req-20204`.
+    "changedMath" => &[("req:id", "sid"), ("req:viableWithoutChange", "boolean")],
 };
 
 pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
@@ -374,6 +418,10 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  is checked by the package's own pass, and putting it here would report it before the package's
     //  rules run (the same division comp uses for `comp:required`).
     "group" => &["groups:kind"],
+    //req package
+    //  Both attributes of a `changedMath` are required by rule `req-20203`: what changes the
+    //  mathematics, and whether the component is usable without understanding it.
+    "changedMath" => &["req:changedBy", "req:viableWithoutChange"],
 };
 
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -428,6 +476,8 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     //  says so: a `listOfGroups` of a model and a `listOfMembers` of a group.
     "listOfGroups" => &["group"],          // groups-20202
     "listOfMembers" => &["member"],        // groups-20307
+    //req package
+    "listOfChangedMaths" => &["changedMath"], // req-20104
 };
 
 pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -569,6 +619,20 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "group" => extended_sbase_children!("listOfMembers"),
     "listOfMembers" => extended_sbase_children!("member"),
     "member" => ALLOWED_SBASE_CHILDREN,
+    //req package
+    //  Written out rather than built from `extended_sbase_children!`, because that macro carries the
+    //  `listOfChangedMaths` child of every `SBase`: the container may not hold itself, and a
+    //  `changedMath` may hold no `listOfChangedMaths` at all (rule `req-20202`, and the specification
+    //  sentence the rule restates). The comp children stay, because comp extends `SBase` and states no
+    //  exception for these two elements.
+    "listOfChangedMaths" => &[
+        "notes",
+        "annotation",
+        "listOfReplacedElements",
+        "replacedBy",
+        "changedMath",
+    ],
+    "changedMath" => &["notes", "annotation", "listOfReplacedElements", "replacedBy"],
 };
 
 /// This lists the (optional) child elements that must be unique in each SBML Core element.
@@ -706,6 +770,11 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "group" => extended_sbase_children!("listOfMembers"),
     "listOfMembers" => extended_sbase_children!(),
     "member" => extended_sbase_children!(),
+    //req package
+    //  The items repeat, so neither row names an item; and neither names the `listOfChangedMaths`
+    //  child that the macro carries, for the reason the allowed-children rows give.
+    "listOfChangedMaths" => &["notes", "annotation", "listOfReplacedElements", "replacedBy"],
+    "changedMath" => &["notes", "annotation", "listOfReplacedElements", "replacedBy"],
 };
 
 // There are no required children in SBML core level 3 version 1
@@ -896,18 +965,50 @@ mod tests {
     /// the way they can go missing - and a missing name reports a legal comp document as an unknown
     /// child. The one exception is the `<sbml>` container, which is not derived from `SBase` and
     /// therefore permits neither.
+    /// The three children the `SBase`-extending packages add to `SBase` are permitted on every
+    /// `SBase`-derived element, so every row of the two child tables carries them.
+    ///
+    /// The rows are built from `extended_sbase_children!`, so a row that is written out by hand is
+    /// the way they can go missing - and a missing name reports a legal document as an unknown child.
+    /// There are five exceptions, and each is a decision the table states in place:
+    ///
+    ///  * `<sbml>` is not derived from `SBase` and permits none of the three;
+    ///  * `<listOfChangedMaths>` may not contain itself (a container holds statements);
+    ///  * `<changedMath>` may not carry a `listOfChangedMaths` at all: rule `req-20202` says so, and
+    ///    the specification's prose says why (the element has no mathematics of its own, so it may
+    ///    not itself have a `ChangedMath` child).
     #[test]
-    fn every_sbase_element_permits_the_comp_children() {
+    fn every_sbase_element_permits_the_package_children() {
+        let package_children = ["listOfReplacedElements", "replacedBy", "listOfChangedMaths"];
         for (element, children) in ALLOWED_CHILDREN.entries() {
-            if *element == "sbml" {
-                assert!(
-                    !children.contains(&"listOfReplacedElements")
-                        && !children.contains(&"replacedBy"),
-                    "the <sbml> container is not derived from SBase"
-                );
-                continue;
+            match *element {
+                "sbml" => {
+                    for child in package_children {
+                        assert!(
+                            !children.contains(&child),
+                            "the <sbml> container is not derived from SBase and permits no <{child}>"
+                        );
+                    }
+                    continue;
+                }
+                "listOfChangedMaths" | "changedMath" => {
+                    // The two rows of the Required Elements package, written out above: they keep the
+                    // comp children and omit the req one, for the reason their row's comment gives.
+                    for child in ["listOfReplacedElements", "replacedBy"] {
+                        assert!(
+                            children.contains(&child),
+                            "<{element}> does not permit <{child}>"
+                        );
+                    }
+                    assert!(
+                        !children.contains(&"listOfChangedMaths"),
+                        "<{element}> must not permit a list of its own statements"
+                    );
+                    continue;
+                }
+                _ => {}
             }
-            for child in ["listOfReplacedElements", "replacedBy"] {
+            for child in package_children {
                 assert!(
                     children.contains(&child),
                     "<{element}> does not permit <{child}>"
@@ -922,6 +1023,12 @@ mod tests {
                 assert!(
                     children.contains(&child),
                     "<{element}> does not permit <{child}>"
+                );
+            }
+            if !matches!(*element, "listOfChangedMaths" | "changedMath") {
+                assert!(
+                    children.contains(&"listOfChangedMaths"),
+                    "<{element}> does not permit <listOfChangedMaths>"
                 );
             }
         }

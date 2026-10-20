@@ -11,7 +11,7 @@ use biodivine_lib_sbml::xml::{
 use biodivine_lib_sbml::Sbml;
 use biodivine_lib_sbml::{
     xml::Namespace, NS_COMP, NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL,
-    NS_SBML_CORE, NS_XSI,
+    NS_REQ, NS_SBML_CORE, NS_XSI,
 };
 use biodivine_lib_xml_dom_sys::PyElement;
 use pyo3::prelude::*;
@@ -22,6 +22,7 @@ use crate::generated::comp::{
     PyExternalModelDefinition, PyModelDefinition, PyReplacedBy, PyReplacedElement,
 };
 use crate::generated::core::PyModel;
+use crate::generated::req::PyChangedMath;
 use crate::interrupt::run_interruptible;
 use crate::list::PySbmlList;
 use crate::validation::PySbmlIssue;
@@ -215,6 +216,32 @@ impl PySbml {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `listOfChangedMaths` child, as a list of `ChangedMath` objects, or `None`.
+    ///
+    /// The Required Elements package extends `SBase` as well, so the child is permitted on every SBML
+    /// object including the document container; each item states that another package or a custom
+    /// annotation changes the mathematics of this object.
+    #[getter]
+    fn changed_maths(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&SBase::changed_maths(&self.inner))
+            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
+    }
+
+    /// Creates the `changed_maths` list if it does not exist and returns it.
+    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
+        let view = SBase::changed_maths(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = self.inner.root().element().document().create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
             }
         }
     }
@@ -503,7 +530,7 @@ impl PySbml {
 /// The namespaces this library writes with, as the `(prefix, url)` pairs the Python module
 /// publishes. A namespace argument is looked up here, because the Rust API takes a
 /// `(&'static str, &'static str)` pair and a Python string is not one.
-const KNOWN_PREFIXES: [Namespace; 10] = [
+const KNOWN_PREFIXES: [Namespace; 11] = [
     NS_SBML_CORE,
     NS_MATHML,
     NS_XSI,
@@ -514,6 +541,7 @@ const KNOWN_PREFIXES: [Namespace; 10] = [
     NS_QUAL,
     NS_COMP,
     NS_GROUPS,
+    NS_REQ,
 ];
 
 /// The namespace a `(prefix, url)` pair names, or `None` when this library does not know it.
