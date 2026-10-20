@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Generate the PyO3 wrapper classes of `biodivine-lib-sbml-py-sys`.
 
-The object model of the library is 71 thin `XmlElement` wrappers with ~1500 typed members between
-them, and every member follows one of a handful of shapes (an attribute accessor, a child accessor,
-a constructor, an identity check, a cast). Writing them by hand would be ~1500 near-identical
+The object model of the library is 97 thin `XmlElement` wrapper classes with 2,172 generated members
+between them (both numbers are what `--report` prints, so they are measured rather than maintained by
+hand), and every member follows one of a handful of shapes (an attribute accessor, a child accessor,
+a constructor, an identity check, a cast). Writing them by hand would be thousands of near-identical
 methods whose only variation is a type name; generating them from the same inventory that
 `BINDINGS.md` is generated from keeps the two in step by construction: a member that the table calls
 *bound* is generated, and a member the generator cannot express is reported here and moved to the
@@ -45,6 +46,7 @@ MODULE_FILES = {
     "constraint": "constraint.rs",
     "comp": "comp.rs",
     "groups": "groups.rs",
+    "multi": "multi.rs",
     "req": "req.rs",
     "math": "math_elements.rs",
 }
@@ -91,6 +93,9 @@ ENUM_VALUE_TYPES = {
     "XsiType",
     "RuleKind",
     "SbmlIssueSeverity",
+    "Relation",
+    "BindingStatus",
+    "RepresentationType",
 }
 
 #: The Python type of an attribute that holds a value enumeration.
@@ -108,6 +113,18 @@ HAND_WRITTEN_TYPES = {"math::Math"}
 #: shapes above cannot express (it returns a Rust dispatch enumeration, or a value whose Python
 #: form is a different class); the snippet is emitted into the generated class.
 HAND_WRITTEN: dict[str, str] = {
+    # The group's children are its features, and appending is how the group grows. The Rust method
+    # returns `()`, which none of the generated shapes covers (they all answer a value); the Python
+    # form appends the feature the caller passes, as `SbmlList.push` does for a list.
+    "multi::SubListOfSpeciesFeatures::push_species_feature": '''
+    /// Appends `feature` as the last `speciesFeature` child of this group.
+    ///
+    /// The children of the element are its features, so this is how a group grows; the container
+    /// is left as it is, so this is `push` and not `append` of a list.
+    fn push_species_feature(&self, feature: PySpeciesFeature) {
+        self.inner.push_species_feature(feature.inner);
+    }
+''',
     # `cast` returns the Rust dispatch enumeration `RuleTypes`; the useful Python form is the
     # concrete rule object, so the binding returns that instead of exposing the enumeration.
     "core::AbstractRule::cast": '''
@@ -372,6 +389,15 @@ class Generator:
             optional=not property_required(signature),
             call=call,
         )
+        if not member.code:
+            # An attribute whose value type is in neither conversion table. Report it, so it moves
+            # to the manifest's explicit exceptions (where it carries a reason) instead of
+            # disappearing from the wrappers while the manifest still calls it bound.
+            member.unsupported = (
+                f"no value type for `{value}` of `{name}`: it is in neither VALUE_TYPES "
+                "nor ENUM_VALUE_TYPES"
+            )
+            return
 
     def property_code(
         self, name: str, value: str, required: bool, optional: bool, call: str | None = None

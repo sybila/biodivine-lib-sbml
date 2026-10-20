@@ -180,6 +180,11 @@ pub mod layout;
 /// [`MathNode`][math::MathNode], the declared element types of the subset, and the closed operator
 /// and constant sets.
 pub mod math;
+/// The **Multistate, Multicomponent and Multicompartment Species** package (`multi`): the
+/// [`SpeciesType`][multi::SpeciesType] hierarchies that make a species a structure, the
+/// [`SpeciesFeature`][multi::SpeciesFeature] states its components are in, and the compartment and
+/// binding-site relationships the package adds to the core object model.
+pub mod multi;
 /// The **Qual** (Qualitative Models) package: [`QualitativeSpecies`][qual::QualitativeSpecies],
 /// [`Transition`][qual::Transition] and their inputs, outputs and terms.
 pub mod qual;
@@ -229,11 +234,12 @@ pub use crate::cancellation::CancellationCheck;
 /// extends; see its own documentation for exactly what a membership in that set means.
 pub use crate::constants::namespaces::{
     is_package_namespace_of, package_of_namespace_url, package_urls_of, written_url_of,
-    COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS, NS_COMP,
-    NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_REQ, NS_SBML_CORE,
-    NS_XSI, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS, SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML,
-    URL_MATHML, URL_PACKAGE_COMP, URL_PACKAGE_FBC, URL_PACKAGE_GROUPS, URL_PACKAGE_LAYOUT,
-    URL_PACKAGE_QUAL, URL_PACKAGE_REQ, URL_SBML_CORE, URL_XSI,
+    COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS,
+    MULTI_NAMESPACE_URLS, NS_COMP, NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML,
+    NS_MULTI, NS_QUAL, NS_REQ, NS_SBML_CORE, NS_XSI, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS,
+    SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML, URL_MATHML, URL_PACKAGE_COMP, URL_PACKAGE_FBC,
+    URL_PACKAGE_GROUPS, URL_PACKAGE_LAYOUT, URL_PACKAGE_MULTI, URL_PACKAGE_QUAL, URL_PACKAGE_REQ,
+    URL_SBML_CORE, URL_XSI,
 };
 
 /// Writes the `xsi:type` attribute of an element, declaring the XML Schema instance namespace on it

@@ -77,6 +77,67 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("AbstractRule", entry_abstract_rule)?;
+    let entry_abstract_species_feature = PyDict::new(py);
+    entry_abstract_species_feature.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_abstract_species_feature.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_abstract_species_feature.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_abstract_species_feature.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_abstract_species_feature.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("AbstractSpeciesFeature", entry_abstract_species_feature)?;
     let entry_abstract_term = PyDict::new(py);
     entry_abstract_term.set_item(
         "attributes",
@@ -579,6 +640,72 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("BVar", entry_b_var)?;
+    let entry_binding_site_species_type = PyDict::new(py);
+    entry_binding_site_species_type.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_binding_site_species_type.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_binding_site_species_type.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_binding_site_species_type.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_binding_site_species_type.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "expected_tag_name",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("BindingSiteSpeciesType", entry_binding_site_species_type)?;
     let entry_bounding_box = PyDict::new(py);
     entry_bounding_box.set_item(
         "attributes",
@@ -718,9 +845,16 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "attributes",
         PyList::new(
             py,
-            vec!["definition_url", "symbol", "units", "xml_element"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "definition_url",
+                "representation_type",
+                "species_reference",
+                "symbol",
+                "units",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_ci.set_item(
@@ -809,8 +943,10 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "compartment_type",
                 "constant",
                 "id",
+                "is_type",
                 "meta_id",
                 "name",
                 "sbml_root",
@@ -837,9 +973,13 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "compartment_references",
+                "replaced_elements",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_compartment.set_item(
@@ -940,6 +1080,70 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("CompartmentGlyph", entry_compartment_glyph)?;
+    let entry_compartment_reference = PyDict::new(py);
+    entry_compartment_reference.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "compartment",
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_compartment_reference.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_compartment_reference.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_compartment_reference.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_compartment_reference.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("CompartmentReference", entry_compartment_reference)?;
     let entry_constraint = PyDict::new(py);
     entry_constraint.set_item(
         "attributes",
@@ -2437,6 +2641,71 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Group", entry_group)?;
+    let entry_in_species_type_bond = PyDict::new(py);
+    entry_in_species_type_bond.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "binding_site1",
+                "binding_site2",
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_in_species_type_bond.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_in_species_type_bond.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_in_species_type_bond.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_in_species_type_bond.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("InSpeciesTypeBond", entry_in_species_type_bond)?;
     let entry_initial_assignment = PyDict::new(py);
     entry_initial_assignment.set_item(
         "attributes",
@@ -2502,6 +2771,73 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("InitialAssignment", entry_initial_assignment)?;
+    let entry_intra_species_reaction = PyDict::new(py);
+    entry_intra_species_reaction.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "compartment",
+                "id",
+                "meta_id",
+                "name",
+                "reversible",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_intra_species_reaction.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_intra_species_reaction.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_intra_species_reaction.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_intra_species_reaction.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("IntraSpeciesReaction", entry_intra_species_reaction)?;
     let entry_kinetic_law = PyDict::new(py);
     entry_kinetic_law.set_item(
         "attributes",
@@ -2987,6 +3323,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "replaced_elements",
                 "rules",
                 "species",
+                "species_types",
                 "submodels",
                 "transitions",
                 "unit_definitions",
@@ -3096,6 +3433,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "compartment_reference",
                 "id",
                 "meta_id",
                 "name",
@@ -3154,6 +3492,72 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("ModifierSpeciesReference", entry_modifier_species_reference)?;
+    let entry_multi_species_type = PyDict::new(py);
+    entry_multi_species_type.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_multi_species_type.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_multi_species_type.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_multi_species_type.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_multi_species_type.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "expected_tag_name",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("MultiSpeciesType", entry_multi_species_type)?;
     let entry_objective = PyDict::new(py);
     entry_objective.set_item(
         "attributes",
@@ -3328,6 +3732,71 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Otherwise", entry_otherwise)?;
+    let entry_outward_binding_site = PyDict::new(py);
+    entry_outward_binding_site.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "binding_status",
+                "component",
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_outward_binding_site.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_outward_binding_site.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_outward_binding_site.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_outward_binding_site.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("OutwardBindingSite", entry_outward_binding_site)?;
     let entry_parameter = PyDict::new(py);
     entry_parameter.set_item(
         "attributes",
@@ -3616,6 +4085,73 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Port", entry_port)?;
+    let entry_possible_species_feature_value = PyDict::new(py);
+    entry_possible_species_feature_value.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "numeric_value",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_possible_species_feature_value.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_possible_species_feature_value.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_possible_species_feature_value.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_possible_species_feature_value.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item(
+        "PossibleSpeciesFeatureValue",
+        entry_possible_species_feature_value,
+    )?;
     let entry_priority = PyDict::new(py);
     entry_priority.set_item(
         "attributes",
@@ -3956,6 +4492,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             vec![
                 "compartment",
                 "id",
+                "is_intra_species_reaction",
                 "meta_id",
                 "name",
                 "reversible",
@@ -4484,6 +5021,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "name",
                 "sbml_root",
                 "sbo_term",
+                "species_type",
                 "substance_units",
                 "xml_element",
             ]
@@ -4504,9 +5042,14 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "outward_binding_sites",
+                "replaced_elements",
+                "species_features",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species.set_item(
@@ -4537,6 +5080,207 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Species", entry_species)?;
+    let entry_species_feature = PyDict::new(py);
+    entry_species_feature.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "component",
+                "id",
+                "meta_id",
+                "name",
+                "occur",
+                "sbml_root",
+                "sbo_term",
+                "species_feature_type",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements", "values"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "expected_tag_name",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("SpeciesFeature", entry_species_feature)?;
+    let entry_species_feature_type = PyDict::new(py);
+    entry_species_feature_type.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "occur",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature_type.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature_type.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec![
+                "changed_maths",
+                "possible_species_feature_values",
+                "replaced_elements",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature_type.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature_type.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("SpeciesFeatureType", entry_species_feature_type)?;
+    let entry_species_feature_value = PyDict::new(py);
+    entry_species_feature_value.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "value",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature_value.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature_value.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature_value.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_feature_value.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("SpeciesFeatureValue", entry_species_feature_value)?;
     let entry_species_glyph = PyDict::new(py);
     entry_species_glyph.set_item(
         "attributes",
@@ -4611,6 +5355,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "compartment_reference",
                 "constant",
                 "id",
                 "meta_id",
@@ -4638,9 +5383,13 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "replaced_elements",
+                "species_type_component_maps",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_reference.set_item(
@@ -4747,6 +5496,349 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("SpeciesReferenceGlyph", entry_species_reference_glyph)?;
+    let entry_species_type = PyDict::new(py);
+    entry_species_type.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "compartment",
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec![
+                "changed_maths",
+                "in_species_type_bonds",
+                "replaced_elements",
+                "species_feature_types",
+                "species_type_component_indexes",
+                "species_type_instances",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("SpeciesType", entry_species_type)?;
+    let entry_species_type_component_index = PyDict::new(py);
+    entry_species_type_component_index.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "component",
+                "id",
+                "identifying_parent",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_component_index.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_component_index.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_component_index.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_component_index.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item(
+        "SpeciesTypeComponentIndex",
+        entry_species_type_component_index,
+    )?;
+    let entry_species_type_component_map_in_product = PyDict::new(py);
+    entry_species_type_component_map_in_product.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "id",
+                "meta_id",
+                "name",
+                "product_component",
+                "reactant",
+                "reactant_component",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_component_map_in_product.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_component_map_in_product.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_component_map_in_product.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_component_map_in_product.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item(
+        "SpeciesTypeComponentMapInProduct",
+        entry_species_type_component_map_in_product,
+    )?;
+    let entry_species_type_instance = PyDict::new(py);
+    entry_species_type_instance.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "compartment_reference",
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "species_type",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_instance.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_instance.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_instance.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_species_type_instance.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("SpeciesTypeInstance", entry_species_type_instance)?;
+    let entry_sub_list_of_species_features = PyDict::new(py);
+    entry_sub_list_of_species_features.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "component",
+                "id",
+                "meta_id",
+                "name",
+                "relation",
+                "sbml_root",
+                "sbo_term",
+                "species_features",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_sub_list_of_species_features.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_sub_list_of_species_features.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_sub_list_of_species_features.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element", "push_species_feature", "upcast"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_sub_list_of_species_features.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "cast_from_super",
+                "element_names",
+                "expected_tag_name",
+                "matches_element",
+                "new",
+                "new_empty",
+                "try_cast_from_super",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item(
+        "SubListOfSpeciesFeatures",
+        entry_sub_list_of_species_features,
+    )?;
     let entry_submodel = PyDict::new(py);
     entry_submodel.set_item(
         "attributes",

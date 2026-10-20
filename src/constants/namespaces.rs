@@ -290,6 +290,28 @@ pub const URL_PACKAGE_REQ: &str = "http://www.sbml.org/sbml/level3/version1/req/
 /// package is checked against documents the crate's tests build rather than against the corpus.
 pub const REQ_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_REQ];
 
+/// The namespace URL of the **Multistate, Multicomponent and Multicompartment Species** package
+/// (`multi`), Version 1.
+pub const URL_PACKAGE_MULTI: &str = "http://www.sbml.org/sbml/level3/version1/multi/version1";
+
+/// The accepted namespace URL set of the **Multistate, Multicomponent and Multicompartment
+/// Species** package.
+///
+/// The package has one namespace, and the URL never changed while the specification went through
+/// sixteen released revisions (1.0.1 to 1.1.2): the released documents, the two RelaxNG schemas
+/// (`RelaxNG/sbml-multi/sbml-multi.rng:16` and its MathML companion `mml-multi.rng`) and every
+/// rule of the validation appendix state this one URL. 146 documents of the compared corpus halves
+/// bind it, and every one of them is a Level 3 Version 1 document.
+///
+/// The content model this crate describes is the released 1.1.2 one, because the RelaxNG schema in
+/// this checkout reflects Version 1 Release 0.6 (April 2016) and is behind the released
+/// specification in two places the corpus follows: the schema has no `bindingSiteSpeciesType`
+/// element (the released Section 3.8.5 defines the class), and its `subListOfSpeciesFeatures`
+/// carries `relation` as an *optional* attribute (`RelaxNG/sbml-multi/sbml-multi.rng`) where rule
+/// `multi-21207` of the released specification makes it required (the change came in 1.1.rc5).
+/// [`crate::multi`] states which document each element's shape was read from.
+pub const MULTI_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_MULTI];
+
 /// The namespace URL of the **Distributions** package (Version 1), the only published version.
 ///
 /// This crate does not model the package: it has no type, no accessor and no element row for any of
@@ -336,6 +358,7 @@ pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
         "comp" => Some(COMP_NAMESPACE_URLS),
         "groups" => Some(GROUPS_NAMESPACE_URLS),
         "req" => Some(REQ_NAMESPACE_URLS),
+        "multi" => Some(MULTI_NAMESPACE_URLS),
         _ => None,
     }
 }
@@ -443,6 +466,10 @@ pub const NS_GROUPS: Namespace = ("groups", URL_PACKAGE_GROUPS);
 /// The namespace of the **Required Elements** package, as the `(prefix, url)` pair this crate
 /// writes names with.
 pub const NS_REQ: Namespace = ("req", URL_PACKAGE_REQ);
+
+/// The namespace of the **Multistate, Multicomponent and Multicompartment Species** package, as the
+/// `(prefix, url)` pair this crate writes names with.
+pub const NS_MULTI: Namespace = ("multi", URL_PACKAGE_MULTI);
 
 /// The namespace of the **FBC** package, as the `(prefix, url)` pair this crate writes names
 /// with.
@@ -558,7 +585,7 @@ pub(crate) fn is_foreign_namespace(url: &str) -> bool {
 /// ([`FBC_NAMESPACE_URLS`], ...), reached through [`package_urls_of`] and
 /// [`package_of_namespace_url`]. A package version therefore does not take a second entry here; it
 /// takes one in the URL set of its package.
-pub(crate) const KNOWN_NAMESPACES: [Namespace; 7] = [
+pub(crate) const KNOWN_NAMESPACES: [Namespace; 8] = [
     NS_SBML_CORE,
     NS_LAYOUT,
     NS_QUAL,
@@ -566,6 +593,7 @@ pub(crate) const KNOWN_NAMESPACES: [Namespace; 7] = [
     NS_COMP,
     NS_GROUPS,
     NS_REQ,
+    NS_MULTI,
 ];
 
 /// The conventional prefixes of the SBML *packages* this crate types, in alphabetical order.

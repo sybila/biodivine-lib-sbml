@@ -630,13 +630,14 @@ RULES: list[Rule] = [
         "the omitted constructor of a supertype",
         "not bound",
         "- (the concrete classes have constructors)",
-        "`AbstractRule`, `AbstractTerm` and `Association` are supertypes whose first declared name "
-        "is that of a concrete sibling, so the crate deliberately omits their generated identity "
-        "constructor: a bare element of such a type is not what a caller wants. The concrete classes "
-        "(`AlgebraicRule`, `DefaultTerm`, `GeneProductRef`, ...) have their constructors, and the "
+        "`AbstractRule`, `AbstractTerm`, `Association`, `SpeciesType` and `AbstractSpeciesFeature` "
+        "are supertypes whose first declared name is that of a concrete sibling, so the crate "
+        "deliberately omits their generated identity constructor: a bare element of such a type is "
+        "not what a caller wants. The concrete classes (`AlgebraicRule`, `DefaultTerm`, "
+        "`GeneProductRef`, `MultiSpeciesType`, `SpeciesFeature`, ...) have their constructors, and the "
         "declared form of the omitted one is still reachable through those.",
         lambda item: item.path.rpartition("::")[0].rpartition("::")[2]
-        in {"AbstractRule", "AbstractTerm", "Association"}
+        in {"AbstractRule", "AbstractTerm", "Association", "SpeciesType", "AbstractSpeciesFeature"}
         and item.path.rpartition("::")[2] in {"new_empty", "new_empty_named", "default"},
     ),
     Rule(
@@ -977,6 +978,7 @@ RULES: list[Rule] = [
             "FBC_NAMESPACE_URLS",
             "GROUPS_NAMESPACE_URLS",
             "LAYOUT_NAMESPACE_URLS",
+            "MULTI_NAMESPACE_URLS",
             "REQ_NAMESPACE_URLS",
             "QUAL_NAMESPACE_URLS",
         },
@@ -1039,6 +1041,9 @@ RULES: list[Rule] = [
             "CnType",
             "XsiType",
             "GroupKind",
+            "Relation",
+            "BindingStatus",
+            "RepresentationType",
             "MathOperator",
             "MathConstant",
             "MathArity",
@@ -1422,8 +1427,11 @@ Two decisions shape the whole mapping, and both are visible in the rules below:
 
 The classification is the first rule that matches, so the table below is the derivation of every
 row: each rule states what it matches, the outcome, and the reason recorded on the row. The `items`
-column is the number of items the rule classified, and the sum over all rules equals the size of the
-inventory (the script fails otherwise).
+column is the number of items the rule classified. Two kinds of row account for the rest of the
+inventory: the `R-exception` rows at the end each count one item, and a member of a type that is
+itself not bound (a view struct, a value newtype, the element newtype) inherits its type's row
+instead of matching a rule of its own. The Inventory section prints the three numbers and the script
+fails when they do not add up to the inventory.
 
 | rule | matches | status | python surface | reason | items |
 | --- | --- | --- | --- | --- | --- |
@@ -1467,6 +1475,24 @@ def emit(items: list[Item], rules: list[Rule], rustdoc_version: str, source_coun
         lines.append(
             f"| `R-exception` | `{path}` | **{status}** | {python} | {reason} | 1 |"
         )
+    # The three parts have to add up to the inventory, or the page describes a document it did not
+    # read: an item is either counted by a rule's `items` cell, an explicit exception, or a member
+    # that inherited its type's row (its type is not bound, so no rule of its own matched). An
+    # exception is counted twice by that sentence (its rule classified it before the exception took
+    # its row over), so the identity subtracts the overlap rather than moving items between rows: the
+    # `items` cell keeps meaning "the number of items this rule classified".
+    counted = {path for rule in rules for path in rule.matched}
+    exceptions_in_inventory = [item for item in items if item.rule == "exception"]
+    inherited = [item for item in items if item.rule != "exception" and item.path not in counted]
+    overlap = sum(1 for item in exceptions_in_inventory if item.path in counted)
+    column = sum(len(rule.matched) for rule in rules)
+    total = column + len(exceptions_in_inventory) + len(inherited) - overlap
+    if total != len(items):
+        raise SystemExit(
+            "the rules table does not account for the inventory: "
+            f"{column} counted by rules + {len(exceptions_in_inventory)} exceptions + "
+            f"{len(inherited)} inherited members - {overlap} counted twice != {len(items)} items"
+        )
     lines.append("")
     lines.append("## Inventory")
     lines.append("")
@@ -1476,6 +1502,16 @@ def emit(items: list[Item], rules: list[Rule], rustdoc_version: str, source_coun
         f"**{len(unbound)} are not bound**. Every row names the rule that classified it, so the "
         f"reason for a `not bound` row is the reason of its rule in the table above (and the row "
         f"itself states it where the item is an explicit exception)."
+    )
+    lines.append("")
+    lines.append(
+        f"The three parts add up to that total: **{column}** items are counted in the `items` "
+        f"column of the table above, **{len(exceptions_in_inventory)}** are the explicit "
+        f"exceptions and **{len(inherited)}** are members of a type that is not bound, which "
+        f"inherit the row of their type. The three numbers count **{overlap}** of the exceptions "
+        f"twice, because the rule that classified an item before the exception took its row over "
+        f"still lists it: {column} + {len(exceptions_in_inventory)} + {len(inherited)} - {overlap} "
+        f"= {len(items)}."
     )
     lines.append("")
     lines.append(

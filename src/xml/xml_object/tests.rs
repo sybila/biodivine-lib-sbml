@@ -28,6 +28,7 @@ use crate::comp::{
     Deletion, ExternalModelDefinition, ModelDefinition, Port, ReplacedBy, ReplacedElement,
     SBaseRef, Submodel,
 };
+use crate::constants::namespaces::NS_MULTI;
 use crate::constants::namespaces::{
     NS_COMP, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_REQ, NS_SBML_CORE,
     URL_MATHML, URL_SBML_CORE, URL_XSI,
@@ -52,6 +53,13 @@ use crate::math::{
     Annotation, AnnotationXml, Apply, BVar, Ci, Cn, Csymbol, Degree, Lambda, Logbase, Math,
     Otherwise, Piece, Piecewise, Semantics, Sep,
 };
+use crate::multi::{
+    AbstractSpeciesFeature, BindingSiteSpeciesType, CompartmentReference, InSpeciesTypeBond,
+    IntraSpeciesReaction, MultiSpeciesType, OutwardBindingSite, PossibleSpeciesFeatureValue,
+    SpeciesFeature, SpeciesFeatureType, SpeciesFeatureValue, SpeciesType,
+    SpeciesTypeComponentIndex, SpeciesTypeComponentMapInProduct, SpeciesTypeInstance,
+    SubListOfSpeciesFeatures,
+};
 use crate::qual::{
     AbstractTerm, DefaultTerm, FunctionTerm, QualInput, QualOutput, QualitativeSpecies, Transition,
 };
@@ -63,8 +71,8 @@ use crate::Sbml;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-/// The names of all 82 wrapper types of this crate, in one place, so that the checks below cannot
-/// cover 78 of them by accident. Every macro that is applied to this list fails to compile when a
+/// The names of all 98 wrapper types of this crate, in one place, so that the checks below cannot
+/// cover 94 of them by accident. Every macro that is applied to this list fails to compile when a
 /// type is added to it without an implementation of the trait it exercises.
 macro_rules! for_each_object_type {
     ($action:ident) => {
@@ -158,7 +166,24 @@ macro_rules! for_each_object_type {
             Group,
             Member,
             // req
-            ChangedMath
+            ChangedMath,
+            // multi
+            SpeciesType,
+            MultiSpeciesType,
+            BindingSiteSpeciesType,
+            SpeciesFeatureType,
+            PossibleSpeciesFeatureValue,
+            SpeciesTypeInstance,
+            SpeciesTypeComponentIndex,
+            InSpeciesTypeBond,
+            OutwardBindingSite,
+            AbstractSpeciesFeature,
+            SpeciesFeature,
+            SpeciesFeatureValue,
+            SubListOfSpeciesFeatures,
+            CompartmentReference,
+            SpeciesTypeComponentMapInProduct,
+            IntraSpeciesReaction
         )
     };
 }
@@ -310,14 +335,14 @@ fn the_identity_table_covers_every_wrapper_type_exactly_once() {
     let identities = identities();
     assert_eq!(
         identities.len(),
-        82,
-        "The table must cover all 82 wrapper types."
+        98,
+        "The table must cover all 98 wrapper types."
     );
     let names = identities
         .iter()
         .map(|(type_name, ..)| *type_name)
         .collect::<BTreeSet<_>>();
-    assert_eq!(names.len(), 82, "Two rows share a type name.");
+    assert_eq!(names.len(), 98, "Two rows share a type name.");
 
     // Every element name is recognized by at least one type of its namespace, and every
     // namespace that appears is one of the namespaces this crate supports.
@@ -329,6 +354,7 @@ fn the_identity_table_covers_every_wrapper_type_exactly_once() {
         NS_COMP.1,
         NS_GROUPS.1,
         NS_REQ.1,
+        NS_MULTI.1,
         crate::constants::namespaces::URL_MATHML,
     ]);
     for (type_name, _, _, namespace) in identities.iter() {
@@ -380,6 +406,14 @@ fn the_multi_name_types_recognize_exactly_the_names_of_the_specification() {
         // The comp package declares its recursive reference element under two names and deprecates
         // the lower-case one (rule `comp-20711`); both are legal, and this crate writes the first.
         ("SBaseRef", &["sBaseRef", "sbaseRef"]),
+        // The multi package writes its species type hierarchy as two element names and expresses
+        // the children of a `listOfSpeciesFeatures` as one of two names; neither class has a common
+        // superclass in the schema, so the crate declares the reading types here.
+        ("SpeciesType", &["speciesType", "bindingSiteSpeciesType"]),
+        (
+            "AbstractSpeciesFeature",
+            &["speciesFeature", "subListOfSpeciesFeatures"],
+        ),
     ];
     let identities = identities();
     for (type_name, names) in expected {
@@ -574,8 +608,8 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     // constructed, and the table cannot shrink silently.
     let rows = identities().len();
     assert_eq!(
-        rows, 82,
-        "The identity table must cover all 82 wrapper types."
+        rows, 98,
+        "The identity table must cover all 98 wrapper types."
     );
     assert_eq!(
         constructed.len() + omitted.len(),
@@ -585,8 +619,8 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     );
     assert_eq!(
         constructed.len(),
-        79,
-        "Exactly the 79 types that declare an element of their own have a constructor."
+        93,
+        "Exactly the 93 types that declare an element of their own have a constructor."
     );
     assert_eq!(
         omitted.iter().copied().collect::<BTreeSet<_>>(),
@@ -596,7 +630,13 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     );
     assert_eq!(
         omitted.iter().copied().collect::<BTreeSet<_>>(),
-        BTreeSet::from(["AbstractRule", "AbstractTerm", "Association"]),
+        BTreeSet::from([
+            "AbstractRule",
+            "AbstractSpeciesFeature",
+            "AbstractTerm",
+            "Association",
+            "SpeciesType",
+        ]),
         "The derived omission set changed."
     );
 
@@ -653,6 +693,7 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
             (NS_COMP.1, 8),      // comp: all 8 declarations have a constructor
             (NS_GROUPS.1, 2),    // groups: both declarations have a constructor
             (NS_REQ.1, 1),       // req: the one element class of the package
+            (NS_MULTI.1, 14), // multi: 16 declarations, `SpeciesType` and `AbstractSpeciesFeature` omitted
         ]),
         "The namespaces the constructors produced changed."
     );
@@ -1236,8 +1277,8 @@ fn the_creation_paths_of_the_crate_are_enumerated() {
         "The child-accessor scan found {read_pairs} sites instead of 32: a changed count is either          a new accessor (add it to the pins and to the identity table) or a lost one. The two          sites the comp package added are `SBase::replaced_by` (a default method of the trait, so          every SBML object reads it) and `SBaseRef::s_base_ref` (the recursive reference); its          list-typed sibling `SBase::replaced_elements` is not a single-child accessor and is          covered by the creation scan instead."
     );
     assert_eq!(
-        identity_sites, 60,
-        "The creation scan found {identity_sites} identity-derived creation sites instead of 60: a          changed count is either a new constructor or a site that stopped deriving its element          from its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by          name; the scan now skips every `tests.rs` (test sources are not the surface it pins), so          the one site of `math/tests.rs` no longer takes part in it. The comp package added eight          sites, one per typed constructor, and the groups package two (`Group` and `Member`) and          the req package one (`ChangedMath`)."
+        identity_sites, 74,
+        "The creation scan found {identity_sites} identity-derived creation sites instead of 74: a          changed count is either a new constructor or a site that stopped deriving its element          from its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by          name; the scan now skips every `tests.rs` (test sources are not the surface it pins), so          the one site of `math/tests.rs` no longer takes part in it. The comp package added eight          sites, one per typed constructor, and the groups package two (`Group` and `Member`) and          the req package one (`ChangedMath`)."
     );
 }
 
@@ -1456,10 +1497,31 @@ fn multi_kind_list_members(list: &str) -> &'static [&'static str] {
         "listOfRules" => &["algebraicRule", "assignmentRule", "rateRule"],
         // SBML L3V2 core, `listOfReactants` / `listOfProducts`: speciesReference.
         "listOfReactants" | "listOfProducts" => &["speciesReference"],
+        // SBML L3V2 core, `listOfReactions`: reaction, plus the multi package's
+        // `intraSpeciesReaction`, which is a reaction that happens inside one species (multi
+        // specification, Section 3.21, `listOfReactions.datatype` of `sbml-multi.rng`).
+        "listOfReactions" => &["reaction", "intraSpeciesReaction"],
         // SBML L3V2 core, `listOfModifiers`: modifierSpeciesReference.
         "listOfModifiers" => &["modifierSpeciesReference"],
         // qual specification, `listOfFunctionTerms`: functionTerm* plus exactly one defaultTerm.
         "listOfFunctionTerms" => &["functionTerm", "defaultTerm"],
+        // multi specification, `listOfSpeciesTypes`: speciesType | bindingSiteSpeciesType. The key
+        // singularizes to `speciesType` as well, so this entry is a pin rather than a repair: it
+        // records that the second name is a member the singular does not derive.
+        "listOfSpeciesTypes" => &["speciesType", "bindingSiteSpeciesType"],
+        // multi specification, `listOfSpeciesFeatures`: speciesFeature | subListOfSpeciesFeatures.
+        "listOfSpeciesFeatures" => &["speciesFeature", "subListOfSpeciesFeatures"],
+        // multi specification, `listOfSpeciesTypeComponentMapsInProduct`: the key's plural is on
+        // `Maps`, so no singular of the whole key is an element name (`speciesTypeComponentMapInProduct`
+        // is), and the item name has to be stated.
+        "listOfSpeciesTypeComponentMapsInProduct" => &["speciesTypeComponentMapInProduct"],
+        // multi specification, `listOfInSpeciesTypeBonds`: the singular of the key is
+        // `inSpeciesTypeBond`, which the derivation already produces; this entry is the pin that
+        // says so next to the others of the package.
+        "listOfInSpeciesTypeBonds" => &["inSpeciesTypeBond"],
+        // multi specification, `listOfSpeciesTypeComponentIndexes`: the plural of `Index` is
+        // `Indexes`, so the item name (`speciesTypeComponentIndex`) is not a singular of the key.
+        "listOfSpeciesTypeComponentIndexes" => &["speciesTypeComponentIndex"],
         _ => &[],
     }
 }
@@ -1488,11 +1550,15 @@ fn list_item_candidates(list: &str) -> BTreeSet<String> {
 /// inside their parent, so an `<and>` element legitimately holds several `<and>` children and must
 /// not be listed as unique.
 ///
-/// This is the only member of that class, and it is why the recon's disposition table carries a
+/// The multi package writes a group of features the same way: a `<multi:subListOfSpeciesFeatures>`
+/// holds two or more `<multi:speciesFeature>` children directly, with no `listOf` container between
+/// them (rule `multi-21216` requires at least two), so its row must permit the repeated child.
+///
+/// These are the only members of that class, and it is why the recon's disposition table carries a
 /// "rule limitation" entry for `and`/`or`: those two keys are handled here rather than by an entry of
 /// [`ELEMENT_NAME_EXCEPTIONS`], because their children *are* names the object model knows — what the
 /// completeness rule must not require is that they be unique.
-const REPEATABLE_CHILD_KEYS: &[&str] = &["and", "or"];
+const REPEATABLE_CHILD_KEYS: &[&str] = &["and", "or", "subListOfSpeciesFeatures"];
 
 /// The elements whose child *cardinality* is decided by a dedicated check instead of by
 /// `UNIQUE_CHILDREN`, with the check that owns it.
@@ -1760,6 +1826,13 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // single child across both spellings, which a per-name row cannot express, so the comp
     // validation pass counts them and the rows no longer name them.
     //
+    // Re-measured when the multi package joined the identity table: its twelve containers add 24
+    // keys (two of them in three tables), its classes add their rows, and one requirement left the
+    // table in the other direction: the presence half of `multi-21407` (a species feature has a
+    // `listOfSpeciesFeatureValues`) is not a `REQUIRED_CHILDREN` row, because the corpus's own pass
+    // documents state a feature without the list (`multi-10309-pass-00-01`). The row's two names,
+    // its key and its value, are the two the count lost.
+    //
     // Re-measured when the typed MathML layer joined the identity table: the 15 declared MathML
     // types grow the *universe* (asserted by the guard below the scan) but none of their names occurs
     // in these three tables — every occurrence of them in `src/constants/element.rs` is in the
@@ -1767,15 +1840,15 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // MathML content dictionary rather than the object model. So the counts and the findings are
     // unchanged, and a delta here would mean a MathML name leaked into an SBML table.
     assert_eq!(
-        checked, 1614,
-        "The element-name scan checked {checked} names instead of 1614."
+        checked, 1991,
+        "The element-name scan checked {checked} names instead of 1991."
     );
     assert_eq!(
         counts,
         BTreeMap::from([
-            ("REQUIRED_CHILDREN", (33, 34)),
-            ("ALLOWED_CHILDREN", (108, 705)),
-            ("UNIQUE_CHILDREN", (107, 627)),
+            ("REQUIRED_CHILDREN", (43, 44)),
+            ("ALLOWED_CHILDREN", (133, 866)),
+            ("UNIQUE_CHILDREN", (132, 773)),
         ]),
         "The per-table key/value counts changed."
     );
@@ -1801,16 +1874,17 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
              {candidates:?}"
         );
     }
-    // A container key is counted once per table it is a key of, so 110 is 83 plus the comp package's
+    // A container key is counted once per table it is a key of, so 141 is 83 plus the comp package's
     // six containers in three tables, the groups package's two (`listOfGroups` in three tables,
-    // `listOfMembers` in four) and the req package's one (`listOfChangedMaths` in three).
+    // `listOfMembers` in four), the req package's one (`listOfChangedMaths` in three) and the multi
+    // package's twelve (two of them in three tables, the other ten in two).
     //
     // 83 rather than 84 since the `ListOfSubGlyphs` row left `REQUIRED_CHILDREN`: layout-20812 says
     // a `ListOfSubGlyphs` *may* contain eight kinds of glyph, so it has no required child at all and
     // only its `ALLOWED_CHILDREN` row describes it.
     assert_eq!(
-        containers, 110,
-        "The container rule saw {containers} `listOf*` keys instead of 110."
+        containers, 141,
+        "The container rule saw {containers} `listOf*` keys instead of 141."
     );
 
     let found = findings
@@ -2065,4 +2139,120 @@ fn a_doc_sentence_names_the_xml_name_the_code_actually_uses() {
         "The scan found {wrappers} wrapper sentence(s), fewer than the {WRAPPER_SENTENCES} it has to \
          see."
     );
+}
+
+/// The element names of the `multi` package: the 26 unique names of `RelaxNG/sbml-multi/sbml-multi.rng`
+/// (28 raw, two of them a second spelling of a container) and the reviewed specification's
+/// `bindingSiteSpeciesType`, which the schema in this checkout predates.
+///
+/// The list is written out rather than derived, because the RelaxNG file is not part of the crate:
+/// it is the statement of what a package the crate types has to answer for, and the test below fails
+/// when a name of it has neither a wrapper type nor a row of the element tables.
+const MULTI_ELEMENT_NAMES: &[&str] = &[
+    "compartmentReference",
+    "inSpeciesTypeBond",
+    "intraSpeciesReaction",
+    "listOfCompartmentReferences",
+    "listOfInSpeciesTypeBonds",
+    "listOfOutwardBindingSites",
+    "listOfPossibleSpeciesFeatureValues",
+    "listOfSpeciesFeatureChanges",
+    "listOfSpeciesFeatureTypes",
+    "listOfSpeciesFeatureValues",
+    "listOfSpeciesFeatures",
+    "listOfSpeciesTypeComponentIndexes",
+    "listOfSpeciesTypeComponentMapsInProduct",
+    "listOfSpeciesTypeInstances",
+    "listOfSpeciesTypes",
+    "outwardBindingSite",
+    "possibleSpeciesFeatureValue",
+    "speciesFeature",
+    "speciesFeatureChange",
+    "speciesFeatureType",
+    "speciesFeatureValue",
+    "speciesType",
+    "speciesTypeComponentIndex",
+    "speciesTypeComponentMapInProduct",
+    "speciesTypeInstance",
+    "subListOfSpeciesFeatures",
+    // The reviewed specification's binding site class (Version 1 Release 1.1.2, Section 3.8.5).
+    "bindingSiteSpeciesType",
+];
+
+/// The two names of the schema that the released specification removed and this crate therefore does
+/// not type.
+///
+/// `SpeciesFeatureChange` and its container left the package in Version 1.0.7 (August 2016): the
+/// revision history of the released specification says the relations they expressed "can be inferred
+/// from the species type component map and the species of the mapped reactant and product"
+/// (`sbml-level-3/version-1/multi/spec/latex_src/background.tex`). No document of the corpus writes
+/// them. They are named here so that the test's silence about them is a decision rather than an
+/// omission.
+const MULTI_ELEMENT_NAMES_REMOVED: &[&str] =
+    &["speciesFeatureChange", "listOfSpeciesFeatureChanges"];
+
+/// Every element of the `multi` package has a wrapper type or a row of the element tables, and the
+/// names it does not have are exactly the two the released specification removed.
+///
+/// The completeness of a package is a claim of the module documentation, and until this test it was
+/// a claim no check repeated: a container whose row was dropped from one of the tables stayed
+/// documented, and a type that was renamed left its name in the Open list. This is the per-package
+/// counterpart of the element-name scan (which checks the opposite direction: that a row names
+/// something the crate knows).
+#[test]
+fn every_element_name_of_the_multi_package_is_typed_or_tabulated() {
+    use crate::constants::element::{
+        ALLOWED_ATTRIBUTES, ALLOWED_CHILDREN, ATTRIBUTE_TYPES, REQUIRED_ATTRIBUTES,
+        REQUIRED_CHILDREN, UNIQUE_CHILDREN,
+    };
+
+    // The element names the wrapper types declare.
+    let mut declared = identities()
+        .iter()
+        .flat_map(|(_, _, names, _)| names.iter().copied())
+        .collect::<BTreeSet<&str>>();
+    // The element names of the child tables: the items of a container, the children of a class, and
+    // the rows' own keys. Only *element* names take part: the values of the three attribute tables
+    // are attribute names, and three of the package's element names are also attribute names
+    // (`speciesType`, `speciesFeatureType`, `compartmentReference`), so admitting them would let the
+    // test pass with the element's type and every one of its rows removed.
+    for table in [ALLOWED_CHILDREN, UNIQUE_CHILDREN, REQUIRED_CHILDREN] {
+        for (key, values) in table.entries() {
+            declared.insert(key);
+            declared.extend(values.iter().copied());
+        }
+    }
+    // The rows of the three attribute tables describe an element, so their keys are element names
+    // too. `ATTRIBUTE_TYPES` has a different value type from the other two, so it is walked on its
+    // own.
+    for (key, _values) in ALLOWED_ATTRIBUTES.entries() {
+        declared.insert(key);
+    }
+    for (key, _values) in REQUIRED_ATTRIBUTES.entries() {
+        declared.insert(key);
+    }
+    for (key, _values) in ATTRIBUTE_TYPES.entries() {
+        declared.insert(key);
+    }
+
+    let absent = MULTI_ELEMENT_NAMES
+        .iter()
+        .copied()
+        .filter(|name| !declared.contains(name))
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        absent,
+        MULTI_ELEMENT_NAMES_REMOVED
+            .iter()
+            .copied()
+            .collect::<BTreeSet<_>>(),
+        "The names of the multi package that have no type and no table row changed."
+    );
+    // The two lists are disjoint, so the test above cannot pass by listing a name in both.
+    for name in MULTI_ELEMENT_NAMES_REMOVED {
+        assert!(
+            MULTI_ELEMENT_NAMES.contains(name),
+            "`{name}` is not a name of the schema this test reads."
+        );
+    }
 }

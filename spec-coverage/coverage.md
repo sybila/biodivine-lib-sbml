@@ -10,7 +10,7 @@ and the rule ids that appear in `src/`.
 | partial | the id occurs in `src/` but the rule is not declared in `validated-rules.txt` |
 | disabled | the rule is commented out in `validated-rules.txt` |
 | missing | the rule is neither implemented nor disabled |
-| harness-only | declared in `validated-rules.txt` but no rule id in `src/` |
+| harness-only | declared in `validated-rules.txt` but no rule id in `src/`: either the check lives in the test harness, or the crate satisfies the rule without emitting it (`10101`, `10104`), in which case the id is documented rather than reported |
 
 The `in_source` column is a substring match for the rule id as a quoted string literal
 anywhere in `src/`, so `partial` means "the id occurs somewhere in the sources", not
@@ -23,24 +23,24 @@ not as an estimate of completeness.
 | 1 | 1 | core | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | 1 | 2 | core | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | 2 | 1 | core | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 2 | 2 | core | 29 | 4 | 5 | 88 | 1 | 0 | 127 |
-| 2 | 3 | core | 31 | 4 | 6 | 119 | 1 | 0 | 161 |
-| 2 | 4 | core | 32 | 4 | 6 | 120 | 1 | 0 | 163 |
-| 2 | 5 | core | 33 | 4 | 6 | 121 | 2 | 0 | 166 |
+| 2 | 2 | core | 28 | 4 | 5 | 88 | 2 | 0 | 127 |
+| 2 | 3 | core | 30 | 4 | 6 | 119 | 2 | 0 | 161 |
+| 2 | 4 | core | 31 | 4 | 6 | 120 | 2 | 0 | 163 |
+| 2 | 5 | core | 32 | 4 | 6 | 121 | 3 | 0 | 166 |
 | 3 | 1 | arrays | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | 3 | 1 | comp | 59 | 0 | 0 | 42 | 0 | 0 | 101 |
-| 3 | 1 | core | 102 | 6 | 6 | 122 | 2 | 0 | 238 |
+| 3 | 1 | core | 101 | 6 | 6 | 122 | 3 | 0 | 238 |
 | 3 | 1 | distrib | 0 | 0 | 0 | 52 | 0 | 0 | 52 |
 | 3 | 1 | dyn | 1 | 0 | 0 | 49 | 0 | 0 | 50 |
 | 3 | 1 | fbc | 4 | 32 | 1 | 72 | 0 | 0 | 109 |
 | 3 | 1 | groups | 26 | 0 | 0 | 6 | 0 | 0 | 32 |
 | 3 | 1 | layout | 3 | 61 | 0 | 81 | 0 | 0 | 145 |
-| 3 | 1 | multi | 0 | 0 | 0 | 156 | 0 | 0 | 156 |
+| 3 | 1 | multi | 147 | 0 | 0 | 9 | 0 | 0 | 156 |
 | 3 | 1 | qual | 16 | 25 | 0 | 31 | 0 | 0 | 72 |
 | 3 | 1 | render | 0 | 0 | 0 | 238 | 0 | 0 | 238 |
 | 3 | 1 | req | 12 | 0 | 0 | 5 | 0 | 0 | 17 |
 | 3 | 1 | spatial | 0 | 0 | 0 | 336 | 0 | 0 | 336 |
 | 3 | 2 | comp | 59 | 0 | 0 | 39 | 0 | 0 | 98 |
-| 3 | 2 | core | 104 | 6 | 8 | 126 | 2 | 0 | 246 |
+| 3 | 2 | core | 103 | 6 | 8 | 126 | 3 | 0 | 246 |
 | 3 | 2 | dyn | 1 | 0 | 0 | 49 | 0 | 0 | 50 |
-| **all** | | | 512 | 146 | 38 | 1852 | 9 | 4 | 2561 |
+| **all** | | | 653 | 146 | 38 | 1705 | 15 | 4 | 2561 |

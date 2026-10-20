@@ -14,6 +14,39 @@ actually checks (``validated-rules.txt``) and the rule ids that appear in the Ru
 and writes a machine-readable CSV plus a Markdown summary. It is the coverage yardstick the
 feature-completeness work is measured against.
 
+What counts as the sources
+--------------------------
+
+``in_source`` is a match for the rule id as a quoted string literal in production code, so code
+gated by ``#[cfg(test)]`` has to be excluded or a test that pins the id of an unimplemented rule
+makes the matrix call the rule ``partial``. Inline test bodies are removed by the filter shared with
+``check_emitted_ids.py``; a test module that lives in its own file (``mod tests;`` under
+``#[cfg(test)]``) is skipped as a file, because the filter cannot see across files. Reading those
+files as production code used to report fifteen rule rows on the wrong side: the nine Multi rules
+that occur only in ``src/multi/tests.rs`` as ``partial``, and core rule ``10101`` as ``implemented``
+on each of its six version rows (2.2, 2.3, 2.4, 2.5, 3.1 and 3.2), so nine plus six is fifteen.
+
+Known discrepancy: the Multi rule count
+---------------------------------------
+
+The appendix of Multi Package Version 1 Release 1.1.2 states **151** rules. This matrix lists
+**156**, because the LaTeX reader does not strip comment lines (it counts the five rules the source
+comments out: ``multi-20911`` and ``multi-21001`` to ``multi-21004``) and does not see the
+``\\st{...}`` wrapper (the six rules the appendix strikes out: ``multi-20804``, ``multi-20905``,
+``multi-20906``, ``multi-20908``, ``multi-20909`` and ``multi-20910`` are in neither number). The
+count is not adjusted: the released document is the authority on how many rules exist, and
+``src/multi/mod.rs`` states both numbers and names the eleven ids. Read the matrix as "156 rows, of
+which 5 are not rules of the release", and subtract five to compare with the appendix.
+
+Known discrepancy: rules satisfied implicitly
+---------------------------------------------
+
+``harness-only`` covers two different things: a rule whose check exists only in the test harness, and
+a rule the crate satisfies without emitting it. Core rules ``10101`` and ``10104`` are the second
+kind: ``src/lib.rs`` documents both as already satisfied by the XML layer (a document that parses is
+UTF-8 and structurally well formed), so no id is emitted and the id is documented rather than
+reported.
+
 Usage::
 
     python3 scripts/spec_coverage.py --spec /path/to/sbml-specifications
@@ -210,18 +243,65 @@ def spec_relative(path: Path | None, spec: Path) -> str:
 QUOTED = re.compile(r'"([A-Za-z0-9_.\-]+)"')
 
 
+#: A `#[cfg(test)]` declaration of a child module that lives in its own file, with or without a
+#: visibility qualifier: `#[cfg(test)] mod tests;`, `#[cfg(test)] pub mod test_suite;`.
+TEST_MODULE_DECLARATION = re.compile(
+    r"#\[cfg\(test\)\]\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*;"
+)
+
+
+def module_directory(file: Path) -> Path:
+    """The directory a module declared in `file` resolves its children from.
+
+    Rust looks for a child module `m` of the module in `file` in `<module directory>/m.rs` or
+    `<module directory>/m/mod.rs`, and the module directory is the file's own directory for
+    `mod.rs`, `lib.rs` and `main.rs` and `<directory>/<file stem>` for every other file.
+    """
+
+    if file.name in {"mod.rs", "lib.rs", "main.rs"}:
+        return file.parent
+    return file.parent / file.stem
+
+
+def test_code_files(crate: Path) -> set[Path]:
+    """The source files a `#[cfg(test)] mod <stem>;` declaration marks as test code.
+
+    A test module that lives in its own file is not touched by `drop_test_code`, which removes the
+    declaration and the inline bodies but cannot see across files: `src/multi/mod.rs` declares
+    `#[cfg(test)] mod tests;`, so `src/multi/tests.rs` is test code even though the file itself
+    carries no attribute. Reading such a file as production code moved fifteen rule rows to the wrong
+    side of the matrix: the nine Multi rules that are pinned only in `src/multi/tests.rs` were
+    `partial`, and core `10101`, whose only literal was in `src/test_suite.rs`, was `implemented`.
+    """
+
+    files: set[Path] = set()
+    for file in (crate / "src").rglob("*.rs"):
+        text = file.read_text(encoding="utf-8", errors="replace")
+        for stem in TEST_MODULE_DECLARATION.findall(text):
+            directory = module_directory(file)
+            for candidate in (directory / f"{stem}.rs", directory / stem / "mod.rs"):
+                if candidate.is_file():
+                    files.add(candidate.resolve())
+    return files
+
+
 def load_source_rules(crate: Path) -> set[str]:
     """Rule ids that appear as string literals in the Rust sources' production code.
 
-    `#[cfg(test)]` code is dropped first: a test that names a rule id to assert something about it
-    (for example the list of rules this crate does not check, which a test compares with the rule
-    table) is not evidence that the rule is implemented, and counting it would make the matrix
-    report an unimplemented rule as `partial`. The emitted-id check reads the sources the same way
-    and for the same reason, so the two share one implementation of the test-code filter.
+    `#[cfg(test)]` code is dropped first, in both of the shapes it takes: an inline body (removed by
+    `drop_test_code`) and a child module declared in its own file (`test_code_files`). A test that
+    names a rule id to assert something about it (for example the list of rules this crate does not
+    check, which a test compares with the rule table) is not evidence that the rule is implemented,
+    and counting it would make the matrix report an unimplemented rule as `partial`. The emitted-id
+    check reads the sources the same way and for the same reason, so the two share one
+    implementation of the inline filter.
     """
 
+    tests = test_code_files(crate)
     ids: set[str] = set()
     for file in sorted((crate / "src").rglob("*.rs")):
+        if file.resolve() in tests:
+            continue
         text = drop_test_code(file.read_text(encoding="utf-8", errors="replace"))
         for value in QUOTED.findall(text):
             if RULE_ID.fullmatch(value):
@@ -318,7 +398,9 @@ def render_markdown(rows: list[dict[str, str]]) -> str:
         "| partial | the id occurs in `src/` but the rule is not declared in `validated-rules.txt` |",
         "| disabled | the rule is commented out in `validated-rules.txt` |",
         "| missing | the rule is neither implemented nor disabled |",
-        "| harness-only | declared in `validated-rules.txt` but no rule id in `src/` |",
+        "| harness-only | declared in `validated-rules.txt` but no rule id in `src/`: either the check "
+        "lives in the test harness, or the crate satisfies the rule without emitting it (`10101`, "
+        "`10104`), in which case the id is documented rather than reported |",
         "",
         "The `in_source` column is a substring match for the rule id as a quoted string literal",
         "anywhere in `src/`, so `partial` means \"the id occurs somewhere in the sources\", not",

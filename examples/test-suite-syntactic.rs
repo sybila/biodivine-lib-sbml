@@ -585,33 +585,65 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
         rule: "10102",
         document: "multi-20306/multi-20306-fail-01-01-10102-sev2-l3v1.xml",
         direction: DifferenceDirection::Missed,
-        reason: "The document's content is in a package this crate does not model (its namespaces are \
-                 namespaces of the standard, and what they may contain is that package's business), so \
-                 the crate does not report the unknown child the suite lists under 10102.",
+        reason: "The crate reports the multi package's own rule id for the element the document gets \
+                 wrong (a second container of a class that permits one), and the suite's file lists \
+                 the core rule 10102 *as well*; the two agree that the element is not one its parent \
+                 permits.",
     },
     KnownDifference {
         rule: "10102",
         document: "multi-20406/multi-20406-fail-01-01-10102-sev2-l3v1.xml",
         direction: DifferenceDirection::Missed,
-        reason: "The document's content is in a package this crate does not model (its namespaces are \
-                 namespaces of the standard, and what they may contain is that package's business), so \
-                 the crate does not report the unknown child the suite lists under 10102.",
+        reason: "The crate reports the multi package's own rule id for the element the document gets \
+                 wrong (a second container of a class that permits one), and the suite's file lists \
+                 the core rule 10102 *as well*; the two agree that the element is not one its parent \
+                 permits.",
     },
     KnownDifference {
         rule: "10102",
         document: "multi-20409/multi-20409-fail-01-01-10102-sev2-l3v1.xml",
         direction: DifferenceDirection::Missed,
-        reason: "The document's content is in a package this crate does not model (its namespaces are \
-                 namespaces of the standard, and what they may contain is that package's business), so \
-                 the crate does not report the unknown child the suite lists under 10102.",
+        reason: "The crate reports the multi package's own rule id for the element the document gets \
+                 wrong (a second container of a class that permits one), and the suite's file lists \
+                 the core rule 10102 *as well*; the two agree that the element is not one its parent \
+                 permits.",
     },
     KnownDifference {
         rule: "10102",
         document: "multi-20412/multi-20412-fail-01-01-10102-sev2-l3v1.xml",
         direction: DifferenceDirection::Missed,
-        reason: "The document's content is in a package this crate does not model (its namespaces are \
-                 namespaces of the standard, and what they may contain is that package's business), so \
-                 the crate does not report the unknown child the suite lists under 10102.",
+        reason: "The crate reports the multi package's own rule id for the element the document gets \
+                 wrong (a second container of a class that permits one), and the suite's file lists \
+                 the core rule 10102 *as well*; the two agree that the element is not one its parent \
+                 permits.",
+    },
+    // The three expectations the crate does not report, each with the reason. All are *missed*
+    // expected issues: the crate reports nothing the suite does not list.
+    KnownDifference {
+        rule: "multi-21105",
+        document: "multi-21103/multi-21103-fail-01-01-multi-21105-sev2-l3v1.xml",
+        direction: DifferenceDirection::Missed,
+        reason: "The document omits one of the two binding sites the bond requires, so the type \
+                 check reports the missing attribute and skips the element; the rule about the \
+                 second site has no site to read.",
+    },
+    KnownDifference {
+        rule: "multi-22004",
+        document: "multi-22003/multi-22003-fail-01-02-multi-22004-sev2-l3v1.xml",
+        direction: DifferenceDirection::Missed,
+        reason: "The document omits the required multi:compartment attribute, so the type check \
+                 reports multi-22003 and skips the element; the rule that resolves the compartment \
+                 has no name to resolve.",
+    },
+    KnownDifference {
+        rule: "multi-21215",
+        document: "multi-21215/multi-21215-fail-01-01-sev2-l3v1.xml",
+        direction: DifferenceDirection::Missed,
+        reason: "The appendix sentence requires multi:relation=\"and\" only when some involved \
+                 feature type occurs more than once, which would report multi-10308-pass and \
+                 multi-21407-pass (relation and, occur 1); the suite's document instead requires the \
+                 converse (a type that occurs more than once forces and), which is libSBML's \
+                 behaviour. The crate follows the appendix and does not report this document.",
     },
     KnownDifference {
         rule: "10102",

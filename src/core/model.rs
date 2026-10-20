@@ -1,6 +1,6 @@
 use crate::comp::{Port, Submodel};
 use crate::constants::namespaces::NS_SBML_CORE;
-use crate::constants::namespaces::{NS_COMP, NS_FBC, NS_GROUPS, NS_LAYOUT, NS_QUAL};
+use crate::constants::namespaces::{NS_COMP, NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI, NS_QUAL};
 use crate::constraint::{GeneProduct, Objective};
 use crate::core::sbase::{SId, SbmlUtils};
 use crate::core::{
@@ -10,6 +10,7 @@ use crate::core::{
 };
 use crate::groups::Group;
 use crate::layout::Layout;
+use crate::multi::SpeciesType;
 use crate::qual::{get_outputs_from_transition, QualOutput, QualitativeSpecies, Transition};
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, OptionalXmlProperty,
@@ -38,7 +39,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ![UML][sbml-model]
 ///
-/// Only one instance of a [`Model`] object is allowed per instance of an SBML Level 3 Version 2
+/// Only one instance of a [`Model`](crate::core::Model) object is allowed per instance of an SBML Level 3 Version 2
 /// Core document or data stream, and it must be located inside the `<sbml> ... </sbml>` element
 /// as described in Section 4.1.
 ///
@@ -98,9 +99,9 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ### 4.2.1 The `sboTerm` attribute
 ///
-/// [`Model`] inherits an optional `sboTerm` attribute of type `SBOTerm` from its parent class [`SBase`] (see Section 3.1.12
-/// and Section 5). When a value is given to this attribute in a [`Model`] instance, it should be
-/// an SBO identifier belonging to the branch for type [`Model`] indicated in Table 6 on p. 98.
+/// [`Model`](crate::core::Model) inherits an optional `sboTerm` attribute of type `SBOTerm` from its parent class [`SBase`] (see Section 3.1.12
+/// and Section 5). When a value is given to this attribute in a [`Model`](crate::core::Model) instance, it should be
+/// an SBO identifier belonging to the branch for type [`Model`](crate::core::Model) indicated in Table 6 on p. 98.
 /// The relationship is of the form “the model definition is-a X”, where X is the SBO term.
 /// The term chosen should be the most precise (narrow) one that captures the overall process or
 /// phenomenon represented by the overall SBML model. As discussed in Section 5 on p. 91, SBO
@@ -114,13 +115,13 @@ use sbml_macros::{SBase, XmlWrapper};
 /// attribute’s value must be of type `UnitSIdRef` (Section 3.1.10 on p. 13). A list of recommended
 /// units is given in Section 8.2.1 on p. 148. If a given [`Species`] object definition does not
 /// specify its unit of substance quantity via the `substanceUnits` attribute on [`Species`]
-/// (described in Section 4.6 on p. 49), then the species inherits the value of the [`Model`]
-/// `substanceUnits` attribute. If the [`Model`] does not define a value for this attribute, then
+/// (described in Section 4.6 on p. 49), then the species inherits the value of the [`Model`](crate::core::Model)
+/// `substanceUnits` attribute. If the [`Model`](crate::core::Model) does not define a value for this attribute, then
 /// there is no unit to inherit, and all species that do not specify individual `substanceUnits`
 /// attribute values then have no declared units for their quantities. Section 4.6.4 provides more
 /// information about the units of species quantities. Note that when the identifier of a species
 /// appears in a model’s mathematical expressions, the unit of measurement associated with that
-/// identifier is not solely determined by setting `substanceUnits` on [`Model`] or [`Species`].
+/// identifier is not solely determined by setting `substanceUnits` on [`Model`](crate::core::Model) or [`Species`].
 /// Section 4.6.5 and Section 4.6.8 explain this point in more detail.
 ///
 /// ### 4.2.3 The `timeUnits` attribute
@@ -129,11 +130,11 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The value of this attribute must be of type `UnitSIdRef` (Section 3.1.10 on p. 13). A list of
 /// recommended units is given in Section 8.2.1 on p. 148.
 ///
-/// This attribute on [`Model`] is the only way to specify a unit for time in a model. It is a
+/// This attribute on [`Model`](crate::core::Model) is the only way to specify a unit for time in a model. It is a
 /// global attribute; time is measured in the model everywhere in the same way. This is
 /// particularly relevant to [`Reaction`] and [`RateRule`] objects in a model: all [`Reaction`]
 /// and [`RateRule`] objects in SBML define per-time values, and the unit of time is given by
-/// the `timeUnits` attribute on the [`Model`] object instance. If the Model [`timeUnits`]
+/// the `timeUnits` attribute on the [`Model`](crate::core::Model) object instance. If the Model [`timeUnits`]
 /// attribute has no value, it means that the unit of time is not defined for the model’s
 /// reactions and rate rules. Leaving it unspecified in an SBML model does not result in an
 /// invalid model; however, as a matter of best practice, we strongly recommend that all
@@ -154,7 +155,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// If a given [`Compartment`] object instance does not provide a value for its `units` attribute,
 /// then the unit of measurement of that compartment’s size is inherited from the value specified
 /// by the Model `volumeUnits`, `areaUnits` or `lengthUnits` attribute, as appropriate based on
-/// the [`Compartment`] object’s `spatialDimensions` attribute value. If the [`Model`] object does
+/// the [`Compartment`] object’s `spatialDimensions` attribute value. If the [`Model`](crate::core::Model) object does
 /// not define the relevant attribute, then there are no units to inherit, and all compartments
 /// that do not set a value for their `units` attribute then have no units associated with their
 /// compartment sizes. Section 4.5.4 provides more information about units of compartment sizes.
@@ -194,8 +195,8 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// If a given [`Species`] object definition does not specify a conversion factor via the
 /// `conversionFactor` attribute on [`Species`] (described in Section 4.6 on p. 49), then the
-/// species inherits the conversion factor specified by the [`Model`] `conversionFactor` attribute.
-/// If the [`Model`] does not define a value for this attribute, then there is no conversion
+/// species inherits the conversion factor specified by the [`Model`](crate::core::Model) `conversionFactor` attribute.
+/// If the [`Model`](crate::core::Model) does not define a value for this attribute, then there is no conversion
 /// factor to inherit. Section 4.11.7 on p. 77 describes how to interpret the effects of
 /// reactions on species in that situation. More information about conversion factors in SBML
 /// is provided in Section 4.6 on p. 49 and Section 4.11 on p. 68.
@@ -336,6 +337,16 @@ impl Model {
     /// The `listOfLayouts` child of this `<model>` element, as a list of [`Layout`].
     pub fn layouts(&self) -> OptionalSbmlChild<'_, XmlList<Layout>> {
         self.optional_package_child("listOfLayouts", NS_LAYOUT, false)
+    }
+
+    /// The `listOfSpeciesTypes` child of this `<model>` element, as a list of
+    /// [`SpeciesType`]: the declarations of the species structures the
+    /// model uses.
+    ///
+    /// The list holds both element names of the species type hierarchy (`speciesType` and
+    /// `bindingSiteSpeciesType`); `try_downcast` says which one an item is.
+    pub fn species_types(&self) -> OptionalSbmlChild<'_, XmlList<SpeciesType>> {
+        self.optional_package_child("listOfSpeciesTypes", NS_MULTI, false)
     }
 
     /// The `listOfGeneProducts` child of this `<model>` element, as a list of [`GeneProduct`].

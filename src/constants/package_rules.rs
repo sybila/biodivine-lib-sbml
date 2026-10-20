@@ -31,7 +31,7 @@
 //! reported valid documents. A per-rule row cannot do that: it names the element and the attributes
 //! it permits, and it is added only where the specification states the constraint and the corpus can
 //! check it.
-use crate::constants::namespaces::Namespace;
+use crate::constants::namespaces::{Namespace, NS_MULTI};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use std::collections::BTreeSet;
@@ -286,6 +286,257 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         message: "A <changedMath> object carries 'req:changedBy' and 'req:viableWithoutChange' and \
                   may carry 'req:id' and 'req:name'; no other attribute of the Required Elements \
                   namespace is permitted on it.",
+    },
+    // multi: the package half of each class's attribute set. Every row names the attributes the
+    // class permits *in the multi namespace*; the core half (the `metaid` and `sboTerm` a container
+    // permits, the two attributes a class with an identifier of its own permits) is the row of the
+    // element tables and the rule `tag_to_attribute_rule_id` maps the element to. The sentences are
+    // the ones of the released specification, Version 1 Release 1.1.2, Section A.
+    PackageAttributeRule {
+        id: "multi-10201",
+        element: "ci",
+        package: NS_MULTI,
+        permitted: &["speciesReference", "representationType"],
+        message: "A <ci> element in a Math object may carry 'multi:speciesReference' and \
+                  'multi:representationType'; no other attribute of the multi namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20203",
+        element: "listOfSpeciesTypes",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesTypes> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20301",
+        element: "compartment",
+        package: NS_MULTI,
+        permitted: &["isType", "compartmentType"],
+        message: "A <compartment> object carries 'multi:isType' and may carry \
+                  'multi:compartmentType'; no other attribute of the multi namespace is permitted \
+                  on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20308",
+        element: "listOfCompartmentReferences",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfCompartmentReferences> object may carry the core attributes 'metaid' \
+                  and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20403",
+        element: "speciesType",
+        package: NS_MULTI,
+        permitted: &["id", "name", "compartment"],
+        message: "A <speciesType> object carries 'multi:id' and may carry 'multi:name' and \
+                  'multi:compartment'; no other attribute of the multi namespace is permitted on \
+                  it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20408",
+        element: "listOfSpeciesFeatureTypes",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesFeatureTypes> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20411",
+        element: "listOfSpeciesTypeInstances",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesTypeInstances> object may carry the core attributes 'metaid' \
+                  and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20414",
+        element: "listOfSpeciesTypeComponentIndexes",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesTypeComponentIndexes> object may carry the core attributes \
+                  'metaid' and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20417",
+        element: "listOfInSpeciesTypeBonds",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfInSpeciesTypeBonds> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20603",
+        element: "speciesFeatureType",
+        package: NS_MULTI,
+        permitted: &["id", "name", "occur"],
+        message: "A <speciesFeatureType> object carries 'multi:id' and 'multi:occur' and may carry \
+                  'multi:name'; no other attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20606",
+        element: "listOfPossibleSpeciesFeatureValues",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfPossibleSpeciesFeatureValues> object may carry the core attributes \
+                  'metaid' and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20703",
+        element: "possibleSpeciesFeatureValue",
+        package: NS_MULTI,
+        permitted: &["id", "name", "numericValue"],
+        message: "A <possibleSpeciesFeatureValue> object carries 'multi:id' and may carry \
+                  'multi:name' and 'multi:numericValue'; no other attribute of the multi namespace \
+                  is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20803",
+        element: "speciesTypeInstance",
+        package: NS_MULTI,
+        permitted: &["id", "name", "speciesType", "compartmentReference"],
+        message: "A <speciesTypeInstance> object carries 'multi:id' and 'multi:speciesType' and \
+                  may carry 'multi:name' and 'multi:compartmentReference'; no other attribute of \
+                  the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20903",
+        element: "speciesTypeComponentIndex",
+        package: NS_MULTI,
+        permitted: &["id", "name", "component", "identifyingParent"],
+        message: "A <speciesTypeComponentIndex> object carries 'multi:id' and 'multi:component' \
+                  and may carry 'multi:name' and 'multi:identifyingParent'; no other attribute of \
+                  the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21103",
+        element: "inSpeciesTypeBond",
+        package: NS_MULTI,
+        permitted: &["id", "name", "bindingSite1", "bindingSite2"],
+        message: "An <inSpeciesTypeBond> object carries 'multi:bindingSite1' and \
+                  'multi:bindingSite2' and may carry 'multi:id' and 'multi:name'; no other \
+                  attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21201",
+        element: "species",
+        package: NS_MULTI,
+        permitted: &["speciesType"],
+        message: "A <species> object may carry the optional attribute 'multi:speciesType'; no \
+                  other attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21204",
+        element: "listOfOutwardBindingSites",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfOutwardBindingSites> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21206",
+        element: "listOfSpeciesFeatures",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesFeatures> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21207",
+        element: "subListOfSpeciesFeatures",
+        package: NS_MULTI,
+        permitted: &["id", "name", "component", "relation"],
+        message: "A <subListOfSpeciesFeatures> object may carry 'multi:id', 'multi:name' and \
+                  'multi:component' and carries the required attribute 'multi:relation'; no other \
+                  attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21303",
+        element: "outwardBindingSite",
+        package: NS_MULTI,
+        permitted: &["id", "name", "bindingStatus", "component"],
+        message: "An <outwardBindingSite> object carries 'multi:bindingStatus' and \
+                  'multi:component' and may carry 'multi:id' and 'multi:name'; no other attribute \
+                  of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21403",
+        element: "speciesFeature",
+        package: NS_MULTI,
+        permitted: &["id", "name", "speciesFeatureType", "occur", "component"],
+        message: "A <speciesFeature> object carries 'multi:speciesFeatureType' and 'multi:occur' \
+                  and may carry 'multi:id', 'multi:name' and 'multi:component'; no other attribute \
+                  of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21409",
+        element: "listOfSpeciesFeatureValues",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesFeatureValues> object may carry the core attributes 'metaid' \
+                  and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21503",
+        element: "speciesFeatureValue",
+        package: NS_MULTI,
+        permitted: &["value"],
+        message: "A <speciesFeatureValue> object carries the required attribute 'multi:value'; no \
+                  other attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21601",
+        element: "intraSpeciesReaction",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "An <intraSpeciesReaction> object may carry the core attributes and subobjects \
+                  of a reaction; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21701",
+        element: "speciesReference",
+        package: NS_MULTI,
+        permitted: &["compartmentReference"],
+        message: "A <speciesReference> object may carry the optional attribute \
+                  'multi:compartmentReference'; no other attribute of the multi namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21701",
+        element: "modifierSpeciesReference",
+        package: NS_MULTI,
+        permitted: &["compartmentReference"],
+        message: "A <modifierSpeciesReference> object may carry the optional attribute \
+                  'multi:compartmentReference'; no other attribute of the multi namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21802",
+        element: "listOfSpeciesTypeComponentMapsInProduct",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesTypeComponentMapsInProduct> object may carry the core attributes \
+                  'metaid' and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21903",
+        element: "speciesTypeComponentMapInProduct",
+        package: NS_MULTI,
+        permitted: &["id", "name", "reactant", "reactantComponent", "productComponent"],
+        message: "A <speciesTypeComponentMapInProduct> object carries 'multi:reactant', \
+                  'multi:reactantComponent' and 'multi:productComponent' and may carry 'multi:id' \
+                  and 'multi:name'; no other attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-22003",
+        element: "compartmentReference",
+        package: NS_MULTI,
+        permitted: &["id", "name", "compartment"],
+        message: "A <compartmentReference> object carries 'multi:compartment' and may carry \
+                  'multi:id' and 'multi:name'; no other attribute of the multi namespace is \
+                  permitted on it.",
     },
 ];
 

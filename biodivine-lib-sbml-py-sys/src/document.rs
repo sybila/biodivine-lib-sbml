@@ -10,8 +10,8 @@ use biodivine_lib_sbml::xml::{
 };
 use biodivine_lib_sbml::Sbml;
 use biodivine_lib_sbml::{
-    xml::Namespace, NS_COMP, NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL,
-    NS_REQ, NS_SBML_CORE, NS_XSI,
+    xml::Namespace, NS_COMP, NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_MULTI,
+    NS_QUAL, NS_REQ, NS_SBML_CORE, NS_XSI,
 };
 use biodivine_lib_xml_dom_sys::PyElement;
 use pyo3::prelude::*;
@@ -530,7 +530,7 @@ impl PySbml {
 /// The namespaces this library writes with, as the `(prefix, url)` pairs the Python module
 /// publishes. A namespace argument is looked up here, because the Rust API takes a
 /// `(&'static str, &'static str)` pair and a Python string is not one.
-const KNOWN_PREFIXES: [Namespace; 11] = [
+const KNOWN_PREFIXES: [Namespace; 12] = [
     NS_SBML_CORE,
     NS_MATHML,
     NS_XSI,
@@ -541,6 +541,7 @@ const KNOWN_PREFIXES: [Namespace; 11] = [
     NS_QUAL,
     NS_COMP,
     NS_GROUPS,
+    NS_MULTI,
     NS_REQ,
 ];
 

@@ -31,6 +31,7 @@ pub(crate) fn validate_package_rules(
     // that a per-element table cannot express.
     crate::comp::validation::validate_comp(root, issues, check)?;
     crate::groups::validation::validate_groups(root, issues, check)?;
+    crate::multi::validation::validate_multi(root, issues, check)?;
     crate::req::validation::validate_req(root, issues, check)?;
     Ok(())
 }

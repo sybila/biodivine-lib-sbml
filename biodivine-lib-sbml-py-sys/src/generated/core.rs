@@ -13,6 +13,7 @@ use crate::generated::comp::*;
 use crate::generated::constraint::*;
 use crate::generated::groups::*;
 use crate::generated::layout::*;
+use crate::generated::multi::*;
 use crate::generated::qual::*;
 use crate::generated::req::*;
 use crate::list::{PySbmlClass, PySbmlList};
@@ -1595,6 +1596,86 @@ impl PyCompartment {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
+    }
+
+    /// The `is_type` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn is_type(&self) -> PyResult<Option<bool>> {
+        let value = XmlProperty::get_checked(&self.inner.is_type()).map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `is_type` attribute; `None` removes it.
+    #[setter]
+    fn set_is_type(&self, value: Option<bool>) -> PyResult<()> {
+        let view = self.inner.is_type();
+        match value {
+            Some(value) => match XmlPropertyType::set(&value) {
+                Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                None => XmlProperty::clear(&view).map_err(value_err)?,
+            },
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
+    /// The `compartment_type` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn compartment_type(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&self.inner.compartment_type()).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `compartment_type` attribute; `None` removes it.
+    #[setter]
+    fn set_compartment_type(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.compartment_type();
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
+    /// The `compartment_references` child, as a list of [`CompartmentReference`](biodivine_lib_sbml::CompartmentReference) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn compartment_references(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&self.inner.compartment_references())
+            .map(|list| PySbmlList::new::<PyCompartmentReference>(XmlList::from(list)))
+    }
+
+    /// Creates the `compartment_references` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_compartment_references(&self) -> PyResult<PySbmlList> {
+        let view = self.inner.compartment_references();
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyCompartmentReference>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyCompartmentReference>(XmlList::from(
+                    created,
+                )))
+            }
+        }
     }
 
     /// The `name` attribute, or `None` when it is missing or has an invalid value.
@@ -6185,6 +6266,37 @@ impl PyModel {
         }
     }
 
+    /// The `species_types` child, as a list of [`SpeciesType`](biodivine_lib_sbml::SpeciesType) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn species_types(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&self.inner.species_types())
+            .map(|list| PySbmlList::new::<PySpeciesType>(XmlList::from(list)))
+    }
+
+    /// Creates the `species_types` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_species_types(&self) -> PyResult<PySbmlList> {
+        let view = self.inner.species_types();
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PySpeciesType>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PySpeciesType>(XmlList::from(created)))
+            }
+        }
+    }
+
     /// The `gene_products` child, as a list of [`GeneProduct`](biodivine_lib_sbml::GeneProduct) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
@@ -7151,6 +7263,30 @@ impl PyModifierSpeciesReference {
     #[setter]
     fn set_species(&self, value: Option<&str>) -> PyResult<()> {
         let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SimpleSpeciesReference>::species(&self.inner);
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
+    /// The `compartment_reference` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn compartment_reference(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SimpleSpeciesReference>::compartment_reference(&self.inner)).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `compartment_reference` attribute; `None` removes it.
+    #[setter]
+    fn set_compartment_reference(&self, value: Option<&str>) -> PyResult<()> {
+        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SimpleSpeciesReference>::compartment_reference(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -8725,6 +8861,28 @@ impl PyReaction {
         Ok(())
     }
 
+    /// The `is_intra_species_reaction` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn is_intra_species_reaction(&self) -> PyResult<Option<bool>> {
+        let value =
+            XmlProperty::get_checked(&self.inner.is_intra_species_reaction()).map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `is_intra_species_reaction` attribute; `None` removes it.
+    #[setter]
+    fn set_is_intra_species_reaction(&self, value: Option<bool>) -> PyResult<()> {
+        let view = self.inner.is_intra_species_reaction();
+        match value {
+            Some(value) => match XmlPropertyType::set(&value) {
+                Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                None => XmlProperty::clear(&view).map_err(value_err)?,
+            },
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `reactants` child, as a list of [`SpeciesReference`](biodivine_lib_sbml::SpeciesReference) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
@@ -9447,6 +9605,100 @@ impl PySpecies {
         Ok(())
     }
 
+    /// The `species_type` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn species_type(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&self.inner.species_type()).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `species_type` attribute; `None` removes it.
+    #[setter]
+    fn set_species_type(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.species_type();
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
+    /// The `outward_binding_sites` child, as a list of [`OutwardBindingSite`](biodivine_lib_sbml::OutwardBindingSite) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn outward_binding_sites(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&self.inner.outward_binding_sites())
+            .map(|list| PySbmlList::new::<PyOutwardBindingSite>(XmlList::from(list)))
+    }
+
+    /// Creates the `outward_binding_sites` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_outward_binding_sites(&self) -> PyResult<PySbmlList> {
+        let view = self.inner.outward_binding_sites();
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyOutwardBindingSite>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyOutwardBindingSite>(XmlList::from(
+                    created,
+                )))
+            }
+        }
+    }
+
+    /// The `species_features` child, as a list of [`AbstractSpeciesFeature`](biodivine_lib_sbml::AbstractSpeciesFeature) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn species_features(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&self.inner.species_features())
+            .map(|list| PySbmlList::new::<PyAbstractSpeciesFeature>(XmlList::from(list)))
+    }
+
+    /// Creates the `species_features` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_species_features(&self) -> PyResult<PySbmlList> {
+        let view = self.inner.species_features();
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyAbstractSpeciesFeature>(XmlList::from(
+                existing,
+            ))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyAbstractSpeciesFeature>(XmlList::from(
+                    created,
+                )))
+            }
+        }
+    }
+
     /// The `name` attribute, or `None` when it is missing or has an invalid value.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
@@ -9878,6 +10130,41 @@ impl PySpeciesReference {
         Ok(())
     }
 
+    /// The `species_type_component_maps` child, as a list of [`SpeciesTypeComponentMapInProduct`](biodivine_lib_sbml::SpeciesTypeComponentMapInProduct) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn species_type_component_maps(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&self.inner.species_type_component_maps())
+            .map(|list| PySbmlList::new::<PySpeciesTypeComponentMapInProduct>(XmlList::from(list)))
+    }
+
+    /// Creates the `species_type_component_maps` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_species_type_component_maps(&self) -> PyResult<PySbmlList> {
+        let view = self.inner.species_type_component_maps();
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PySpeciesTypeComponentMapInProduct>(
+                XmlList::from(existing),
+            )),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PySpeciesTypeComponentMapInProduct>(
+                    XmlList::from(created),
+                ))
+            }
+        }
+    }
+
     /// The `id` attribute, or `None` when it is missing or has an invalid value.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
@@ -10207,6 +10494,30 @@ impl PySpeciesReference {
     #[setter]
     fn set_species(&self, value: Option<&str>) -> PyResult<()> {
         let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SimpleSpeciesReference>::species(&self.inner);
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
+    /// The `compartment_reference` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn compartment_reference(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SimpleSpeciesReference>::compartment_reference(&self.inner)).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `compartment_reference` attribute; `None` removes it.
+    #[setter]
+    fn set_compartment_reference(&self, value: Option<&str>) -> PyResult<()> {
+        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SimpleSpeciesReference>::compartment_reference(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;

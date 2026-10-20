@@ -1,9 +1,10 @@
-use crate::constants::namespaces::NS_SBML_CORE;
+use crate::constants::namespaces::{NS_MULTI, NS_SBML_CORE};
 use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
+use crate::multi::{AbstractSpeciesFeature, OutwardBindingSite};
 use crate::xml::{
-    Document, OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty, XmlElement,
-    XmlSupertype,
+    Document, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty,
+    XmlElement, XmlList, XmlSupertype,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -70,5 +71,34 @@ impl Species {
     /// The `conversionFactor` attribute of this `<species>` element.
     pub fn conversion_factor(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("conversionFactor")
+    }
+
+    /// The `speciesType` attribute of this `<species>` element: the identifier of the
+    /// [`SpeciesType`](crate::multi::SpeciesType) that declares the structure of this species.
+    ///
+    /// The attribute is optional, and the package requires it only where the species states
+    /// something about its structure: a species with a
+    /// [`listOfOutwardBindingSites`](Species::outward_binding_sites) or a
+    /// [`listOfSpeciesFeatures`](Species::species_features) must name its type (rules `multi-21213`
+    /// and `multi-21214`), because the two lists refer to the declarations of that type.
+    pub fn species_type(&self) -> OptionalSbmlProperty<'_, SId> {
+        self.optional_package_property("speciesType", NS_MULTI, NS_MULTI)
+    }
+
+    /// The `listOfOutwardBindingSites` child of this `<species>` element, as a list of
+    /// [`OutwardBindingSite`]: the binding sites of this species that are not bound inside it.
+    pub fn outward_binding_sites(&self) -> OptionalSbmlChild<'_, XmlList<OutwardBindingSite>> {
+        self.optional_package_child("listOfOutwardBindingSites", NS_MULTI, false)
+    }
+
+    /// The `listOfSpeciesFeatures` child of this `<species>` element, as a list of
+    /// [`AbstractSpeciesFeature`]: the states this species is in.
+    ///
+    /// An item is either a [`SpeciesFeature`](crate::multi::SpeciesFeature) or a
+    /// [`SubListOfSpeciesFeatures`](crate::multi::SubListOfSpeciesFeatures); `try_downcast` says
+    /// which, and an element of any other name is not an item of the list (the container rule
+    /// `multi-21209` permits only the two).
+    pub fn species_features(&self) -> OptionalSbmlChild<'_, XmlList<AbstractSpeciesFeature>> {
+        self.optional_package_child("listOfSpeciesFeatures", NS_MULTI, false)
     }
 }

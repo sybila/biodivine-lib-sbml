@@ -22,50 +22,53 @@ Two decisions shape the whole mapping, and both are visible in the rules below:
 
 The classification is the first rule that matches, so the table below is the derivation of every
 row: each rule states what it matches, the outcome, and the reason recorded on the row. The `items`
-column is the number of items the rule classified, and the sum over all rules equals the size of the
-inventory (the script fails otherwise).
+column is the number of items the rule classified. Two kinds of row account for the rest of the
+inventory: the `R-exception` rows at the end each count one item, and a member of a type that is
+itself not bound (a view struct, a value newtype, the element newtype) inherits its type's row
+instead of matching a rule of its own. The Inventory section prints the three numbers and the script
+fails when they do not add up to the inventory.
 
 | rule | matches | status | python surface | reason | items |
 | --- | --- | --- | --- | --- | --- |
 | `foreign` | an item re-exported from another crate | **bound** | {n/a: the other crate binds it} | The item is not this crate's type: `biodivine-lib-xml-dom` declares it, and its own `_sys` crate binds it. Python sees the one class of that crate (`biodivine_sys.xml_dom`), which is what makes the two libraries share document types instead of duplicating them. | 1 |
 | `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 18 |
-| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 82 |
-| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 167 |
-| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 83 |
+| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 98 |
+| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 219 |
+| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 94 |
 | `math-accessor` | a MathML accessor | **bound** | `<Owner>.<name>` | Returns `MathNode` (a typed formula node) or a unit conversion; both have Python classes. | 47 |
-| `supertype-constructor` | the omitted constructor of a supertype | **not bound** | - (the concrete classes have constructors) | `AbstractRule`, `AbstractTerm` and `Association` are supertypes whose first declared name is that of a concrete sibling, so the crate deliberately omits their generated identity constructor: a bare element of such a type is not what a caller wants. The concrete classes (`AlgebraicRule`, `DefaultTerm`, `GeneProductRef`, ...) have their constructors, and the declared form of the omitted one is still reachable through those. | 1 |
-| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 133 |
+| `supertype-constructor` | the omitted constructor of a supertype | **not bound** | - (the concrete classes have constructors) | `AbstractRule`, `AbstractTerm`, `Association`, `SpeciesType` and `AbstractSpeciesFeature` are supertypes whose first declared name is that of a concrete sibling, so the crate deliberately omits their generated identity constructor: a bare element of such a type is not what a caller wants. The concrete classes (`AlgebraicRule`, `DefaultTerm`, `GeneProductRef`, `MultiSpeciesType`, `SpeciesFeature`, ...) have their constructors, and the declared form of the omitted one is still reachable through those. | 1 |
+| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 161 |
 | `lookup` | a lookup by element or by identifier | **bound** | `<Owner>.<name>` | Answers a question about an element or a document; the element argument is the xml-dom `Element` the binding already exposes. | 3 |
-| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 565 |
-| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 67 |
-| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 83 |
-| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 83 |
+| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 688 |
+| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 83 |
+| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 99 |
+| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 99 |
 | `xml-default` | the `XmlDefault` constructor | **bound** | <Owner>.default | The trait's `default(document)` is the same as the generated `new_empty(document)`; the binding exposes it under the name the Rust API gives it. | 13 |
-| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 581 |
-| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 1770 |
-| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 165 |
+| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 693 |
+| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 2116 |
+| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 197 |
 | `value-newtype` | an SBML value type (`SId`, `MetaId`, `SboTerm`) | **not bound** | - (a `str` in Python) | A distinct Rust type for a value, not an element wrapper: it exists so that an identifier cannot be confused with a name inside Rust. Python passes the string, and the accessor validates it (`SId::try_from`), raising `ValueError` on a malformed identifier -- which is the same error the Rust conversion produces. | 3 |
-| `value-conversion` | a `XmlPropertyType` conversion member | **not bound** | - (the accessor converts the string) | The read/write half of the attribute conversion (`try_get`, `set`, `trims_whitespace`). It is what the flattened accessors call; Python sees the value (a number, a bool, a string) and never the conversion, exactly as `XmlProperty` hides it in Rust. | 27 |
-| `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 91 |
-| `blanket-listing` | a member of the blanket `XmlSubtype` implementation on a supertype | **not bound** | - (the cast belongs to the subtypes) | Rustdoc lists the blanket `XmlSubtype` implementation on every wrapper type page, but it applies only to the *subtypes*: this type is a supertype (`impl XmlSupertype for it`), so the cast has no target. The same operations are bound on each subtype class (rule `subtype-cast`), which is where Python calls them. | 11 |
-| `supertype-cast` | a generic subtype lookup | **not bound** | - (the subtype class carries the same cast) | `try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and `is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of the subtype class (rule `subtype-cast`), so no capability is lost. | 36 |
-| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 26 |
+| `value-conversion` | a `XmlPropertyType` conversion member | **not bound** | - (the accessor converts the string) | The read/write half of the attribute conversion (`try_get`, `set`, `trims_whitespace`). It is what the flattened accessors call; Python sees the value (a number, a bool, a string) and never the conversion, exactly as `XmlProperty` hides it in Rust. | 36 |
+| `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 110 |
+| `blanket-listing` | a member of the blanket `XmlSubtype` implementation on a supertype | **not bound** | - (the cast belongs to the subtypes) | Rustdoc lists the blanket `XmlSubtype` implementation on every wrapper type page, but it applies only to the *subtypes*: this type is a supertype (`impl XmlSupertype for it`), so the cast has no target. The same operations are bound on each subtype class (rule `subtype-cast`), which is where Python calls them. | 16 |
+| `supertype-cast` | a generic subtype lookup | **not bound** | - (the subtype class carries the same cast) | `try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and `is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of the subtype class (rule `subtype-cast`), so no capability is lost. | 44 |
+| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 28 |
 | `bound-type-member` | an inherent member of a bound non-wrapper type | **bound** | <Owner>.<name> | An inherent method of a type the binding exposes as a class (`MathNode`, `MathNodeKind`, `MathOperator`, `MathConstant`, `MathSymbol`, `SbmlUnits`, `RuleSet`, `RuleDescriptor`, `SbmlIssue`, `ExtensionError`): it becomes a method or a classmethod of that class. | 42 |
 | `foreign-member` | a member of an item re-exported from another crate | **not bound** | - (the other crate binds it) | The type belongs to `biodivine-lib-xml-dom`, and its operations are bound by that crate's `_sys` crate: Python calls them on the `xml_dom` class of the same object. | 57 |
 | `trait` | a trait | **not bound** | - (its capabilities arrive as class members) | A Rust trait is not a Python object: a Python class cannot implement it, and its methods are reached through the classes that implement it (see the rule that binds them). | 20 |
 | `view-struct` | a property/child view or list container | **not bound** | - (flattened into the owning class) | A borrowed view over one attribute, one child or a list of children. Its behaviour arrives in Python as the flattened accessor of the owning class (see the `property` and `child` rules) and as the `SbmlList` class for the list operations, so no view object is ever handed to Python. | 19 |
 | `xml-element` | `xml::XmlElement` | **not bound** | `biodivine_sys.xml_dom.Element` | This crate's element newtype wraps xml-dom's `Element` (which owns the namespace-aware operations); Python works with the `Element` directly, so it is one class rather than a wrapper around a wrapper. | 1 |
 | `type-alias` | a type alias | **not bound** | - | Python has no type aliases: `SbmlResult<T>` is expressed by exceptions, and `Namespace` (a pair of strings) appears as the namespace constants and as the `(prefix, url)` tuple of `ELEMENT_NAMESPACE`. | 2 |
-| `namespace-const` | a namespace constant | **bound** | module constant | The namespace prefixes and URLs are data an extension needs; they are module-level constants of the Python module, as `(prefix, url)` strings. | 22 |
-| `root-namespaces` | `SBML_ROOT_NAMESPACES` and the package namespace URL tables | **bound** | module constant | The published SBML root namespaces and the per-package URL tables, as frozen sets of strings (the identity matrix the model-resolution rules use). | 7 |
+| `namespace-const` | a namespace constant | **bound** | module constant | The namespace prefixes and URLs are data an extension needs; they are module-level constants of the Python module, as `(prefix, url)` strings. | 24 |
+| `root-namespaces` | `SBML_ROOT_NAMESPACES` and the package namespace URL tables | **bound** | module constant | The published SBML root namespaces and the per-package URL tables, as frozen sets of strings (the identity matrix the model-resolution rules use). | 8 |
 | `version-const` | `VERSION` | **bound** | `__version__` | The version of the library crate, so that a consumer reports the number the library declares instead of repeating it; the Python module exposes it as `__version__`. | 1 |
 | `free-fn` | a free function | **bound** | module function | A plain function over values the binding exposes (namespace URLs, elements), so it maps to a module-level Python function of the same name. | 6 |
 | `validation-issue` | `SbmlIssue` | **bound** | `SbmlIssue` | One finding of a validation pass: rule id, kind, severity, message and the element it was found on, with Python accessors and a readable `__repr__`. | 1 |
 | `rule-set` | `RuleSet` / `RuleDescriptor` | **bound** | `RuleSet` / `RuleDescriptor` | The rule table as data: an extension (or a curious user) can read the id, kind, severity and summary of every rule this crate reports. `RuleSet::CORE` is a class attribute. | 2 |
-| `value-enum` | a value enumeration | **bound** | Python class with the variants as attributes | The variants are values that appear in attributes (`BaseUnit::Metre`, `FbcType::Linear`), so Python gets the variant names as attributes and converts to and from the strings the document uses. | 16 |
+| `value-enum` | a value enumeration | **bound** | Python class with the variants as attributes | The variants are values that appear in attributes (`BaseUnit::Metre`, `FbcType::Linear`), so Python gets the variant names as attributes and converts to and from the strings the document uses. | 19 |
 | `error-enum` | the error type | **bound** | exception hierarchy | `SbmlError` is how a failed read or write is reported; each variant becomes an exception class (with the XML and I/O causes as their own exceptions), because Python reports failures by raising. | 6 |
 | `error-variant` | a variant of the extension error | **not bound** | - (the class exposes the questions, not the variants) | The variants carry data and are built by the library when a cast fails; a Python caller asks `ExtensionError.package` and `ExtensionError.is_not_declared` instead of comparing variants. | 3 |
-| `enum-variant` | a variant of a bound enumeration | **bound** | class attribute of the enumeration | One value of an enumeration that Python exposes; see the enumeration's own rule. | 167 |
+| `enum-variant` | a variant of a bound enumeration | **bound** | class attribute of the enumeration | One value of an enumeration that Python exposes; see the enumeration's own rule. | 175 |
 | `units-plumbing` | a property-view plumbing member of `SbmlUnits` | **not bound** | - (`SbmlUnits` performs the same call) | How the Rust view resolves its attribute (`qualified_name`, `simple_name`, `get_raw`, `set_raw`). The Python class offers `get`, `set`, `set_raw`, `get_raw`, `is_set`, `clear` and `element` instead, so nothing is lost and no namespace machinery leaks into Python. | 2 |
 | `sbml-units` | `SbmlUnits` | **bound** | `SbmlUnits` | The unit conversion helpers of an SBML document (`convert_to_si`, `is_consistent`), as a class holding the element they read. | 10 |
 | `extension-error` | the extension surface | **bound** | `ExtensionError` / `activate_package` / `is_package_namespace_of` | The published surface an SBML package needs: the cast error with its package name and `is_not_declared`, package activation and the namespace predicates. The trait-based half (`ExtensionOf`, `ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rule `R-trait`/`R-blanket-cast`) and `validate_with` is not bound at all (rule `R-validate-with`). | 1 |
@@ -93,9 +96,11 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **4965 items** in total, of which **2241 are bound** and **2724 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **5790 items** in total, of which **2650 are bound** and **3140 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The second, independent measure is a scan of the crate sources, which finds 549 `pub fn`, 112 `pub struct`, 19 `pub enum`, 20 `pub trait`, 58 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The three parts add up to that total: **5269** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **521** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 5269 + 12 + 521 - 12 = 5790.
+
+The second, independent measure is a scan of the crate sources, which finds 628 `pub fn`, 128 `pub struct`, 22 `pub enum`, 20 `pub trait`, 61 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 
@@ -117,6 +122,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `FBC_NAMESPACE_URLS` | constant | bound | FBC_NAMESPACE_URLS | `root-namespaces` |
 | `GROUPS_NAMESPACE_URLS` | constant | bound | GROUPS_NAMESPACE_URLS | `root-namespaces` |
 | `LAYOUT_NAMESPACE_URLS` | constant | bound | LAYOUT_NAMESPACE_URLS | `root-namespaces` |
+| `MULTI_NAMESPACE_URLS` | constant | bound | MULTI_NAMESPACE_URLS | `root-namespaces` |
 | `NS_COMP` | constant | bound | NS_COMP | `namespace-const` |
 | `NS_EMPTY` | constant | bound | NS_EMPTY | `namespace-const` |
 | `NS_FBC` | constant | bound | NS_FBC | `namespace-const` |
@@ -124,6 +130,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `NS_HTML` | constant | bound | NS_HTML | `namespace-const` |
 | `NS_LAYOUT` | constant | bound | NS_LAYOUT | `namespace-const` |
 | `NS_MATHML` | constant | bound | NS_MATHML | `namespace-const` |
+| `NS_MULTI` | constant | bound | NS_MULTI | `namespace-const` |
 | `NS_QUAL` | constant | bound | NS_QUAL | `namespace-const` |
 | `NS_REQ` | constant | bound | NS_REQ | `namespace-const` |
 | `NS_SBML_CORE` | constant | bound | NS_SBML_CORE | `namespace-const` |
@@ -336,6 +343,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `URL_PACKAGE_FBC` | constant | bound | URL_PACKAGE_FBC | `namespace-const` |
 | `URL_PACKAGE_GROUPS` | constant | bound | URL_PACKAGE_GROUPS | `namespace-const` |
 | `URL_PACKAGE_LAYOUT` | constant | bound | URL_PACKAGE_LAYOUT | `namespace-const` |
+| `URL_PACKAGE_MULTI` | constant | bound | URL_PACKAGE_MULTI | `namespace-const` |
 | `URL_PACKAGE_QUAL` | constant | bound | URL_PACKAGE_QUAL | `namespace-const` |
 | `URL_PACKAGE_REQ` | constant | bound | URL_PACKAGE_REQ | `namespace-const` |
 | `URL_SBML_CORE` | constant | bound | URL_SBML_CORE | `namespace-const` |
@@ -1370,6 +1378,8 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::Compartment::clone_from` | method (Clone) | not bound | - | `standard` |
 | `core::Compartment::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::Compartment::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `core::Compartment::compartment_references` | method | bound | Compartment.compartment_references; Compartment.create_compartment_references | `child` |
+| `core::Compartment::compartment_type` | method | bound | Compartment.compartment_type | `property` |
 | `core::Compartment::constant` | method | bound | Compartment.constant | `property` |
 | `core::Compartment::default` | method (XmlDefault) | bound | Compartment.default | `xml-default` |
 | `core::Compartment::element_names` | method (SbmlObject) | bound | Compartment.element_names | `sbml-object-identity` |
@@ -1378,6 +1388,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::Compartment::id` | method | bound | Compartment.id | `property` |
 | `core::Compartment::into` | method (Into) | not bound | - | `standard` |
 | `core::Compartment::is_element` | method (SbmlObject) | bound | Compartment.is_element | `sbml-object-identity` |
+| `core::Compartment::is_type` | method | bound | Compartment.is_type | `property` |
 | `core::Compartment::matches_element` | method (SbmlObject) | bound | Compartment.matches_element | `sbml-object-identity` |
 | `core::Compartment::meta_id` | method (SBase) | bound | Compartment.meta_id | `trait-accessor` |
 | `core::Compartment::name` | method (SBase) | bound | Compartment.name | `trait-accessor` |
@@ -1829,6 +1840,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::Model::sbo_term` | method (SBase) | bound | Model.sbo_term | `trait-accessor` |
 | `core::Model::set_active_objective` | method | bound | Model.set_active_objective | `wrapper-accessor` |
 | `core::Model::species` | method | bound | Model.species; Model.create_species | `child` |
+| `core::Model::species_types` | method | bound | Model.species_types; Model.create_species_types | `child` |
 | `core::Model::strict` | method | bound | Model.strict | `property` |
 | `core::Model::submodels` | method | bound | Model.submodels; Model.create_submodels | `child` |
 | `core::Model::substance_units` | method | bound | Model.substance_units | `property` |
@@ -1861,6 +1873,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::ModifierSpeciesReference::clone_from` | method (Clone) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `core::ModifierSpeciesReference::compartment_reference` | method (SimpleSpeciesReference) | bound | ModifierSpeciesReference.compartment_reference | `trait-accessor` |
 | `core::ModifierSpeciesReference::element_names` | method (SbmlObject) | bound | ModifierSpeciesReference.element_names | `sbml-object-identity` |
 | `core::ModifierSpeciesReference::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::from` | method (From) | not bound | - | `standard` |
@@ -2029,6 +2042,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::Reaction::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Reaction::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Reaction::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `core::Reaction::cast_from_super` | method (XmlSubtype) | not bound | - | `blanket-listing` |
 | `core::Reaction::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Reaction::changed_maths` | method (SBase) | bound | Reaction.changed_maths | `trait-accessor` |
 | `core::Reaction::clone` | method (Clone) | not bound | - | `standard` |
@@ -2045,6 +2059,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::Reaction::into` | method (Into) | not bound | - | `standard` |
 | `core::Reaction::is_element` | method (SbmlObject) | bound | Reaction.is_element | `sbml-object-identity` |
 | `core::Reaction::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `core::Reaction::is_intra_species_reaction` | method | bound | Reaction.is_intra_species_reaction | `property` |
 | `core::Reaction::kinetic_law` | method | bound | Reaction.kinetic_law; Reaction.create_kinetic_law | `child` |
 | `core::Reaction::matches_element` | method (SbmlObject) | bound | Reaction.matches_element | `sbml-object-identity` |
 | `core::Reaction::meta_id` | method (SBase) | bound | Reaction.meta_id | `trait-accessor` |
@@ -2061,11 +2076,13 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::Reaction::sbml_root` | method (SBase) | bound | Reaction.sbml_root | `sbase` |
 | `core::Reaction::sbo_term` | method (SBase) | bound | Reaction.sbo_term | `trait-accessor` |
 | `core::Reaction::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `core::Reaction::try_cast_from_super` | method (XmlSubtype) | not bound | - | `blanket-listing` |
 | `core::Reaction::try_downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Reaction::try_from` | method (TryFrom) | not bound | - | `standard` |
 | `core::Reaction::try_from_element` | method (SbmlObject) | bound | Reaction.try_from_element | `sbml-object-identity` |
 | `core::Reaction::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Reaction::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Reaction::upcast` | method (XmlSubtype) | not bound | - | `blanket-listing` |
 | `core::Reaction::xml_element` | method (XmlWrapper) | bound | Reaction.element | `xml-wrapper` |
 | `core::Rule` | trait | not bound | - | `trait` |
 | `core::RuleTypes` | enum | not bound | - | `structural-enum` |
@@ -2176,10 +2193,13 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::Species::new` | method | bound | Species.new | `constructor` |
 | `core::Species::new_empty` | method | bound | Species.new_empty | `constructor` |
 | `core::Species::notes` | method (SBase) | bound | Species.notes | `trait-accessor` |
+| `core::Species::outward_binding_sites` | method | bound | Species.outward_binding_sites; Species.create_outward_binding_sites | `child` |
 | `core::Species::replaced_by` | method (SBase) | bound | Species.replaced_by | `trait-accessor` |
 | `core::Species::replaced_elements` | method (SBase) | bound | Species.replaced_elements | `trait-accessor` |
 | `core::Species::sbml_root` | method (SBase) | bound | Species.sbml_root | `sbase` |
 | `core::Species::sbo_term` | method (SBase) | bound | Species.sbo_term | `trait-accessor` |
+| `core::Species::species_features` | method | bound | Species.species_features; Species.create_species_features | `child` |
+| `core::Species::species_type` | method | bound | Species.species_type | `property` |
 | `core::Species::substance_units` | method | bound | Species.substance_units | `property` |
 | `core::Species::to_owned` | method (ToOwned) | not bound | - | `standard` |
 | `core::Species::try_downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -2206,6 +2226,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::SpeciesReference::clone_from` | method (Clone) | not bound | - | `standard` |
 | `core::SpeciesReference::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::SpeciesReference::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `core::SpeciesReference::compartment_reference` | method (SimpleSpeciesReference) | bound | SpeciesReference.compartment_reference | `trait-accessor` |
 | `core::SpeciesReference::constant` | method | bound | SpeciesReference.constant | `property` |
 | `core::SpeciesReference::element_names` | method (SbmlObject) | bound | SpeciesReference.element_names | `sbml-object-identity` |
 | `core::SpeciesReference::fmt` | method (Debug) | not bound | - | `standard` |
@@ -2224,6 +2245,7 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `core::SpeciesReference::sbml_root` | method (SBase) | bound | SpeciesReference.sbml_root | `sbase` |
 | `core::SpeciesReference::sbo_term` | method (SBase) | bound | SpeciesReference.sbo_term | `trait-accessor` |
 | `core::SpeciesReference::species` | method (SimpleSpeciesReference) | bound | SpeciesReference.species | `trait-accessor` |
+| `core::SpeciesReference::species_type_component_maps` | method | bound | SpeciesReference.species_type_component_maps; SpeciesReference.create_species_type_component_maps | `child` |
 | `core::SpeciesReference::stoichiometry` | method | bound | SpeciesReference.stoichiometry | `property` |
 | `core::SpeciesReference::to_owned` | method (ToOwned) | not bound | - | `standard` |
 | `core::SpeciesReference::try_from` | method (TryFrom) | not bound | - | `standard` |
@@ -3426,7 +3448,9 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `math::Ci::is_element` | method (SbmlObject) | bound | Ci.is_element | `sbml-object-identity` |
 | `math::Ci::matches_element` | method (SbmlObject) | bound | Ci.matches_element | `sbml-object-identity` |
 | `math::Ci::new_empty` | method | bound | Ci.new_empty | `constructor` |
+| `math::Ci::representation_type` | method | bound | Ci.representation_type | `property` |
 | `math::Ci::set_symbol` | method | bound | Ci.set_symbol | `wrapper-accessor` |
+| `math::Ci::species_reference` | method | bound | Ci.species_reference | `property` |
 | `math::Ci::symbol` | method | bound | Ci.symbol | `wrapper-accessor` |
 | `math::Ci::to_owned` | method (ToOwned) | not bound | - | `standard` |
 | `math::Ci::try_from` | method (TryFrom) | not bound | - | `standard` |
@@ -4117,6 +4141,812 @@ The second, independent measure is a scan of the crate sources, which finds 549 
 | `math::Sep::try_into` | method (TryInto) | not bound | - | `standard` |
 | `math::Sep::type_id` | method (Any) | not bound | - | `standard` |
 | `math::Sep::xml_element` | method (XmlWrapper) | bound | Sep.element | `xml-wrapper` |
+| `multi::AbstractSpeciesFeature` | struct | bound | AbstractSpeciesFeature | `wrapper-type` |
+| `multi::AbstractSpeciesFeature::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::AbstractSpeciesFeature::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | AbstractSpeciesFeature.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::AbstractSpeciesFeature::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | AbstractSpeciesFeature.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::AbstractSpeciesFeature::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::XSI_TYPE` | associatedconstant (SbmlObject) | bound | AbstractSpeciesFeature.XSI_TYPE | `sbml-object-identity` |
+| `multi::AbstractSpeciesFeature::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::annotation` | method (SBase) | bound | AbstractSpeciesFeature.annotation | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::AbstractSpeciesFeature::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `multi::AbstractSpeciesFeature::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::AbstractSpeciesFeature::changed_maths` | method (SBase) | bound | AbstractSpeciesFeature.changed_maths | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `multi::AbstractSpeciesFeature::element_names` | method (SbmlObject) | bound | AbstractSpeciesFeature.element_names | `sbml-object-identity` |
+| `multi::AbstractSpeciesFeature::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
+| `multi::AbstractSpeciesFeature::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::from` | method (From) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::id` | method (SBase) | bound | AbstractSpeciesFeature.id | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::into` | method (Into) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::is_element` | method (SbmlObject) | bound | AbstractSpeciesFeature.is_element | `sbml-object-identity` |
+| `multi::AbstractSpeciesFeature::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `multi::AbstractSpeciesFeature::matches_element` | method (SbmlObject) | bound | AbstractSpeciesFeature.matches_element | `sbml-object-identity` |
+| `multi::AbstractSpeciesFeature::meta_id` | method (SBase) | bound | AbstractSpeciesFeature.meta_id | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::name` | method (SBase) | bound | AbstractSpeciesFeature.name | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::notes` | method (SBase) | bound | AbstractSpeciesFeature.notes | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::replaced_by` | method (SBase) | bound | AbstractSpeciesFeature.replaced_by | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::replaced_elements` | method (SBase) | bound | AbstractSpeciesFeature.replaced_elements | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::sbml_root` | method (SBase) | bound | AbstractSpeciesFeature.sbml_root | `sbase` |
+| `multi::AbstractSpeciesFeature::sbo_term` | method (SBase) | bound | AbstractSpeciesFeature.sbo_term | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::try_downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `multi::AbstractSpeciesFeature::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::try_from_element` | method (SbmlObject) | bound | AbstractSpeciesFeature.try_from_element | `sbml-object-identity` |
+| `multi::AbstractSpeciesFeature::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::xml_element` | method (XmlWrapper) | bound | AbstractSpeciesFeature.element | `xml-wrapper` |
+| `multi::BindingSiteSpeciesType` | struct | bound | BindingSiteSpeciesType | `wrapper-type` |
+| `multi::BindingSiteSpeciesType::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::BindingSiteSpeciesType::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | BindingSiteSpeciesType.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::BindingSiteSpeciesType::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | BindingSiteSpeciesType.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::BindingSiteSpeciesType::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::XSI_TYPE` | associatedconstant (SbmlObject) | bound | BindingSiteSpeciesType.XSI_TYPE | `sbml-object-identity` |
+| `multi::BindingSiteSpeciesType::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::annotation` | method (SBase) | bound | BindingSiteSpeciesType.annotation | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::BindingSiteSpeciesType::cast_from_super` | method (XmlSubtype) | bound | BindingSiteSpeciesType.cast_from_super | `subtype-cast` |
+| `multi::BindingSiteSpeciesType::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::BindingSiteSpeciesType::changed_maths` | method (SBase) | bound | BindingSiteSpeciesType.changed_maths | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::element_names` | method (SbmlObject) | bound | BindingSiteSpeciesType.element_names | `sbml-object-identity` |
+| `multi::BindingSiteSpeciesType::expected_tag_name` | method (XmlNamedSubtype) | bound | BindingSiteSpeciesType.expected_tag_name | `subtype-cast` |
+| `multi::BindingSiteSpeciesType::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::from` | method (From) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::id` | method (SBase) | bound | BindingSiteSpeciesType.id | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::into` | method (Into) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::is_element` | method (SbmlObject) | bound | BindingSiteSpeciesType.is_element | `sbml-object-identity` |
+| `multi::BindingSiteSpeciesType::matches_element` | method (SbmlObject) | bound | BindingSiteSpeciesType.matches_element | `sbml-object-identity` |
+| `multi::BindingSiteSpeciesType::meta_id` | method (SBase) | bound | BindingSiteSpeciesType.meta_id | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::name` | method (SBase) | bound | BindingSiteSpeciesType.name | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::new` | method | bound | BindingSiteSpeciesType.new | `constructor` |
+| `multi::BindingSiteSpeciesType::new_empty` | method | bound | BindingSiteSpeciesType.new_empty | `constructor` |
+| `multi::BindingSiteSpeciesType::notes` | method (SBase) | bound | BindingSiteSpeciesType.notes | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::replaced_by` | method (SBase) | bound | BindingSiteSpeciesType.replaced_by | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::replaced_elements` | method (SBase) | bound | BindingSiteSpeciesType.replaced_elements | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::sbml_root` | method (SBase) | bound | BindingSiteSpeciesType.sbml_root | `sbase` |
+| `multi::BindingSiteSpeciesType::sbo_term` | method (SBase) | bound | BindingSiteSpeciesType.sbo_term | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::try_cast_from_super` | method (XmlSubtype) | bound | BindingSiteSpeciesType.try_cast_from_super | `subtype-cast` |
+| `multi::BindingSiteSpeciesType::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::try_from_element` | method (SbmlObject) | bound | BindingSiteSpeciesType.try_from_element | `sbml-object-identity` |
+| `multi::BindingSiteSpeciesType::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::upcast` | method (XmlSubtype) | bound | BindingSiteSpeciesType.upcast | `subtype-cast` |
+| `multi::BindingSiteSpeciesType::xml_element` | method (XmlWrapper) | bound | BindingSiteSpeciesType.element | `xml-wrapper` |
+| `multi::BindingStatus` | enum | bound | BindingStatus | `value-enum` |
+| `multi::BindingStatus::Bound` | variant | bound | BindingStatus.BOUND | `enum-variant` |
+| `multi::BindingStatus::Either` | variant | bound | BindingStatus.EITHER | `enum-variant` |
+| `multi::BindingStatus::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::BindingStatus::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::BindingStatus::Unbound` | variant | bound | BindingStatus.UNBOUND | `enum-variant` |
+| `multi::BindingStatus::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::BindingStatus::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::BindingStatus::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::BindingStatus::clamp` | method (Ord) | not bound | - | `standard` |
+| `multi::BindingStatus::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::BindingStatus::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::BindingStatus::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::BindingStatus::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::BindingStatus::cmp` | method (Ord) | not bound | - | `standard` |
+| `multi::BindingStatus::eq` | method (PartialEq) | not bound | - | `standard` |
+| `multi::BindingStatus::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::BindingStatus::from` | method (From) | not bound | - | `standard` |
+| `multi::BindingStatus::ge` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::BindingStatus::gt` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::BindingStatus::hash` | method (Hash) | not bound | - | `standard` |
+| `multi::BindingStatus::hash_slice` | method (Hash) | not bound | - | `standard` |
+| `multi::BindingStatus::into` | method (Into) | not bound | - | `standard` |
+| `multi::BindingStatus::le` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::BindingStatus::lt` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::BindingStatus::max` | method (Ord) | not bound | - | `standard` |
+| `multi::BindingStatus::min` | method (Ord) | not bound | - | `standard` |
+| `multi::BindingStatus::ne` | method (PartialEq) | not bound | - | `standard` |
+| `multi::BindingStatus::partial_cmp` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::BindingStatus::set` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `multi::BindingStatus::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::BindingStatus::to_string` | method (ToString) | not bound | - | `standard` |
+| `multi::BindingStatus::trims_whitespace` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `multi::BindingStatus::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::BindingStatus::try_get` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `multi::BindingStatus::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::BindingStatus::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::CompartmentReference` | struct | bound | CompartmentReference | `wrapper-type` |
+| `multi::CompartmentReference::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::CompartmentReference::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | CompartmentReference.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::CompartmentReference::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | CompartmentReference.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::CompartmentReference::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::CompartmentReference::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::CompartmentReference::XSI_TYPE` | associatedconstant (SbmlObject) | bound | CompartmentReference.XSI_TYPE | `sbml-object-identity` |
+| `multi::CompartmentReference::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::CompartmentReference::annotation` | method (SBase) | bound | CompartmentReference.annotation | `trait-accessor` |
+| `multi::CompartmentReference::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::CompartmentReference::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::CompartmentReference::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::CompartmentReference::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::CompartmentReference::changed_maths` | method (SBase) | bound | CompartmentReference.changed_maths | `trait-accessor` |
+| `multi::CompartmentReference::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::CompartmentReference::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::CompartmentReference::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::CompartmentReference::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::CompartmentReference::compartment` | method | bound | CompartmentReference.compartment | `property` |
+| `multi::CompartmentReference::element_names` | method (SbmlObject) | bound | CompartmentReference.element_names | `sbml-object-identity` |
+| `multi::CompartmentReference::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::CompartmentReference::from` | method (From) | not bound | - | `standard` |
+| `multi::CompartmentReference::id` | method | bound | CompartmentReference.id | `property` |
+| `multi::CompartmentReference::into` | method (Into) | not bound | - | `standard` |
+| `multi::CompartmentReference::is_element` | method (SbmlObject) | bound | CompartmentReference.is_element | `sbml-object-identity` |
+| `multi::CompartmentReference::matches_element` | method (SbmlObject) | bound | CompartmentReference.matches_element | `sbml-object-identity` |
+| `multi::CompartmentReference::meta_id` | method (SBase) | bound | CompartmentReference.meta_id | `trait-accessor` |
+| `multi::CompartmentReference::name` | method | bound | CompartmentReference.name | `property` |
+| `multi::CompartmentReference::new` | method | bound | CompartmentReference.new | `constructor` |
+| `multi::CompartmentReference::new_empty` | method | bound | CompartmentReference.new_empty | `constructor` |
+| `multi::CompartmentReference::notes` | method (SBase) | bound | CompartmentReference.notes | `trait-accessor` |
+| `multi::CompartmentReference::replaced_by` | method (SBase) | bound | CompartmentReference.replaced_by | `trait-accessor` |
+| `multi::CompartmentReference::replaced_elements` | method (SBase) | bound | CompartmentReference.replaced_elements | `trait-accessor` |
+| `multi::CompartmentReference::sbml_root` | method (SBase) | bound | CompartmentReference.sbml_root | `sbase` |
+| `multi::CompartmentReference::sbo_term` | method (SBase) | bound | CompartmentReference.sbo_term | `trait-accessor` |
+| `multi::CompartmentReference::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::CompartmentReference::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::CompartmentReference::try_from_element` | method (SbmlObject) | bound | CompartmentReference.try_from_element | `sbml-object-identity` |
+| `multi::CompartmentReference::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::CompartmentReference::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::CompartmentReference::xml_element` | method (XmlWrapper) | bound | CompartmentReference.element | `xml-wrapper` |
+| `multi::InSpeciesTypeBond` | struct | bound | InSpeciesTypeBond | `wrapper-type` |
+| `multi::InSpeciesTypeBond::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::InSpeciesTypeBond::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | InSpeciesTypeBond.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::InSpeciesTypeBond::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | InSpeciesTypeBond.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::InSpeciesTypeBond::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::XSI_TYPE` | associatedconstant (SbmlObject) | bound | InSpeciesTypeBond.XSI_TYPE | `sbml-object-identity` |
+| `multi::InSpeciesTypeBond::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::annotation` | method (SBase) | bound | InSpeciesTypeBond.annotation | `trait-accessor` |
+| `multi::InSpeciesTypeBond::binding_site1` | method | bound | InSpeciesTypeBond.binding_site1 | `property` |
+| `multi::InSpeciesTypeBond::binding_site2` | method | bound | InSpeciesTypeBond.binding_site2 | `property` |
+| `multi::InSpeciesTypeBond::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::InSpeciesTypeBond::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::InSpeciesTypeBond::changed_maths` | method (SBase) | bound | InSpeciesTypeBond.changed_maths | `trait-accessor` |
+| `multi::InSpeciesTypeBond::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::element_names` | method (SbmlObject) | bound | InSpeciesTypeBond.element_names | `sbml-object-identity` |
+| `multi::InSpeciesTypeBond::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::from` | method (From) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::id` | method | bound | InSpeciesTypeBond.id | `property` |
+| `multi::InSpeciesTypeBond::into` | method (Into) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::is_element` | method (SbmlObject) | bound | InSpeciesTypeBond.is_element | `sbml-object-identity` |
+| `multi::InSpeciesTypeBond::matches_element` | method (SbmlObject) | bound | InSpeciesTypeBond.matches_element | `sbml-object-identity` |
+| `multi::InSpeciesTypeBond::meta_id` | method (SBase) | bound | InSpeciesTypeBond.meta_id | `trait-accessor` |
+| `multi::InSpeciesTypeBond::name` | method | bound | InSpeciesTypeBond.name | `property` |
+| `multi::InSpeciesTypeBond::new` | method | bound | InSpeciesTypeBond.new | `constructor` |
+| `multi::InSpeciesTypeBond::new_empty` | method | bound | InSpeciesTypeBond.new_empty | `constructor` |
+| `multi::InSpeciesTypeBond::notes` | method (SBase) | bound | InSpeciesTypeBond.notes | `trait-accessor` |
+| `multi::InSpeciesTypeBond::replaced_by` | method (SBase) | bound | InSpeciesTypeBond.replaced_by | `trait-accessor` |
+| `multi::InSpeciesTypeBond::replaced_elements` | method (SBase) | bound | InSpeciesTypeBond.replaced_elements | `trait-accessor` |
+| `multi::InSpeciesTypeBond::sbml_root` | method (SBase) | bound | InSpeciesTypeBond.sbml_root | `sbase` |
+| `multi::InSpeciesTypeBond::sbo_term` | method (SBase) | bound | InSpeciesTypeBond.sbo_term | `trait-accessor` |
+| `multi::InSpeciesTypeBond::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::try_from_element` | method (SbmlObject) | bound | InSpeciesTypeBond.try_from_element | `sbml-object-identity` |
+| `multi::InSpeciesTypeBond::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::xml_element` | method (XmlWrapper) | bound | InSpeciesTypeBond.element | `xml-wrapper` |
+| `multi::IntraSpeciesReaction` | struct | bound | IntraSpeciesReaction | `wrapper-type` |
+| `multi::IntraSpeciesReaction::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::IntraSpeciesReaction::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | IntraSpeciesReaction.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::IntraSpeciesReaction::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | IntraSpeciesReaction.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::IntraSpeciesReaction::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::XSI_TYPE` | associatedconstant (SbmlObject) | bound | IntraSpeciesReaction.XSI_TYPE | `sbml-object-identity` |
+| `multi::IntraSpeciesReaction::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::annotation` | method (SBase) | bound | IntraSpeciesReaction.annotation | `trait-accessor` |
+| `multi::IntraSpeciesReaction::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::IntraSpeciesReaction::cast_from_super` | method (XmlSubtype) | bound | IntraSpeciesReaction.cast_from_super | `subtype-cast` |
+| `multi::IntraSpeciesReaction::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::IntraSpeciesReaction::changed_maths` | method (SBase) | bound | IntraSpeciesReaction.changed_maths | `trait-accessor` |
+| `multi::IntraSpeciesReaction::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::compartment` | method | bound | IntraSpeciesReaction.compartment | `property` |
+| `multi::IntraSpeciesReaction::element_names` | method (SbmlObject) | bound | IntraSpeciesReaction.element_names | `sbml-object-identity` |
+| `multi::IntraSpeciesReaction::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::from` | method (From) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::id` | method | bound | IntraSpeciesReaction.id | `property` |
+| `multi::IntraSpeciesReaction::into` | method (Into) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::is_element` | method (SbmlObject) | bound | IntraSpeciesReaction.is_element | `sbml-object-identity` |
+| `multi::IntraSpeciesReaction::matches_element` | method (SbmlObject) | bound | IntraSpeciesReaction.matches_element | `sbml-object-identity` |
+| `multi::IntraSpeciesReaction::meta_id` | method (SBase) | bound | IntraSpeciesReaction.meta_id | `trait-accessor` |
+| `multi::IntraSpeciesReaction::name` | method (SBase) | bound | IntraSpeciesReaction.name | `trait-accessor` |
+| `multi::IntraSpeciesReaction::new` | method | bound | IntraSpeciesReaction.new | `constructor` |
+| `multi::IntraSpeciesReaction::new_empty` | method | bound | IntraSpeciesReaction.new_empty | `constructor` |
+| `multi::IntraSpeciesReaction::notes` | method (SBase) | bound | IntraSpeciesReaction.notes | `trait-accessor` |
+| `multi::IntraSpeciesReaction::replaced_by` | method (SBase) | bound | IntraSpeciesReaction.replaced_by | `trait-accessor` |
+| `multi::IntraSpeciesReaction::replaced_elements` | method (SBase) | bound | IntraSpeciesReaction.replaced_elements | `trait-accessor` |
+| `multi::IntraSpeciesReaction::reversible` | method | bound | IntraSpeciesReaction.reversible | `property` |
+| `multi::IntraSpeciesReaction::sbml_root` | method (SBase) | bound | IntraSpeciesReaction.sbml_root | `sbase` |
+| `multi::IntraSpeciesReaction::sbo_term` | method (SBase) | bound | IntraSpeciesReaction.sbo_term | `trait-accessor` |
+| `multi::IntraSpeciesReaction::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::try_cast_from_super` | method (XmlSubtype) | bound | IntraSpeciesReaction.try_cast_from_super | `subtype-cast` |
+| `multi::IntraSpeciesReaction::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::try_from_element` | method (SbmlObject) | bound | IntraSpeciesReaction.try_from_element | `sbml-object-identity` |
+| `multi::IntraSpeciesReaction::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::upcast` | method (XmlSubtype) | bound | IntraSpeciesReaction.upcast | `subtype-cast` |
+| `multi::IntraSpeciesReaction::xml_element` | method (XmlWrapper) | bound | IntraSpeciesReaction.element | `xml-wrapper` |
+| `multi::MultiSpeciesType` | struct | bound | MultiSpeciesType | `wrapper-type` |
+| `multi::MultiSpeciesType::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::MultiSpeciesType::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | MultiSpeciesType.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::MultiSpeciesType::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | MultiSpeciesType.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::MultiSpeciesType::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::XSI_TYPE` | associatedconstant (SbmlObject) | bound | MultiSpeciesType.XSI_TYPE | `sbml-object-identity` |
+| `multi::MultiSpeciesType::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::annotation` | method (SBase) | bound | MultiSpeciesType.annotation | `trait-accessor` |
+| `multi::MultiSpeciesType::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::MultiSpeciesType::cast_from_super` | method (XmlSubtype) | bound | MultiSpeciesType.cast_from_super | `subtype-cast` |
+| `multi::MultiSpeciesType::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::MultiSpeciesType::changed_maths` | method (SBase) | bound | MultiSpeciesType.changed_maths | `trait-accessor` |
+| `multi::MultiSpeciesType::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::element_names` | method (SbmlObject) | bound | MultiSpeciesType.element_names | `sbml-object-identity` |
+| `multi::MultiSpeciesType::expected_tag_name` | method (XmlNamedSubtype) | bound | MultiSpeciesType.expected_tag_name | `subtype-cast` |
+| `multi::MultiSpeciesType::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::from` | method (From) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::id` | method (SBase) | bound | MultiSpeciesType.id | `trait-accessor` |
+| `multi::MultiSpeciesType::into` | method (Into) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::is_element` | method (SbmlObject) | bound | MultiSpeciesType.is_element | `sbml-object-identity` |
+| `multi::MultiSpeciesType::matches_element` | method (SbmlObject) | bound | MultiSpeciesType.matches_element | `sbml-object-identity` |
+| `multi::MultiSpeciesType::meta_id` | method (SBase) | bound | MultiSpeciesType.meta_id | `trait-accessor` |
+| `multi::MultiSpeciesType::name` | method (SBase) | bound | MultiSpeciesType.name | `trait-accessor` |
+| `multi::MultiSpeciesType::new` | method | bound | MultiSpeciesType.new | `constructor` |
+| `multi::MultiSpeciesType::new_empty` | method | bound | MultiSpeciesType.new_empty | `constructor` |
+| `multi::MultiSpeciesType::notes` | method (SBase) | bound | MultiSpeciesType.notes | `trait-accessor` |
+| `multi::MultiSpeciesType::replaced_by` | method (SBase) | bound | MultiSpeciesType.replaced_by | `trait-accessor` |
+| `multi::MultiSpeciesType::replaced_elements` | method (SBase) | bound | MultiSpeciesType.replaced_elements | `trait-accessor` |
+| `multi::MultiSpeciesType::sbml_root` | method (SBase) | bound | MultiSpeciesType.sbml_root | `sbase` |
+| `multi::MultiSpeciesType::sbo_term` | method (SBase) | bound | MultiSpeciesType.sbo_term | `trait-accessor` |
+| `multi::MultiSpeciesType::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::try_cast_from_super` | method (XmlSubtype) | bound | MultiSpeciesType.try_cast_from_super | `subtype-cast` |
+| `multi::MultiSpeciesType::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::try_from_element` | method (SbmlObject) | bound | MultiSpeciesType.try_from_element | `sbml-object-identity` |
+| `multi::MultiSpeciesType::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::upcast` | method (XmlSubtype) | bound | MultiSpeciesType.upcast | `subtype-cast` |
+| `multi::MultiSpeciesType::xml_element` | method (XmlWrapper) | bound | MultiSpeciesType.element | `xml-wrapper` |
+| `multi::OutwardBindingSite` | struct | bound | OutwardBindingSite | `wrapper-type` |
+| `multi::OutwardBindingSite::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::OutwardBindingSite::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | OutwardBindingSite.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::OutwardBindingSite::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | OutwardBindingSite.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::OutwardBindingSite::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::XSI_TYPE` | associatedconstant (SbmlObject) | bound | OutwardBindingSite.XSI_TYPE | `sbml-object-identity` |
+| `multi::OutwardBindingSite::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::annotation` | method (SBase) | bound | OutwardBindingSite.annotation | `trait-accessor` |
+| `multi::OutwardBindingSite::binding_status` | method | bound | OutwardBindingSite.binding_status | `property` |
+| `multi::OutwardBindingSite::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::OutwardBindingSite::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::OutwardBindingSite::changed_maths` | method (SBase) | bound | OutwardBindingSite.changed_maths | `trait-accessor` |
+| `multi::OutwardBindingSite::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::component` | method | bound | OutwardBindingSite.component | `property` |
+| `multi::OutwardBindingSite::element_names` | method (SbmlObject) | bound | OutwardBindingSite.element_names | `sbml-object-identity` |
+| `multi::OutwardBindingSite::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::from` | method (From) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::id` | method | bound | OutwardBindingSite.id | `property` |
+| `multi::OutwardBindingSite::into` | method (Into) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::is_element` | method (SbmlObject) | bound | OutwardBindingSite.is_element | `sbml-object-identity` |
+| `multi::OutwardBindingSite::matches_element` | method (SbmlObject) | bound | OutwardBindingSite.matches_element | `sbml-object-identity` |
+| `multi::OutwardBindingSite::meta_id` | method (SBase) | bound | OutwardBindingSite.meta_id | `trait-accessor` |
+| `multi::OutwardBindingSite::name` | method | bound | OutwardBindingSite.name | `property` |
+| `multi::OutwardBindingSite::new` | method | bound | OutwardBindingSite.new | `constructor` |
+| `multi::OutwardBindingSite::new_empty` | method | bound | OutwardBindingSite.new_empty | `constructor` |
+| `multi::OutwardBindingSite::notes` | method (SBase) | bound | OutwardBindingSite.notes | `trait-accessor` |
+| `multi::OutwardBindingSite::replaced_by` | method (SBase) | bound | OutwardBindingSite.replaced_by | `trait-accessor` |
+| `multi::OutwardBindingSite::replaced_elements` | method (SBase) | bound | OutwardBindingSite.replaced_elements | `trait-accessor` |
+| `multi::OutwardBindingSite::sbml_root` | method (SBase) | bound | OutwardBindingSite.sbml_root | `sbase` |
+| `multi::OutwardBindingSite::sbo_term` | method (SBase) | bound | OutwardBindingSite.sbo_term | `trait-accessor` |
+| `multi::OutwardBindingSite::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::try_from_element` | method (SbmlObject) | bound | OutwardBindingSite.try_from_element | `sbml-object-identity` |
+| `multi::OutwardBindingSite::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::xml_element` | method (XmlWrapper) | bound | OutwardBindingSite.element | `xml-wrapper` |
+| `multi::PossibleSpeciesFeatureValue` | struct | bound | PossibleSpeciesFeatureValue | `wrapper-type` |
+| `multi::PossibleSpeciesFeatureValue::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::PossibleSpeciesFeatureValue::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | PossibleSpeciesFeatureValue.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::PossibleSpeciesFeatureValue::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | PossibleSpeciesFeatureValue.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::PossibleSpeciesFeatureValue::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::XSI_TYPE` | associatedconstant (SbmlObject) | bound | PossibleSpeciesFeatureValue.XSI_TYPE | `sbml-object-identity` |
+| `multi::PossibleSpeciesFeatureValue::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::annotation` | method (SBase) | bound | PossibleSpeciesFeatureValue.annotation | `trait-accessor` |
+| `multi::PossibleSpeciesFeatureValue::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::PossibleSpeciesFeatureValue::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::PossibleSpeciesFeatureValue::changed_maths` | method (SBase) | bound | PossibleSpeciesFeatureValue.changed_maths | `trait-accessor` |
+| `multi::PossibleSpeciesFeatureValue::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::element_names` | method (SbmlObject) | bound | PossibleSpeciesFeatureValue.element_names | `sbml-object-identity` |
+| `multi::PossibleSpeciesFeatureValue::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::from` | method (From) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::id` | method | bound | PossibleSpeciesFeatureValue.id | `property` |
+| `multi::PossibleSpeciesFeatureValue::into` | method (Into) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::is_element` | method (SbmlObject) | bound | PossibleSpeciesFeatureValue.is_element | `sbml-object-identity` |
+| `multi::PossibleSpeciesFeatureValue::matches_element` | method (SbmlObject) | bound | PossibleSpeciesFeatureValue.matches_element | `sbml-object-identity` |
+| `multi::PossibleSpeciesFeatureValue::meta_id` | method (SBase) | bound | PossibleSpeciesFeatureValue.meta_id | `trait-accessor` |
+| `multi::PossibleSpeciesFeatureValue::name` | method | bound | PossibleSpeciesFeatureValue.name | `property` |
+| `multi::PossibleSpeciesFeatureValue::new` | method | bound | PossibleSpeciesFeatureValue.new | `constructor` |
+| `multi::PossibleSpeciesFeatureValue::new_empty` | method | bound | PossibleSpeciesFeatureValue.new_empty | `constructor` |
+| `multi::PossibleSpeciesFeatureValue::notes` | method (SBase) | bound | PossibleSpeciesFeatureValue.notes | `trait-accessor` |
+| `multi::PossibleSpeciesFeatureValue::numeric_value` | method | bound | PossibleSpeciesFeatureValue.numeric_value | `property` |
+| `multi::PossibleSpeciesFeatureValue::replaced_by` | method (SBase) | bound | PossibleSpeciesFeatureValue.replaced_by | `trait-accessor` |
+| `multi::PossibleSpeciesFeatureValue::replaced_elements` | method (SBase) | bound | PossibleSpeciesFeatureValue.replaced_elements | `trait-accessor` |
+| `multi::PossibleSpeciesFeatureValue::sbml_root` | method (SBase) | bound | PossibleSpeciesFeatureValue.sbml_root | `sbase` |
+| `multi::PossibleSpeciesFeatureValue::sbo_term` | method (SBase) | bound | PossibleSpeciesFeatureValue.sbo_term | `trait-accessor` |
+| `multi::PossibleSpeciesFeatureValue::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::try_from_element` | method (SbmlObject) | bound | PossibleSpeciesFeatureValue.try_from_element | `sbml-object-identity` |
+| `multi::PossibleSpeciesFeatureValue::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::xml_element` | method (XmlWrapper) | bound | PossibleSpeciesFeatureValue.element | `xml-wrapper` |
+| `multi::Relation` | enum | bound | Relation | `value-enum` |
+| `multi::Relation::And` | variant | bound | Relation.AND | `enum-variant` |
+| `multi::Relation::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::Relation::Not` | variant | bound | Relation.NOT | `enum-variant` |
+| `multi::Relation::Or` | variant | bound | Relation.OR | `enum-variant` |
+| `multi::Relation::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::Relation::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::Relation::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::Relation::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::Relation::clamp` | method (Ord) | not bound | - | `standard` |
+| `multi::Relation::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::Relation::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::Relation::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::Relation::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::Relation::cmp` | method (Ord) | not bound | - | `standard` |
+| `multi::Relation::eq` | method (PartialEq) | not bound | - | `standard` |
+| `multi::Relation::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::Relation::from` | method (From) | not bound | - | `standard` |
+| `multi::Relation::ge` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::Relation::gt` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::Relation::hash` | method (Hash) | not bound | - | `standard` |
+| `multi::Relation::hash_slice` | method (Hash) | not bound | - | `standard` |
+| `multi::Relation::into` | method (Into) | not bound | - | `standard` |
+| `multi::Relation::le` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::Relation::lt` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::Relation::max` | method (Ord) | not bound | - | `standard` |
+| `multi::Relation::min` | method (Ord) | not bound | - | `standard` |
+| `multi::Relation::ne` | method (PartialEq) | not bound | - | `standard` |
+| `multi::Relation::partial_cmp` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::Relation::set` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `multi::Relation::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::Relation::to_string` | method (ToString) | not bound | - | `standard` |
+| `multi::Relation::trims_whitespace` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `multi::Relation::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::Relation::try_get` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `multi::Relation::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::Relation::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::RepresentationType` | enum | bound | RepresentationType | `value-enum` |
+| `multi::RepresentationType::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::RepresentationType::NumericValue` | variant | bound | RepresentationType.NUMERIC_VALUE | `enum-variant` |
+| `multi::RepresentationType::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::RepresentationType::Sum` | variant | bound | RepresentationType.SUM | `enum-variant` |
+| `multi::RepresentationType::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::RepresentationType::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::RepresentationType::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::RepresentationType::clamp` | method (Ord) | not bound | - | `standard` |
+| `multi::RepresentationType::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::RepresentationType::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::RepresentationType::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::RepresentationType::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::RepresentationType::cmp` | method (Ord) | not bound | - | `standard` |
+| `multi::RepresentationType::eq` | method (PartialEq) | not bound | - | `standard` |
+| `multi::RepresentationType::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::RepresentationType::from` | method (From) | not bound | - | `standard` |
+| `multi::RepresentationType::ge` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::RepresentationType::gt` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::RepresentationType::hash` | method (Hash) | not bound | - | `standard` |
+| `multi::RepresentationType::hash_slice` | method (Hash) | not bound | - | `standard` |
+| `multi::RepresentationType::into` | method (Into) | not bound | - | `standard` |
+| `multi::RepresentationType::le` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::RepresentationType::lt` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::RepresentationType::max` | method (Ord) | not bound | - | `standard` |
+| `multi::RepresentationType::min` | method (Ord) | not bound | - | `standard` |
+| `multi::RepresentationType::ne` | method (PartialEq) | not bound | - | `standard` |
+| `multi::RepresentationType::partial_cmp` | method (PartialOrd) | not bound | - | `standard` |
+| `multi::RepresentationType::set` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `multi::RepresentationType::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::RepresentationType::to_string` | method (ToString) | not bound | - | `standard` |
+| `multi::RepresentationType::trims_whitespace` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `multi::RepresentationType::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::RepresentationType::try_get` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `multi::RepresentationType::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::RepresentationType::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesFeature` | struct | bound | SpeciesFeature | `wrapper-type` |
+| `multi::SpeciesFeature::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::SpeciesFeature::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SpeciesFeature.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::SpeciesFeature::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SpeciesFeature.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::SpeciesFeature::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesFeature::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesFeature::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SpeciesFeature.XSI_TYPE | `sbml-object-identity` |
+| `multi::SpeciesFeature::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::SpeciesFeature::annotation` | method (SBase) | bound | SpeciesFeature.annotation | `trait-accessor` |
+| `multi::SpeciesFeature::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::SpeciesFeature::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::SpeciesFeature::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesFeature::cast_from_super` | method (XmlSubtype) | bound | SpeciesFeature.cast_from_super | `subtype-cast` |
+| `multi::SpeciesFeature::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesFeature::changed_maths` | method (SBase) | bound | SpeciesFeature.changed_maths | `trait-accessor` |
+| `multi::SpeciesFeature::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesFeature::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesFeature::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesFeature::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesFeature::component` | method | bound | SpeciesFeature.component | `property` |
+| `multi::SpeciesFeature::element_names` | method (SbmlObject) | bound | SpeciesFeature.element_names | `sbml-object-identity` |
+| `multi::SpeciesFeature::expected_tag_name` | method (XmlNamedSubtype) | bound | SpeciesFeature.expected_tag_name | `subtype-cast` |
+| `multi::SpeciesFeature::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::SpeciesFeature::from` | method (From) | not bound | - | `standard` |
+| `multi::SpeciesFeature::id` | method | bound | SpeciesFeature.id | `property` |
+| `multi::SpeciesFeature::into` | method (Into) | not bound | - | `standard` |
+| `multi::SpeciesFeature::is_element` | method (SbmlObject) | bound | SpeciesFeature.is_element | `sbml-object-identity` |
+| `multi::SpeciesFeature::matches_element` | method (SbmlObject) | bound | SpeciesFeature.matches_element | `sbml-object-identity` |
+| `multi::SpeciesFeature::meta_id` | method (SBase) | bound | SpeciesFeature.meta_id | `trait-accessor` |
+| `multi::SpeciesFeature::name` | method | bound | SpeciesFeature.name | `property` |
+| `multi::SpeciesFeature::new` | method | bound | SpeciesFeature.new | `constructor` |
+| `multi::SpeciesFeature::new_empty` | method | bound | SpeciesFeature.new_empty | `constructor` |
+| `multi::SpeciesFeature::notes` | method (SBase) | bound | SpeciesFeature.notes | `trait-accessor` |
+| `multi::SpeciesFeature::occur` | method | bound | SpeciesFeature.occur | `property` |
+| `multi::SpeciesFeature::replaced_by` | method (SBase) | bound | SpeciesFeature.replaced_by | `trait-accessor` |
+| `multi::SpeciesFeature::replaced_elements` | method (SBase) | bound | SpeciesFeature.replaced_elements | `trait-accessor` |
+| `multi::SpeciesFeature::sbml_root` | method (SBase) | bound | SpeciesFeature.sbml_root | `sbase` |
+| `multi::SpeciesFeature::sbo_term` | method (SBase) | bound | SpeciesFeature.sbo_term | `trait-accessor` |
+| `multi::SpeciesFeature::species_feature_type` | method | bound | SpeciesFeature.species_feature_type | `property` |
+| `multi::SpeciesFeature::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesFeature::try_cast_from_super` | method (XmlSubtype) | bound | SpeciesFeature.try_cast_from_super | `subtype-cast` |
+| `multi::SpeciesFeature::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesFeature::try_from_element` | method (SbmlObject) | bound | SpeciesFeature.try_from_element | `sbml-object-identity` |
+| `multi::SpeciesFeature::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::SpeciesFeature::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesFeature::upcast` | method (XmlSubtype) | bound | SpeciesFeature.upcast | `subtype-cast` |
+| `multi::SpeciesFeature::values` | method | bound | SpeciesFeature.values; SpeciesFeature.create_values | `child` |
+| `multi::SpeciesFeature::xml_element` | method (XmlWrapper) | bound | SpeciesFeature.element | `xml-wrapper` |
+| `multi::SpeciesFeatureType` | struct | bound | SpeciesFeatureType | `wrapper-type` |
+| `multi::SpeciesFeatureType::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::SpeciesFeatureType::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SpeciesFeatureType.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::SpeciesFeatureType::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SpeciesFeatureType.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::SpeciesFeatureType::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SpeciesFeatureType.XSI_TYPE | `sbml-object-identity` |
+| `multi::SpeciesFeatureType::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::annotation` | method (SBase) | bound | SpeciesFeatureType.annotation | `trait-accessor` |
+| `multi::SpeciesFeatureType::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesFeatureType::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesFeatureType::changed_maths` | method (SBase) | bound | SpeciesFeatureType.changed_maths | `trait-accessor` |
+| `multi::SpeciesFeatureType::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::element_names` | method (SbmlObject) | bound | SpeciesFeatureType.element_names | `sbml-object-identity` |
+| `multi::SpeciesFeatureType::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::from` | method (From) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::id` | method | bound | SpeciesFeatureType.id | `property` |
+| `multi::SpeciesFeatureType::into` | method (Into) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::is_element` | method (SbmlObject) | bound | SpeciesFeatureType.is_element | `sbml-object-identity` |
+| `multi::SpeciesFeatureType::matches_element` | method (SbmlObject) | bound | SpeciesFeatureType.matches_element | `sbml-object-identity` |
+| `multi::SpeciesFeatureType::meta_id` | method (SBase) | bound | SpeciesFeatureType.meta_id | `trait-accessor` |
+| `multi::SpeciesFeatureType::name` | method | bound | SpeciesFeatureType.name | `property` |
+| `multi::SpeciesFeatureType::new` | method | bound | SpeciesFeatureType.new | `constructor` |
+| `multi::SpeciesFeatureType::new_empty` | method | bound | SpeciesFeatureType.new_empty | `constructor` |
+| `multi::SpeciesFeatureType::notes` | method (SBase) | bound | SpeciesFeatureType.notes | `trait-accessor` |
+| `multi::SpeciesFeatureType::occur` | method | bound | SpeciesFeatureType.occur | `property` |
+| `multi::SpeciesFeatureType::possible_species_feature_values` | method | bound | SpeciesFeatureType.possible_species_feature_values; SpeciesFeatureType.create_possible_species_feature_values | `child` |
+| `multi::SpeciesFeatureType::replaced_by` | method (SBase) | bound | SpeciesFeatureType.replaced_by | `trait-accessor` |
+| `multi::SpeciesFeatureType::replaced_elements` | method (SBase) | bound | SpeciesFeatureType.replaced_elements | `trait-accessor` |
+| `multi::SpeciesFeatureType::sbml_root` | method (SBase) | bound | SpeciesFeatureType.sbml_root | `sbase` |
+| `multi::SpeciesFeatureType::sbo_term` | method (SBase) | bound | SpeciesFeatureType.sbo_term | `trait-accessor` |
+| `multi::SpeciesFeatureType::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::try_from_element` | method (SbmlObject) | bound | SpeciesFeatureType.try_from_element | `sbml-object-identity` |
+| `multi::SpeciesFeatureType::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::xml_element` | method (XmlWrapper) | bound | SpeciesFeatureType.element | `xml-wrapper` |
+| `multi::SpeciesFeatureValue` | struct | bound | SpeciesFeatureValue | `wrapper-type` |
+| `multi::SpeciesFeatureValue::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::SpeciesFeatureValue::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SpeciesFeatureValue.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::SpeciesFeatureValue::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SpeciesFeatureValue.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::SpeciesFeatureValue::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SpeciesFeatureValue.XSI_TYPE | `sbml-object-identity` |
+| `multi::SpeciesFeatureValue::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::annotation` | method (SBase) | bound | SpeciesFeatureValue.annotation | `trait-accessor` |
+| `multi::SpeciesFeatureValue::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesFeatureValue::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesFeatureValue::changed_maths` | method (SBase) | bound | SpeciesFeatureValue.changed_maths | `trait-accessor` |
+| `multi::SpeciesFeatureValue::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::element_names` | method (SbmlObject) | bound | SpeciesFeatureValue.element_names | `sbml-object-identity` |
+| `multi::SpeciesFeatureValue::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::from` | method (From) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::id` | method (SBase) | bound | SpeciesFeatureValue.id | `trait-accessor` |
+| `multi::SpeciesFeatureValue::into` | method (Into) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::is_element` | method (SbmlObject) | bound | SpeciesFeatureValue.is_element | `sbml-object-identity` |
+| `multi::SpeciesFeatureValue::matches_element` | method (SbmlObject) | bound | SpeciesFeatureValue.matches_element | `sbml-object-identity` |
+| `multi::SpeciesFeatureValue::meta_id` | method (SBase) | bound | SpeciesFeatureValue.meta_id | `trait-accessor` |
+| `multi::SpeciesFeatureValue::name` | method (SBase) | bound | SpeciesFeatureValue.name | `trait-accessor` |
+| `multi::SpeciesFeatureValue::new` | method | bound | SpeciesFeatureValue.new | `constructor` |
+| `multi::SpeciesFeatureValue::new_empty` | method | bound | SpeciesFeatureValue.new_empty | `constructor` |
+| `multi::SpeciesFeatureValue::notes` | method (SBase) | bound | SpeciesFeatureValue.notes | `trait-accessor` |
+| `multi::SpeciesFeatureValue::replaced_by` | method (SBase) | bound | SpeciesFeatureValue.replaced_by | `trait-accessor` |
+| `multi::SpeciesFeatureValue::replaced_elements` | method (SBase) | bound | SpeciesFeatureValue.replaced_elements | `trait-accessor` |
+| `multi::SpeciesFeatureValue::sbml_root` | method (SBase) | bound | SpeciesFeatureValue.sbml_root | `sbase` |
+| `multi::SpeciesFeatureValue::sbo_term` | method (SBase) | bound | SpeciesFeatureValue.sbo_term | `trait-accessor` |
+| `multi::SpeciesFeatureValue::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::try_from_element` | method (SbmlObject) | bound | SpeciesFeatureValue.try_from_element | `sbml-object-identity` |
+| `multi::SpeciesFeatureValue::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::value` | method | bound | SpeciesFeatureValue.value | `property` |
+| `multi::SpeciesFeatureValue::xml_element` | method (XmlWrapper) | bound | SpeciesFeatureValue.element | `xml-wrapper` |
+| `multi::SpeciesType` | struct | bound | SpeciesType | `wrapper-type` |
+| `multi::SpeciesType::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::SpeciesType::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SpeciesType.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::SpeciesType::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SpeciesType.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::SpeciesType::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesType::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesType::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SpeciesType.XSI_TYPE | `sbml-object-identity` |
+| `multi::SpeciesType::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::SpeciesType::annotation` | method (SBase) | bound | SpeciesType.annotation | `trait-accessor` |
+| `multi::SpeciesType::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::SpeciesType::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::SpeciesType::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesType::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `multi::SpeciesType::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesType::changed_maths` | method (SBase) | bound | SpeciesType.changed_maths | `trait-accessor` |
+| `multi::SpeciesType::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesType::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesType::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesType::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesType::compartment` | method | bound | SpeciesType.compartment | `property` |
+| `multi::SpeciesType::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `multi::SpeciesType::element_names` | method (SbmlObject) | bound | SpeciesType.element_names | `sbml-object-identity` |
+| `multi::SpeciesType::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
+| `multi::SpeciesType::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::SpeciesType::from` | method (From) | not bound | - | `standard` |
+| `multi::SpeciesType::id` | method | bound | SpeciesType.id | `property` |
+| `multi::SpeciesType::in_species_type_bonds` | method | bound | SpeciesType.in_species_type_bonds; SpeciesType.create_in_species_type_bonds | `child` |
+| `multi::SpeciesType::into` | method (Into) | not bound | - | `standard` |
+| `multi::SpeciesType::is_element` | method (SbmlObject) | bound | SpeciesType.is_element | `sbml-object-identity` |
+| `multi::SpeciesType::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `multi::SpeciesType::matches_element` | method (SbmlObject) | bound | SpeciesType.matches_element | `sbml-object-identity` |
+| `multi::SpeciesType::meta_id` | method (SBase) | bound | SpeciesType.meta_id | `trait-accessor` |
+| `multi::SpeciesType::name` | method | bound | SpeciesType.name | `property` |
+| `multi::SpeciesType::notes` | method (SBase) | bound | SpeciesType.notes | `trait-accessor` |
+| `multi::SpeciesType::replaced_by` | method (SBase) | bound | SpeciesType.replaced_by | `trait-accessor` |
+| `multi::SpeciesType::replaced_elements` | method (SBase) | bound | SpeciesType.replaced_elements | `trait-accessor` |
+| `multi::SpeciesType::sbml_root` | method (SBase) | bound | SpeciesType.sbml_root | `sbase` |
+| `multi::SpeciesType::sbo_term` | method (SBase) | bound | SpeciesType.sbo_term | `trait-accessor` |
+| `multi::SpeciesType::species_feature_types` | method | bound | SpeciesType.species_feature_types; SpeciesType.create_species_feature_types | `child` |
+| `multi::SpeciesType::species_type_component_indexes` | method | bound | SpeciesType.species_type_component_indexes; SpeciesType.create_species_type_component_indexes | `child` |
+| `multi::SpeciesType::species_type_instances` | method | bound | SpeciesType.species_type_instances; SpeciesType.create_species_type_instances | `child` |
+| `multi::SpeciesType::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesType::try_downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `multi::SpeciesType::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesType::try_from_element` | method (SbmlObject) | bound | SpeciesType.try_from_element | `sbml-object-identity` |
+| `multi::SpeciesType::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::SpeciesType::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesType::xml_element` | method (XmlWrapper) | bound | SpeciesType.element | `xml-wrapper` |
+| `multi::SpeciesTypeComponentIndex` | struct | bound | SpeciesTypeComponentIndex | `wrapper-type` |
+| `multi::SpeciesTypeComponentIndex::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::SpeciesTypeComponentIndex::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SpeciesTypeComponentIndex.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentIndex::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SpeciesTypeComponentIndex.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentIndex::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SpeciesTypeComponentIndex.XSI_TYPE | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentIndex::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::annotation` | method (SBase) | bound | SpeciesTypeComponentIndex.annotation | `trait-accessor` |
+| `multi::SpeciesTypeComponentIndex::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesTypeComponentIndex::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesTypeComponentIndex::changed_maths` | method (SBase) | bound | SpeciesTypeComponentIndex.changed_maths | `trait-accessor` |
+| `multi::SpeciesTypeComponentIndex::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::component` | method | bound | SpeciesTypeComponentIndex.component | `property` |
+| `multi::SpeciesTypeComponentIndex::element_names` | method (SbmlObject) | bound | SpeciesTypeComponentIndex.element_names | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentIndex::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::from` | method (From) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::id` | method | bound | SpeciesTypeComponentIndex.id | `property` |
+| `multi::SpeciesTypeComponentIndex::identifying_parent` | method | bound | SpeciesTypeComponentIndex.identifying_parent | `property` |
+| `multi::SpeciesTypeComponentIndex::into` | method (Into) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::is_element` | method (SbmlObject) | bound | SpeciesTypeComponentIndex.is_element | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentIndex::matches_element` | method (SbmlObject) | bound | SpeciesTypeComponentIndex.matches_element | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentIndex::meta_id` | method (SBase) | bound | SpeciesTypeComponentIndex.meta_id | `trait-accessor` |
+| `multi::SpeciesTypeComponentIndex::name` | method | bound | SpeciesTypeComponentIndex.name | `property` |
+| `multi::SpeciesTypeComponentIndex::new` | method | bound | SpeciesTypeComponentIndex.new | `constructor` |
+| `multi::SpeciesTypeComponentIndex::new_empty` | method | bound | SpeciesTypeComponentIndex.new_empty | `constructor` |
+| `multi::SpeciesTypeComponentIndex::notes` | method (SBase) | bound | SpeciesTypeComponentIndex.notes | `trait-accessor` |
+| `multi::SpeciesTypeComponentIndex::replaced_by` | method (SBase) | bound | SpeciesTypeComponentIndex.replaced_by | `trait-accessor` |
+| `multi::SpeciesTypeComponentIndex::replaced_elements` | method (SBase) | bound | SpeciesTypeComponentIndex.replaced_elements | `trait-accessor` |
+| `multi::SpeciesTypeComponentIndex::sbml_root` | method (SBase) | bound | SpeciesTypeComponentIndex.sbml_root | `sbase` |
+| `multi::SpeciesTypeComponentIndex::sbo_term` | method (SBase) | bound | SpeciesTypeComponentIndex.sbo_term | `trait-accessor` |
+| `multi::SpeciesTypeComponentIndex::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::try_from_element` | method (SbmlObject) | bound | SpeciesTypeComponentIndex.try_from_element | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentIndex::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::xml_element` | method (XmlWrapper) | bound | SpeciesTypeComponentIndex.element | `xml-wrapper` |
+| `multi::SpeciesTypeComponentMapInProduct` | struct | bound | SpeciesTypeComponentMapInProduct | `wrapper-type` |
+| `multi::SpeciesTypeComponentMapInProduct::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::SpeciesTypeComponentMapInProduct::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentMapInProduct::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentMapInProduct::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.XSI_TYPE | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentMapInProduct::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::annotation` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.annotation | `trait-accessor` |
+| `multi::SpeciesTypeComponentMapInProduct::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesTypeComponentMapInProduct::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesTypeComponentMapInProduct::changed_maths` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.changed_maths | `trait-accessor` |
+| `multi::SpeciesTypeComponentMapInProduct::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::element_names` | method (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.element_names | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentMapInProduct::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::from` | method (From) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::id` | method | bound | SpeciesTypeComponentMapInProduct.id | `property` |
+| `multi::SpeciesTypeComponentMapInProduct::into` | method (Into) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::is_element` | method (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.is_element | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentMapInProduct::matches_element` | method (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.matches_element | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentMapInProduct::meta_id` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.meta_id | `trait-accessor` |
+| `multi::SpeciesTypeComponentMapInProduct::name` | method | bound | SpeciesTypeComponentMapInProduct.name | `property` |
+| `multi::SpeciesTypeComponentMapInProduct::new` | method | bound | SpeciesTypeComponentMapInProduct.new | `constructor` |
+| `multi::SpeciesTypeComponentMapInProduct::new_empty` | method | bound | SpeciesTypeComponentMapInProduct.new_empty | `constructor` |
+| `multi::SpeciesTypeComponentMapInProduct::notes` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.notes | `trait-accessor` |
+| `multi::SpeciesTypeComponentMapInProduct::product_component` | method | bound | SpeciesTypeComponentMapInProduct.product_component | `property` |
+| `multi::SpeciesTypeComponentMapInProduct::reactant` | method | bound | SpeciesTypeComponentMapInProduct.reactant | `property` |
+| `multi::SpeciesTypeComponentMapInProduct::reactant_component` | method | bound | SpeciesTypeComponentMapInProduct.reactant_component | `property` |
+| `multi::SpeciesTypeComponentMapInProduct::replaced_by` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.replaced_by | `trait-accessor` |
+| `multi::SpeciesTypeComponentMapInProduct::replaced_elements` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.replaced_elements | `trait-accessor` |
+| `multi::SpeciesTypeComponentMapInProduct::sbml_root` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.sbml_root | `sbase` |
+| `multi::SpeciesTypeComponentMapInProduct::sbo_term` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.sbo_term | `trait-accessor` |
+| `multi::SpeciesTypeComponentMapInProduct::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::try_from_element` | method (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.try_from_element | `sbml-object-identity` |
+| `multi::SpeciesTypeComponentMapInProduct::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::xml_element` | method (XmlWrapper) | bound | SpeciesTypeComponentMapInProduct.element | `xml-wrapper` |
+| `multi::SpeciesTypeInstance` | struct | bound | SpeciesTypeInstance | `wrapper-type` |
+| `multi::SpeciesTypeInstance::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::SpeciesTypeInstance::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SpeciesTypeInstance.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::SpeciesTypeInstance::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SpeciesTypeInstance.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::SpeciesTypeInstance::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SpeciesTypeInstance.XSI_TYPE | `sbml-object-identity` |
+| `multi::SpeciesTypeInstance::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::annotation` | method (SBase) | bound | SpeciesTypeInstance.annotation | `trait-accessor` |
+| `multi::SpeciesTypeInstance::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesTypeInstance::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesTypeInstance::changed_maths` | method (SBase) | bound | SpeciesTypeInstance.changed_maths | `trait-accessor` |
+| `multi::SpeciesTypeInstance::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::compartment_reference` | method | bound | SpeciesTypeInstance.compartment_reference | `property` |
+| `multi::SpeciesTypeInstance::element_names` | method (SbmlObject) | bound | SpeciesTypeInstance.element_names | `sbml-object-identity` |
+| `multi::SpeciesTypeInstance::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::from` | method (From) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::id` | method | bound | SpeciesTypeInstance.id | `property` |
+| `multi::SpeciesTypeInstance::into` | method (Into) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::is_element` | method (SbmlObject) | bound | SpeciesTypeInstance.is_element | `sbml-object-identity` |
+| `multi::SpeciesTypeInstance::matches_element` | method (SbmlObject) | bound | SpeciesTypeInstance.matches_element | `sbml-object-identity` |
+| `multi::SpeciesTypeInstance::meta_id` | method (SBase) | bound | SpeciesTypeInstance.meta_id | `trait-accessor` |
+| `multi::SpeciesTypeInstance::name` | method | bound | SpeciesTypeInstance.name | `property` |
+| `multi::SpeciesTypeInstance::new` | method | bound | SpeciesTypeInstance.new | `constructor` |
+| `multi::SpeciesTypeInstance::new_empty` | method | bound | SpeciesTypeInstance.new_empty | `constructor` |
+| `multi::SpeciesTypeInstance::notes` | method (SBase) | bound | SpeciesTypeInstance.notes | `trait-accessor` |
+| `multi::SpeciesTypeInstance::replaced_by` | method (SBase) | bound | SpeciesTypeInstance.replaced_by | `trait-accessor` |
+| `multi::SpeciesTypeInstance::replaced_elements` | method (SBase) | bound | SpeciesTypeInstance.replaced_elements | `trait-accessor` |
+| `multi::SpeciesTypeInstance::sbml_root` | method (SBase) | bound | SpeciesTypeInstance.sbml_root | `sbase` |
+| `multi::SpeciesTypeInstance::sbo_term` | method (SBase) | bound | SpeciesTypeInstance.sbo_term | `trait-accessor` |
+| `multi::SpeciesTypeInstance::species_type` | method | bound | SpeciesTypeInstance.species_type | `property` |
+| `multi::SpeciesTypeInstance::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::try_from_element` | method (SbmlObject) | bound | SpeciesTypeInstance.try_from_element | `sbml-object-identity` |
+| `multi::SpeciesTypeInstance::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::xml_element` | method (XmlWrapper) | bound | SpeciesTypeInstance.element | `xml-wrapper` |
+| `multi::SubListOfSpeciesFeatures` | struct | bound | SubListOfSpeciesFeatures | `wrapper-type` |
+| `multi::SubListOfSpeciesFeatures::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `multi::SubListOfSpeciesFeatures::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SubListOfSpeciesFeatures.ELEMENT_NAME | `sbml-object-identity` |
+| `multi::SubListOfSpeciesFeatures::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SubListOfSpeciesFeatures.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `multi::SubListOfSpeciesFeatures::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SubListOfSpeciesFeatures.XSI_TYPE | `sbml-object-identity` |
+| `multi::SubListOfSpeciesFeatures::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::annotation` | method (SBase) | bound | SubListOfSpeciesFeatures.annotation | `trait-accessor` |
+| `multi::SubListOfSpeciesFeatures::borrow` | method (Borrow) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SubListOfSpeciesFeatures::cast_from_super` | method (XmlSubtype) | bound | SubListOfSpeciesFeatures.cast_from_super | `subtype-cast` |
+| `multi::SubListOfSpeciesFeatures::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SubListOfSpeciesFeatures::changed_maths` | method (SBase) | bound | SubListOfSpeciesFeatures.changed_maths | `trait-accessor` |
+| `multi::SubListOfSpeciesFeatures::clone` | method (Clone) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::clone_from` | method (Clone) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::component` | method | bound | SubListOfSpeciesFeatures.component | `property` |
+| `multi::SubListOfSpeciesFeatures::element_names` | method (SbmlObject) | bound | SubListOfSpeciesFeatures.element_names | `sbml-object-identity` |
+| `multi::SubListOfSpeciesFeatures::expected_tag_name` | method (XmlNamedSubtype) | bound | SubListOfSpeciesFeatures.expected_tag_name | `subtype-cast` |
+| `multi::SubListOfSpeciesFeatures::fmt` | method (Debug) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::from` | method (From) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::id` | method | bound | SubListOfSpeciesFeatures.id | `property` |
+| `multi::SubListOfSpeciesFeatures::into` | method (Into) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::is_element` | method (SbmlObject) | bound | SubListOfSpeciesFeatures.is_element | `sbml-object-identity` |
+| `multi::SubListOfSpeciesFeatures::matches_element` | method (SbmlObject) | bound | SubListOfSpeciesFeatures.matches_element | `sbml-object-identity` |
+| `multi::SubListOfSpeciesFeatures::meta_id` | method (SBase) | bound | SubListOfSpeciesFeatures.meta_id | `trait-accessor` |
+| `multi::SubListOfSpeciesFeatures::name` | method | bound | SubListOfSpeciesFeatures.name | `property` |
+| `multi::SubListOfSpeciesFeatures::new` | method | bound | SubListOfSpeciesFeatures.new | `constructor` |
+| `multi::SubListOfSpeciesFeatures::new_empty` | method | bound | SubListOfSpeciesFeatures.new_empty | `constructor` |
+| `multi::SubListOfSpeciesFeatures::notes` | method (SBase) | bound | SubListOfSpeciesFeatures.notes | `trait-accessor` |
+| `multi::SubListOfSpeciesFeatures::push_species_feature` | method | bound | SubListOfSpeciesFeatures.push_species_feature | `wrapper-accessor` |
+| `multi::SubListOfSpeciesFeatures::relation` | method | bound | SubListOfSpeciesFeatures.relation | `property` |
+| `multi::SubListOfSpeciesFeatures::replaced_by` | method (SBase) | bound | SubListOfSpeciesFeatures.replaced_by | `trait-accessor` |
+| `multi::SubListOfSpeciesFeatures::replaced_elements` | method (SBase) | bound | SubListOfSpeciesFeatures.replaced_elements | `trait-accessor` |
+| `multi::SubListOfSpeciesFeatures::sbml_root` | method (SBase) | bound | SubListOfSpeciesFeatures.sbml_root | `sbase` |
+| `multi::SubListOfSpeciesFeatures::sbo_term` | method (SBase) | bound | SubListOfSpeciesFeatures.sbo_term | `trait-accessor` |
+| `multi::SubListOfSpeciesFeatures::species_features` | method | bound | SubListOfSpeciesFeatures.species_features | `wrapper-accessor` |
+| `multi::SubListOfSpeciesFeatures::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::try_cast_from_super` | method (XmlSubtype) | bound | SubListOfSpeciesFeatures.try_cast_from_super | `subtype-cast` |
+| `multi::SubListOfSpeciesFeatures::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::try_from_element` | method (SbmlObject) | bound | SubListOfSpeciesFeatures.try_from_element | `sbml-object-identity` |
+| `multi::SubListOfSpeciesFeatures::try_into` | method (TryInto) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::upcast` | method (XmlSubtype) | bound | SubListOfSpeciesFeatures.upcast | `subtype-cast` |
+| `multi::SubListOfSpeciesFeatures::xml_element` | method (XmlWrapper) | bound | SubListOfSpeciesFeatures.element | `xml-wrapper` |
 | `package_of_namespace_url` | fn | bound | package_of_namespace_url | `free-fn` |
 | `package_urls_of` | fn | bound | package_urls_of | `free-fn` |
 | `qual::AbstractTerm` | struct | bound | AbstractTerm | `wrapper-type` |

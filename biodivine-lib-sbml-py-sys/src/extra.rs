@@ -13,11 +13,12 @@ use biodivine_lib_sbml::{
     is_package_namespace_of as rust_is_package_namespace_of,
     package_of_namespace_url as rust_package_of_namespace_url,
     package_urls_of as rust_package_urls_of, written_url_of as rust_written_url_of,
-    COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS, NS_COMP,
-    NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_REQ, NS_SBML_CORE,
-    NS_XSI, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS, SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML,
-    URL_MATHML, URL_PACKAGE_COMP, URL_PACKAGE_FBC, URL_PACKAGE_GROUPS, URL_PACKAGE_LAYOUT,
-    URL_PACKAGE_QUAL, URL_PACKAGE_REQ, URL_SBML_CORE, URL_XSI,
+    COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS,
+    MULTI_NAMESPACE_URLS, NS_COMP, NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML,
+    NS_MULTI, NS_QUAL, NS_REQ, NS_SBML_CORE, NS_XSI, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS,
+    SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML, URL_MATHML, URL_PACKAGE_COMP, URL_PACKAGE_FBC,
+    URL_PACKAGE_GROUPS, URL_PACKAGE_LAYOUT, URL_PACKAGE_MULTI, URL_PACKAGE_QUAL, URL_PACKAGE_REQ,
+    URL_SBML_CORE, URL_XSI,
 };
 use pyo3::prelude::*;
 
@@ -132,6 +133,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("NS_COMP", NS_COMP)?;
     module.add("NS_GROUPS", NS_GROUPS)?;
     module.add("NS_REQ", NS_REQ)?;
+    module.add("NS_MULTI", NS_MULTI)?;
     module.add("URL_SBML_CORE", URL_SBML_CORE)?;
     module.add("URL_MATHML", URL_MATHML)?;
     module.add("URL_XSI", URL_XSI)?;
@@ -143,6 +145,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("URL_PACKAGE_COMP", URL_PACKAGE_COMP)?;
     module.add("URL_PACKAGE_GROUPS", URL_PACKAGE_GROUPS)?;
     module.add("URL_PACKAGE_REQ", URL_PACKAGE_REQ)?;
+    module.add("URL_PACKAGE_MULTI", URL_PACKAGE_MULTI)?;
 
     // The published namespace sets.
     module.add("SBML_ROOT_NAMESPACES", SBML_ROOT_NAMESPACES.to_vec())?;
@@ -152,6 +155,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("COMP_NAMESPACE_URLS", COMP_NAMESPACE_URLS.to_vec())?;
     module.add("GROUPS_NAMESPACE_URLS", GROUPS_NAMESPACE_URLS.to_vec())?;
     module.add("REQ_NAMESPACE_URLS", REQ_NAMESPACE_URLS.to_vec())?;
+    module.add("MULTI_NAMESPACE_URLS", MULTI_NAMESPACE_URLS.to_vec())?;
 
     module.add_function(wrap_pyfunction!(is_package_namespace_of, module)?)?;
     module.add_function(wrap_pyfunction!(package_of_namespace_url, module)?)?;

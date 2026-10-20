@@ -1,7 +1,8 @@
-use crate::constants::namespaces::NS_SBML_CORE;
+use crate::constants::namespaces::{NS_MULTI, NS_SBML_CORE};
 use crate::core::sbase::SbmlUtils;
 use crate::core::{SBase, SId};
 use crate::math::{Math, MathNode};
+use crate::multi::SpeciesTypeComponentMapInProduct;
 use crate::xml::{
     Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild,
     RequiredSbmlProperty, RequiredXmlProperty, XmlDefault, XmlElement, XmlList, XmlProperty,
@@ -43,6 +44,16 @@ impl Reaction {
         self.optional_sbml_property("compartment")
     }
 
+    /// The `isIntraSpeciesReaction` attribute of this `<reaction>` element: whether the
+    /// reaction happens between the components of one species rather than between species.
+    ///
+    /// The attribute is optional, and it is the *core* reaction's way of saying what the
+    /// [`IntraSpeciesReaction`](crate::multi::IntraSpeciesReaction) element says by its name: a
+    /// reaction that takes place inside a single composed species.
+    pub fn is_intra_species_reaction(&self) -> OptionalSbmlProperty<'_, bool> {
+        self.optional_package_property("isIntraSpeciesReaction", NS_MULTI, NS_MULTI)
+    }
+
     /// The `listOfReactants` child of this `<reaction>` element, as a list of [`SpeciesReference`].
     pub fn reactants(&self) -> OptionalSbmlChild<'_, XmlList<SpeciesReference>> {
         self.optional_sbml_child("listOfReactants")
@@ -71,6 +82,19 @@ pub trait SimpleSpeciesReference: SBase {
     fn species(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_sbml_property("species")
     }
+
+    /// The `compartmentReference` attribute of this `<reaction>` element: the identifier of the
+    /// [`CompartmentReference`](crate::multi::CompartmentReference) that says in *which* occurrence
+    /// of a compartment the referenced species takes part.
+    ///
+    /// The attribute is optional, and it is what makes a reaction between two instances of one
+    /// species in two occurrences of one compartment expressible: the specification's own example
+    /// (`sbml-level-3/version-1/multi/spec/latex_src/examples/code_014_reactionMappings.xml`) has a
+    /// reaction whose two reactants are the same species, told apart by two compartment references.
+    /// Rule `multi-21702` requires the identifier to name a compartment reference of the model.
+    fn compartment_reference(&self) -> OptionalSbmlProperty<'_, SId> {
+        self.optional_package_property("compartmentReference", NS_MULTI, NS_MULTI)
+    }
 }
 
 /// The `<speciesReference>` element of the SBML core specification.
@@ -97,6 +121,19 @@ impl SpeciesReference {
     /// The `constant` attribute of this `<speciesReference>` element.
     pub fn constant(&self) -> RequiredSbmlProperty<'_, bool> {
         self.required_sbml_property("constant")
+    }
+
+    /// The `listOfSpeciesTypeComponentMapsInProduct` child of this `<speciesReference>`
+    /// element, as a list of [`SpeciesTypeComponentMapInProduct`]: which component of which
+    /// reactant becomes which component of this product.
+    ///
+    /// The list hangs off the *product* species reference, and each map names the reactant species
+    /// reference it comes from, so a reader walks the products of a reaction and follows the maps
+    /// back.
+    pub fn species_type_component_maps(
+        &self,
+    ) -> OptionalSbmlChild<'_, XmlList<SpeciesTypeComponentMapInProduct>> {
+        self.optional_package_child("listOfSpeciesTypeComponentMapsInProduct", NS_MULTI, false)
     }
 }
 

@@ -350,8 +350,21 @@ pub(crate) static ALLOWED_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {    
         NameDelta { versions: L2_ALL, added: &["listOfParameters"], removed: &["listOfLocalParameters"] },
     ],
     "model" => &[
-        // Level 2 Version 2 added the species and compartment types.
-        NameDelta { versions: L2_V2_TO_V5, added: &["listOfSpeciesTypes", "listOfCompartmentTypes"], removed: &[] },
+        // The base row of `model` carries `listOfSpeciesTypes`, because a Level 3 document may carry
+        // it in the multi package's namespace (the model's list of species types, `crate::multi`),
+        // and no delta applies to Level 3. The table is keyed by the local name of a child and the
+        // permitted-namespace test is made on the child's own namespace, so one entry serves both
+        // the package and the Level 2 core element of that name.
+        //
+        // Level 2 Version 1 predates the core element, and it is the one version the entry has to
+        // be taken back out of: this row states that, so that a Version 1 document that writes a
+        // `<listOfSpeciesTypes>` is reported as an unknown child exactly as it was before the
+        // package was typed.
+        NameDelta { versions: L2_V1, added: &[], removed: &["listOfSpeciesTypes"] },
+        // Level 2 Version 2 added the species and compartment types. `listOfSpeciesTypes` is the
+        // species-type list, and it is already in the base row (see above); only the compartment
+        // list is left to add.
+        NameDelta { versions: L2_V2_TO_V5, added: &["listOfCompartmentTypes"], removed: &[] },
     ],
     "speciesReference" => &[
         // Level 2 gives a species reference an optional `stoichiometryMath` child.
@@ -981,5 +994,113 @@ mod tests {
             allowed_attributes("species", LevelVersion::L3V1).expect("the table has a row");
         assert!(matches!(resolved, Cow::Borrowed(_)));
         assert_eq!(resolved.as_ref(), base);
+    }
+    /// The species type list of a model is permitted in Level 3 and in Level 2 Version 2 or later,
+    /// and forbidden in Level 2 Version 1.
+    ///
+    /// The name has two owners: the core element of Level 2 and the multi package's list in a Level 3
+    /// document. It lives in the base row because every Level 3 document uses the base row (no delta
+    /// applies to Level 3), and this test pins the one version the entry has to be taken back out of,
+    /// so that the package's arrival does not silently legalize a Level 2 Version 1 child.
+    #[test]
+    fn the_species_type_list_is_permitted_where_the_specification_states_it() {
+        let permitted = |version: LevelVersion| {
+            allowed_children("model", version)
+                .expect("the model row exists")
+                .contains(&"listOfSpeciesTypes")
+        };
+        assert!(
+            !permitted(LevelVersion::L2V1),
+            "Level 2 Version 1 has no such child"
+        );
+        for version in [
+            LevelVersion::L2V2,
+            LevelVersion::L2V3,
+            LevelVersion::L2V4,
+            LevelVersion::L2V5,
+        ] {
+            assert!(
+                permitted(version),
+                "{version:?} permits the species type list"
+            );
+        }
+        for version in [LevelVersion::L3V1, LevelVersion::L3V2] {
+            assert!(
+                permitted(version),
+                "{version:?} permits the multi package's list of species types"
+            );
+        }
+    }
+
+    /// The two documents that the name's ownership is about, through the reader: a Level 2 Version 1
+    /// model with the child is reported, a Level 2 Version 2 model with it is not, and a Level 3
+    /// document that writes it in the multi package's namespace resolves the typed list.
+    #[test]
+    fn the_species_type_list_reports_where_it_is_not_permitted() {
+        use crate::xml::OptionalXmlChild;
+        use crate::Sbml;
+
+        // Level 2 Version 1 has the plain `level2` namespace; Version 2 and later carry the version
+        // in it.
+        let level_2 = |version: &str, namespace: &str| {
+            format!(
+                r#"<sbml xmlns="{namespace}" level="2" version="{version}">
+                     <model>
+                       <listOfSpeciesTypes>
+                         <speciesType id="st"/>
+                       </listOfSpeciesTypes>
+                     </model>
+                   </sbml>"#
+            )
+        };
+        let reported = |document: &str| {
+            Sbml::read_str(document)
+                .expect("The document is well formed.")
+                .validate()
+                .expect("The test registers no cancellation trigger.")
+                .into_iter()
+                .any(|issue| issue.rule() == "10102")
+        };
+        assert!(
+            reported(&level_2("1", "http://www.sbml.org/sbml/level2")),
+            "Level 2 Version 1 does not permit a list of species types."
+        );
+        assert!(
+            !reported(&level_2("2", "http://www.sbml.org/sbml/level2/version2")),
+            "Level 2 Version 2 is the version that added it."
+        );
+
+        // The multi package's list, in a Level 3 document, resolves as a typed list and reports
+        // nothing about the child itself.
+        let document = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                      xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1"
+                      level="3" version="1" multi:required="true">
+                 <model id="m">
+                   <listOfCompartments>
+                     <compartment id="c" constant="true" multi:isType="false"/>
+                   </listOfCompartments>
+                   <multi:listOfSpeciesTypes>
+                     <multi:speciesType multi:id="st"/>
+                   </multi:listOfSpeciesTypes>
+                 </model>
+               </sbml>"#,
+        )
+        .expect("The document is well formed.");
+        let typed = document
+            .model()
+            .get()
+            .expect("The document has a model")
+            .species_types()
+            .get()
+            .expect("The list is read as the package's list");
+        assert_eq!(typed.len(), 1);
+        let issues = document.validate().expect("Not cancelled.");
+        assert!(
+            issues
+                .iter()
+                .all(|issue| !issue.message().contains("listOfSpeciesTypes")),
+            "The package's list is a permitted child: {issues:?}"
+        );
     }
 }

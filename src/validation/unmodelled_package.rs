@@ -228,7 +228,7 @@ mod tests {
     const CORE: &str = "http://www.sbml.org/sbml/level3/version2/core";
     const FBC_V1: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version1";
     const FBC_V2: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version2";
-    const MULTI: &str = "http://www.sbml.org/sbml/level3/version1/multi/version1";
+    const DYN: &str = "http://www.sbml.org/sbml/level3/version1/dyn/version1";
     const SPATIAL: &str = "http://www.sbml.org/sbml/level3/version1/spatial/version1";
     const COMP: &str = "http://www.sbml.org/sbml/level3/version1/comp/version1";
 
@@ -286,12 +286,12 @@ mod tests {
     #[test]
     fn a_typed_and_an_untyped_package_together_report_only_the_untyped_one() {
         // The state the lint has to keep distinguishable from both of its neighbours: the document
-        // *is* partly checked (FBC is typed) and partly not (multi is not), and the report names
-        // only the part that was not checked. The same document with `comp` in place of `multi`
+        // *is* partly checked (FBC is typed) and partly not (dyn is not), and the report names
+        // only the part that was not checked. The same document with `comp` in place of `dyn`
         // reports nothing, because comp is typed as well; that case is the next assertion.
         let document = sbml_document(
             &format!(
-                r#"xmlns:fbc="{FBC_V2}" fbc:required="false" xmlns:multi="{MULTI}" multi:required="false""#
+                r#"xmlns:fbc="{FBC_V2}" fbc:required="false" xmlns:dyn="{DYN}" dyn:required="false""#
             ),
             "",
         );
@@ -306,7 +306,7 @@ mod tests {
             .split("The packages this library models")
             .next()
             .expect("The message states what was found before it states what is modelled.");
-        assert!(found.contains("'multi'"), "{message}");
+        assert!(found.contains("'dyn'"), "{message}");
         assert!(!found.contains("'fbc'"), "{message}");
         assert!(!found.contains(FBC_V2), "{message}");
 
@@ -315,7 +315,7 @@ mod tests {
         let document = sbml_document(
             &format!(
                 r#"xmlns:fbc="{FBC_V2}" fbc:required="false" xmlns:comp="{COMP}" comp:required="true"
-                   xmlns:multi="{MULTI}" multi:required="false""#
+                   xmlns:dyn="{DYN}" dyn:required="false""#
             ),
             "",
         );
@@ -326,7 +326,7 @@ mod tests {
             .split("The packages this library models")
             .next()
             .expect("The message states what was found before it states what is modelled.");
-        assert!(found.contains("'multi'"), "{message}");
+        assert!(found.contains("'dyn'"), "{message}");
         assert!(!found.contains("'comp'"), "{message}");
         assert!(!found.contains(COMP), "{message}");
     }
@@ -335,7 +335,7 @@ mod tests {
     fn every_untyped_package_of_a_document_is_named_in_one_issue() {
         let document = sbml_document(
             &format!(
-                r#"xmlns:multi="{MULTI}" multi:required="false"
+                r#"xmlns:dyn="{DYN}" dyn:required="false"
                    xmlns:spatial="{SPATIAL}" spatial:required="false""#
             ),
             "",
@@ -344,9 +344,9 @@ mod tests {
         let issues = lint_issues(&document);
         assert_eq!(issues.len(), 1, "One issue per document, not per package.");
         let message = issues.first().unwrap().message();
-        assert!(message.contains("'multi'"), "{message}");
+        assert!(message.contains("'dyn'"), "{message}");
         assert!(message.contains("'spatial'"), "{message}");
-        assert!(message.contains(MULTI), "{message}");
+        assert!(message.contains(DYN), "{message}");
         assert!(message.contains(SPATIAL), "{message}");
     }
 
@@ -354,17 +354,11 @@ mod tests {
     fn a_package_that_is_declared_optional_is_still_reported() {
         // `required="false"` says that a consumer may ignore the package, not that this crate
         // checked it. The content is unvalidated either way, which is what the lint reports.
-        let document = sbml_document(
-            &format!(r#"xmlns:multi="{MULTI}" multi:required="false""#),
-            "",
-        );
+        let document = sbml_document(&format!(r#"xmlns:dyn="{DYN}" dyn:required="false""#), "");
         assert_eq!(lint_issues(&document).len(), 1);
 
         // The declared-required variant is the same report: the attribute does not decide it.
-        let document = sbml_document(
-            &format!(r#"xmlns:multi="{MULTI}" multi:required="true""#),
-            "",
-        );
+        let document = sbml_document(&format!(r#"xmlns:dyn="{DYN}" dyn:required="true""#), "");
         assert_eq!(lint_issues(&document).len(), 1);
     }
 
@@ -373,7 +367,7 @@ mod tests {
         // A declaration without `<prefix>:required` is incomplete (rule 20104 asks for it), but the
         // content is still untyped, so this lint still names the package. The two reports are
         // independent: the document gets both rule 20104 and this lint.
-        let document = sbml_document(&format!(r#"xmlns:multi="{MULTI}""#), "");
+        let document = sbml_document(&format!(r#"xmlns:dyn="{DYN}""#), "");
 
         assert_eq!(lint_issues(&document).len(), 1);
     }
@@ -385,14 +379,14 @@ mod tests {
         let document = sbml_document(
             "",
             &format!(
-                r#"<listOfParameters xmlns:multi="{MULTI}"><parameter id="p" constant="true"/></listOfParameters>"#
+                r#"<listOfParameters xmlns:dyn="{DYN}"><parameter id="p" constant="true"/></listOfParameters>"#
             ),
         );
 
         let issues = lint_issues(&document);
         assert_eq!(issues.len(), 1);
         assert!(
-            issues.first().unwrap().message().contains("'multi'"),
+            issues.first().unwrap().message().contains("'dyn'"),
             "{}",
             issues.first().unwrap().message()
         );
@@ -404,7 +398,7 @@ mod tests {
         // Both prefixes name the same URI, and the document carries one `required` attribute for
         // it: two would be the same expanded name, which XML forbids.
         let document = sbml_document(
-            &format!(r#"xmlns:multi="{MULTI}" xmlns:multi2="{MULTI}" multi:required="false""#),
+            &format!(r#"xmlns:dyn="{DYN}" xmlns:dyn2="{DYN}" dyn:required="false""#),
             "",
         );
 
@@ -412,7 +406,7 @@ mod tests {
         assert_eq!(issues.len(), 1);
         let message = issues.first().unwrap().message();
         assert_eq!(
-            message.matches(MULTI).count(),
+            message.matches(DYN).count(),
             1,
             "The URI is named once: {message}"
         );
@@ -440,7 +434,7 @@ mod tests {
         // document can be interpreted: this lint stays silent so that the two conditions remain
         // distinguishable in a report.
         let document = format!(
-            r#"<sbml xmlns="http://example.org/not-sbml" xmlns:multi="{MULTI}"
+            r#"<sbml xmlns="http://example.org/not-sbml" xmlns:dyn="{DYN}"
                     level="3" version="2"/>"#
         );
         assert!(lint_issues(&document).is_empty());
@@ -467,9 +461,15 @@ mod tests {
 
     #[test]
     fn the_package_predicate_names_packages_and_rejects_core_namespaces() {
-        assert_eq!(unmodelled_package_of(MULTI), Some("multi"));
-        // comp is a package this crate types, so it is not unmodelled any more.
+        assert_eq!(unmodelled_package_of(DYN), Some("dyn"));
+        // comp and multi are packages this crate types, so they are not unmodelled any more.
         assert_eq!(unmodelled_package_of(COMP), None);
+        // multi became a typed package in the same batch as this test's example changed: it is
+        // reported by no lint, and a document that binds its namespace is silent.
+        assert_eq!(
+            unmodelled_package_of("http://www.sbml.org/sbml/level3/version1/multi/version1"),
+            None
+        );
         assert_eq!(unmodelled_package_of(FBC_V1), None);
         assert_eq!(unmodelled_package_of(CORE), None);
         assert_eq!(
@@ -481,12 +481,12 @@ mod tests {
             None
         );
         assert_eq!(
-            unmodelled_package_of("http://example.org/multi/version1"),
+            unmodelled_package_of("http://example.org/dyn/version1"),
             None
         );
         // A truncated package namespace (no version of its own) is not one of the standard.
         assert_eq!(
-            unmodelled_package_of("http://www.sbml.org/sbml/level3/version1/multi"),
+            unmodelled_package_of("http://www.sbml.org/sbml/level3/version1/dyn"),
             None
         );
     }
@@ -502,10 +502,7 @@ mod tests {
         use crate::cancellation::CancellationCheck;
         use crate::xml::XmlWrapper;
 
-        let document = sbml_document(
-            &format!(r#"xmlns:multi="{MULTI}" multi:required="false""#),
-            "",
-        );
+        let document = sbml_document(&format!(r#"xmlns:dyn="{DYN}" dyn:required="false""#), "");
         let document = Sbml::read_str(&document).expect("The test document is well formed.");
         let root = document.xml_element().clone();
 

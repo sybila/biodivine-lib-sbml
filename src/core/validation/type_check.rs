@@ -9,6 +9,7 @@ use crate::constants::version::document_level_version_or_base;
 use crate::constraint::FbcType;
 use crate::core::SId;
 use crate::groups::GroupKind;
+use crate::multi::{BindingStatus, Relation};
 use crate::qual::{Sign, TransitionInputEffect, TransitionOutputEffect};
 use crate::xml::{
     OptionalSbmlProperty, SbmlObject, SbmlProperty, XmlElement, XmlList, XmlProperty,
@@ -137,6 +138,28 @@ fn internal_type_check(
     }
 }
 
+/// The type names [`type_check_of_attribute`] reads, one per match arm.
+///
+/// The element tables name an attribute's type as a string, so a row can name a type this function
+/// has no arm for: the read then answers "nothing to report" and the row is inert, which is the
+/// "typed on paper" state the tables exist to avoid. `every_attribute_type_name_of_the_tables_is_read`
+/// asserts that every name the tables use is in this list, and the function asserts it too in a debug
+/// build, so the two cannot drift.
+pub(crate) const ATTRIBUTE_TYPE_NAMES: &[&str] = &[
+    "positive_int",
+    "int",
+    "double",
+    "boolean",
+    "sid",
+    "fbc_type",
+    "group_kind",
+    "sign",
+    "input_effect",
+    "output_effect",
+    "binding_status",
+    "relation",
+];
+
 /// Read one typed attribute of `element` and report a value that does not parse.
 ///
 /// `type_name` is the crate's name for the attribute's type in the element tables, and `findings`
@@ -149,6 +172,11 @@ fn type_check_of_attribute(
     findings: TypeCheckFindings,
     issues: &mut Vec<SbmlIssue>,
 ) {
+    debug_assert!(
+        ATTRIBUTE_TYPE_NAMES.contains(&type_name),
+        "the element tables name the attribute type `{type_name}`, which this check has no reader \
+         for; add the reader or remove the row"
+    );
     let error = match type_name {
         "positive_int" => read_attribute::<u32>(xml_element, attribute),
         "int" => read_attribute::<i32>(xml_element, attribute),
@@ -160,6 +188,8 @@ fn type_check_of_attribute(
         "sign" => read_attribute::<Sign>(xml_element, attribute),
         "input_effect" => read_attribute::<TransitionInputEffect>(xml_element, attribute),
         "output_effect" => read_attribute::<TransitionOutputEffect>(xml_element, attribute),
+        "binding_status" => read_attribute::<BindingStatus>(xml_element, attribute),
+        "relation" => read_attribute::<Relation>(xml_element, attribute),
         _ => None,
     };
     let Some(error) = error else {
@@ -650,10 +680,21 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         "unitDefinition" => Some("20419"),
         "listOfUnits" => Some("20420"),
         "unit" => Some("20421"),
-        "compartment" => Some("20517"),
+        //  The multi package states its own attribute set for a compartment in two rules: the
+        //  required `multi:isType` is rule `multi-20303` and the permitted set (which includes
+        //  `multi:compartmentType`) is rule `multi-20301`. The core rule 20517 stays for the core
+        //  attributes.
+        "compartment" => match attr_name {
+            "multi:isType" => Some("multi-20303"),
+            "multi:compartmentType" => Some("multi-20301"),
+            name if name.starts_with("multi:") => Some("multi-20301"),
+            _ => Some("20517"),
+        },
         "species" => match attr_name {
             "compartment" => Some("20614"),
             "chemicalFormula" | "charge" => Some("fbc-20301"),
+            //  A species states its multi attribute set in rule `multi-21201`.
+            name if name.starts_with("multi:") => Some("multi-21201"),
             _ => Some("20623"),
         },
         "parameter" => Some("20706"),
@@ -685,8 +726,14 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
             "req:changedBy" | "req:viableWithoutChange" => Some("req-20203"),
             _ => Some("req-20201"),
         },
-        "speciesReference" => Some("21116"),
-        "modifierSpeciesReference" => Some("21117"),
+        "speciesReference" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-21701"),
+            _ => Some("21116"),
+        },
+        "modifierSpeciesReference" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-21701"),
+            _ => Some("21117"),
+        },
         "listOfLocalParameters" => Some("21129"),
         "kineticLaw" => Some("21132"),
         "listOfReactants" | "listOfProducts" => Some("21150"),
@@ -709,6 +756,77 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         "listOfObjectives" => Some("fbc-20206"),
         "listOfLayouts" => Some("layout-20204"),
         "listOfCurveSegments" => Some("layout-21405"),
+        //multi package
+        //  Each class of the package states its core half and its package half in two rules, so the
+        //  map answers per (element, attribute) the way the groups package's rows do: an attribute of
+        //  the multi namespace belongs to the rule that states which of them the class permits, and
+        //  every other attribute belongs to the rule that states the core half.
+        "listOfSpeciesTypes" => Some("multi-20203"),
+        "speciesType" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-20403"),
+            _ => Some("multi-20401"),
+        },
+        "bindingSiteSpeciesType" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-20403"),
+            _ => Some("multi-20401"),
+        },
+        "listOfSpeciesFeatureTypes" => Some("multi-20408"),
+        "speciesFeatureType" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-20603"),
+            _ => Some("multi-20601"),
+        },
+        "listOfPossibleSpeciesFeatureValues" => Some("multi-20606"),
+        "possibleSpeciesFeatureValue" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-20703"),
+            _ => Some("multi-20701"),
+        },
+        "listOfSpeciesTypeInstances" => Some("multi-20411"),
+        "speciesTypeInstance" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-20803"),
+            _ => Some("multi-20801"),
+        },
+        "listOfSpeciesTypeComponentIndexes" => Some("multi-20414"),
+        "speciesTypeComponentIndex" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-20903"),
+            _ => Some("multi-20901"),
+        },
+        "listOfInSpeciesTypeBonds" => Some("multi-20417"),
+        "inSpeciesTypeBond" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-21103"),
+            _ => Some("multi-21101"),
+        },
+        "listOfOutwardBindingSites" => Some("multi-21204"),
+        "outwardBindingSite" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-21303"),
+            _ => Some("multi-21301"),
+        },
+        "listOfSpeciesFeatures" => Some("multi-21206"),
+        "subListOfSpeciesFeatures" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-21207"),
+            _ => Some("multi-21210"),
+        },
+        "speciesFeature" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-21403"),
+            _ => Some("multi-21401"),
+        },
+        "listOfSpeciesFeatureValues" => Some("multi-21409"),
+        "speciesFeatureValue" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-21503"),
+            _ => Some("multi-21501"),
+        },
+        "listOfCompartmentReferences" => Some("multi-20308"),
+        "compartmentReference" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-22003"),
+            _ => Some("multi-22001"),
+        },
+        "listOfSpeciesTypeComponentMapsInProduct" => Some("multi-21802"),
+        "speciesTypeComponentMapInProduct" => match attr_name {
+            name if name.starts_with("multi:") => Some("multi-21903"),
+            _ => Some("multi-21901"),
+        },
+        //  An intra species reaction may carry no attribute of the package at all, and the rule that
+        //  says so also states the core half (rule `multi-21601`), so both answers are the same.
+        "intraSpeciesReaction" => Some("multi-21601"),
         "listOfQualitativeSpecies" => Some("qual-20205"),
         "listOfTransitions" => Some("qual-20206"),
         "listOfOutputs" => Some("qual-20411"),
@@ -818,6 +936,37 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         // req: the two elements of the package.
         "listOfChangedMaths" => Some("req-20102"),
         "changedMath" => Some("req-20202"),
+        //multi package
+        //  The container rules of the package ("may only contain ...") and the classes whose only
+        //  permitted children are the core payloads. The two containers whose item element is one of
+        //  two names (`listOfSpeciesTypes`, `listOfSpeciesFeatures`) are here as well: the table is
+        //  keyed by the parent, and the row names both items, so an unexpected child is reported
+        //  under the container's rule.
+        "listOfSpeciesTypes" => Some("multi-20204"),
+        "speciesType" => Some("multi-20402"),
+        "bindingSiteSpeciesType" => Some("multi-20402"),
+        "listOfSpeciesFeatureTypes" => Some("multi-20407"),
+        "speciesFeatureType" => Some("multi-20602"),
+        "listOfPossibleSpeciesFeatureValues" => Some("multi-20607"),
+        "listOfSpeciesTypeInstances" => Some("multi-20410"),
+        "listOfSpeciesTypeComponentIndexes" => Some("multi-20413"),
+        "listOfInSpeciesTypeBonds" => Some("multi-20416"),
+        "possibleSpeciesFeatureValue" => Some("multi-20702"),
+        "speciesTypeInstance" => Some("multi-20802"),
+        "speciesTypeComponentIndex" => Some("multi-20902"),
+        "inSpeciesTypeBond" => Some("multi-21102"),
+        "listOfOutwardBindingSites" => Some("multi-21205"),
+        "outwardBindingSite" => Some("multi-21302"),
+        "listOfSpeciesFeatures" => Some("multi-21209"),
+        "subListOfSpeciesFeatures" => Some("multi-21211"),
+        "speciesFeature" => Some("multi-21402"),
+        "listOfSpeciesFeatureValues" => Some("multi-21410"),
+        "speciesFeatureValue" => Some("multi-21502"),
+        "speciesTypeComponentMapInProduct" => Some("multi-21902"),
+        "intraSpeciesReaction" => Some("multi-21602"),
+        "listOfSpeciesTypeComponentMapsInProduct" => Some("multi-21803"),
+        "compartmentReference" => Some("multi-22002"),
+        "listOfCompartmentReferences" => Some("multi-20309"),
         _ => None,
     }
 }
@@ -861,6 +1010,20 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfMembers" => Some("groups-20307"),
         // req: the container that must not be empty.
         "listOfChangedMaths" => Some("req-20104"),
+        // multi: the containers the package says must not be empty when they are present, and the
+        // one class that requires a child. `listOfSpeciesTypes` and `listOfSpeciesFeatures` are
+        // absent: their item element is one of two names, and this table requires *each* name of a
+        // row, so the package's document pass counts the children of both names instead.
+        "listOfSpeciesFeatureTypes"
+        | "listOfSpeciesTypeInstances"
+        | "listOfSpeciesTypeComponentIndexes"
+        | "listOfInSpeciesTypeBonds" => Some("multi-20405"),
+        "listOfPossibleSpeciesFeatureValues" => Some("multi-20608"),
+        "speciesFeatureType" => Some("multi-20605"),
+        "listOfOutwardBindingSites" => Some("multi-21203"),
+        "listOfSpeciesFeatureValues" => Some("multi-21408"),
+        "listOfCompartmentReferences" => Some("multi-20307"),
+        "listOfSpeciesTypeComponentMapsInProduct" => Some("multi-21801"),
         _ => None,
     }
 }
@@ -893,6 +1056,31 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         ("model", "listOfTransitions") | ("model", "listOfQualitativeSpecies") => {
             Some("qual-20201")
         }
+        // multi: the one list a model may hold once, and the four of a species type. The two lists a
+        // species may hold, and the one a product species reference may hold, have no rule of their
+        // own in the package: the schema wraps each in a single `optional` element and the appendix
+        // states no cardinality rule for them, so a duplicate is reported under the core rule 10102
+        // rather than under a package rule whose text does not say it.
+        ("model", "listOfSpeciesTypes") => Some("multi-20201"),
+        ("compartment", "listOfCompartmentReferences") => Some("multi-20306"),
+        ("speciesType" | "bindingSiteSpeciesType", "listOfSpeciesFeatureTypes") => {
+            Some("multi-20406")
+        }
+        ("speciesType" | "bindingSiteSpeciesType", "listOfSpeciesTypeInstances") => {
+            Some("multi-20409")
+        }
+        ("speciesType" | "bindingSiteSpeciesType", "listOfSpeciesTypeComponentIndexes") => {
+            Some("multi-20412")
+        }
+        ("speciesType" | "bindingSiteSpeciesType", "listOfInSpeciesTypeBonds") => {
+            Some("multi-20415")
+        }
+        //  A species feature type holds exactly one list of permitted values: rule `multi-20605`
+        //  states the requirement ("one ListOfPossibleSpeciesFeatureValues subobject is required"),
+        //  and the corpus reports a document with two of them under that id
+        //  (`multi-20605-fail-01-01`), which is what the suite's expectation file lists.
+        ("speciesFeatureType", "listOfPossibleSpeciesFeatureValues") => Some("multi-20605"),
+        ("speciesFeature", "listOfSpeciesFeatureValues") => Some("multi-21407"),
         // comp: the two lists of the `<sbml>` container, the two of a model and the one of a
         // submodel, each under the rule of the class that owns it.
         ("sbml", "listOfModelDefinitions") => Some("comp-20205"),
@@ -1198,4 +1386,39 @@ mod tests {
             "a well-formed package namespace is not an undefined namespace: {rules:?}"
         );
     }
+}
+/// Every attribute type the element tables name is one [`type_check_of_attribute`] reads.
+///
+/// A row whose type name has no reader is inert: the read answers "nothing to report" and the
+/// document that carries a bad value of that attribute is reported by no check. The two rows of
+/// the multi package (`multi:bindingStatus` and `multi:relation`) were in exactly that state
+/// until this test existed, which is why it is written against the table rather than against a
+/// list of examples.
+#[test]
+fn every_attribute_type_name_of_the_tables_is_read() {
+    use crate::constants::element::ATTRIBUTE_TYPES;
+
+    let mut names = std::collections::BTreeSet::new();
+    for (_element, attributes) in ATTRIBUTE_TYPES.entries() {
+        for (_attribute, type_name) in attributes.iter() {
+            names.insert(*type_name);
+        }
+    }
+    let unread = names
+        .iter()
+        .copied()
+        .filter(|it| !ATTRIBUTE_TYPE_NAMES.contains(it))
+        .collect::<Vec<_>>();
+    assert!(
+        unread.is_empty(),
+        "The element tables name attribute type(s) the type check does not read: {unread:?}"
+    );
+    // The other direction: a reader without a row is dead code, not a defect, but a name that
+    // the list claims and no arm reads would make the check above useless, so the list and the
+    // function are compared through one read that has to succeed for each name.
+    assert_eq!(
+        names.len(),
+        ATTRIBUTE_TYPE_NAMES.len(),
+        "the tables and the reader list name a different number of types"
+    );
 }

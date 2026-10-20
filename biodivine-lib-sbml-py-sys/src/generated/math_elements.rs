@@ -10,7 +10,9 @@ use crate::element::PyElement;
 use crate::error::value_err;
 use crate::list::PySbmlClass;
 use crate::math::{PyMathNode, PySbmlUnits};
+use biodivine_lib_sbml::core::SId;
 use biodivine_lib_sbml::math::CnType;
+use biodivine_lib_sbml::multi::RepresentationType;
 use biodivine_lib_sbml::xml::{SbmlObject, XmlElement, XmlProperty, XmlPropertyType, XmlWrapper};
 use biodivine_lib_xml_dom_sys::PyDocument;
 use pyo3::prelude::*;
@@ -589,6 +591,62 @@ impl PyCi {
     #[getter]
     fn units(&self) -> Option<String> {
         self.inner.units()
+    }
+
+    /// The `species_reference` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn species_reference(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&self.inner.species_reference()).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `species_reference` attribute; `None` removes it.
+    #[setter]
+    fn set_species_reference(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.species_reference();
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
+    /// The `representation_type` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn representation_type(&self) -> PyResult<Option<String>> {
+        let value =
+            XmlProperty::get_checked(&self.inner.representation_type()).map_err(value_err)?;
+        Ok(value.map(|value| {
+            XmlPropertyType::set(&value)
+                .unwrap_or_else(|| panic!("the value of `representation_type` has a spelling"))
+        }))
+    }
+
+    /// Sets the `representation_type` attribute; `None` removes it.
+    #[setter]
+    fn set_representation_type(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.representation_type();
+        match value {
+            Some(value) => {
+                let value = RepresentationType::try_get(Some(value))
+                    .map_err(value_err)?
+                    .ok_or_else(|| {
+                        value_err(format!("invalid value for `representation_type`: {value}"))
+                    })?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
     }
 
     /// The local name of the element this type recognizes.

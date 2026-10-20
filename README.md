@@ -170,6 +170,8 @@ Future roadmap, including estimated development priorities:
    * [x] **[medium]** Required Elements (`req`: 12 of its 17 rules; the package has no released
      specification document, so the crate implements the draft Release 0.5)
    * [ ] **[medium]** Extended MathML
-   * [ ] **[high]** Multi-state species
+   * [x] **[high]** Multi-state species (`multi`: 147 of its 151 rules; the coverage page counts
+     156 because it does not strip the appendix's comment lines, 156 = 147 + 4 not reported + 5
+     commented out)
    * [x] **[high]** Qualitative models (`qual`: 16 of its 72 rules, 25 more partly)
    * [ ] **[low]** Spatial processes

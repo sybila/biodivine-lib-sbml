@@ -279,6 +279,65 @@ impl PyBaseUnit {
     }
 }
 
+/// The values of the `multi::BindingStatus` enumeration, as the strings the document uses.
+#[pyclass(
+    name = "BindingStatus",
+    module = "biodivine_sys.sbml",
+    frozen,
+    from_py_object
+)]
+#[derive(Debug, Clone, Copy)]
+pub struct PyBindingStatus;
+
+#[pymethods]
+impl PyBindingStatus {
+    /// The `Bound` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "BOUND")]
+    fn bound() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::multi::BindingStatus::Bound).unwrap_or_default()
+    }
+    /// The `Either` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "EITHER")]
+    fn either() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::multi::BindingStatus::Either).unwrap_or_default()
+    }
+    /// The `Unbound` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "UNBOUND")]
+    fn unbound() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::multi::BindingStatus::Unbound).unwrap_or_default()
+    }
+
+    /// Every value of the enumeration, as the strings the document uses.
+    #[classattr]
+    #[pyo3(name = "ALL")]
+    fn all_values() -> Vec<String> {
+        [
+            biodivine_lib_sbml::multi::BindingStatus::Bound,
+            biodivine_lib_sbml::multi::BindingStatus::Either,
+            biodivine_lib_sbml::multi::BindingStatus::Unbound,
+        ]
+        .into_iter()
+        .map(|value| XmlPropertyType::set(&value).unwrap_or_default())
+        .collect()
+    }
+
+    /// The string the document uses for `value`, which is the value itself.
+    #[staticmethod]
+    fn name(value: &str) -> &str {
+        value
+    }
+
+    /// The value a document spells `name`, or `None` when the enumeration has no such value.
+    #[staticmethod]
+    fn from_name(name: &str) -> Option<String> {
+        let known = Self::all_values();
+        known.into_iter().find(|value| value == name)
+    }
+}
+
 /// The values of the `math::CnType` enumeration, as the strings the document uses.
 #[pyclass(name = "CnType", module = "biodivine_sys.sbml", frozen, from_py_object)]
 #[derive(Debug, Clone, Copy)]
@@ -432,6 +491,119 @@ impl PyGroupKind {
             biodivine_lib_sbml::groups::GroupKind::Classification,
             biodivine_lib_sbml::groups::GroupKind::Collection,
             biodivine_lib_sbml::groups::GroupKind::Partonomy,
+        ]
+        .into_iter()
+        .map(|value| XmlPropertyType::set(&value).unwrap_or_default())
+        .collect()
+    }
+
+    /// The string the document uses for `value`, which is the value itself.
+    #[staticmethod]
+    fn name(value: &str) -> &str {
+        value
+    }
+
+    /// The value a document spells `name`, or `None` when the enumeration has no such value.
+    #[staticmethod]
+    fn from_name(name: &str) -> Option<String> {
+        let known = Self::all_values();
+        known.into_iter().find(|value| value == name)
+    }
+}
+
+/// The values of the `multi::Relation` enumeration, as the strings the document uses.
+#[pyclass(
+    name = "Relation",
+    module = "biodivine_sys.sbml",
+    frozen,
+    from_py_object
+)]
+#[derive(Debug, Clone, Copy)]
+pub struct PyRelation;
+
+#[pymethods]
+impl PyRelation {
+    /// The `And` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "AND")]
+    fn and() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::multi::Relation::And).unwrap_or_default()
+    }
+    /// The `Not` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "NOT")]
+    fn not() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::multi::Relation::Not).unwrap_or_default()
+    }
+    /// The `Or` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "OR")]
+    fn or() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::multi::Relation::Or).unwrap_or_default()
+    }
+
+    /// Every value of the enumeration, as the strings the document uses.
+    #[classattr]
+    #[pyo3(name = "ALL")]
+    fn all_values() -> Vec<String> {
+        [
+            biodivine_lib_sbml::multi::Relation::And,
+            biodivine_lib_sbml::multi::Relation::Not,
+            biodivine_lib_sbml::multi::Relation::Or,
+        ]
+        .into_iter()
+        .map(|value| XmlPropertyType::set(&value).unwrap_or_default())
+        .collect()
+    }
+
+    /// The string the document uses for `value`, which is the value itself.
+    #[staticmethod]
+    fn name(value: &str) -> &str {
+        value
+    }
+
+    /// The value a document spells `name`, or `None` when the enumeration has no such value.
+    #[staticmethod]
+    fn from_name(name: &str) -> Option<String> {
+        let known = Self::all_values();
+        known.into_iter().find(|value| value == name)
+    }
+}
+
+/// The values of the `multi::RepresentationType` enumeration, as the strings the document uses.
+#[pyclass(
+    name = "RepresentationType",
+    module = "biodivine_sys.sbml",
+    frozen,
+    from_py_object
+)]
+#[derive(Debug, Clone, Copy)]
+pub struct PyRepresentationType;
+
+#[pymethods]
+impl PyRepresentationType {
+    /// The `NumericValue` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "NUMERIC_VALUE")]
+    fn numeric_value() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::multi::RepresentationType::NumericValue)
+            .unwrap_or_default()
+    }
+    /// The `Sum` value of the enumeration.
+    #[classattr]
+    #[pyo3(name = "SUM")]
+    fn sum() -> String {
+        XmlPropertyType::set(&biodivine_lib_sbml::multi::RepresentationType::Sum)
+            .unwrap_or_default()
+    }
+
+    /// Every value of the enumeration, as the strings the document uses.
+    #[classattr]
+    #[pyo3(name = "ALL")]
+    fn all_values() -> Vec<String> {
+        [
+            biodivine_lib_sbml::multi::RepresentationType::NumericValue,
+            biodivine_lib_sbml::multi::RepresentationType::Sum,
         ]
         .into_iter()
         .map(|value| XmlPropertyType::set(&value).unwrap_or_default())
@@ -765,9 +937,12 @@ impl PyXsiType {
 /// Adds the value enumeration classes to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyBaseUnit>()?;
+    module.add_class::<PyBindingStatus>()?;
     module.add_class::<PyCnType>()?;
     module.add_class::<PyFbcType>()?;
     module.add_class::<PyGroupKind>()?;
+    module.add_class::<PyRelation>()?;
+    module.add_class::<PyRepresentationType>()?;
     module.add_class::<PyRole>()?;
     module.add_class::<PySign>()?;
     module.add_class::<PyTransitionInputEffect>()?;

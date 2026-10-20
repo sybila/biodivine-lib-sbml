@@ -19,11 +19,11 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 
 | status | rules |
 | --- | --- |
-| `implemented` | 512 |
+| `implemented` | 653 |
 | `partial` | 146 |
 | `disabled` | 38 |
-| `missing` | 1852 |
-| `harness-only` | 9 |
+| `missing` | 1705 |
+| `harness-only` | 15 |
 | `not-machine-readable` | 4 |
 | **all** | **2561** |
 
@@ -34,12 +34,12 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 2 | 2 | 29 | 4 | 5 | 88 | 1 | 0 | 127 |
-| 2 | 3 | 31 | 4 | 6 | 119 | 1 | 0 | 161 |
-| 2 | 4 | 32 | 4 | 6 | 120 | 1 | 0 | 163 |
-| 2 | 5 | 33 | 4 | 6 | 121 | 2 | 0 | 166 |
-| 3 | 1 | 223 | 124 | 7 | 1190 | 2 | 1 | 1547 |
-| 3 | 2 | 164 | 6 | 8 | 214 | 2 | 0 | 394 |
+| 2 | 2 | 28 | 4 | 5 | 88 | 2 | 0 | 127 |
+| 2 | 3 | 30 | 4 | 6 | 119 | 2 | 0 | 161 |
+| 2 | 4 | 31 | 4 | 6 | 120 | 2 | 0 | 163 |
+| 2 | 5 | 32 | 4 | 6 | 121 | 3 | 0 | 166 |
+| 3 | 1 | 369 | 124 | 7 | 1043 | 3 | 1 | 1547 |
+| 3 | 2 | 163 | 6 | 8 | 214 | 3 | 0 | 394 |
 
 ## Per package, with the gap named
 
@@ -47,13 +47,13 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | --- | --- | --- | --- | --- | --- |
 | `arrays` | 1 | 0 | 0 | 0 | Level 3 Version 1: While no document of the corpus binds the Arrays package, its rules stay unimplemented; the package's content is readable and editable through the raw XML layer. |
 | `comp` | 199 | 118 | 0 | 81 | Level 3 Version 1: The package has a typed module (`src/comp`), and the rules this crate checks are the ones a reader of one element can answer: the set of attributes each class permits, the attributes each class requires, the data type of every attribute the package defines (reported under the package's own ids), the content model of every class (the child a class permits, the child it permits at most once and the container it must not leave empty), the single target each pointing class must name, and the resolution of a submodel's `comp:modelRef`. The rest are not checked: three data-type rules are about values no XML document can violate (`xs:string` and `xs:anyURI`), one rule is commented out in the released appendix, and the flattening rules need a composed model rather than a document. Level 3 Version 2: See the Level 3 Version 1 note: the crate's tables for the package describe Version 1, and this checkout ships no Version 2 schema to extend them from. |
-| `core` | 1104 | 331 | 28 | 696 | Level 1 Version 1: Level 1 ships no machine-readable rule list (schema and released PDF only), so the matrix can only say that the rules exist. The crate reads Level 1 documents and reports that their level is not modelled (`unmodelled-level`); it does not validate them. Level 1 Version 2: As Level 1 Version 1: no machine-readable rule list, so no per-rule coverage. Level 2 Version 1: As Level 1: Level 2 Version 1 ships no machine-readable rule list. Level 3 Version 1: The Level 3 Version 1 core is a *delta* over the Version 2 tables, and the audit enumerated the remainder: 123 core rules are still missing at Version 1, including the expression-typing family that needs the typed MathML tree. Level 3 Version 2: The Level 3 Version 2 core is the crate's base and the best-covered part, but the audit enumerated 127 rules that are still missing, most of them the unit-consistency and circular-dependency families that need a whole-model view. |
+| `core` | 1104 | 325 | 28 | 696 | Level 1 Version 1: Level 1 ships no machine-readable rule list (schema and released PDF only), so the matrix can only say that the rules exist. The crate reads Level 1 documents and reports that their level is not modelled (`unmodelled-level`); it does not validate them. Level 1 Version 2: As Level 1 Version 1: no machine-readable rule list, so no per-rule coverage. Level 2 Version 1: As Level 1: Level 2 Version 1 ships no machine-readable rule list. Level 3 Version 1: The Level 3 Version 1 core is a *delta* over the Version 2 tables, and the audit enumerated the remainder: 123 core rules are still missing at Version 1, including the expression-typing family that needs the typed MathML tree. Level 3 Version 2: The Level 3 Version 2 core is the crate's base and the best-covered part, but the audit enumerated 127 rules that are still missing, most of them the unit-consistency and circular-dependency families that need a whole-model view. |
 | `distrib` | 52 | 0 | 0 | 52 | Level 3 Version 1: The Distributions package has no typed module and no corpus document binds its namespace, so its rules cannot move the syntactic test suite. Its content is readable and editable through the raw XML layer. |
 | `dyn` | 100 | 2 | 0 | 98 | Level 3 Version 1: The Dynamic Structures package has no typed module and one corpus event; its rules need the `rateOf` machinery the core already has, which is the natural place to start. The two rows this table counts as `implemented` (one per version) are the draft appendix's reuse of the id `comp-20101` for a rule about `dyn:cboTerm`; the crate reports `comp-20101` for the comp rule of that id, not for the dyn one, so the count is an artefact of a shared id in a draft text rather than coverage of this package. Level 3 Version 2: See the Level 3 Version 1 note. |
 | `fbc` | 109 | 4 | 32 | 72 | Level 3 Version 1: The FBC package has a typed module and 20 of its rules are enabled, but the remaining bar rules (the ones that unlock the most documents) are not implemented; the report names the cut point of that work. |
 | `groups` | 32 | 26 | 0 | 6 | Level 3 Version 1: The package has a typed module (`src/groups`), and the rules this crate checks are the ones a reader of one element can answer (the attributes each class permits and requires, the content model of each class, the value of `groups:kind` and the syntax of the two references) plus the four that need a view of the document: the declaration of the package on the root, the identifier uniqueness the package extends, circular membership, and whether a member's reference names an object of the model. The six that are not checked are the two rules about the namespace declaration itself, the three whose value is `xs:string` (the crate's only string matcher is the known false positive of core rule 10312) and the one consistency rule. The corpus agrees rule by rule: the 43 events it expects on the enabled ids are reported, none of its documents gains a report, and the five `groups-20312` events of the consistency rule stay missed. |
 | `layout` | 145 | 3 | 61 | 81 | Level 3 Version 1: The Layout package has a typed module (the glyphs, the curve segments, the bounding boxes) and its structural rules are checked, but many of its layout-geometry rules are not implemented. |
-| `multi` | 156 | 0 | 0 | 156 | Level 3 Version 1: The Multi-state and Multicompartment Species package has no typed module and 83 corpus events; it is the second-largest unstarted package after `comp`. |
+| `multi` | 156 | 147 | 0 | 9 | Level 3 Version 1: The package has a typed module (`src/multi`) and **147 of its rules are reported**: the element tables decide the attributes, children and containers each class permits or requires, and a document pass (`src/multi/validation`) decides the rules that need a second element (identifier uniqueness, reference resolution, the compartment type/instance split and the composite containers). Four are not reported, and `src/multi/mod.rs` names each with its reason: `multi-10101` and `multi-10102` (the declaration of the namespace itself), `multi-10303` (an `xs:string` value, which no XML text violates) and `multi-21215` (the appendix and the suite's document state different conditions; the crate follows the appendix). **The 156 rows counted here are not the appendix's 151**: the LaTeX reader counts the five rules the source comments out (`multi-20911`, `multi-21001` to `multi-21004`) and does not see the `\st{...}` wrapper of six rules that are no rules of the release, so 156 = 147 + 4 + 5 and 151 = 156 - 5. The corpus consequence is measured by `scripts/full_corpus_parity.sh` against `scripts/full-corpus-baseline/`. |
 | `qual` | 72 | 16 | 25 | 31 | Level 3 Version 1: The Qual package has a typed module and its transition/term structure is checked; the rules about the *values* of a qualitative model (the level ranges and the term semantics) are partly implemented. |
 | `render` | 238 | 0 | 0 | 238 | Level 3 Version 1: The Rendering package is modelled as a raw-DOM pass-through only: its elements are readable and editable and the general structural rules apply, but it has no typed wrappers and no package-specific validation (238 specification rules, zero corpus events). |
 | `req` | 17 | 12 | 0 | 5 | Level 3 Version 1: The package has a typed module (`src/req`) and no corpus document binds its namespace, so nothing here can move the measurable census: the crate's tests and the specification's own example are the whole of the evidence. Its document is a *draft* - the checkout holds `sbml-req-draft-2013-05-30.pdf`, "Version 1 Release 0.5 (Draft)", and the schema header says the same - so this row is what the crate implements of a package the SBML editors have not released. Twelve of the 17 rules are checked: the value of `req:required` on the container, the data type of `req:id` and `req:viableWithoutChange`, the URL space of `req:changedBy`, the attribute sets and required attributes of the two classes, their content models, the non-empty container, at most one container on any object, and the rule that a `changedBy` may not name a package the document declares optional. The five that are not checked are the two namespace-declaration rules, the two `xs:string` rules and one identifier rule; `src/req` names what a later batch would need for the last of them. |

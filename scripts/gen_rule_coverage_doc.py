@@ -85,8 +85,19 @@ GAPS = {
     ("3", "1", "layout"): "The Layout package has a typed module (the glyphs, the curve segments, the "
     "bounding boxes) and its structural rules are checked, but many of its layout-geometry rules are "
     "not implemented.",
-    ("3", "1", "multi"): "The Multi-state and Multicompartment Species package has no typed module and "
-    "83 corpus events; it is the second-largest unstarted package after `comp`.",
+    ("3", "1", "multi"): "The package has a typed module (`src/multi`) and **147 of its rules are "
+    "reported**: the element tables decide the attributes, children and containers each class "
+    "permits or requires, and a document pass (`src/multi/validation`) decides the rules that need a "
+    "second element (identifier uniqueness, reference resolution, the compartment type/instance "
+    "split and the composite containers). Four are not reported, and `src/multi/mod.rs` names each "
+    "with its reason: `multi-10101` and `multi-10102` (the declaration of the namespace itself), "
+    "`multi-10303` (an `xs:string` value, which no XML text violates) and `multi-21215` (the "
+    "appendix and the suite's document state different conditions; the crate follows the appendix). "
+    "**The 156 rows counted here are not the appendix's 151**: the LaTeX reader counts the five "
+    "rules the source comments out (`multi-20911`, `multi-21001` to `multi-21004`) and does not see "
+    "the `\\st{...}` wrapper of six rules that are no rules of the release, so 156 = 147 + 4 + 5 and "
+    "151 = 156 - 5. The corpus consequence is measured by `scripts/full_corpus_parity.sh` against "
+    "`scripts/full-corpus-baseline/`.",
     ("3", "1", "qual"): "The Qual package has a typed module and its transition/term structure is "
     "checked; the rules about the *values* of a qualitative model (the level ranges and the term "
     "semantics) are partly implemented.",

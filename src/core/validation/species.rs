@@ -2,10 +2,12 @@ use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::NS_FBC;
 use crate::constraint::FbcSpecies;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_problems, CanTypeCheck};
-use crate::core::validation::{apply_rule_10311, apply_rule_10313, SbmlValidable};
+use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
+use crate::core::validation::{
+    apply_rule_10311, apply_rule_10313, validate_list_of_objects, SbmlValidable,
+};
 use crate::core::{MetaId, SBase, SId, Species};
-use crate::xml::{OptionalXmlProperty, XmlProperty, XmlSubtype, XmlWrapper};
+use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlProperty, XmlSubtype, XmlWrapper};
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -35,6 +37,12 @@ impl SbmlValidable for Species {
             xml_element,
             issues,
         );
+        if let Some(list_of_sites) = self.outward_binding_sites().get() {
+            validate_list_of_objects(&list_of_sites, issues, identifiers, meta_ids, check)?;
+        }
+        if let Some(list_of_features) = self.species_features().get() {
+            validate_list_of_objects(&list_of_features, issues, identifiers, meta_ids, check)?;
+        }
         Ok(())
     }
 }
@@ -55,6 +63,12 @@ impl CanTypeCheck for Species {
             }
         }
         issues.extend(type_check_problems(self.xml_element()));
+        if let Some(list_of_sites) = self.outward_binding_sites().get() {
+            type_check_of_list(&list_of_sites, issues, check)?;
+        }
+        if let Some(list_of_features) = self.species_features().get() {
+            type_check_of_list(&list_of_features, issues, check)?;
+        }
         Ok(())
     }
 }

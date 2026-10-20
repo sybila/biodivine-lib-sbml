@@ -157,3 +157,43 @@ document the typed tests and the module documentation's example read, and `req/r
 preservation test, because it declares the Distributions package as well (`distrib:required="true"`,
 a `drawFromDistribution` child of the function definition the statement is about) and shows that a read,
 a typed edit and a write keep the content of the package this crate does not type.
+
+## The Multi-state Species fixtures
+
+The `multi` package ships one example per test-data directory and a set of examples inside its own
+specification sources. Three of those documents are complete and self-contained, and they are copied
+here verbatim; the package's other examples are fragments of the specification text (one of them
+contains a literal `...`), so a fourth document is written for the crate's tests and its worked
+example. The copies come from the RelaxNG schema distribution of the specification repository
+(`RelaxNG/`, a tree whose `NEWS.txt` records changes up to 2012-12 and which carries no release
+number of its own) and from the released specification, Version 1 Release 1.1.2 (17 April 2020).
+
+| file | source | changed? |
+| --- | --- | --- |
+| `multi/multi_example1.xml` | `RelaxNG/test-data/multi/multi_example1.xml` | no |
+| `multi/multi_example2.xml` | `RelaxNG/test-data/multi/multi_example2.xml` | no |
+| `multi/multi_example4.xml` | `RelaxNG/test-data/multi/multi_example4.xml` | no |
+| `multi/composed-species.sbml` | written for `src/multi` (a receptor with two binding sites of one species type, one of them phosphorylated) | not a copy |
+
+| file | SHA-256 of the copy |
+| --- | --- |
+| `multi/composed-species.sbml` | `43a5ffaf0d36bf2350c8e826481bbc9a6c6151a3dd4d7541edc6c05420a7cd89` |
+| `multi/multi_example1.xml` | `a42e574357e80034dc50a3edaf3ec27f19deedf93cedaecc69f8c0eb0ea4f91f` |
+| `multi/multi_example2.xml` | `cd5e57de485ee6d5e4d776f7b72a781835a64e69818e1686bfdb35288c2c7213` |
+| `multi/multi_example4.xml` | `572880ecd10bbff3c1f05ee970f11704a1f0d968aaba527613d510e873e9a9b6` |
+
+What each of them is for: `composed-species.sbml` is the document the module documentation, the
+example program and the rule tests read, because it is the only one whose references all resolve;
+`multi_example1.xml` is the specification's compartment-reference example; `multi_example2.xml` is the
+one example that groups states with a `subListOfSpeciesFeatures`, and it is also a *partial* model
+(it names species types it does not declare), which makes it the negative case of the reference
+checks; `multi_example4.xml` is the largest of the three and the one that exercises the component
+indexes of a nested species type. The two large documents are lossless on a read and a write, which
+the crate's corpus gate measures over the whole suite and `src/multi/tests.rs` measures per file.
+
+One document of the specification's own examples is deliberately *not* copied: the package's
+`SpeciesTypeComponentIndexExample.xml` uses the `occur` attribute of a component index and the
+`denotedSpeciesTypeComponentIndex` class, both of which the specification removed in Version 1.0.5,
+and `code_SpeciesTypeAndComponent.xml` is a fragment with ellipses where the content would be. A
+fixture of a class the released specification no longer defines would test a language this crate
+does not describe.

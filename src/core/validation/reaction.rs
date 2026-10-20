@@ -97,11 +97,27 @@ impl SbmlValidable for SpeciesReference {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        if let Some(list_of_maps) = self.species_type_component_maps().get() {
+            validate_list_of_objects(&list_of_maps, issues, identifiers, meta_ids, check)?;
+        }
         Ok(())
     }
 }
 
-impl CanTypeCheck for SpeciesReference {}
+impl CanTypeCheck for SpeciesReference {
+    fn type_check(
+        &self,
+        issues: &mut Vec<SbmlIssue>,
+        check: &mut CancellationCheck,
+    ) -> SbmlResult<()> {
+        check.tick()?;
+        issues.extend(type_check_problems(self.xml_element()));
+        if let Some(list_of_maps) = self.species_type_component_maps().get() {
+            type_check_of_list(&list_of_maps, issues, check)?;
+        }
+        Ok(())
+    }
+}
 
 impl SbmlValidable for ModifierSpeciesReference {
     fn validate_object(

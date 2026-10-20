@@ -5,7 +5,9 @@ use crate::core::validation::{
     apply_rule_10311, apply_rule_10313, validate_list_of_objects, SbmlValidable,
 };
 use crate::core::{AbstractRule, MetaId, Model, SId, UnitDefinition};
-use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlElement, XmlProperty, XmlWrapper};
+use crate::xml::{
+    OptionalXmlChild, OptionalXmlProperty, XmlElement, XmlProperty, XmlSupertype, XmlWrapper,
+};
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -90,6 +92,16 @@ impl SbmlValidable for Model {
         if let Some(list_of_groups) = self.groups().get() {
             validate_list_of_objects(&list_of_groups, issues, identifiers, meta_ids, check)?;
         }
+        if let Some(list_of_species_types) = self.species_types().get() {
+            validate_list_of_objects(&list_of_species_types, issues, identifiers, meta_ids, check)?;
+        }
+        if let Some(reactions) = self.reactions().get() {
+            for reaction in reactions.as_vec() {
+                if let Some(intra) = reaction.try_downcast::<crate::multi::IntraSpeciesReaction>() {
+                    intra.validate(issues, identifiers, meta_ids, check)?;
+                }
+            }
+        }
         if let Some(list_of_layouts) = self.layouts().get() {
             validate_list_of_objects(&list_of_layouts, issues, identifiers, meta_ids, check)?;
         }
@@ -153,6 +165,20 @@ impl CanTypeCheck for Model {
         }
         if let Some(list_of_groups) = self.groups().get() {
             type_check_of_list(&list_of_groups, issues, check)?;
+        }
+        if let Some(list_of_species_types) = self.species_types().get() {
+            type_check_of_list(&list_of_species_types, issues, check)?;
+        }
+        //  The multi package puts a reaction of its own namespace into `listOfReactions`: an
+        //  `intraSpeciesReaction`. The typed list of reactions matches core reactions only, so its
+        //  items are cast here, which is what gives the element its element-local checks
+        //  (`multi-21601`, `multi-21602`).
+        if let Some(reactions) = self.reactions().get() {
+            for reaction in reactions.as_vec() {
+                if let Some(intra) = reaction.try_downcast::<crate::multi::IntraSpeciesReaction>() {
+                    intra.type_check(issues, check)?;
+                }
+            }
         }
         Ok(())
     }

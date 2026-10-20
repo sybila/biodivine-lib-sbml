@@ -35,6 +35,7 @@ crate models with typed objects are:
 | Qual (Qualitative Models) | qualitative species, transitions and their terms | [`qual`](crate::qual) |
 | comp (Hierarchical Model Composition) | one model built from other models: definitions, submodels, ports, replacements | [`comp`](crate::comp) |
 | groups (Groups) | sets of components that belong together, with the kind of relationship the set states | [`groups`](crate::groups) |
+| multi (Multi-state Species) | a species as a structure: species types declare the components, the components declare their states, and a species states which state it is in | [`multi`](crate::multi) |
 | req (Required Elements) | statements that another package or a custom annotation changes an object's mathematics, and whether the object is usable without it | [`req`](crate::req) |
 | MathML | not a package, but the formula language the core embeds | [`math`](crate::math) |
 
@@ -50,7 +51,9 @@ objects; the package's *rules* are a separate body of work, and each package mod
 them are checked. For comp that is 59 of the package's 101 rules (the attributes each class permits
 and requires, the data type of the attributes the package defines, the content model of each class,
 the single target each pointing class names, and the resolution of a submodel's `modelRef`), and the
-module documentation lists what the other 42 need. For groups it is 26 of 32, and the six that are
+module documentation lists what the other 42 need. For multi it is 147 of 151 (the
+four that are not reported are listed in [`crate::multi`] with their reasons), for groups it is 26
+of 32, and the six that are
 not checked are the two rules about the namespace declaration itself, the three whose value is
 `xs:string`, and the one consistency rule; the crate's page for the package lists them by id. For
 req it is 12 of 17, and the five that are not checked are the two namespace-declaration rules, the
@@ -95,7 +98,7 @@ identifier cannot be confused with a free-form string.
 | --- | --- |
 | the container, the model and the core objects | [`Sbml`](crate::Sbml), [`core`](crate::core) |
 | the MathML formulas | [`math`](crate::math): a typed tree over the subset SBML uses |
-| the extension packages with typed support | [`constraint`](crate::constraint), [`layout`](crate::layout), [`qual`](crate::qual), [`comp`](crate::comp), [`groups`](crate::groups), [`req`](crate::req) |
+| the extension packages with typed support | [`constraint`](crate::constraint), [`layout`](crate::layout), [`qual`](crate::qual), [`comp`](crate::comp), [`groups`](crate::groups), [`multi`](crate::multi), [`req`](crate::req) |
 | a package written outside this crate | [`extension`](crate::extension): the cast to a package's view and the injection of its rules |
 | the XML document itself | [`xml`](crate::xml), a thin layer over [`biodivine_lib_xml_dom`] |
 | the conformance rules | [`Sbml::validate`](crate::Sbml::validate), [`RuleSet`](crate::RuleSet), [`SbmlIssue`](crate::SbmlIssue) |

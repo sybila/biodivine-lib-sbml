@@ -45,7 +45,7 @@
 
 use crate::constants::namespaces::{
     namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_FBC, NS_GROUPS, NS_LAYOUT,
-    NS_QUAL, NS_REQ,
+    NS_MULTI, NS_QUAL, NS_REQ,
 };
 use crate::core::validation::{
     matches_sid_pattern, matches_unit_sid_pattern, matches_xml_id_pattern,
@@ -61,6 +61,15 @@ use crate::SbmlIssue;
 pub(crate) enum ValueConstraint {
     /// The value must be an integer.
     Integer,
+    /// The value must be an integer that is not negative: `0`, `1`, `2` and up.
+    ///
+    /// This is the constraint the two `multi:occur` rows need, and it is narrower than
+    /// [`ValueConstraint::Integer`] on purpose. XML Schema's `positiveInteger` starts at `1`, and the
+    /// bound of `1` stays unchecked because the package's own pass documents write `multi:occur="0"`
+    /// (nine of them, ten occurrences; the command is in the `multi` module documentation). The sign
+    /// is checked, because no document of the specification writes a negative one and a negative
+    /// occurrence count is not a state a model can have.
+    UnsignedInteger,
     /// The value must be an integer and negative. This is how the specification's "must not be
     /// negative" rule is expressed: the literal values the rule forbids are the negative integers.
     NegativeInteger,
@@ -628,6 +637,295 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // req, rule req-20204: "The value of the req:changedBy attribute on a ChangedMath object must
     // reference the URI of an SBML Level 3 Version 1 package namespace, or the URI of a custom
     // annotation namespace." The second half admits any URL, so the constraint is the first half; see
+    // multi package, the data types of the attributes the package defines. Every one of them is an
+    // `SIdRef` (a restriction of `SId`) or an enumeration, and the specification states one rule per
+    // attribute rather than one per type, so the rows are per rule: `multi-10311` to `multi-10329`
+    // are nineteen rows, and three of the ids name the same attribute on a different element Class
+    // (`multi:compartment` of a species type and of a compartment reference, `multi:component` of a
+    // component index, of a species feature and of an outward binding site).
+    AttributeValueRule {
+        elements: &[
+            "speciesType",
+            "bindingSiteSpeciesType",
+            "speciesFeatureType",
+            "possibleSpeciesFeatureValue",
+            "speciesTypeInstance",
+            "speciesTypeComponentIndex",
+            "inSpeciesTypeBond",
+            "outwardBindingSite",
+            "subListOfSpeciesFeatures",
+            "speciesFeature",
+            "compartmentReference",
+            "speciesTypeComponentMapInProduct",
+        ],
+        attribute: "multi:id",
+        package: NS_MULTI,
+        rule: "multi-10302",
+        requirement: "The value of a 'multi:id' attribute must always conform to the syntax of \
+                      the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesType"],
+        attribute: "multi:compartment",
+        package: NS_MULTI,
+        rule: "multi-10311",
+        requirement: "The value of a 'multi:compartment' attribute on SpeciesType objects must \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["possibleSpeciesFeatureValue"],
+        attribute: "multi:numericValue",
+        package: NS_MULTI,
+        rule: "multi-10312",
+        requirement: "The value of a 'multi:numericValue' attribute on PossibleSpeciesFeatureValue \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeInstance"],
+        attribute: "multi:speciesType",
+        package: NS_MULTI,
+        rule: "multi-10313",
+        requirement: "The value of a 'multi:speciesType' attribute on SpeciesTypeInstance objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeInstance"],
+        attribute: "multi:compartmentReference",
+        package: NS_MULTI,
+        rule: "multi-10314",
+        requirement: "The value of a 'multi:compartmentReference' attribute on SpeciesTypeInstance \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentIndex"],
+        attribute: "multi:component",
+        package: NS_MULTI,
+        rule: "multi-10315",
+        requirement: "The value of a 'multi:component' attribute on SpeciesTypeComponentIndex \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentIndex"],
+        attribute: "multi:identifyingParent",
+        package: NS_MULTI,
+        rule: "multi-10316",
+        requirement: "The value of a 'multi:identifyingParent' attribute on \\
+                      SpeciesTypeComponentIndex objects must conform to the syntax of the SBML data \
+                      type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["inSpeciesTypeBond"],
+        attribute: "multi:bindingSite1",
+        package: NS_MULTI,
+        rule: "multi-10317",
+        requirement: "The value of a 'multi:bindingSite1' attribute on InSpeciesTypeBond objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["inSpeciesTypeBond"],
+        attribute: "multi:bindingSite2",
+        package: NS_MULTI,
+        rule: "multi-10318",
+        requirement: "The value of a 'multi:bindingSite2' attribute on InSpeciesTypeBond objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["species"],
+        attribute: "multi:speciesType",
+        package: NS_MULTI,
+        rule: "multi-10319",
+        requirement: "The value of a 'multi:speciesType' attribute on Species objects must conform \
+                      to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["outwardBindingSite"],
+        attribute: "multi:component",
+        package: NS_MULTI,
+        rule: "multi-10320",
+        requirement: "The value of a 'multi:component' attribute on OutwardBindingSite objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesFeature"],
+        attribute: "multi:speciesFeatureType",
+        package: NS_MULTI,
+        rule: "multi-10321",
+        requirement: "The value of a 'multi:speciesFeatureType' attribute on SpeciesFeature \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesFeature"],
+        attribute: "multi:component",
+        package: NS_MULTI,
+        rule: "multi-10322",
+        requirement: "The value of a 'multi:component' attribute on SpeciesFeature objects must \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesFeatureValue"],
+        attribute: "multi:value",
+        package: NS_MULTI,
+        rule: "multi-10323",
+        requirement: "The value of a 'multi:value' attribute on SpeciesFeatureValue objects must \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesReference", "modifierSpeciesReference"],
+        attribute: "multi:compartmentReference",
+        package: NS_MULTI,
+        rule: "multi-10324",
+        requirement: "The value of a 'multi:compartmentReference' attribute on species reference \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentMapInProduct"],
+        attribute: "multi:reactant",
+        package: NS_MULTI,
+        rule: "multi-10325",
+        requirement: "The value of a 'multi:reactant' attribute on SpeciesTypeComponentMapInProduct \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentMapInProduct"],
+        attribute: "multi:reactantComponent",
+        package: NS_MULTI,
+        rule: "multi-10326",
+        requirement: "The value of a 'multi:reactantComponent' attribute on \\
+                      SpeciesTypeComponentMapInProduct objects must conform to the syntax of the \
+                      SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentMapInProduct"],
+        attribute: "multi:productComponent",
+        package: NS_MULTI,
+        rule: "multi-10327",
+        requirement: "The value of a 'multi:productComponent' attribute on \\
+                      SpeciesTypeComponentMapInProduct objects must conform to the syntax of the \
+                      SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["compartment"],
+        attribute: "multi:compartmentType",
+        package: NS_MULTI,
+        rule: "multi-10328",
+        requirement: "The value of a 'multi:compartmentType' attribute on Compartment objects must \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["compartmentReference"],
+        attribute: "multi:compartment",
+        package: NS_MULTI,
+        rule: "multi-10329",
+        requirement: "The value of a 'multi:compartment' attribute on CompartmentReference objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    // multi, the declaration of the package on the root and the data types of the enumerations.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "multi:required",
+        package: NS_MULTI,
+        rule: "multi-20102",
+        requirement: "The 'multi:required' attribute on the <sbml> element must be Boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "multi:required",
+        package: NS_MULTI,
+        rule: "multi-20103",
+        requirement: "The value of the 'multi:required' attribute on the <sbml> element must be \
+                      'true'.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
+    AttributeValueRule {
+        elements: &["compartment"],
+        attribute: "multi:isType",
+        package: NS_MULTI,
+        rule: "multi-20302",
+        requirement: "The value of a 'multi:isType' attribute on a Compartment object must always \
+                      conform to the syntax of the SBML data type 'boolean'.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["speciesFeatureType"],
+        attribute: "multi:occur",
+        package: NS_MULTI,
+        rule: "multi-20604",
+        requirement: "The value of the 'multi:occur' attribute on a given SpeciesFeatureType object \
+                      must conform to the syntax of the SBML data type 'positiveInteger'.",
+        // The lower bound stays unchecked because the package's own pass documents write
+        // `multi:occur="0"`: nine pass documents, ten occurrences, found with
+        // `grep -rl 'multi:occur="0"' --include='*-pass-*.xml' syntactic` (and five fail documents
+        // write it too). The suite's expectation files are empty for all of them, so a rule that
+        // rejected `0` would report documents the SBML test suite expects to pass. The syntax and the
+        // sign are checked, because the corpus does check the syntax (`multi-20604-fail-01-01` writes
+        // `one`) and no document writes a negative count. `crate::multi` states the bound as unchecked.
+        constraint: ValueConstraint::UnsignedInteger,
+    },
+    AttributeValueRule {
+        elements: &["subListOfSpeciesFeatures"],
+        attribute: "multi:relation",
+        package: NS_MULTI,
+        rule: "multi-21208",
+        requirement: "The value of the 'multi:relation' attribute, when present on a \
+                      SubListOfSpeciesFeatures object, must conform to the syntax of the multi data \
+                      type 'RelationPTWC'.",
+        constraint: ValueConstraint::OneOf(&["and", "or", "not"]),
+    },
+    AttributeValueRule {
+        elements: &["outwardBindingSite"],
+        attribute: "multi:bindingStatus",
+        package: NS_MULTI,
+        rule: "multi-21304",
+        requirement: "The value of the 'multi:bindingStatus' attribute on a given \
+                      OutwardBindingSite object must conform to the syntax of the multi data type \
+                      'BindingStatusPT'.",
+        constraint: ValueConstraint::OneOf(&["bound", "unbound", "either"]),
+    },
+    AttributeValueRule {
+        elements: &["speciesFeature"],
+        attribute: "multi:occur",
+        package: NS_MULTI,
+        rule: "multi-21405",
+        requirement: "The value of the 'multi:occur' attribute on a given SpeciesFeature object \
+                      must conform to the syntax of the SBML data type 'positiveInteger'.",
+        // The same constraint as `multi-20604`, and for the same measured reason (nine pass
+        // documents write a `0` occurrence; the command is on that row). The second half of the rule
+        // (the value may not exceed the `occur` of the feature type the feature names) needs the
+        // declaration the feature refers to, so it is checked by the package's document pass; see
+        // `crate::multi`.
+        constraint: ValueConstraint::UnsignedInteger,
+    },
+    AttributeValueRule {
+        elements: &["ci"],
+        attribute: "multi:representationType",
+        package: NS_MULTI,
+        rule: "multi-10203",
+        requirement: "The value of the 'multi:representationType' attribute on a given 'ci' \
+                      element must conform to the syntax of the multi data type \
+                      'RepresentationTypePTWC'.",
+        constraint: ValueConstraint::OneOf(&["sum", "numericValue"]),
+    },
     // `ValueConstraint::PackageNamespaceUrl`.
     AttributeValueRule {
         elements: &["changedMath"],
@@ -645,6 +943,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
 fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
     match constraint {
         ValueConstraint::Integer => value.parse::<i64>().is_ok(),
+        ValueConstraint::UnsignedInteger => value.parse::<i64>().is_ok_and(|it| it >= 0),
         // "Must not be negative" is violated by the values that *are* integers and are negative;
         // a value that is not an integer at all belongs to the type rule, which is why this is a
         // negative test rather than a positive one.
@@ -844,6 +1143,14 @@ mod tests {
         }
     }
 
+    /// The elements a value row is about that the element tables do not describe.
+    ///
+    /// `ci` is the one: it is a MathML element, not an object of the SBML class model, and the
+    /// element tables are the tables of that model (`MATHML_ALLOWED_CHILDREN` describes the MathML
+    /// subset's children, not its attributes). The multi package adds two attributes to it, which is
+    /// why its value rule exists although the element has no row.
+    const ELEMENTS_OUTSIDE_THE_OBJECT_MODEL: &[&str] = &["ci"];
+
     /// Every row names an element and an attribute that the element tables permit, so a row cannot
     /// describe an attribute of a class the package does not put it on.
     #[test]
@@ -852,6 +1159,9 @@ mod tests {
         use crate::constants::version::LevelVersion;
         for rule in PACKAGE_VALUE_RULES {
             for element in rule.elements {
+                if ELEMENTS_OUTSIDE_THE_OBJECT_MODEL.contains(element) {
+                    continue;
+                }
                 let permitted = deltas::allowed_attributes(element, LevelVersion::L3V2)
                     .unwrap_or_else(|| panic!("the element tables have no row for <{element}>"));
                 assert!(
@@ -952,6 +1262,77 @@ mod tests {
     /// not exist, a group identifier that is no `SId`), and no rule other than the data types is
     /// asserted about them.
     const IDENTIFIER_DOCUMENTS: &[&str] = &[
+        // the multi package: one document that breaks every identifier row of the package at once.
+        // The package's own module has a firing document per rule (`crate::multi::tests`), and this
+        // one is here so that the table's own coverage test sees every row of it.
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1"
+                 multi:required="true">
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="c" constant="true" multi:isType="false" multi:compartmentType="1bad">
+                   <multi:listOfCompartmentReferences>
+                     <multi:compartmentReference multi:compartment="2bad"/>
+                   </multi:listOfCompartmentReferences>
+                 </compartment>
+               </listOfCompartments>
+               <listOfSpecies>
+                 <species id="s" compartment="c" constant="false"
+                          hasOnlySubstanceUnits="false" boundaryCondition="false"
+                          multi:speciesType="3bad">
+                   <multi:listOfOutwardBindingSites>
+                     <multi:outwardBindingSite multi:component="4bad" multi:bindingStatus="unbound"/>
+                   </multi:listOfOutwardBindingSites>
+                   <multi:listOfSpeciesFeatures>
+                     <multi:speciesFeature multi:speciesFeatureType="5bad" multi:occur="1"
+                                           multi:component="6bad">
+                       <multi:listOfSpeciesFeatureValues>
+                         <multi:speciesFeatureValue multi:value="7bad"/>
+                       </multi:listOfSpeciesFeatureValues>
+                     </multi:speciesFeature>
+                   </multi:listOfSpeciesFeatures>
+                 </species>
+               </listOfSpecies>
+               <listOfReactions>
+                 <reaction id="r" reversible="false" fast="false">
+                   <listOfReactants>
+                     <speciesReference species="s" constant="true" multi:compartmentReference="8bad"/>
+                   </listOfReactants>
+                   <listOfProducts>
+                     <speciesReference id="p" species="s" constant="true">
+                       <multi:listOfSpeciesTypeComponentMapsInProduct>
+                         <multi:speciesTypeComponentMapInProduct multi:reactant="9bad"
+                                                                multi:reactantComponent="10bad"
+                                                                multi:productComponent="11bad"/>
+                       </multi:listOfSpeciesTypeComponentMapsInProduct>
+                     </speciesReference>
+                   </listOfProducts>
+                 </reaction>
+               </listOfReactions>
+               <multi:listOfSpeciesTypes>
+                 <multi:speciesType multi:id="1bad" multi:compartment="12bad">
+                   <multi:listOfSpeciesFeatureTypes>
+                     <multi:speciesFeatureType multi:id="2bad" multi:occur="1">
+                       <multi:listOfPossibleSpeciesFeatureValues>
+                         <multi:possibleSpeciesFeatureValue multi:id="3bad" multi:numericValue="13bad"/>
+                       </multi:listOfPossibleSpeciesFeatureValues>
+                     </multi:speciesFeatureType>
+                   </multi:listOfSpeciesFeatureTypes>
+                   <multi:listOfSpeciesTypeInstances>
+                     <multi:speciesTypeInstance multi:id="4bad" multi:speciesType="14bad"
+                                                multi:compartmentReference="15bad"/>
+                   </multi:listOfSpeciesTypeInstances>
+                   <multi:listOfSpeciesTypeComponentIndexes>
+                     <multi:speciesTypeComponentIndex multi:id="5bad" multi:component="16bad"
+                                                     multi:identifyingParent="17bad"/>
+                   </multi:listOfSpeciesTypeComponentIndexes>
+                   <multi:listOfInSpeciesTypeBonds>
+                     <multi:inSpeciesTypeBond multi:bindingSite1="18bad" multi:bindingSite2="19bad"/>
+                   </multi:listOfInSpeciesTypeBonds>
+                 </multi:speciesType>
+               </multi:listOfSpeciesTypes>
+             </model>
+           </sbml>"#,
         // a changedMath whose req:id is no SId
         r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
                  xmlns:req="http://www.sbml.org/sbml/level3/version1/req/version1"

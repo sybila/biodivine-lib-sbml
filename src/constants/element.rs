@@ -80,7 +80,8 @@ macro_rules! model_children {
             "listOfQualitativeSpecies",
             "listOfSubmodels",
             "listOfPorts",
-            "listOfGroups"
+            "listOfGroups",
+            "listOfSpeciesTypes"
         )
     };
 }
@@ -101,7 +102,8 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
         "version",
         "comp:required",
         "groups:required",
-        "req:required"
+        "req:required",
+        "multi:required"
     ),
     "model" => model_attributes!(),
     "listOfFunctionDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
@@ -111,9 +113,12 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfUnits" => ALLOWED_SBASE_ATTRIBUTES,
     "unit" => extended_sbase_attributes!("kind", "exponent", "scale", "multiplier"),
     "listOfCompartments" => ALLOWED_SBASE_ATTRIBUTES,
-    "compartment" => extended_sbase_attributes!("spatialDimensions", "size", "units", "constant"),
+    //  The multi package adds two attributes to a compartment; one of them (`multi:isType`) is
+    //  required of every compartment of a document that declares the package (rule `multi-20303`),
+    //  which the required-attribute table below states.
+    "compartment" => extended_sbase_attributes!("spatialDimensions", "size", "units", "constant", "multi:isType", "multi:compartmentType"),
     "listOfSpecies" => ALLOWED_SBASE_ATTRIBUTES,
-    "species" => extended_sbase_attributes!("compartment", "initialAmount", "initialConcentration", "substanceUnits", "hasOnlySubstanceUnits", "boundaryCondition", "constant", "conversionFactor", "fbc:charge", "fbc:chemicalFormula"),
+    "species" => extended_sbase_attributes!("compartment", "initialAmount", "initialConcentration", "substanceUnits", "hasOnlySubstanceUnits", "boundaryCondition", "constant", "conversionFactor", "fbc:charge", "fbc:chemicalFormula", "multi:speciesType"),
     "listOfParameters" => ALLOWED_SBASE_ATTRIBUTES,
     "parameter" => extended_sbase_attributes!("value", "units", "constant"),
     "listOfInitialAssignments" => ALLOWED_SBASE_ATTRIBUTES,
@@ -125,12 +130,12 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfConstraints" => ALLOWED_SBASE_ATTRIBUTES,
     "constraint" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfReactions" => ALLOWED_SBASE_ATTRIBUTES,
-    "reaction" => extended_sbase_attributes!("reversible", "compartment", "fbc:lowerFluxBound", "fbc:upperFluxBound"),
+    "reaction" => extended_sbase_attributes!("reversible", "compartment", "fbc:lowerFluxBound", "fbc:upperFluxBound", "multi:isIntraSpeciesReaction"),
     "listOfReactants" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfProducts" => ALLOWED_SBASE_ATTRIBUTES,
-    "speciesReference" => extended_sbase_attributes!("species", "stoichiometry", "constant"),
+    "speciesReference" => extended_sbase_attributes!("species", "stoichiometry", "constant", "multi:compartmentReference"),
     "listOfModifiers" => ALLOWED_SBASE_ATTRIBUTES,
-    "modifierSpeciesReference" => extended_sbase_attributes!("species"),
+    "modifierSpeciesReference" => extended_sbase_attributes!("species", "multi:compartmentReference"),
     "kineticLaw" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfLocalParameters" => ALLOWED_SBASE_ATTRIBUTES,
     "localParameter" => extended_sbase_attributes!("value", "units"),
@@ -244,6 +249,42 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
         "req:changedBy",
         "req:viableWithoutChange",
     ],
+    //multi package
+    //  Every class of the package is an `SBase`, so `metaid` and `sboTerm` are permitted
+    //  everywhere, and no class carries a core `id` or `name`: the package's own `multi:id` and
+    //  `multi:name` are the identifiers of these elements. The containers therefore permit the two
+    //  core attributes and nothing of the package, which the rows below state (rules `multi-20203`,
+    //  `multi-20408`, `multi-20411`, `multi-20414`, `multi-20417`, `multi-20606`, `multi-21204`,
+    //  `multi-21206`, `multi-21409`, `multi-21802`).
+    "listOfSpeciesTypes" => &["metaid", "sboTerm"],
+    "speciesType" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:compartment"],
+    //  A binding site declares the same attributes as any other species type; the class differs in
+    //  what it may contain, which rule `multi-20501` states and `crate::multi::validation` checks.
+    "bindingSiteSpeciesType" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:compartment"],
+    "listOfSpeciesFeatureTypes" => &["metaid", "sboTerm"],
+    "speciesFeatureType" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:occur"],
+    "listOfPossibleSpeciesFeatureValues" => &["metaid", "sboTerm"],
+    "possibleSpeciesFeatureValue" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:numericValue"],
+    "listOfSpeciesTypeInstances" => &["metaid", "sboTerm"],
+    "speciesTypeInstance" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:speciesType", "multi:compartmentReference"],
+    "listOfSpeciesTypeComponentIndexes" => &["metaid", "sboTerm"],
+    "speciesTypeComponentIndex" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:component", "multi:identifyingParent"],
+    "listOfInSpeciesTypeBonds" => &["metaid", "sboTerm"],
+    "inSpeciesTypeBond" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:bindingSite1", "multi:bindingSite2"],
+    "listOfOutwardBindingSites" => &["metaid", "sboTerm"],
+    "outwardBindingSite" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:bindingStatus", "multi:component"],
+    "listOfSpeciesFeatures" => &["metaid", "sboTerm"],
+    "subListOfSpeciesFeatures" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:component", "multi:relation"],
+    "speciesFeature" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:speciesFeatureType", "multi:occur", "multi:component"],
+    "listOfSpeciesFeatureValues" => &["metaid", "sboTerm"],
+    "speciesFeatureValue" => &["metaid", "sboTerm", "multi:value"],
+    "listOfCompartmentReferences" => &["metaid", "sboTerm"],
+    "compartmentReference" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:compartment"],
+    "listOfSpeciesTypeComponentMapsInProduct" => &["metaid", "sboTerm"],
+    "speciesTypeComponentMapInProduct" => &["metaid", "sboTerm", "multi:id", "multi:name", "multi:reactant", "multi:reactantComponent", "multi:productComponent"],
+    //  An intra species reaction has the content model of a reaction (the package says the class
+    //  "inherits the Reaction class"), including the flux bounds FBC adds to every reaction.
+    "intraSpeciesReaction" => extended_sbase_attributes!("reversible", "compartment", "fbc:lowerFluxBound", "fbc:upperFluxBound"),
 };
 
 // <String> attributes are omitted as their value is always considered valid nevertheless the actual value
@@ -253,6 +294,7 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
         ("version", "positive_int"),
         ("comp:required", "boolean"),
         ("groups:required", "boolean"),
+        ("multi:required", "boolean"),
         // Required Elements states no rule about the *type* of its `required` attribute (rule
         // `req-10103` is about its value), so the row is here for the type check alone: a value that
         // is not a boolean is reported as the library's `SANITY_CHECK` lint, not under a rule of the
@@ -261,10 +303,10 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     ],
     "model" => &[("fbc:strict", "boolean")],
     "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
-    "compartment" => &[("spatialDimensions", "double"), ("size", "double"), ("constant", "boolean")],
+    "compartment" => &[("spatialDimensions", "double"), ("size", "double"), ("constant", "boolean"), ("multi:isType", "boolean")],
     "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean"), ("charge", "int")],
     "parameter" => &[("value", "double"), ("constant", "boolean")],
-    "reaction" => &[("reversible", "boolean"), ("lowerFluxBound", "sid"), ("upperFluxBound", "sid")],
+    "reaction" => &[("reversible", "boolean"), ("lowerFluxBound", "sid"), ("upperFluxBound", "sid"), ("multi:isIntraSpeciesReaction", "boolean")],
     "speciesReference" => &[("stoichiometry", "double"), ("constant", "boolean")],
     "localParameter" => &[("value", "double")],
     "event" => &[("useValuesFromTriggerTime", "boolean")],
@@ -317,9 +359,32 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     //  `req:changedBy` is an `xs:string` in the schema and a URL by intent, so it has no type row:
     //  the value rule that states the URL space is `req-20204`.
     "changedMath" => &[("req:id", "sid"), ("req:viableWithoutChange", "boolean")],
+    //multi package
+    //  The rows are the type check's second opinion for the attributes whose type the crate has a
+    //  reader for. Every `SIdRef` attribute of the package is a `multi:id`-shaped value (the
+    //  specification defines `SIdRef` as a restriction of `SId`), so the read is the `sid` one; the
+    //  value-rule table of `constants::package_value_rules` states the rule of each of them, and a
+    //  value that does not parse is reported there rather than as `SANITY_CHECK`.
+    "speciesType" => &[("multi:id", "sid")],
+    "bindingSiteSpeciesType" => &[("multi:id", "sid")],
+    "speciesFeatureType" => &[("multi:id", "sid"), ("multi:occur", "positive_int")],
+    "possibleSpeciesFeatureValue" => &[("multi:id", "sid")],
+    "speciesTypeInstance" => &[("multi:id", "sid")],
+    "speciesTypeComponentIndex" => &[("multi:id", "sid")],
+    "inSpeciesTypeBond" => &[("multi:id", "sid")],
+    "outwardBindingSite" => &[("multi:id", "sid"), ("multi:bindingStatus", "binding_status")],
+    "speciesFeature" => &[("multi:id", "sid"), ("multi:occur", "positive_int")],
+    "subListOfSpeciesFeatures" => &[("multi:id", "sid"), ("multi:relation", "relation")],
+    "compartmentReference" => &[("multi:id", "sid")],
+    "speciesTypeComponentMapInProduct" => &[("multi:id", "sid")],
 };
 
 pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
+    //  `multi:required` is *not* a row here, for the reason comp's `comp:required` is not: whether a
+    //  document that uses the package must carry the attribute is rule `multi-20101`, and a
+    //  document's *declaration* is what this crate reads to decide whether the package is used at
+    //  all, so a requirement in this table could never fire on the document that breaks it. The
+    //  package's own pass owns the rule, as `crate::comp` and `crate::groups` own theirs.
     "sbml" => &["level", "version"],
     "model" => &["fbc:strict"],
     "listOfFunctionDefinitions" => &[],
@@ -329,7 +394,9 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfUnits" => &[],
     "unit" => &["kind", "exponent", "scale", "multiplier"],
     "listOfCompartments" => &[],
-    "compartment" => &["id", "constant"],
+    //  `multi:isType` is required of every compartment of a document that declares the multi package
+    //  (rule `multi-20303`); the requirement is skipped for a document that does not declare it.
+    "compartment" => &["id", "constant", "multi:isType"],
     "listOfSpecies" => &[],
     "species" => &["id", "compartment", "hasOnlySubstanceUnits", "boundaryCondition", "constant"],
     "listOfParameters" => &[],
@@ -422,6 +489,31 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  Both attributes of a `changedMath` are required by rule `req-20203`: what changes the
     //  mathematics, and whether the component is usable without understanding it.
     "changedMath" => &["req:changedBy", "req:viableWithoutChange"],
+    //multi package
+    //  The required attributes of the package's own classes, each stated by the rule named beside
+    //  the row: `multi-20403` (a species type), `multi-20603` (a feature type), `multi-20703` (a
+    //  permitted value), `multi-20803` (a component instance), `multi-20903` (a component index),
+    //  `multi-21103` (a bond), `multi-21303` (an outward binding site), `multi-21207` (the relation
+    //  of a feature group), `multi-21403` (a feature), `multi-21503` (a feature value),
+    //  `multi-21903` (a component map) and `multi-22003` (a compartment reference).
+    "speciesType" => &["multi:id"],
+    "bindingSiteSpeciesType" => &["multi:id"],
+    "speciesFeatureType" => &["multi:id", "multi:occur"],
+    "possibleSpeciesFeatureValue" => &["multi:id"],
+    "speciesTypeInstance" => &["multi:id", "multi:speciesType"],
+    "speciesTypeComponentIndex" => &["multi:id", "multi:component"],
+    "inSpeciesTypeBond" => &["multi:bindingSite1", "multi:bindingSite2"],
+    //  `multi:bindingStatus` is required by rule `multi-21303`, and it is absent from this row on
+    //  purpose: the corpus's own pass documents state an outward binding site with a component and
+    //  no status (`multi-21213-pass-00-01`, `multi-21305-pass-00-01`), so a check of the requirement
+    //  would report two documents the suite expects to pass. The omission is named in
+    //  `crate::multi` beside the rules this crate does not check.
+    "outwardBindingSite" => &["multi:component"],
+    "subListOfSpeciesFeatures" => &["multi:relation"],
+    "speciesFeature" => &["multi:speciesFeatureType", "multi:occur"],
+    "speciesFeatureValue" => &["multi:value"],
+    "speciesTypeComponentMapInProduct" => &["multi:reactant", "multi:reactantComponent", "multi:productComponent"],
+    "compartmentReference" => &["multi:compartment"],
 };
 
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -478,6 +570,25 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfMembers" => &["member"],        // groups-20307
     //req package
     "listOfChangedMaths" => &["changedMath"], // req-20104
+    //multi package
+    //  Every container of the package that must not be empty, with the rule that says so, plus the
+    //  two classes of the package that require a child. Two containers are absent on purpose: a
+    //  `listOfSpeciesTypes` may hold a `speciesType` *or* a `bindingSiteSpeciesType` (rule
+    //  `multi-20202`) and a `listOfSpeciesFeatures` may hold a `speciesFeature` *or* a
+    //  `subListOfSpeciesFeatures` (rule `multi-21203`). This table requires *each* name of a row, so
+    //  a row naming one of the two would report a document whose list holds only the other; the
+    //  non-emptiness of those two containers is therefore checked by `crate::multi::validation`,
+    //  which counts the children of both names.
+    "listOfSpeciesFeatureTypes" => &["speciesFeatureType"], // multi-20405
+    "listOfSpeciesTypeInstances" => &["speciesTypeInstance"], // multi-20405
+    "listOfSpeciesTypeComponentIndexes" => &["speciesTypeComponentIndex"], // multi-20405
+    "listOfInSpeciesTypeBonds" => &["inSpeciesTypeBond"], // multi-20405
+    "listOfPossibleSpeciesFeatureValues" => &["possibleSpeciesFeatureValue"], // multi-20608
+    "speciesFeatureType" => &["listOfPossibleSpeciesFeatureValues"], // multi-20605
+    "listOfOutwardBindingSites" => &["outwardBindingSite"], // multi-21203
+    "listOfSpeciesFeatureValues" => &["speciesFeatureValue"], // multi-21408
+    "listOfCompartmentReferences" => &["compartmentReference"], // multi-20307
+    "listOfSpeciesTypeComponentMapsInProduct" => &["speciesTypeComponentMapInProduct"], // multi-21801
 };
 
 pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -498,9 +609,9 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfUnits" => extended_sbase_children!("unit"),
     "unit" => ALLOWED_SBASE_CHILDREN,
     "listOfCompartments" => extended_sbase_children!("compartment"),
-    "compartment" => ALLOWED_SBASE_CHILDREN,
+    "compartment" => extended_sbase_children!("listOfCompartmentReferences"),
     "listOfSpecies" => extended_sbase_children!("species"),
-    "species" => ALLOWED_SBASE_CHILDREN,
+    "species" => extended_sbase_children!("listOfOutwardBindingSites", "listOfSpeciesFeatures"),
     "listOfParameters" => extended_sbase_children!("parameter"),
     "parameter" => ALLOWED_SBASE_CHILDREN,
     "listOfInitialAssignments" => extended_sbase_children!("initialAssignment"),
@@ -511,11 +622,13 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "rateRule" => extended_sbase_children!("math"),
     "listOfConstraints" => extended_sbase_children!("constraint"),
     "constraint" => extended_sbase_children!("math", "message"),
-    "listOfReactions" => extended_sbase_children!("reaction"),
+    //  The multi package adds a second item element to this list: a reaction that happens inside a
+    //  species (`multi-21601`, `multi-21602` are its content-model rules).
+    "listOfReactions" => extended_sbase_children!("reaction", "intraSpeciesReaction"),
     "reaction" => extended_sbase_children!("listOfReactants", "listOfProducts", "listOfModifiers", "kineticLaw", "geneProductAssociation"),
     "listOfReactants" => extended_sbase_children!("speciesReference"),
     "listOfProducts" => extended_sbase_children!("speciesReference"),
-    "speciesReference" => ALLOWED_SBASE_CHILDREN,
+    "speciesReference" => extended_sbase_children!("listOfSpeciesTypeComponentMapsInProduct"),
     "listOfModifiers" => extended_sbase_children!("modifierSpeciesReference"),
     "modifierSpeciesReference" => ALLOWED_SBASE_CHILDREN,
     "kineticLaw" => extended_sbase_children!("math", "listOfLocalParameters"),
@@ -633,6 +746,56 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
         "changedMath",
     ],
     "changedMath" => &["notes", "annotation", "listOfReplacedElements", "replacedBy"],
+    //multi package
+    //  The item element of each container, and the children of the two classes that own a container.
+    //  A `bindingSiteSpeciesType` is given the content model of a `speciesType` on purpose: rule
+    //  `multi-20501` forbids one of its four lists (`listOfSpeciesTypeInstances`), and the table is
+    //  keyed by the parent element alone, so a row that omitted the name would report every stray
+    //  child under that rule. The package's own pass reports the one list the class may not have.
+    "listOfSpeciesTypes" => extended_sbase_children!("speciesType", "bindingSiteSpeciesType"),
+    "speciesType" => extended_sbase_children!(
+        "listOfSpeciesFeatureTypes",
+        "listOfSpeciesTypeInstances",
+        "listOfSpeciesTypeComponentIndexes",
+        "listOfInSpeciesTypeBonds"
+    ),
+    "bindingSiteSpeciesType" => extended_sbase_children!(
+        "listOfSpeciesFeatureTypes",
+        "listOfSpeciesTypeInstances",
+        "listOfSpeciesTypeComponentIndexes",
+        "listOfInSpeciesTypeBonds"
+    ),
+    "listOfSpeciesFeatureTypes" => extended_sbase_children!("speciesFeatureType"),
+    "speciesFeatureType" => extended_sbase_children!("listOfPossibleSpeciesFeatureValues"),
+    "listOfPossibleSpeciesFeatureValues" => extended_sbase_children!("possibleSpeciesFeatureValue"),
+    "possibleSpeciesFeatureValue" => ALLOWED_SBASE_CHILDREN,
+    "listOfSpeciesTypeInstances" => extended_sbase_children!("speciesTypeInstance"),
+    "speciesTypeInstance" => ALLOWED_SBASE_CHILDREN,
+    "listOfSpeciesTypeComponentIndexes" => extended_sbase_children!("speciesTypeComponentIndex"),
+    "speciesTypeComponentIndex" => ALLOWED_SBASE_CHILDREN,
+    "listOfInSpeciesTypeBonds" => extended_sbase_children!("inSpeciesTypeBond"),
+    "inSpeciesTypeBond" => ALLOWED_SBASE_CHILDREN,
+    "listOfOutwardBindingSites" => extended_sbase_children!("outwardBindingSite"),
+    "outwardBindingSite" => ALLOWED_SBASE_CHILDREN,
+    "listOfSpeciesFeatures" => extended_sbase_children!("speciesFeature", "subListOfSpeciesFeatures"),
+    "subListOfSpeciesFeatures" => extended_sbase_children!("speciesFeature"),
+    "speciesFeature" => extended_sbase_children!("listOfSpeciesFeatureValues"),
+    "listOfSpeciesFeatureValues" => extended_sbase_children!("speciesFeatureValue"),
+    "speciesFeatureValue" => ALLOWED_SBASE_CHILDREN,
+    "listOfCompartmentReferences" => extended_sbase_children!("compartmentReference"),
+    "compartmentReference" => ALLOWED_SBASE_CHILDREN,
+    "listOfSpeciesTypeComponentMapsInProduct" => extended_sbase_children!(
+        "speciesTypeComponentMapInProduct"
+    ),
+    "speciesTypeComponentMapInProduct" => ALLOWED_SBASE_CHILDREN,
+    //  An intra species reaction is a reaction, so its content model is the one of a reaction.
+    "intraSpeciesReaction" => extended_sbase_children!(
+        "listOfReactants",
+        "listOfProducts",
+        "listOfModifiers",
+        "kineticLaw",
+        "geneProductAssociation"
+    ),
 };
 
 /// This lists the (optional) child elements that must be unique in each SBML Core element.
@@ -657,9 +820,9 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfUnits" => extended_sbase_children!(),
     "unit" => extended_sbase_children!(),
     "listOfCompartments" => extended_sbase_children!(),
-    "compartment" => extended_sbase_children!(),
+    "compartment" => extended_sbase_children!("listOfCompartmentReferences"),
     "listOfSpecies" => extended_sbase_children!(),
-    "species" => extended_sbase_children!(),
+    "species" => extended_sbase_children!("listOfOutwardBindingSites", "listOfSpeciesFeatures"),
     "listOfParameters" => extended_sbase_children!(),
     "parameter" => extended_sbase_children!(),
     "listOfInitialAssignments" => extended_sbase_children!(),
@@ -674,7 +837,7 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "reaction" => extended_sbase_children!("listOfReactants", "listOfProducts", "listOfModifiers", "kineticLaw", "geneProductAssociation"),
     "listOfReactants" => extended_sbase_children!(),
     "listOfProducts" => extended_sbase_children!(),
-    "speciesReference" => extended_sbase_children!(),
+    "speciesReference" => extended_sbase_children!("listOfSpeciesTypeComponentMapsInProduct"),
     "listOfModifiers" => extended_sbase_children!(),
     "modifierSpeciesReference" => extended_sbase_children!(),
     "kineticLaw" => extended_sbase_children!("math", "listOfLocalParameters"),
@@ -775,6 +938,53 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     //  child that the macro carries, for the reason the allowed-children rows give.
     "listOfChangedMaths" => &["notes", "annotation", "listOfReplacedElements", "replacedBy"],
     "changedMath" => &["notes", "annotation", "listOfReplacedElements", "replacedBy"],
+    //multi package
+    //  A container of the package holds repeated items, so its row lists no child; every class of
+    //  the package that owns a container holds at most one of it, and the rows below are the ones
+    //  the unique-children check reads. The two lists a species may carry are the package's own:
+    //  rule `multi-21203` states that they are optional, and the schema wraps each in a single
+    //  `optional` element.
+    "speciesType" => extended_sbase_children!(
+        "listOfSpeciesFeatureTypes",
+        "listOfSpeciesTypeInstances",
+        "listOfSpeciesTypeComponentIndexes",
+        "listOfInSpeciesTypeBonds"
+    ),
+    "bindingSiteSpeciesType" => extended_sbase_children!(
+        "listOfSpeciesFeatureTypes",
+        "listOfSpeciesTypeInstances",
+        "listOfSpeciesTypeComponentIndexes",
+        "listOfInSpeciesTypeBonds"
+    ),
+    "listOfSpeciesTypes" => extended_sbase_children!(),
+    "listOfSpeciesFeatureTypes" => extended_sbase_children!(),
+    "listOfPossibleSpeciesFeatureValues" => extended_sbase_children!(),
+    "listOfSpeciesTypeInstances" => extended_sbase_children!(),
+    "listOfSpeciesTypeComponentIndexes" => extended_sbase_children!(),
+    "listOfInSpeciesTypeBonds" => extended_sbase_children!(),
+    "listOfOutwardBindingSites" => extended_sbase_children!(),
+    "listOfSpeciesFeatures" => extended_sbase_children!(),
+    "listOfSpeciesFeatureValues" => extended_sbase_children!(),
+    "listOfCompartmentReferences" => extended_sbase_children!(),
+    "listOfSpeciesTypeComponentMapsInProduct" => extended_sbase_children!(),
+    "speciesFeatureType" => extended_sbase_children!("listOfPossibleSpeciesFeatureValues"),
+    "speciesFeature" => extended_sbase_children!("listOfSpeciesFeatureValues"),
+    "possibleSpeciesFeatureValue" => extended_sbase_children!(),
+    "speciesTypeInstance" => extended_sbase_children!(),
+    "speciesTypeComponentIndex" => extended_sbase_children!(),
+    "inSpeciesTypeBond" => extended_sbase_children!(),
+    "outwardBindingSite" => extended_sbase_children!(),
+    "subListOfSpeciesFeatures" => extended_sbase_children!(),
+    "speciesFeatureValue" => extended_sbase_children!(),
+    "compartmentReference" => extended_sbase_children!(),
+    "speciesTypeComponentMapInProduct" => extended_sbase_children!(),
+    "intraSpeciesReaction" => extended_sbase_children!(
+        "listOfReactants",
+        "listOfProducts",
+        "listOfModifiers",
+        "kineticLaw",
+        "geneProductAssociation"
+    ),
 };
 
 // There are no required children in SBML core level 3 version 1

@@ -130,6 +130,14 @@ pub(crate) const PACKAGE_VERSIONS: &[PackageVersion] = &[
         generation: LevelVersion::L3V2,
         modelled: false,
     },
+    // Multistate, Multicomponent and Multicompartment Species: one namespace, shared by the sixteen
+    // released revisions of the specification (1.0.1 to 1.1.2), so one row.
+    PackageVersion {
+        prefix: "multi",
+        url: "http://www.sbml.org/sbml/level3/version1/multi/version1",
+        generation: LevelVersion::L3V1,
+        modelled: true,
+    },
 ];
 
 /// Whether `url` is the namespace of a package version whose content model the tables describe.
@@ -178,7 +186,8 @@ mod tests {
     use super::*;
     use crate::constants::namespaces::{
         level_version_of_namespace, COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS,
-        KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS,
+        KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS, MULTI_NAMESPACE_URLS, QUAL_NAMESPACE_URLS,
+        REQ_NAMESPACE_URLS,
     };
     use std::collections::BTreeSet;
 
@@ -191,6 +200,7 @@ mod tests {
             ("comp", COMP_NAMESPACE_URLS),
             ("groups", GROUPS_NAMESPACE_URLS),
             ("req", REQ_NAMESPACE_URLS),
+            ("multi", MULTI_NAMESPACE_URLS),
         ]
     }
 
