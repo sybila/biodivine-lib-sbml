@@ -206,3 +206,51 @@ fn the_strict_species_reference_rules_are_reported_separately() {
         );
     }
 }
+
+/// A `Reaction` that casts to `FbcReaction` is type-checked once, so a finding about its own element
+/// is reported once.
+///
+/// The regression this pins: `Reaction`'s type check reported the element and then delegated to the
+/// empty `impl CanTypeCheck for FbcReaction {}`, whose default body reports the same element again,
+/// so every `SANITY_CHECK` and every element-local rule of an FBC reaction appeared twice. The
+/// document below is a Level 3 Version 1 reaction without the `fast` attribute that Version 1
+/// requires (rule 21110).
+#[test]
+fn an_fbc_reaction_is_type_checked_once() {
+    let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"
+                           version="1"
+                           xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                           fbc:required="false">
+                       <model id="m" fbc:strict="false">
+                         <listOfCompartments>
+                           <compartment id="c" constant="true"/>
+                         </listOfCompartments>
+                         <listOfReactions>
+                           <reaction id="r" reversible="false"/>
+                         </listOfReactions>
+                       </model>
+                     </sbml>"#;
+    let issues = Sbml::read_str(document).unwrap().validate().unwrap();
+    let reported: Vec<_> = issues.iter().filter(|it| it.rule() == "21110").collect();
+    assert_eq!(reported.len(), 1, "{issues:?}");
+    assert_eq!(reported[0].element().local_name().as_str(), "reaction");
+}
+
+/// The same document without the FBC declaration still reports the Version 1 requirement once.
+#[test]
+fn a_core_reaction_is_type_checked_once() {
+    let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"
+                           version="1">
+                       <model id="m">
+                         <listOfCompartments>
+                           <compartment id="c" constant="true"/>
+                         </listOfCompartments>
+                         <listOfReactions>
+                           <reaction id="r" reversible="false"/>
+                         </listOfReactions>
+                       </model>
+                     </sbml>"#;
+    let issues = Sbml::read_str(document).unwrap().validate().unwrap();
+    let reported: Vec<_> = issues.iter().filter(|it| it.rule() == "21110").collect();
+    assert_eq!(reported.len(), 1, "{issues:?}");
+}

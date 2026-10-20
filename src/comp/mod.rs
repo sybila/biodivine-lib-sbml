@@ -73,60 +73,80 @@
 //! ## Which of the package's rules are checked
 //!
 //! The package defines 101 validation rules (`sbml-level-3/version-1/comp/spec/apdx-validation.tex`).
-//! This crate checks **40** of them, and the rest are not checked at all - no check reports them,
-//! and no report says they were skipped. The 40 are the rules that a reader of one element can
+//! This crate checks **59** of them, and the rest are not checked at all - no check reports them,
+//! and no report says they were skipped. The 59 are the rules that a reader of one element can
 //! answer, without a flattened model:
 //!
 //! | what the rules are about | rules | where the check lives |
 //! | --- | --- | --- |
 //! | the attributes a class permits, and the attributes it requires | `comp-20103`, `comp-20209`, `comp-20210`, `comp-20301`, `comp-20303`, `comp-20505`, `comp-20506`, `comp-20601`, `comp-20606`, `comp-20607`, `comp-20803`, `comp-20903`, `comp-21003`, `comp-21103` | the package-rule tables (the permitted sets, as data) and the comp validation pass (the required ones and the core half) |
 //! | the data type of an attribute the package defines | `comp-10304`, `comp-10308`, `comp-10309`, `comp-10310`, `comp-20308`, `comp-20608`, `comp-20613`, `comp-20614`, `comp-20706`, `comp-20707`, `comp-20708`, `comp-20709` | the value-rule table in `constants::package_value_rules`, applied once per element by the document pass; a rule is one row there whose `elements` list names every element that carries the attribute, so six of these twelve rules (10304, 10308 and 20706-20709) name more than one element and each of them is still counted once |
+//! | at most one of a child that is not a list | `comp-20101` (a `listOfReplacedElements`), `comp-20105` (a `replacedBy`), `comp-20205` (a `listOfModelDefinitions`), `comp-20211` (a `listOfExternalModelDefinitions`), `comp-20501` (a model's two lists), `comp-20603` (a submodel's `listOfDeletions`) | `UNIQUE_CHILDREN`, with the rule id in `tag_to_unique_child_rule_id` |
+//! | the only children a container or a class permits | `comp-20102`, `comp-20207`, `comp-20208`, `comp-20302`, `comp-20503`, `comp-20504`, `comp-20602`, `comp-20605` | `ALLOWED_CHILDREN`, with the rule id in `tag_to_allowed_child_rule_id` |
+//! | a container that must not be empty | `comp-20104`, `comp-20206`, `comp-20502`, `comp-20604` | `REQUIRED_CHILDREN`, with the rule id in `tag_to_required_child_rule_id` |
+//! | a single `SBaseRef` child, counted over the two spellings | `comp-20710` | the comp validation pass, because no per-name table row can express a sum |
 //! | the single target each pointing class must name (`>= 1` and `<= 1`) | `comp-20712`, `comp-20713`, `comp-20801`, `comp-20802`, `comp-20901`, `comp-20902`, `comp-21001`, `comp-21002`, `comp-21101`, `comp-21102` | the comp validation pass |
 //! | the declaration of the package on the `<sbml>` container | `comp-20201` (the attribute is present), `comp-20202` and `comp-20212` (its value is a boolean, and `true`) | the comp validation pass (the presence) and the value-rule table, applied by the same pass as the other packages' value rules |
 //! | the resolution of a submodel's `comp:modelRef` | `comp-20615` | the comp validation pass |
 //!
-//! The other 61 are not checked, for three reasons that are worth knowing before relying on the
-//! report:
+//! ## The 42 rules this crate does not check, per id
 //!
-//!  * **Three data-type rules whose value no document can violate.** `comp-10311` (`comp:name`) and
-//!    `comp-20309` (`comp:md5`) are `xs:string`, which every XML text satisfies, and `comp-20307`
-//!    (`comp:source`) is `xs:anyURI`, whose value space is the set of finite character sequences.
-//!    The crate has no checker for either type that would not report a value the specification
-//!    admits: its `string` check rejects the characters `&`, `'` and `"`, which `xs:string` allows,
-//!    and it is already a live false positive of core rule 10312 (a model named `a &amp; b` is
-//!    reported). These three rules are therefore left unwired rather than reported by a check that
-//!    is wrong, and the fix belongs to that matcher rather than to this table.
-//!  * **The content model** - the allowed-children, unique-children and non-empty-container families
-//!    (`comp-20101`, `comp-20102`, `comp-20104`, `comp-20105`, `comp-20205`-`comp-20208`,
-//!    `comp-20211`, `comp-20302`, `comp-20501`-`comp-20504`, `comp-20602`-`comp-20605`,
-//!    `comp-20710`) - is not checked for this package. The two checks that could express most of it
-//!    (`validate_allowed_children` and `validate_unique_children`) apply only to a child whose
-//!    namespace is one whose content model the crate's tables describe, and comp is not in that set
-//!    (see below); and the tables would have to list the two `SBase` children on every element of
-//!    every package.
-//!  * **The rules about a flattened model** - `comp-20616`, `comp-20617`, `comp-21201`-`comp-21204`
-//!    and the reference-resolution families `comp-20622`, `comp-20623`, `comp-20701`-`comp-20705`,
-//!    `comp-20804`, `comp-21004`-`comp-21011`, `comp-21104` - need the model the package describes,
-//!    with every submodel instantiated and every reference resolved. This crate reads a document,
-//!    not a flattened model, and it does not build one.
+//! The list below is the complement of the table above, one row per rule, with the reason and the
+//! mechanism the rule would need. It is the maintained statement of the gap: the count (59 checked,
+//! 42 not, 101 defined) and the two lists are pinned by `tests::the_rule_lists_add_up`, so a rule
+//! that is wired without being moved from one list to the other fails the build.
 //!
+//! Every rule is a rule of **comp Version 1**, the version whose tables this crate holds. Version 2
+//! withdraws five of the 101 (`comp-10304`, `comp-20104`, `comp-20206`, `comp-20502`, `comp-20604`,
+//! all of them checked here for Version 1), which is the only place where a rule of this table is
+//! not the same in both versions.
+//!
+//! | reason | rules | what the check would need |
+//! | --- | --- | --- |
+//! | the value is `xs:string` or `xs:anyURI`, so no XML text violates it | `comp-10311`, `comp-20307`, `comp-20309` | nothing to check; the crate's only `string` matcher rejects characters `xs:string` admits (see the note below) |
+//! | the released appendix does not define the rule: it is commented out | `comp-20401` (`apdx-validation.tex:513`, inside a `%` block) | nothing: there is no rule text to check against |
+//! | the appendix records the rule as removed, because the interpretation of `required` changed | `comp-20203`, `comp-20204` (`apdx-validation.tex:381`, `:383`) | nothing: the editors withdrew it rather than moving it |
+//! | the appendix records the rule as removed, because it duplicated another rule | `comp-21007`, `comp-21008`, `comp-21009` (duplicates of `comp-10308`, `:881`-`:887`), `comp-21105` (the same, `:934`) | nothing: the rule it duplicated is the one that is checked |
+//! | the rule is about the declaration of the namespace itself | `comp-10101`, `comp-10102` | a check of the *declaration* on the root; the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer |
+//! | identifier uniqueness across the objects of a document | `comp-10301`, `comp-10302`, `comp-10303` | a wider set of objects for the pass core rule 10301 already runs: that pass collects the `id` of every object of a model, and these three rules add the `comp:id` of a submodel and a deletion (in the model), the `id` and `comp:id` of the models and external definitions (in the document) and the `comp:id` of a port (in the model). The mechanism exists; what the rules need is the second identifier attribute in the collection, not a new pass |
+//! | the rule reads a second document | `comp-20304`, `comp-20305`, `comp-20306`, `comp-20310` | the document the `comp:source` attribute names, which this crate never opens (it does not do I/O outside the document it was given) |
+//! | the rule needs the composed model | `comp-20616`, `comp-20617`, `comp-20622`, `comp-20623`, `comp-20701`-`comp-20705`, `comp-20714`, `comp-20804`, `comp-21004`-`comp-21006`, `comp-21010`, `comp-21011`, `comp-21104`, `comp-21201`-`comp-21204` | the model the package describes, with every submodel instantiated and every reference resolved: this is the flattening step the specification describes and this crate does not build |
+//! | the rule is a consistency (`should`) rule rather than a validation rule | `comp-10501`, `comp-20711` | the crate does not report consistency rules at all (the README roadmap has that as a separate item); `comp-20711` is the deprecated spelling, which the crate accepts and writes in the canonical form |
+//!
+//! Two of the groups are worth a sentence more than a row. The `string` group is a decision rather
+//! than a gap: core rule 10312 already reports a model named `a &amp; b`, because
+//! `matches_xml_string_pattern` rejects the characters `&`, `'` and `"` that `xs:string` admits, and
+//! wiring these three rules with that matcher would extend a known false positive to three more
+//! rules. The flattened-model group is the largest and the most expensive: it is 21 rules, half of
+//! them about whether a reference names an object of the submodel it points into, and the crate
+//! reads a document rather than a composition.
 //! The generated coverage page ([`crate::documentation::rule_coverage`]) is the maintained version
 //! of this count, per level and package.
 //!
 //! The measurement on the syntactic corpus (`scripts/full_corpus_parity.sh` against the recorded
-//! baseline) agrees rule by rule: for every one of the 40 ids the crate reports the rule on exactly
-//! the documents whose expectation file lists it (56 events over the corpus), and no document gains
-//! a report the suite does not expect. Thirty-one of the 40 are exercised by the corpus; the nine it
-//! does not exercise (`comp-20707`, `comp-20712`, `comp-20713`, `comp-20903`, `comp-21001`,
-//! `comp-21003`, `comp-21101`, `comp-21102`, `comp-21103`) are pinned by a test that breaks exactly
-//! one rule per document, so no enabled id is "wired on paper only". A rule can appear in two rows
-//! of the table above (`comp-20713`, `comp-20903`, `comp-21003` and `comp-21103` state both the
-//! permitted set and the single target of their class), so the cells add up to more than 40; the
-//! table counts rules, not cells.
+//! baseline) agrees rule by rule: for every one of the 59 ids the crate reports the rule on exactly
+//! the documents whose expectation file lists it (64 events over the corpus), and no document gains
+//! a report the suite does not expect - including the 463 documents whose name says `pass`, none of
+//! which reports anything it did not report before. Twenty-one of the 59 are exercised by no corpus
+//! document and are pinned by a test that breaks exactly one rule per document, in
+//! `comp::validation` for the rules of this package and in `constants::package_value_rules` for the
+//! data types, so no enabled id is "wired on paper only". A rule can appear in two rows of the table above (`comp-20713`, `comp-20903`, `comp-21003`
+//! and `comp-21103` state both the permitted set and the single target of their class), so the cells
+//! add up to more than 59; the table counts rules, not cells.
 //!
 //! Registering the package also changes what the rest of the crate says about a comp document: the
 //! `unmodelled-package` lint stops naming it, and `comp:required` on `<sbml>` is type-checked for
 //! every document, because the root is the one element the type check always reaches.
+//!
+//! ### Why the child checks of a comp element are made by the validation pass
+//!
+//! The three child checks (`ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN`) are
+//! called by the type check, and the type check never reaches an element of this package: there is
+//! no `CanTypeCheck` implementation under `src/comp/`. `comp::validation::check_content_model`
+//! therefore makes the three checks for a comp element, from the pass that visits every element
+//! once, and the rows of the tables are live data rather than documentation. The elements of FBC,
+//! Layout and Qual are not checked there: the typed walk reaches them, and a second call would
+//! report one mistake twice.
 //!
 //! ### The `SBase` children, and why no element row lists them
 //!
@@ -198,6 +218,173 @@ mod tests {
         XmlChildDefault, XmlList, XmlSubtype, XmlWrapper,
     };
     use crate::Sbml;
+
+    /// The comp rules this crate checks, one id per entry.
+    ///
+    /// The list is the code's own claim about its coverage, so that the count in the module
+    /// documentation and the rule table cannot drift apart: `the_rule_lists_add_up` compares it with
+    /// the rule table and with `validated-rules.txt`, and it cannot be edited without the count
+    /// changing in the same commit.
+    const CHECKED_RULES: &[&str] = &[
+        "comp-10304",
+        "comp-10308",
+        "comp-10309",
+        "comp-10310",
+        "comp-20101",
+        "comp-20102",
+        "comp-20103",
+        "comp-20104",
+        "comp-20105",
+        "comp-20201",
+        "comp-20202",
+        "comp-20205",
+        "comp-20206",
+        "comp-20207",
+        "comp-20208",
+        "comp-20209",
+        "comp-20210",
+        "comp-20211",
+        "comp-20212",
+        "comp-20301",
+        "comp-20302",
+        "comp-20303",
+        "comp-20308",
+        "comp-20501",
+        "comp-20502",
+        "comp-20503",
+        "comp-20504",
+        "comp-20505",
+        "comp-20506",
+        "comp-20601",
+        "comp-20602",
+        "comp-20603",
+        "comp-20604",
+        "comp-20605",
+        "comp-20606",
+        "comp-20607",
+        "comp-20608",
+        "comp-20613",
+        "comp-20614",
+        "comp-20615",
+        "comp-20706",
+        "comp-20707",
+        "comp-20708",
+        "comp-20709",
+        "comp-20710",
+        "comp-20712",
+        "comp-20713",
+        "comp-20801",
+        "comp-20802",
+        "comp-20803",
+        "comp-20901",
+        "comp-20902",
+        "comp-20903",
+        "comp-21001",
+        "comp-21002",
+        "comp-21003",
+        "comp-21101",
+        "comp-21102",
+        "comp-21103",
+    ];
+
+    /// The comp rules this crate does not check, grouped and justified in the module documentation.
+    const UNCHECKED_RULES: &[&str] = &[
+        "comp-10101",
+        "comp-10102",
+        "comp-10301",
+        "comp-10302",
+        "comp-10303",
+        "comp-10311",
+        "comp-10501",
+        "comp-20203",
+        "comp-20204",
+        "comp-20304",
+        "comp-20305",
+        "comp-20306",
+        "comp-20307",
+        "comp-20309",
+        "comp-20310",
+        "comp-20401",
+        "comp-20616",
+        "comp-20617",
+        "comp-20622",
+        "comp-20623",
+        "comp-20701",
+        "comp-20702",
+        "comp-20703",
+        "comp-20704",
+        "comp-20705",
+        "comp-20711",
+        "comp-20714",
+        "comp-20804",
+        "comp-21004",
+        "comp-21005",
+        "comp-21006",
+        "comp-21007",
+        "comp-21008",
+        "comp-21009",
+        "comp-21010",
+        "comp-21011",
+        "comp-21104",
+        "comp-21105",
+        "comp-21201",
+        "comp-21202",
+        "comp-21203",
+        "comp-21204",
+    ];
+
+    /// The two lists are the whole package, they do not overlap, and they are the rule table.
+    #[test]
+    fn the_rule_lists_add_up() {
+        assert_eq!(CHECKED_RULES.len(), 59);
+        assert_eq!(UNCHECKED_RULES.len(), 42);
+        assert_eq!(CHECKED_RULES.len() + UNCHECKED_RULES.len(), 101);
+        let checked = CHECKED_RULES
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(
+            checked.len(),
+            CHECKED_RULES.len(),
+            "a rule id is listed twice"
+        );
+        let unchecked = UNCHECKED_RULES
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(
+            unchecked.len(),
+            UNCHECKED_RULES.len(),
+            "a rule id is listed twice"
+        );
+        assert!(
+            checked.is_disjoint(&unchecked),
+            "a rule is both checked and not: {:?}",
+            checked.intersection(&unchecked).collect::<Vec<_>>()
+        );
+
+        // The checked list is what the rule table describes and what the corpus gate enables.
+        let described = crate::RuleSet::CORE
+            .rules()
+            .iter()
+            .filter(|rule| rule.id.starts_with("comp-"))
+            .map(|rule| rule.id)
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(
+            described, checked,
+            "the rule table and the checked list differ"
+        );
+        let enabled_rules = std::fs::read_to_string("validated-rules.txt")
+            .expect("the corpus gate reads this file from the crate root");
+        let enabled = enabled_rules
+            .lines()
+            .filter(|line| line.starts_with("comp-"))
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(
+            enabled, checked,
+            "validated-rules.txt and the checked list differ"
+        );
+    }
 
     /// Reads a document of `test-inputs/comp/`; see `test-inputs/README.md` for its provenance.
     fn fixture(name: &str) -> Sbml {

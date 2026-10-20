@@ -2,8 +2,7 @@ use crate::cancellation::CancellationCheck;
 use crate::constants::deltas;
 use crate::constants::namespaces::{
     is_core_namespace, is_foreign_namespace, is_well_formed_sbml_namespace, namespace_of_prefix,
-    separate_prefix_name, uses_modelled_package_version, NS_SBML_CORE, URL_MATHML, URL_PACKAGE_FBC,
-    URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL,
+    separate_prefix_name, uses_modelled_package_version, NS_SBML_CORE, URL_MATHML,
 };
 use crate::constants::package_value_rules;
 use crate::constants::version::document_level_version_or_base;
@@ -309,19 +308,15 @@ fn attribute_namespace(
         .and_then(|(_prefix, binding)| binding)
 }
 
-/// Whether `namespace` is the namespace of a package *version* whose content model the crate's
-/// tables describe.
+/// Whether `url` is the namespace of a package version whose content model the crate's tables
+/// describe.
 ///
-/// The tables of this crate are the tables of one version of each package (the one its namespace
-/// constants name), and a package's versions differ in their attributes, their children and their
-/// requirements. A document that declares another published version of the same package therefore
-/// keeps its content out of the content-model checks: what the tables would report about it would be
-/// the *other* version's opinion.
-///
-/// See `validate_allowed_children` and the required-attribute loop for what each of the two
-/// directions costs; both are measured in `notes/g42-report.md`.
+/// A thin alias for [`crate::constants::packages::is_modelled_namespace`], which is the single table
+/// that answers this question for the whole crate: the type check and the unique-children check used
+/// to carry a hand-written list of modelled packages each, so a package added to one and not the
+/// other silently escaped a check.
 fn is_package_of_the_modelled_version(url: &str) -> bool {
-    url == URL_PACKAGE_FBC || url == URL_PACKAGE_LAYOUT || url == URL_PACKAGE_QUAL
+    crate::constants::packages::is_modelled_namespace(url)
 }
 
 /// The error of the typed read of `attribute` (spelled `prefix:local`, as the element tables
@@ -600,14 +595,14 @@ pub(crate) fn validate_unique_children(xml_element: &XmlElement, issues: &mut Ve
         let child_namespace = child.namespace_url();
         if is_core_namespace(child_namespace.as_str())
             || child_namespace == URL_MATHML
-            || child_namespace == URL_PACKAGE_LAYOUT
-            || child_namespace == URL_PACKAGE_FBC
-            || child_namespace == URL_PACKAGE_QUAL
+            || is_package_of_the_modelled_version(child_namespace.as_str())
         {
             // Core children of *any* modelled level/version take part, not only the ones in the
             // namespace this crate writes with, plus the MathML namespace and the package
             // namespaces whose content model the tables describe (see the comment in
-            // `validate_allowed_children` for why the modelled *version* is the test).
+            // `validate_allowed_children` for why the modelled *version* is the test). The package
+            // test is the same one the allowed-children check makes, so the two cannot disagree
+            // about which package namespaces the tables describe.
             let entry = counts.entry(child_name);
             let count = entry.or_insert(0usize);
             *count += 1;
@@ -778,6 +773,18 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfReferenceGlyphs" => Some("layout-20810"),
         "listOfSubGlyphs" => Some("layout-20812"),
         "listOfCurveSegments" => Some("layout-21406"),
+        // comp: the container rules of the package ("may only contain ..."), which the shared check
+        // reports on the container element, and the two rules of the classes whose only permitted
+        // children are the core payloads (`comp-20302` for an `externalModelDefinition`,
+        // `comp-20602` for a `submodel`).
+        "listOfReplacedElements" => Some("comp-20102"),
+        "listOfModelDefinitions" => Some("comp-20207"),
+        "listOfExternalModelDefinitions" => Some("comp-20208"),
+        "externalModelDefinition" => Some("comp-20302"),
+        "listOfSubmodels" => Some("comp-20503"),
+        "listOfPorts" => Some("comp-20504"),
+        "submodel" => Some("comp-20602"),
+        "listOfDeletions" => Some("comp-20605"),
         _ => None,
     }
 }
@@ -809,6 +816,13 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         // in `layout::validation::curve` owns them and reports the variant's rule id
         // (`layout-21503` or `layout-21603`).
         "functionTerm" => Some("qual-20804"),
+        // comp: a container the specification says must not be empty. The table it is read from is
+        // `REQUIRED_CHILDREN`, whose row for a container names the item that has to be there at
+        // least once; the report is the rule of the container.
+        "listOfReplacedElements" => Some("comp-20104"),
+        "listOfModelDefinitions" | "listOfExternalModelDefinitions" => Some("comp-20206"),
+        "listOfSubmodels" | "listOfPorts" => Some("comp-20502"),
+        "listOfDeletions" => Some("comp-20604"),
         _ => None,
     }
 }
@@ -841,6 +855,16 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         ("model", "listOfTransitions") | ("model", "listOfQualitativeSpecies") => {
             Some("qual-20201")
         }
+        // comp: the two lists of the `<sbml>` container, the two of a model and the one of a
+        // submodel, each under the rule of the class that owns it.
+        ("sbml", "listOfModelDefinitions") => Some("comp-20205"),
+        ("sbml", "listOfExternalModelDefinitions") => Some("comp-20211"),
+        ("model", "listOfSubmodels") | ("model", "listOfPorts") => Some("comp-20501"),
+        ("submodel", "listOfDeletions") => Some("comp-20603"),
+        // The two `SBase` children: any object may carry at most one of each (`comp-20101` and
+        // `comp-20105`), whatever element it is.
+        (_, "listOfReplacedElements") => Some("comp-20101"),
+        (_, "replacedBy") => Some("comp-20105"),
         ("model", _) => Some("20205"),
         ("functionDefinition", "math") => Some("20306"),
         ("unitDefinition", "listOfUnits") => Some("20414"),

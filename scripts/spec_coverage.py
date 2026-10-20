@@ -29,6 +29,18 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+# The test-code filter is shared with the emitted-id check: a rule id that appears only in a
+# `#[cfg(test)]` block is not evidence that the rule is implemented. Before the filter existed, the
+# Level 2 core rows for rule 20409 read `partial` because `src/lib.rs` names the id in a test that
+# runs the corpus document of that rule, while the crate does not implement Level 2 core 20409 at all
+# (`qual-20409` is a different rule and is implemented). The filter is a correction of a wrong claim,
+# not a loosening: no id that production code emits stops counting. It matches braces in the raw
+# text, so a comment or a string containing the literal `#[cfg(test)]` before a production item would
+# drop that item from the scan; nothing in the tree does that today, and the check below the scan
+# would show it as a rule that lost its `in_source` mark rather than as a silent pass.
+from check_emitted_ids import drop_test_code  # noqa: E402  (the path is set just above)
+
 # --------------------------------------------------------------------------------------
 # How a rule appears in the LaTeX sources.
 # --------------------------------------------------------------------------------------
@@ -199,11 +211,19 @@ QUOTED = re.compile(r'"([A-Za-z0-9_.\-]+)"')
 
 
 def load_source_rules(crate: Path) -> set[str]:
-    """Rule ids that appear as string literals in the Rust sources."""
+    """Rule ids that appear as string literals in the Rust sources' production code.
+
+    `#[cfg(test)]` code is dropped first: a test that names a rule id to assert something about it
+    (for example the list of rules this crate does not check, which a test compares with the rule
+    table) is not evidence that the rule is implemented, and counting it would make the matrix
+    report an unimplemented rule as `partial`. The emitted-id check reads the sources the same way
+    and for the same reason, so the two share one implementation of the test-code filter.
+    """
 
     ids: set[str] = set()
     for file in sorted((crate / "src").rglob("*.rs")):
-        for value in QUOTED.findall(file.read_text(encoding="utf-8", errors="replace")):
+        text = drop_test_code(file.read_text(encoding="utf-8", errors="replace"))
+        for value in QUOTED.findall(text):
             if RULE_ID.fullmatch(value):
                 ids.add(value)
     return ids

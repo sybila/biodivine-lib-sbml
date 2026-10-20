@@ -119,3 +119,35 @@ fn issues_of(document: &Sbml) -> Vec<String> {
         .map(|issue| issue.rule().to_string())
         .collect()
 }
+
+/// An FBC species is type-checked once, so a finding about its own element is reported once.
+///
+/// The regression this pins is the one `an_fbc_reaction_is_type_checked_once` describes: `Species`
+/// reported the element and then delegated to the empty `impl CanTypeCheck for FbcSpecies {}`.
+#[test]
+fn an_fbc_species_is_type_checked_once() {
+    let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"
+                           version="1"
+                           xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                           fbc:required="false">
+                       <model id="m" fbc:strict="false">
+                         <listOfCompartments>
+                           <compartment id="c" constant="true"/>
+                         </listOfCompartments>
+                         <listOfSpecies>
+                           <species compartment="c" hasOnlySubstanceUnits="false"
+                                    boundaryCondition="false" constant="false" fbc:charge="heavy"/>
+                         </listOfSpecies>
+                       </model>
+                     </sbml>"#;
+    let issues = Sbml::read_str(document).unwrap().validate().unwrap();
+    // One report of the missing `id` on the species, and the element is skipped once.
+    let sanity: Vec<_> = issues.iter().filter(|it| it.rule() == "20623").collect();
+    assert_eq!(sanity.len(), 1, "{issues:?}");
+    assert_eq!(sanity[0].element().local_name().as_str(), "species");
+    let skipped: Vec<_> = issues
+        .iter()
+        .filter(|it| it.rule() == "not-validated")
+        .collect();
+    assert_eq!(skipped.len(), 1, "{issues:?}");
+}

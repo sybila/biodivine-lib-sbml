@@ -1401,6 +1401,21 @@ fn child_accessors(source: &str) -> Vec<(String, String)> {
 /// `annotation`, so these names appear in nearly every row and have to be part of the universe.
 const ELEMENT_NAMES_WITHOUT_A_WRAPPER: &[&str] = &["notes", "annotation", "message"];
 
+/// The names that every `SBase`-derived element permits *beside* its own content model.
+///
+/// `notes` and `annotation` are the payloads of the two `SBase` children of the core; the other two
+/// are the Hierarchical Model Composition package's extension of `SBase` itself (comp, Section 3.1):
+/// every SBML object may carry a `listOfReplacedElements` and a `replacedBy`, whichever package
+/// defines it, and that includes a `listOf*` container. They are permitted beside a container's
+/// members rather than inside it, so the list-item rule does not apply to them.
+const SBASE_PAYLOAD_NAMES: &[&str] = &[
+    "notes",
+    "annotation",
+    "message",
+    "listOfReplacedElements",
+    "replacedBy",
+];
+
 /// The lists whose members are legitimately several element kinds, so the item name derived from the
 /// list's key does not describe them.
 ///
@@ -1476,6 +1491,15 @@ const REPEATABLE_CHILD_KEYS: &[&str] = &["and", "or"];
 /// (`layout-21503` or `layout-21603`), which is why the completeness rule must not demand the row
 /// here. Keeping the list explicit keeps the rule strict everywhere else.
 const CHILD_CARDINALITY_BY_DEDICATED_RULE: &[&str] = &["curveSegment"];
+
+/// The child *names* whose cardinality a dedicated check owns rather than a `UNIQUE_CHILDREN` row.
+///
+/// A recursive `SBaseRef` is the entry: the element has two legal spellings of it (`sBaseRef` and
+/// the deprecated `sbaseRef`), and `comp-20710` permits a single child across both spellings, which
+/// a per-name row cannot express. `comp::validation::check_single_reference` counts the two and
+/// reports the rule, which is why the completeness rule must not demand a row here - and why the
+/// rows of the five classes derived from `SBaseRef` name neither spelling.
+const CHILD_NAMES_WITH_A_DEDICATED_CARDINALITY_RULE: &[&str] = &["sBaseRef", "sbaseRef"];
 
 /// A name in one of the element tables that the scan cannot resolve, with its evidence and the goal
 /// that owns the fix.
@@ -1608,6 +1632,12 @@ fn scan_element_names() -> (Vec<NameScanFinding>, usize, NameScanCounts) {
         for value in values.iter().copied() {
             entry.1 += 1;
             checked += 1;
+            if SBASE_PAYLOAD_NAMES.contains(&value) {
+                // Permitted beside the element's own content model rather than inside it, so
+                // neither the universe rule nor the list-item rule has anything to say about it in
+                // this row.
+                continue;
+            }
             let container_of_same_table =
                 value.starts_with("listOf") && keys_of_table.contains(value) && value != key;
             if universe.contains(value) || ELEMENT_NAMES_WITHOUT_A_WRAPPER.contains(&value) {
@@ -1639,7 +1669,7 @@ fn scan_element_names() -> (Vec<NameScanFinding>, usize, NameScanCounts) {
 
             // The list-item rule: the members of a list container have to be the list's own item
             // (or one of its cited kinds).
-            if key.starts_with("listOf") && !ELEMENT_NAMES_WITHOUT_A_WRAPPER.contains(&value) {
+            if key.starts_with("listOf") {
                 let mut expected = list_item_candidates(key);
                 expected.extend(multi_kind_list_members(key).iter().map(|it| it.to_string()));
                 if !expected.contains(value) && !container_of_same_table {
@@ -1664,7 +1694,9 @@ fn scan_element_names() -> (Vec<NameScanFinding>, usize, NameScanCounts) {
         {
             let unique_here = unique.get(key);
             for child in values.iter() {
-                if REPEATABLE_CHILD_KEYS.contains(child) {
+                if REPEATABLE_CHILD_KEYS.contains(child)
+                    || CHILD_NAMES_WITH_A_DEDICATED_CARDINALITY_RULE.contains(child)
+                {
                     continue;
                 }
                 if !unique_here.is_some_and(|it| it.contains(child)) {
@@ -1705,6 +1737,16 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // row and one in the `ReferenceGlyph` row) and the one row that left `REQUIRED_CHILDREN` are all
     // names the crate already knows, which is what the scan is for, so only the pinned totals move.
     //
+    // Re-measured when the Hierarchical Model Composition package's two `SBase` children
+    // (`listOfReplacedElements`, `replacedBy`) joined `extended_sbase_children!`: every row built
+    // from that macro gains them, so the value counts of `ALLOWED_CHILDREN` and `UNIQUE_CHILDREN`
+    // grow by two per row (202 and 200 names), while the key counts do not move. The two names were
+    // already in the universe (the package's own rows mention them), so the scan's findings are
+    // unchanged. The ten names that left `UNIQUE_CHILDREN` afterwards are the two spellings of the
+    // recursive reference on the five classes derived from `SBaseRef`: `comp-20710` permits a
+    // single child across both spellings, which a per-name row cannot express, so the comp
+    // validation pass counts them and the rows no longer name them.
+    //
     // Re-measured when the typed MathML layer joined the identity table: the 15 declared MathML
     // types grow the *universe* (asserted by the guard below the scan) but none of their names occurs
     // in these three tables — every occurrence of them in `src/constants/element.rs` is in the
@@ -1712,15 +1754,15 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // MathML content dictionary rather than the object model. So the counts and the findings are
     // unchanged, and a delta here would mean a MathML name leaked into an SBML table.
     assert_eq!(
-        checked, 938,
+        checked, 1330,
         "The element-name scan checked {checked} names instead of 938."
     );
     assert_eq!(
         counts,
         BTreeMap::from([
             ("REQUIRED_CHILDREN", (30, 31)),
-            ("ALLOWED_CHILDREN", (102, 368)),
-            ("UNIQUE_CHILDREN", (101, 306)),
+            ("ALLOWED_CHILDREN", (102, 570)),
+            ("UNIQUE_CHILDREN", (101, 496)),
         ]),
         "The per-table key/value counts changed."
     );

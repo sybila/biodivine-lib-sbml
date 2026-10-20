@@ -286,6 +286,12 @@ pub(crate) const NS_DISTRIB: Namespace = ("distrib", URL_PACKAGE_DISTRIB);
 /// Returns `None` for a prefix the crate does not publish a URL set for. The callers then treat the
 /// single URL of the namespace they were given as the whole set, which is what they did before the
 /// sets existed.
+///
+/// The four sets are public API, so they are written out once here; the table that the *logic* reads
+/// is `crate::constants::packages::PACKAGE_VERSIONS`, and the tests of that module fail when it and a
+/// set differ in either direction. The namespace predicates of this module
+/// ([`package_of_namespace_url`], [`is_package_namespace_of`], [`written_url_of`]) answer from the
+/// table, so a missing entry costs a test failure rather than a dropped check.
 pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
     match prefix {
         "fbc" => Some(FBC_NAMESPACE_URLS),
@@ -301,42 +307,32 @@ pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
 /// This is the read-side counterpart of the crate-internal `namespace_of_prefix`: a document that
 /// binds the namespace of *any* published version of a package resolves to that package.
 pub fn package_of_namespace_url(url: &str) -> Option<&'static str> {
-    ["fbc", "layout", "qual", "comp"]
-        .into_iter()
-        .find(|prefix| is_package_namespace_of(url, prefix))
+    crate::constants::packages::prefix_of_namespace_url(url)
 }
 
 /// Whether `url` is an accepted namespace URL of the package whose conventional prefix is `prefix`.
 ///
-/// A prefix the crate publishes no URL set for accepts only its own namespace URL, so a package
-/// that grows a second version is a data change ([`FBC_NAMESPACE_URLS`] and friends), not a code
-/// change at every call site.
+/// The answer comes from the table of published namespaces
+/// (`crate::constants::packages::PACKAGE_VERSIONS`), so a package that grows a second version is a
+/// row there and a code change nowhere. A prefix the crate knows no version of accepts nothing.
 pub fn is_package_namespace_of(url: &str, prefix: &str) -> bool {
-    match package_urls_of(prefix) {
-        Some(urls) => urls.contains(&url),
-        None => {
-            // A package without a published URL set: `namespace_of_prefix` panics for an unknown
-            // prefix, so an unknown one accepts nothing.
-            KNOWN_NAMESPACES
-                .iter()
-                .any(|namespace| namespace.0 == prefix && namespace.1 == url)
-        }
-    }
+    crate::constants::packages::is_namespace_of_package(url, prefix)
 }
 
-/// The URL of the package `prefix` that the crate writes with, i.e. the URL of its namespace
-/// constant ([`NS_FBC`], [`NS_LAYOUT`], [`NS_QUAL`], [`NS_COMP`], and [`URL_SBML_CORE`] for the
-/// core).
+/// The URL of the package `prefix` that the crate writes with, i.e. the URL of the *modelled*
+/// version of the package in the table of published namespaces ([`NS_FBC`], [`NS_LAYOUT`],
+/// [`NS_QUAL`], [`NS_COMP`]), and [`URL_SBML_CORE`] for the core namespace, which is not a package
+/// and has no row of its own.
 ///
 /// A write always uses this URL and the conventional prefix; the accepted sets above are for reading
 /// a document somebody else wrote. The two questions are separate on purpose: an extension that
 /// builds a new element of a package it does not model has to know which URL this crate writes for
 /// that package, and it must not confuse it with the set of URLs a document may use.
 pub fn written_url_of(prefix: &str) -> Option<&'static str> {
-    KNOWN_NAMESPACES
-        .iter()
-        .find(|namespace| namespace.0 == prefix)
-        .map(|namespace| namespace.1)
+    if prefix.is_empty() {
+        return Some(URL_SBML_CORE);
+    }
+    crate::constants::packages::modelled_url_of(prefix)
 }
 
 /// The URL of the HTML namespace.
@@ -516,7 +512,8 @@ pub(crate) fn is_foreign_namespace(url: &str) -> bool {
 /// ([`FBC_NAMESPACE_URLS`], ...), reached through [`package_urls_of`] and
 /// [`package_of_namespace_url`]. A package version therefore does not take a second entry here; it
 /// takes one in the URL set of its package.
-const KNOWN_NAMESPACES: [Namespace; 5] = [NS_SBML_CORE, NS_LAYOUT, NS_QUAL, NS_FBC, NS_COMP];
+pub(crate) const KNOWN_NAMESPACES: [Namespace; 5] =
+    [NS_SBML_CORE, NS_LAYOUT, NS_QUAL, NS_FBC, NS_COMP];
 
 /// The conventional prefixes of the SBML *packages* this crate types, in alphabetical order.
 ///

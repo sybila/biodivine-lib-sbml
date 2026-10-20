@@ -6,9 +6,17 @@ macro_rules! extended_sbase_attributes {
     };
 }
 
+/// The children every `SBase`-derived element permits, plus the ones a caller adds.
+///
+/// The two names in the middle are the Hierarchical Model Composition package's extension of `SBase`
+/// itself: every SBML object may carry a `<listOfReplacedElements>` and a `<replacedBy>`, whichever
+/// package defines it (comp, Section 3.1). They are here rather than in the rows because a row that
+/// forgot them would report a legal comp document, and the table test
+/// `every_sbase_element_permits_the_comp_children` fails if a row is written out by hand and
+/// forgets.
 macro_rules! extended_sbase_children {
     ($($y:expr),*) => {
-        &["notes", "annotation", $($y),*]
+        &["notes", "annotation", "listOfReplacedElements", "replacedBy", $($y),*]
     };
 }
 
@@ -371,7 +379,15 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
 };
 
 pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
-    "sbml" => extended_sbase_children!("model", "listOfModelDefinitions", "listOfExternalModelDefinitions"),
+    // The SBML container is not derived from `SBase`, so it takes neither comp child; the model and
+    // the package's two definition lists are its whole content model.
+    "sbml" => &[
+        "notes",
+        "annotation",
+        "model",
+        "listOfModelDefinitions",
+        "listOfExternalModelDefinitions",
+    ],
     "model" => model_children!(),
     "listOfFunctionDefinitions" => extended_sbase_children!("functionDefinition"),
     "functionDefinition" => extended_sbase_children!("math"),
@@ -503,7 +519,15 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
 /// For the most part, this is the same as [ALLOWED_CHILDREN], except for lists, where the item
 /// elements can obviously repeat.
 pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
-    "sbml" => extended_sbase_children!("model", "listOfModelDefinitions", "listOfExternalModelDefinitions"),
+    // The SBML container is not derived from `SBase`, so it takes neither comp child; the model and
+    // the package's two definition lists are its whole content model.
+    "sbml" => &[
+        "notes",
+        "annotation",
+        "model",
+        "listOfModelDefinitions",
+        "listOfExternalModelDefinitions",
+    ],
     "model" => model_children!(),
     "listOfFunctionDefinitions" => extended_sbase_children!(),
     "functionDefinition" => extended_sbase_children!("math"),
@@ -605,16 +629,19 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfSubmodels" => extended_sbase_children!(),
     "submodel" => extended_sbase_children!("listOfDeletions"),
     "listOfPorts" => extended_sbase_children!(),
-    //  "At most one" here is per spelling, because the table is keyed by the element name that is
-    //  written: `comp-20710` says "a single `SBaseRef` child" and owns the sum of the two, which a
-    //  whitelist cannot express.
-    "port" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    //  The recursive reference is the one child a unique row cannot count: the element has two legal
+    //  spellings of it (`sBaseRef` and the deprecated `sbaseRef`), and `comp-20710` permits a single
+    //  child across both. The comp validation pass owns that count, so none of the five classes
+    //  derived from `SBaseRef` names them here; a per-name count would report one mistake twice
+    //  (once under 10102, because no rule id is mapped for a duplicated child of these classes, and
+    //  once under `comp-20710`).
+    "port" => extended_sbase_children!(),
     "listOfDeletions" => extended_sbase_children!(),
-    "deletion" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    "deletion" => extended_sbase_children!(),
     "listOfReplacedElements" => extended_sbase_children!(),
-    "replacedElement" => extended_sbase_children!("sBaseRef", "sbaseRef"),
-    "replacedBy" => extended_sbase_children!("sBaseRef", "sbaseRef"),
-    "sBaseRef" => extended_sbase_children!("sBaseRef", "sbaseRef"),
+    "replacedElement" => extended_sbase_children!(),
+    "replacedBy" => extended_sbase_children!(),
+    "sBaseRef" => extended_sbase_children!(),
 };
 
 // There are no required children in SBML core level 3 version 1
@@ -793,3 +820,46 @@ pub const MATHML_BINARY_OPERATORS: &[&str] = &[
    ];
 
 */
+
+#[cfg(test)]
+mod tests {
+    use super::{ALLOWED_CHILDREN, UNIQUE_CHILDREN};
+
+    /// The two children the Hierarchical Model Composition package adds to `SBase` are permitted on
+    /// every `SBase`-derived element, so every row of the two child tables carries them.
+    ///
+    /// The rows are built from `extended_sbase_children!`, so a row that is written out by hand is
+    /// the way they can go missing - and a missing name reports a legal comp document as an unknown
+    /// child. The one exception is the `<sbml>` container, which is not derived from `SBase` and
+    /// therefore permits neither.
+    #[test]
+    fn every_sbase_element_permits_the_comp_children() {
+        for (element, children) in ALLOWED_CHILDREN.entries() {
+            if *element == "sbml" {
+                assert!(
+                    !children.contains(&"listOfReplacedElements")
+                        && !children.contains(&"replacedBy"),
+                    "the <sbml> container is not derived from SBase"
+                );
+                continue;
+            }
+            for child in ["listOfReplacedElements", "replacedBy"] {
+                assert!(
+                    children.contains(&child),
+                    "<{element}> does not permit <{child}>"
+                );
+            }
+        }
+        for (element, children) in UNIQUE_CHILDREN.entries() {
+            if *element == "sbml" {
+                continue;
+            }
+            for child in ["listOfReplacedElements", "replacedBy"] {
+                assert!(
+                    children.contains(&child),
+                    "<{element}> does not permit <{child}>"
+                );
+            }
+        }
+    }
+}

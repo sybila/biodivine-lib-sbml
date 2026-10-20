@@ -16,6 +16,26 @@
 //!    `crate::constants::package_value_rules`), which is invisible while the report is a library
 //!    lint and a duplicate-report problem the moment it is a specification rule.
 //!
+//! ## The package version a document binds
+//!
+//! The checks of this module are the rules of **comp Version 1**, the version whose tables this
+//! crate holds. A document that binds the Version 2 namespace is still a comp document on the read
+//! path, and the checks below report for it too, because the rule texts are the same in both
+//! versions with two exceptions:
+//!
+//!  * Version 2 withdraws `comp-10304` ("the value of a `comp:id` attribute must always conform to
+//!    the syntax of `SId`"). It cannot fire on a Version 2 document anyway: the value rules match
+//!    the namespace this crate writes with, so a Version 2 document's `comp:id` is not read by them.
+//!  * Version 2 withdraws the whole "must not be empty" family (`comp-20104`, `comp-20206`,
+//!    `comp-20502`, `comp-20604`), which is why `check_content_model` gates that one check on the
+//!    modelled version.
+//!
+//! The other two content-model families need no gate of their own: they count only a child whose
+//! namespace is one of the modelled ones, so a Version 2 document's children are outside them.
+//! Everything else this module checks - the attribute sets, the required attributes, the pointing
+//! classes, the resolution of `comp:modelRef` and the single `SBaseRef` child - is stated identically
+//! in both versions.
+//!
 //! ## What is checked here
 //!
 //! Every rule below is one row of data plus the same two questions:
@@ -55,6 +75,10 @@ use std::collections::BTreeSet;
 use crate::cancellation::CancellationCheck;
 use crate::constants::element::REQUIRED_ATTRIBUTES;
 use crate::constants::namespaces::{is_package_namespace_of, separate_prefix_name, NS_COMP};
+use crate::constants::packages::is_modelled_namespace;
+use crate::core::validation::type_check::{
+    validate_allowed_children, validate_required_children, validate_unique_children,
+};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -229,11 +253,86 @@ fn check_rules(
         check_required_attributes(element, issues);
         check_pointing(element, issues);
         check_model_ref(element, models, issues);
+        check_content_model(element, issues);
+        check_single_reference(element, issues);
     }
     for child in element.child_elements() {
         check_rules(&child, models, issues, check)?;
     }
     Ok(())
+}
+
+/// The allowed, unique and required children of a comp element.
+///
+/// Those three checks are called by the type check, and the type check never reaches an element of
+/// this package: there is no `CanTypeCheck` implementation under `src/comp`, because comp's objects
+/// are not all reachable from the typed walk (the definitions live outside `<model>`, and the
+/// `SBase` extension lives on objects of the core and of every other package). Without this call
+/// the rows of `ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN` that describe a comp
+/// element would be inert data - the "wired on paper" state this module exists to avoid.
+///
+/// The call is made once per element, by the document pass that calls this module, so a comp
+/// element is checked exactly once. The elements of the packages the typed walk *does* reach (FBC,
+/// Layout, Qual) are not checked here: the walk already checks them, and a second call would
+/// report one mistake twice. The `<sbml>` container is not an element of this package either, so
+/// the two rules about its comp lists (`comp-20205`, `comp-20211`) come from the walk, which
+/// reaches the root.
+fn check_content_model(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    validate_allowed_children(element, issues);
+    validate_unique_children(element, issues);
+    // The three families differ in how they treat a document that binds another published version of
+    // the package, and the difference is not arbitrary. The allowed-children and unique-children
+    // checks look at each *child's* namespace and only count a child whose namespace is one of the
+    // modelled ones, so a comp Version 2 document's children are already outside them. The
+    // required-children check has no such filter - it looks for a child by name - so it is the one
+    // place where the Version 1 tables would be applied to a Version 2 document. They must not be:
+    // comp Version 2 withdraws all four rules of that family (`comp-20104`, `comp-20206`,
+    // `comp-20502` and `comp-20604` are "removed because it does not apply to this version of the
+    // specification" in `sbml-level-3/version-2/comp/spec/apdx-validation.tex`). The gate makes the
+    // three families agree: the content model of a comp element is checked against the tables of the
+    // version those tables describe.
+    if is_modelled_namespace(element.namespace_url().as_str()) {
+        validate_required_children(element, issues);
+    }
+}
+
+/// ### Rule comp-20710
+/// "Apart from the general notes and annotation subobjects permitted on all SBML objects, an
+/// `SBaseRef` object may only contain a single `SBaseRef` child."
+///
+/// This is the one content-model rule of the package that the child tables cannot express: the
+/// element has two legal spellings of the child (`sBaseRef` and the deprecated `sbaseRef`), and
+/// `UNIQUE_CHILDREN` counts each name separately, so a document with one child of each spelling
+/// passes a per-name check. The count is therefore the sum over the two names, which is a property
+/// of one element rather than of a row of a table, and it lives here.
+///
+/// The classes derived from `SBaseRef` (`port`, `deletion`, `replacedElement` and `replacedBy`) are
+/// `SBaseRef` objects as well, so the rule applies to them too.
+fn check_single_reference(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let tag = element.tag_name();
+    if !matches!(
+        tag.as_str(),
+        "sBaseRef" | "sbaseRef" | "port" | "deletion" | "replacedElement" | "replacedBy"
+    ) {
+        return;
+    }
+    let children = element
+        .child_elements()
+        .into_iter()
+        .filter(|child| child.tag_name() == "sBaseRef" || child.tag_name() == "sbaseRef")
+        .filter(|child| is_package_namespace_of(child.namespace_url().as_str(), NS_COMP.0))
+        .map(|child| child.tag_name())
+        .collect::<Vec<_>>();
+    if children.len() <= 1 {
+        return;
+    }
+    let message = format!(
+        "The <{tag}> object contains {} SBaseRef children ({}); the rule permits a single one. \
+         (Rule comp-20710.)",
+        children.len(),
+        children.join(", ")
+    );
+    issues.push(SbmlIssue::new("comp-20710", element, message));
 }
 
 /// Whether `element` is an element of the comp package.
@@ -481,6 +580,8 @@ mod tests {
 
     const CORE: &str = "http://www.sbml.org/sbml/level3/version1/core";
     const COMP: &str = "http://www.sbml.org/sbml/level3/version1/comp/version1";
+    const V2_CORE: &str = "http://www.sbml.org/sbml/level3/version2/core";
+    const V2_COMP: &str = "http://www.sbml.org/sbml/level3/version2/comp/version2";
 
     /// The comp issue ids of a document, so that an assertion names the rule it is about.
     fn comp_issues(document: &str) -> Vec<String> {
@@ -680,74 +781,6 @@ mod tests {
         assert_eq!(comp_issues(&optional), vec!["comp-20212".to_string()]);
     }
 
-    /// Every wired rule fires on a document that breaks exactly it.
-    ///
-    /// The corpus exercises seventeen of the twenty-five wired ids, and the eight below it does not:
-    /// they are the rules of classes no corpus document violates (`comp-20712`, `comp-20713`,
-    /// `comp-20903`, `comp-21001`, `comp-21003`, `comp-21101`, `comp-21102`, `comp-21103`). An id
-    /// that is enabled in `validated-rules.txt` and fires nowhere would be "wired" on paper only,
-    /// which is what this test rules out; the corpus gate covers the other seventeen.
-    #[test]
-    fn every_wired_rule_that_the_corpus_does_not_exercise_fires_on_a_broken_document() {
-        // The element each rule is about, as a document that breaks only that rule.
-        let cases: &[(&str, &str)] = &[
-            // comp-20712: an SBaseRef that points at nothing, inside a port that points correctly.
-            (
-                "comp-20712",
-                r#"<comp:listOfPorts><comp:port comp:id="p" comp:idRef="x">
-                     <comp:sBaseRef/>
-                   </comp:port></comp:listOfPorts>"#,
-            ),
-            // comp-20713: an SBaseRef that points at two objects.
-            (
-                "comp-20713",
-                r#"<comp:listOfPorts><comp:port comp:id="p" comp:idRef="x">
-                     <comp:sBaseRef comp:idRef="a" comp:unitRef="b"/>
-                   </comp:port></comp:listOfPorts>"#,
-            ),
-            // comp-20903: a deletion with an attribute the class does not permit.
-            (
-                "comp-20903",
-                r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
-                     <comp:listOfDeletions>
-                       <comp:deletion comp:portRef="p" comp:conversionFactor="f"/>
-                     </comp:listOfDeletions>
-                   </comp:submodel></comp:listOfSubmodels>"#,
-            ),
-            // comp-21001: a replacedElement that points at nothing.
-            (
-                "comp-21001",
-                r#"<comp:listOfReplacedElements>
-                     <comp:replacedElement comp:submodelRef="s"/>
-                   </comp:listOfReplacedElements>"#,
-            ),
-            // comp-21003: a replacedElement that names no submodel.
-            (
-                "comp-21003",
-                r#"<comp:listOfReplacedElements>
-                     <comp:replacedElement comp:idRef="x"/>
-                   </comp:listOfReplacedElements>"#,
-            ),
-            // comp-21101: a replacedBy that points at nothing.
-            ("comp-21101", r#"<comp:replacedBy comp:submodelRef="s"/>"#),
-            // comp-21102: a replacedBy that points at two objects.
-            (
-                "comp-21102",
-                r#"<comp:replacedBy comp:submodelRef="s" comp:idRef="a" comp:unitRef="b"/>"#,
-            ),
-            // comp-21103: a replacedBy that names no submodel.
-            ("comp-21103", r#"<comp:replacedBy comp:idRef="a"/>"#),
-        ];
-        for (rule, content) in cases {
-            let document = sbml_document(content);
-            let reported = comp_issues(&document);
-            assert!(
-                reported.contains(&rule.to_string()),
-                "the document for {rule} must report it: {reported:?}\n{document}"
-            );
-        }
-    }
-
     #[test]
     fn a_document_without_the_package_reports_no_comp_rule() {
         let document = format!(
@@ -812,5 +845,408 @@ mod tests {
         assert!(issues(&document)
             .iter()
             .all(|it| it.rule() != "unmodelled-package"));
+    }
+
+    /// The content-model rules of the package: the ones the three child tables express.
+    ///
+    /// `comp-20401` is not here: the released appendix comments it out ("the rule is not part of
+    /// this version"), so there is nothing to check. Every other id of that family is in this list.
+    const CONTENT_MODEL_RULES: &[&str] = &[
+        "comp-20101",
+        "comp-20102",
+        "comp-20104",
+        "comp-20105",
+        "comp-20205",
+        "comp-20206",
+        "comp-20207",
+        "comp-20208",
+        "comp-20211",
+        "comp-20302",
+        "comp-20501",
+        "comp-20502",
+        "comp-20503",
+        "comp-20504",
+        "comp-20602",
+        "comp-20603",
+        "comp-20604",
+        "comp-20605",
+        "comp-20710",
+    ];
+
+    /// The wired comp rules that no document of the syntactic corpus exercises, measured on
+    /// 2026-10-20 (`ls syntactic/comp-<id>`).
+    ///
+    /// Each one is pinned by a document of this module, so no enabled rule is "wired on paper
+    /// only": the rule is reported because a check runs, not because its id is in a table. The one
+    /// wired id the corpus does not exercise that is not here is `comp-20707` (`comp:idRef` must be
+    /// an `SId`), which `crate::constants::package_value_rules::every_identifier_rule_fires` pins.
+    const CORPUS_UNEXERCISED: &[&str] = &[
+        "comp-20102",
+        "comp-20104",
+        "comp-20206",
+        "comp-20207",
+        "comp-20208",
+        "comp-20302",
+        "comp-20502",
+        "comp-20503",
+        "comp-20504",
+        "comp-20602",
+        "comp-20604",
+        "comp-20605",
+        "comp-20712",
+        "comp-20713",
+        "comp-20903",
+        "comp-21001",
+        "comp-21003",
+        "comp-21101",
+        "comp-21102",
+        "comp-21103",
+    ];
+
+    /// Every content-model rule of the package fires on a document that breaks it, on the element
+    /// the rule is about, exactly once.
+    ///
+    /// The three checks behind all but one of these are the ones the type check calls for a core,
+    /// FBC, Layout or Qual element; a comp element is not reached by the type-check walk, so this
+    /// module calls them for it (see `check_content_model`).
+    #[test]
+    fn every_content_model_rule_fires() {
+        // The element each rule is reported on.
+        let element_of = |rule: &str| match rule {
+            "comp-20102" | "comp-20104" | "comp-20206" | "comp-20604" => {
+                // A container the rule is about: the empty-container and member rules name the
+                // container, the duplicate-list rule names the element that carries the lists.
+                match rule {
+                    "comp-20102" | "comp-20104" => "listOfReplacedElements".to_string(),
+                    "comp-20206" => "listOfModelDefinitions".to_string(),
+                    _ => "listOfDeletions".to_string(),
+                }
+            }
+            "comp-20101" | "comp-20105" => "compartment".to_string(),
+            "comp-20205" | "comp-20211" => "sbml".to_string(),
+            "comp-20207" => "listOfModelDefinitions".to_string(),
+            "comp-20208" => "listOfExternalModelDefinitions".to_string(),
+            "comp-20302" => "externalModelDefinition".to_string(),
+            "comp-20501" => "model".to_string(),
+            "comp-20502" => "listOfSubmodels".to_string(),
+            "comp-20503" => "listOfSubmodels".to_string(),
+            "comp-20504" => "listOfPorts".to_string(),
+            "comp-20602" => "submodel".to_string(),
+            "comp-20603" | "comp-20605" => match rule {
+                "comp-20603" => "submodel".to_string(),
+                _ => "listOfDeletions".to_string(),
+            },
+            other => other.to_string(),
+        };
+        for rule in CONTENT_MODEL_RULES {
+            if *rule == "comp-20710" {
+                // Covered by `a_reference_with_two_children_of_both_spellings_is_reported`.
+                continue;
+            }
+            let document = document_breaking(rule);
+            let issues = issues(&document);
+            let reported: Vec<&SbmlIssue> = issues.iter().filter(|it| it.rule() == *rule).collect();
+            assert_eq!(reported.len(), 1, "`{rule}` on {document}: {issues:?}");
+            let element = element_of(rule);
+            assert_eq!(
+                reported[0].element().local_name().as_str(),
+                element,
+                "`{rule}` is reported on the wrong element"
+            );
+        }
+    }
+
+    /// Every wired rule the corpus does not exercise is pinned by a document of this module.
+    #[test]
+    fn every_rule_the_corpus_does_not_exercise_is_pinned() {
+        for rule in CORPUS_UNEXERCISED {
+            let document = document_breaking(rule);
+            let reported = comp_issues(&document);
+            assert!(
+                reported.contains(&rule.to_string()),
+                "the document for {rule} must report it: {reported:?}\n{document}"
+            );
+        }
+    }
+
+    /// A document that breaks `rule` and, as far as this module's documents go, only `rule`.
+    fn document_breaking(rule: &str) -> String {
+        match rule {
+            // Any SBase object may carry at most one listOfReplacedElements and at most one
+            // replacedBy.
+            "comp-20101" => sbml_document(
+                r#"<listOfCompartments><compartment id="c" constant="true">
+                     <comp:listOfReplacedElements/>
+                     <comp:listOfReplacedElements/>
+                   </compartment></listOfCompartments>"#,
+            ),
+            "comp-20105" => sbml_document(
+                r#"<listOfCompartments><compartment id="c" constant="true">
+                     <comp:replacedBy comp:submodelRef="s" comp:portRef="p"/>
+                     <comp:replacedBy comp:submodelRef="s" comp:portRef="p"/>
+                   </compartment></listOfCompartments>"#,
+            ),
+            // A listOfReplacedElements may only contain replacedElement objects.
+            "comp-20102" => sbml_document(
+                r#"<listOfCompartments><compartment id="c" constant="true">
+                     <comp:listOfReplacedElements>
+                       <comp:submodel comp:id="s" comp:modelRef="m"/>
+                     </comp:listOfReplacedElements>
+                   </compartment></listOfCompartments>"#,
+            ),
+            // A listOfReplacedElements must not be empty.
+            "comp-20104" => sbml_document(
+                r#"<listOfCompartments><compartment id="c" constant="true">
+                     <comp:listOfReplacedElements/>
+                   </compartment></listOfCompartments>"#,
+            ),
+            // comp-20712: an SBaseRef that points at nothing, inside a port that points correctly.
+            "comp-20712" => sbml_document(
+                r#"<comp:listOfPorts><comp:port comp:id="p" comp:idRef="x">
+                     <comp:sBaseRef/>
+                   </comp:port></comp:listOfPorts>"#,
+            ),
+            // comp-20713: an SBaseRef that points at two objects.
+            "comp-20713" => sbml_document(
+                r#"<comp:listOfPorts><comp:port comp:id="p" comp:idRef="x">
+                     <comp:sBaseRef comp:idRef="a" comp:unitRef="b"/>
+                   </comp:port></comp:listOfPorts>"#,
+            ),
+            // comp-20903: a deletion with an attribute the class does not permit.
+            "comp-20903" => sbml_document(
+                r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                     <comp:listOfDeletions>
+                       <comp:deletion comp:portRef="p" comp:conversionFactor="f"/>
+                     </comp:listOfDeletions>
+                   </comp:submodel></comp:listOfSubmodels>"#,
+            ),
+            // comp-21001: a replacedElement that points at nothing.
+            "comp-21001" => sbml_document(
+                r#"<comp:listOfReplacedElements>
+                     <comp:replacedElement comp:submodelRef="s"/>
+                   </comp:listOfReplacedElements>"#,
+            ),
+            // comp-21003: a replacedElement that names no submodel.
+            "comp-21003" => sbml_document(
+                r#"<comp:listOfReplacedElements>
+                     <comp:replacedElement comp:idRef="x"/>
+                   </comp:listOfReplacedElements>"#,
+            ),
+            // comp-21101: a replacedBy that points at nothing.
+            "comp-21101" => sbml_document(r#"<comp:replacedBy comp:submodelRef="s"/>"#),
+            // comp-21102: a replacedBy that points at two objects.
+            "comp-21102" => sbml_document(
+                r#"<comp:replacedBy comp:submodelRef="s" comp:idRef="a" comp:unitRef="b"/>"#,
+            ),
+            // comp-21103: a replacedBy that names no submodel.
+            "comp-21103" => sbml_document(r#"<comp:replacedBy comp:idRef="a"/>"#),
+            // The SBML container's two lists, a model's two lists and a submodel's one list.
+            "comp-20205" => format!(
+                r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3"
+                        version="1">
+                     <model id="m"/>
+                     <comp:listOfModelDefinitions/>
+                     <comp:listOfModelDefinitions/>
+                   </sbml>"#
+            ),
+            "comp-20206" => format!(
+                r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3"
+                        version="1">
+                     <model id="m"/>
+                     <comp:listOfModelDefinitions/>
+                   </sbml>"#
+            ),
+            // comp-20207: a listOfModelDefinitions may only contain modelDefinition objects.
+            "comp-20207" => format!(
+                r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3"
+                        version="1">
+                     <model id="m"/>
+                     <comp:listOfModelDefinitions>
+                       <comp:submodel comp:id="s" comp:modelRef="m"/>
+                     </comp:listOfModelDefinitions>
+                   </sbml>"#
+            ),
+            // comp-20208: the external list may only contain externalModelDefinition objects.
+            "comp-20208" => format!(
+                r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3"
+                        version="1">
+                     <model id="m"/>
+                     <comp:listOfExternalModelDefinitions>
+                       <comp:modelDefinition id="d"/>
+                     </comp:listOfExternalModelDefinitions>
+                   </sbml>"#
+            ),
+            "comp-20211" => format!(
+                r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3"
+                        version="1">
+                     <model id="m"/>
+                     <comp:listOfExternalModelDefinitions/>
+                     <comp:listOfExternalModelDefinitions/>
+                   </sbml>"#
+            ),
+            // comp-20302: an externalModelDefinition permits the core payloads and nothing else.
+            "comp-20302" => format!(
+                r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3"
+                        version="1">
+                     <model id="m"/>
+                     <comp:listOfExternalModelDefinitions>
+                       <comp:externalModelDefinition comp:id="d" comp:source="a.xml">
+                         <listOfCompartments/>
+                       </comp:externalModelDefinition>
+                     </comp:listOfExternalModelDefinitions>
+                   </sbml>"#
+            ),
+            "comp-20501" => format!(
+                r#"<sbml xmlns="{CORE}" xmlns:comp="{COMP}" comp:required="true" level="3"
+                        version="1">
+                     <model id="m">
+                       <comp:listOfSubmodels/>
+                       <comp:listOfSubmodels/>
+                     </model>
+                   </sbml>"#
+            ),
+            "comp-20502" => sbml_document(r#"<comp:listOfSubmodels/>"#),
+            "comp-20503" => sbml_document(
+                r#"<comp:listOfSubmodels><comp:port comp:id="p" comp:idRef="m"/></comp:listOfSubmodels>"#,
+            ),
+            "comp-20504" => sbml_document(
+                r#"<comp:listOfPorts><comp:submodel comp:id="s" comp:modelRef="m"/></comp:listOfPorts>"#,
+            ),
+            // comp-20602: a submodel permits the core payloads and nothing else.
+            "comp-20602" => sbml_document(
+                r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                     <listOfCompartments/>
+                   </comp:submodel></comp:listOfSubmodels>"#,
+            ),
+            "comp-20603" => sbml_document(
+                r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                     <comp:listOfDeletions/>
+                     <comp:listOfDeletions/>
+                   </comp:submodel></comp:listOfSubmodels>"#,
+            ),
+            "comp-20604" => sbml_document(
+                r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                     <comp:listOfDeletions/>
+                   </comp:submodel></comp:listOfSubmodels>"#,
+            ),
+            // comp-20605: a listOfDeletions may only contain deletion objects.
+            "comp-20605" => sbml_document(
+                r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                     <comp:listOfDeletions>
+                       <comp:port comp:id="p" comp:idRef="m"/>
+                     </comp:listOfDeletions>
+                   </comp:submodel></comp:listOfSubmodels>"#,
+            ),
+            "comp-20710" => sbml_document(
+                r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                     <comp:listOfDeletions><comp:deletion comp:idRef="x">
+                       <comp:sBaseRef comp:idRef="y"/>
+                       <comp:sbaseRef comp:idRef="z"/>
+                     </comp:deletion></comp:listOfDeletions>
+                   </comp:submodel></comp:listOfSubmodels>"#,
+            ),
+            other => panic!("no document breaks `{other}`"),
+        }
+    }
+
+    /// The four "must not be empty" rules are withdrawn in comp Version 2, so a document that binds
+    /// the Version 2 namespace is not asked for those children.
+    ///
+    /// The measurement behind the test: a Version 2 document that binds
+    /// `.../level3/version2/comp/version2` and leaves `listOfModelDefinitions`,
+    /// `listOfExternalModelDefinitions`, `listOfSubmodels`, `listOfPorts` and `listOfDeletions`
+    /// empty reported `comp-20206` twice, `comp-20502` and `comp-20604` before the gate. The corpus
+    /// cannot see this, because the syntactic suite holds no comp Version 2 document: the gate's only
+    /// witness is this test.
+    #[test]
+    fn the_empty_container_rules_are_not_applied_to_comp_version_2() {
+        let document = format!(
+            r#"<sbml xmlns="{V2_CORE}" xmlns:comp="{V2_COMP}" comp:required="true" level="3"
+                    version="2">
+                 <comp:listOfModelDefinitions/>
+                 <comp:listOfExternalModelDefinitions/>
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <comp:listOfSubmodels>
+                     <comp:submodel comp:id="s" comp:modelRef="m">
+                       <comp:listOfDeletions/>
+                     </comp:submodel>
+                   </comp:listOfSubmodels>
+                   <comp:listOfPorts/>
+                 </model>
+               </sbml>"#
+        );
+        let reported = comp_issues(&document);
+        for withdrawn in ["comp-20104", "comp-20206", "comp-20502", "comp-20604"] {
+            assert!(
+                !reported.contains(&withdrawn.to_string()),
+                "`{withdrawn}` is withdrawn in Version 2: {reported:?}"
+            );
+        }
+
+        // The other two families are inert on such a document for a structural reason rather than a
+        // version test of their own: they count only a child whose namespace is one of the modelled
+        // ones, and a Version 2 document's children are in the Version 2 namespace. The same
+        // document in Version 1 is reported (`comp-20605` for the wrong member of a deletion list),
+        // which is what `every_content_model_rule_fires` asserts.
+        let broken = format!(
+            r#"<sbml xmlns="{V2_CORE}" xmlns:comp="{V2_COMP}" comp:required="true" level="3"
+                    version="2">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                     <comp:listOfDeletions>
+                       <comp:port comp:id="p" comp:idRef="m"/>
+                     </comp:listOfDeletions>
+                   </comp:submodel></comp:listOfSubmodels>
+                 </model>
+               </sbml>"#
+        );
+        assert!(
+            comp_issues(&broken).is_empty(),
+            "a Version 2 document is not checked against the Version 1 tables: {:?}",
+            comp_issues(&broken)
+        );
+    }
+
+    /// `comp-20710`: a single `SBaseRef` child, counted over the two legal spellings.
+    #[test]
+    fn a_reference_with_two_children_of_both_spellings_is_reported() {
+        let document = sbml_document(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                 <comp:listOfDeletions><comp:deletion comp:idRef="x">
+                   <comp:sBaseRef comp:idRef="y"/>
+                   <comp:sbaseRef comp:idRef="z"/>
+                 </comp:deletion></comp:listOfDeletions>
+               </comp:submodel></comp:listOfSubmodels>"#,
+        );
+        let issues = issues(&document);
+        let reported: Vec<&SbmlIssue> = issues
+            .iter()
+            .filter(|it| it.rule() == "comp-20710")
+            .collect();
+        assert_eq!(reported.len(), 1, "{issues:?}");
+        assert_eq!(reported[0].element().local_name().as_str(), "deletion");
+        // The message names the children the document has, so a reader knows which spellings to fix.
+        assert!(
+            reported[0].message().contains("sBaseRef, sbaseRef"),
+            "{}",
+            reported[0].message()
+        );
+
+        // One child, in either spelling, is what the rule permits.
+        for spelling in ["sBaseRef", "sbaseRef"] {
+            let ok = sbml_document(&format!(
+                r#"<comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="m">
+                     <comp:listOfDeletions><comp:deletion comp:idRef="x">
+                       <comp:{spelling} comp:idRef="y"/>
+                     </comp:deletion></comp:listOfDeletions>
+                   </comp:submodel></comp:listOfSubmodels>"#
+            ));
+            assert!(
+                !comp_issues(&ok).contains(&"comp-20710".to_string()),
+                "one child is permitted"
+            );
+        }
     }
 }

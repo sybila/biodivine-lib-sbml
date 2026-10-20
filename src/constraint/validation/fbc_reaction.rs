@@ -164,10 +164,11 @@ impl CanTypeCheck for FbcReaction {
         check: &mut CancellationCheck,
     ) -> SbmlResult<()> {
         check.tick()?;
+        // The element itself, once: `Reaction::type_check` delegates the element to this
+        // implementation when the reaction is an FBC one, so this is the only place it is reported.
+        issues.extend(type_check_problems(self.xml_element()));
         if let Some(gene_product_association) = self.gene_product_association().get() {
             gene_product_association.type_check(issues, check)?;
-        } else {
-            issues.extend(type_check_problems(self.xml_element()))
         }
         Ok(())
     }

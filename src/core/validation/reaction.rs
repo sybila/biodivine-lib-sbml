@@ -55,7 +55,18 @@ impl CanTypeCheck for Reaction {
         check: &mut CancellationCheck,
     ) -> SbmlResult<()> {
         check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
+        // An FBC reaction is this element seen through a narrower wrapper. It reports the element
+        // itself (and, instead of the element, its `geneProductAssociation` when it has one), so
+        // the report happens in exactly one of the two implementations: see
+        // `GraphicalObject::type_check` in `crate::layout` for the same arrangement.
+        let fbc_reaction = self
+            .sbml_root()
+            .declares_modelled_package(NS_FBC)
+            .then(|| FbcReaction::try_cast_from_super(self))
+            .flatten();
+        if fbc_reaction.is_none() {
+            issues.extend(type_check_problems(self.xml_element()));
+        }
 
         if let Some(list_of_reactants) = self.reactants().get() {
             type_check_of_list(&list_of_reactants, issues, check)?;
@@ -69,10 +80,8 @@ impl CanTypeCheck for Reaction {
         if let Some(kinetic_law) = self.kinetic_law().get() {
             kinetic_law.type_check(issues, check)?;
         }
-        if self.sbml_root().declares_modelled_package(NS_FBC) {
-            if let Some(fbc_reaction) = FbcReaction::try_cast_from_super(self) {
-                fbc_reaction.type_check(issues, check)?;
-            }
+        if let Some(fbc_reaction) = fbc_reaction {
+            fbc_reaction.type_check(issues, check)?;
         }
         Ok(())
     }

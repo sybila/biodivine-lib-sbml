@@ -46,13 +46,15 @@ impl CanTypeCheck for Species {
         check: &mut CancellationCheck,
     ) -> SbmlResult<()> {
         check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-
+        // An FBC species is this element seen through a narrower wrapper, and its own type check
+        // reports the same element, so exactly one of the two reports it: see
+        // `GraphicalObject::type_check` in `crate::layout` for the same arrangement and the reason.
         if self.sbml_root().declares_modelled_package(NS_FBC) {
             if let Some(fbc_species) = FbcSpecies::try_cast_from_super(self) {
-                fbc_species.type_check(issues, check)?;
+                return fbc_species.type_check(issues, check);
             }
         }
+        issues.extend(type_check_problems(self.xml_element()));
         Ok(())
     }
 }

@@ -160,7 +160,7 @@ Future roadmap, including estimated development priorities:
    adds; the package's *validation* rules are a separate matter, and each checked item says how many
    of them are checked in full (`documentation::rule_coverage` has the per-rule detail).
    * [ ] **[low]** Arrays
-   * [x] **[medium]** Hierarchical model composition (`comp`: 40 of its 101 rules)
+   * [x] **[medium]** Hierarchical model composition (`comp`: 59 of its 101 rules)
    * [ ] **[medium]** Distributions (one rule: the `csymbol` values it adds to core rule 10205)
    * [ ] **[low]** Dynamic structures
    * [x] **[medium]** Flux balance constraints (`constraint`: 4 of its 109 rules, 32 more partly)

@@ -50,19 +50,23 @@ GAPS = {
     ("3", "1", "comp"): "The package has a typed module (`src/comp`), and the rules this crate checks "
     "are the ones a reader of one element can answer: the set of attributes each class permits, the "
     "attributes each class requires, the data type of every attribute the package defines (reported "
-    "under the package's own ids), the single target each pointing class must name, and the "
-    "resolution of a submodel's `comp:modelRef`. The rest are not checked: three data-type rules are "
-    "about values no XML document can violate (`xs:string` and `xs:anyURI`), the content model "
-    "(allowed children, unique children and non-empty containers) needs the package's children on "
-    "every element row of the tables, and the flattening rules need a composed model rather than a "
-    "document.",
+    "under the package's own ids), the content model of every class (the child a class permits, the "
+    "child it permits at most once and the container it must not leave empty), the single target "
+    "each pointing class must name, and the resolution of a submodel's `comp:modelRef`. The rest are "
+    "not checked: three data-type rules are about values no XML document can violate (`xs:string` "
+    "and `xs:anyURI`), one rule is commented out in the released appendix, and the flattening rules "
+    "need a composed model rather than a document.",
     ("3", "2", "comp"): "See the Level 3 Version 1 note: the crate's tables for the package describe "
     "Version 1, and this checkout ships no Version 2 schema to extend them from.",
     ("3", "1", "distrib"): "The Distributions package has no typed module and no corpus document binds "
     "its namespace, so its rules cannot move the syntactic test suite. Its content is readable and "
     "editable through the raw XML layer.",
     ("3", "1", "dyn"): "The Dynamic Structures package has no typed module and one corpus event; its "
-    "rules need the `rateOf` machinery the core already has, which is the natural place to start.",
+    "rules need the `rateOf` machinery the core already has, which is the natural place to start. "
+    "The two rows this table counts as `implemented` (one per version) are the draft appendix's "
+    "reuse of the id `comp-20101` for a rule about `dyn:cboTerm`; the crate reports `comp-20101` for "
+    "the comp rule of that id, not for the dyn one, so the count is an artefact of a shared id in a "
+    "draft text rather than coverage of this package.",
     ("3", "2", "dyn"): "See the Level 3 Version 1 note.",
     ("3", "1", "fbc"): "The FBC package has a typed module and 20 of its rules are enabled, but the "
     "remaining bar rules (the ones that unlock the most documents) are not implemented; the report "
