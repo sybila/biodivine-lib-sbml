@@ -6,6 +6,7 @@ edition = "2021"
 # tooling and the test-suite harness are part of the repository, not of the crate.
 exclude = [
     ".github",
+    "AGENTS.md",
     ".gitignore",
     "Makefile",
     "VALIDATION.md",
