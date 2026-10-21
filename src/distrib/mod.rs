@@ -71,7 +71,7 @@
 //! Then [`UncertParameter`](crate::distrib::UncertParameter) and [`UncertSpan`](crate::distrib::UncertSpan),
 //! the two kinds of statistic, which are read through [`UncertStatistic`](crate::distrib::UncertStatistic).
 //! [`crate::math`] is where the distribution symbols live, [`crate::core::SBase`] is the type the
-//! package extends, and [`crate::req`] is how a document says that a consumer cannot use a value.
+//! package extends, and [`crate::req`] is how a document says whether a consumer can still use a value.
 //!
 //! ## Outside this crate
 //!

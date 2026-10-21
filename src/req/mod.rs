@@ -64,7 +64,7 @@
 //! ## Where to read next
 //!
 //! Read [`ChangedMath`](crate::req::ChangedMath) first, and [`SBase::changed_maths`] for the container it
-//! hangs in. [`crate::distrib`] is the package a `changedBy` most often names, and [`crate::arrays`] is
+//! hangs in. [`crate::distrib`] is the package the example's `changedBy` names, and [`crate::arrays`] is
 //! the other package whose children hang off every object rather than off the model.
 //!
 //! ## Outside this crate
