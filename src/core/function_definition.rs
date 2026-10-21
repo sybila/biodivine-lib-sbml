@@ -1,7 +1,9 @@
 use crate::constants::namespaces::NS_SBML_CORE;
 use crate::core::sbase::SbmlUtils;
 use crate::math::{Math, MathNode};
-use crate::xml::{Document, OptionalChild, OptionalXmlChild, XmlDefault, XmlElement};
+use crate::xml::{
+    Document, OptionalChild, OptionalSbmlChild, OptionalXmlChild, XmlDefault, XmlElement,
+};
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -25,6 +27,24 @@ impl FunctionDefinition {
     /// The `math` child of this `<functionDefinition>` element.
     pub fn math(&self) -> OptionalChild<'_, Math> {
         self.optional_math_child("math")
+    }
+
+    /// The `drawFromDistribution` child of this `<functionDefinition>` element, when the
+    /// Distributions package applies.
+    ///
+    /// The draft schema of the package makes the element an optional child of a function
+    /// definition: instead of a formula, the function's value is drawn from a distribution named by
+    /// the child, and each input of the distribution supplies one parameter of the function
+    /// ([`crate::distrib`] documents the two generations of the package). The child is in the
+    /// Distributions namespace, so it is read with the package accessor and not with the MathML one.
+    pub fn draw_from_distribution(
+        &self,
+    ) -> OptionalSbmlChild<'_, crate::distrib::DrawFromDistribution> {
+        self.optional_package_child(
+            "drawFromDistribution",
+            crate::constants::namespaces::NS_DISTRIB,
+            false,
+        )
     }
 
     /// The MathML formula of this object as a typed node, or `None` when it has no `math` child.

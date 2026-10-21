@@ -31,7 +31,7 @@
 //! reported valid documents. A per-rule row cannot do that: it names the element and the attributes
 //! it permits, and it is added only where the specification states the constraint and the corpus can
 //! check it.
-use crate::constants::namespaces::{Namespace, NS_MULTI};
+use crate::constants::namespaces::{Namespace, NS_DISTRIB, NS_MULTI};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use std::collections::BTreeSet;
@@ -537,6 +537,79 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         message: "A <compartmentReference> object carries 'multi:compartment' and may carry \
                   'multi:id' and 'multi:name'; no other attribute of the multi namespace is \
                   permitted on it.",
+    },    //distrib package
+    //  The classes of the package state their permitted attribute set in the second half of a
+    //  sentence whose first half is the core set, and the rows below are those halves. The two rules
+    //  that also state a *required* attribute (`distrib-20303`, `distrib-20503`) are one row each,
+    //  because a row's `permitted` list is the whole of what the class allows. The two rules about a
+    //  container name the other class in their last sentence (`distrib-20312` says "on an UncertSpan
+    //  object" about a `listOfUncertParameters`, and `distrib-20404` says the same about an
+    //  Uncertainty); the rows state the element the rule opens with.
+    PackageAttributeRule {
+        id: "distrib-20203",
+        element: "listOfUncertainties",
+        package: NS_DISTRIB,
+        permitted: &[],
+        message: "A <listOfUncertainties> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Distributions \
+                  namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "distrib-20303",
+        element: "uncertParameter",
+        package: NS_DISTRIB,
+        permitted: &[
+            "id",
+            "name",
+            "type",
+            "value",
+            "var",
+            "units",
+            "definitionURL",
+        ],
+        message: "An <uncertParameter> object must carry the attribute 'distrib:type' and may \
+                  carry 'distrib:id', 'distrib:name', 'distrib:value', 'distrib:var', \
+                  'distrib:units' and 'distrib:definitionURL'; no other attribute of the \
+                  Distributions namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "distrib-20312",
+        element: "listOfUncertParameters",
+        package: NS_DISTRIB,
+        permitted: &["id", "name"],
+        message: "A <listOfUncertParameters> object may carry the optional attributes 'distrib:id' \
+                  and 'distrib:name'; no other attribute of the Distributions namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "distrib-20404",
+        element: "uncertainty",
+        package: NS_DISTRIB,
+        permitted: &["id", "name"],
+        message: "An <uncertainty> object may carry the optional attributes 'distrib:id' and \
+                  'distrib:name'; no other attribute of the Distributions namespace is permitted on \
+                  it.",
+    },
+    PackageAttributeRule {
+        id: "distrib-20503",
+        element: "uncertSpan",
+        package: NS_DISTRIB,
+        permitted: &[
+            "id",
+            "name",
+            "type",
+            "value",
+            "var",
+            "units",
+            "definitionURL",
+            "varLower",
+            "valueLower",
+            "varUpper",
+            "valueUpper",
+        ],
+        message: "An <uncertSpan> object must carry the attribute 'distrib:type' and may carry the \
+                  ten optional attributes the class defines; no other attribute of the Distributions \
+                  namespace is permitted on it.",
     },
 ];
 

@@ -525,7 +525,8 @@ pub(crate) fn validate_allowed_children(xml_element: &XmlElement, issues: &mut V
                 "An unknown child <{child_name}> of the element <{element_name}> found: the \
                  namespace '{child_namespace}' is not one an SBML specification defines."
             );
-            let rule_id = tag_to_allowed_child_rule_id(element_name.as_str()).unwrap_or("10102");
+            let rule_id =
+                allowed_child_rule_id(element_name.as_str(), &child_namespace).unwrap_or("10102");
             issues.push(SbmlIssue::new(rule_id, xml_element, message));
         } else if is_core_namespace(child_namespace.as_str())
             || is_package_of_the_modelled_version(child_namespace.as_str())
@@ -545,8 +546,8 @@ pub(crate) fn validate_allowed_children(xml_element: &XmlElement, issues: &mut V
                     "An unknown child <{}> of the element <{}> found.",
                     child_name, element_name
                 );
-                let rule_id =
-                    tag_to_allowed_child_rule_id(element_name.as_str()).unwrap_or("10102");
+                let rule_id = allowed_child_rule_id(element_name.as_str(), &child_namespace)
+                    .unwrap_or("10102");
                 issues.push(SbmlIssue::new(rule_id, xml_element, message));
             }
         }
@@ -827,6 +828,26 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         //  An intra species reaction may carry no attribute of the package at all, and the rule that
         //  says so also states the core half (rule `multi-21601`), so both answers are the same.
         "intraSpeciesReaction" => Some("multi-21601"),
+        // distrib package: each class states its core half and its package half in two rules, so the
+        // map answers per (element, attribute) the way the groups and multi rows do. The containers
+        // that state both halves in one sentence answer with that sentence's id for every attribute.
+        "listOfUncertainties" => Some("distrib-20203"),
+        "listOfUncertParameters" => match attr_name {
+            name if name.starts_with("distrib:") => Some("distrib-20312"),
+            _ => Some("distrib-20311"),
+        },
+        "uncertainty" => match attr_name {
+            name if name.starts_with("distrib:") => Some("distrib-20404"),
+            _ => Some("distrib-20401"),
+        },
+        "uncertParameter" => match attr_name {
+            name if name.starts_with("distrib:") => Some("distrib-20303"),
+            _ => Some("distrib-20301"),
+        },
+        "uncertSpan" => match attr_name {
+            name if name.starts_with("distrib:") => Some("distrib-20503"),
+            _ => Some("distrib-20501"),
+        },
         "listOfQualitativeSpecies" => Some("qual-20205"),
         "listOfTransitions" => Some("qual-20206"),
         "listOfOutputs" => Some("qual-20411"),
@@ -874,6 +895,37 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
 /// Similar to [tag_to_attribute_rule_id], resolves a tag name into a rule ID which specifies
 /// what child elements are allowed for that particular element.
 /// TODO: Add elements from packages...
+fn allowed_child_rule_id(tag_name: &str, child_namespace: &str) -> Option<&'static str> {
+    // Two classes of the Distributions package state their content model in two rules, one for the
+    // children in the SBML core namespaces and one for the children in their own, and the second
+    // sentence of each rule names the package's namespaces:
+    //
+    //  * `distrib-20402` (core children of an Uncertainty) against `distrib-20403` ("No other
+    //    elements from the SBML Level 3 Distributions namespaces are permitted on an Uncertainty
+    //    object");
+    //  * `distrib-20302` (core children of an UncertParameter) against `distrib-20304` ("No other
+    //    elements from the SBML Level 3 Distributions namespaces are permitted on an UncertParameter
+    //    object").
+    //
+    // An `UncertSpan` has no such pair: `distrib-20501` and `distrib-20502` are about its attributes
+    // and its core children, and no rule of the package states which elements of the package it may
+    // contain, so a stray Distributions child of a span is reported under core rule 10102 rather than
+    // under a rule whose text does not say it (the choice the multi package's rows make).
+    //
+    // The parent's tag name is the same in both halves of a pair, so this is the one place where the
+    // child's namespace is part of the question; every other class answers from the tag name alone.
+    if crate::constants::namespaces::is_package_namespace_of(child_namespace, "distrib") {
+        match tag_name {
+            "uncertainty" => return Some("distrib-20403"),
+            "uncertParameter" => return Some("distrib-20304"),
+            "uncertSpan" => return None,
+            _ => {}
+        }
+    }
+    tag_to_allowed_child_rule_id(tag_name)
+}
+
+/// The rule a stray child of `tag_name` is reported under, from the parent alone.
 fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
     match tag_name {
         "listOfFunctionDefinitions" => Some("20206"),
@@ -967,6 +1019,17 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfSpeciesTypeComponentMapsInProduct" => Some("multi-21803"),
         "compartmentReference" => Some("multi-22002"),
         "listOfCompartmentReferences" => Some("multi-20309"),
+        // distrib: the content model of each class of the package. Two of the five ids are the ones
+        // whose rule states the whole content model; the two statistic classes state theirs in two
+        // rules (`distrib-20302` for the core half and `distrib-20304` for the package half); the
+        // rows here answer for the core half, and `allowed_child_rule_id` answers for the package
+        // half from the child's namespace. The two schema-generation elements have no rule at all, so
+        // their stray children are reported under core rule 10102.
+        "listOfUncertainties" => Some("distrib-20202"),
+        "uncertainty" => Some("distrib-20402"),
+        "uncertParameter" => Some("distrib-20302"),
+        "uncertSpan" => Some("distrib-20502"),
+        "listOfUncertParameters" => Some("distrib-20310"),
         _ => None,
     }
 }
@@ -1092,6 +1155,19 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         // req: any object may carry at most one list of statements (`req-20101`), whatever element it
         // is. The arm comes before the catch-alls below for the same reason the comp ones do.
         (_, "listOfChangedMaths") => Some("req-20101"),
+        // distrib: the one child the package adds to every object (rule `distrib-20201`), the
+        // container of a statistic (rule `distrib-20304`, one rule for the two classes) and the
+        // container of an uncertainty (rule `distrib-20403`).
+        (_, "listOfUncertainties") => Some("distrib-20201"),
+        ("uncertainty", "listOfUncertParameters") => Some("distrib-20403"),
+        // Rule `distrib-20304` names the class: "An UncertParameter object may contain one and only one
+        // instance of each of the ListOfUncertParameters and ASTNode elements". An `UncertSpan` is an
+        // `UncertParameter` by inheritance, but the only rule that constrains its children is
+        // `distrib-20554`, which forbids them for the four span kinds and is reported by the package's
+        // pass; a duplicate on any other span has no rule of its own and falls to core rule 10102.
+        ("uncertParameter", "listOfUncertParameters") | ("uncertParameter", "math") => {
+            Some("distrib-20304")
+        }
         ("submodel", "listOfDeletions") => Some("comp-20603"),
         // The two `SBase` children: any object may carry at most one of each (`comp-20101` and
         // `comp-20105`), whatever element it is.

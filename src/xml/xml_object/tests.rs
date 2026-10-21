@@ -30,8 +30,8 @@ use crate::comp::{
 };
 use crate::constants::namespaces::NS_MULTI;
 use crate::constants::namespaces::{
-    NS_COMP, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_REQ, NS_SBML_CORE,
-    URL_MATHML, URL_SBML_CORE, URL_XSI,
+    NS_COMP, NS_DISTRIB, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_REQ,
+    NS_SBML_CORE, URL_MATHML, URL_SBML_CORE, URL_XSI,
 };
 use crate::constraint::{
     And, Association, FbcReaction, FbcSpecies, FluxObjective, GeneProduct, GeneProductAssociation,
@@ -42,6 +42,9 @@ use crate::core::{
     EventAssignment, FunctionDefinition, InitialAssignment, KineticLaw, LocalParameter, Model,
     ModifierSpeciesReference, Parameter, Priority, RateRule, Reaction, Species, SpeciesReference,
     Trigger, Unit, UnitDefinition,
+};
+use crate::distrib::{
+    DistribInput, DrawFromDistribution, UncertParameter, UncertSpan, UncertStatistic, Uncertainty,
 };
 use crate::groups::{Group, Member};
 use crate::layout::{
@@ -183,7 +186,14 @@ macro_rules! for_each_object_type {
             SubListOfSpeciesFeatures,
             CompartmentReference,
             SpeciesTypeComponentMapInProduct,
-            IntraSpeciesReaction
+            IntraSpeciesReaction,
+            // distrib
+            DistribInput,
+            DrawFromDistribution,
+            UncertParameter,
+            UncertSpan,
+            UncertStatistic,
+            Uncertainty
         )
     };
 }
@@ -335,14 +345,14 @@ fn the_identity_table_covers_every_wrapper_type_exactly_once() {
     let identities = identities();
     assert_eq!(
         identities.len(),
-        98,
-        "The table must cover all 98 wrapper types."
+        104,
+        "The table must cover all 104 wrapper types."
     );
     let names = identities
         .iter()
         .map(|(type_name, ..)| *type_name)
         .collect::<BTreeSet<_>>();
-    assert_eq!(names.len(), 98, "Two rows share a type name.");
+    assert_eq!(names.len(), 104, "Two rows share a type name.");
 
     // Every element name is recognized by at least one type of its namespace, and every
     // namespace that appears is one of the namespaces this crate supports.
@@ -355,6 +365,7 @@ fn the_identity_table_covers_every_wrapper_type_exactly_once() {
         NS_GROUPS.1,
         NS_REQ.1,
         NS_MULTI.1,
+        NS_DISTRIB.1,
         crate::constants::namespaces::URL_MATHML,
     ]);
     for (type_name, _, _, namespace) in identities.iter() {
@@ -414,6 +425,9 @@ fn the_multi_name_types_recognize_exactly_the_names_of_the_specification() {
             "AbstractSpeciesFeature",
             &["speciesFeature", "subListOfSpeciesFeatures"],
         ),
+        // Distributions: one element name per class of statistic, and the reading type of the class
+        // they share (`UncertSpan` inherits from `UncertParameter` in the package's specification).
+        ("UncertStatistic", &["uncertParameter", "uncertSpan"]),
     ];
     let identities = identities();
     for (type_name, names) in expected {
@@ -608,8 +622,8 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     // constructed, and the table cannot shrink silently.
     let rows = identities().len();
     assert_eq!(
-        rows, 98,
-        "The identity table must cover all 98 wrapper types."
+        rows, 104,
+        "The identity table must cover all 104 wrapper types."
     );
     assert_eq!(
         constructed.len() + omitted.len(),
@@ -619,8 +633,8 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     );
     assert_eq!(
         constructed.len(),
-        93,
-        "Exactly the 93 types that declare an element of their own have a constructor."
+        98,
+        "Exactly the 98 types that declare an element of their own have a constructor."
     );
     assert_eq!(
         omitted.iter().copied().collect::<BTreeSet<_>>(),
@@ -636,6 +650,7 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
             "AbstractTerm",
             "Association",
             "SpeciesType",
+            "UncertStatistic",
         ]),
         "The derived omission set changed."
     );
@@ -694,6 +709,7 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
             (NS_GROUPS.1, 2),    // groups: both declarations have a constructor
             (NS_REQ.1, 1),       // req: the one element class of the package
             (NS_MULTI.1, 14), // multi: 16 declarations, `SpeciesType` and `AbstractSpeciesFeature` omitted
+            (NS_DISTRIB.1, 5), // distrib: 6 declarations, `UncertStatistic` omitted
         ]),
         "The namespaces the constructors produced changed."
     );
@@ -1273,12 +1289,12 @@ fn the_creation_paths_of_the_crate_are_enumerated() {
     // The counts are pinned rather than floored: the scan has to see every site it is supposed to
     // check, and a floor of 8 (or 45) would stay green if a refactor dropped most of them.
     assert_eq!(
-        read_pairs, 32,
-        "The child-accessor scan found {read_pairs} sites instead of 32: a changed count is either          a new accessor (add it to the pins and to the identity table) or a lost one. The two          sites the comp package added are `SBase::replaced_by` (a default method of the trait, so          every SBML object reads it) and `SBaseRef::s_base_ref` (the recursive reference); its          list-typed sibling `SBase::replaced_elements` is not a single-child accessor and is          covered by the creation scan instead."
+        read_pairs, 33,
+        "The child-accessor scan found {read_pairs} sites instead of 33: a changed count is either          a new accessor (add it to the pins and to the identity table) or a lost one. The two          sites the comp package added are `SBase::replaced_by` (a default method of the trait, so          every SBML object reads it) and `SBaseRef::s_base_ref` (the recursive reference); its          list-typed sibling `SBase::replaced_elements` is not a single-child accessor and is          covered by the creation scan instead. The Distributions package adds one:          `SBase::uncertainty`, the single child of the draft schema of the package, whose          release writes the same element in a list (`SBase::uncertainties`), which the          scan does not count."
     );
     assert_eq!(
-        identity_sites, 74,
-        "The creation scan found {identity_sites} identity-derived creation sites instead of 74: a          changed count is either a new constructor or a site that stopped deriving its element          from its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by          name; the scan now skips every `tests.rs` (test sources are not the surface it pins), so          the one site of `math/tests.rs` no longer takes part in it. The comp package added eight          sites, one per typed constructor, and the groups package two (`Group` and `Member`) and          the req package one (`ChangedMath`)."
+        identity_sites, 79,
+        "The creation scan found {identity_sites} identity-derived creation sites instead of 74: a          changed count is either a new constructor or a site that stopped deriving its element          from its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by          name; the scan now skips every `tests.rs` (test sources are not the surface it pins), so          the one site of `math/tests.rs` no longer takes part in it. The comp package added eight          sites, one per typed constructor, and the groups package two (`Group` and `Member`), the          req package one (`ChangedMath`) and the Distributions package five, one per typed          constructor."
     );
 }
 
@@ -1455,12 +1471,14 @@ const ELEMENT_NAMES_WITHOUT_A_WRAPPER: &[&str] = &["notes", "annotation", "messa
 
 /// The names that every `SBase`-derived element permits *beside* its own content model.
 ///
-/// `notes` and `annotation` are the payloads of the two `SBase` children of the core; the other three
+/// `notes` and `annotation` are the payloads of the two `SBase` children of the core; the other five
 /// are the extensions of `SBase` itself: the Hierarchical Model Composition package adds a
-/// `listOfReplacedElements` and a `replacedBy` (comp, Section 3.1) and the Required Elements package a
-/// `listOfChangedMaths` (req, Section 3.3), so every SBML object may carry them whichever package
-/// defines it, and that includes a `listOf*` container. They are permitted beside a container's
-/// members rather than inside it, so the list-item rule does not apply to them.
+/// `listOfReplacedElements` and a `replacedBy` (comp, Section 3.1), the Required Elements package a
+/// `listOfChangedMaths` (req, Section 3.3) and the Distributions package a `listOfUncertainties` and,
+/// in the draft schema of the same package, a single `uncertainty`, so every SBML object may
+/// carry them whichever package defines it, and that includes a `listOf*` container. They are
+/// permitted beside a container's members rather than inside it, so the list-item rule does not apply
+/// to them.
 const SBASE_PAYLOAD_NAMES: &[&str] = &[
     "notes",
     "annotation",
@@ -1468,6 +1486,8 @@ const SBASE_PAYLOAD_NAMES: &[&str] = &[
     "listOfReplacedElements",
     "replacedBy",
     "listOfChangedMaths",
+    "listOfUncertainties",
+    "uncertainty",
 ];
 
 /// The lists whose members are legitimately several element kinds, so the item name derived from the
@@ -1497,6 +1517,15 @@ fn multi_kind_list_members(list: &str) -> &'static [&'static str] {
         "listOfRules" => &["algebraicRule", "assignmentRule", "rateRule"],
         // SBML L3V2 core, `listOfReactants` / `listOfProducts`: speciesReference.
         "listOfReactants" | "listOfProducts" => &["speciesReference"],
+        // Distributions, the release of the package: a `listOfUncertainties` holds
+        // `uncertainty` objects, which is an English plural the singular rules of the candidate
+        // derivation cannot produce (`-ies` becomes `-y`). The draft schema of the same package puts
+        // the element directly on `SBase` instead; see `crate::distrib`.
+        "listOfUncertainties" => &["uncertainty"],
+        // Distributions, `listOfUncertParameters`: the container holds the two classes of statistic,
+        // and a span is a parameter by inheritance (Distributions Version 1 Release 1, "The
+        // `UncertSpan` class").
+        "listOfUncertParameters" => &["uncertParameter", "uncertSpan"],
         // SBML L3V2 core, `listOfReactions`: reaction, plus the multi package's
         // `intraSpeciesReaction`, which is a reaction that happens inside one species (multi
         // specification, Section 3.21, `listOfReactions.datatype` of `sbml-multi.rng`).
@@ -1558,7 +1587,17 @@ fn list_item_candidates(list: &str) -> BTreeSet<String> {
 /// "rule limitation" entry for `and`/`or`: those two keys are handled here rather than by an entry of
 /// [`ELEMENT_NAME_EXCEPTIONS`], because their children *are* names the object model knows — what the
 /// completeness rule must not require is that they be unique.
-const REPEATABLE_CHILD_KEYS: &[&str] = &["and", "or", "subListOfSpeciesFeatures"];
+/// The Distributions package's two statistic classes are the fourth: an `uncertainty` holds one
+/// child per measure, of either class, and the uniqueness the package states is per *kind* of
+/// measure (`distrib-20450`, `distrib-20451`), which a per-name row cannot express, so
+/// `distrib::validation` counts the kinds.
+const REPEATABLE_CHILD_KEYS: &[&str] = &[
+    "and",
+    "or",
+    "subListOfSpeciesFeatures",
+    "uncertParameter",
+    "uncertSpan",
+];
 
 /// The elements whose child *cardinality* is decided by a dedicated check instead of by
 /// `UNIQUE_CHILDREN`, with the check that owns it.
@@ -1839,16 +1878,21 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // `MATHML_*` tables, which this scan deliberately does not read, because their universe is the
     // MathML content dictionary rather than the object model. So the counts and the findings are
     // unchanged, and a delta here would mean a MathML name leaked into an SBML table.
+    //
+    // Re-measured when the Distributions package joined the identity table: its eight element names
+    // add eight keys and their values (the two `SBase` children the macro carries grow every row of
+    // three tables, which is where most of the 667 new names come from), and `drawFromDistribution`
+    // joined the `functionDefinition` row of two tables.
     assert_eq!(
-        checked, 1991,
-        "The element-name scan checked {checked} names instead of 1991."
+        checked, 2658,
+        "The element-name scan checked {checked} names instead of 2658."
     );
     assert_eq!(
         counts,
         BTreeMap::from([
-            ("REQUIRED_CHILDREN", (43, 44)),
-            ("ALLOWED_CHILDREN", (133, 866)),
-            ("UNIQUE_CHILDREN", (132, 773)),
+            ("REQUIRED_CHILDREN", (44, 45)),
+            ("ALLOWED_CHILDREN", (141, 1195)),
+            ("UNIQUE_CHILDREN", (140, 1093)),
         ]),
         "The per-table key/value counts changed."
     );
@@ -1882,9 +1926,13 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // 83 rather than 84 since the `ListOfSubGlyphs` row left `REQUIRED_CHILDREN`: layout-20812 says
     // a `ListOfSubGlyphs` *may* contain eight kinds of glyph, so it has no required child at all and
     // only its `ALLOWED_CHILDREN` row describes it.
+    //
+    // 148 since the Distributions package joined: its three containers in two or three tables
+    // (`listOfUncertainties` in three, `listOfUncertParameters` in four, `listOfDistribInputs` in
+    // three) and the `listOfUncertainties` child the `SBase` macro carries in all three tables.
     assert_eq!(
-        containers, 141,
-        "The container rule saw {containers} `listOf*` keys instead of 141."
+        containers, 148,
+        "The container rule saw {containers} `listOf*` keys instead of 148."
     );
 
     let found = findings

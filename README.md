@@ -161,7 +161,10 @@ Future roadmap, including estimated development priorities:
    of them are checked in full (`documentation::rule_coverage` has the per-rule detail).
    * [ ] **[low]** Arrays
    * [x] **[medium]** Hierarchical model composition (`comp`: 59 of its 101 rules)
-   * [ ] **[medium]** Distributions (one rule: the `csymbol` values it adds to core rule 10205)
+   * [x] **[medium]** Distributions (`distrib`: 46 of its 52 rules, plus the extension of core rule
+     10205 it states. The released specification is Version 1 Release 1 (2 April 2020), and the
+     RelaxNG schema beside it is an older draft that describes a different element set: the crate types
+     both, and `src/distrib` says which accessor belongs to which shape)
    * [ ] **[low]** Dynamic structures
    * [x] **[medium]** Flux balance constraints (`constraint`: 4 of its 109 rules, 32 more partly)
    * [x] **[medium]** Groups (`groups`: 26 of its 32 rules)

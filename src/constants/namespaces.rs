@@ -313,25 +313,25 @@ pub const URL_PACKAGE_MULTI: &str = "http://www.sbml.org/sbml/level3/version1/mu
 pub const MULTI_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_MULTI];
 
 /// The namespace URL of the **Distributions** package (Version 1), the only published version.
-///
-/// This crate does not model the package: it has no type, no accessor and no element row for any of
-/// its four elements, and its content is readable and writable only through the raw XML layer. The
-/// constant exists for the one fact about the package that the crate *does* need, which is that it
-/// extends the permitted `definitionURL` values of core rule 10205
-/// ([`MATHML_PACKAGE_DEFINITION_URLS`](crate::constants::element::MATHML_PACKAGE_DEFINITION_URLS)).
-///
-/// It is therefore deliberately **not** an entry of [`KNOWN_NAMESPACES`]: that table is the set of
-/// namespaces the crate types, and every entry has element rows and rule rows behind it. It is also
-/// absent from [`package_urls_of`], so no read path resolves the package, and the
-/// `unmodelled-package` lint reports a document that binds it.
-pub(crate) const URL_PACKAGE_DISTRIB: &str =
-    "http://www.sbml.org/sbml/level3/version1/distrib/version1";
+pub const URL_PACKAGE_DISTRIB: &str = "http://www.sbml.org/sbml/level3/version1/distrib/version1";
 
-/// The namespace of the **Distributions** package, as a `(prefix, url)` pair.
+/// The accepted namespace URL set of the **Distributions** package.
 ///
-/// Private for the same reason as [`URL_PACKAGE_DISTRIB`]: it is the key of the rule-10205 extension
-/// table, not a namespace the crate writes names with.
-pub(crate) const NS_DISTRIB: Namespace = ("distrib", URL_PACKAGE_DISTRIB);
+/// The package has one namespace. It is the `ns` of the released specification (Version 1 Release 1,
+/// 2 April 2020, `sbml-level-3/version-1/distrib/sbml-level-3-distrib-package-proposal.pdf`, whose
+/// file name is older than its title page) and of the package's RelaxNG schema
+/// (`RelaxNG/sbml-distrib/sbml-distrib.rng:13`, whose header says the schema "reflects Distrib
+/// Specification Version 0.14 XX March 2015", so the schema is an older draft of the same package).
+/// The two documents do not describe the same element set, and the crate types both shapes;
+/// [`crate::distrib`] says which accessor belongs to which. **No document of the compiled corpus
+/// binds the package**, and the specification ships two example documents in
+/// `RelaxNG/test-data/distrib/` plus four in `sbml-level-3/version-1/distrib/examples/`, so every rule
+/// of the package is checked against documents the crate's tests read from `test-inputs/distrib/`.
+pub const DISTRIB_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_DISTRIB];
+
+/// The namespace of the **Distributions** package, as a `(prefix, url)` pair this crate writes
+/// names with.
+pub const NS_DISTRIB: Namespace = ("distrib", URL_PACKAGE_DISTRIB);
 
 /// The accepted namespace URLs of the package whose conventional prefix is `prefix`.
 ///
@@ -352,6 +352,7 @@ pub(crate) const NS_DISTRIB: Namespace = ("distrib", URL_PACKAGE_DISTRIB);
 /// table, so a missing entry costs a test failure rather than a dropped check.
 pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
     match prefix {
+        "distrib" => Some(DISTRIB_NAMESPACE_URLS),
         "fbc" => Some(FBC_NAMESPACE_URLS),
         "layout" => Some(LAYOUT_NAMESPACE_URLS),
         "qual" => Some(QUAL_NAMESPACE_URLS),
@@ -567,11 +568,27 @@ pub(crate) fn is_well_formed_sbml_namespace(url: &str) -> bool {
     }
 }
 
+/// The URL of the UncertML vocabulary, the payload of the Distributions package.
+///
+/// The RelaxNG schema of the package leaves the content of a `drawFromDistribution` and of the
+/// `uncertainty` child of `SBase` open to this vocabulary
+/// (`RelaxNG/sbml-distrib/sbml-distrib.rng`, the `distribution.datatype` definition): any element of
+/// the namespace, at any depth, with any attributes. No SBML specification constrains that content,
+/// so the crate preserves it as raw XML and does not type it ([`crate::distrib`] states why).
+pub const URL_UNCERTML: &str = "http://www.uncertml.org/3.0";
+
 /// Whether a namespace URL belongs to something that is not an SBML namespace at all, and whose
 /// content is therefore outside the scope of rule 10102: the XML Schema instance namespace, the
-/// XHTML namespace, MathML and RDF (the three namespaces an `annotation` or `notes` payload uses).
+/// XHTML namespace, MathML and RDF (the three namespaces an `annotation` or `notes` payload uses),
+/// and the UncertML vocabulary the Distributions package leaves its payload to
+/// ([`URL_UNCERTML`]).
+///
+/// The rule forbids "undefined elements or attributes **in the SBML Level 3 Core namespace or in a
+/// SBML Level 3 package namespace**", so an element of a payload vocabulary is outside it wherever
+/// it appears: what a package permits in a payload is that package's business, and a package that
+/// states no payload leaves its content to nobody.
 pub(crate) fn is_foreign_namespace(url: &str) -> bool {
-    [URL_XSI, URL_HTML, URL_MATHML].contains(&url)
+    [URL_XSI, URL_HTML, URL_MATHML, URL_UNCERTML].contains(&url)
         || url.starts_with("http://www.w3.org/1999/02/22-rdf-syntax-ns")
 }
 
@@ -585,7 +602,7 @@ pub(crate) fn is_foreign_namespace(url: &str) -> bool {
 /// ([`FBC_NAMESPACE_URLS`], ...), reached through [`package_urls_of`] and
 /// [`package_of_namespace_url`]. A package version therefore does not take a second entry here; it
 /// takes one in the URL set of its package.
-pub(crate) const KNOWN_NAMESPACES: [Namespace; 8] = [
+pub(crate) const KNOWN_NAMESPACES: [Namespace; 9] = [
     NS_SBML_CORE,
     NS_LAYOUT,
     NS_QUAL,
@@ -594,6 +611,7 @@ pub(crate) const KNOWN_NAMESPACES: [Namespace; 8] = [
     NS_GROUPS,
     NS_REQ,
     NS_MULTI,
+    NS_DISTRIB,
 ];
 
 /// The conventional prefixes of the SBML *packages* this crate types, in alphabetical order.

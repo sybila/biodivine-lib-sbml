@@ -11,6 +11,7 @@ use crate::element::PyElement;
 use crate::error::value_err;
 use crate::generated::comp::*;
 use crate::generated::core::*;
+use crate::generated::distrib::*;
 use crate::generated::req::*;
 use crate::list::{PySbmlClass, PySbmlList};
 use biodivine_lib_sbml::constraint::FbcType;
@@ -383,6 +384,71 @@ impl PyAnd {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
+            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view =
+            <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::uncertainties(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::uncertainty(
+                &self.inner,
+            ),
+        )
+        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view =
+            <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::uncertainty(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
             }
         }
     }
@@ -778,6 +844,61 @@ impl PyAssociation {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
+            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
+            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view = <biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
             }
         }
     }
@@ -1222,6 +1343,61 @@ impl PyFbcReaction {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
+            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
+            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view = <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
             }
         }
     }
@@ -1682,6 +1858,61 @@ impl PyFbcSpecies {
         }
     }
 
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
+            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
+            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view = <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -2124,6 +2355,61 @@ impl PyFluxObjective {
         }
     }
 
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
+            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
+            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view = <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -2534,6 +2820,61 @@ impl PyGeneProduct {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
+            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
+            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view = <biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
             }
         }
     }
@@ -2983,6 +3324,61 @@ impl PyGeneProductAssociation {
         }
     }
 
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
+            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
+            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view = <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -3365,6 +3761,61 @@ impl PyGeneProductRef {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
+            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
+            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view = <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
             }
         }
     }
@@ -3841,6 +4292,61 @@ impl PyObjective {
         }
     }
 
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
+            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
+            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view = <biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
+            }
+        }
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -4274,6 +4780,75 @@ impl PyOr {
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
                 Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn uncertainties(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::core::SBase>::uncertainties(
+                &self.inner,
+            ),
+        )
+        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
+    }
+
+    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
+        let view =
+            <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::core::SBase>::uncertainties(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `uncertainty` child object, or `None` when it is absent.
+    #[getter]
+    fn uncertainty(&self) -> Option<PyUncertainty> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::core::SBase>::uncertainty(
+                &self.inner,
+            ),
+        )
+        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
+    }
+
+    /// Creates the `uncertainty` child element if it does not exist and returns it.
+    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
+        let view =
+            <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::core::SBase>::uncertainty(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PyUncertainty::from(
+                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
+            )),
+            None => {
+                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
+                    XmlWrapper::xml_element(&self.inner).document(),
+                );
+                XmlChild::set_raw(&view, created.clone().into());
+                Ok(PyUncertainty::from(created))
             }
         }
     }

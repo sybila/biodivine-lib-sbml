@@ -44,8 +44,8 @@
 //! the same package is that version's business, exactly as in the element tables.
 
 use crate::constants::namespaces::{
-    namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_FBC, NS_GROUPS, NS_LAYOUT,
-    NS_MULTI, NS_QUAL, NS_REQ,
+    namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_DISTRIB, NS_FBC, NS_GROUPS,
+    NS_LAYOUT, NS_MULTI, NS_QUAL, NS_REQ,
 };
 use crate::core::validation::{
     matches_sid_pattern, matches_unit_sid_pattern, matches_xml_id_pattern,
@@ -936,6 +936,111 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
                       reference the URI of an SBML Level 3 package namespace, or the URI of a custom \
                       annotation namespace.",
         constraint: ValueConstraint::PackageNamespaceUrl,
+    },    // distrib, the data types and value spaces of the attributes the package defines. The sentences
+    // are the appendix's (`sbml-level-3/version-1/distrib/apdx-validation.tex`). The `distrib:name`
+    // rule (`distrib-10303`) and the `definitionURL` rule (`distrib-20309`) are `xs:string` and have
+    // no row: no XML text violates them, and the crate's only string matcher rejects characters
+    // `xs:string` admits (see `crate::distrib` for that count).
+    AttributeValueRule {
+        elements: &[
+            "uncertainty",
+            "uncertParameter",
+            "uncertSpan",
+            "listOfUncertParameters",
+        ],
+        attribute: "distrib:id",
+        package: NS_DISTRIB,
+        rule: "distrib-10302",
+        requirement: "The value of a 'distrib:id' must conform to the syntax of the SBML data type \
+                      'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "distrib:required",
+        package: NS_DISTRIB,
+        rule: "distrib-20102",
+        requirement: "The value of the attribute 'distrib:required' on the <sbml> object must be of \
+                      data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "distrib:required",
+        package: NS_DISTRIB,
+        rule: "distrib-20103",
+        requirement: "The value of the attribute 'distrib:required' on the <sbml> object must be set \
+                      to true.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
+    // The eleven kinds rule distrib-20305 lists, with both spellings of the coefficient of variation:
+    // the rule writes `coeffientOfVariation` and the normative list of `UncertKind` values writes
+    // `coefficientOfVariation`, and a report on either spelling would name a value the package
+    // itself documents. The cases are lower-cased before the comparison, so the list is lower case.
+    AttributeValueRule {
+        elements: &["uncertParameter"],
+        attribute: "distrib:type",
+        package: NS_DISTRIB,
+        rule: "distrib-20305",
+        requirement: "The value of the attribute 'distrib:type' of an UncertParameter object may only \
+                      be a subset of the values allowed in the SBML data type 'UncertType'.",
+        constraint: ValueConstraint::OneOf(&[
+            "distribution",
+            "externalparameter",
+            "coefficientofvariation",
+            "coeffientofvariation",
+            "kurtosis",
+            "mean",
+            "median",
+            "mode",
+            "samplesize",
+            "skewness",
+            "standarddeviation",
+            "standarderror",
+            "variance",
+        ]),
+    },
+    AttributeValueRule {
+        elements: &["uncertParameter"],
+        attribute: "distrib:value",
+        package: NS_DISTRIB,
+        rule: "distrib-20306",
+        requirement: "The attribute 'distrib:value' on an UncertParameter must have a value of data \
+                      type double.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["uncertSpan"],
+        attribute: "distrib:type",
+        package: NS_DISTRIB,
+        rule: "distrib-20552",
+        requirement: "The value of the attribute 'distrib:type' of an UncertSpan object must be a \
+                      subset of the allowed values of the SBML data type 'UncertType'.",
+        constraint: ValueConstraint::OneOf(&[
+            "externalparameter",
+            "confidenceinterval",
+            "credibleinterval",
+            "interquartilerange",
+            "range",
+        ]),
+    },
+    AttributeValueRule {
+        elements: &["uncertSpan"],
+        attribute: "distrib:valueLower",
+        package: NS_DISTRIB,
+        rule: "distrib-20505",
+        requirement: "The attribute 'distrib:valueLower' on an UncertSpan must have a value of data \
+                      type double.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["uncertSpan"],
+        attribute: "distrib:valueUpper",
+        package: NS_DISTRIB,
+        rule: "distrib-20507",
+        requirement: "The attribute 'distrib:valueUpper' on an UncertSpan must have a value of data \
+                      type double.",
+        constraint: ValueConstraint::Double,
     },
 ];
 
@@ -1437,6 +1542,30 @@ mod tests {
                                   comp:metaIdRef="3 bad"/>
                  </comp:port>
                </comp:listOfPorts>
+             </model>
+           </sbml>"#,
+        // the four Distributions classes that carry a `distrib:id`, in one document: the rule is one
+        // row that names all four, so one document that breaks it on all four is what the coverage
+        // test of the table needs.
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:distrib="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+                 distrib:required="true">
+             <model id="m">
+               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfParameters><parameter id="p" value="1" constant="true">
+                 <distrib:listOfUncertainties distrib:id="1bad">
+                   <distrib:uncertainty distrib:id="2bad">
+                     <distrib:uncertParameter distrib:id="3bad" distrib:type="distribution">
+                       <distrib:listOfUncertParameters distrib:id="4bad">
+                         <distrib:uncertParameter distrib:type="externalParameter"
+                                                  distrib:value="1"/>
+                       </distrib:listOfUncertParameters>
+                     </distrib:uncertParameter>
+                     <distrib:uncertSpan distrib:id="5bad" distrib:type="range"
+                                         distrib:valueLower="1" distrib:valueUpper="2"/>
+                   </distrib:uncertainty>
+                 </distrib:listOfUncertainties>
+               </parameter></listOfParameters>
              </model>
            </sbml>"#,
     ];

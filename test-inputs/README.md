@@ -12,18 +12,31 @@ SHA-256, not by a revision. The table below states both, and the third column st
 copy differs from its source. A file that had to be edited for a test says what changed; a verbatim
 copy says so.
 
-Every file in `distrib/` comes from the Distributions package of the SBML specification repository
-(`sbml-level-3/version-1/distrib/`). That package ships no released specification document: the only
-PDF in its directory is `sbml-level-3-distrib-package-proposal.pdf`, a proposal, which is why the
-source column names the examples directory rather than a release. The documents are Level 3
-Version 1 core documents.
+Every file in `distrib/` comes from the Distributions package of the SBML specification repository.
+The released specification is `sbml-level-3/version-1/distrib/sbml-level-3-distrib-package-proposal.pdf`,
+titled *The Distributions Package for SBML Level 3*, Version 1 Release 1, dated 2 April 2020 (the file
+name is older than the title page). The documents are Level 3 Version 1 core documents.
 
-| file | source in the specification | changed? |
-| --- | --- | --- |
-| `distrib/confidence-intervals.xml` | `sbml-level-3/version-1/distrib/examples/confidence-intervals.xml` | no |
-| `distrib/example_mh_mech.xml` | `sbml-level-3/version-1/distrib/examples/example_mh_mech.xml` | no |
-| `distrib/pkpd.xml` | `sbml-level-3/version-1/distrib/examples/pkpd.xml` | no |
-| `distrib/user-defined.xml` | `sbml-level-3/version-1/distrib/examples/user-defined.xml` | no |
+The package exists in **two incompatible shapes**, and the fixtures are of both, because the crate
+types both (`src/distrib` states why):
+
+  * the *release*, which the four files of `sbml-level-3/version-1/distrib/examples/` are:
+    `<distrib:listOfUncertainties>` on `SBase`, holding `<distrib:uncertainty>` elements whose
+    children are `<distrib:uncertParameter>` and `<distrib:uncertSpan>` elements. The validation
+    appendix (`sbml-level-3/version-1/distrib/apdx-validation.tex`) is written against this one;
+  * the *schema draft* of `RelaxNG/sbml-distrib/sbml-distrib.rng` ("Distrib Spec Version 0.14
+    XX March 2015"), which the two `RelaxNG/test-data/distrib/` files are: one
+    `<distrib:uncertainty>` child of an object or a `<distrib:drawFromDistribution>` child of a
+    function definition, with an UncertML payload.
+
+| file | source in the specification | generation | changed? |
+| --- | --- | --- | --- |
+| `distrib/confidence-intervals.xml` | `sbml-level-3/version-1/distrib/examples/confidence-intervals.xml` | release | no |
+| `distrib/example_mh_mech.xml` | `sbml-level-3/version-1/distrib/examples/example_mh_mech.xml` | release | no |
+| `distrib/pkpd.xml` | `sbml-level-3/version-1/distrib/examples/pkpd.xml` | release | no |
+| `distrib/user-defined.xml` | `sbml-level-3/version-1/distrib/examples/user-defined.xml` | release | no |
+| `distrib/distrib-example1.xml` | `RelaxNG/test-data/distrib/distrib-example1.xml` | schema draft | no |
+| `distrib/distrib-example2.xml` | `RelaxNG/test-data/distrib/distrib-example2.xml` | schema draft | no |
 
 | file | SHA-256 of the copy |
 | --- | --- |
@@ -31,12 +44,16 @@ Version 1 core documents.
 | `distrib/example_mh_mech.xml` | `1b23209179d01af53647b818926d9bf53ae62ab4fe353a2e97e632de982204a4` |
 | `distrib/pkpd.xml` | `55ecdfcbe64429d7e6eaaa4722dbbdfb75b562c1f7f78173f07a00d2b7201c79` |
 | `distrib/user-defined.xml` | `a477aea646cfa6733d70780c93534e544ad990016dc5ae8d363272e7538c2e71` |
+| `distrib/distrib-example1.xml` | `7f77e090637facbfe1477f272f02b099f7ff7d272308c450f5c2c51cdabf4022` |
+| `distrib/distrib-example2.xml` | `e788066fea7cc0cf689fb42e0979db9ee538cb8b84dd8e8d160baff00fe188fa` |
 
-The test that reads them is `the_distrib_examples_validate_without_a_false_positive` in
-`src/core/validation/math.rs`; it validates each document and pins the result per rule. The negative
-case of the same rule (a `definitionURL` nobody permits, which has to keep reporting) is a document
-built inside that test rather than a file here, because there is nothing to copy: it is deliberately
-invalid.
+Two tests read them. `the_distrib_examples_validate_without_a_false_positive` in
+`src/core/validation/math.rs` validates the four examples of the release and pins that the math rules
+report none of them (the package is typed, so the `unmodelled-package` lint is not expected either).
+The typed tests of `src/distrib` read all six: they walk the objects, edit one uncertainty and write
+the document back. The negative case of the math rule (a `definitionURL` nobody permits, which has to
+keep reporting) is a document built inside that test rather than a file here, because there is
+nothing to copy: it is deliberately invalid.
 
 ## The Hierarchical Model Composition fixtures
 

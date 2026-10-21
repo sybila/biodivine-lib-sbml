@@ -52,8 +52,8 @@ suite present):
 
 | number | value | command |
 | --- | --- | --- |
-| enabled rules in the comparison set | **215** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
-| documented-disabled rules | **9** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `fbc-20509`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
+| enabled rules in the comparison set | **420** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
+| documented-disabled rules | **15** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
 | `KnownDifference` entries | **113** (93 `Reported`, 20 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
 | unfiltered census | **2786 documents over 7524 events** (error 1118 / 1235; warning 2006 / 6285; info 4 / 4) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
@@ -147,6 +147,18 @@ compared yet, belongs here:
   * `10209`-`10213` and `10217` (the Version 1 expression-typing rules): they need the typed MathML
     tree and are a Level 3 Version 1 family, so comparing them against the Version 1 half would
     report every document of the family as missed while nothing is lost for the Version 2 half.
+  * `distrib-10101` and `distrib-10102` (the namespace declaration of the Distributions package):
+    the crate reports core rule 10102 for an element in an undefined SBML namespace and resolves
+    the declaration through `Sbml::declared_package_prefix`, which is the half it can answer.
+  * `distrib-10303` (`distrib:name`) and `distrib-20309` (`distrib:definitionURL`): both values are
+    `xs:string`, and the crate's only string matcher rejects characters `xs:string` admits (core
+    rule 10312 is its known false positive), so a check built on it would report valid documents.
+  * `distrib-20351`: the package's appendix gives `distrib-20350` and `distrib-20351` the same
+    sentence, so a check cannot tell the two apart; the crate reports `distrib-20350` for the pair.
+  * `distrib-10205`: the package widens the permitted `definitionURL` values of core rule 10205, and
+    the crate implements exactly that and reports a violation under `10205`, because a value outside
+    the widened set is not a Distributions value either. The id is never emitted, which is why it is
+    documented rather than compared.
 
 The library reports two kinds of issue, and the snapshots above treat them differently:
 

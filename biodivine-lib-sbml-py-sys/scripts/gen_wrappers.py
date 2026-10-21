@@ -48,6 +48,7 @@ MODULE_FILES = {
     "groups": "groups.rs",
     "multi": "multi.rs",
     "req": "req.rs",
+    "distrib": "distrib.rs",
     "math": "math_elements.rs",
 }
 
@@ -123,6 +124,36 @@ HAND_WRITTEN: dict[str, str] = {
     /// is left as it is, so this is `push` and not `append` of a list.
     fn push_species_feature(&self, feature: PySpeciesFeature) {
         self.inner.push_species_feature(feature.inner);
+    }
+''',
+    # The UncertML payload of a `drawFromDistribution` is a vector of raw XML elements, which none of
+    # the generated shapes covers (they answer a value, a wrapper or a list of one wrapper class).
+    # The Python form is a list of the `XmlElement` class, the same way `MathNode.raw_children`
+    # exposes the elements of a formula.
+    "distrib::DrawFromDistribution::payload": '''
+    /// The UncertML payload of this element, as raw XML elements.
+    ///
+    /// The payload is a foreign vocabulary the Distributions schema leaves open, so the library
+    /// preserves it and does not type it; a caller reads its content through the elements.
+    #[getter]
+    fn payload(&self) -> Vec<PyElement> {
+        self.inner
+            .payload()
+            .into_iter()
+            .map(|it| PyElement::from(it.element().clone()))
+            .collect()
+    }
+''',
+    # The statistics of an uncertainty are its direct children, so appending one is a method rather
+    # than a list operation; the Rust method returns `()`, which none of the generated shapes covers.
+    "distrib::Uncertainty::push_uncert_statistic": '''
+    /// Appends `value` as the last statistic of this uncertainty.
+    ///
+    /// The measures of an uncertainty are its direct children, so this is how it grows; an
+    /// uncertainty that writes its measures in a `listOfUncertParameters` container grows through
+    /// that list instead.
+    fn push_uncert_statistic(&self, value: PyUncertStatistic) {
+        self.inner.push_uncert_statistic(value.inner);
     }
 ''',
     # `cast` returns the Rust dispatch enumeration `RuleTypes`; the useful Python form is the

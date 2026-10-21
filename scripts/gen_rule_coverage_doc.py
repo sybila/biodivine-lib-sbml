@@ -58,9 +58,20 @@ GAPS = {
     "need a composed model rather than a document.",
     ("3", "2", "comp"): "See the Level 3 Version 1 note: the crate's tables for the package describe "
     "Version 1, and this checkout ships no Version 2 schema to extend them from.",
-    ("3", "1", "distrib"): "The Distributions package has no typed module and no corpus document binds "
-    "its namespace, so its rules cannot move the syntactic test suite. Its content is readable and "
-    "editable through the raw XML layer.",
+    ("3", "1", "distrib"): "The package has a typed module (`src/distrib`), and the rules this crate "
+    "reports under their own ids are the ones a reader of one element can answer: the attributes and "
+    "children each class permits, the required `distrib:type`, the data types and value spaces of "
+    "the attributes the package defines, the identifier space of the package, the arity of the "
+    "twelve distribution symbols the package adds to the MathML subset, the references a statistic "
+    "makes into the model, the attribute and child sets of each kind of statistic, and the "
+    "uniqueness of the measures of one uncertainty. Five rules are not reported: the two about the "
+    "namespace declaration itself, the two whose value is `xs:string`, and one whose appendix "
+    "sentence duplicates another rule's. `distrib-10205` is checked as the core rule 10205 states "
+    "it (the package widens its permitted `definitionURL` values) and is reported under `10205`. No "
+    "document of the corpus binds the package. The crate implements the released specification "
+    "(Version 1 Release 1, 2 April 2020) and, beside it, the two legacy classes of the RelaxNG schema "
+    "draft in the same directory (Version 0.14, March 2015), which describe a different element set; "
+    "`src/distrib` says which accessor belongs to which shape.",
     ("3", "1", "dyn"): "The Dynamic Structures package has no typed module and one corpus event; its "
     "rules need the `rateOf` machinery the core already has, which is the natural place to start. "
     "The two rows this table counts as `implemented` (one per version) are the draft appendix's "

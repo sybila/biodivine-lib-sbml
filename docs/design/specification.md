@@ -37,13 +37,12 @@ crate models with typed objects are:
 | groups (Groups) | sets of components that belong together, with the kind of relationship the set states | [`groups`](crate::groups) |
 | multi (Multi-state Species) | a species as a structure: species types declare the components, the components declare their states, and a species states which state it is in | [`multi`](crate::multi) |
 | req (Required Elements) | statements that another package or a custom annotation changes an object's mathematics, and whether the object is usable without it | [`req`](crate::req) |
+| distrib (Distributions) | the uncertainty of a value: its statistics, the spans they form, and the distribution symbols of the MathML subset | [`distrib`](crate::distrib) |
 | MathML | not a package, but the formula language the core embeds | [`math`](crate::math) |
 
-The other Level 3 packages (Multi-state Species, Distributions, Dynamic Structures, Rendering,
-Spatial Processes, Arrays) are readable and editable through the raw XML layer but have no typed
-module; the coverage page says which of their rules are implemented and, for each,
-what the gap is. Distributions is the one of them the crate has a rule for without having a type: it
-extends the permitted `definitionURL` values of core rule 10205, and that extension is table data.
+The other Level 3 packages (Dynamic Structures, Rendering, Spatial Processes, Arrays) are readable
+and editable through the raw XML layer but have no typed module; the coverage page says which of
+their rules are implemented and, for each, what the gap is.
 
 Typing a package does not mean validating it. The object model of a package is the set of its
 elements with typed accessors, and it is what makes a document's package content readable as
@@ -58,8 +57,17 @@ not checked are the two rules about the namespace declaration itself, the three 
 `xs:string`, and the one consistency rule; the crate's page for the package lists them by id. For
 req it is 12 of 17, and the five that are not checked are the two namespace-declaration rules, the
 two `xs:string` rules and one identifier rule; the page for that package lists them with what a later
-batch would need. The Required Elements package has no released specification document in this
-checkout: its appendices are the draft "Version 1 Release 0.5", which is what the crate implements.
+batch would need. For distrib it is 46 of 52, reported under the package's own ids, plus
+`distrib-10205`, which is the extension of core rule 10205 and is reported under the core id; the
+five that are not checked are the two namespace-declaration rules, the two `xs:string` rules and one
+rule the appendix duplicates.
+
+One package the crate types has no released specification document in this checkout, and a reader of
+its module page needs to know it: the Required Elements package's appendices are the draft "Version 1
+Release 0.5". The Distributions package *is* released, as Version 1 Release 1 (2 April 2020), but the
+RelaxNG schema beside it is an older draft of the same package and describes a different element set;
+the crate types the release and the two legacy classes of the schema, and [`crate::distrib`] says
+which accessor belongs to which shape.
 
 ## The shape of a document
 

@@ -8,18 +8,22 @@ macro_rules! extended_sbase_attributes {
 
 /// The children every `SBase`-derived element permits, plus the ones a caller adds.
 ///
-/// The three names in the middle are the extensions of `SBase` itself: every SBML object may carry a
+/// The names in the middle are the extensions of `SBase` itself: every SBML object may carry a
 /// `<listOfReplacedElements>` and a `<replacedBy>` (the Hierarchical Model Composition package,
-/// Section 3.1) and a `<listOfChangedMaths>` (the Required Elements package, Section 3.3), whichever
-/// package defines the object. They are here rather than in the rows because a row that forgot them
-/// would report a legal document, and the table test `every_sbase_element_permits_the_package_children`
-/// fails if a row is written out by hand and forgets.
+/// Section 3.1), a `<listOfChangedMaths>` (the Required Elements package, Section 3.3) and the two
+/// children of the Distributions package, a `<listOfUncertainties>` (the release) and a
+/// single `<uncertainty>` (the draft schema), whichever package defines the object. They are
+/// here rather than in the rows because a row that forgot them would report a legal document, and the
+/// table test `every_sbase_element_permits_the_package_children` fails if a row is written out by hand
+/// and forgets.
 ///
-/// The three exceptions are the elements of the `SBase`-extending packages themselves, whose rows are
+/// The exceptions are the elements of the `SBase`-extending packages themselves, whose rows are
 /// written out: `listOfChangedMaths` may not contain itself, and a `changedMath` may not carry a
 /// `listOfChangedMaths` at all (rule `req-20202`, which the specification states in prose too: the
 /// element "has no mathematical meaning and no child Math object, so it may not itself have a
-/// ChangedMath child").
+/// ChangedMath child"). `listOfUncertainties` is the third: it *holds* uncertainties, so the
+/// uniqueness table of the container cannot list `uncertainty` the way this macro does for every
+/// other row, and its row is written out below.
 macro_rules! extended_sbase_children {
     ($($y:expr),*) => {
         &[
@@ -28,6 +32,8 @@ macro_rules! extended_sbase_children {
             "listOfReplacedElements",
             "replacedBy",
             "listOfChangedMaths",
+            "listOfUncertainties",
+            "uncertainty",
             $($y),*
         ]
     };
@@ -103,7 +109,8 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
         "comp:required",
         "groups:required",
         "req:required",
-        "multi:required"
+        "multi:required",
+        "distrib:required"
     ),
     "model" => model_attributes!(),
     "listOfFunctionDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
@@ -285,10 +292,60 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  An intra species reaction has the content model of a reaction (the package says the class
     //  "inherits the Reaction class"), including the flux bounds FBC adds to every reaction.
     "intraSpeciesReaction" => extended_sbase_attributes!("reversible", "compartment", "fbc:lowerFluxBound", "fbc:upperFluxBound"),
+    //distrib package
+    //  Every class of the package is an `SBase`, so `metaid` and `sboTerm` are permitted everywhere, and
+    //  no class carries a core `id` or `name`: the package's own `distrib:id` and `distrib:name` are
+    //  the identifiers of these elements (the package exists for Level 3 Version 1 and Version 2
+    //  alike). The rows state the attribute sets of rules `distrib-20203`, `20301`, `20303`, `20311`,
+    //  `20312`, `20401`, `20404`, `20501` and `20503`; the two schema-generation elements have no
+    //  package rule at all, so their rows are the schema's content model and nothing more.
+    "listOfUncertainties" => &["metaid", "sboTerm"],
+    //  No core `id` or `name`: rule `distrib-20401` permits the two core attributes `metaid` and
+    //  `sboTerm` and nothing else of the core, so the row is written out rather than built from
+    //  `extended_sbase_attributes!`, whose first two entries are the two names this class does not
+    //  permit.
+    "uncertainty" => &["metaid", "sboTerm", "distrib:id", "distrib:name"],
+    "uncertParameter" => &[
+        "metaid",
+        "sboTerm",
+        "distrib:id",
+        "distrib:name",
+        "distrib:type",
+        "distrib:value",
+        "distrib:var",
+        "distrib:units",
+        "distrib:definitionURL",
+    ],
+    "uncertSpan" => &[
+        "metaid",
+        "sboTerm",
+        "distrib:id",
+        "distrib:name",
+        "distrib:type",
+        "distrib:value",
+        "distrib:var",
+        "distrib:units",
+        "distrib:definitionURL",
+        "distrib:valueLower",
+        "distrib:valueUpper",
+        "distrib:varLower",
+        "distrib:varUpper",
+    ],
+    "listOfUncertParameters" => &["metaid", "sboTerm", "distrib:id", "distrib:name"],
+    "drawFromDistribution" => ALLOWED_SBASE_ATTRIBUTES,
+    "distribInput" => extended_sbase_attributes!("distrib:id", "distrib:name", "distrib:index"),
+    "listOfDistribInputs" => ALLOWED_SBASE_ATTRIBUTES,
 };
 
 // <String> attributes are omitted as their value is always considered valid nevertheless the actual value
 pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
+    //distrib package
+    //  The draft schema's `distrib:index` is a non-negative integer and no rule of the package
+    //  states its type, so the row is what reports a value that does not parse: the document pass
+    //  runs the type check over the elements of this package (`crate::distrib::validation`), and the
+    //  report is the crate's own sanity check. Every other attribute of the package is typed by a
+    //  row of `constants::package_value_rules`, which reports it under the specification's rule.
+    "distribInput" => &[("distrib:index", "positive_int")],
     "sbml" => &[
         ("level", "positive_int"),
         ("version", "positive_int"),
@@ -300,6 +357,11 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
         // is not a boolean is reported as the library's `SANITY_CHECK` lint, not under a rule of the
         // package. See `crate::req` for the whole of the treatment.
         ("req:required", "boolean"),
+        // Distributions states two rules about its `required` attribute, and both are rows of the
+        // value-rule table (`distrib-20102` for the type, `distrib-20103` for the value); the type row
+        // here is what reports a value that is not a boolean at all when the other rows are not
+        // consulted. See `crate::distrib`.
+        ("distrib:required", "boolean"),
     ],
     "model" => &[("fbc:strict", "boolean")],
     "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
@@ -514,6 +576,14 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "speciesFeatureValue" => &["multi:value"],
     "speciesTypeComponentMapInProduct" => &["multi:reactant", "multi:reactantComponent", "multi:productComponent"],
     "compartmentReference" => &["multi:compartment"],
+    //distrib package
+    //  The required attribute of each statistic class (rules `distrib-20303` and `distrib-20503`), and
+    //  the one required attribute of the draft schema's `distribInput`, for which the package
+    //  states no rule: a missing `distrib:index` is reported by the crate's own sanity check, because
+    //  no specification rule names it.
+    "uncertParameter" => &["distrib:type"],
+    "uncertSpan" => &["distrib:type"],
+    "distribInput" => &["distrib:index"],
 };
 
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -589,6 +659,10 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfSpeciesFeatureValues" => &["speciesFeatureValue"], // multi-21408
     "listOfCompartmentReferences" => &["compartmentReference"], // multi-20307
     "listOfSpeciesTypeComponentMapsInProduct" => &["speciesTypeComponentMapInProduct"], // multi-21801
+    //distrib package
+    //  The draft schema makes the input list of a draw a `oneOrMore` container, and no rule of
+    //  the package states it, so a present but empty list is reported by the crate's sanity check.
+    "listOfDistribInputs" => &["distribInput"],
 };
 
 pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -603,7 +677,10 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     ],
     "model" => model_children!(),
     "listOfFunctionDefinitions" => extended_sbase_children!("functionDefinition"),
-    "functionDefinition" => extended_sbase_children!("math"),
+    //  A function definition carries a `math` child, and the draft schema of the Distributions
+    //  package adds its `drawFromDistribution` alternative to it: the two are alternatives of the
+    //  same content model, and the package states no rule that forbids writing both.
+    "functionDefinition" => extended_sbase_children!("math", "drawFromDistribution"),
     "listOfUnitDefinitions" => extended_sbase_children!("unitDefinition"),
     "unitDefinition" => extended_sbase_children!("listOfUnits"),
     "listOfUnits" => extended_sbase_children!("unit"),
@@ -685,6 +762,33 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfCurveSegments" => extended_sbase_children!("curveSegment"),
     "curveSegment" => extended_sbase_children!("start", "basePoint1", "basePoint2", "end"),
     "dimensions" => ALLOWED_SBASE_CHILDREN,
+    //distrib package
+    //  The item elements of the two release containers, the children of the three classes, and the
+    //  two schema-generation elements. The `listOfUncertainties` row is written with the item it
+    //  holds and the macro carries the rest: a container of the package is an `SBase` as well, so it
+    //  may carry the comp and req children like any other object, and the macro is how every row of
+    //  this table says so.
+    "listOfUncertainties" => extended_sbase_children!("uncertainty"),
+    //  A `uncertainty` holds its measures in either of the two shapes (`crate::distrib` states both),
+    //  and no other element of the package. The two nested children are the shapes; the items
+    //  themselves repeat, which is a property of the uniqueness table below.
+    "uncertainty" => extended_sbase_children!(
+        "uncertParameter",
+        "uncertSpan",
+        "listOfUncertParameters"
+    ),
+    //  A statistic may carry the MathML formula of its distribution and a nested parameter list; both
+    //  are permitted here and forbidden by a rule for the kinds that may not have them
+    //  (`distrib-20353` and `distrib-20554`), because the class of the element does not decide it.
+    "uncertParameter" => extended_sbase_children!("math", "listOfUncertParameters"),
+    "uncertSpan" => extended_sbase_children!("math", "listOfUncertParameters"),
+    "listOfUncertParameters" => extended_sbase_children!("uncertParameter", "uncertSpan"),
+    //  The draft schema: a `drawFromDistribution` holds its inputs and the UncertML payload, and
+    //  the payload is a foreign vocabulary that this table does not describe (the check skips a child
+    //  of an unmodelled namespace), so the row is the container and nothing else.
+    "drawFromDistribution" => extended_sbase_children!("listOfDistribInputs"),
+    "distribInput" => ALLOWED_SBASE_CHILDREN,
+    "listOfDistribInputs" => extended_sbase_children!("distribInput"),
     //fbc package
     "objective" => extended_sbase_children!("listOfFluxObjectives"),
     "listOfFluxObjectives" => extended_sbase_children!("fluxObjective"),
@@ -814,7 +918,10 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     ],
     "model" => model_children!(),
     "listOfFunctionDefinitions" => extended_sbase_children!(),
-    "functionDefinition" => extended_sbase_children!("math"),
+    //  A function definition carries a `math` child, and the draft schema of the Distributions
+    //  package adds its `drawFromDistribution` alternative to it: the two are alternatives of the
+    //  same content model, and the package states no rule that forbids writing both.
+    "functionDefinition" => extended_sbase_children!("math", "drawFromDistribution"),
     "listOfUnitDefinitions" => extended_sbase_children!(),
     "unitDefinition" => extended_sbase_children!("listOfUnits"),
     "listOfUnits" => extended_sbase_children!(),
@@ -850,6 +957,27 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "delay" => extended_sbase_children!("math"),
     "listOfEventAssignments" => extended_sbase_children!(),
     "eventAssignment" => extended_sbase_children!("math"),
+    //distrib package
+    //  The container of uncertainties is unique on any object (rule `distrib-20201`), and its row is
+    //  written out for the reason the req rows give: the macro carries a single `uncertainty` child,
+    //  and an item of *this* container must be allowed to repeat, so the item name may not be in the
+    //  row. The other four rows state the uniqueness of the two containers of a statistic (rule
+    //  `distrib-20304`) and of the nested list of an uncertainty (rule `distrib-20403`).
+    "listOfUncertainties" => &[
+        "notes",
+        "annotation",
+        "listOfReplacedElements",
+        "replacedBy",
+        "listOfChangedMaths",
+        "listOfUncertainties",
+    ],
+    "uncertainty" => extended_sbase_children!("listOfUncertParameters"),
+    "uncertParameter" => extended_sbase_children!("math", "listOfUncertParameters"),
+    "uncertSpan" => extended_sbase_children!("math", "listOfUncertParameters"),
+    "listOfUncertParameters" => extended_sbase_children!(),
+    "drawFromDistribution" => extended_sbase_children!("listOfDistribInputs"),
+    "distribInput" => extended_sbase_children!(),
+    "listOfDistribInputs" => extended_sbase_children!(),
     //layout package
     "layout" => extended_sbase_children!("dimensions", "listOfCompartmentGlyphs", "listOfSpeciesGlyphs", "listOfReactionGlyphs", "listOfTextGlyphs", "listOfAdditionalGraphicalObjects"),
     "listOfLayouts" => extended_sbase_children!(),
@@ -1035,9 +1163,10 @@ pub(crate) struct DefinitionUrlExtension {
 ///
 /// One row per package, and the values are the package's own: the Distributions row is the twelve
 /// values of rule `distrib-10205` (`sbml-level-3/version-1/distrib/apdx-validation.tex`), which
-/// states them as an extension of the core rule. The package has no other representation in this
-/// crate (see [`NS_DISTRIB`](crate::constants::namespaces::NS_DISTRIB)), so this row is the whole of
-/// the crate's Distributions support.
+/// states them as an extension of the core rule. The row is the one part of the package that a
+/// document can use without any typed object, because it widens a rule of the core: the check that
+/// reads it reports a violation under `10205`, which is the rule it extends, and the package's own
+/// module ([`crate::distrib`]) is where the rest of the package lives.
 pub(crate) const MATHML_PACKAGE_DEFINITION_URLS: &[DefinitionUrlExtension] =
     &[DefinitionUrlExtension {
         package: crate::constants::namespaces::NS_DISTRIB,

@@ -32,27 +32,27 @@ fails when they do not add up to the inventory.
 | --- | --- | --- | --- | --- | --- |
 | `foreign` | an item re-exported from another crate | **bound** | {n/a: the other crate binds it} | The item is not this crate's type: `biodivine-lib-xml-dom` declares it, and its own `_sys` crate binds it. Python sees the one class of that crate (`biodivine_sys.xml_dom`), which is what makes the two libraries share document types instead of duplicating them. | 1 |
 | `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 18 |
-| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 98 |
-| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 219 |
-| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 94 |
+| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 104 |
+| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 242 |
+| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 101 |
 | `math-accessor` | a MathML accessor | **bound** | `<Owner>.<name>` | Returns `MathNode` (a typed formula node) or a unit conversion; both have Python classes. | 47 |
 | `supertype-constructor` | the omitted constructor of a supertype | **not bound** | - (the concrete classes have constructors) | `AbstractRule`, `AbstractTerm`, `Association`, `SpeciesType` and `AbstractSpeciesFeature` are supertypes whose first declared name is that of a concrete sibling, so the crate deliberately omits their generated identity constructor: a bare element of such a type is not what a caller wants. The concrete classes (`AlgebraicRule`, `DefaultTerm`, `GeneProductRef`, `MultiSpeciesType`, `SpeciesFeature`, ...) have their constructors, and the declared form of the omitted one is still reachable through those. | 1 |
-| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 161 |
+| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 171 |
 | `lookup` | a lookup by element or by identifier | **bound** | `<Owner>.<name>` | Answers a question about an element or a document; the element argument is the xml-dom `Element` the binding already exposes. | 3 |
-| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 688 |
-| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 83 |
-| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 99 |
-| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 99 |
+| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 901 |
+| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 88 |
+| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 105 |
+| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 105 |
 | `xml-default` | the `XmlDefault` constructor | **bound** | <Owner>.default | The trait's `default(document)` is the same as the generated `new_empty(document)`; the binding exposes it under the name the Rust API gives it. | 13 |
-| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 693 |
-| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 2116 |
-| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 197 |
+| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 735 |
+| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 2212 |
+| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 209 |
 | `value-newtype` | an SBML value type (`SId`, `MetaId`, `SboTerm`) | **not bound** | - (a `str` in Python) | A distinct Rust type for a value, not an element wrapper: it exists so that an identifier cannot be confused with a name inside Rust. Python passes the string, and the accessor validates it (`SId::try_from`), raising `ValueError` on a malformed identifier -- which is the same error the Rust conversion produces. | 3 |
 | `value-conversion` | a `XmlPropertyType` conversion member | **not bound** | - (the accessor converts the string) | The read/write half of the attribute conversion (`try_get`, `set`, `trims_whitespace`). It is what the flattened accessors call; Python sees the value (a number, a bool, a string) and never the conversion, exactly as `XmlProperty` hides it in Rust. | 36 |
-| `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 110 |
-| `blanket-listing` | a member of the blanket `XmlSubtype` implementation on a supertype | **not bound** | - (the cast belongs to the subtypes) | Rustdoc lists the blanket `XmlSubtype` implementation on every wrapper type page, but it applies only to the *subtypes*: this type is a supertype (`impl XmlSupertype for it`), so the cast has no target. The same operations are bound on each subtype class (rule `subtype-cast`), which is where Python calls them. | 16 |
-| `supertype-cast` | a generic subtype lookup | **not bound** | - (the subtype class carries the same cast) | `try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and `is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of the subtype class (rule `subtype-cast`), so no capability is lost. | 44 |
-| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 28 |
+| `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 118 |
+| `blanket-listing` | a member of the blanket `XmlSubtype` implementation on a supertype | **not bound** | - (the cast belongs to the subtypes) | Rustdoc lists the blanket `XmlSubtype` implementation on every wrapper type page, but it applies only to the *subtypes*: this type is a supertype (`impl XmlSupertype for it`), so the cast has no target. The same operations are bound on each subtype class (rule `subtype-cast`), which is where Python calls them. | 17 |
+| `supertype-cast` | a generic subtype lookup | **not bound** | - (the subtype class carries the same cast) | `try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and `is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of the subtype class (rule `subtype-cast`), so no capability is lost. | 48 |
+| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 31 |
 | `bound-type-member` | an inherent member of a bound non-wrapper type | **bound** | <Owner>.<name> | An inherent method of a type the binding exposes as a class (`MathNode`, `MathNodeKind`, `MathOperator`, `MathConstant`, `MathSymbol`, `SbmlUnits`, `RuleSet`, `RuleDescriptor`, `SbmlIssue`, `ExtensionError`): it becomes a method or a classmethod of that class. | 42 |
 | `foreign-member` | a member of an item re-exported from another crate | **not bound** | - (the other crate binds it) | The type belongs to `biodivine-lib-xml-dom`, and its operations are bound by that crate's `_sys` crate: Python calls them on the `xml_dom` class of the same object. | 57 |
 | `trait` | a trait | **not bound** | - (its capabilities arrive as class members) | A Rust trait is not a Python object: a Python class cannot implement it, and its methods are reached through the classes that implement it (see the rule that binds them). | 20 |
@@ -96,11 +96,11 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **5790 items** in total, of which **2650 are bound** and **3140 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6234 items** in total, of which **2973 are bound** and **3261 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **5269** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **521** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 5269 + 12 + 521 - 12 = 5790.
+The three parts add up to that total: **5711** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **523** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 5711 + 12 + 523 - 12 = 6234.
 
-The second, independent measure is a scan of the crate sources, which finds 628 `pub fn`, 128 `pub struct`, 22 `pub enum`, 20 `pub trait`, 61 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The second, independent measure is a scan of the crate sources, which finds 666 `pub fn`, 134 `pub struct`, 22 `pub enum`, 20 `pub trait`, 65 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 
@@ -259,6 +259,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `Sbml::try_from_element` | method (SbmlObject) | bound | Sbml.try_from_element | `sbml-object-identity` |
 | `Sbml::try_into` | method (TryInto) | not bound | - | `standard` |
 | `Sbml::type_id` | method (Any) | not bound | - | `standard` |
+| `Sbml::uncertainties` | method (SBase) | bound | Sbml.uncertainties | `trait-accessor` |
+| `Sbml::uncertainty` | method (SBase) | bound | Sbml.uncertainty | `trait-accessor` |
 | `Sbml::validate` | method | bound | Sbml.validate | `exception` |
 | `Sbml::validate_with` | method | not bound | - | `exception` |
 | `Sbml::version` | method | bound | Sbml.version | `exception` |
@@ -391,6 +393,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `comp::Deletion::try_from_element` | method (SbmlObject) | bound | Deletion.try_from_element | `sbml-object-identity` |
 | `comp::Deletion::try_into` | method (TryInto) | not bound | - | `standard` |
 | `comp::Deletion::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::Deletion::uncertainties` | method (SBase) | bound | Deletion.uncertainties | `trait-accessor` |
+| `comp::Deletion::uncertainty` | method (SBase) | bound | Deletion.uncertainty | `trait-accessor` |
 | `comp::Deletion::upcast` | method (XmlSubtype) | bound | Deletion.upcast | `subtype-cast` |
 | `comp::Deletion::xml_element` | method (XmlWrapper) | bound | Deletion.element | `xml-wrapper` |
 | `comp::ExternalModelDefinition` | struct | bound | ExternalModelDefinition | `wrapper-type` |
@@ -435,6 +439,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `comp::ExternalModelDefinition::try_from_element` | method (SbmlObject) | bound | ExternalModelDefinition.try_from_element | `sbml-object-identity` |
 | `comp::ExternalModelDefinition::try_into` | method (TryInto) | not bound | - | `standard` |
 | `comp::ExternalModelDefinition::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::uncertainties` | method (SBase) | bound | ExternalModelDefinition.uncertainties | `trait-accessor` |
+| `comp::ExternalModelDefinition::uncertainty` | method (SBase) | bound | ExternalModelDefinition.uncertainty | `trait-accessor` |
 | `comp::ExternalModelDefinition::xml_element` | method (XmlWrapper) | bound | ExternalModelDefinition.element | `xml-wrapper` |
 | `comp::ModelDefinition` | struct | bound | ModelDefinition | `wrapper-type` |
 | `comp::ModelDefinition::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -478,6 +484,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `comp::ModelDefinition::try_from_element` | method (SbmlObject) | bound | ModelDefinition.try_from_element | `sbml-object-identity` |
 | `comp::ModelDefinition::try_into` | method (TryInto) | not bound | - | `standard` |
 | `comp::ModelDefinition::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::ModelDefinition::uncertainties` | method (SBase) | bound | ModelDefinition.uncertainties | `trait-accessor` |
+| `comp::ModelDefinition::uncertainty` | method (SBase) | bound | ModelDefinition.uncertainty | `trait-accessor` |
 | `comp::ModelDefinition::upcast` | method (XmlSubtype) | bound | ModelDefinition.upcast | `subtype-cast` |
 | `comp::ModelDefinition::xml_element` | method (XmlWrapper) | bound | ModelDefinition.element | `xml-wrapper` |
 | `comp::Port` | struct | bound | Port | `wrapper-type` |
@@ -522,6 +530,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `comp::Port::try_from_element` | method (SbmlObject) | bound | Port.try_from_element | `sbml-object-identity` |
 | `comp::Port::try_into` | method (TryInto) | not bound | - | `standard` |
 | `comp::Port::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::Port::uncertainties` | method (SBase) | bound | Port.uncertainties | `trait-accessor` |
+| `comp::Port::uncertainty` | method (SBase) | bound | Port.uncertainty | `trait-accessor` |
 | `comp::Port::upcast` | method (XmlSubtype) | bound | Port.upcast | `subtype-cast` |
 | `comp::Port::xml_element` | method (XmlWrapper) | bound | Port.element | `xml-wrapper` |
 | `comp::ReplacedBy` | struct | bound | ReplacedBy | `wrapper-type` |
@@ -567,6 +577,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `comp::ReplacedBy::try_from_element` | method (SbmlObject) | bound | ReplacedBy.try_from_element | `sbml-object-identity` |
 | `comp::ReplacedBy::try_into` | method (TryInto) | not bound | - | `standard` |
 | `comp::ReplacedBy::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::ReplacedBy::uncertainties` | method (SBase) | bound | ReplacedBy.uncertainties | `trait-accessor` |
+| `comp::ReplacedBy::uncertainty` | method (SBase) | bound | ReplacedBy.uncertainty | `trait-accessor` |
 | `comp::ReplacedBy::upcast` | method (XmlSubtype) | bound | ReplacedBy.upcast | `subtype-cast` |
 | `comp::ReplacedBy::xml_element` | method (XmlWrapper) | bound | ReplacedBy.element | `xml-wrapper` |
 | `comp::ReplacedElement` | struct | bound | ReplacedElement | `wrapper-type` |
@@ -614,6 +626,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `comp::ReplacedElement::try_from_element` | method (SbmlObject) | bound | ReplacedElement.try_from_element | `sbml-object-identity` |
 | `comp::ReplacedElement::try_into` | method (TryInto) | not bound | - | `standard` |
 | `comp::ReplacedElement::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::ReplacedElement::uncertainties` | method (SBase) | bound | ReplacedElement.uncertainties | `trait-accessor` |
+| `comp::ReplacedElement::uncertainty` | method (SBase) | bound | ReplacedElement.uncertainty | `trait-accessor` |
 | `comp::ReplacedElement::upcast` | method (XmlSubtype) | bound | ReplacedElement.upcast | `subtype-cast` |
 | `comp::ReplacedElement::xml_element` | method (XmlWrapper) | bound | ReplacedElement.element | `xml-wrapper` |
 | `comp::SBaseRef` | struct | bound | SBaseRef | `wrapper-type` |
@@ -664,6 +678,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `comp::SBaseRef::try_from_element` | method (SbmlObject) | bound | SBaseRef.try_from_element | `sbml-object-identity` |
 | `comp::SBaseRef::try_into` | method (TryInto) | not bound | - | `standard` |
 | `comp::SBaseRef::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::SBaseRef::uncertainties` | method (SBase) | bound | SBaseRef.uncertainties | `trait-accessor` |
+| `comp::SBaseRef::uncertainty` | method (SBase) | bound | SBaseRef.uncertainty | `trait-accessor` |
 | `comp::SBaseRef::unit_ref` | method | bound | SBaseRef.unit_ref | `property` |
 | `comp::SBaseRef::xml_element` | method (XmlWrapper) | bound | SBaseRef.element | `xml-wrapper` |
 | `comp::Submodel` | struct | bound | Submodel | `wrapper-type` |
@@ -709,6 +725,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `comp::Submodel::try_from_element` | method (SbmlObject) | bound | Submodel.try_from_element | `sbml-object-identity` |
 | `comp::Submodel::try_into` | method (TryInto) | not bound | - | `standard` |
 | `comp::Submodel::type_id` | method (Any) | not bound | - | `standard` |
+| `comp::Submodel::uncertainties` | method (SBase) | bound | Submodel.uncertainties | `trait-accessor` |
+| `comp::Submodel::uncertainty` | method (SBase) | bound | Submodel.uncertainty | `trait-accessor` |
 | `comp::Submodel::xml_element` | method (XmlWrapper) | bound | Submodel.element | `xml-wrapper` |
 | `constraint::And` | struct | bound | And | `wrapper-type` |
 | `constraint::And::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -752,6 +770,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::And::try_from_element` | method (SbmlObject) | bound | And.try_from_element | `sbml-object-identity` |
 | `constraint::And::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::And::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::And::uncertainties` | method (SBase) | bound | And.uncertainties | `trait-accessor` |
+| `constraint::And::uncertainty` | method (SBase) | bound | And.uncertainty | `trait-accessor` |
 | `constraint::And::upcast` | method (XmlSubtype) | bound | And.upcast | `subtype-cast` |
 | `constraint::And::xml_element` | method (XmlWrapper) | bound | And.element | `xml-wrapper` |
 | `constraint::Association` | struct | bound | Association | `wrapper-type` |
@@ -796,6 +816,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::Association::try_from_element` | method (SbmlObject) | bound | Association.try_from_element | `sbml-object-identity` |
 | `constraint::Association::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::Association::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::Association::uncertainties` | method (SBase) | bound | Association.uncertainties | `trait-accessor` |
+| `constraint::Association::uncertainty` | method (SBase) | bound | Association.uncertainty | `trait-accessor` |
 | `constraint::Association::xml_element` | method (XmlWrapper) | bound | Association.element | `xml-wrapper` |
 | `constraint::FbcReaction` | struct | bound | FbcReaction | `wrapper-type` |
 | `constraint::FbcReaction::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -840,6 +862,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::FbcReaction::try_from_element` | method (SbmlObject) | bound | FbcReaction.try_from_element | `sbml-object-identity` |
 | `constraint::FbcReaction::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::FbcReaction::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::FbcReaction::uncertainties` | method (SBase) | bound | FbcReaction.uncertainties | `trait-accessor` |
+| `constraint::FbcReaction::uncertainty` | method (SBase) | bound | FbcReaction.uncertainty | `trait-accessor` |
 | `constraint::FbcReaction::upcast` | method (XmlSubtype) | bound | FbcReaction.upcast | `subtype-cast` |
 | `constraint::FbcReaction::upper_flux_bound` | method | bound | FbcReaction.upper_flux_bound | `property` |
 | `constraint::FbcReaction::xml_element` | method (XmlWrapper) | bound | FbcReaction.element | `xml-wrapper` |
@@ -886,6 +910,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::FbcSpecies::try_from_element` | method (SbmlObject) | bound | FbcSpecies.try_from_element | `sbml-object-identity` |
 | `constraint::FbcSpecies::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::FbcSpecies::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::FbcSpecies::uncertainties` | method (SBase) | bound | FbcSpecies.uncertainties | `trait-accessor` |
+| `constraint::FbcSpecies::uncertainty` | method (SBase) | bound | FbcSpecies.uncertainty | `trait-accessor` |
 | `constraint::FbcSpecies::upcast` | method (XmlSubtype) | bound | FbcSpecies.upcast | `subtype-cast` |
 | `constraint::FbcSpecies::xml_element` | method (XmlWrapper) | bound | FbcSpecies.element | `xml-wrapper` |
 | `constraint::FbcType` | enum | bound | FbcType | `value-enum` |
@@ -954,6 +980,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::FluxObjective::try_from_element` | method (SbmlObject) | bound | FluxObjective.try_from_element | `sbml-object-identity` |
 | `constraint::FluxObjective::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::FluxObjective::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::FluxObjective::uncertainties` | method (SBase) | bound | FluxObjective.uncertainties | `trait-accessor` |
+| `constraint::FluxObjective::uncertainty` | method (SBase) | bound | FluxObjective.uncertainty | `trait-accessor` |
 | `constraint::FluxObjective::xml_element` | method (XmlWrapper) | bound | FluxObjective.element | `xml-wrapper` |
 | `constraint::GeneProduct` | struct | bound | GeneProduct | `wrapper-type` |
 | `constraint::GeneProduct::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -996,6 +1024,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::GeneProduct::try_from_element` | method (SbmlObject) | bound | GeneProduct.try_from_element | `sbml-object-identity` |
 | `constraint::GeneProduct::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::GeneProduct::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::GeneProduct::uncertainties` | method (SBase) | bound | GeneProduct.uncertainties | `trait-accessor` |
+| `constraint::GeneProduct::uncertainty` | method (SBase) | bound | GeneProduct.uncertainty | `trait-accessor` |
 | `constraint::GeneProduct::xml_element` | method (XmlWrapper) | bound | GeneProduct.element | `xml-wrapper` |
 | `constraint::GeneProductAssociation` | struct | bound | GeneProductAssociation | `wrapper-type` |
 | `constraint::GeneProductAssociation::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1038,6 +1068,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::GeneProductAssociation::try_from_element` | method (SbmlObject) | bound | GeneProductAssociation.try_from_element | `sbml-object-identity` |
 | `constraint::GeneProductAssociation::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::GeneProductAssociation::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::GeneProductAssociation::uncertainties` | method (SBase) | bound | GeneProductAssociation.uncertainties | `trait-accessor` |
+| `constraint::GeneProductAssociation::uncertainty` | method (SBase) | bound | GeneProductAssociation.uncertainty | `trait-accessor` |
 | `constraint::GeneProductAssociation::xml_element` | method (XmlWrapper) | bound | GeneProductAssociation.element | `xml-wrapper` |
 | `constraint::GeneProductRef` | struct | bound | GeneProductRef | `wrapper-type` |
 | `constraint::GeneProductRef::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1082,6 +1114,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::GeneProductRef::try_from_element` | method (SbmlObject) | bound | GeneProductRef.try_from_element | `sbml-object-identity` |
 | `constraint::GeneProductRef::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::GeneProductRef::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::GeneProductRef::uncertainties` | method (SBase) | bound | GeneProductRef.uncertainties | `trait-accessor` |
+| `constraint::GeneProductRef::uncertainty` | method (SBase) | bound | GeneProductRef.uncertainty | `trait-accessor` |
 | `constraint::GeneProductRef::upcast` | method (XmlSubtype) | bound | GeneProductRef.upcast | `subtype-cast` |
 | `constraint::GeneProductRef::xml_element` | method (XmlWrapper) | bound | GeneProductRef.element | `xml-wrapper` |
 | `constraint::Objective` | struct | bound | Objective | `wrapper-type` |
@@ -1125,6 +1159,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::Objective::try_from_element` | method (SbmlObject) | bound | Objective.try_from_element | `sbml-object-identity` |
 | `constraint::Objective::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::Objective::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::Objective::uncertainties` | method (SBase) | bound | Objective.uncertainties | `trait-accessor` |
+| `constraint::Objective::uncertainty` | method (SBase) | bound | Objective.uncertainty | `trait-accessor` |
 | `constraint::Objective::xml_element` | method (XmlWrapper) | bound | Objective.element | `xml-wrapper` |
 | `constraint::Or` | struct | bound | Or | `wrapper-type` |
 | `constraint::Or::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1168,6 +1204,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `constraint::Or::try_from_element` | method (SbmlObject) | bound | Or.try_from_element | `sbml-object-identity` |
 | `constraint::Or::try_into` | method (TryInto) | not bound | - | `standard` |
 | `constraint::Or::type_id` | method (Any) | not bound | - | `standard` |
+| `constraint::Or::uncertainties` | method (SBase) | bound | Or.uncertainties | `trait-accessor` |
+| `constraint::Or::uncertainty` | method (SBase) | bound | Or.uncertainty | `trait-accessor` |
 | `constraint::Or::upcast` | method (XmlSubtype) | bound | Or.upcast | `subtype-cast` |
 | `constraint::Or::xml_element` | method (XmlWrapper) | bound | Or.element | `xml-wrapper` |
 | `core::AbstractRule` | struct | bound | AbstractRule | `wrapper-type` |
@@ -1215,6 +1253,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::AbstractRule::try_from_element` | method (SbmlObject) | bound | AbstractRule.try_from_element | `sbml-object-identity` |
 | `core::AbstractRule::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::AbstractRule::type_id` | method (Any) | not bound | - | `standard` |
+| `core::AbstractRule::uncertainties` | method (SBase) | bound | AbstractRule.uncertainties | `trait-accessor` |
+| `core::AbstractRule::uncertainty` | method (SBase) | bound | AbstractRule.uncertainty | `trait-accessor` |
 | `core::AbstractRule::xml_element` | method (XmlWrapper) | bound | AbstractRule.element | `xml-wrapper` |
 | `core::AlgebraicRule` | struct | bound | AlgebraicRule | `wrapper-type` |
 | `core::AlgebraicRule::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1260,6 +1300,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::AlgebraicRule::try_from_element` | method (SbmlObject) | bound | AlgebraicRule.try_from_element | `sbml-object-identity` |
 | `core::AlgebraicRule::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::AlgebraicRule::type_id` | method (Any) | not bound | - | `standard` |
+| `core::AlgebraicRule::uncertainties` | method (SBase) | bound | AlgebraicRule.uncertainties | `trait-accessor` |
+| `core::AlgebraicRule::uncertainty` | method (SBase) | bound | AlgebraicRule.uncertainty | `trait-accessor` |
 | `core::AlgebraicRule::upcast` | method (XmlSubtype) | bound | AlgebraicRule.upcast | `subtype-cast` |
 | `core::AlgebraicRule::xml_element` | method (XmlWrapper) | bound | AlgebraicRule.element | `xml-wrapper` |
 | `core::AssignmentRule` | struct | bound | AssignmentRule | `wrapper-type` |
@@ -1306,6 +1348,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::AssignmentRule::try_from_element` | method (SbmlObject) | bound | AssignmentRule.try_from_element | `sbml-object-identity` |
 | `core::AssignmentRule::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::AssignmentRule::type_id` | method (Any) | not bound | - | `standard` |
+| `core::AssignmentRule::uncertainties` | method (SBase) | bound | AssignmentRule.uncertainties | `trait-accessor` |
+| `core::AssignmentRule::uncertainty` | method (SBase) | bound | AssignmentRule.uncertainty | `trait-accessor` |
 | `core::AssignmentRule::upcast` | method (XmlSubtype) | bound | AssignmentRule.upcast | `subtype-cast` |
 | `core::AssignmentRule::variable` | method | bound | AssignmentRule.variable | `property` |
 | `core::AssignmentRule::xml_element` | method (XmlWrapper) | bound | AssignmentRule.element | `xml-wrapper` |
@@ -1406,6 +1450,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Compartment::try_from_element` | method (SbmlObject) | bound | Compartment.try_from_element | `sbml-object-identity` |
 | `core::Compartment::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Compartment::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Compartment::uncertainties` | method (SBase) | bound | Compartment.uncertainties | `trait-accessor` |
+| `core::Compartment::uncertainty` | method (SBase) | bound | Compartment.uncertainty | `trait-accessor` |
 | `core::Compartment::units` | method | bound | Compartment.units | `property` |
 | `core::Compartment::xml_element` | method (XmlWrapper) | bound | Compartment.element | `xml-wrapper` |
 | `core::Constraint` | struct | bound | Constraint | `wrapper-type` |
@@ -1450,6 +1496,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Constraint::try_from_element` | method (SbmlObject) | bound | Constraint.try_from_element | `sbml-object-identity` |
 | `core::Constraint::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Constraint::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Constraint::uncertainties` | method (SBase) | bound | Constraint.uncertainties | `trait-accessor` |
+| `core::Constraint::uncertainty` | method (SBase) | bound | Constraint.uncertainty | `trait-accessor` |
 | `core::Constraint::xml_element` | method (XmlWrapper) | bound | Constraint.element | `xml-wrapper` |
 | `core::Delay` | struct | bound | Delay | `wrapper-type` |
 | `core::Delay::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1492,6 +1540,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Delay::try_from_element` | method (SbmlObject) | bound | Delay.try_from_element | `sbml-object-identity` |
 | `core::Delay::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Delay::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Delay::uncertainties` | method (SBase) | bound | Delay.uncertainties | `trait-accessor` |
+| `core::Delay::uncertainty` | method (SBase) | bound | Delay.uncertainty | `trait-accessor` |
 | `core::Delay::xml_element` | method (XmlWrapper) | bound | Delay.element | `xml-wrapper` |
 | `core::Event` | struct | bound | Event | `wrapper-type` |
 | `core::Event::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1537,6 +1587,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Event::try_from_element` | method (SbmlObject) | bound | Event.try_from_element | `sbml-object-identity` |
 | `core::Event::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Event::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Event::uncertainties` | method (SBase) | bound | Event.uncertainties | `trait-accessor` |
+| `core::Event::uncertainty` | method (SBase) | bound | Event.uncertainty | `trait-accessor` |
 | `core::Event::use_values_from_trigger_time` | method | bound | Event.use_values_from_trigger_time | `property` |
 | `core::Event::xml_element` | method (XmlWrapper) | bound | Event.element | `xml-wrapper` |
 | `core::EventAssignment` | struct | bound | EventAssignment | `wrapper-type` |
@@ -1580,6 +1632,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::EventAssignment::try_from_element` | method (SbmlObject) | bound | EventAssignment.try_from_element | `sbml-object-identity` |
 | `core::EventAssignment::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::EventAssignment::type_id` | method (Any) | not bound | - | `standard` |
+| `core::EventAssignment::uncertainties` | method (SBase) | bound | EventAssignment.uncertainties | `trait-accessor` |
+| `core::EventAssignment::uncertainty` | method (SBase) | bound | EventAssignment.uncertainty | `trait-accessor` |
 | `core::EventAssignment::variable` | method | bound | EventAssignment.variable | `property` |
 | `core::EventAssignment::xml_element` | method (XmlWrapper) | bound | EventAssignment.element | `xml-wrapper` |
 | `core::FunctionDefinition` | struct | bound | FunctionDefinition | `wrapper-type` |
@@ -1601,6 +1655,7 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::FunctionDefinition::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::FunctionDefinition::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::FunctionDefinition::default` | method (XmlDefault) | bound | FunctionDefinition.default | `xml-default` |
+| `core::FunctionDefinition::draw_from_distribution` | method | bound | FunctionDefinition.draw_from_distribution; FunctionDefinition.create_draw_from_distribution | `child` |
 | `core::FunctionDefinition::element_names` | method (SbmlObject) | bound | FunctionDefinition.element_names | `sbml-object-identity` |
 | `core::FunctionDefinition::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::FunctionDefinition::for_child_element` | method | bound | FunctionDefinition.for_child_element | `lookup` |
@@ -1624,6 +1679,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::FunctionDefinition::try_from_element` | method (SbmlObject) | bound | FunctionDefinition.try_from_element | `sbml-object-identity` |
 | `core::FunctionDefinition::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::FunctionDefinition::type_id` | method (Any) | not bound | - | `standard` |
+| `core::FunctionDefinition::uncertainties` | method (SBase) | bound | FunctionDefinition.uncertainties | `trait-accessor` |
+| `core::FunctionDefinition::uncertainty` | method (SBase) | bound | FunctionDefinition.uncertainty | `trait-accessor` |
 | `core::FunctionDefinition::xml_element` | method (XmlWrapper) | bound | FunctionDefinition.element | `xml-wrapper` |
 | `core::InitialAssignment` | struct | bound | InitialAssignment | `wrapper-type` |
 | `core::InitialAssignment::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1667,6 +1724,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::InitialAssignment::try_from_element` | method (SbmlObject) | bound | InitialAssignment.try_from_element | `sbml-object-identity` |
 | `core::InitialAssignment::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::InitialAssignment::type_id` | method (Any) | not bound | - | `standard` |
+| `core::InitialAssignment::uncertainties` | method (SBase) | bound | InitialAssignment.uncertainties | `trait-accessor` |
+| `core::InitialAssignment::uncertainty` | method (SBase) | bound | InitialAssignment.uncertainty | `trait-accessor` |
 | `core::InitialAssignment::xml_element` | method (XmlWrapper) | bound | InitialAssignment.element | `xml-wrapper` |
 | `core::KineticLaw` | struct | bound | KineticLaw | `wrapper-type` |
 | `core::KineticLaw::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1711,6 +1770,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::KineticLaw::try_from_element` | method (SbmlObject) | bound | KineticLaw.try_from_element | `sbml-object-identity` |
 | `core::KineticLaw::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::KineticLaw::type_id` | method (Any) | not bound | - | `standard` |
+| `core::KineticLaw::uncertainties` | method (SBase) | bound | KineticLaw.uncertainties | `trait-accessor` |
+| `core::KineticLaw::uncertainty` | method (SBase) | bound | KineticLaw.uncertainty | `trait-accessor` |
 | `core::KineticLaw::xml_element` | method (XmlWrapper) | bound | KineticLaw.element | `xml-wrapper` |
 | `core::LocalParameter` | struct | bound | LocalParameter | `wrapper-type` |
 | `core::LocalParameter::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1751,6 +1812,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::LocalParameter::try_from_element` | method (SbmlObject) | bound | LocalParameter.try_from_element | `sbml-object-identity` |
 | `core::LocalParameter::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::LocalParameter::type_id` | method (Any) | not bound | - | `standard` |
+| `core::LocalParameter::uncertainties` | method (SBase) | bound | LocalParameter.uncertainties | `trait-accessor` |
+| `core::LocalParameter::uncertainty` | method (SBase) | bound | LocalParameter.uncertainty | `trait-accessor` |
 | `core::LocalParameter::units` | method | bound | LocalParameter.units | `property` |
 | `core::LocalParameter::value` | method | bound | LocalParameter.value | `property` |
 | `core::LocalParameter::xml_element` | method (XmlWrapper) | bound | LocalParameter.element | `xml-wrapper` |
@@ -1852,6 +1915,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Model::try_from_element` | method (SbmlObject) | bound | Model.try_from_element | `sbml-object-identity` |
 | `core::Model::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Model::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Model::uncertainties` | method (SBase) | bound | Model.uncertainties | `trait-accessor` |
+| `core::Model::uncertainty` | method (SBase) | bound | Model.uncertainty | `trait-accessor` |
 | `core::Model::unit_definitions` | method | bound | Model.unit_definitions; Model.create_unit_definitions | `child` |
 | `core::Model::volume_units` | method | bound | Model.volume_units | `property` |
 | `core::Model::xml_element` | method (XmlWrapper) | bound | Model.element | `xml-wrapper` |
@@ -1896,6 +1961,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::ModifierSpeciesReference::try_from_element` | method (SbmlObject) | bound | ModifierSpeciesReference.try_from_element | `sbml-object-identity` |
 | `core::ModifierSpeciesReference::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::type_id` | method (Any) | not bound | - | `standard` |
+| `core::ModifierSpeciesReference::uncertainties` | method (SBase) | bound | ModifierSpeciesReference.uncertainties | `trait-accessor` |
+| `core::ModifierSpeciesReference::uncertainty` | method (SBase) | bound | ModifierSpeciesReference.uncertainty | `trait-accessor` |
 | `core::ModifierSpeciesReference::xml_element` | method (XmlWrapper) | bound | ModifierSpeciesReference.element | `xml-wrapper` |
 | `core::Parameter` | struct | bound | Parameter | `wrapper-type` |
 | `core::Parameter::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -1937,6 +2004,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Parameter::try_from_element` | method (SbmlObject) | bound | Parameter.try_from_element | `sbml-object-identity` |
 | `core::Parameter::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Parameter::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Parameter::uncertainties` | method (SBase) | bound | Parameter.uncertainties | `trait-accessor` |
+| `core::Parameter::uncertainty` | method (SBase) | bound | Parameter.uncertainty | `trait-accessor` |
 | `core::Parameter::units` | method | bound | Parameter.units | `property` |
 | `core::Parameter::value` | method | bound | Parameter.value | `property` |
 | `core::Parameter::xml_element` | method (XmlWrapper) | bound | Parameter.element | `xml-wrapper` |
@@ -1981,6 +2050,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Priority::try_from_element` | method (SbmlObject) | bound | Priority.try_from_element | `sbml-object-identity` |
 | `core::Priority::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Priority::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Priority::uncertainties` | method (SBase) | bound | Priority.uncertainties | `trait-accessor` |
+| `core::Priority::uncertainty` | method (SBase) | bound | Priority.uncertainty | `trait-accessor` |
 | `core::Priority::xml_element` | method (XmlWrapper) | bound | Priority.element | `xml-wrapper` |
 | `core::RateRule` | struct | bound | RateRule | `wrapper-type` |
 | `core::RateRule::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -2026,6 +2097,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::RateRule::try_from_element` | method (SbmlObject) | bound | RateRule.try_from_element | `sbml-object-identity` |
 | `core::RateRule::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::RateRule::type_id` | method (Any) | not bound | - | `standard` |
+| `core::RateRule::uncertainties` | method (SBase) | bound | RateRule.uncertainties | `trait-accessor` |
+| `core::RateRule::uncertainty` | method (SBase) | bound | RateRule.uncertainty | `trait-accessor` |
 | `core::RateRule::upcast` | method (XmlSubtype) | bound | RateRule.upcast | `subtype-cast` |
 | `core::RateRule::variable` | method | bound | RateRule.variable | `property` |
 | `core::RateRule::xml_element` | method (XmlWrapper) | bound | RateRule.element | `xml-wrapper` |
@@ -2082,6 +2155,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Reaction::try_from_element` | method (SbmlObject) | bound | Reaction.try_from_element | `sbml-object-identity` |
 | `core::Reaction::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Reaction::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Reaction::uncertainties` | method (SBase) | bound | Reaction.uncertainties | `trait-accessor` |
+| `core::Reaction::uncertainty` | method (SBase) | bound | Reaction.uncertainty | `trait-accessor` |
 | `core::Reaction::upcast` | method (XmlSubtype) | not bound | - | `blanket-listing` |
 | `core::Reaction::xml_element` | method (XmlWrapper) | bound | Reaction.element | `xml-wrapper` |
 | `core::Rule` | trait | not bound | - | `trait` |
@@ -2207,6 +2282,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Species::try_from_element` | method (SbmlObject) | bound | Species.try_from_element | `sbml-object-identity` |
 | `core::Species::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Species::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Species::uncertainties` | method (SBase) | bound | Species.uncertainties | `trait-accessor` |
+| `core::Species::uncertainty` | method (SBase) | bound | Species.uncertainty | `trait-accessor` |
 | `core::Species::xml_element` | method (XmlWrapper) | bound | Species.element | `xml-wrapper` |
 | `core::SpeciesReference` | struct | bound | SpeciesReference | `wrapper-type` |
 | `core::SpeciesReference::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -2252,6 +2329,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::SpeciesReference::try_from_element` | method (SbmlObject) | bound | SpeciesReference.try_from_element | `sbml-object-identity` |
 | `core::SpeciesReference::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::SpeciesReference::type_id` | method (Any) | not bound | - | `standard` |
+| `core::SpeciesReference::uncertainties` | method (SBase) | bound | SpeciesReference.uncertainties | `trait-accessor` |
+| `core::SpeciesReference::uncertainty` | method (SBase) | bound | SpeciesReference.uncertainty | `trait-accessor` |
 | `core::SpeciesReference::xml_element` | method (XmlWrapper) | bound | SpeciesReference.element | `xml-wrapper` |
 | `core::Trigger` | struct | bound | Trigger | `wrapper-type` |
 | `core::Trigger::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -2297,6 +2376,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Trigger::try_from_element` | method (SbmlObject) | bound | Trigger.try_from_element | `sbml-object-identity` |
 | `core::Trigger::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Trigger::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Trigger::uncertainties` | method (SBase) | bound | Trigger.uncertainties | `trait-accessor` |
+| `core::Trigger::uncertainty` | method (SBase) | bound | Trigger.uncertainty | `trait-accessor` |
 | `core::Trigger::xml_element` | method (XmlWrapper) | bound | Trigger.element | `xml-wrapper` |
 | `core::Unit` | struct | bound | Unit | `wrapper-type` |
 | `core::Unit::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -2341,6 +2422,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::Unit::try_from_element` | method (SbmlObject) | bound | Unit.try_from_element | `sbml-object-identity` |
 | `core::Unit::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::Unit::type_id` | method (Any) | not bound | - | `standard` |
+| `core::Unit::uncertainties` | method (SBase) | bound | Unit.uncertainties | `trait-accessor` |
+| `core::Unit::uncertainty` | method (SBase) | bound | Unit.uncertainty | `trait-accessor` |
 | `core::Unit::xml_element` | method (XmlWrapper) | bound | Unit.element | `xml-wrapper` |
 | `core::UnitDefinition` | struct | bound | UnitDefinition | `wrapper-type` |
 | `core::UnitDefinition::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -2381,8 +2464,285 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `core::UnitDefinition::try_from_element` | method (SbmlObject) | bound | UnitDefinition.try_from_element | `sbml-object-identity` |
 | `core::UnitDefinition::try_into` | method (TryInto) | not bound | - | `standard` |
 | `core::UnitDefinition::type_id` | method (Any) | not bound | - | `standard` |
+| `core::UnitDefinition::uncertainties` | method (SBase) | bound | UnitDefinition.uncertainties | `trait-accessor` |
+| `core::UnitDefinition::uncertainty` | method (SBase) | bound | UnitDefinition.uncertainty | `trait-accessor` |
 | `core::UnitDefinition::units` | method | bound | UnitDefinition.units; UnitDefinition.create_units | `child` |
 | `core::UnitDefinition::xml_element` | method (XmlWrapper) | bound | UnitDefinition.element | `xml-wrapper` |
+| `distrib::DistribInput` | struct | bound | DistribInput | `wrapper-type` |
+| `distrib::DistribInput::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `distrib::DistribInput::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | DistribInput.ELEMENT_NAME | `sbml-object-identity` |
+| `distrib::DistribInput::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | DistribInput.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `distrib::DistribInput::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `distrib::DistribInput::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `distrib::DistribInput::XSI_TYPE` | associatedconstant (SbmlObject) | bound | DistribInput.XSI_TYPE | `sbml-object-identity` |
+| `distrib::DistribInput::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `distrib::DistribInput::annotation` | method (SBase) | bound | DistribInput.annotation | `trait-accessor` |
+| `distrib::DistribInput::borrow` | method (Borrow) | not bound | - | `standard` |
+| `distrib::DistribInput::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `distrib::DistribInput::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::DistribInput::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::DistribInput::changed_maths` | method (SBase) | bound | DistribInput.changed_maths | `trait-accessor` |
+| `distrib::DistribInput::clone` | method (Clone) | not bound | - | `standard` |
+| `distrib::DistribInput::clone_from` | method (Clone) | not bound | - | `standard` |
+| `distrib::DistribInput::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::DistribInput::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `distrib::DistribInput::element_names` | method (SbmlObject) | bound | DistribInput.element_names | `sbml-object-identity` |
+| `distrib::DistribInput::fmt` | method (Debug) | not bound | - | `standard` |
+| `distrib::DistribInput::from` | method (From) | not bound | - | `standard` |
+| `distrib::DistribInput::id` | method | bound | DistribInput.id | `property` |
+| `distrib::DistribInput::index` | method | bound | DistribInput.index | `property` |
+| `distrib::DistribInput::into` | method (Into) | not bound | - | `standard` |
+| `distrib::DistribInput::is_element` | method (SbmlObject) | bound | DistribInput.is_element | `sbml-object-identity` |
+| `distrib::DistribInput::matches_element` | method (SbmlObject) | bound | DistribInput.matches_element | `sbml-object-identity` |
+| `distrib::DistribInput::meta_id` | method (SBase) | bound | DistribInput.meta_id | `trait-accessor` |
+| `distrib::DistribInput::name` | method | bound | DistribInput.name | `property` |
+| `distrib::DistribInput::new` | method | bound | DistribInput.new | `constructor` |
+| `distrib::DistribInput::new_empty` | method | bound | DistribInput.new_empty | `constructor` |
+| `distrib::DistribInput::notes` | method (SBase) | bound | DistribInput.notes | `trait-accessor` |
+| `distrib::DistribInput::replaced_by` | method (SBase) | bound | DistribInput.replaced_by | `trait-accessor` |
+| `distrib::DistribInput::replaced_elements` | method (SBase) | bound | DistribInput.replaced_elements | `trait-accessor` |
+| `distrib::DistribInput::sbml_root` | method (SBase) | bound | DistribInput.sbml_root | `sbase` |
+| `distrib::DistribInput::sbo_term` | method (SBase) | bound | DistribInput.sbo_term | `trait-accessor` |
+| `distrib::DistribInput::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::DistribInput::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `distrib::DistribInput::try_from_element` | method (SbmlObject) | bound | DistribInput.try_from_element | `sbml-object-identity` |
+| `distrib::DistribInput::try_into` | method (TryInto) | not bound | - | `standard` |
+| `distrib::DistribInput::type_id` | method (Any) | not bound | - | `standard` |
+| `distrib::DistribInput::uncertainties` | method (SBase) | bound | DistribInput.uncertainties | `trait-accessor` |
+| `distrib::DistribInput::uncertainty` | method (SBase) | bound | DistribInput.uncertainty | `trait-accessor` |
+| `distrib::DistribInput::xml_element` | method (XmlWrapper) | bound | DistribInput.element | `xml-wrapper` |
+| `distrib::DrawFromDistribution` | struct | bound | DrawFromDistribution | `wrapper-type` |
+| `distrib::DrawFromDistribution::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `distrib::DrawFromDistribution::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | DrawFromDistribution.ELEMENT_NAME | `sbml-object-identity` |
+| `distrib::DrawFromDistribution::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | DrawFromDistribution.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `distrib::DrawFromDistribution::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::XSI_TYPE` | associatedconstant (SbmlObject) | bound | DrawFromDistribution.XSI_TYPE | `sbml-object-identity` |
+| `distrib::DrawFromDistribution::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::annotation` | method (SBase) | bound | DrawFromDistribution.annotation | `trait-accessor` |
+| `distrib::DrawFromDistribution::borrow` | method (Borrow) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::DrawFromDistribution::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::DrawFromDistribution::changed_maths` | method (SBase) | bound | DrawFromDistribution.changed_maths | `trait-accessor` |
+| `distrib::DrawFromDistribution::clone` | method (Clone) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::clone_from` | method (Clone) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::distrib_inputs` | method | bound | DrawFromDistribution.distrib_inputs; DrawFromDistribution.create_distrib_inputs | `child` |
+| `distrib::DrawFromDistribution::element_names` | method (SbmlObject) | bound | DrawFromDistribution.element_names | `sbml-object-identity` |
+| `distrib::DrawFromDistribution::fmt` | method (Debug) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::from` | method (From) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::id` | method (SBase) | bound | DrawFromDistribution.id | `trait-accessor` |
+| `distrib::DrawFromDistribution::into` | method (Into) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::is_element` | method (SbmlObject) | bound | DrawFromDistribution.is_element | `sbml-object-identity` |
+| `distrib::DrawFromDistribution::matches_element` | method (SbmlObject) | bound | DrawFromDistribution.matches_element | `sbml-object-identity` |
+| `distrib::DrawFromDistribution::meta_id` | method (SBase) | bound | DrawFromDistribution.meta_id | `trait-accessor` |
+| `distrib::DrawFromDistribution::name` | method (SBase) | bound | DrawFromDistribution.name | `trait-accessor` |
+| `distrib::DrawFromDistribution::new` | method | bound | DrawFromDistribution.new | `constructor` |
+| `distrib::DrawFromDistribution::new_empty` | method | bound | DrawFromDistribution.new_empty | `constructor` |
+| `distrib::DrawFromDistribution::notes` | method (SBase) | bound | DrawFromDistribution.notes | `trait-accessor` |
+| `distrib::DrawFromDistribution::payload` | method | bound | DrawFromDistribution.payload | `wrapper-accessor` |
+| `distrib::DrawFromDistribution::replaced_by` | method (SBase) | bound | DrawFromDistribution.replaced_by | `trait-accessor` |
+| `distrib::DrawFromDistribution::replaced_elements` | method (SBase) | bound | DrawFromDistribution.replaced_elements | `trait-accessor` |
+| `distrib::DrawFromDistribution::sbml_root` | method (SBase) | bound | DrawFromDistribution.sbml_root | `sbase` |
+| `distrib::DrawFromDistribution::sbo_term` | method (SBase) | bound | DrawFromDistribution.sbo_term | `trait-accessor` |
+| `distrib::DrawFromDistribution::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::try_from_element` | method (SbmlObject) | bound | DrawFromDistribution.try_from_element | `sbml-object-identity` |
+| `distrib::DrawFromDistribution::try_into` | method (TryInto) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::type_id` | method (Any) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::uncertainties` | method (SBase) | bound | DrawFromDistribution.uncertainties | `trait-accessor` |
+| `distrib::DrawFromDistribution::uncertainty` | method (SBase) | bound | DrawFromDistribution.uncertainty | `trait-accessor` |
+| `distrib::DrawFromDistribution::xml_element` | method (XmlWrapper) | bound | DrawFromDistribution.element | `xml-wrapper` |
+| `distrib::UncertParameter` | struct | bound | UncertParameter | `wrapper-type` |
+| `distrib::UncertParameter::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `distrib::UncertParameter::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | UncertParameter.ELEMENT_NAME | `sbml-object-identity` |
+| `distrib::UncertParameter::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | UncertParameter.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `distrib::UncertParameter::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `distrib::UncertParameter::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `distrib::UncertParameter::XSI_TYPE` | associatedconstant (SbmlObject) | bound | UncertParameter.XSI_TYPE | `sbml-object-identity` |
+| `distrib::UncertParameter::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `distrib::UncertParameter::annotation` | method (SBase) | bound | UncertParameter.annotation | `trait-accessor` |
+| `distrib::UncertParameter::borrow` | method (Borrow) | not bound | - | `standard` |
+| `distrib::UncertParameter::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `distrib::UncertParameter::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::UncertParameter::cast_from_super` | method (XmlSubtype) | bound | UncertParameter.cast_from_super | `subtype-cast` |
+| `distrib::UncertParameter::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::UncertParameter::changed_maths` | method (SBase) | bound | UncertParameter.changed_maths | `trait-accessor` |
+| `distrib::UncertParameter::clone` | method (Clone) | not bound | - | `standard` |
+| `distrib::UncertParameter::clone_from` | method (Clone) | not bound | - | `standard` |
+| `distrib::UncertParameter::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::UncertParameter::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `distrib::UncertParameter::definition_url` | method | bound | UncertParameter.definition_url | `property` |
+| `distrib::UncertParameter::element_names` | method (SbmlObject) | bound | UncertParameter.element_names | `sbml-object-identity` |
+| `distrib::UncertParameter::expected_tag_name` | method (XmlNamedSubtype) | bound | UncertParameter.expected_tag_name | `subtype-cast` |
+| `distrib::UncertParameter::fmt` | method (Debug) | not bound | - | `standard` |
+| `distrib::UncertParameter::from` | method (From) | not bound | - | `standard` |
+| `distrib::UncertParameter::id` | method | bound | UncertParameter.id | `property` |
+| `distrib::UncertParameter::into` | method (Into) | not bound | - | `standard` |
+| `distrib::UncertParameter::is_element` | method (SbmlObject) | bound | UncertParameter.is_element | `sbml-object-identity` |
+| `distrib::UncertParameter::kind` | method | bound | UncertParameter.kind | `property` |
+| `distrib::UncertParameter::matches_element` | method (SbmlObject) | bound | UncertParameter.matches_element | `sbml-object-identity` |
+| `distrib::UncertParameter::math` | method | bound | UncertParameter.math; UncertParameter.create_math | `child` |
+| `distrib::UncertParameter::meta_id` | method (SBase) | bound | UncertParameter.meta_id | `trait-accessor` |
+| `distrib::UncertParameter::name` | method | bound | UncertParameter.name | `property` |
+| `distrib::UncertParameter::new` | method | bound | UncertParameter.new | `constructor` |
+| `distrib::UncertParameter::new_empty` | method | bound | UncertParameter.new_empty | `constructor` |
+| `distrib::UncertParameter::notes` | method (SBase) | bound | UncertParameter.notes | `trait-accessor` |
+| `distrib::UncertParameter::replaced_by` | method (SBase) | bound | UncertParameter.replaced_by | `trait-accessor` |
+| `distrib::UncertParameter::replaced_elements` | method (SBase) | bound | UncertParameter.replaced_elements | `trait-accessor` |
+| `distrib::UncertParameter::sbml_root` | method (SBase) | bound | UncertParameter.sbml_root | `sbase` |
+| `distrib::UncertParameter::sbo_term` | method (SBase) | bound | UncertParameter.sbo_term | `trait-accessor` |
+| `distrib::UncertParameter::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::UncertParameter::try_cast_from_super` | method (XmlSubtype) | bound | UncertParameter.try_cast_from_super | `subtype-cast` |
+| `distrib::UncertParameter::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `distrib::UncertParameter::try_from_element` | method (SbmlObject) | bound | UncertParameter.try_from_element | `sbml-object-identity` |
+| `distrib::UncertParameter::try_into` | method (TryInto) | not bound | - | `standard` |
+| `distrib::UncertParameter::type_id` | method (Any) | not bound | - | `standard` |
+| `distrib::UncertParameter::uncert_parameters` | method | bound | UncertParameter.uncert_parameters; UncertParameter.create_uncert_parameters | `child` |
+| `distrib::UncertParameter::uncertainties` | method (SBase) | bound | UncertParameter.uncertainties | `trait-accessor` |
+| `distrib::UncertParameter::uncertainty` | method (SBase) | bound | UncertParameter.uncertainty | `trait-accessor` |
+| `distrib::UncertParameter::units` | method | bound | UncertParameter.units | `property` |
+| `distrib::UncertParameter::upcast` | method (XmlSubtype) | bound | UncertParameter.upcast | `subtype-cast` |
+| `distrib::UncertParameter::value` | method | bound | UncertParameter.value | `property` |
+| `distrib::UncertParameter::var` | method | bound | UncertParameter.var | `property` |
+| `distrib::UncertParameter::xml_element` | method (XmlWrapper) | bound | UncertParameter.element | `xml-wrapper` |
+| `distrib::UncertSpan` | struct | bound | UncertSpan | `wrapper-type` |
+| `distrib::UncertSpan::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `distrib::UncertSpan::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | UncertSpan.ELEMENT_NAME | `sbml-object-identity` |
+| `distrib::UncertSpan::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | UncertSpan.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `distrib::UncertSpan::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `distrib::UncertSpan::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `distrib::UncertSpan::XSI_TYPE` | associatedconstant (SbmlObject) | bound | UncertSpan.XSI_TYPE | `sbml-object-identity` |
+| `distrib::UncertSpan::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `distrib::UncertSpan::annotation` | method (SBase) | bound | UncertSpan.annotation | `trait-accessor` |
+| `distrib::UncertSpan::borrow` | method (Borrow) | not bound | - | `standard` |
+| `distrib::UncertSpan::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `distrib::UncertSpan::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::UncertSpan::cast_from_super` | method (XmlSubtype) | bound | UncertSpan.cast_from_super | `subtype-cast` |
+| `distrib::UncertSpan::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::UncertSpan::changed_maths` | method (SBase) | bound | UncertSpan.changed_maths | `trait-accessor` |
+| `distrib::UncertSpan::clone` | method (Clone) | not bound | - | `standard` |
+| `distrib::UncertSpan::clone_from` | method (Clone) | not bound | - | `standard` |
+| `distrib::UncertSpan::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::UncertSpan::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `distrib::UncertSpan::definition_url` | method | bound | UncertSpan.definition_url | `property` |
+| `distrib::UncertSpan::element_names` | method (SbmlObject) | bound | UncertSpan.element_names | `sbml-object-identity` |
+| `distrib::UncertSpan::expected_tag_name` | method (XmlNamedSubtype) | bound | UncertSpan.expected_tag_name | `subtype-cast` |
+| `distrib::UncertSpan::fmt` | method (Debug) | not bound | - | `standard` |
+| `distrib::UncertSpan::from` | method (From) | not bound | - | `standard` |
+| `distrib::UncertSpan::id` | method | bound | UncertSpan.id | `property` |
+| `distrib::UncertSpan::into` | method (Into) | not bound | - | `standard` |
+| `distrib::UncertSpan::is_element` | method (SbmlObject) | bound | UncertSpan.is_element | `sbml-object-identity` |
+| `distrib::UncertSpan::kind` | method | bound | UncertSpan.kind | `property` |
+| `distrib::UncertSpan::matches_element` | method (SbmlObject) | bound | UncertSpan.matches_element | `sbml-object-identity` |
+| `distrib::UncertSpan::math` | method | bound | UncertSpan.math; UncertSpan.create_math | `child` |
+| `distrib::UncertSpan::meta_id` | method (SBase) | bound | UncertSpan.meta_id | `trait-accessor` |
+| `distrib::UncertSpan::name` | method | bound | UncertSpan.name | `property` |
+| `distrib::UncertSpan::new` | method | bound | UncertSpan.new | `constructor` |
+| `distrib::UncertSpan::new_empty` | method | bound | UncertSpan.new_empty | `constructor` |
+| `distrib::UncertSpan::notes` | method (SBase) | bound | UncertSpan.notes | `trait-accessor` |
+| `distrib::UncertSpan::replaced_by` | method (SBase) | bound | UncertSpan.replaced_by | `trait-accessor` |
+| `distrib::UncertSpan::replaced_elements` | method (SBase) | bound | UncertSpan.replaced_elements | `trait-accessor` |
+| `distrib::UncertSpan::sbml_root` | method (SBase) | bound | UncertSpan.sbml_root | `sbase` |
+| `distrib::UncertSpan::sbo_term` | method (SBase) | bound | UncertSpan.sbo_term | `trait-accessor` |
+| `distrib::UncertSpan::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::UncertSpan::try_cast_from_super` | method (XmlSubtype) | bound | UncertSpan.try_cast_from_super | `subtype-cast` |
+| `distrib::UncertSpan::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `distrib::UncertSpan::try_from_element` | method (SbmlObject) | bound | UncertSpan.try_from_element | `sbml-object-identity` |
+| `distrib::UncertSpan::try_into` | method (TryInto) | not bound | - | `standard` |
+| `distrib::UncertSpan::type_id` | method (Any) | not bound | - | `standard` |
+| `distrib::UncertSpan::uncert_parameters` | method | bound | UncertSpan.uncert_parameters; UncertSpan.create_uncert_parameters | `child` |
+| `distrib::UncertSpan::uncertainties` | method (SBase) | bound | UncertSpan.uncertainties | `trait-accessor` |
+| `distrib::UncertSpan::uncertainty` | method (SBase) | bound | UncertSpan.uncertainty | `trait-accessor` |
+| `distrib::UncertSpan::units` | method | bound | UncertSpan.units | `property` |
+| `distrib::UncertSpan::upcast` | method (XmlSubtype) | bound | UncertSpan.upcast | `subtype-cast` |
+| `distrib::UncertSpan::value` | method | bound | UncertSpan.value | `property` |
+| `distrib::UncertSpan::value_lower` | method | bound | UncertSpan.value_lower | `property` |
+| `distrib::UncertSpan::value_upper` | method | bound | UncertSpan.value_upper | `property` |
+| `distrib::UncertSpan::var` | method | bound | UncertSpan.var | `property` |
+| `distrib::UncertSpan::var_lower` | method | bound | UncertSpan.var_lower | `property` |
+| `distrib::UncertSpan::var_upper` | method | bound | UncertSpan.var_upper | `property` |
+| `distrib::UncertSpan::xml_element` | method (XmlWrapper) | bound | UncertSpan.element | `xml-wrapper` |
+| `distrib::UncertStatistic` | struct | bound | UncertStatistic | `wrapper-type` |
+| `distrib::UncertStatistic::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `distrib::UncertStatistic::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | UncertStatistic.ELEMENT_NAME | `sbml-object-identity` |
+| `distrib::UncertStatistic::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | UncertStatistic.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `distrib::UncertStatistic::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `distrib::UncertStatistic::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `distrib::UncertStatistic::XSI_TYPE` | associatedconstant (SbmlObject) | bound | UncertStatistic.XSI_TYPE | `sbml-object-identity` |
+| `distrib::UncertStatistic::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `distrib::UncertStatistic::borrow` | method (Borrow) | not bound | - | `standard` |
+| `distrib::UncertStatistic::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `distrib::UncertStatistic::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::UncertStatistic::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `distrib::UncertStatistic::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::UncertStatistic::clone` | method (Clone) | not bound | - | `standard` |
+| `distrib::UncertStatistic::clone_from` | method (Clone) | not bound | - | `standard` |
+| `distrib::UncertStatistic::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::UncertStatistic::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `distrib::UncertStatistic::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `distrib::UncertStatistic::element_names` | method (SbmlObject) | bound | UncertStatistic.element_names | `sbml-object-identity` |
+| `distrib::UncertStatistic::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
+| `distrib::UncertStatistic::fmt` | method (Debug) | not bound | - | `standard` |
+| `distrib::UncertStatistic::from` | method (From) | not bound | - | `standard` |
+| `distrib::UncertStatistic::into` | method (Into) | not bound | - | `standard` |
+| `distrib::UncertStatistic::is_element` | method (SbmlObject) | bound | UncertStatistic.is_element | `sbml-object-identity` |
+| `distrib::UncertStatistic::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `distrib::UncertStatistic::matches_element` | method (SbmlObject) | bound | UncertStatistic.matches_element | `sbml-object-identity` |
+| `distrib::UncertStatistic::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::UncertStatistic::try_downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
+| `distrib::UncertStatistic::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `distrib::UncertStatistic::try_from_element` | method (SbmlObject) | bound | UncertStatistic.try_from_element | `sbml-object-identity` |
+| `distrib::UncertStatistic::try_into` | method (TryInto) | not bound | - | `standard` |
+| `distrib::UncertStatistic::type_id` | method (Any) | not bound | - | `standard` |
+| `distrib::UncertStatistic::xml_element` | method (XmlWrapper) | bound | UncertStatistic.element | `xml-wrapper` |
+| `distrib::Uncertainty` | struct | bound | Uncertainty | `wrapper-type` |
+| `distrib::Uncertainty::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `distrib::Uncertainty::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | Uncertainty.ELEMENT_NAME | `sbml-object-identity` |
+| `distrib::Uncertainty::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | Uncertainty.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `distrib::Uncertainty::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `distrib::Uncertainty::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `distrib::Uncertainty::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Uncertainty.XSI_TYPE | `sbml-object-identity` |
+| `distrib::Uncertainty::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `distrib::Uncertainty::annotation` | method (SBase) | bound | Uncertainty.annotation | `trait-accessor` |
+| `distrib::Uncertainty::borrow` | method (Borrow) | not bound | - | `standard` |
+| `distrib::Uncertainty::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `distrib::Uncertainty::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::Uncertainty::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::Uncertainty::changed_maths` | method (SBase) | bound | Uncertainty.changed_maths | `trait-accessor` |
+| `distrib::Uncertainty::clone` | method (Clone) | not bound | - | `standard` |
+| `distrib::Uncertainty::clone_from` | method (Clone) | not bound | - | `standard` |
+| `distrib::Uncertainty::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::Uncertainty::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `distrib::Uncertainty::element_names` | method (SbmlObject) | bound | Uncertainty.element_names | `sbml-object-identity` |
+| `distrib::Uncertainty::fmt` | method (Debug) | not bound | - | `standard` |
+| `distrib::Uncertainty::from` | method (From) | not bound | - | `standard` |
+| `distrib::Uncertainty::id` | method | bound | Uncertainty.id | `property` |
+| `distrib::Uncertainty::into` | method (Into) | not bound | - | `standard` |
+| `distrib::Uncertainty::is_element` | method (SbmlObject) | bound | Uncertainty.is_element | `sbml-object-identity` |
+| `distrib::Uncertainty::matches_element` | method (SbmlObject) | bound | Uncertainty.matches_element | `sbml-object-identity` |
+| `distrib::Uncertainty::meta_id` | method (SBase) | bound | Uncertainty.meta_id | `trait-accessor` |
+| `distrib::Uncertainty::name` | method | bound | Uncertainty.name | `property` |
+| `distrib::Uncertainty::new` | method | bound | Uncertainty.new | `constructor` |
+| `distrib::Uncertainty::new_empty` | method | bound | Uncertainty.new_empty | `constructor` |
+| `distrib::Uncertainty::notes` | method (SBase) | bound | Uncertainty.notes | `trait-accessor` |
+| `distrib::Uncertainty::push_uncert_statistic` | method | bound | Uncertainty.push_uncert_statistic | `wrapper-accessor` |
+| `distrib::Uncertainty::replaced_by` | method (SBase) | bound | Uncertainty.replaced_by | `trait-accessor` |
+| `distrib::Uncertainty::replaced_elements` | method (SBase) | bound | Uncertainty.replaced_elements | `trait-accessor` |
+| `distrib::Uncertainty::sbml_root` | method (SBase) | bound | Uncertainty.sbml_root | `sbase` |
+| `distrib::Uncertainty::sbo_term` | method (SBase) | bound | Uncertainty.sbo_term | `trait-accessor` |
+| `distrib::Uncertainty::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `distrib::Uncertainty::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `distrib::Uncertainty::try_from_element` | method (SbmlObject) | bound | Uncertainty.try_from_element | `sbml-object-identity` |
+| `distrib::Uncertainty::try_into` | method (TryInto) | not bound | - | `standard` |
+| `distrib::Uncertainty::type_id` | method (Any) | not bound | - | `standard` |
+| `distrib::Uncertainty::uncert_parameters` | method | bound | Uncertainty.uncert_parameters; Uncertainty.create_uncert_parameters | `child` |
+| `distrib::Uncertainty::uncert_statistics` | method | bound | Uncertainty.uncert_statistics | `wrapper-accessor` |
+| `distrib::Uncertainty::uncertainties` | method (SBase) | bound | Uncertainty.uncertainties | `trait-accessor` |
+| `distrib::Uncertainty::uncertainty` | method (SBase) | bound | Uncertainty.uncertainty | `trait-accessor` |
+| `distrib::Uncertainty::xml_element` | method (XmlWrapper) | bound | Uncertainty.element | `xml-wrapper` |
 | `extension::ExtensionCast` | trait | not bound | - | `trait` |
 | `extension::ExtensionError` | enum | bound | ExtensionError | `extension-error` |
 | `extension::ExtensionError::ActivationFailed` | variant | not bound | - | `error-variant` |
@@ -2458,6 +2818,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `groups::Group::try_from_element` | method (SbmlObject) | bound | Group.try_from_element | `sbml-object-identity` |
 | `groups::Group::try_into` | method (TryInto) | not bound | - | `standard` |
 | `groups::Group::type_id` | method (Any) | not bound | - | `standard` |
+| `groups::Group::uncertainties` | method (SBase) | bound | Group.uncertainties | `trait-accessor` |
+| `groups::Group::uncertainty` | method (SBase) | bound | Group.uncertainty | `trait-accessor` |
 | `groups::Group::xml_element` | method (XmlWrapper) | bound | Group.element | `xml-wrapper` |
 | `groups::GroupKind` | enum | bound | GroupKind | `value-enum` |
 | `groups::GroupKind::Classification` | variant | bound | GroupKind.CLASSIFICATION | `enum-variant` |
@@ -2537,6 +2899,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `groups::Member::try_from_element` | method (SbmlObject) | bound | Member.try_from_element | `sbml-object-identity` |
 | `groups::Member::try_into` | method (TryInto) | not bound | - | `standard` |
 | `groups::Member::type_id` | method (Any) | not bound | - | `standard` |
+| `groups::Member::uncertainties` | method (SBase) | bound | Member.uncertainties | `trait-accessor` |
+| `groups::Member::uncertainty` | method (SBase) | bound | Member.uncertainty | `trait-accessor` |
 | `groups::Member::xml_element` | method (XmlWrapper) | bound | Member.element | `xml-wrapper` |
 | `is_package_namespace_of` | fn | bound | is_package_namespace_of | `free-fn` |
 | `layout::BoundingBox` | struct | bound | BoundingBox | `wrapper-type` |
@@ -2580,6 +2944,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::BoundingBox::try_from_element` | method (SbmlObject) | bound | BoundingBox.try_from_element | `sbml-object-identity` |
 | `layout::BoundingBox::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::BoundingBox::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::BoundingBox::uncertainties` | method (SBase) | bound | BoundingBox.uncertainties | `trait-accessor` |
+| `layout::BoundingBox::uncertainty` | method (SBase) | bound | BoundingBox.uncertainty | `trait-accessor` |
 | `layout::BoundingBox::xml_element` | method (XmlWrapper) | bound | BoundingBox.element | `xml-wrapper` |
 | `layout::CompartmentGlyph` | struct | bound | CompartmentGlyph | `wrapper-type` |
 | `layout::CompartmentGlyph::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -2627,6 +2993,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::CompartmentGlyph::try_from_element` | method (SbmlObject) | bound | CompartmentGlyph.try_from_element | `sbml-object-identity` |
 | `layout::CompartmentGlyph::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::CompartmentGlyph::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::CompartmentGlyph::uncertainties` | method (SBase) | bound | CompartmentGlyph.uncertainties | `trait-accessor` |
+| `layout::CompartmentGlyph::uncertainty` | method (SBase) | bound | CompartmentGlyph.uncertainty | `trait-accessor` |
 | `layout::CompartmentGlyph::upcast` | method (XmlSubtype) | bound | CompartmentGlyph.upcast | `subtype-cast` |
 | `layout::CompartmentGlyph::xml_element` | method (XmlWrapper) | bound | CompartmentGlyph.element | `xml-wrapper` |
 | `layout::CubicBezier` | struct | bound | CubicBezier | `wrapper-type` |
@@ -2674,6 +3042,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::CubicBezier::try_from_element` | method (SbmlObject) | bound | CubicBezier.try_from_element | `sbml-object-identity` |
 | `layout::CubicBezier::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::CubicBezier::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::CubicBezier::uncertainties` | method (SBase) | bound | CubicBezier.uncertainties | `trait-accessor` |
+| `layout::CubicBezier::uncertainty` | method (SBase) | bound | CubicBezier.uncertainty | `trait-accessor` |
 | `layout::CubicBezier::upcast` | method (XmlSubtype) | bound | CubicBezier.upcast | `subtype-cast` |
 | `layout::CubicBezier::xml_element` | method (XmlWrapper) | bound | CubicBezier.element | `xml-wrapper` |
 | `layout::CubicBezier::xsi_type` | method | bound | CubicBezier.xsi_type | `property` |
@@ -2717,6 +3087,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::Curve::try_from_element` | method (SbmlObject) | bound | Curve.try_from_element | `sbml-object-identity` |
 | `layout::Curve::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::Curve::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::Curve::uncertainties` | method (SBase) | bound | Curve.uncertainties | `trait-accessor` |
+| `layout::Curve::uncertainty` | method (SBase) | bound | Curve.uncertainty | `trait-accessor` |
 | `layout::Curve::xml_element` | method (XmlWrapper) | bound | Curve.element | `xml-wrapper` |
 | `layout::Dimensions` | struct | bound | Dimensions | `wrapper-type` |
 | `layout::Dimensions::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -2759,6 +3131,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::Dimensions::try_from_element` | method (SbmlObject) | bound | Dimensions.try_from_element | `sbml-object-identity` |
 | `layout::Dimensions::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::Dimensions::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::Dimensions::uncertainties` | method (SBase) | bound | Dimensions.uncertainties | `trait-accessor` |
+| `layout::Dimensions::uncertainty` | method (SBase) | bound | Dimensions.uncertainty | `trait-accessor` |
 | `layout::Dimensions::width` | method | bound | Dimensions.width | `property` |
 | `layout::Dimensions::xml_element` | method (XmlWrapper) | bound | Dimensions.element | `xml-wrapper` |
 | `layout::GeneralGlyph` | struct | bound | GeneralGlyph | `wrapper-type` |
@@ -2809,6 +3183,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::GeneralGlyph::try_from_element` | method (SbmlObject) | bound | GeneralGlyph.try_from_element | `sbml-object-identity` |
 | `layout::GeneralGlyph::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::GeneralGlyph::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::GeneralGlyph::uncertainties` | method (SBase) | bound | GeneralGlyph.uncertainties | `trait-accessor` |
+| `layout::GeneralGlyph::uncertainty` | method (SBase) | bound | GeneralGlyph.uncertainty | `trait-accessor` |
 | `layout::GeneralGlyph::upcast` | method (XmlSubtype) | bound | GeneralGlyph.upcast | `subtype-cast` |
 | `layout::GeneralGlyph::xml_element` | method (XmlWrapper) | bound | GeneralGlyph.element | `xml-wrapper` |
 | `layout::GraphicalObject` | struct | bound | GraphicalObject | `wrapper-type` |
@@ -2857,6 +3233,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::GraphicalObject::try_from_element` | method (SbmlObject) | bound | GraphicalObject.try_from_element | `sbml-object-identity` |
 | `layout::GraphicalObject::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::GraphicalObject::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::GraphicalObject::uncertainties` | method (SBase) | bound | GraphicalObject.uncertainties | `trait-accessor` |
+| `layout::GraphicalObject::uncertainty` | method (SBase) | bound | GraphicalObject.uncertainty | `trait-accessor` |
 | `layout::GraphicalObject::xml_element` | method (XmlWrapper) | bound | GraphicalObject.element | `xml-wrapper` |
 | `layout::Layout` | struct | bound | Layout | `wrapper-type` |
 | `layout::Layout::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -2903,6 +3281,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::Layout::try_from_element` | method (SbmlObject) | bound | Layout.try_from_element | `sbml-object-identity` |
 | `layout::Layout::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::Layout::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::Layout::uncertainties` | method (SBase) | bound | Layout.uncertainties | `trait-accessor` |
+| `layout::Layout::uncertainty` | method (SBase) | bound | Layout.uncertainty | `trait-accessor` |
 | `layout::Layout::xml_element` | method (XmlWrapper) | bound | Layout.element | `xml-wrapper` |
 | `layout::LineSegment` | struct | bound | LineSegment | `wrapper-type` |
 | `layout::LineSegment::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -2953,6 +3333,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::LineSegment::try_from_element` | method (SbmlObject) | bound | LineSegment.try_from_element | `sbml-object-identity` |
 | `layout::LineSegment::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::LineSegment::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::LineSegment::uncertainties` | method (SBase) | bound | LineSegment.uncertainties | `trait-accessor` |
+| `layout::LineSegment::uncertainty` | method (SBase) | bound | LineSegment.uncertainty | `trait-accessor` |
 | `layout::LineSegment::upcast` | method (XmlSubtype) | not bound | - | `blanket-listing` |
 | `layout::LineSegment::xml_element` | method (XmlWrapper) | bound | LineSegment.element | `xml-wrapper` |
 | `layout::LineSegment::xsi_type` | method | bound | LineSegment.xsi_type | `property` |
@@ -2995,6 +3377,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::Point::try_from_element` | method (SbmlObject) | bound | Point.try_from_element | `sbml-object-identity` |
 | `layout::Point::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::Point::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::Point::uncertainties` | method (SBase) | bound | Point.uncertainties | `trait-accessor` |
+| `layout::Point::uncertainty` | method (SBase) | bound | Point.uncertainty | `trait-accessor` |
 | `layout::Point::x` | method | bound | Point.x | `property` |
 | `layout::Point::xml_element` | method (XmlWrapper) | bound | Point.element | `xml-wrapper` |
 | `layout::Point::y` | method | bound | Point.y | `property` |
@@ -3046,6 +3430,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::ReactionGlyph::try_from_element` | method (SbmlObject) | bound | ReactionGlyph.try_from_element | `sbml-object-identity` |
 | `layout::ReactionGlyph::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::ReactionGlyph::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::ReactionGlyph::uncertainties` | method (SBase) | bound | ReactionGlyph.uncertainties | `trait-accessor` |
+| `layout::ReactionGlyph::uncertainty` | method (SBase) | bound | ReactionGlyph.uncertainty | `trait-accessor` |
 | `layout::ReactionGlyph::upcast` | method (XmlSubtype) | bound | ReactionGlyph.upcast | `subtype-cast` |
 | `layout::ReactionGlyph::xml_element` | method (XmlWrapper) | bound | ReactionGlyph.element | `xml-wrapper` |
 | `layout::ReferenceGlyph` | struct | bound | ReferenceGlyph | `wrapper-type` |
@@ -3096,6 +3482,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::ReferenceGlyph::try_from_element` | method (SbmlObject) | bound | ReferenceGlyph.try_from_element | `sbml-object-identity` |
 | `layout::ReferenceGlyph::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::ReferenceGlyph::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::ReferenceGlyph::uncertainties` | method (SBase) | bound | ReferenceGlyph.uncertainties | `trait-accessor` |
+| `layout::ReferenceGlyph::uncertainty` | method (SBase) | bound | ReferenceGlyph.uncertainty | `trait-accessor` |
 | `layout::ReferenceGlyph::upcast` | method (XmlSubtype) | bound | ReferenceGlyph.upcast | `subtype-cast` |
 | `layout::ReferenceGlyph::xml_element` | method (XmlWrapper) | bound | ReferenceGlyph.element | `xml-wrapper` |
 | `layout::Role` | enum | bound | Role | `value-enum` |
@@ -3174,6 +3562,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::SpeciesGlyph::try_from_element` | method (SbmlObject) | bound | SpeciesGlyph.try_from_element | `sbml-object-identity` |
 | `layout::SpeciesGlyph::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::SpeciesGlyph::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::SpeciesGlyph::uncertainties` | method (SBase) | bound | SpeciesGlyph.uncertainties | `trait-accessor` |
+| `layout::SpeciesGlyph::uncertainty` | method (SBase) | bound | SpeciesGlyph.uncertainty | `trait-accessor` |
 | `layout::SpeciesGlyph::upcast` | method (XmlSubtype) | bound | SpeciesGlyph.upcast | `subtype-cast` |
 | `layout::SpeciesGlyph::xml_element` | method (XmlWrapper) | bound | SpeciesGlyph.element | `xml-wrapper` |
 | `layout::SpeciesReferenceGlyph` | struct | bound | SpeciesReferenceGlyph | `wrapper-type` |
@@ -3224,6 +3614,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::SpeciesReferenceGlyph::try_from_element` | method (SbmlObject) | bound | SpeciesReferenceGlyph.try_from_element | `sbml-object-identity` |
 | `layout::SpeciesReferenceGlyph::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::SpeciesReferenceGlyph::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::SpeciesReferenceGlyph::uncertainties` | method (SBase) | bound | SpeciesReferenceGlyph.uncertainties | `trait-accessor` |
+| `layout::SpeciesReferenceGlyph::uncertainty` | method (SBase) | bound | SpeciesReferenceGlyph.uncertainty | `trait-accessor` |
 | `layout::SpeciesReferenceGlyph::upcast` | method (XmlSubtype) | bound | SpeciesReferenceGlyph.upcast | `subtype-cast` |
 | `layout::SpeciesReferenceGlyph::xml_element` | method (XmlWrapper) | bound | SpeciesReferenceGlyph.element | `xml-wrapper` |
 | `layout::TextGlyph` | struct | bound | TextGlyph | `wrapper-type` |
@@ -3273,6 +3665,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `layout::TextGlyph::try_from_element` | method (SbmlObject) | bound | TextGlyph.try_from_element | `sbml-object-identity` |
 | `layout::TextGlyph::try_into` | method (TryInto) | not bound | - | `standard` |
 | `layout::TextGlyph::type_id` | method (Any) | not bound | - | `standard` |
+| `layout::TextGlyph::uncertainties` | method (SBase) | bound | TextGlyph.uncertainties | `trait-accessor` |
+| `layout::TextGlyph::uncertainty` | method (SBase) | bound | TextGlyph.uncertainty | `trait-accessor` |
 | `layout::TextGlyph::upcast` | method (XmlSubtype) | bound | TextGlyph.upcast | `subtype-cast` |
 | `layout::TextGlyph::xml_element` | method (XmlWrapper) | bound | TextGlyph.element | `xml-wrapper` |
 | `layout::XsiType` | enum | bound | XsiType | `value-enum` |
@@ -4183,6 +4577,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::AbstractSpeciesFeature::try_from_element` | method (SbmlObject) | bound | AbstractSpeciesFeature.try_from_element | `sbml-object-identity` |
 | `multi::AbstractSpeciesFeature::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::AbstractSpeciesFeature::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::uncertainties` | method (SBase) | bound | AbstractSpeciesFeature.uncertainties | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::uncertainty` | method (SBase) | bound | AbstractSpeciesFeature.uncertainty | `trait-accessor` |
 | `multi::AbstractSpeciesFeature::xml_element` | method (XmlWrapper) | bound | AbstractSpeciesFeature.element | `xml-wrapper` |
 | `multi::BindingSiteSpeciesType` | struct | bound | BindingSiteSpeciesType | `wrapper-type` |
 | `multi::BindingSiteSpeciesType::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -4226,6 +4622,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::BindingSiteSpeciesType::try_from_element` | method (SbmlObject) | bound | BindingSiteSpeciesType.try_from_element | `sbml-object-identity` |
 | `multi::BindingSiteSpeciesType::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::BindingSiteSpeciesType::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::uncertainties` | method (SBase) | bound | BindingSiteSpeciesType.uncertainties | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::uncertainty` | method (SBase) | bound | BindingSiteSpeciesType.uncertainty | `trait-accessor` |
 | `multi::BindingSiteSpeciesType::upcast` | method (XmlSubtype) | bound | BindingSiteSpeciesType.upcast | `subtype-cast` |
 | `multi::BindingSiteSpeciesType::xml_element` | method (XmlWrapper) | bound | BindingSiteSpeciesType.element | `xml-wrapper` |
 | `multi::BindingStatus` | enum | bound | BindingStatus | `value-enum` |
@@ -4305,6 +4703,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::CompartmentReference::try_from_element` | method (SbmlObject) | bound | CompartmentReference.try_from_element | `sbml-object-identity` |
 | `multi::CompartmentReference::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::CompartmentReference::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::CompartmentReference::uncertainties` | method (SBase) | bound | CompartmentReference.uncertainties | `trait-accessor` |
+| `multi::CompartmentReference::uncertainty` | method (SBase) | bound | CompartmentReference.uncertainty | `trait-accessor` |
 | `multi::CompartmentReference::xml_element` | method (XmlWrapper) | bound | CompartmentReference.element | `xml-wrapper` |
 | `multi::InSpeciesTypeBond` | struct | bound | InSpeciesTypeBond | `wrapper-type` |
 | `multi::InSpeciesTypeBond::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -4347,6 +4747,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::InSpeciesTypeBond::try_from_element` | method (SbmlObject) | bound | InSpeciesTypeBond.try_from_element | `sbml-object-identity` |
 | `multi::InSpeciesTypeBond::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::InSpeciesTypeBond::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::uncertainties` | method (SBase) | bound | InSpeciesTypeBond.uncertainties | `trait-accessor` |
+| `multi::InSpeciesTypeBond::uncertainty` | method (SBase) | bound | InSpeciesTypeBond.uncertainty | `trait-accessor` |
 | `multi::InSpeciesTypeBond::xml_element` | method (XmlWrapper) | bound | InSpeciesTypeBond.element | `xml-wrapper` |
 | `multi::IntraSpeciesReaction` | struct | bound | IntraSpeciesReaction | `wrapper-type` |
 | `multi::IntraSpeciesReaction::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -4391,6 +4793,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::IntraSpeciesReaction::try_from_element` | method (SbmlObject) | bound | IntraSpeciesReaction.try_from_element | `sbml-object-identity` |
 | `multi::IntraSpeciesReaction::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::IntraSpeciesReaction::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::IntraSpeciesReaction::uncertainties` | method (SBase) | bound | IntraSpeciesReaction.uncertainties | `trait-accessor` |
+| `multi::IntraSpeciesReaction::uncertainty` | method (SBase) | bound | IntraSpeciesReaction.uncertainty | `trait-accessor` |
 | `multi::IntraSpeciesReaction::upcast` | method (XmlSubtype) | bound | IntraSpeciesReaction.upcast | `subtype-cast` |
 | `multi::IntraSpeciesReaction::xml_element` | method (XmlWrapper) | bound | IntraSpeciesReaction.element | `xml-wrapper` |
 | `multi::MultiSpeciesType` | struct | bound | MultiSpeciesType | `wrapper-type` |
@@ -4435,6 +4839,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::MultiSpeciesType::try_from_element` | method (SbmlObject) | bound | MultiSpeciesType.try_from_element | `sbml-object-identity` |
 | `multi::MultiSpeciesType::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::MultiSpeciesType::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::uncertainties` | method (SBase) | bound | MultiSpeciesType.uncertainties | `trait-accessor` |
+| `multi::MultiSpeciesType::uncertainty` | method (SBase) | bound | MultiSpeciesType.uncertainty | `trait-accessor` |
 | `multi::MultiSpeciesType::upcast` | method (XmlSubtype) | bound | MultiSpeciesType.upcast | `subtype-cast` |
 | `multi::MultiSpeciesType::xml_element` | method (XmlWrapper) | bound | MultiSpeciesType.element | `xml-wrapper` |
 | `multi::OutwardBindingSite` | struct | bound | OutwardBindingSite | `wrapper-type` |
@@ -4478,6 +4884,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::OutwardBindingSite::try_from_element` | method (SbmlObject) | bound | OutwardBindingSite.try_from_element | `sbml-object-identity` |
 | `multi::OutwardBindingSite::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::OutwardBindingSite::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::OutwardBindingSite::uncertainties` | method (SBase) | bound | OutwardBindingSite.uncertainties | `trait-accessor` |
+| `multi::OutwardBindingSite::uncertainty` | method (SBase) | bound | OutwardBindingSite.uncertainty | `trait-accessor` |
 | `multi::OutwardBindingSite::xml_element` | method (XmlWrapper) | bound | OutwardBindingSite.element | `xml-wrapper` |
 | `multi::PossibleSpeciesFeatureValue` | struct | bound | PossibleSpeciesFeatureValue | `wrapper-type` |
 | `multi::PossibleSpeciesFeatureValue::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -4519,6 +4927,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::PossibleSpeciesFeatureValue::try_from_element` | method (SbmlObject) | bound | PossibleSpeciesFeatureValue.try_from_element | `sbml-object-identity` |
 | `multi::PossibleSpeciesFeatureValue::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::PossibleSpeciesFeatureValue::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::uncertainties` | method (SBase) | bound | PossibleSpeciesFeatureValue.uncertainties | `trait-accessor` |
+| `multi::PossibleSpeciesFeatureValue::uncertainty` | method (SBase) | bound | PossibleSpeciesFeatureValue.uncertainty | `trait-accessor` |
 | `multi::PossibleSpeciesFeatureValue::xml_element` | method (XmlWrapper) | bound | PossibleSpeciesFeatureValue.element | `xml-wrapper` |
 | `multi::Relation` | enum | bound | Relation | `value-enum` |
 | `multi::Relation::And` | variant | bound | Relation.AND | `enum-variant` |
@@ -4638,6 +5048,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::SpeciesFeature::try_from_element` | method (SbmlObject) | bound | SpeciesFeature.try_from_element | `sbml-object-identity` |
 | `multi::SpeciesFeature::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::SpeciesFeature::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesFeature::uncertainties` | method (SBase) | bound | SpeciesFeature.uncertainties | `trait-accessor` |
+| `multi::SpeciesFeature::uncertainty` | method (SBase) | bound | SpeciesFeature.uncertainty | `trait-accessor` |
 | `multi::SpeciesFeature::upcast` | method (XmlSubtype) | bound | SpeciesFeature.upcast | `subtype-cast` |
 | `multi::SpeciesFeature::values` | method | bound | SpeciesFeature.values; SpeciesFeature.create_values | `child` |
 | `multi::SpeciesFeature::xml_element` | method (XmlWrapper) | bound | SpeciesFeature.element | `xml-wrapper` |
@@ -4682,6 +5094,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::SpeciesFeatureType::try_from_element` | method (SbmlObject) | bound | SpeciesFeatureType.try_from_element | `sbml-object-identity` |
 | `multi::SpeciesFeatureType::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::SpeciesFeatureType::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::uncertainties` | method (SBase) | bound | SpeciesFeatureType.uncertainties | `trait-accessor` |
+| `multi::SpeciesFeatureType::uncertainty` | method (SBase) | bound | SpeciesFeatureType.uncertainty | `trait-accessor` |
 | `multi::SpeciesFeatureType::xml_element` | method (XmlWrapper) | bound | SpeciesFeatureType.element | `xml-wrapper` |
 | `multi::SpeciesFeatureValue` | struct | bound | SpeciesFeatureValue | `wrapper-type` |
 | `multi::SpeciesFeatureValue::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -4722,6 +5136,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::SpeciesFeatureValue::try_from_element` | method (SbmlObject) | bound | SpeciesFeatureValue.try_from_element | `sbml-object-identity` |
 | `multi::SpeciesFeatureValue::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::SpeciesFeatureValue::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::uncertainties` | method (SBase) | bound | SpeciesFeatureValue.uncertainties | `trait-accessor` |
+| `multi::SpeciesFeatureValue::uncertainty` | method (SBase) | bound | SpeciesFeatureValue.uncertainty | `trait-accessor` |
 | `multi::SpeciesFeatureValue::value` | method | bound | SpeciesFeatureValue.value | `property` |
 | `multi::SpeciesFeatureValue::xml_element` | method (XmlWrapper) | bound | SpeciesFeatureValue.element | `xml-wrapper` |
 | `multi::SpeciesType` | struct | bound | SpeciesType | `wrapper-type` |
@@ -4771,6 +5187,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::SpeciesType::try_from_element` | method (SbmlObject) | bound | SpeciesType.try_from_element | `sbml-object-identity` |
 | `multi::SpeciesType::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::SpeciesType::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesType::uncertainties` | method (SBase) | bound | SpeciesType.uncertainties | `trait-accessor` |
+| `multi::SpeciesType::uncertainty` | method (SBase) | bound | SpeciesType.uncertainty | `trait-accessor` |
 | `multi::SpeciesType::xml_element` | method (XmlWrapper) | bound | SpeciesType.element | `xml-wrapper` |
 | `multi::SpeciesTypeComponentIndex` | struct | bound | SpeciesTypeComponentIndex | `wrapper-type` |
 | `multi::SpeciesTypeComponentIndex::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -4813,6 +5231,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::SpeciesTypeComponentIndex::try_from_element` | method (SbmlObject) | bound | SpeciesTypeComponentIndex.try_from_element | `sbml-object-identity` |
 | `multi::SpeciesTypeComponentIndex::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentIndex::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentIndex::uncertainties` | method (SBase) | bound | SpeciesTypeComponentIndex.uncertainties | `trait-accessor` |
+| `multi::SpeciesTypeComponentIndex::uncertainty` | method (SBase) | bound | SpeciesTypeComponentIndex.uncertainty | `trait-accessor` |
 | `multi::SpeciesTypeComponentIndex::xml_element` | method (XmlWrapper) | bound | SpeciesTypeComponentIndex.element | `xml-wrapper` |
 | `multi::SpeciesTypeComponentMapInProduct` | struct | bound | SpeciesTypeComponentMapInProduct | `wrapper-type` |
 | `multi::SpeciesTypeComponentMapInProduct::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -4856,6 +5276,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::SpeciesTypeComponentMapInProduct::try_from_element` | method (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.try_from_element | `sbml-object-identity` |
 | `multi::SpeciesTypeComponentMapInProduct::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentMapInProduct::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::uncertainties` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.uncertainties | `trait-accessor` |
+| `multi::SpeciesTypeComponentMapInProduct::uncertainty` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.uncertainty | `trait-accessor` |
 | `multi::SpeciesTypeComponentMapInProduct::xml_element` | method (XmlWrapper) | bound | SpeciesTypeComponentMapInProduct.element | `xml-wrapper` |
 | `multi::SpeciesTypeInstance` | struct | bound | SpeciesTypeInstance | `wrapper-type` |
 | `multi::SpeciesTypeInstance::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -4898,6 +5320,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::SpeciesTypeInstance::try_from_element` | method (SbmlObject) | bound | SpeciesTypeInstance.try_from_element | `sbml-object-identity` |
 | `multi::SpeciesTypeInstance::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::SpeciesTypeInstance::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SpeciesTypeInstance::uncertainties` | method (SBase) | bound | SpeciesTypeInstance.uncertainties | `trait-accessor` |
+| `multi::SpeciesTypeInstance::uncertainty` | method (SBase) | bound | SpeciesTypeInstance.uncertainty | `trait-accessor` |
 | `multi::SpeciesTypeInstance::xml_element` | method (XmlWrapper) | bound | SpeciesTypeInstance.element | `xml-wrapper` |
 | `multi::SubListOfSpeciesFeatures` | struct | bound | SubListOfSpeciesFeatures | `wrapper-type` |
 | `multi::SubListOfSpeciesFeatures::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -4945,6 +5369,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `multi::SubListOfSpeciesFeatures::try_from_element` | method (SbmlObject) | bound | SubListOfSpeciesFeatures.try_from_element | `sbml-object-identity` |
 | `multi::SubListOfSpeciesFeatures::try_into` | method (TryInto) | not bound | - | `standard` |
 | `multi::SubListOfSpeciesFeatures::type_id` | method (Any) | not bound | - | `standard` |
+| `multi::SubListOfSpeciesFeatures::uncertainties` | method (SBase) | bound | SubListOfSpeciesFeatures.uncertainties | `trait-accessor` |
+| `multi::SubListOfSpeciesFeatures::uncertainty` | method (SBase) | bound | SubListOfSpeciesFeatures.uncertainty | `trait-accessor` |
 | `multi::SubListOfSpeciesFeatures::upcast` | method (XmlSubtype) | bound | SubListOfSpeciesFeatures.upcast | `subtype-cast` |
 | `multi::SubListOfSpeciesFeatures::xml_element` | method (XmlWrapper) | bound | SubListOfSpeciesFeatures.element | `xml-wrapper` |
 | `package_of_namespace_url` | fn | bound | package_of_namespace_url | `free-fn` |
@@ -4991,6 +5417,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `qual::AbstractTerm::try_from_element` | method (SbmlObject) | bound | AbstractTerm.try_from_element | `sbml-object-identity` |
 | `qual::AbstractTerm::try_into` | method (TryInto) | not bound | - | `standard` |
 | `qual::AbstractTerm::type_id` | method (Any) | not bound | - | `standard` |
+| `qual::AbstractTerm::uncertainties` | method (SBase) | bound | AbstractTerm.uncertainties | `trait-accessor` |
+| `qual::AbstractTerm::uncertainty` | method (SBase) | bound | AbstractTerm.uncertainty | `trait-accessor` |
 | `qual::AbstractTerm::xml_element` | method (XmlWrapper) | bound | AbstractTerm.element | `xml-wrapper` |
 | `qual::DefaultTerm` | struct | bound | DefaultTerm | `wrapper-type` |
 | `qual::DefaultTerm::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -5035,6 +5463,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `qual::DefaultTerm::try_from_element` | method (SbmlObject) | bound | DefaultTerm.try_from_element | `sbml-object-identity` |
 | `qual::DefaultTerm::try_into` | method (TryInto) | not bound | - | `standard` |
 | `qual::DefaultTerm::type_id` | method (Any) | not bound | - | `standard` |
+| `qual::DefaultTerm::uncertainties` | method (SBase) | bound | DefaultTerm.uncertainties | `trait-accessor` |
+| `qual::DefaultTerm::uncertainty` | method (SBase) | bound | DefaultTerm.uncertainty | `trait-accessor` |
 | `qual::DefaultTerm::upcast` | method (XmlSubtype) | bound | DefaultTerm.upcast | `subtype-cast` |
 | `qual::DefaultTerm::xml_element` | method (XmlWrapper) | bound | DefaultTerm.element | `xml-wrapper` |
 | `qual::FunctionTerm` | struct | bound | FunctionTerm | `wrapper-type` |
@@ -5082,6 +5512,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `qual::FunctionTerm::try_from_element` | method (SbmlObject) | bound | FunctionTerm.try_from_element | `sbml-object-identity` |
 | `qual::FunctionTerm::try_into` | method (TryInto) | not bound | - | `standard` |
 | `qual::FunctionTerm::type_id` | method (Any) | not bound | - | `standard` |
+| `qual::FunctionTerm::uncertainties` | method (SBase) | bound | FunctionTerm.uncertainties | `trait-accessor` |
+| `qual::FunctionTerm::uncertainty` | method (SBase) | bound | FunctionTerm.uncertainty | `trait-accessor` |
 | `qual::FunctionTerm::upcast` | method (XmlSubtype) | bound | FunctionTerm.upcast | `subtype-cast` |
 | `qual::FunctionTerm::xml_element` | method (XmlWrapper) | bound | FunctionTerm.element | `xml-wrapper` |
 | `qual::QualInput` | struct | bound | QualInput | `wrapper-type` |
@@ -5127,6 +5559,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `qual::QualInput::try_from_element` | method (SbmlObject) | bound | QualInput.try_from_element | `sbml-object-identity` |
 | `qual::QualInput::try_into` | method (TryInto) | not bound | - | `standard` |
 | `qual::QualInput::type_id` | method (Any) | not bound | - | `standard` |
+| `qual::QualInput::uncertainties` | method (SBase) | bound | QualInput.uncertainties | `trait-accessor` |
+| `qual::QualInput::uncertainty` | method (SBase) | bound | QualInput.uncertainty | `trait-accessor` |
 | `qual::QualInput::xml_element` | method (XmlWrapper) | bound | QualInput.element | `xml-wrapper` |
 | `qual::QualOutput` | struct | bound | QualOutput | `wrapper-type` |
 | `qual::QualOutput::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -5170,6 +5604,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `qual::QualOutput::try_from_element` | method (SbmlObject) | bound | QualOutput.try_from_element | `sbml-object-identity` |
 | `qual::QualOutput::try_into` | method (TryInto) | not bound | - | `standard` |
 | `qual::QualOutput::type_id` | method (Any) | not bound | - | `standard` |
+| `qual::QualOutput::uncertainties` | method (SBase) | bound | QualOutput.uncertainties | `trait-accessor` |
+| `qual::QualOutput::uncertainty` | method (SBase) | bound | QualOutput.uncertainty | `trait-accessor` |
 | `qual::QualOutput::xml_element` | method (XmlWrapper) | bound | QualOutput.element | `xml-wrapper` |
 | `qual::QualitativeSpecies` | struct | bound | QualitativeSpecies | `wrapper-type` |
 | `qual::QualitativeSpecies::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
@@ -5214,6 +5650,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `qual::QualitativeSpecies::try_from_element` | method (SbmlObject) | bound | QualitativeSpecies.try_from_element | `sbml-object-identity` |
 | `qual::QualitativeSpecies::try_into` | method (TryInto) | not bound | - | `standard` |
 | `qual::QualitativeSpecies::type_id` | method (Any) | not bound | - | `standard` |
+| `qual::QualitativeSpecies::uncertainties` | method (SBase) | bound | QualitativeSpecies.uncertainties | `trait-accessor` |
+| `qual::QualitativeSpecies::uncertainty` | method (SBase) | bound | QualitativeSpecies.uncertainty | `trait-accessor` |
 | `qual::QualitativeSpecies::xml_element` | method (XmlWrapper) | bound | QualitativeSpecies.element | `xml-wrapper` |
 | `qual::Sign` | enum | bound | Sign | `value-enum` |
 | `qual::Sign::Dual` | variant | bound | Sign.DUAL | `enum-variant` |
@@ -5284,6 +5722,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `qual::Transition::try_from_element` | method (SbmlObject) | bound | Transition.try_from_element | `sbml-object-identity` |
 | `qual::Transition::try_into` | method (TryInto) | not bound | - | `standard` |
 | `qual::Transition::type_id` | method (Any) | not bound | - | `standard` |
+| `qual::Transition::uncertainties` | method (SBase) | bound | Transition.uncertainties | `trait-accessor` |
+| `qual::Transition::uncertainty` | method (SBase) | bound | Transition.uncertainty | `trait-accessor` |
 | `qual::Transition::xml_element` | method (XmlWrapper) | bound | Transition.element | `xml-wrapper` |
 | `qual::TransitionInputEffect` | enum | bound | TransitionInputEffect | `value-enum` |
 | `qual::TransitionInputEffect::Consumption` | variant | bound | TransitionInputEffect.CONSUMPTION | `enum-variant` |
@@ -5376,6 +5816,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `req::ChangedMath::try_from_element` | method (SbmlObject) | bound | ChangedMath.try_from_element | `sbml-object-identity` |
 | `req::ChangedMath::try_into` | method (TryInto) | not bound | - | `standard` |
 | `req::ChangedMath::type_id` | method (Any) | not bound | - | `standard` |
+| `req::ChangedMath::uncertainties` | method (SBase) | bound | ChangedMath.uncertainties | `trait-accessor` |
+| `req::ChangedMath::uncertainty` | method (SBase) | bound | ChangedMath.uncertainty | `trait-accessor` |
 | `req::ChangedMath::viable_without_change` | method | bound | ChangedMath.viable_without_change | `property` |
 | `req::ChangedMath::xml_element` | method (XmlWrapper) | bound | ChangedMath.element | `xml-wrapper` |
 | `written_url_of` | fn | bound | written_url_of | `free-fn` |
@@ -5888,6 +6330,8 @@ The second, independent measure is a scan of the crate sources, which finds 628 
 | `xml::XmlList::try_from` | method (TryFrom) | not bound | - | `view-struct` |
 | `xml::XmlList::try_into` | method (TryInto) | not bound | - | `view-struct` |
 | `xml::XmlList::type_id` | method (Any) | not bound | - | `view-struct` |
+| `xml::XmlList::uncertainties` | method (SBase) | not bound | - | `view-struct` |
+| `xml::XmlList::uncertainty` | method (SBase) | not bound | - | `view-struct` |
 | `xml::XmlList::xml_element` | method (XmlWrapper) | not bound | - | `view-struct` |
 | `xml::XmlNamedSubtype` | trait | not bound | - | `trait` |
 | `xml::XmlProperty` | trait | not bound | - | `trait` |

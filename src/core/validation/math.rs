@@ -195,8 +195,8 @@ impl Math {
                     // required='true' on the SBML container element"). The declaration is read
                     // exactly as `Sbml::declared_package_prefix` reads it, so a package declared
                     // under another prefix, or in another published version, is found just the
-                    // same; a package whose content this crate does not type (Distributions has no
-                    // type here) is found by its URL.
+                    // same; the extension is keyed by the package, so the package's own module
+                    // (`crate::distrib`) and this table cannot disagree about which symbols it adds.
                     let Some(document) = Sbml::try_for_child_element(self.xml_element()) else {
                         continue;
                     };
@@ -847,8 +847,8 @@ impl Math {
 
 #[cfg(test)]
 mod tests {
-    use crate::validation::RuleKind;
-    use crate::{Sbml, SbmlIssue, SbmlIssueSeverity};
+
+    use crate::{Sbml, SbmlIssue};
 
     /// The Distributions examples of the specification repository, in `test-inputs/distrib/`.
     ///
@@ -899,16 +899,16 @@ mod tests {
 
     /// ### Rule 10205, and rule `distrib-10205` of the Distributions package
     ///
-    /// The specification examples are valid documents, and three of the four use a `csymbol` whose
-    /// `definitionURL` is one of the twelve values the Distributions package adds to the permitted
-    /// set. They are copied into `test-inputs/distrib/` so that this stays pinned: a rule that
-    /// admits only the four core symbols reports five false-positive Errors over these documents
-    /// (`pkpd.xml` 3, `example_mh_mech.xml` 1, `user-defined.xml` 1).
+    /// The specification examples are valid documents, and three of the four release-generation
+    /// examples use a `csymbol` whose `definitionURL` is one of the twelve values the Distributions
+    /// package adds to the permitted set. They are copied into `test-inputs/distrib/` so that this
+    /// stays pinned: a rule that admits only the four core symbols reports five false-positive Errors
+    /// over these documents (`pkpd.xml` 3, `example_mh_mech.xml` 1, `user-defined.xml` 1).
     ///
-    /// The assertion is per rule and not "the report is empty": the documents bind a package this
-    /// crate does not type, so each of them is reported once by the `unmodelled-package` lint, and
-    /// that report is the *correct* answer about the package content. What must not appear is a
-    /// specification-rule Error, and in particular not 10205.
+    /// The assertion is that the report of each document is empty. The package is typed
+    /// (`crate::distrib`), so the documents earn neither a false positive from the math rule nor the
+    /// `unmodelled-package` lint, and the package's own rules find nothing in a document the
+    /// specification ships as valid.
     #[test]
     fn the_distrib_examples_validate_without_a_false_positive() {
         for name in DISTRIB_EXAMPLES {
@@ -917,31 +917,16 @@ mod tests {
                 .unwrap_or_else(|it| panic!("{path} must be a readable document: {it}"));
             let issues = document.validate().expect("validation cannot be cancelled");
 
-            assert!(
-                !issues.iter().any(|it| it.rule() == "10205"),
-                "{name} is a valid Distributions document: {:?}",
-                issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
-            );
-            let spec_errors = issues
+            let reported = issues
                 .iter()
-                .filter(|it| {
-                    it.kind() == RuleKind::SpecRule && it.severity() == SbmlIssueSeverity::Error
-                })
-                .map(|it| it.rule())
+                .map(|it| it.rule().to_string())
                 .collect::<Vec<_>>();
             assert!(
-                spec_errors.is_empty(),
-                "{name} is a valid document, so no specification rule may report an Error: \
-                 {spec_errors:?}"
+                reported.is_empty(),
+                "{name} is a valid Distributions document and should report nothing: {reported:?} \
+                 ({:?})",
+                issues.iter().map(|it| it.message()).collect::<Vec<_>>()
             );
-            // The one report the document earns is the lint of the package this crate does not
-            // type, and there is exactly one of them per document.
-            let lints = issues
-                .iter()
-                .filter(|it| it.kind() == RuleKind::LibraryLint)
-                .map(|it| it.rule())
-                .collect::<Vec<_>>();
-            assert_eq!(lints, vec!["unmodelled-package".to_string()], "{name}");
         }
     }
 

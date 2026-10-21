@@ -130,6 +130,16 @@ pub(crate) const PACKAGE_VERSIONS: &[PackageVersion] = &[
         generation: LevelVersion::L3V2,
         modelled: false,
     },
+    // Distributions: one namespace. The released specification is Version 1 Release 1 (2 April 2020),
+    // and the RelaxNG schema beside it is the older Version 0.14 draft of the same package; the two
+    // describe different element sets and the crate types both, so the row is one and both shapes
+    // answer to it. A later release that changes the namespace takes a row of its own.
+    PackageVersion {
+        prefix: "distrib",
+        url: "http://www.sbml.org/sbml/level3/version1/distrib/version1",
+        generation: LevelVersion::L3V1,
+        modelled: true,
+    },
     // Multistate, Multicomponent and Multicompartment Species: one namespace, shared by the sixteen
     // released revisions of the specification (1.0.1 to 1.1.2), so one row.
     PackageVersion {
@@ -185,9 +195,9 @@ pub(crate) fn modelled_url_of(prefix: &str) -> Option<&'static str> {
 mod tests {
     use super::*;
     use crate::constants::namespaces::{
-        level_version_of_namespace, COMP_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS,
-        KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS, MULTI_NAMESPACE_URLS, QUAL_NAMESPACE_URLS,
-        REQ_NAMESPACE_URLS,
+        level_version_of_namespace, COMP_NAMESPACE_URLS, DISTRIB_NAMESPACE_URLS,
+        FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS,
+        MULTI_NAMESPACE_URLS, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS,
     };
     use std::collections::BTreeSet;
 
@@ -201,6 +211,7 @@ mod tests {
             ("groups", GROUPS_NAMESPACE_URLS),
             ("req", REQ_NAMESPACE_URLS),
             ("multi", MULTI_NAMESPACE_URLS),
+            ("distrib", DISTRIB_NAMESPACE_URLS),
         ]
     }
 

@@ -180,6 +180,30 @@ five copies of the object model for differences that are usually one attribute's
 the rows are collected by a scan: a delta that is written but not reachable, or a table row that no
 version reaches, is invisible in a test that only exercises one version.
 
+## D9 - A package with two drafts is typed against both, and says which accessor is which
+
+The Distributions package exists in the specification checkout in two incompatible shapes: the
+released specification (Version 1 Release 1, 2 April 2020) defines `Uncertainty`, `UncertParameter` and
+`UncertSpan` under a `listOfUncertainties` list, which is what its validation appendix and every example
+document of the package use; the RelaxNG schema beside it ("Distrib Spec Version 0.14 XX March 2015",
+an older draft) defines `drawFromDistribution`, `listOfDistribInputs`, `distribInput` and an `SBase`-level
+`uncertainty` holding an UncertML payload. The draft was never withdrawn from the repository, and its
+own test-data documents still use it, so a document of either shape is a document somebody may have
+written.
+
+The crate types both, and the rule it follows is that an accessor belongs to the generation whose
+document it reads: `SBase::uncertainty` is the schema generation's single child,
+`SBase::uncertainties` is the release's list, and the module [`distrib`](crate::distrib)
+documents which of the two each shape is. The alternative - typing the schema only, or the release
+only - would have left either the examples of the release unreadable as objects or two of the draft's
+four elements unexpressible, and typing the draft alone would have made the appendix's rules
+unreportable for the element set they describe.
+
+The cost is stated where a reader meets it: the module documentation names the release and the draft
+each shape comes from, marks the rules the appendix states for an element the schema does not define,
+and `docs/design/rule-coverage.md` carries the same caveat in the package's row. A later draft that
+supersedes the schema makes one shape the answer, and the other's types go with it.
+
 ## Keeping the lint gate closed
 
 `cargo clippy --all-targets --all-features -- -D warnings` and

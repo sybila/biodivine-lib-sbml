@@ -599,7 +599,11 @@ mod tests {
     #[test]
     fn req_20205_reports_a_changed_by_that_names_an_optional_package() {
         // The document declares the Distributions package as optional and then says that package
-        // changes a species' mathematics; a package that is not required cannot do that.
+        // changes a species' mathematics; a package that is not required cannot do that. The same
+        // document also violates `distrib-20103`, because the Distributions package's own rule
+        // requires its `required` attribute to be `true`: a package that must always be required is
+        // the clearest case of one that cannot be optional, and the two reports are about two
+        // different requirements.
         let base = document(&one_statement());
         let declared = base.replace(
             r#"xmlns:req="http://www.sbml.org/sbml/level3/version1/req/version1""#,

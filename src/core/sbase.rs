@@ -1,8 +1,11 @@
 use crate::comp::{ReplacedBy, ReplacedElement};
-use crate::constants::namespaces::{Namespace, NS_COMP, NS_HTML, NS_MATHML, NS_REQ, NS_SBML_CORE};
+use crate::constants::namespaces::{
+    Namespace, NS_COMP, NS_DISTRIB, NS_HTML, NS_MATHML, NS_REQ, NS_SBML_CORE,
+};
 use crate::core::validation::{
     matches_sboterm_pattern, matches_sid_pattern, matches_xml_id_pattern,
 };
+use crate::distrib::Uncertainty;
 use crate::req::ChangedMath;
 use crate::xml::{
     Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild,
@@ -288,6 +291,39 @@ pub trait SBase: XmlWrapper {
     /// (rule `req-20104`), so an empty list is a document error rather than a state of the model.
     fn changed_maths(&self) -> OptionalSbmlChild<'_, XmlList<ChangedMath>> {
         self.optional_package_child("listOfChangedMaths", NS_REQ, false)
+    }
+
+    /// The `listOfUncertainties` child of this object, when the Distributions package applies: the
+    /// sets of statistical measures of the value of this object.
+    ///
+    /// The package extends `SBase`, so the child is permitted on **every** SBML object
+    /// ([`crate::distrib`] documents the extension), and the extension is one default method of this
+    /// trait for the same reason as [`SBase::replaced_elements`]. The specification recommends it for
+    /// the objects with mathematical meaning (a compartment, a parameter, a reaction, a species, a
+    /// species reference) and for the objects with a `math` child.
+    ///
+    /// This accessor reads the *released* shape of the package (Version 1 Release 1, 2 April 2020).
+    /// The draft schema of the same package has no `listOfUncertainties` at all and puts a single
+    /// `uncertainty` child on `SBase`, which [`SBase::uncertainty`] reads; a document normally writes
+    /// one of the two.
+    fn uncertainties(&self) -> OptionalSbmlChild<'_, XmlList<Uncertainty>> {
+        self.optional_package_child("listOfUncertainties", NS_DISTRIB, false)
+    }
+
+    /// The `uncertainty` child of this object, when the Distributions package applies: the
+    /// statistical description of the value this object takes.
+    ///
+    /// This is the shape of the *draft schema* of the package
+    /// (`RelaxNG/sbml-distrib/sbml-distrib.rng`, "Distrib Spec Version 0.14 XX March 2015"), where
+    /// `SBase` gains one optional `uncertainty` child whose content is an UncertML distribution and
+    /// nothing else. The same element name is the item of the release's
+    /// [`SBase::uncertainties`] list, so the two accessors read the same element in the two shapes the
+    /// package gives it; [`crate::distrib`] says which shape each specification document uses.
+    ///
+    /// The element is typed ([`Uncertainty`]), and the UncertML payload of the draft shape is not:
+    /// it is preserved as raw XML and readable through [`XmlElement`].
+    fn uncertainty(&self) -> OptionalSbmlChild<'_, Uncertainty> {
+        self.optional_package_child("uncertainty", NS_DISTRIB, false)
     }
 
     /// Returns the root [`Sbml`] object, assuming the root of the containing document is an
