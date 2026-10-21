@@ -1,93 +1,77 @@
 //! The **Groups** package (`groups`): a set of model components that belong together.
 //!
 //! A model has one namespace of identifiers and no notion of a *set*: a species, a reaction and a
-//! compartment are three objects, and a question like "which components belong to glycolysis" has no
-//! answer inside the model. The Groups package answers it. A model may declare
-//! [`groups::Group`] objects, each with a [`Group::kind`](crate::groups::Group::kind) that
-//! says how its members belong to it, and each member of a group is a
-//! [`groups::Member`]: a *reference* to one object of the model.
+//! compartment are three objects, and "which components belong to glycolysis" has no answer inside the
+//! model. This package answers it. A model declares [`Group`](crate::groups::Group) objects, each with a
+//! [`GroupKind`](crate::groups::GroupKind) that says how its members belong to it, and each member is a
+//! [`Member`](crate::groups::Member): a *reference* to one object of the model.
 //!
-//! The package is deliberately semantics-free, and that is the fact a reader should take from this
-//! page: membership changes nothing about the mathematics of the model. Nothing is merged, summed or
-//! otherwise computed because two species share a group; an interpreter that ignores the package
-//! reads a valid model. That is why a document using it declares the package with
-//! `groups:required="false"` (rule `groups-20103`), and why the crate checks that value.
+//! The package is deliberately semantics-free, and that is the fact to take from this page: membership
+//! changes nothing about the mathematics of the model, so an interpreter that ignores the package reads a
+//! valid model, and a document declares it with `groups:required="false"` (rule `groups-20103`). What it
+//! gives an editor is a way to name a set once and annotate it once, and groups nest, so larger sets are
+//! built from smaller ones.
 //!
-//! What the package gives a reader or an editor is a way to *name* a set once and annotate it once.
-//! A model of a metabolic network can put every species and reaction of one pathway into a group,
-//! colour the group with one SBO term or one annotation, and let a tool ask for the members of the
-//! group instead of matching names. Groups nest (a member may name another group or the
-//! `listOfMembers` container of another group), so larger sets are built from smaller ones. The
-//! specification's own section on the meaning of groups (Groups Package, Section 4, "The semantics
-//! of groups") is the authority for what a member does and does not include: the children of a
-//! referenced object are not members, and a member that references a group includes the group, not
-//! the group's members.
+//! This page adapts the *SBML Level 3 Package Specification: Groups*, Version 1 Release 1 (1 April 2016),
+//! by Michael Hucka and Lucian P. Smith; the text is reused with the permission of the SBML Editors,
+//! whose attribution is on the [crate root](crate).
 //!
-//! ## The object model
-//!
-//! | type | element | where it lives | what it is |
-//! | --- | --- | --- | --- |
-//! | [`groups::Group`] | `<groups:group>` | `<groups:listOfGroups>` of a model | a set of components, with a kind |
-//! | [`groups::Member`] | `<groups:member>` | `<groups:listOfMembers>` of a group | one reference that makes an object a member |
-//! | [`groups::GroupKind`] | the values of `groups:kind` | the `kind` attribute of a group | classification, partonomy or collection |
-//!
-//! Two containers are part of the package and are handed out as lists rather than as types of their
-//! own, which is the crate's convention for every `listOf*` element:
-//! [`Model::groups`] returns the groups of a model, and
-//! [`Group::members`](crate::groups::Group::members) the members of a group. The `listOfMembers`
-//! container carries an optional identifier and name of its own, which a member of another group may
-//! name to include every member of the list at once; read them with
-//! [`Group::member_list_id`](crate::groups::Group::member_list_id) and
-//! [`Group::member_list_name`](crate::groups::Group::member_list_name).
-//!
-//! ## Reading the membership of a group
-//!
-//! A member names its object and the crate does not resolve the name, because the object a member
-//! refers to may be of a package this crate does not model: the resolution rules of the specification
-//! (`groups-20405`, `groups-20406`) ask whether the *document* defines the object, and a caller who
-//! wants the object has to look it up in the model it already holds. The example below is the whole
-//! recipe: read the members of a group, and look each name up among the species, reactions and
-//! compartments of the model.
+//! ## Example
 //!
 //! ```
-//! use biodivine_lib_sbml::core::{SBase, Species};
-//! use biodivine_lib_sbml::groups::GroupKind;
-//! use biodivine_lib_sbml::xml::{
-//!     OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlWrapper,
-//! };
+//! use biodivine_lib_sbml::core::SBase;
+//! use biodivine_lib_sbml::groups::{GroupKind, Member};
+//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
 //!
+//! // The specification's example: one group of two species.
 //! let document = Sbml::read_path("test-inputs/groups/groups_example1.xml")
 //!     .expect("The example is a readable document.");
 //! let model = document.model().get().expect("The example has a model");
-//! let groups = model.groups().get().expect("The example declares one group");
-//! assert_eq!(groups.len(), 1);
-//!
-//! let group = groups.get(0);
+//! let group = model.groups().get().expect("one group").get(0);
 //! assert_eq!(group.kind().get(), GroupKind::Classification);
 //! assert_eq!(group.id().get().map(String::from), Some("ATP".to_string()));
 //!
-//! // The members are references, so the membership is what they name among the objects of the model.
-//! let species = model.species().get().expect("The example has two species");
-//! let mut members: Vec<String> = Vec::new();
-//! if let Some(list_of_members) = group.members().get() {
-//!     for member in list_of_members.as_vec() {
-//!         // The example names its members by identifier; a member may also name a meta identifier,
-//!         // which is the way to refer to an object that has no identifier of its own.
-//!         let Some(id_ref) = member.id_ref().get() else {
-//!             continue;
-//!         };
-//!         let found = species
-//!             .as_vec()
-//!             .into_iter()
-//!             .find(|it: &Species| it.id().get() == id_ref);
-//!         if let Some(found) = found {
-//!             members.push(found.id().get().to_string());
-//!         }
-//!     }
-//! }
-//! assert_eq!(members, vec!["ATPc".to_string(), "ATPm".to_string()]);
+//! // A member is a reference: the crate hands out the name, and the caller relates it to the model.
+//! let members = group.members().get().expect("the group names its members");
+//! let names: Vec<String> = members
+//!     .as_vec()
+//!     .into_iter()
+//!     .filter_map(|it: Member| it.id_ref().get().map(String::from))
+//!     .collect();
+//! assert_eq!(names, vec!["ATPc".to_string(), "ATPm".to_string()]);
 //! ```
+//!
+//! ## Rule coverage
+//!
+//! Which of the package's rules this crate reports, and which it does not, is [the package's row on the
+//! coverage page](crate::documentation::package_coverage#package-groups). The rules are about the
+//! declaration of the package, the two classes and their content models, and the resolution of a
+//! member's reference, which this module reads as an identifier rather than resolving.
+//!
+//! ## Gaps
+//!
+//!  * **Membership is not resolved.** [`Member::id_ref`](crate::groups::Member::id_ref) and
+//!    [`Member::meta_id_ref`](crate::groups::Member::meta_id_ref) are identifiers, and the object they
+//!    name is found in the model by the caller, because it may be an object of a package this crate does
+//!    not model.
+//!  * **Set operations are not computed.** A group is a set of references, and the union that nesting
+//!    expresses is the only operation the package defines.
+//!  * **The six rules the crate does not check** are the namespace-declaration pair, the three whose
+//!    value is `xs:string` and one consistency rule; the reference section lists them with their reasons.
+//!
+//! ## Where to read next
+//!
+//! Read [`Group`](crate::groups::Group) first, then [`Member`](crate::groups::Member): the first is the
+//! set, the second is the reference that makes an object a member of it. [`crate::core::Model`] is the
+//! type the package extends, and [`crate::comp`] is the other package of this crate whose references are
+//! handed out rather than resolved.
+//!
+//! ## Outside this crate
+//!
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`.
+//!
+//! ## The rules this module reports
 //!
 //! ## Which of the package's rules are checked
 //!
@@ -164,21 +148,6 @@
 //! corpus pins both: `groups-20304-fail-01-01` is a group with two `listOfMembers` children, and the
 //! rule it expects is `groups-20304`.
 //!
-//! ## What this module does not do
-//!
-//! It does not resolve membership for you: [`Member::id_ref`](crate::groups::Member::id_ref) and [`Member::meta_id_ref`](crate::groups::Member::meta_id_ref) are read as
-//! identifiers, and the object they name is found in the model by the caller (see the example
-//! above). It also does not compute set operations: a group is a set of references, and the union
-//! that nesting expresses is the only operation the package defines.
-//!
-//! ## Where to read next
-//!
-//! The package specification is *SBML Level 3 Package Specification: Groups, Version 1 Release 1*.
-//! Section 3.2 introduces the `Group` class and the three kinds, Section 3.3 the `ListOfMembers`
-//! container, Section 3.4 the `Member` class, Section 3.5 nesting, and Section 4 the semantics of
-//! membership. For the crate, [`Model`] is the type this package extends, every rule of the package
-//! is reported through [`Sbml::validate`], and a report is an [`SbmlIssue`]: its `rule()` says which
-//! rule failed and its `element()` which element it was found on.
 //!
 mod group;
 mod member;
