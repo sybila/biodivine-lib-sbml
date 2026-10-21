@@ -1,3 +1,69 @@
+//! The **Layout** package (`layout`): the diagram of a model, as the [`Layout`](crate::layout::Layout)s a model carries and
+//! the glyphs each one draws.
+//!
+//! A layout is a drawing surface with [`Dimensions`](crate::layout::Dimensions). Each object of the model gets a glyph on it - a
+//! [`CompartmentGlyph`](crate::layout::CompartmentGlyph), a [`SpeciesGlyph`](crate::layout::SpeciesGlyph) or a [`ReactionGlyph`](crate::layout::ReactionGlyph) - and a glyph has a [`BoundingBox`](crate::layout::BoundingBox)
+//! on the canvas. A [`SpeciesReferenceGlyph`](crate::layout::SpeciesReferenceGlyph) links a reaction glyph to the species it consumes or
+//! produces, through a [`Curve`](crate::layout::Curve) of [`LineSegment`](crate::layout::LineSegment)s or [`CubicBezier`](crate::layout::CubicBezier)s, and [`TextGlyph`](crate::layout::TextGlyph),
+//! [`GeneralGlyph`](crate::layout::GeneralGlyph) and [`ReferenceGlyph`](crate::layout::ReferenceGlyph) cover the rest of a diagram. The package is optional: a
+//! document declares it with `layout:required="false"`, because a diagram does not change what a model
+//! computes.
+//!
+//! This page adapts the *SBML Level 3 Package Specification: Layout (`layout')*, Version 1 Release 1,
+//! by Ralph Gauges, Ursula Rost, Sven Sahle, Katja Wengler and Frank T. Bergmann; the text is reused
+//! with the permission of the SBML Editors, whose full attribution is on the [crate root](crate).
+//!
+//! ## Example
+//!
+//! ```
+//! use biodivine_lib_sbml::layout::{Layout, SpeciesGlyph};
+//! use biodivine_lib_sbml::xml::{
+//!     OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, RequiredXmlProperty,
+//! };
+//! use biodivine_lib_sbml::Sbml;
+//!
+//! // A model whose diagram is stored beside its objects: one layout, its glyphs and their curves.
+//! let document = Sbml::read_path("test-inputs/test-layout/layout_example.xml")
+//!     .expect("The document is a readable document.");
+//! let model = document.model().get().expect("The document has a model");
+//! let layout: Layout = model.layouts().get().expect("The model has a layout").get(0);
+//!
+//! // The canvas, and one glyph of a species.
+//! assert!(layout.dimensions().get().width().get() > 0.0);
+//! let glyph: SpeciesGlyph = layout.species_glyphs().get().expect("glyphs").get(0);
+//! assert!(glyph.species().get().is_some());
+//! assert!(glyph.bounding_box().get().is_some());
+//! ```
+//!
+//! ## Rule coverage
+//!
+//! Which of the package's rules this crate reports, and which it does not, is [the package's row on
+//! the coverage page](crate::documentation::package_coverage#package-layout).
+//!
+//! ## Gaps
+//!
+//!  * **A rule about geometry is not checked.** The checks here are element-local: the attributes and
+//!    children each class permits, the required ones, and the `xsi:type` that decides whether a curve
+//!    segment is a line or a curve. A rule that compares positions - a glyph inside the compartment
+//!    glyph that contains it, a curve that connects the two glyphs it names - needs the diagram a
+//!    renderer would draw, and this crate does not draw one.
+//!  * **A `<curveSegment>` is one element with two shapes.** The crate types it as the shape its
+//!    `xsi:type` declares, so the children of the other shape are reported as elements the class does
+//!    not permit, rather than read.
+//!
+//! ## Where to read next
+//!
+//! Read [`Layout`](crate::layout::Layout) first: it is the entry point of every diagram, and its four glyph lists are the
+//! parts of the drawing. [`GraphicalObject`](crate::layout::GraphicalObject) is the supertype the glyphs share, [`Curve`](crate::layout::Curve) is how a
+//! connection is drawn, and [`Role`](crate::layout::Role) says what a species does in the reaction its glyph belongs to.
+//! The model the diagram belongs to is [`crate::core`], and a package written outside this crate is
+//! [`crate::extension`].
+//!
+//! ## Outside this crate
+//!
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`, and
+//! what a validation report does and does not see is `biodivine-book/src/sbml/validation.md`.
+
 mod bounding_box;
 mod curve;
 mod dimensions;
@@ -18,7 +84,6 @@ pub use dimensions::Dimensions;
 pub use point::Point;
 use sbml_macros::{SBase, XmlWrapper};
 use std::fmt::Display;
-
 /// The `<layout>` element of the Layout package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "layout", namespace = NS_LAYOUT)]
