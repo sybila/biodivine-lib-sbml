@@ -16,6 +16,8 @@
 //!    `spec-coverage/rules.csv` and 64 are not, and [rule coverage](documentation::rule_coverage)
 //!    lists every rule with the gap named. Only rules of that kind are checked; the standard's
 //!    `consistency` and `modeling` rules are not, and neither is a rule the page lists as missing.
+//!    A document that declares `render` or `spatial` is reported once with the `unmodelled-package`
+//!    lint, because this crate types neither of them.
 //!  * Editing of invalid documents: a document that breaks a rule still reads, and can be repaired.
 //!  * The raw XML of every object, through [biodivine_lib_xml_dom] and the [xml] layer: `notes`,
 //!    `annotation` and anything this crate does not type are reachable as elements.
