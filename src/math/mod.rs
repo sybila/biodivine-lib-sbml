@@ -1,10 +1,16 @@
 //! The MathML subset that SBML uses, as a typed layer.
 //!
-//! SBML does not define formulas itself: wherever a model needs an expression — the rate of a
-//! reaction, the value of a parameter, the condition of an event — it contains a `math` element of
-//! the **MathML** namespace, holding an expression of the MathML subset that the SBML specification
-//! fixes. This module is that subset, typed: a formula can be read, navigated, built and edited
-//! through Rust types instead of through element names.
+//! SBML does not define formulas itself: wherever a model needs an expression, it holds a `math` element
+//! of the MathML namespace with an expression of the subset the SBML specification fixes. This module is
+//! that subset, typed: a formula can be read, navigated, built and edited through Rust types instead of
+//! element names. A `math` element is the one place where that namespace appears, and the only node of a
+//! formula that declares it ([`Math`](crate::math::Math)).
+//!
+//! This page adapts the *SBML Level 3 Version 2 Core* specification and *MathML 2.0*, a W3C
+//! recommendation, as distributed by the SBML Team; the text is reused with the permission of the SBML
+//! Editors, whose full attribution is on the [crate root](crate).
+//!
+//! ## Example
 //!
 //! ```rust
 //! use biodivine_lib_sbml::core::*;
@@ -12,172 +18,65 @@
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlWrapper};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! let document = Sbml::read_str(
-//!     r#"<?xml version="1.0"?>
-//!        <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
-//!          <model id="m"><listOfReactions><reaction id="r">
-//!            <kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML">
-//!              <apply><times/><ci>k1</ci><ci>S1</ci></apply>
-//!            </math></kineticLaw>
-//!          </reaction></listOfReactions></model>
-//!        </sbml>"#,
-//! )
-//! .expect("The document is well formed.");
+//! let document = Sbml::read_str(r#"<?xml version="1.0"?>
+//!   <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+//!     <model id="m"><listOfReactions><reaction id="r"><kineticLaw>
+//!       <math xmlns="http://www.w3.org/1998/Math/MathML">
+//!         <apply><times/><ci>k1</ci><ci>S1</ci></apply>
+//!       </math></kineticLaw></reaction></listOfReactions></model>
+//!   </sbml>"#).expect("The document is well formed.");
 //! let model = document.model().get().expect("The document has a model.");
+//! let law = model.reactions().get().expect("reactions").get(0).kinetic_law().get();
+//! let formula = law.expect("a kinetic law").math().get().expect("a formula");
 //!
-//! // A formula site of the object model gives the `math` element, and `MathNode` is a tree:
-//! // `children` gives the typed child nodes and `parent` walks back up.
-//! let formula = model
-//!     .reactions()
-//!     .get()
-//!     .expect("The model has reactions.")
-//!     .get(0)
-//!     .kinetic_law()
-//!     .get()
-//!     .expect("The reaction has a kinetic law.")
-//!     .math()
-//!     .get()
-//!     .expect("Its kinetic law has a formula.");
-//! let node = formula.node();
-//! assert_eq!(node.element_name(), "math");
-//! let expression = node.children().into_iter().next().expect("The formula is not empty.");
+//! // `MathNode` is a tree: the children of the root, and the parent of a child.
+//! let expression = formula.node().children().into_iter().next().expect("The formula is not empty.");
+//! assert_eq!(expression.element_name(), "apply");
 //! assert_eq!(expression.parent().unwrap().element_name(), "math");
 //!
-//! // A formula can also be built from scratch.
+//! // A formula can also be built; `Math::new` writes the one namespace declaration it needs.
 //! let handle = document.xml_element().document();
-//! let built = Math::new_empty(handle.clone());
-//! built.set_expression(MathNode::apply(
-//!     handle.clone(),
-//!     MathOperator::Divide,
-//!     [
-//!         MathNode::ci(handle.clone(), "k1"),
-//!         MathNode::integer(handle, 2),
-//!     ],
-//! ));
+//! let built = Math::new(handle.clone(), MathNode::apply(handle.clone(), MathOperator::Divide,
+//!     [MathNode::ci(handle.clone(), "k1"), MathNode::integer(handle, 2)]));
 //! assert_eq!(built.expression().unwrap().element_name(), "apply");
 //! ```
+//! ## What the subset contains
 //!
-//! # What the subset contains
+//! The subset is the list rule `10202` permits inside a `math` element, plus the element itself: 73 names
+//! in three groups. 15 **structural elements** (`apply`, `ci`, `cn`, `lambda`, `piecewise`, the two
+//! annotation elements and the rest) are declared types of this module; 52 **operators** and 6
+//! **constants** have no content and are the two closed enumerations
+//! [`MathOperator`](crate::math::MathOperator) and [`MathConstant`](crate::math::MathConstant).
+//! [`MathNode`](crate::math::MathNode) is the sum type over all of them, and the counts and the name list
+//! are pinned against the crate's validation constants by the tests in `src/math/tests.rs`, so the typed
+//! layer and the rules cannot drift apart.
 //!
-//! The subset is the list of elements that rule 10202 of the specification permits inside a `math`
-//! element, plus the `math` element itself: **73 names**, which split into three groups.
+//! ## Gaps
 //!
-//! **15 structural elements** have a structure of their own, so each is a declared type in this
-//! module, through the same [`#[sbml_object]`](crate::xml::SbmlObject) declaration the SBML objects
-//! use:
+//!  * **Nothing here validates.** A formula that breaks a rule is still readable, editable and writable
+//!    through this layer: the rules are the validation layer's, which reports them like any other issue,
+//!    and the permissive accessors are what lets a caller repair a document.
+//!  * **A number is not interpreted.** The payload of a `cn` is a token sequence whose meaning depends on
+//!    its `type`, on the model's units and on the MathML semantics: [`Cn::payload`](crate::math::Cn::payload)
+//!    returns what the document says, and interpreting it is the consumer's job.
+//!  * **The whole of MathML is not covered, and one operation is destructive.** An element outside the
+//!    subset stays reachable through the raw element of its parent; but replacing the content of a formula
+//!    ([`MathNode::set_children`](crate::math::MathNode::set_children)) detaches every child of the
+//!    replaced region, including one this layer cannot describe.
 //!
-//! | element | content model (the order the builders write) |
-//! | --- | --- |
-//! | `apply` | the operator, then the arguments — [`Apply`](crate::math::Apply) |
-//! | `bvar` | one `ci` — [`BVar`](crate::math::BVar) |
-//! | `ci` | an identifier as text — [`Ci`](crate::math::Ci) |
-//! | `cn` | a number as text, optionally with a `sep` between two tokens — [`Cn`](crate::math::Cn) |
-//! | `csymbol` | a symbol identified by its `definitionURL` — [`Csymbol`](crate::math::Csymbol) |
-//! | `degree` | one expression, the degree of a `root` — [`Degree`](crate::math::Degree) |
-//! | `lambda` | the bound variables, then the body — [`Lambda`](crate::math::Lambda) |
-//! | `logbase` | one expression, the base of a `log` — [`Logbase`](crate::math::Logbase) |
-//! | `otherwise` | one expression, the default of a `piecewise` — [`Otherwise`](crate::math::Otherwise) |
-//! | `piece` | a value, then its condition — [`Piece`](crate::math::Piece) |
-//! | `piecewise` | the cases, then the default — [`Piecewise`](crate::math::Piecewise) |
-//! | `semantics` | the expression, then the annotations — [`Semantics`](crate::math::Semantics) |
-//! | `sep` | nothing; the separator of a two-token number — [`Sep`](crate::math::Sep) |
-//! | `annotation` | text plus an `encoding` — [`Annotation`](crate::math::Annotation) |
-//! | `annotation-xml` | arbitrary markup plus an `encoding` — [`AnnotationXml`](crate::math::AnnotationXml) |
+//! ## Where to read next
 //!
-//! **52 operators** and **6 constants** have no content at all: their meaning is their name, and the
-//! specification fixes the set. They are therefore values of two closed enumerations,
-//! [`MathOperator`](crate::math::MathOperator) and [`MathConstant`](crate::math::MathConstant), rather than declared types. The operators carry the
-//! argument count rule 10218 accepts for them ([`MathOperator::arity`](crate::math::MathOperator::arity));
+//! Read [`Math`](crate::math::Math) first: it is the root, and it is how a formula is attached to a site
+//! of the object model. Then [`MathNode`](crate::math::MathNode) for navigation and rendering, and
+//! [`MathNode::apply`](crate::math::MathNode::apply) for building one, in the element order the
+//! specification fixes. The element types ([`Apply`](crate::math::Apply), [`Cn`](crate::math::Cn)) are the
+//! accessors of a node's content, and [`crate::core`] is where the formula sites are.
 //!
-//! * 33 of them have a unary entry in the specification's operator tables (32 that are unary only,
-//!   plus `minus`, which is unary *and* binary);
-//! * 7 have a binary entry (`minus`, `root`, `divide`, `power`, `quotient`, `rem`, `implies`);
-//! * the remaining 13 (`and`, `eq`, `geq`, `gt`, `leq`, `lt`, `max`, `min`, `neq`, `or`, `plus`,
-//!   `times`, `xor`) are in neither table — the operators whose argument count rule 10218 does not
-//!   constrain, because MathML defines them as N-ary.
+//! ## Outside this crate
 //!
-//! [`MathNode`](crate::math::MathNode) is the sum type over all of them: it is what a formula is a tree of, and
-//! [`MathNode::try_from_element`](crate::math::MathNode::try_from_element) is the conversion that decides whether an element is part of the
-//! subset.
+//! The book's chapter on formulas is `biodivine-book/src/sbml/mathml.md`, and the sites a formula hangs
+//! on are `biodivine-book/src/sbml/object-model.md`.
 //!
-//! # Where the list comes from
-//!
-//! The layer follows the **crate's validation constants** (`MATHML_ALLOWED_CHILDREN` and its
-//! siblings in `src/constants/element.rs`), which are the list the validation layer enforces
-//! (rules 10202 to 10225, in `src/core/validation/math.rs`), and which agree exactly with the
-//! normative rule 10202 of the specification and with the prose list of Section 3.4.1. That
-//! constant is the **Level 3 Version 2** subset, which is the superset of the two the core has; the
-//! Version 1 subset is a *delta* on it (`MATHML_CHILD_DELTAS` in `src/constants/deltas.rs`, which
-//! removes the five operators Version 2 added), and the validation layer selects it per document.
-//! The typed layer therefore describes the union: which of the names a document may use is the
-//! document's version, which is a question for the rules, not for the types. The XML
-//! Schema shipped in the specification repository is five names short of that list (`implies`,
-//! `max`, `min`, `quotient` and `rem`), and it is the schema that is stale: it describes the
-//! Level 2 subset, while the five missing names are the ones the Level 3 Version 2 specification
-//! adds (they are marked as version-2 additions both in rule 10202 and in the prose). A test pins
-//! the typed layer against the validation constants in both directions, so the two cannot drift
-//! apart; an element the constants do not permit is outside the subset here as well.
-//!
-//! # Three things this module does not do
-//!
-//!  * **It does not validate.** A formula that breaks a rule is still readable, editable and
-//!    writable through this layer; the rules are checked by the validation layer, which reports
-//!    them like any other SBML issue. The typed accessors are deliberately permissive for that
-//!    reason: a caller has to be able to *repair* a document.
-//!  * **It does not interpret numbers.** The payload of a `cn` is a token sequence, not a number;
-//!    its numeric meaning depends on the `type` attribute, on the model's units and on the MathML
-//!    semantics. [`Cn::payload`](crate::math::Cn::payload) returns what the document says, and it is the consumer's job to
-//!    interpret it.
-//!  * **It does not cover the whole of MathML.** The subset is what SBML permits; everything else
-//!    (an element of another version of MathML, a construct of a future revision) is outside the
-//!    *typed* layer. That is a type verdict, not a limitation of the reader: the element and its
-//!    content stay reachable, unchanged, through the raw element of its parent
-//!    ([`MathNode::raw_children`](crate::math::MathNode::raw_children) gives every child element of
-//!    a node and [`MathNode::xml_element`](crate::math::MathNode::xml_element) the element itself),
-//!    and a document containing such an element round trips through the library like any other.
-//!    There is no scope-out list to keep in sync, because the typed layer accepts every name the
-//!    validation accepts. One operation *is* destructive: replacing the content of a formula
-//!    ([`Math::set_expression`](crate::math::Math::set_expression) or
-//!    [`MathNode::set_children`](crate::math::MathNode::set_children)) detaches every child element
-//!    of the replaced region, including one this layer cannot describe, so a caller that wants to
-//!    keep such a child edits through the raw element instead.
-//!
-//! # Namespaces
-//!
-//! MathML is a namespace of its own (`http://www.w3.org/1998/Math/MathML`), and a `math` element is
-//! the one place in an SBML document where that namespace appears. Following the XML layer of this
-//! crate, this module never rewrites the declarations of a document it reads or edits the
-//! expression of; it declares the namespace where a *new* formula needs it, and a formula built
-//! from scratch carries exactly one declaration, on its `math` element
-//! ([`Math::new_empty`](crate::math::Math::new_empty) writes it, the construction helpers do not repeat it on every node, and
-//! [`MathNode::push`](crate::math::MathNode::push) adds one only where a node would otherwise inherit the wrong namespace).
-//!
-//! The SBML `units` attribute of a `cn` element is the one attribute of a MathML element that lives
-//! in the *SBML* namespace, so it has to be written with a prefix (`sbml:units`); see [`SbmlUnits`](crate::math::SbmlUnits).
-//!
-//! # Acknowledgment
-//!
-//! The element set, the content models, the operator tables and the wording of the rule references
-//! in this module are adapted from the *Systems Biology Markup Language (SBML) Level 3 Version 2
-//! Core* specification and from *MathML 2.0* (a W3C recommendation), as distributed by the SBML
-//! Team. The SBML specification is authored by Michael Hucka, Frank T. Bergmann, Claudine Chaouiya,
-//! Andreas Dräger, Stefan Hoops, Sarah M. Keating, Matthias König, Nicolas Le Novère, Chris J.
-//! Myers, Brett G. Olivier, Sven Sahle, James C. Schaff, Lucian P. Smith, Fengkai Zhang and others,
-//! and is made available by the California Institute of Technology, the University of Heidelberg,
-//! the University of Washington and the SBML Team under the terms of the Creative Commons
-//! Attribution-ShareAlike license.
-//!
-//! # Where to go next
-//!
-//!  * [`Math`](crate::math::Math) — the formula root, and how to attach or replace a formula:
-//!    `site.math().set(Math::new(document, node))` puts a newly built expression into a site of the
-//!    object model.
-//!  * [`MathNode`](crate::math::MathNode) — navigation ([`MathNode::children`](crate::math::MathNode::children), [`MathNode::parent`](crate::math::MathNode::parent)) and rendering.
-//!  * [`MathNode::apply`](crate::math::MathNode::apply) and its neighbors — building a formula, in the element order the
-//!    specification fixes.
-//!  * The concrete element types (for example [`Apply`](crate::math::Apply), [`Cn`](crate::math::Cn), [`Lambda`](crate::math::Lambda)) — the accessors of a
-//!    node's content.
-
 mod elements;
 mod node;
 mod operator;

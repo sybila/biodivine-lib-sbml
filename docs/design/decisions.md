@@ -286,3 +286,20 @@ comp is not a package whose content model the tables describe
 (`crate::core::validation::type_check::is_package_of_the_modelled_version`), so the rows would be
 inert data. The unit that makes the tables describe the package's content model adds them, and
 the crate's own element-name scan (`src/xml/xml_object/tests.rs`) is what will fail if it forgets.
+
+## The typed MathML layer follows the validation constants, not the schema
+
+`math::MathNode` is a typed view of the element set rule 10202 permits inside a `math` element, and the
+list it follows is the crate's own validation data (`MATHML_ALLOWED_CHILDREN` and its siblings in
+`src/constants/element.rs`), not a second list kept beside it. The constants are what the checks of
+`src/core/validation/math.rs` read, and a test pins the typed layer against them in both directions
+(`src/math/tests.rs`), so a name the checks permit cannot be missing from the layer and a name they
+refuse cannot be in it.
+
+That set is the Level 3 Version 2 one. The Level 3 Version 1 subset is a *delta* on it: one row of
+`MATHML_CHILD_DELTAS` in `src/constants/deltas.rs` removes the five operators Version 2 added
+(`implies`, `max`, `min`, `quotient` and `rem`), and the validation layer selects the row per document.
+The typed layer therefore describes the union, because which of the names a document may use is a
+question about the document's version and is answered by the rules rather than by the types. The two
+MathML modules of the specification agree with that reading: `sbml-mathml-v2.rng` includes
+`mml-l3v2functions.rng`, which is where the five names are defined, and `sbml-mathml.rng` does not.
