@@ -15,6 +15,17 @@ use sbml_macros::{SBase, XmlWrapper};
 pub struct Transition(XmlElement);
 
 impl Transition {
+    /// Try to find an instance of a [Transition] element that is a parent of the given child element.
+    ///
+    /// The child can be any SBML tag, as long as one of its transitive parents is a [Transition]
+    /// element of the Qual namespace the document binds. If this is not satisfied, the method
+    /// returns `None`.
+    pub fn for_child_element(child: &XmlElement) -> Option<Self> {
+        Self::search_in_parents_matching(child, "transition", |url| {
+            crate::constants::namespaces::is_package_namespace_of(url, NS_QUAL.0)
+        })
+    }
+
     /// Creates a new `<transition>` element with the given `function_terms`.
     pub fn new(document: Document, function_terms: XmlList<AbstractTerm>) -> Transition {
         let obj = Transition::new_empty(document);

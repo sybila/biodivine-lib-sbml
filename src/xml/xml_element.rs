@@ -211,6 +211,35 @@ impl XmlElement {
             .map(XmlElement)
     }
 
+    /// The nearest element at or above this one that has the given local name in an accepted
+    /// namespace.
+    ///
+    /// The namespace is tested by the caller's predicate rather than compared with one URL, because
+    /// the same element name belongs to a different namespace in every level and in every published
+    /// version of a package: a search for a `<transition>` has to accept whichever Qual namespace the
+    /// document binds, and a search for a `<model>` has to accept the core namespace of whichever
+    /// level the document declares.
+    ///
+    /// This is the element-level half of the validation layer's typed parent search
+    /// (`SbmlUtils::search_in_parents_matching`), which wraps the result in the class it is called
+    /// on; a caller that has no type to build from uses this one.
+    pub(crate) fn ancestor_matching(
+        &self,
+        local_name: &str,
+        accept_namespace: impl Fn(&str) -> bool,
+    ) -> Option<XmlElement> {
+        let mut current = Some(self.clone());
+        while let Some(element) = current {
+            if element.tag_name() == local_name
+                && accept_namespace(element.namespace_url().as_str())
+            {
+                return Some(element);
+            }
+            current = element.parent();
+        }
+        None
+    }
+
     /// The root element of the containing document, even if this element itself is detached.
     pub fn document_root(&self) -> Option<XmlElement> {
         self.0.document().root().map(XmlElement)

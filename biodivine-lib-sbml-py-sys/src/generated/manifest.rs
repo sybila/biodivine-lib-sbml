@@ -7074,6 +7074,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "ELEMENT_NAMESPACE",
                 "XSI_TYPE",
                 "element_names",
+                "for_child_element",
                 "matches_element",
                 "new",
                 "new_empty",

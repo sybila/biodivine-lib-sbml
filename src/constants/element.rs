@@ -1353,6 +1353,57 @@ pub(crate) const MATHML_PACKAGE_PERMITTED_ELEMENTS: &[MathmlElementExtension] =
         permitted: &["selector", "vector"],
     }];
 
+/// A package's contribution to the identifier set of core rule 10215.
+///
+/// Rule 10215 says that, outside a function definition, a `ci` element that is not the first element
+/// of an `apply` may only name "the identifiers of `Species`, `Compartment`, `Parameter`,
+/// `SpeciesReference` and `Reaction` objects defined in the enclosing `Model`, ... the identifiers of
+/// `LocalParameter` objects that are children of the `Reaction` in which the `FunctionDefinition`
+/// appears ..., and any identifiers (in the `SId` namespace of the model) belonging to an object
+/// class defined by an SBML Level 3 package as having mathematical meaning". This table is that last
+/// clause as data: one row per package, naming the classes whose identifiers a `ci` may carry, and
+/// the scope each of them is visible in.
+///
+/// A class is visible in one of two scopes, which is why a row has two fields:
+///
+///  * the **model scope** (`model_scope`): the identifiers of every item of the named container
+///    below the `<model>` element are visible in every `math` of that model, which is how a
+///    `qualitativeSpecies` id behaves;
+///  * the **local scope** (`local_scope`): the identifiers of the named container's items are visible
+///    only inside the element that opens the scope, which is how an `input` id behaves: the Qual
+///    specification's section on the Input class says "The `id` of the `Input` represents this value
+///    and can be used in the `math` element of a `FunctionTerm`", and a transition's inputs are
+///    meaningless outside that transition. `LocalParameter` is the core class with this shape, and
+///    the crate reads it directly in `apply_rule_10215` rather than through a row, because it
+///    belongs to the core namespace.
+///
+/// The table has one row today, and it exists as a table rather than as a branch in the rule for one
+/// reason: the next package that declares a class with mathematical meaning adds a row, which is a
+/// data change a reviewer can read, instead of a hunt through the validation code of a core rule for
+/// the place where the package's ids are collected. `the_mathematical_identifier_rows_are_usable`
+/// enumerates the rows, so a row whose names no element of its package carries fails the tests
+/// rather than silently contributing nothing.
+pub(crate) struct MathematicalIdentifierExtension {
+    /// The namespace of the package that publishes the classes: its prefix selects the rows, and
+    /// the accepted URLs of the row's elements are the ones the namespace table lists for it.
+    pub(crate) package: crate::constants::namespaces::Namespace,
+    /// The model-scope classes, as `(container, item)` pairs: the container is a child of `<model>`
+    /// and the items are its children, whose `id` attribute carries the identifier.
+    pub(crate) model_scope: &'static [(&'static str, &'static str)],
+    /// The local-scope classes, as one `(owner, container, item)` triple: `owner` is the element
+    /// whose subtree the identifiers are visible in, `container` is its child that holds the items,
+    /// and the items are the classes.
+    pub(crate) local_scope: Option<(&'static str, &'static str, &'static str)>,
+}
+
+/// The identifiers SBML packages add to the set of rule 10215. See [`MathematicalIdentifierExtension`].
+pub(crate) const MATHEMATICAL_IDENTIFIER_EXTENSIONS: &[MathematicalIdentifierExtension] =
+    &[MathematicalIdentifierExtension {
+        package: crate::constants::namespaces::NS_QUAL,
+        model_scope: &[("listOfQualitativeSpecies", "qualitativeSpecies")],
+        local_scope: Some(("transition", "listOfInputs", "input")),
+    }];
+
 pub const MATHML_ALLOWED_TYPES: &[&str] = &["e-notation", "real", "integer", "rational"];
 
 // source: https://www.w3.org/TR/MathML2/chapter4.html#contm.funopqual

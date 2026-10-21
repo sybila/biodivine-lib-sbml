@@ -3834,6 +3834,15 @@ impl PyTransition {
         ))
     }
 
+    /// The [`Transition`] that is a (transitive) parent of `element`, or `None`.
+    #[staticmethod]
+    fn for_child_element(element: &PyElement) -> Option<PyTransition> {
+        biodivine_lib_sbml::qual::Transition::for_child_element(&XmlElement::new(
+            element.rust_element().clone(),
+        ))
+        .map(PyTransition::from)
+    }
+
     /// The `new` constructor of the Rust API.
     #[staticmethod]
     #[pyo3(signature = (document, function_terms))]

@@ -394,20 +394,30 @@ pub(crate) trait SbmlUtils: SBase {
     ///
     /// The search matches the *core* namespace of the document rather than one fixed core URL:
     /// the ancestor it looks for is a core element of whatever level the document declares, and a
-    /// Level 3 Version 1 `<model>` lives in a different namespace than a Version 2 one.
+    /// Level 3 Version 1 `<model>` lives in a different namespace than a Version 2 one. This is the
+    /// shorthand of [`SbmlUtils::search_in_parents_matching`] for the core namespace, which is what
+    /// every core class needs; a class of a package calls that method with the predicate of its own
+    /// namespace.
     fn search_in_parents(child: &XmlElement, tag_name: &str) -> Option<Self> {
-        let mut parent = child.element().clone();
-        loop {
-            if parent.local_name().as_str() == tag_name
-                && parent
-                    .namespace()
-                    .is_some_and(|it| crate::constants::namespaces::is_core_namespace(it.uri()))
-            {
-                break;
-            }
-            parent = parent.parent()?.as_element()?;
-        }
-        Some(Self::from(XmlElement::new(parent)))
+        Self::search_in_parents_matching(child, tag_name, |url| {
+            crate::constants::namespaces::is_core_namespace(url)
+        })
+    }
+
+    /// Create a new instance of `Self` from the nearest ancestor of `child` (itself included) that
+    /// has the given local name in a namespace the predicate accepts.
+    ///
+    /// The predicate takes the namespace URL, so a caller decides what "the right namespace" means
+    /// for its element: the core set of published levels for a core class, or the accepted URLs of
+    /// one package for a package class. Nothing about the search is duplicated between the two,
+    /// which is the point of the split.
+    fn search_in_parents_matching(
+        child: &XmlElement,
+        tag_name: &str,
+        accept_namespace: impl Fn(&str) -> bool,
+    ) -> Option<Self> {
+        let found = child.ancestor_matching(tag_name, accept_namespace)?;
+        Some(Self::from(found))
     }
 
     /// Create a new instance of `Self` which is just an empty tag with the given `tag_name`

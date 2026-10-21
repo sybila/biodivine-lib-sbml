@@ -2,9 +2,9 @@ use std::str::FromStr;
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::element::{
-    MATHML_ALLOWED_CHILDREN_BY_ATTR, MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES,
-    MATHML_BINARY_OPERATORS, MATHML_PACKAGE_DEFINITION_URLS, MATHML_PACKAGE_PERMITTED_ELEMENTS,
-    MATHML_UNARY_OPERATORS,
+    MATHEMATICAL_IDENTIFIER_EXTENSIONS, MATHML_ALLOWED_CHILDREN_BY_ATTR,
+    MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES, MATHML_BINARY_OPERATORS,
+    MATHML_PACKAGE_DEFINITION_URLS, MATHML_PACKAGE_PERMITTED_ELEMENTS, MATHML_UNARY_OPERATORS,
 };
 use crate::core::validation::{
     apply_rule_10313, get_allowed_children, is_level_3_version_1, matches_unit_sid_pattern,
@@ -423,6 +423,15 @@ impl Math {
     /// [FunctionDefinition] appears (if it appears inside the [Math] object of a [KineticLaw]),
     /// and any identifiers (in the SId namespace of the model) belonging to an
     /// object class defined by an SBML Level 3 package as having mathematical meaning.
+    ///
+    /// The last clause is the one the crate cannot spell out in the list above, because it depends on
+    /// the packages a document declares. The classes it covers are data, one row per package in
+    /// [`MATHEMATICAL_IDENTIFIER_EXTENSIONS`], and two of them exist today, both in the Qual package:
+    /// the `id` of a `qualitativeSpecies` of the model, and the `id` of an `input` of the transition
+    /// that contains the formula. The second one is scoped: the Qual specification's section on the
+    /// Input class says "The `id` of the `Input` represents this value and can be used in the `math`
+    /// element of a `FunctionTerm`", and that is the only place it is visible, exactly as a
+    /// [LocalParameter](crate::core::LocalParameter) is visible only in its own reaction.
     pub(crate) fn apply_rule_10215(&self, issues: &mut Vec<SbmlIssue>) {
         let is_out_of_function_definition =
             FunctionDefinition::for_child_element(self.xml_element()).is_none();
@@ -432,7 +441,7 @@ impl Math {
         }
 
         let model = Model::for_child_element(self.xml_element()).unwrap();
-        let identifiers = [
+        let mut identifiers = [
             model.species_identifiers(),
             model.compartment_identifiers(),
             model.parameter_identifiers(),
@@ -441,6 +450,7 @@ impl Math {
             model.local_parameter_identifiers(),
         ]
         .concat();
+        identifiers.extend(package_mathematical_identifiers(self.xml_element(), &model));
 
         let apply_elements = self
             .xml_element()
@@ -879,9 +889,73 @@ impl Math {
     }
 }
 
+/// The identifiers that the packages a document declares contribute to rule 10215.
+///
+/// The rows are [`MATHEMATICAL_IDENTIFIER_EXTENSIONS`]; this function is the one place that reads
+/// them, so a package that gains a class with mathematical meaning is a row and nothing else. Every
+/// identifier is read by its expanded name and a value that does not parse is skipped rather than
+/// unwrapped: the malformed attribute is reported by the rule that states the attribute, and a
+/// parent rule of the formula must not panic on it.
+fn package_mathematical_identifiers(math: &XmlElement, model: &Model) -> Vec<SId> {
+    let mut identifiers = Vec::new();
+    for row in MATHEMATICAL_IDENTIFIER_EXTENSIONS {
+        let prefix = row.package.0;
+        for (container, item) in row.model_scope {
+            for list in package_children(model.xml_element(), prefix, container) {
+                identifiers.extend(package_item_identifiers(&list, prefix, item));
+            }
+        }
+        if let Some((owner, container, item)) = row.local_scope {
+            let scope = math.ancestor_matching(owner, |url| {
+                crate::constants::namespaces::is_package_namespace_of(url, prefix)
+            });
+            if let Some(scope) = scope {
+                for list in package_children(&scope, prefix, container) {
+                    identifiers.extend(package_item_identifiers(&list, prefix, item));
+                }
+            }
+        }
+    }
+    identifiers
+}
+
+/// The children of `element` that have the given local name in a published namespace of `prefix`.
+fn package_children(element: &XmlElement, prefix: &str, local_name: &str) -> Vec<XmlElement> {
+    element.child_elements_filtered(|child| {
+        child.tag_name() == local_name
+            && crate::constants::namespaces::is_package_namespace_of(
+                child.namespace_url().as_str(),
+                prefix,
+            )
+    })
+}
+
+/// The `id` of every item of `list` that is a `local_name` of the package `prefix`.
+fn package_item_identifiers(list: &XmlElement, prefix: &str, local_name: &str) -> Vec<SId> {
+    package_children(list, prefix, local_name)
+        .iter()
+        .filter_map(|item| package_id_attribute(item, prefix))
+        .collect()
+}
+
+/// The `id` attribute of a package element, read by expanded name, or `None` when it is absent or is
+/// not an `SId`.
+fn package_id_attribute(element: &XmlElement, prefix: &str) -> Option<SId> {
+    element.attributes().iter().find_map(|(attribute, value)| {
+        (attribute.local_name_str() == "id"
+            && attribute.namespace().is_some_and(|namespace| {
+                crate::constants::namespaces::is_package_namespace_of(namespace.uri(), prefix)
+            }))
+        .then(|| SId::try_from(value.as_str().trim()).ok())
+        .flatten()
+    })
+}
+
 #[cfg(test)]
 mod tests {
 
+    use super::{package_mathematical_identifiers, MATHEMATICAL_IDENTIFIER_EXTENSIONS};
+    use crate::xml::{OptionalXmlChild, XmlWrapper};
     use crate::{Sbml, SbmlIssue};
 
     /// The Distributions examples of the specification repository, in `test-inputs/distrib/`.
@@ -1176,6 +1250,104 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The issues of a document read from a fixture, which is how the qual tests read theirs.
+    fn issues_of_path(path: &str) -> Vec<SbmlIssue> {
+        Sbml::read_path(path)
+            .expect("the fixture is a readable XML document")
+            .validate()
+            .expect("validation cannot be cancelled")
+    }
+
+    /// The reports of one rule, as messages.
+    fn reports_of_rule(issues: &[SbmlIssue], rule: &str) -> Vec<String> {
+        issues
+            .iter()
+            .filter(|it| it.rule() == rule)
+            .map(|it| it.message().to_string())
+            .collect()
+    }
+
+    /// The Qual fixture of the rule 10215 tests: an initial assignment that reads a qualitative
+    /// species, and a transition whose function term reads the id of its input.
+    const QUAL_IDENTIFIERS: &str = "test-inputs/test-qual/test_qual_10215_identifiers.xml";
+
+    /// ### Rule 10215, and the model-scope class the Qual package contributes to it
+    ///
+    /// The rule admits "any identifiers ... belonging to an object class defined by an SBML Level 3
+    /// package as having mathematical meaning", and a `qualitativeSpecies` of the Qual package is
+    /// such a class. The fixture's initial assignment names one, and the fixture is otherwise a
+    /// valid document: a rule 10215 check that knows only the core classes reports the qualitative
+    /// species as an unknown identifier, which is the false positive
+    /// [`MATHEMATICAL_IDENTIFIER_EXTENSIONS`] removes.
+    #[test]
+    fn a_qualitative_species_id_is_an_identifier_of_rule_10215() {
+        let issues = issues_of_path(QUAL_IDENTIFIERS);
+        let reports = reports_of_rule(&issues, "10215");
+        assert!(reports.is_empty(), "{reports:?}");
+    }
+
+    /// ### Rule 10215, negative case
+    ///
+    /// The extension admits the package's classes, it does not stop the rule from reporting: an
+    /// identifier that no class of the document defines is reported once, under the rule's own id.
+    #[test]
+    fn an_identifier_no_class_defines_is_reported_by_rule_10215() {
+        let source = std::fs::read_to_string(QUAL_IDENTIFIERS)
+            .expect("the fixture is readable")
+            .replace("<ci>A</ci>", "<ci>not_an_identifier</ci>");
+        let reports = reports_of_rule(&issues_of(&source), "10215");
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("not_an_identifier"), "{}", reports[0]);
+    }
+
+    /// ### Rule 10215, and the two scopes a package class can have
+    ///
+    /// The table states, per package, which classes contribute identifiers and where those
+    /// identifiers are visible. This test enumerates the rows and asks the collector for the
+    /// fixture's identifiers on the function term's formula, which is the place where both scopes
+    /// are in play: the qualitative species is visible model-wide, the input id only inside its
+    /// transition. A row whose names no element of its package carries contributes nothing and fails
+    /// here, which is what keeps the next package's row from being written blind.
+    #[test]
+    fn the_mathematical_identifier_rows_are_usable() {
+        let source = std::fs::read_to_string(QUAL_IDENTIFIERS).expect("the fixture is readable");
+        let document = Sbml::read_str(&source).expect("the fixture is well-formed XML");
+        let model = document.model().get().expect("the fixture has a model");
+        let math = document
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.tag_name() == "math")
+            .into_iter()
+            .find(|it| {
+                it.ancestor_matching("functionTerm", |url| {
+                    crate::constants::namespaces::is_package_namespace_of(url, "qual")
+                })
+                .is_some()
+            })
+            .expect("the fixture has a function term formula");
+
+        let identifiers = package_mathematical_identifiers(&math, &model);
+        for row in MATHEMATICAL_IDENTIFIER_EXTENSIONS {
+            assert!(
+                crate::constants::namespaces::package_urls_of(row.package.0).is_some(),
+                "the row's package `{}` has no published namespace",
+                row.package.0
+            );
+            assert!(
+                !row.model_scope.is_empty() || row.local_scope.is_some(),
+                "the row of `{}` names no class",
+                row.package.0
+            );
+        }
+        assert!(
+            identifiers.iter().any(|it| it.as_str() == "A"),
+            "{identifiers:?}"
+        );
+        assert!(
+            identifiers.iter().any(|it| it.as_str() == "theta_A"),
+            "{identifiers:?}"
+        );
     }
 
     /// ### Rule 10202
