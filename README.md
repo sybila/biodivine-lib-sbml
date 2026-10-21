@@ -168,7 +168,8 @@ Future roadmap, including estimated development priorities:
      10205 it states. The released specification is Version 1 Release 1 (2 April 2020), and the
      RelaxNG schema beside it is an older draft that describes a different element set: the crate types
      both, and `src/distrib` says which accessor belongs to which shape)
-   * [ ] **[low]** Dynamic structures
+   * [x] **[low]** Dynamic structures (`dyn`: 24 of its 50 rules. The package is a draft, "Version 1
+     Release 0.1 XX Oct 2014", and `src/dyn` says so)
    * [x] **[medium]** Flux balance constraints (`constraint`: 4 of its 109 rules, 32 more partly)
    * [x] **[medium]** Groups (`groups`: 26 of its 32 rules)
    * [x] **[high]** Layout (`layout`: 3 of its 145 rules, 61 more partly)

@@ -49,12 +49,15 @@ MODULE_FILES = {
     "multi": "multi.rs",
     "req": "req.rs",
     "distrib": "distrib.rs",
+    "dyn": "dyn.rs",
     "math": "math_elements.rs",
 }
 
-#: The Rust path of a type, as the generated code spells it.
+#: The Rust path of a type, as the generated code spells it. A segment that is a Rust keyword is
+#: written as a raw identifier (`biodivine_lib_sbml::dyn::DynElement` is `...::r#dyn::DynElement`).
 def rust_path(path: str) -> str:
-    return f"biodivine_lib_sbml::{path}"
+    segments = (rust_module(segment) for segment in path.split("::"))
+    return f"biodivine_lib_sbml::{'::'.join(segments)}"
 
 
 #: How a Python value is converted to and from the Rust type of an attribute. `{v}` is the Python
@@ -1439,7 +1442,7 @@ class Generator:
         modules = sorted({file_name_stem(module) for module in by_module})
         lines = [header]
         for stem in [*modules, "enums", "math_names", "manifest"]:
-            lines.append(f"pub(crate) mod {stem};")
+            lines.append(f"pub(crate) mod {rust_module(stem)};")
         lines.append("")
         lines.append("use pyo3::prelude::*;")
         lines.append("")
@@ -1448,7 +1451,9 @@ class Generator:
         for module in sorted(by_module):
             stem = file_name_stem(module)
             for klass in sorted(by_module[module], key=lambda it: it.py_name):
-                lines.append(f"    module.add_class::<{stem}::{klass.name}>()?;")
+                lines.append(
+                    f"    module.add_class::<{rust_module(stem)}::{klass.name}>()?;"
+                )
         lines.append("    enums::register(module)?;")
         lines.append("    manifest::register(module)?;")
         lines.append("    Ok(())")
@@ -1458,6 +1463,24 @@ class Generator:
 
 def file_name_stem(module: str) -> str:
     return MODULE_FILES.get(module, f"{module}.rs")[:-3]
+
+
+#: The Rust keywords a package module can be named after. A package whose conventional prefix is a
+#: keyword (`dyn` is one) keeps its file name and its module key, and its `mod` declaration and every
+#: path to it are written as raw identifiers.
+RUST_KEYWORDS = frozenset(
+    {
+        "as", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false",
+        "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub",
+        "ref", "return", "self", "Self", "static", "struct", "super", "trait", "true", "type",
+        "unsafe", "use", "where", "while", "async", "await", "try",
+    }
+)
+
+
+def rust_module(stem: str) -> str:
+    """The stem as a Rust module path: `dyn` is a keyword, so it is written `r#dyn`."""
+    return f"r#{stem}" if stem in RUST_KEYWORDS else stem
 
 
 GENERATED_HEADER = """//! {what}.
@@ -1533,7 +1556,7 @@ def build_prelude(
             if MODULE_FILES.get(klass.module, f"{klass.module}.rs")[:-3] == stem
         )
         if mentioned:
-            lines.append(f"use crate::generated::{stem}::*;")
+            lines.append(f"use crate::generated::{rust_module(stem)}::*;")
     return "\n".join(lines)
 
 

@@ -727,6 +727,19 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
             "req:changedBy" | "req:viableWithoutChange" => Some("req-20203"),
             _ => Some("req-20201"),
         },
+        // dyn package. A `DynElement` states its core attribute set with the prohibition sentence
+        // ("No other attributes from the `sbmlthreecore` namespace are permitted"), so a stray core
+        // attribute is reported under its rule. A `SpatialComponent` states no prohibition (rule
+        // `dyn-20502` only grants `metaid` and `sboTerm`), so its core attributes fall back to rule
+        // 10102; the arm answers for the two *required* package attributes, which the
+        // missing-attribute check asks about by their spelled name. `crate::dyn` has the table.
+        "dynElement" => Some("dyn-20301"),
+        "listOfDynElements" => Some("dyn-20206"),
+        "listOfSpatialComponents" => Some("dyn-20404"),
+        "spatialComponent" => match attr_name {
+            "dyn:spatialIndex" | "dyn:variable" => Some("dyn-20501"),
+            _ => None,
+        },
         "speciesReference" => match attr_name {
             name if name.starts_with("multi:") => Some("multi-21701"),
             _ => Some("21116"),
@@ -914,6 +927,16 @@ fn allowed_child_rule_id(tag_name: &str, child_namespace: &str) -> Option<&'stat
     //
     // The parent's tag name is the same in both halves of a pair, so this is the one place where the
     // child's namespace is part of the question; every other class answers from the tag name alone.
+    //  The Dynamic Structures package states the content model of its two containers in one
+    //  sentence that covers both namespaces (`dyn-20205`, `dyn-20403`), so their arms are in
+    //  `tag_to_allowed_child_rule_id`; its two leaf classes state the core half only (`dyn-20303`,
+    //  `dyn-20503`), so a child in the package's own namespace is reported under core rule 10102.
+    if crate::constants::namespaces::is_package_namespace_of(child_namespace, "dyn") {
+        match tag_name {
+            "dynElement" | "spatialComponent" => return None,
+            _ => {}
+        }
+    }
     if crate::constants::namespaces::is_package_namespace_of(child_namespace, "distrib") {
         match tag_name {
             "uncertainty" => return Some("distrib-20403"),
@@ -1019,6 +1042,13 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfSpeciesTypeComponentMapsInProduct" => Some("multi-21803"),
         "compartmentReference" => Some("multi-22002"),
         "listOfCompartmentReferences" => Some("multi-20309"),
+        // dyn: the content model of each class of the package. The two containers state theirs in
+        // one sentence that covers both namespaces; the two leaf classes state the core half only,
+        // so `allowed_child_rule_id` answers `None` for a `dyn:` child of those two (core rule 10102).
+        "listOfDynElements" => Some("dyn-20205"),
+        "dynElement" => Some("dyn-20303"),
+        "listOfSpatialComponents" => Some("dyn-20403"),
+        "spatialComponent" => Some("dyn-20503"),
         // distrib: the content model of each class of the package. Two of the five ids are the ones
         // whose rule states the whole content model; the two statistic classes state theirs in two
         // rules (`distrib-20302` for the core half and `distrib-20304` for the package half); the
@@ -1068,6 +1098,8 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfModelDefinitions" | "listOfExternalModelDefinitions" => Some("comp-20206"),
         "listOfSubmodels" | "listOfPorts" => Some("comp-20502"),
         "listOfDeletions" => Some("comp-20604"),
+        // dyn: the container rule `dyn-20402` says must not be empty when it is present.
+        "listOfSpatialComponents" => Some("dyn-20402"),
         // groups: the two containers the package says must not be empty when they are present.
         "listOfGroups" => Some("groups-20202"),
         "listOfMembers" => Some("groups-20307"),
@@ -1144,6 +1176,10 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         //  (`multi-20605-fail-01-01`), which is what the suite's expectation file lists.
         ("speciesFeatureType", "listOfPossibleSpeciesFeatureValues") => Some("multi-20605"),
         ("speciesFeature", "listOfSpeciesFeatureValues") => Some("multi-21407"),
+        // dyn: the list of an event is unique (rule `dyn-20203`) and so is the list of a
+        // compartment (rule `dyn-20401`).
+        ("event", "listOfDynElements") => Some("dyn-20203"),
+        ("compartment", "listOfSpatialComponents") => Some("dyn-20401"),
         // comp: the two lists of the `<sbml>` container, the two of a model and the one of a
         // submodel, each under the rule of the class that owns it.
         ("sbml", "listOfModelDefinitions") => Some("comp-20205"),

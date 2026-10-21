@@ -1,7 +1,8 @@
-use crate::constants::namespaces::{NS_MULTI, NS_SBML_CORE};
+use crate::constants::namespaces::{NS_DYN, NS_MULTI, NS_SBML_CORE};
 use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::multi::CompartmentReference;
+use crate::r#dyn::SpatialComponent;
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty,
     XmlDefault, XmlElement, XmlList,
@@ -50,6 +51,19 @@ impl Compartment {
     /// The `constant` attribute of this `<compartment>` element.
     pub fn constant(&self) -> RequiredSbmlProperty<'_, bool> {
         self.required_sbml_property("constant")
+    }
+
+    /// The `<dyn:listOfSpatialComponents>` child of this compartment, when the Dynamic Structures
+    /// package applies: the participants this compartment places on its coordinate axes.
+    ///
+    /// The list is optional, rule `dyn-20401` permits at most one of it per compartment, and rule
+    /// `dyn-20402` requires it to hold at least one component when it is present, so `None` and an
+    /// empty list mean different things. Each item is a [`SpatialComponent`]: a parameter of the
+    /// model, the axis it is a coordinate of, and the optional identifier and name of the component
+    /// itself. The package adds no geometry: what a compartment's coordinates *mean* is the
+    /// consumer's business, and rule `dyn-20507` says only that they are Cartesian.
+    pub fn spatial_components(&self) -> OptionalSbmlChild<'_, XmlList<SpatialComponent>> {
+        self.optional_package_child("listOfSpatialComponents", NS_DYN, false)
     }
 
     /// The `isType` attribute of this `<compartment>` element: whether the compartment is a

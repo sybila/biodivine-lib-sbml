@@ -427,6 +427,29 @@ impl PySbml {
         Ok(())
     }
 
+    /// The `dyn:cboTerm` attribute of the container, or `None`.
+    ///
+    /// The Dynamic Structures package extends `SBase`, so the attribute is permitted on every SBML
+    /// object including the document container. Its value is a URI that names a term of the Cell
+    /// Behavior Ontology, and the library reads it as the string the specification writes (the type
+    /// follows `xs:anyURI`); which term is appropriate for which class is a consistency rule that
+    /// the library does not report.
+    #[getter]
+    fn cbo_term(&self) -> PyResult<Option<String>> {
+        XmlProperty::get_checked(&<Sbml as SBase>::cbo_term(&self.inner)).map_err(value_err)
+    }
+
+    /// Sets the `dyn:cboTerm` attribute of the container.
+    #[setter]
+    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
+        let view = <Sbml as SBase>::cbo_term(&self.inner);
+        match value {
+            Some(value) => XmlProperty::set_raw(&view, value.to_string()).map_err(value_err)?,
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `notes` child element of the container, or `None`.
     #[getter]
     fn notes(&self) -> Option<PyElement> {

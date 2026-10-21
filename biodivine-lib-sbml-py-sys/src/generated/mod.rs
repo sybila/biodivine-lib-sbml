@@ -10,6 +10,7 @@ pub(crate) mod comp;
 pub(crate) mod constraint;
 pub(crate) mod core;
 pub(crate) mod distrib;
+pub(crate) mod r#dyn;
 pub(crate) mod enums;
 pub(crate) mod groups;
 pub(crate) mod layout;
@@ -71,6 +72,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<distrib::PyUncertSpan>()?;
     module.add_class::<distrib::PyUncertStatistic>()?;
     module.add_class::<distrib::PyUncertainty>()?;
+    module.add_class::<r#dyn::PyDynElement>()?;
+    module.add_class::<r#dyn::PySpatialComponent>()?;
     module.add_class::<groups::PyGroup>()?;
     module.add_class::<groups::PyMember>()?;
     module.add_class::<layout::PyBoundingBox>()?;

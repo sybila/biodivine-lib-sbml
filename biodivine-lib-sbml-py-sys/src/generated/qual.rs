@@ -391,6 +391,38 @@ impl PyAbstractTerm {
         }
     }
 
+    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn cbo_term(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(
+            &<biodivine_lib_sbml::qual::AbstractTerm as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            ),
+        )
+        .map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `cbo_term` attribute; `None` removes it.
+    #[setter]
+    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
+        let view =
+            <biodivine_lib_sbml::qual::AbstractTerm as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            );
+        match value {
+            Some(value) => {
+                let value = value.to_string();
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -875,6 +907,38 @@ impl PyDefaultTerm {
                 Ok(PyUncertainty::from(created))
             }
         }
+    }
+
+    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn cbo_term(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(
+            &<biodivine_lib_sbml::qual::DefaultTerm as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            ),
+        )
+        .map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `cbo_term` attribute; `None` removes it.
+    #[setter]
+    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
+        let view =
+            <biodivine_lib_sbml::qual::DefaultTerm as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            );
+        match value {
+            Some(value) => {
+                let value = value.to_string();
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
     }
 
     /// The `<sbml>` container of the document this object belongs to.
@@ -1417,6 +1481,38 @@ impl PyFunctionTerm {
                 Ok(PyUncertainty::from(created))
             }
         }
+    }
+
+    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn cbo_term(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(
+            &<biodivine_lib_sbml::qual::FunctionTerm as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            ),
+        )
+        .map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `cbo_term` attribute; `None` removes it.
+    #[setter]
+    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
+        let view =
+            <biodivine_lib_sbml::qual::FunctionTerm as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            );
+        match value {
+            Some(value) => {
+                let value = value.to_string();
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
     }
 
     /// The `<sbml>` container of the document this object belongs to.
@@ -2039,6 +2135,38 @@ impl PyQualInput {
         }
     }
 
+    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn cbo_term(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(
+            &<biodivine_lib_sbml::qual::QualInput as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            ),
+        )
+        .map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `cbo_term` attribute; `None` removes it.
+    #[setter]
+    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
+        let view =
+            <biodivine_lib_sbml::qual::QualInput as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            );
+        match value {
+            Some(value) => {
+                let value = value.to_string();
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -2590,6 +2718,38 @@ impl PyQualOutput {
         }
     }
 
+    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn cbo_term(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(
+            &<biodivine_lib_sbml::qual::QualOutput as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            ),
+        )
+        .map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `cbo_term` attribute; `None` removes it.
+    #[setter]
+    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
+        let view =
+            <biodivine_lib_sbml::qual::QualOutput as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            );
+        match value {
+            Some(value) => {
+                let value = value.to_string();
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
     fn sbml_root(&self) -> PySbml {
@@ -3103,6 +3263,30 @@ impl PyQualitativeSpecies {
                 Ok(PyUncertainty::from(created))
             }
         }
+    }
+
+    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn cbo_term(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::qual::QualitativeSpecies as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `cbo_term` attribute; `None` removes it.
+    #[setter]
+    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
+        let view = <biodivine_lib_sbml::qual::QualitativeSpecies as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner);
+        match value {
+            Some(value) => {
+                let value = value.to_string();
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
     }
 
     /// The `<sbml>` container of the document this object belongs to.
@@ -3669,6 +3853,38 @@ impl PyTransition {
                 Ok(PyUncertainty::from(created))
             }
         }
+    }
+
+    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    #[getter]
+    fn cbo_term(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(
+            &<biodivine_lib_sbml::qual::Transition as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            ),
+        )
+        .map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `cbo_term` attribute; `None` removes it.
+    #[setter]
+    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
+        let view =
+            <biodivine_lib_sbml::qual::Transition as biodivine_lib_sbml::core::SBase>::cbo_term(
+                &self.inner,
+            );
+        match value {
+            Some(value) => {
+                let value = value.to_string();
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
     }
 
     /// The `<sbml>` container of the document this object belongs to.

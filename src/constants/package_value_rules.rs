@@ -44,8 +44,8 @@
 //! the same package is that version's business, exactly as in the element tables.
 
 use crate::constants::namespaces::{
-    namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_DISTRIB, NS_FBC, NS_GROUPS,
-    NS_LAYOUT, NS_MULTI, NS_QUAL, NS_REQ,
+    namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC,
+    NS_GROUPS, NS_LAYOUT, NS_MULTI, NS_QUAL, NS_REQ,
 };
 use crate::core::validation::{
     matches_sid_pattern, matches_unit_sid_pattern, matches_xml_id_pattern,
@@ -1042,6 +1042,88 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
                       type double.",
         constraint: ValueConstraint::Double,
     },
+    // dyn, the data types and value spaces of the attributes the package defines. The sentences are
+    // the appendix's (`sbml-level-3/version-1/dyn/apdx-validation.tex`). The package's `dyn:cboTerm`
+    // rule (`dyn-20102`) is `xs:anyURI` and has no row: no XML text violates it, and the
+    // specification's own examples write full URIs there (`crate::dyn` has that count).
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "dyn:required",
+        package: NS_DYN,
+        rule: "dyn-10202",
+        requirement: "The value of attribute 'dyn:required' on the <sbml> object must be of the data \
+                      type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "dyn:required",
+        package: NS_DYN,
+        rule: "dyn-10203",
+        requirement: "The value of attribute 'dyn:required' on the <sbml> object must be set to \
+                      true.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
+    AttributeValueRule {
+        elements: &["event"],
+        attribute: "dyn:applyToAll",
+        package: NS_DYN,
+        rule: "dyn-20202",
+        requirement: "The value of a 'dyn:applyToAll' attribute on an Event object must be of the \
+                      data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["dynElement"],
+        attribute: "dyn:idRef",
+        package: NS_DYN,
+        rule: "dyn-20304",
+        requirement: "The value of a 'dyn:idRef' attribute on a DynElement object must always \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["dynElement"],
+        attribute: "dyn:metaIdRef",
+        package: NS_DYN,
+        rule: "dyn-20305",
+        requirement: "The value of a 'dyn:metaIdRef' attribute on a DynElement object must always \
+                      conform to the syntax of the SBML data type 'IDREF'.",
+        constraint: ValueConstraint::MetaId,
+    },
+    // The nine values rule dyn-20504 lists. The appendix writes the underscores of the force values
+    // as `\textunderscore`, so the literals are `F_x`, `F_y` and `F_z`; the comparison lower-cases
+    // the document's value (see `satisfies`), which is why the list is lower case.
+    AttributeValueRule {
+        elements: &["spatialComponent"],
+        attribute: "dyn:spatialIndex",
+        package: NS_DYN,
+        rule: "dyn-20504",
+        requirement: "The value of a 'dyn:spatialIndex' attribute on a SpatialComponent object must \
+                      always conform to the syntax and allowed values of the SpatialKind data \
+                      type: cartesianX, cartesianY, cartesianZ, alpha, beta, gamma, F_x, F_y and \
+                      F_z.",
+        constraint: ValueConstraint::OneOf(&[
+            "cartesianx",
+            "cartesiany",
+            "cartesianz",
+            "alpha",
+            "beta",
+            "gamma",
+            "f_x",
+            "f_y",
+            "f_z",
+        ]),
+    },
+    AttributeValueRule {
+        elements: &["spatialComponent"],
+        attribute: "dyn:variable",
+        package: NS_DYN,
+        rule: "dyn-20506",
+        requirement: "The value of a 'dyn:variable' attribute on a SpatialComponent object must \
+                      always conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
 ];
 
 /// Whether `value` satisfies `constraint`.
@@ -1453,6 +1535,33 @@ mod tests {
                    </req:listOfChangedMaths>
                  </species>
                </listOfSpecies>
+             </model>
+           </sbml>"#,
+        // the two references of a dyn element and the variable of a spatial component
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:dyn="http://www.sbml.org/sbml/level3/version1/dyn/version1"
+                 dyn:required="true">
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="c" constant="true">
+                   <dyn:listOfSpatialComponents>
+                     <dyn:spatialComponent dyn:spatialIndex="cartesianX" dyn:variable="1bad"/>
+                   </dyn:listOfSpatialComponents>
+                 </compartment>
+               </listOfCompartments>
+               <listOfEvents>
+                 <event useValuesFromTriggerTime="true">
+                   <trigger initialValue="false" persistent="true">
+                     <math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <apply><lt/><ci> c </ci><cn> 2 </cn></apply>
+                     </math>
+                   </trigger>
+                   <dyn:listOfDynElements>
+                     <dyn:dynElement dyn:idRef="2bad"/>
+                     <dyn:dynElement dyn:metaIdRef="3 bad"/>
+                   </dyn:listOfDynElements>
+                 </event>
+               </listOfEvents>
              </model>
            </sbml>"#,
         // the three groups classes that carry a groups:id, and both references of a member

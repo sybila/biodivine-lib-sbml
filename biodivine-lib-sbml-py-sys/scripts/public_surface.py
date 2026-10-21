@@ -526,11 +526,22 @@ def rule_math_accessor(item: Item) -> bool:
 
 
 def rule_constructor(item: Item) -> bool:
-    """`new(..)`, `new_empty(..)`, `default(..)`: construct a wrapper for a document."""
+    """`new(..)`, `new_empty(..)`, `default(..)`: construct a wrapper for a document.
+
+    A wrapper type may also have a named constructor (`DynElement::new_for_id(document, id)`), and
+    such a function is a constructor of that type wherever it is spelled. The `new_*` shape is only
+    taken for a member of a *wrapper* type: the element machinery has associated functions of the
+    same shape (`XmlElement::new_qualified`), and those are not constructors a Python caller uses.
+    """
     if item.kind != "method" or item.impl_trait:
         return False
     name = item.path.rpartition("::")[2]
-    return name in {"new", "new_empty", "default", "new_empty_named"} or name.endswith("_new")
+    if name in {"new", "new_empty", "default", "new_empty_named"} or name.endswith("_new"):
+        return True
+    return name.startswith("new_") and any(
+        other.impl_trait == "@wrapper" and other.path == item.path.rpartition("::")[0]
+        for other in _ALL_ITEMS
+    )
 
 
 def rule_lookup(item: Item) -> bool:

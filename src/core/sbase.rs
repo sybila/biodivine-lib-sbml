@@ -1,6 +1,6 @@
 use crate::comp::{ReplacedBy, ReplacedElement};
 use crate::constants::namespaces::{
-    Namespace, NS_COMP, NS_DISTRIB, NS_HTML, NS_MATHML, NS_REQ, NS_SBML_CORE,
+    Namespace, NS_COMP, NS_DISTRIB, NS_DYN, NS_HTML, NS_MATHML, NS_REQ, NS_SBML_CORE,
 };
 use crate::core::validation::{
     matches_sboterm_pattern, matches_sid_pattern, matches_xml_id_pattern,
@@ -324,6 +324,24 @@ pub trait SBase: XmlWrapper {
     /// it is preserved as raw XML and readable through [`XmlElement`].
     fn uncertainty(&self) -> OptionalSbmlChild<'_, Uncertainty> {
         self.optional_package_child("uncertainty", NS_DISTRIB, false)
+    }
+
+    /// The `dyn:cboTerm` attribute of this object, when the Dynamic Structures package applies: the
+    /// Cell Behavior Ontology term that classifies the object.
+    ///
+    /// The package extends `SBase`, so the attribute is permitted on **every** SBML object
+    /// ([`crate::dyn`] documents the extension), and the extension is one default method of this
+    /// trait rather than an accessor of each type for the same reason as
+    /// [`SBase::replaced_elements`]: the object the term classifies is any object at all.
+    ///
+    /// The value is a URI that names a term of the ontology, as the specification's own examples
+    /// write it (`http://cbo.biocomplexity.indiana.edu/svn/cbo/trunk/CBO_1_0.owl#CellDeath`): the
+    /// appendix types it as `CBOTerm`, which its "Primitive data types" section defines as following
+    /// the syntax of `xs:anyURI`, so the crate reads it as a string and reports nothing about its
+    /// content. Which term is *appropriate* for which class is a consistency rule (`dyn-10301` to
+    /// `dyn-10318`), and the crate does not report consistency rules.
+    fn cbo_term(&self) -> OptionalSbmlProperty<'_, String> {
+        self.optional_package_property("cboTerm", NS_DYN, NS_DYN)
     }
 
     /// Returns the root [`Sbml`] object, assuming the root of the containing document is an

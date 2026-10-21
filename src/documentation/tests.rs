@@ -19,7 +19,7 @@ const PAGE: &str = include_str!("../../docs/design/package-coverage.md");
 /// lists its ids and pins them with a test that compares the list with the rule table and with
 /// `validated-rules.txt`. A package that gains such an inventory joins this list, which is what makes a
 /// row's `module page` token mean something.
-const MODULE_PAGES: &[&str] = &["comp", "distrib", "groups", "multi", "req"];
+const MODULE_PAGES: &[&str] = &["comp", "distrib", "dyn", "groups", "multi", "req"];
 
 /// The rules the crate checks under the id of a rule that belongs to another package, per package.
 ///
@@ -378,18 +378,32 @@ fn the_page_numbers_are_the_crate_numbers() {
         }
     }
 
-    // The `dyn` row's zero is a property of the matrix, not a missing implementation: the two rows the
-    // matrix calls implemented for the package are the same shared id, which belongs to comp.
-    let dyn_implemented = matrix_rows("3", "", "dyn")
-        .into_iter()
-        .filter(|it| it.1 == "implemented")
-        .map(|it| it.0)
+    // The `dyn` rows the matrix calls implemented at each level are the ids the crate reports plus
+    // the one the appendix borrows: 24 `dyn-` ids of the rule table, and `comp-20101`, which is
+    // comp's rule and the only id of the 50 whose `validated-rules.txt` line belongs to another
+    // package. The page states both halves of that, so this pins them.
+    let mut dyn_expected = crate::RuleSet::CORE
+        .rules()
+        .iter()
+        .map(|rule| rule.id)
+        .filter(|id| id.starts_with("dyn-"))
         .collect::<Vec<_>>();
-    assert_eq!(
-        dyn_implemented,
-        vec!["comp-20101".to_string(), "comp-20101".to_string()],
-        "The `dyn` row of the page says the matrix's two implemented rows are not this package's."
-    );
+    dyn_expected.sort_unstable();
+    dyn_expected.push("comp-20101");
+    dyn_expected.sort_unstable();
+    for level in ["1", "2"] {
+        let mut dyn_implemented = matrix_rows("3", level, "dyn")
+            .into_iter()
+            .filter(|it| it.1 == "implemented")
+            .map(|it| it.0)
+            .collect::<Vec<_>>();
+        dyn_implemented.sort_unstable();
+        assert_eq!(
+            dyn_implemented, dyn_expected,
+            "The `dyn` rows the matrix calls implemented at Level 3 Version {level} are not the ids \
+             the rule table has for the package plus the borrowed `comp-20101`."
+        );
+    }
     let comp_ids = matrix_rows("3", "1", "comp")
         .into_iter()
         .map(|it| it.0)
@@ -490,10 +504,10 @@ fn the_lint_names_exactly_the_untyped_packages() {
         .collect::<Vec<_>>();
     assert_eq!(
         named,
-        vec!["arrays", "dyn", "render", "spatial"],
+        vec!["arrays", "render", "spatial"],
         "The `unmodelled-package` lint names the packages this crate does not type."
     );
-    // The page's `typed` column says the same of the four, and of no other package.
+    // The page's `typed` column says the same of the three, and of no other package.
     for package in &named {
         let row = rows()
             .into_iter()

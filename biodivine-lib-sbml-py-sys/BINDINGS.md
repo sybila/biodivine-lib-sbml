@@ -32,21 +32,21 @@ fails when they do not add up to the inventory.
 | --- | --- | --- | --- | --- | --- |
 | `foreign` | an item re-exported from another crate | **bound** | {n/a: the other crate binds it} | The item is not this crate's type: `biodivine-lib-xml-dom` declares it, and its own `_sys` crate binds it. Python sees the one class of that crate (`biodivine_sys.xml_dom`), which is what makes the two libraries share document types instead of duplicating them. | 1 |
 | `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 18 |
-| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 104 |
-| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 242 |
-| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 101 |
+| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 106 |
+| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 251 |
+| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 103 |
 | `math-accessor` | a MathML accessor | **bound** | `<Owner>.<name>` | Returns `MathNode` (a typed formula node) or a unit conversion; both have Python classes. | 47 |
 | `supertype-constructor` | the omitted constructor of a supertype | **not bound** | - (the concrete classes have constructors) | `AbstractRule`, `AbstractTerm`, `Association`, `SpeciesType` and `AbstractSpeciesFeature` are supertypes whose first declared name is that of a concrete sibling, so the crate deliberately omits their generated identity constructor: a bare element of such a type is not what a caller wants. The concrete classes (`AlgebraicRule`, `DefaultTerm`, `GeneProductRef`, `MultiSpeciesType`, `SpeciesFeature`, ...) have their constructors, and the declared form of the omitted one is still reachable through those. | 1 |
-| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 171 |
+| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 178 |
 | `lookup` | a lookup by element or by identifier | **bound** | `<Owner>.<name>` | Answers a question about an element or a document; the element argument is the xml-dom `Element` the binding already exposes. | 3 |
-| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 901 |
-| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 88 |
-| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 105 |
-| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 105 |
+| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 1009 |
+| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 90 |
+| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 107 |
+| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 107 |
 | `xml-default` | the `XmlDefault` constructor | **bound** | <Owner>.default | The trait's `default(document)` is the same as the generated `new_empty(document)`; the binding exposes it under the name the Rust API gives it. | 13 |
-| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 735 |
-| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 2212 |
-| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 209 |
+| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 749 |
+| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 2244 |
+| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 213 |
 | `value-newtype` | an SBML value type (`SId`, `MetaId`, `SboTerm`) | **not bound** | - (a `str` in Python) | A distinct Rust type for a value, not an element wrapper: it exists so that an identifier cannot be confused with a name inside Rust. Python passes the string, and the accessor validates it (`SId::try_from`), raising `ValueError` on a malformed identifier -- which is the same error the Rust conversion produces. | 3 |
 | `value-conversion` | a `XmlPropertyType` conversion member | **not bound** | - (the accessor converts the string) | The read/write half of the attribute conversion (`try_get`, `set`, `trims_whitespace`). It is what the flattened accessors call; Python sees the value (a number, a bool, a string) and never the conversion, exactly as `XmlProperty` hides it in Rust. | 36 |
 | `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 118 |
@@ -96,11 +96,11 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6234 items** in total, of which **2973 are bound** and **3261 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6419 items** in total, of which **3119 are bound** and **3300 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **5711** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **523** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 5711 + 12 + 523 - 12 = 6234.
+The three parts add up to that total: **5895** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **524** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 5895 + 12 + 524 - 12 = 6419.
 
-The second, independent measure is a scan of the crate sources, which finds 666 `pub fn`, 134 `pub struct`, 22 `pub enum`, 20 `pub trait`, 65 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The second, independent measure is a scan of the crate sources, which finds 682 `pub fn`, 136 `pub struct`, 22 `pub enum`, 20 `pub trait`, 68 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 
@@ -222,6 +222,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `Sbml::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `Sbml::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `Sbml::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `Sbml::cbo_term` | method (SBase) | bound | Sbml.cbo_term | `trait-accessor` |
 | `Sbml::changed_maths` | method (SBase) | bound | Sbml.changed_maths | `trait-accessor` |
 | `Sbml::clone` | method (Clone) | not bound | - | `standard` |
 | `Sbml::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -365,6 +366,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `comp::Deletion::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `comp::Deletion::cast_from_super` | method (XmlSubtype) | bound | Deletion.cast_from_super | `subtype-cast` |
 | `comp::Deletion::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::Deletion::cbo_term` | method (SBase) | bound | Deletion.cbo_term | `trait-accessor` |
 | `comp::Deletion::changed_maths` | method (SBase) | bound | Deletion.changed_maths | `trait-accessor` |
 | `comp::Deletion::clone` | method (Clone) | not bound | - | `standard` |
 | `comp::Deletion::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -410,6 +412,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `comp::ExternalModelDefinition::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `comp::ExternalModelDefinition::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `comp::ExternalModelDefinition::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ExternalModelDefinition::cbo_term` | method (SBase) | bound | ExternalModelDefinition.cbo_term | `trait-accessor` |
 | `comp::ExternalModelDefinition::changed_maths` | method (SBase) | bound | ExternalModelDefinition.changed_maths | `trait-accessor` |
 | `comp::ExternalModelDefinition::clone` | method (Clone) | not bound | - | `standard` |
 | `comp::ExternalModelDefinition::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -456,6 +459,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `comp::ModelDefinition::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `comp::ModelDefinition::cast_from_super` | method (XmlSubtype) | bound | ModelDefinition.cast_from_super | `subtype-cast` |
 | `comp::ModelDefinition::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ModelDefinition::cbo_term` | method (SBase) | bound | ModelDefinition.cbo_term | `trait-accessor` |
 | `comp::ModelDefinition::changed_maths` | method (SBase) | bound | ModelDefinition.changed_maths | `trait-accessor` |
 | `comp::ModelDefinition::clone` | method (Clone) | not bound | - | `standard` |
 | `comp::ModelDefinition::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -502,6 +506,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `comp::Port::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `comp::Port::cast_from_super` | method (XmlSubtype) | bound | Port.cast_from_super | `subtype-cast` |
 | `comp::Port::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::Port::cbo_term` | method (SBase) | bound | Port.cbo_term | `trait-accessor` |
 | `comp::Port::changed_maths` | method (SBase) | bound | Port.changed_maths | `trait-accessor` |
 | `comp::Port::clone` | method (Clone) | not bound | - | `standard` |
 | `comp::Port::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -548,6 +553,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `comp::ReplacedBy::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `comp::ReplacedBy::cast_from_super` | method (XmlSubtype) | bound | ReplacedBy.cast_from_super | `subtype-cast` |
 | `comp::ReplacedBy::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ReplacedBy::cbo_term` | method (SBase) | bound | ReplacedBy.cbo_term | `trait-accessor` |
 | `comp::ReplacedBy::changed_maths` | method (SBase) | bound | ReplacedBy.changed_maths | `trait-accessor` |
 | `comp::ReplacedBy::clone` | method (Clone) | not bound | - | `standard` |
 | `comp::ReplacedBy::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -595,6 +601,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `comp::ReplacedElement::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `comp::ReplacedElement::cast_from_super` | method (XmlSubtype) | bound | ReplacedElement.cast_from_super | `subtype-cast` |
 | `comp::ReplacedElement::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::ReplacedElement::cbo_term` | method (SBase) | bound | ReplacedElement.cbo_term | `trait-accessor` |
 | `comp::ReplacedElement::changed_maths` | method (SBase) | bound | ReplacedElement.changed_maths | `trait-accessor` |
 | `comp::ReplacedElement::clone` | method (Clone) | not bound | - | `standard` |
 | `comp::ReplacedElement::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -644,6 +651,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `comp::SBaseRef::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `comp::SBaseRef::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `comp::SBaseRef::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::SBaseRef::cbo_term` | method (SBase) | bound | SBaseRef.cbo_term | `trait-accessor` |
 | `comp::SBaseRef::changed_maths` | method (SBase) | bound | SBaseRef.changed_maths | `trait-accessor` |
 | `comp::SBaseRef::clone` | method (Clone) | not bound | - | `standard` |
 | `comp::SBaseRef::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -695,6 +703,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `comp::Submodel::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `comp::Submodel::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `comp::Submodel::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `comp::Submodel::cbo_term` | method (SBase) | bound | Submodel.cbo_term | `trait-accessor` |
 | `comp::Submodel::changed_maths` | method (SBase) | bound | Submodel.changed_maths | `trait-accessor` |
 | `comp::Submodel::clone` | method (Clone) | not bound | - | `standard` |
 | `comp::Submodel::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -743,6 +752,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::And::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::And::cast_from_super` | method (XmlSubtype) | bound | And.cast_from_super | `subtype-cast` |
 | `constraint::And::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::And::cbo_term` | method (SBase) | bound | And.cbo_term | `trait-accessor` |
 | `constraint::And::changed_maths` | method (SBase) | bound | And.changed_maths | `trait-accessor` |
 | `constraint::And::clone` | method (Clone) | not bound | - | `standard` |
 | `constraint::And::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -788,6 +798,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::Association::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::Association::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `constraint::Association::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::Association::cbo_term` | method (SBase) | bound | Association.cbo_term | `trait-accessor` |
 | `constraint::Association::changed_maths` | method (SBase) | bound | Association.changed_maths | `trait-accessor` |
 | `constraint::Association::clone` | method (Clone) | not bound | - | `standard` |
 | `constraint::Association::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -833,6 +844,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::FbcReaction::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::FbcReaction::cast_from_super` | method (XmlSubtype) | bound | FbcReaction.cast_from_super | `subtype-cast` |
 | `constraint::FbcReaction::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::FbcReaction::cbo_term` | method (SBase) | bound | FbcReaction.cbo_term | `trait-accessor` |
 | `constraint::FbcReaction::changed_maths` | method (SBase) | bound | FbcReaction.changed_maths | `trait-accessor` |
 | `constraint::FbcReaction::clone` | method (Clone) | not bound | - | `standard` |
 | `constraint::FbcReaction::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -881,6 +893,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::FbcSpecies::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::FbcSpecies::cast_from_super` | method (XmlSubtype) | bound | FbcSpecies.cast_from_super | `subtype-cast` |
 | `constraint::FbcSpecies::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::FbcSpecies::cbo_term` | method (SBase) | bound | FbcSpecies.cbo_term | `trait-accessor` |
 | `constraint::FbcSpecies::changed_maths` | method (SBase) | bound | FbcSpecies.changed_maths | `trait-accessor` |
 | `constraint::FbcSpecies::charge` | method | bound | FbcSpecies.charge | `property` |
 | `constraint::FbcSpecies::clone` | method (Clone) | not bound | - | `standard` |
@@ -952,6 +965,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::FluxObjective::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `constraint::FluxObjective::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::FluxObjective::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::FluxObjective::cbo_term` | method (SBase) | bound | FluxObjective.cbo_term | `trait-accessor` |
 | `constraint::FluxObjective::changed_maths` | method (SBase) | bound | FluxObjective.changed_maths | `trait-accessor` |
 | `constraint::FluxObjective::clone` | method (Clone) | not bound | - | `standard` |
 | `constraint::FluxObjective::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -997,6 +1011,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::GeneProduct::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `constraint::GeneProduct::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::GeneProduct::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::GeneProduct::cbo_term` | method (SBase) | bound | GeneProduct.cbo_term | `trait-accessor` |
 | `constraint::GeneProduct::changed_maths` | method (SBase) | bound | GeneProduct.changed_maths | `trait-accessor` |
 | `constraint::GeneProduct::clone` | method (Clone) | not bound | - | `standard` |
 | `constraint::GeneProduct::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1041,6 +1056,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::GeneProductAssociation::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `constraint::GeneProductAssociation::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::GeneProductAssociation::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::GeneProductAssociation::cbo_term` | method (SBase) | bound | GeneProductAssociation.cbo_term | `trait-accessor` |
 | `constraint::GeneProductAssociation::changed_maths` | method (SBase) | bound | GeneProductAssociation.changed_maths | `trait-accessor` |
 | `constraint::GeneProductAssociation::clone` | method (Clone) | not bound | - | `standard` |
 | `constraint::GeneProductAssociation::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1085,6 +1101,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::GeneProductRef::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::GeneProductRef::cast_from_super` | method (XmlSubtype) | bound | GeneProductRef.cast_from_super | `subtype-cast` |
 | `constraint::GeneProductRef::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::GeneProductRef::cbo_term` | method (SBase) | bound | GeneProductRef.cbo_term | `trait-accessor` |
 | `constraint::GeneProductRef::changed_maths` | method (SBase) | bound | GeneProductRef.changed_maths | `trait-accessor` |
 | `constraint::GeneProductRef::clone` | method (Clone) | not bound | - | `standard` |
 | `constraint::GeneProductRef::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1132,6 +1149,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::Objective::bound_type` | method | bound | Objective.bound_type | `property` |
 | `constraint::Objective::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::Objective::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::Objective::cbo_term` | method (SBase) | bound | Objective.cbo_term | `trait-accessor` |
 | `constraint::Objective::changed_maths` | method (SBase) | bound | Objective.changed_maths | `trait-accessor` |
 | `constraint::Objective::clone` | method (Clone) | not bound | - | `standard` |
 | `constraint::Objective::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1176,6 +1194,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `constraint::Or::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `constraint::Or::cast_from_super` | method (XmlSubtype) | bound | Or.cast_from_super | `subtype-cast` |
 | `constraint::Or::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `constraint::Or::cbo_term` | method (SBase) | bound | Or.cbo_term | `trait-accessor` |
 | `constraint::Or::changed_maths` | method (SBase) | bound | Or.changed_maths | `trait-accessor` |
 | `constraint::Or::clone` | method (Clone) | not bound | - | `standard` |
 | `constraint::Or::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1222,6 +1241,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::AbstractRule::cast` | method | bound | AbstractRule.cast | `wrapper-accessor` |
 | `core::AbstractRule::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::AbstractRule::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::AbstractRule::cbo_term` | method (SBase) | bound | AbstractRule.cbo_term | `trait-accessor` |
 | `core::AbstractRule::changed_maths` | method (SBase) | bound | AbstractRule.changed_maths | `trait-accessor` |
 | `core::AbstractRule::clone` | method (Clone) | not bound | - | `standard` |
 | `core::AbstractRule::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1270,6 +1290,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::AlgebraicRule::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::AlgebraicRule::cast_from_super` | method (XmlSubtype) | bound | AlgebraicRule.cast_from_super | `subtype-cast` |
 | `core::AlgebraicRule::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::AlgebraicRule::cbo_term` | method (SBase) | bound | AlgebraicRule.cbo_term | `trait-accessor` |
 | `core::AlgebraicRule::changed_maths` | method (SBase) | bound | AlgebraicRule.changed_maths | `trait-accessor` |
 | `core::AlgebraicRule::clone` | method (Clone) | not bound | - | `standard` |
 | `core::AlgebraicRule::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1318,6 +1339,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::AssignmentRule::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::AssignmentRule::cast_from_super` | method (XmlSubtype) | bound | AssignmentRule.cast_from_super | `subtype-cast` |
 | `core::AssignmentRule::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::AssignmentRule::cbo_term` | method (SBase) | bound | AssignmentRule.cbo_term | `trait-accessor` |
 | `core::AssignmentRule::changed_maths` | method (SBase) | bound | AssignmentRule.changed_maths | `trait-accessor` |
 | `core::AssignmentRule::clone` | method (Clone) | not bound | - | `standard` |
 | `core::AssignmentRule::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1417,6 +1439,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Compartment::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Compartment::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Compartment::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Compartment::cbo_term` | method (SBase) | bound | Compartment.cbo_term | `trait-accessor` |
 | `core::Compartment::changed_maths` | method (SBase) | bound | Compartment.changed_maths | `trait-accessor` |
 | `core::Compartment::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Compartment::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1444,6 +1467,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Compartment::sbml_root` | method (SBase) | bound | Compartment.sbml_root | `sbase` |
 | `core::Compartment::sbo_term` | method (SBase) | bound | Compartment.sbo_term | `trait-accessor` |
 | `core::Compartment::size` | method | bound | Compartment.size | `property` |
+| `core::Compartment::spatial_components` | method | bound | Compartment.spatial_components; Compartment.create_spatial_components | `child` |
 | `core::Compartment::spatial_dimensions` | method | bound | Compartment.spatial_dimensions | `property` |
 | `core::Compartment::to_owned` | method (ToOwned) | not bound | - | `standard` |
 | `core::Compartment::try_from` | method (TryFrom) | not bound | - | `standard` |
@@ -1467,6 +1491,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Constraint::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Constraint::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Constraint::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Constraint::cbo_term` | method (SBase) | bound | Constraint.cbo_term | `trait-accessor` |
 | `core::Constraint::changed_maths` | method (SBase) | bound | Constraint.changed_maths | `trait-accessor` |
 | `core::Constraint::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Constraint::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1512,6 +1537,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Delay::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Delay::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Delay::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Delay::cbo_term` | method (SBase) | bound | Delay.cbo_term | `trait-accessor` |
 | `core::Delay::changed_maths` | method (SBase) | bound | Delay.changed_maths | `trait-accessor` |
 | `core::Delay::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Delay::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1552,10 +1578,12 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Event::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Event.XSI_TYPE | `sbml-object-identity` |
 | `core::Event::__clone_box` | method (DynClone) | not bound | - | `standard` |
 | `core::Event::annotation` | method (SBase) | bound | Event.annotation | `trait-accessor` |
+| `core::Event::apply_to_all` | method | bound | Event.apply_to_all | `property` |
 | `core::Event::borrow` | method (Borrow) | not bound | - | `standard` |
 | `core::Event::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Event::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Event::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Event::cbo_term` | method (SBase) | bound | Event.cbo_term | `trait-accessor` |
 | `core::Event::changed_maths` | method (SBase) | bound | Event.changed_maths | `trait-accessor` |
 | `core::Event::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Event::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1563,6 +1591,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Event::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::Event::default` | method (XmlDefault) | bound | Event.default | `xml-default` |
 | `core::Event::delay` | method | bound | Event.delay; Event.create_delay | `child` |
+| `core::Event::dyn_elements` | method | bound | Event.dyn_elements; Event.create_dyn_elements | `child` |
 | `core::Event::element_names` | method (SbmlObject) | bound | Event.element_names | `sbml-object-identity` |
 | `core::Event::event_assignments` | method | bound | Event.event_assignments; Event.create_event_assignments | `child` |
 | `core::Event::fmt` | method (Debug) | not bound | - | `standard` |
@@ -1604,6 +1633,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::EventAssignment::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::EventAssignment::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::EventAssignment::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::EventAssignment::cbo_term` | method (SBase) | bound | EventAssignment.cbo_term | `trait-accessor` |
 | `core::EventAssignment::changed_maths` | method (SBase) | bound | EventAssignment.changed_maths | `trait-accessor` |
 | `core::EventAssignment::clone` | method (Clone) | not bound | - | `standard` |
 | `core::EventAssignment::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1649,6 +1679,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::FunctionDefinition::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::FunctionDefinition::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::FunctionDefinition::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::FunctionDefinition::cbo_term` | method (SBase) | bound | FunctionDefinition.cbo_term | `trait-accessor` |
 | `core::FunctionDefinition::changed_maths` | method (SBase) | bound | FunctionDefinition.changed_maths | `trait-accessor` |
 | `core::FunctionDefinition::clone` | method (Clone) | not bound | - | `standard` |
 | `core::FunctionDefinition::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1695,6 +1726,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::InitialAssignment::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::InitialAssignment::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::InitialAssignment::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::InitialAssignment::cbo_term` | method (SBase) | bound | InitialAssignment.cbo_term | `trait-accessor` |
 | `core::InitialAssignment::changed_maths` | method (SBase) | bound | InitialAssignment.changed_maths | `trait-accessor` |
 | `core::InitialAssignment::clone` | method (Clone) | not bound | - | `standard` |
 | `core::InitialAssignment::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1740,6 +1772,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::KineticLaw::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::KineticLaw::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::KineticLaw::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::KineticLaw::cbo_term` | method (SBase) | bound | KineticLaw.cbo_term | `trait-accessor` |
 | `core::KineticLaw::changed_maths` | method (SBase) | bound | KineticLaw.changed_maths | `trait-accessor` |
 | `core::KineticLaw::clone` | method (Clone) | not bound | - | `standard` |
 | `core::KineticLaw::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1786,6 +1819,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::LocalParameter::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::LocalParameter::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::LocalParameter::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::LocalParameter::cbo_term` | method (SBase) | bound | LocalParameter.cbo_term | `trait-accessor` |
 | `core::LocalParameter::changed_maths` | method (SBase) | bound | LocalParameter.changed_maths | `trait-accessor` |
 | `core::LocalParameter::clone` | method (Clone) | not bound | - | `standard` |
 | `core::LocalParameter::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1859,6 +1893,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Model::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Model::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Model::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Model::cbo_term` | method (SBase) | bound | Model.cbo_term | `trait-accessor` |
 | `core::Model::changed_maths` | method (SBase) | bound | Model.changed_maths | `trait-accessor` |
 | `core::Model::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Model::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1933,6 +1968,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::ModifierSpeciesReference::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::ModifierSpeciesReference::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::ModifierSpeciesReference::cbo_term` | method (SBase) | bound | ModifierSpeciesReference.cbo_term | `trait-accessor` |
 | `core::ModifierSpeciesReference::changed_maths` | method (SBase) | bound | ModifierSpeciesReference.changed_maths | `trait-accessor` |
 | `core::ModifierSpeciesReference::clone` | method (Clone) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -1977,6 +2013,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Parameter::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Parameter::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Parameter::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Parameter::cbo_term` | method (SBase) | bound | Parameter.cbo_term | `trait-accessor` |
 | `core::Parameter::changed_maths` | method (SBase) | bound | Parameter.changed_maths | `trait-accessor` |
 | `core::Parameter::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Parameter::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2022,6 +2059,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Priority::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Priority::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Priority::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Priority::cbo_term` | method (SBase) | bound | Priority.cbo_term | `trait-accessor` |
 | `core::Priority::changed_maths` | method (SBase) | bound | Priority.changed_maths | `trait-accessor` |
 | `core::Priority::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Priority::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2067,6 +2105,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::RateRule::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::RateRule::cast_from_super` | method (XmlSubtype) | bound | RateRule.cast_from_super | `subtype-cast` |
 | `core::RateRule::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::RateRule::cbo_term` | method (SBase) | bound | RateRule.cbo_term | `trait-accessor` |
 | `core::RateRule::changed_maths` | method (SBase) | bound | RateRule.changed_maths | `trait-accessor` |
 | `core::RateRule::clone` | method (Clone) | not bound | - | `standard` |
 | `core::RateRule::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2117,6 +2156,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Reaction::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Reaction::cast_from_super` | method (XmlSubtype) | not bound | - | `blanket-listing` |
 | `core::Reaction::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Reaction::cbo_term` | method (SBase) | bound | Reaction.cbo_term | `trait-accessor` |
 | `core::Reaction::changed_maths` | method (SBase) | bound | Reaction.changed_maths | `trait-accessor` |
 | `core::Reaction::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Reaction::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2242,6 +2282,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Species::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Species::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Species::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Species::cbo_term` | method (SBase) | bound | Species.cbo_term | `trait-accessor` |
 | `core::Species::changed_maths` | method (SBase) | bound | Species.changed_maths | `trait-accessor` |
 | `core::Species::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Species::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2298,6 +2339,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::SpeciesReference::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::SpeciesReference::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::SpeciesReference::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::SpeciesReference::cbo_term` | method (SBase) | bound | SpeciesReference.cbo_term | `trait-accessor` |
 | `core::SpeciesReference::changed_maths` | method (SBase) | bound | SpeciesReference.changed_maths | `trait-accessor` |
 | `core::SpeciesReference::clone` | method (Clone) | not bound | - | `standard` |
 | `core::SpeciesReference::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2345,6 +2387,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Trigger::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Trigger::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Trigger::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Trigger::cbo_term` | method (SBase) | bound | Trigger.cbo_term | `trait-accessor` |
 | `core::Trigger::changed_maths` | method (SBase) | bound | Trigger.changed_maths | `trait-accessor` |
 | `core::Trigger::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Trigger::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2392,6 +2435,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::Unit::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::Unit::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::Unit::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::Unit::cbo_term` | method (SBase) | bound | Unit.cbo_term | `trait-accessor` |
 | `core::Unit::changed_maths` | method (SBase) | bound | Unit.changed_maths | `trait-accessor` |
 | `core::Unit::clone` | method (Clone) | not bound | - | `standard` |
 | `core::Unit::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2438,6 +2482,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `core::UnitDefinition::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `core::UnitDefinition::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `core::UnitDefinition::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `core::UnitDefinition::cbo_term` | method (SBase) | bound | UnitDefinition.cbo_term | `trait-accessor` |
 | `core::UnitDefinition::changed_maths` | method (SBase) | bound | UnitDefinition.changed_maths | `trait-accessor` |
 | `core::UnitDefinition::clone` | method (Clone) | not bound | - | `standard` |
 | `core::UnitDefinition::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2481,6 +2526,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `distrib::DistribInput::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `distrib::DistribInput::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `distrib::DistribInput::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::DistribInput::cbo_term` | method (SBase) | bound | DistribInput.cbo_term | `trait-accessor` |
 | `distrib::DistribInput::changed_maths` | method (SBase) | bound | DistribInput.changed_maths | `trait-accessor` |
 | `distrib::DistribInput::clone` | method (Clone) | not bound | - | `standard` |
 | `distrib::DistribInput::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2524,6 +2570,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `distrib::DrawFromDistribution::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `distrib::DrawFromDistribution::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `distrib::DrawFromDistribution::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::DrawFromDistribution::cbo_term` | method (SBase) | bound | DrawFromDistribution.cbo_term | `trait-accessor` |
 | `distrib::DrawFromDistribution::changed_maths` | method (SBase) | bound | DrawFromDistribution.changed_maths | `trait-accessor` |
 | `distrib::DrawFromDistribution::clone` | method (Clone) | not bound | - | `standard` |
 | `distrib::DrawFromDistribution::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2569,6 +2616,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `distrib::UncertParameter::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `distrib::UncertParameter::cast_from_super` | method (XmlSubtype) | bound | UncertParameter.cast_from_super | `subtype-cast` |
 | `distrib::UncertParameter::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::UncertParameter::cbo_term` | method (SBase) | bound | UncertParameter.cbo_term | `trait-accessor` |
 | `distrib::UncertParameter::changed_maths` | method (SBase) | bound | UncertParameter.changed_maths | `trait-accessor` |
 | `distrib::UncertParameter::clone` | method (Clone) | not bound | - | `standard` |
 | `distrib::UncertParameter::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2622,6 +2670,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `distrib::UncertSpan::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `distrib::UncertSpan::cast_from_super` | method (XmlSubtype) | bound | UncertSpan.cast_from_super | `subtype-cast` |
 | `distrib::UncertSpan::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::UncertSpan::cbo_term` | method (SBase) | bound | UncertSpan.cbo_term | `trait-accessor` |
 | `distrib::UncertSpan::changed_maths` | method (SBase) | bound | UncertSpan.changed_maths | `trait-accessor` |
 | `distrib::UncertSpan::clone` | method (Clone) | not bound | - | `standard` |
 | `distrib::UncertSpan::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2711,6 +2760,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `distrib::Uncertainty::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `distrib::Uncertainty::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `distrib::Uncertainty::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `distrib::Uncertainty::cbo_term` | method (SBase) | bound | Uncertainty.cbo_term | `trait-accessor` |
 | `distrib::Uncertainty::changed_maths` | method (SBase) | bound | Uncertainty.changed_maths | `trait-accessor` |
 | `distrib::Uncertainty::clone` | method (Clone) | not bound | - | `standard` |
 | `distrib::Uncertainty::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2743,6 +2793,99 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `distrib::Uncertainty::uncertainties` | method (SBase) | bound | Uncertainty.uncertainties | `trait-accessor` |
 | `distrib::Uncertainty::uncertainty` | method (SBase) | bound | Uncertainty.uncertainty | `trait-accessor` |
 | `distrib::Uncertainty::xml_element` | method (XmlWrapper) | bound | Uncertainty.element | `xml-wrapper` |
+| `dyn::DynElement` | struct | bound | DynElement | `wrapper-type` |
+| `dyn::DynElement::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `dyn::DynElement::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | DynElement.ELEMENT_NAME | `sbml-object-identity` |
+| `dyn::DynElement::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | DynElement.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `dyn::DynElement::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `dyn::DynElement::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `dyn::DynElement::XSI_TYPE` | associatedconstant (SbmlObject) | bound | DynElement.XSI_TYPE | `sbml-object-identity` |
+| `dyn::DynElement::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `dyn::DynElement::annotation` | method (SBase) | bound | DynElement.annotation | `trait-accessor` |
+| `dyn::DynElement::borrow` | method (Borrow) | not bound | - | `standard` |
+| `dyn::DynElement::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `dyn::DynElement::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `dyn::DynElement::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `dyn::DynElement::cbo_term` | method (SBase) | bound | DynElement.cbo_term | `trait-accessor` |
+| `dyn::DynElement::changed_maths` | method (SBase) | bound | DynElement.changed_maths | `trait-accessor` |
+| `dyn::DynElement::clone` | method (Clone) | not bound | - | `standard` |
+| `dyn::DynElement::clone_from` | method (Clone) | not bound | - | `standard` |
+| `dyn::DynElement::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `dyn::DynElement::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `dyn::DynElement::element_names` | method (SbmlObject) | bound | DynElement.element_names | `sbml-object-identity` |
+| `dyn::DynElement::fmt` | method (Debug) | not bound | - | `standard` |
+| `dyn::DynElement::from` | method (From) | not bound | - | `standard` |
+| `dyn::DynElement::id` | method | bound | DynElement.id | `property` |
+| `dyn::DynElement::id_ref` | method | bound | DynElement.id_ref | `property` |
+| `dyn::DynElement::into` | method (Into) | not bound | - | `standard` |
+| `dyn::DynElement::is_element` | method (SbmlObject) | bound | DynElement.is_element | `sbml-object-identity` |
+| `dyn::DynElement::matches_element` | method (SbmlObject) | bound | DynElement.matches_element | `sbml-object-identity` |
+| `dyn::DynElement::meta_id` | method (SBase) | bound | DynElement.meta_id | `trait-accessor` |
+| `dyn::DynElement::meta_id_ref` | method | bound | DynElement.meta_id_ref | `property` |
+| `dyn::DynElement::name` | method | bound | DynElement.name | `property` |
+| `dyn::DynElement::new` | method | bound | DynElement.new | `constructor` |
+| `dyn::DynElement::new_empty` | method | bound | DynElement.new_empty | `constructor` |
+| `dyn::DynElement::new_for_id` | method | bound | DynElement.new_for_id | `constructor` |
+| `dyn::DynElement::new_for_meta_id` | method | bound | DynElement.new_for_meta_id | `constructor` |
+| `dyn::DynElement::notes` | method (SBase) | bound | DynElement.notes | `trait-accessor` |
+| `dyn::DynElement::replaced_by` | method (SBase) | bound | DynElement.replaced_by | `trait-accessor` |
+| `dyn::DynElement::replaced_elements` | method (SBase) | bound | DynElement.replaced_elements | `trait-accessor` |
+| `dyn::DynElement::sbml_root` | method (SBase) | bound | DynElement.sbml_root | `sbase` |
+| `dyn::DynElement::sbo_term` | method (SBase) | bound | DynElement.sbo_term | `trait-accessor` |
+| `dyn::DynElement::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `dyn::DynElement::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `dyn::DynElement::try_from_element` | method (SbmlObject) | bound | DynElement.try_from_element | `sbml-object-identity` |
+| `dyn::DynElement::try_into` | method (TryInto) | not bound | - | `standard` |
+| `dyn::DynElement::type_id` | method (Any) | not bound | - | `standard` |
+| `dyn::DynElement::uncertainties` | method (SBase) | bound | DynElement.uncertainties | `trait-accessor` |
+| `dyn::DynElement::uncertainty` | method (SBase) | bound | DynElement.uncertainty | `trait-accessor` |
+| `dyn::DynElement::xml_element` | method (XmlWrapper) | bound | DynElement.element | `xml-wrapper` |
+| `dyn::SpatialComponent` | struct | bound | SpatialComponent | `wrapper-type` |
+| `dyn::SpatialComponent::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `dyn::SpatialComponent::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | SpatialComponent.ELEMENT_NAME | `sbml-object-identity` |
+| `dyn::SpatialComponent::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | SpatialComponent.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `dyn::SpatialComponent::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `dyn::SpatialComponent::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `dyn::SpatialComponent::XSI_TYPE` | associatedconstant (SbmlObject) | bound | SpatialComponent.XSI_TYPE | `sbml-object-identity` |
+| `dyn::SpatialComponent::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `dyn::SpatialComponent::annotation` | method (SBase) | bound | SpatialComponent.annotation | `trait-accessor` |
+| `dyn::SpatialComponent::borrow` | method (Borrow) | not bound | - | `standard` |
+| `dyn::SpatialComponent::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `dyn::SpatialComponent::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `dyn::SpatialComponent::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `dyn::SpatialComponent::cbo_term` | method (SBase) | bound | SpatialComponent.cbo_term | `trait-accessor` |
+| `dyn::SpatialComponent::changed_maths` | method (SBase) | bound | SpatialComponent.changed_maths | `trait-accessor` |
+| `dyn::SpatialComponent::clone` | method (Clone) | not bound | - | `standard` |
+| `dyn::SpatialComponent::clone_from` | method (Clone) | not bound | - | `standard` |
+| `dyn::SpatialComponent::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `dyn::SpatialComponent::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `dyn::SpatialComponent::element_names` | method (SbmlObject) | bound | SpatialComponent.element_names | `sbml-object-identity` |
+| `dyn::SpatialComponent::fmt` | method (Debug) | not bound | - | `standard` |
+| `dyn::SpatialComponent::from` | method (From) | not bound | - | `standard` |
+| `dyn::SpatialComponent::id` | method | bound | SpatialComponent.id | `property` |
+| `dyn::SpatialComponent::into` | method (Into) | not bound | - | `standard` |
+| `dyn::SpatialComponent::is_element` | method (SbmlObject) | bound | SpatialComponent.is_element | `sbml-object-identity` |
+| `dyn::SpatialComponent::matches_element` | method (SbmlObject) | bound | SpatialComponent.matches_element | `sbml-object-identity` |
+| `dyn::SpatialComponent::meta_id` | method (SBase) | bound | SpatialComponent.meta_id | `trait-accessor` |
+| `dyn::SpatialComponent::name` | method | bound | SpatialComponent.name | `property` |
+| `dyn::SpatialComponent::new` | method | bound | SpatialComponent.new | `constructor` |
+| `dyn::SpatialComponent::new_at` | method | bound | SpatialComponent.new_at | `constructor` |
+| `dyn::SpatialComponent::new_empty` | method | bound | SpatialComponent.new_empty | `constructor` |
+| `dyn::SpatialComponent::notes` | method (SBase) | bound | SpatialComponent.notes | `trait-accessor` |
+| `dyn::SpatialComponent::replaced_by` | method (SBase) | bound | SpatialComponent.replaced_by | `trait-accessor` |
+| `dyn::SpatialComponent::replaced_elements` | method (SBase) | bound | SpatialComponent.replaced_elements | `trait-accessor` |
+| `dyn::SpatialComponent::sbml_root` | method (SBase) | bound | SpatialComponent.sbml_root | `sbase` |
+| `dyn::SpatialComponent::sbo_term` | method (SBase) | bound | SpatialComponent.sbo_term | `trait-accessor` |
+| `dyn::SpatialComponent::spatial_index` | method | bound | SpatialComponent.spatial_index | `property` |
+| `dyn::SpatialComponent::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `dyn::SpatialComponent::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `dyn::SpatialComponent::try_from_element` | method (SbmlObject) | bound | SpatialComponent.try_from_element | `sbml-object-identity` |
+| `dyn::SpatialComponent::try_into` | method (TryInto) | not bound | - | `standard` |
+| `dyn::SpatialComponent::type_id` | method (Any) | not bound | - | `standard` |
+| `dyn::SpatialComponent::uncertainties` | method (SBase) | bound | SpatialComponent.uncertainties | `trait-accessor` |
+| `dyn::SpatialComponent::uncertainty` | method (SBase) | bound | SpatialComponent.uncertainty | `trait-accessor` |
+| `dyn::SpatialComponent::variable` | method | bound | SpatialComponent.variable | `property` |
+| `dyn::SpatialComponent::xml_element` | method (XmlWrapper) | bound | SpatialComponent.element | `xml-wrapper` |
 | `extension::ExtensionCast` | trait | not bound | - | `trait` |
 | `extension::ExtensionError` | enum | bound | ExtensionError | `extension-error` |
 | `extension::ExtensionError::ActivationFailed` | variant | not bound | - | `error-variant` |
@@ -2788,6 +2931,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `groups::Group::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `groups::Group::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `groups::Group::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `groups::Group::cbo_term` | method (SBase) | bound | Group.cbo_term | `trait-accessor` |
 | `groups::Group::changed_maths` | method (SBase) | bound | Group.changed_maths | `trait-accessor` |
 | `groups::Group::clone` | method (Clone) | not bound | - | `standard` |
 | `groups::Group::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2871,6 +3015,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `groups::Member::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `groups::Member::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `groups::Member::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `groups::Member::cbo_term` | method (SBase) | bound | Member.cbo_term | `trait-accessor` |
 | `groups::Member::changed_maths` | method (SBase) | bound | Member.changed_maths | `trait-accessor` |
 | `groups::Member::clone` | method (Clone) | not bound | - | `standard` |
 | `groups::Member::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2916,6 +3061,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::BoundingBox::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `layout::BoundingBox::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::BoundingBox::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::BoundingBox::cbo_term` | method (SBase) | bound | BoundingBox.cbo_term | `trait-accessor` |
 | `layout::BoundingBox::changed_maths` | method (SBase) | bound | BoundingBox.changed_maths | `trait-accessor` |
 | `layout::BoundingBox::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::BoundingBox::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -2962,6 +3108,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::CompartmentGlyph::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::CompartmentGlyph::cast_from_super` | method (XmlSubtype) | bound | CompartmentGlyph.cast_from_super | `subtype-cast` |
 | `layout::CompartmentGlyph::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::CompartmentGlyph::cbo_term` | method (SBase) | bound | CompartmentGlyph.cbo_term | `trait-accessor` |
 | `layout::CompartmentGlyph::changed_maths` | method (SBase) | bound | CompartmentGlyph.changed_maths | `trait-accessor` |
 | `layout::CompartmentGlyph::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::CompartmentGlyph::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3013,6 +3160,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::CubicBezier::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::CubicBezier::cast_from_super` | method (XmlSubtype) | bound | CubicBezier.cast_from_super | `subtype-cast` |
 | `layout::CubicBezier::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::CubicBezier::cbo_term` | method (SBase) | bound | CubicBezier.cbo_term | `trait-accessor` |
 | `layout::CubicBezier::changed_maths` | method (SBase) | bound | CubicBezier.changed_maths | `trait-accessor` |
 | `layout::CubicBezier::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::CubicBezier::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3060,6 +3208,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::Curve::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `layout::Curve::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::Curve::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::Curve::cbo_term` | method (SBase) | bound | Curve.cbo_term | `trait-accessor` |
 | `layout::Curve::changed_maths` | method (SBase) | bound | Curve.changed_maths | `trait-accessor` |
 | `layout::Curve::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::Curve::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3103,6 +3252,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::Dimensions::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `layout::Dimensions::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::Dimensions::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::Dimensions::cbo_term` | method (SBase) | bound | Dimensions.cbo_term | `trait-accessor` |
 | `layout::Dimensions::changed_maths` | method (SBase) | bound | Dimensions.changed_maths | `trait-accessor` |
 | `layout::Dimensions::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::Dimensions::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3150,6 +3300,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::GeneralGlyph::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::GeneralGlyph::cast_from_super` | method (XmlSubtype) | bound | GeneralGlyph.cast_from_super | `subtype-cast` |
 | `layout::GeneralGlyph::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::GeneralGlyph::cbo_term` | method (SBase) | bound | GeneralGlyph.cbo_term | `trait-accessor` |
 | `layout::GeneralGlyph::changed_maths` | method (SBase) | bound | GeneralGlyph.changed_maths | `trait-accessor` |
 | `layout::GeneralGlyph::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::GeneralGlyph::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3202,6 +3353,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::GraphicalObject::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::GraphicalObject::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `layout::GraphicalObject::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::GraphicalObject::cbo_term` | method (SBase) | bound | GraphicalObject.cbo_term | `trait-accessor` |
 | `layout::GraphicalObject::changed_maths` | method (SBase) | bound | GraphicalObject.changed_maths | `trait-accessor` |
 | `layout::GraphicalObject::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::GraphicalObject::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3250,6 +3402,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::Layout::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `layout::Layout::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::Layout::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::Layout::cbo_term` | method (SBase) | bound | Layout.cbo_term | `trait-accessor` |
 | `layout::Layout::changed_maths` | method (SBase) | bound | Layout.changed_maths | `trait-accessor` |
 | `layout::Layout::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::Layout::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3301,6 +3454,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::LineSegment::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `layout::LineSegment::cast_from_super` | method (XmlSubtype) | not bound | - | `blanket-listing` |
 | `layout::LineSegment::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::LineSegment::cbo_term` | method (SBase) | bound | LineSegment.cbo_term | `trait-accessor` |
 | `layout::LineSegment::changed_maths` | method (SBase) | bound | LineSegment.changed_maths | `trait-accessor` |
 | `layout::LineSegment::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::LineSegment::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3351,6 +3505,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::Point::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `layout::Point::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::Point::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::Point::cbo_term` | method (SBase) | bound | Point.cbo_term | `trait-accessor` |
 | `layout::Point::changed_maths` | method (SBase) | bound | Point.changed_maths | `trait-accessor` |
 | `layout::Point::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::Point::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3398,6 +3553,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::ReactionGlyph::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::ReactionGlyph::cast_from_super` | method (XmlSubtype) | bound | ReactionGlyph.cast_from_super | `subtype-cast` |
 | `layout::ReactionGlyph::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::ReactionGlyph::cbo_term` | method (SBase) | bound | ReactionGlyph.cbo_term | `trait-accessor` |
 | `layout::ReactionGlyph::changed_maths` | method (SBase) | bound | ReactionGlyph.changed_maths | `trait-accessor` |
 | `layout::ReactionGlyph::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::ReactionGlyph::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3449,6 +3605,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::ReferenceGlyph::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::ReferenceGlyph::cast_from_super` | method (XmlSubtype) | bound | ReferenceGlyph.cast_from_super | `subtype-cast` |
 | `layout::ReferenceGlyph::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::ReferenceGlyph::cbo_term` | method (SBase) | bound | ReferenceGlyph.cbo_term | `trait-accessor` |
 | `layout::ReferenceGlyph::changed_maths` | method (SBase) | bound | ReferenceGlyph.changed_maths | `trait-accessor` |
 | `layout::ReferenceGlyph::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::ReferenceGlyph::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3532,6 +3689,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::SpeciesGlyph::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::SpeciesGlyph::cast_from_super` | method (XmlSubtype) | bound | SpeciesGlyph.cast_from_super | `subtype-cast` |
 | `layout::SpeciesGlyph::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::SpeciesGlyph::cbo_term` | method (SBase) | bound | SpeciesGlyph.cbo_term | `trait-accessor` |
 | `layout::SpeciesGlyph::changed_maths` | method (SBase) | bound | SpeciesGlyph.changed_maths | `trait-accessor` |
 | `layout::SpeciesGlyph::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::SpeciesGlyph::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3581,6 +3739,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::SpeciesReferenceGlyph::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::SpeciesReferenceGlyph::cast_from_super` | method (XmlSubtype) | bound | SpeciesReferenceGlyph.cast_from_super | `subtype-cast` |
 | `layout::SpeciesReferenceGlyph::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::SpeciesReferenceGlyph::cbo_term` | method (SBase) | bound | SpeciesReferenceGlyph.cbo_term | `trait-accessor` |
 | `layout::SpeciesReferenceGlyph::changed_maths` | method (SBase) | bound | SpeciesReferenceGlyph.changed_maths | `trait-accessor` |
 | `layout::SpeciesReferenceGlyph::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::SpeciesReferenceGlyph::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -3633,6 +3792,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `layout::TextGlyph::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `layout::TextGlyph::cast_from_super` | method (XmlSubtype) | bound | TextGlyph.cast_from_super | `subtype-cast` |
 | `layout::TextGlyph::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `layout::TextGlyph::cbo_term` | method (SBase) | bound | TextGlyph.cbo_term | `trait-accessor` |
 | `layout::TextGlyph::changed_maths` | method (SBase) | bound | TextGlyph.changed_maths | `trait-accessor` |
 | `layout::TextGlyph::clone` | method (Clone) | not bound | - | `standard` |
 | `layout::TextGlyph::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -4549,6 +4709,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::AbstractSpeciesFeature::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::AbstractSpeciesFeature::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `multi::AbstractSpeciesFeature::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::AbstractSpeciesFeature::cbo_term` | method (SBase) | bound | AbstractSpeciesFeature.cbo_term | `trait-accessor` |
 | `multi::AbstractSpeciesFeature::changed_maths` | method (SBase) | bound | AbstractSpeciesFeature.changed_maths | `trait-accessor` |
 | `multi::AbstractSpeciesFeature::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::AbstractSpeciesFeature::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -4594,6 +4755,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::BindingSiteSpeciesType::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::BindingSiteSpeciesType::cast_from_super` | method (XmlSubtype) | bound | BindingSiteSpeciesType.cast_from_super | `subtype-cast` |
 | `multi::BindingSiteSpeciesType::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::BindingSiteSpeciesType::cbo_term` | method (SBase) | bound | BindingSiteSpeciesType.cbo_term | `trait-accessor` |
 | `multi::BindingSiteSpeciesType::changed_maths` | method (SBase) | bound | BindingSiteSpeciesType.changed_maths | `trait-accessor` |
 | `multi::BindingSiteSpeciesType::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::BindingSiteSpeciesType::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -4676,6 +4838,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::CompartmentReference::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `multi::CompartmentReference::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::CompartmentReference::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::CompartmentReference::cbo_term` | method (SBase) | bound | CompartmentReference.cbo_term | `trait-accessor` |
 | `multi::CompartmentReference::changed_maths` | method (SBase) | bound | CompartmentReference.changed_maths | `trait-accessor` |
 | `multi::CompartmentReference::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::CompartmentReference::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -4721,6 +4884,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::InSpeciesTypeBond::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `multi::InSpeciesTypeBond::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::InSpeciesTypeBond::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::InSpeciesTypeBond::cbo_term` | method (SBase) | bound | InSpeciesTypeBond.cbo_term | `trait-accessor` |
 | `multi::InSpeciesTypeBond::changed_maths` | method (SBase) | bound | InSpeciesTypeBond.changed_maths | `trait-accessor` |
 | `multi::InSpeciesTypeBond::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::InSpeciesTypeBond::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -4764,6 +4928,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::IntraSpeciesReaction::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::IntraSpeciesReaction::cast_from_super` | method (XmlSubtype) | bound | IntraSpeciesReaction.cast_from_super | `subtype-cast` |
 | `multi::IntraSpeciesReaction::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::IntraSpeciesReaction::cbo_term` | method (SBase) | bound | IntraSpeciesReaction.cbo_term | `trait-accessor` |
 | `multi::IntraSpeciesReaction::changed_maths` | method (SBase) | bound | IntraSpeciesReaction.changed_maths | `trait-accessor` |
 | `multi::IntraSpeciesReaction::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::IntraSpeciesReaction::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -4811,6 +4976,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::MultiSpeciesType::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::MultiSpeciesType::cast_from_super` | method (XmlSubtype) | bound | MultiSpeciesType.cast_from_super | `subtype-cast` |
 | `multi::MultiSpeciesType::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::MultiSpeciesType::cbo_term` | method (SBase) | bound | MultiSpeciesType.cbo_term | `trait-accessor` |
 | `multi::MultiSpeciesType::changed_maths` | method (SBase) | bound | MultiSpeciesType.changed_maths | `trait-accessor` |
 | `multi::MultiSpeciesType::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::MultiSpeciesType::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -4857,6 +5023,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::OutwardBindingSite::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `multi::OutwardBindingSite::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::OutwardBindingSite::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::OutwardBindingSite::cbo_term` | method (SBase) | bound | OutwardBindingSite.cbo_term | `trait-accessor` |
 | `multi::OutwardBindingSite::changed_maths` | method (SBase) | bound | OutwardBindingSite.changed_maths | `trait-accessor` |
 | `multi::OutwardBindingSite::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::OutwardBindingSite::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -4900,6 +5067,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::PossibleSpeciesFeatureValue::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `multi::PossibleSpeciesFeatureValue::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::PossibleSpeciesFeatureValue::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::PossibleSpeciesFeatureValue::cbo_term` | method (SBase) | bound | PossibleSpeciesFeatureValue.cbo_term | `trait-accessor` |
 | `multi::PossibleSpeciesFeatureValue::changed_maths` | method (SBase) | bound | PossibleSpeciesFeatureValue.changed_maths | `trait-accessor` |
 | `multi::PossibleSpeciesFeatureValue::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::PossibleSpeciesFeatureValue::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5017,6 +5185,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::SpeciesFeature::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::SpeciesFeature::cast_from_super` | method (XmlSubtype) | bound | SpeciesFeature.cast_from_super | `subtype-cast` |
 | `multi::SpeciesFeature::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesFeature::cbo_term` | method (SBase) | bound | SpeciesFeature.cbo_term | `trait-accessor` |
 | `multi::SpeciesFeature::changed_maths` | method (SBase) | bound | SpeciesFeature.changed_maths | `trait-accessor` |
 | `multi::SpeciesFeature::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesFeature::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5066,6 +5235,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::SpeciesFeatureType::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `multi::SpeciesFeatureType::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::SpeciesFeatureType::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesFeatureType::cbo_term` | method (SBase) | bound | SpeciesFeatureType.cbo_term | `trait-accessor` |
 | `multi::SpeciesFeatureType::changed_maths` | method (SBase) | bound | SpeciesFeatureType.changed_maths | `trait-accessor` |
 | `multi::SpeciesFeatureType::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesFeatureType::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5110,6 +5280,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::SpeciesFeatureValue::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `multi::SpeciesFeatureValue::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::SpeciesFeatureValue::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesFeatureValue::cbo_term` | method (SBase) | bound | SpeciesFeatureValue.cbo_term | `trait-accessor` |
 | `multi::SpeciesFeatureValue::changed_maths` | method (SBase) | bound | SpeciesFeatureValue.changed_maths | `trait-accessor` |
 | `multi::SpeciesFeatureValue::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesFeatureValue::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5154,6 +5325,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::SpeciesType::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::SpeciesType::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `multi::SpeciesType::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesType::cbo_term` | method (SBase) | bound | SpeciesType.cbo_term | `trait-accessor` |
 | `multi::SpeciesType::changed_maths` | method (SBase) | bound | SpeciesType.changed_maths | `trait-accessor` |
 | `multi::SpeciesType::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesType::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5203,6 +5375,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::SpeciesTypeComponentIndex::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentIndex::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::SpeciesTypeComponentIndex::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesTypeComponentIndex::cbo_term` | method (SBase) | bound | SpeciesTypeComponentIndex.cbo_term | `trait-accessor` |
 | `multi::SpeciesTypeComponentIndex::changed_maths` | method (SBase) | bound | SpeciesTypeComponentIndex.changed_maths | `trait-accessor` |
 | `multi::SpeciesTypeComponentIndex::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentIndex::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5247,6 +5420,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::SpeciesTypeComponentMapInProduct::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentMapInProduct::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::SpeciesTypeComponentMapInProduct::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesTypeComponentMapInProduct::cbo_term` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.cbo_term | `trait-accessor` |
 | `multi::SpeciesTypeComponentMapInProduct::changed_maths` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.changed_maths | `trait-accessor` |
 | `multi::SpeciesTypeComponentMapInProduct::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentMapInProduct::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5292,6 +5466,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::SpeciesTypeInstance::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `multi::SpeciesTypeInstance::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::SpeciesTypeInstance::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SpeciesTypeInstance::cbo_term` | method (SBase) | bound | SpeciesTypeInstance.cbo_term | `trait-accessor` |
 | `multi::SpeciesTypeInstance::changed_maths` | method (SBase) | bound | SpeciesTypeInstance.changed_maths | `trait-accessor` |
 | `multi::SpeciesTypeInstance::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesTypeInstance::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5337,6 +5512,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `multi::SubListOfSpeciesFeatures::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `multi::SubListOfSpeciesFeatures::cast_from_super` | method (XmlSubtype) | bound | SubListOfSpeciesFeatures.cast_from_super | `subtype-cast` |
 | `multi::SubListOfSpeciesFeatures::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `multi::SubListOfSpeciesFeatures::cbo_term` | method (SBase) | bound | SubListOfSpeciesFeatures.cbo_term | `trait-accessor` |
 | `multi::SubListOfSpeciesFeatures::changed_maths` | method (SBase) | bound | SubListOfSpeciesFeatures.changed_maths | `trait-accessor` |
 | `multi::SubListOfSpeciesFeatures::clone` | method (Clone) | not bound | - | `standard` |
 | `multi::SubListOfSpeciesFeatures::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5389,6 +5565,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `qual::AbstractTerm::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `qual::AbstractTerm::cast_from_sub` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `qual::AbstractTerm::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `qual::AbstractTerm::cbo_term` | method (SBase) | bound | AbstractTerm.cbo_term | `trait-accessor` |
 | `qual::AbstractTerm::changed_maths` | method (SBase) | bound | AbstractTerm.changed_maths | `trait-accessor` |
 | `qual::AbstractTerm::clone` | method (Clone) | not bound | - | `standard` |
 | `qual::AbstractTerm::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5434,6 +5611,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `qual::DefaultTerm::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `qual::DefaultTerm::cast_from_super` | method (XmlSubtype) | bound | DefaultTerm.cast_from_super | `subtype-cast` |
 | `qual::DefaultTerm::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `qual::DefaultTerm::cbo_term` | method (SBase) | bound | DefaultTerm.cbo_term | `trait-accessor` |
 | `qual::DefaultTerm::changed_maths` | method (SBase) | bound | DefaultTerm.changed_maths | `trait-accessor` |
 | `qual::DefaultTerm::clone` | method (Clone) | not bound | - | `standard` |
 | `qual::DefaultTerm::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5481,6 +5659,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `qual::FunctionTerm::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `qual::FunctionTerm::cast_from_super` | method (XmlSubtype) | bound | FunctionTerm.cast_from_super | `subtype-cast` |
 | `qual::FunctionTerm::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `qual::FunctionTerm::cbo_term` | method (SBase) | bound | FunctionTerm.cbo_term | `trait-accessor` |
 | `qual::FunctionTerm::changed_maths` | method (SBase) | bound | FunctionTerm.changed_maths | `trait-accessor` |
 | `qual::FunctionTerm::clone` | method (Clone) | not bound | - | `standard` |
 | `qual::FunctionTerm::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5529,6 +5708,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `qual::QualInput::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `qual::QualInput::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `qual::QualInput::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `qual::QualInput::cbo_term` | method (SBase) | bound | QualInput.cbo_term | `trait-accessor` |
 | `qual::QualInput::changed_maths` | method (SBase) | bound | QualInput.changed_maths | `trait-accessor` |
 | `qual::QualInput::clone` | method (Clone) | not bound | - | `standard` |
 | `qual::QualInput::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5575,6 +5755,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `qual::QualOutput::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `qual::QualOutput::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `qual::QualOutput::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `qual::QualOutput::cbo_term` | method (SBase) | bound | QualOutput.cbo_term | `trait-accessor` |
 | `qual::QualOutput::changed_maths` | method (SBase) | bound | QualOutput.changed_maths | `trait-accessor` |
 | `qual::QualOutput::clone` | method (Clone) | not bound | - | `standard` |
 | `qual::QualOutput::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5620,6 +5801,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `qual::QualitativeSpecies::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `qual::QualitativeSpecies::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `qual::QualitativeSpecies::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `qual::QualitativeSpecies::cbo_term` | method (SBase) | bound | QualitativeSpecies.cbo_term | `trait-accessor` |
 | `qual::QualitativeSpecies::changed_maths` | method (SBase) | bound | QualitativeSpecies.changed_maths | `trait-accessor` |
 | `qual::QualitativeSpecies::clone` | method (Clone) | not bound | - | `standard` |
 | `qual::QualitativeSpecies::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5693,6 +5875,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `qual::Transition::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `qual::Transition::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `qual::Transition::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `qual::Transition::cbo_term` | method (SBase) | bound | Transition.cbo_term | `trait-accessor` |
 | `qual::Transition::changed_maths` | method (SBase) | bound | Transition.changed_maths | `trait-accessor` |
 | `qual::Transition::clone` | method (Clone) | not bound | - | `standard` |
 | `qual::Transition::clone_from` | method (Clone) | not bound | - | `standard` |
@@ -5789,6 +5972,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `req::ChangedMath::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `req::ChangedMath::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
 | `req::ChangedMath::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `req::ChangedMath::cbo_term` | method (SBase) | bound | ChangedMath.cbo_term | `trait-accessor` |
 | `req::ChangedMath::changed_by` | method | bound | ChangedMath.changed_by | `property` |
 | `req::ChangedMath::changed_maths` | method (SBase) | bound | ChangedMath.changed_maths | `trait-accessor` |
 | `req::ChangedMath::clone` | method (Clone) | not bound | - | `standard` |
@@ -6298,6 +6482,7 @@ The second, independent measure is a scan of the crate sources, which finds 666 
 | `xml::XmlList::as_vec` | method | not bound | - | `view-struct` |
 | `xml::XmlList::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::XmlList::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
+| `xml::XmlList::cbo_term` | method (SBase) | not bound | - | `view-struct` |
 | `xml::XmlList::changed_maths` | method (SBase) | not bound | - | `view-struct` |
 | `xml::XmlList::clone` | method (Clone) | not bound | - | `view-struct` |
 | `xml::XmlList::clone_from` | method (Clone) | not bound | - | `view-struct` |

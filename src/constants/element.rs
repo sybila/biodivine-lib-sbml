@@ -110,7 +110,8 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
         "groups:required",
         "req:required",
         "multi:required",
-        "distrib:required"
+        "distrib:required",
+        "dyn:required"
     ),
     "model" => model_attributes!(),
     "listOfFunctionDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
@@ -147,7 +148,9 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfLocalParameters" => ALLOWED_SBASE_ATTRIBUTES,
     "localParameter" => extended_sbase_attributes!("value", "units"),
     "listOfEvents" => ALLOWED_SBASE_ATTRIBUTES,
-    "event" => extended_sbase_attributes!("useValuesFromTriggerTime"),
+    //  The Dynamic Structures package adds `dyn:applyToAll` to an event (rule `dyn-20201`, which the
+    //  package-attribute table states and the value-rule table types).
+    "event" => extended_sbase_attributes!("useValuesFromTriggerTime", "dyn:applyToAll"),
     "trigger" => extended_sbase_attributes!("initialValue", "persistent"),
     "priority" => ALLOWED_SBASE_ATTRIBUTES,
     "delay" => ALLOWED_SBASE_ATTRIBUTES,
@@ -335,6 +338,22 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "drawFromDistribution" => ALLOWED_SBASE_ATTRIBUTES,
     "distribInput" => extended_sbase_attributes!("distrib:id", "distrib:name", "distrib:index"),
     "listOfDistribInputs" => ALLOWED_SBASE_ATTRIBUTES,
+    //dyn package
+    //  The four classes of the package, written out rather than built from the macro for the reason
+    //  the Distributions rows are: a `dynElement` and a `spatialComponent` permit no core `id` or
+    //  `name` (rules `dyn-20301` and `dyn-20502` grant `metaid` and `sboTerm` only, and the
+    //  package's own identifiers are `dyn:id` and `dyn:name`), and the two containers permit the
+    //  same two core attributes (rules `dyn-20206` and `dyn-20404`).
+    //
+    //  `dyn:cboTerm` is absent from every row of this table on purpose: the extended `SBase` class
+    //  permits it on every object, and an attribute in a package namespace is not checked against
+    //  this table at all (the type check skips a prefixed attribute before the whitelist test). What
+    //  states the permission is the specification (`comp-20101`) and, for the classes of this
+    //  package, the `cboTerm` entry of their `PACKAGE_ATTRIBUTE_RULES` rows. `crate::dyn` says so.
+    "listOfDynElements" => &["metaid", "sboTerm"],
+    "dynElement" => &["metaid", "sboTerm", "dyn:id", "dyn:name", "dyn:idRef", "dyn:metaIdRef"],
+    "listOfSpatialComponents" => &["metaid", "sboTerm"],
+    "spatialComponent" => &["metaid", "sboTerm", "dyn:id", "dyn:name", "dyn:spatialIndex", "dyn:variable"],
 };
 
 // <String> attributes are omitted as their value is always considered valid nevertheless the actual value
@@ -584,6 +603,13 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "uncertParameter" => &["distrib:type"],
     "uncertSpan" => &["distrib:type"],
     "distribInput" => &["distrib:index"],
+    //dyn package
+    //  Rule `dyn-20501`: "A SpatialComponent object must have the attributes dyn:spatialIndex and
+    //  dyn:variable because they are required". The two are in the package namespace, so this row is
+    //  the only presence check there is: the type check consults it when the package's document pass
+    //  runs the type check over the element (`crate::dyn::validation`), and reports the missing one
+    //  under `dyn-20501` through `tag_to_attribute_rule_id`.
+    "spatialComponent" => &["dyn:spatialIndex", "dyn:variable"],
 };
 
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -663,6 +689,12 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     //  The draft schema makes the input list of a draw a `oneOrMore` container, and no rule of
     //  the package states it, so a present but empty list is reported by the crate's sanity check.
     "listOfDistribInputs" => &["distribInput"],
+    //dyn package
+    //  Rule `dyn-20402`: the container "is optional, but if present, this container object must not
+    //  be empty". The other container of the package has no row: rule `dyn-20204` says a
+    //  `listOfDynElements` "may contain 0 or more" objects, and the schema's narrower `oneOrMore` is
+    //  not a rule of the appendix.
+    "listOfSpatialComponents" => &["spatialComponent"],
 };
 
 pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -686,7 +718,9 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfUnits" => extended_sbase_children!("unit"),
     "unit" => ALLOWED_SBASE_CHILDREN,
     "listOfCompartments" => extended_sbase_children!("compartment"),
-    "compartment" => extended_sbase_children!("listOfCompartmentReferences"),
+    //  The multi package adds a list of compartment references and the Dynamic Structures package a
+    //  list of spatial components; the core row is otherwise its own.
+    "compartment" => extended_sbase_children!("listOfCompartmentReferences", "listOfSpatialComponents"),
     "listOfSpecies" => extended_sbase_children!("species"),
     "species" => extended_sbase_children!("listOfOutwardBindingSites", "listOfSpeciesFeatures"),
     "listOfParameters" => extended_sbase_children!("parameter"),
@@ -712,7 +746,9 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfLocalParameters" => extended_sbase_children!("localParameter"),
     "localParameter" => ALLOWED_SBASE_CHILDREN,
     "listOfEvents" => extended_sbase_children!("event"),
-    "event" => extended_sbase_children!("trigger", "priority", "delay", "listOfEventAssignments"),
+    //  A Dynamic Structures event also carries the objects it applies to. Rule `dyn-20203` makes the
+    //  container unique, which is the row of the uniqueness table; this row permits it.
+    "event" => extended_sbase_children!("trigger", "priority", "delay", "listOfEventAssignments", "listOfDynElements"),
     "trigger" => extended_sbase_children!("math"),
     "priority" => extended_sbase_children!("math"),
     "delay" => extended_sbase_children!("math"),
@@ -789,6 +825,18 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "drawFromDistribution" => extended_sbase_children!("listOfDistribInputs"),
     "distribInput" => ALLOWED_SBASE_CHILDREN,
     "listOfDistribInputs" => extended_sbase_children!("distribInput"),
+    //dyn package
+    //  One row per class. Rule `dyn-20205` is the container's content model ("may only contain
+    //  DynElement objects") and rule `dyn-20403` the spatial one; for the two leaf classes the
+    //  appendix states the core half only (`dyn-20303`, `dyn-20503`), which is why their rows are the
+    //  `SBase` payloads and nothing else and `crate::dyn` says which rule a stray `dyn:` child is
+    //  reported under (core 10102). A `listOfDynElements` is not required to hold anything: the
+    //  schema writes `oneOrMore`, rule `dyn-20204` writes "0 or more", and the crate follows the
+    //  rule.
+    "listOfDynElements" => extended_sbase_children!("dynElement"),
+    "dynElement" => ALLOWED_SBASE_CHILDREN,
+    "listOfSpatialComponents" => extended_sbase_children!("spatialComponent"),
+    "spatialComponent" => ALLOWED_SBASE_CHILDREN,
     //fbc package
     "objective" => extended_sbase_children!("listOfFluxObjectives"),
     "listOfFluxObjectives" => extended_sbase_children!("fluxObjective"),
@@ -927,7 +975,9 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfUnits" => extended_sbase_children!(),
     "unit" => extended_sbase_children!(),
     "listOfCompartments" => extended_sbase_children!(),
-    "compartment" => extended_sbase_children!("listOfCompartmentReferences"),
+    //  The multi package adds a list of compartment references and the Dynamic Structures package a
+    //  list of spatial components; the core row is otherwise its own.
+    "compartment" => extended_sbase_children!("listOfCompartmentReferences", "listOfSpatialComponents"),
     "listOfSpecies" => extended_sbase_children!(),
     "species" => extended_sbase_children!("listOfOutwardBindingSites", "listOfSpeciesFeatures"),
     "listOfParameters" => extended_sbase_children!(),
@@ -951,7 +1001,9 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "listOfLocalParameters" => extended_sbase_children!(),
     "localParameter" => extended_sbase_children!(),
     "listOfEvents" => extended_sbase_children!(),
-    "event" => extended_sbase_children!("trigger", "priority", "delay", "listOfEventAssignments"),
+    //  A Dynamic Structures event also carries the objects it applies to. Rule `dyn-20203` makes the
+    //  container unique, which is the row of the uniqueness table; this row permits it.
+    "event" => extended_sbase_children!("trigger", "priority", "delay", "listOfEventAssignments", "listOfDynElements"),
     "trigger" => extended_sbase_children!("math"),
     "priority" => extended_sbase_children!("math"),
     "delay" => extended_sbase_children!("math"),
@@ -978,6 +1030,16 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "drawFromDistribution" => extended_sbase_children!("listOfDistribInputs"),
     "distribInput" => extended_sbase_children!(),
     "listOfDistribInputs" => extended_sbase_children!(),
+    //dyn package
+    //  Rule `dyn-20203` makes the event's container unique (the `event` row above) and rule
+    //  `dyn-20401` the compartment's. The four rows below state that the classes of the package carry
+    //  the core payloads and nothing else once each: `dynElement` and `spatialComponent` have no
+    //  package child at all (no rule states one), and the items of the two containers repeat, which a
+    //  per-name row cannot say.
+    "listOfDynElements" => extended_sbase_children!(),
+    "dynElement" => extended_sbase_children!(),
+    "listOfSpatialComponents" => extended_sbase_children!(),
+    "spatialComponent" => extended_sbase_children!(),
     //layout package
     "layout" => extended_sbase_children!("dimensions", "listOfCompartmentGlyphs", "listOfSpeciesGlyphs", "listOfReactionGlyphs", "listOfTextGlyphs", "listOfAdditionalGraphicalObjects"),
     "listOfLayouts" => extended_sbase_children!(),

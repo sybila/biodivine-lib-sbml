@@ -53,7 +53,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [arrays](#package-arrays) | no | 1 | 0 | 0 | 0 | 1 | lint |
 | [comp](#package-comp) | yes | 101 | 59 | 59 | 0 | 42 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
-| [dyn](#package-dyn) | no | 50 | 0 | 0 | 0 | 50 | lint |
+| [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
 | [fbc](#package-fbc) | yes | 109 | 37 | 4 | 0 | 72 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
@@ -76,19 +76,18 @@ row outside the matrix, and it counts nothing because the version has no schema 
 The user-visible consequence of the rows that say "no" is one library lint, `unmodelled-package`: a
 document that declares a package this crate does not type is reported once, with the package named, so
 that "no issues" never means "checked" for content the crate did not read. The lint names `arrays`,
-`dyn`, `render` and `spatial` today, and a package namespace the table of published namespaces has no
+`render` and `spatial` today, and a package namespace the table of published namespaces has no
 modelled version of, which includes the invented packages the corpus uses to test a consumer (`appear`,
 `extra`). Typing a
 package removes it from the lint by registering its namespace, with no second list to keep in step;
 `tests::the_lint_names_exactly_the_untyped_packages` pins the set, and it also pins that no package whose
 namespace is in the table of published versions is ever named.
 
-The next two packages of the batch change four cells of this table and the set above, and nothing else:
-typing `dyn` and `arrays` flips their `typed` cell to `yes`, gives each of them a non-zero `reported` and
-`compared` count with `elsewhere` still `0`, shrinks their `unchecked` count to the rules no data row
-states, and leaves the lint naming `render` and `spatial` alone. Their source token becomes `module page`
-once their modules state their ids. A later commit that types either package without moving this page
-fails the test run.
+The one package of the batch that is still untyped is `arrays`, and typing it changes four cells of this
+table and the set above and nothing else: its `typed` cell becomes `yes`, it gets a non-zero `reported`
+and `compared` count with `elsewhere` still `0`, its `unchecked` count shrinks to the rules no data row
+states, and the lint keeps naming `render` and `spatial`. Its source token becomes `module page` once its
+module states its ids. A later commit that types it without moving this page fails the test run.
 
 ## Package: arrays
 
@@ -127,20 +126,36 @@ of its own classes. Read [`crate::distrib`](crate::distrib) next.
 
 ## Package: dyn
 
-Not typed. The package adds four elements, six attributes and three extensions of core classes
-(`dyn:cboTerm` on `SBase`, `dyn:applyToAll` on `event`, `dyn:required` on `<sbml>`), and the checkout
-holds a draft of it ("Version 1 Release 0.1 XX Oct 2014") whose introduction still asks for the URL of
-its own proposal.
+Typed: `src/dyn`, the four elements and six attributes of the package and the three extensions of core
+classes (`dyn:cboTerm` on every `SBase`, `dyn:applyToAll` and a list of references on `event`, a list of
+spatial components on `compartment`), registered under
+`http://www.sbml.org/sbml/level3/version1/dyn/version1`. 24 of its 50 rules are reported, all 24 of them
+compared, and nothing is checked under another package's id. The 26 that no id reports are the two
+namespace rules, the 19 consistency rules (the 18 CBO recommendations for `dyn:cboTerm` and the order of a
+compartment's `spatialIndex` values), the `xs:anyURI` rule about the term's syntax, two rules whose
+sentences grant a permission no document can violate, one rule that states a meaning rather than a
+constraint, and the borrowed `comp-20101`. The module page lists every id with its reason, and this page
+counts the appendix once.
+
+The checkout holds a draft of the package (the schema header says "Version 1 Release 0.1 XX Oct 2014", and
+the specification's introduction still asks for the URL of its own proposal), and no document of the
+compiled corpus binds it, so the 24 reports are checked against five documents: the two copies of the
+schema test data (one of which is the specification's third example with its `groups` part dropped, so it
+violates `dyn-20306`), the specification's second example (the lattice model, which is the only
+specification document that uses the spatial half and the only one that uses this package together with
+Hierarchical Model Composition), the complete form of its third example, and a hand-written document that
+is the module page's example. `test-inputs/README.md` states each one's source and checksum. Read
+`crate::dyn` next.
 
 The row's 50 is the rule count of Level 3 Version 1, which is the version the row of the table counts.
 The matrix also holds the package at Level 3 Version 2, with the same 50 ids, because the draft that
-defines it is the same appendix at both levels, so the package appears twice in
-`spec-coverage/rules.csv` and this page's table counts it once. The two
-rows the matrix calls `implemented` are that one borrowed id, `comp-20101` (the draft reuses it for a
-rule about `dyn:cboTerm`), counted once per level: the crate reports `comp-20101` for the comp rule of
-that id and no `dyn` id at all, which is why the row's `reported` is 0 and not 2. Nothing in the corpus
-binds the package, so a typed module would be checked against the two specification examples only. The
-reason to revisit it is a released specification, not a design decision.
+defines it is the same appendix at both levels and the checkout has no Version 2 schema and no Version 2
+namespace, so the package appears twice in `spec-coverage/rules.csv` and this page's table counts it
+once. The matrix's `implemented` rows for the package at each level are the 24 ids the rule table has
+for it plus the one borrowed id, `comp-20101` (the draft reuses it for a rule about `dyn:cboTerm`): the
+crate reports `comp-20101` for the comp rule of that id and no `dyn` id under it, which is why this
+row's `reported` is 24 and not 25. The reason to visit the module again is a released specification,
+not a design decision.
 
 ## Package: fbc
 

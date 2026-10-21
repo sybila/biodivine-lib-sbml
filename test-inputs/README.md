@@ -106,6 +106,57 @@ model definition names the same file.
 The tests that read them are in the `tests` module of `src/comp/mod.rs`: one per fixture that walks
 the typed objects of the document, and one edit-and-serialize leg per document.
 
+## The Dynamic Structures fixtures
+
+Every file in `dyn/` comes from the Dynamic Structures package of the specification checkout. The
+package is a **draft**: the schema header says "current schema reflects Dyn Specification Version 1
+Release 0.1 XX Oct 2014" (`RelaxNG/sbml-dyn/sbml-dyn.rng`), the specification's introduction still
+asks for the URL of its own proposal (`sbml-level-3/version-1/dyn/spec/intro.tex`), and the checkout
+holds no released version of it. Every document is a Level 3 Version 1 core document. No document of
+the compiled corpus binds the namespace, so these five are the whole of the evidence the typed tests
+have.
+
+| file | source in the specification | changed? |
+| --- | --- | --- |
+| `dyn/dyn-example1.xml` | `RelaxNG/test-data/dyn/dyn-example1.xml` | no |
+| `dyn/dyn-example2.xml` | `RelaxNG/test-data/dyn/dyn-example2.xml` | no |
+| `dyn/dyn-example2-with-groups.xml` | the `example` environment of `sbml-level-3/version-1/dyn/spec/examples.tex:199`-`:267`, "Example for using `dyn` with the SBML Groups package" | no |
+| `dyn/dyn-example-lattice.xml` | the `example` environment of `sbml-level-3/version-1/dyn/spec/examples.tex:89`-`:191`, "Example for using `dyn` in a lattice-based model" | no |
+| `dyn/spatial-components.xml` | written for `src/dyn` (one compartment, three Cartesian axes and the ontology term) | not a copy |
+
+| file | SHA-256 of the copy |
+| --- | --- |
+| `dyn/dyn-example1.xml` | `51300f8db0d515a4540778b78b56e8b2d9f576051a61a59d5df5fe7c79ba44af` |
+| `dyn/dyn-example2.xml` | `42fc7ae78201e216ff4d9fd277474fb13a10d355ccc5f043ad3a4bc941e8c14b` |
+| `dyn/dyn-example2-with-groups.xml` | `7ed99639ad836b8356ebbeccde84947dc819400d7e10185087408385625c09fe` |
+| `dyn/dyn-example-lattice.xml` | `1bcd6c92e3d346caa2c0db9f6344b222c3671f0b942841cd43a0a258137be1c9` |
+| `dyn/spatial-components.xml` | `0385db8f348d56392384b4c66e30667a6c1e498fdf5e99bfff2e3d57995240f3` |
+
+What each one exercises, and the one thing a reader would not guess from its name:
+
+  * `dyn-example1.xml` declares the package and uses the two `event` extensions only
+    (`dyn:applyToAll` and `dyn:cboTerm`), so it is the negative case of the reference rules.
+  * `dyn-example2.xml` is the schema test data's copy of the third example of `examples.tex`, and the
+    copy **drops the `groups` part** of that example, which is where the identifier its only
+    `dynElement` names is defined. It is schema-valid (the schema has no `keyref`) and it violates
+    rule `dyn-20306`; the tests assert exactly that one report, and the copy is kept rather than
+    repaired because that is the document the specification repository ships.
+  * `dyn-example2-with-groups.xml` is the same example as printed, with the `groups` part, so it is
+    the only document in the checkout that exercises a `dyn:idRef` end to end (the reference names a
+    `groups:id`, which `groups-10301` puts in the `SId` namespace of the model).
+  * `dyn-example-lattice.xml` is the second example of `examples.tex`: four compartments, two axes
+    each, and the Hierarchical Model Composition package's replacements in the same document. It is
+    the only *specification* document that uses the spatial half, and it validates without a report.
+    It is also the crate's only document that uses both packages at once (`comp:required="true"`, four
+    `comp:modelDefinition` replacements beside the spatial components), so it is the regression test
+    for the two document passes not interfering with each other.
+  * `spatial-components.xml` is the module page's example: the smallest document that uses a spatial
+    component, which the firing tests also build on.
+
+The tests that read them are in `src/dyn/tests.rs` (the five fixture reports, the typed walk, one
+read-edit-write leg per document) and `src/dyn/validation/tests.rs` (documents built per rule, because
+a document that violates exactly one rule is deliberately invalid).
+
 ## The directories without a provenance note
 
 `test-fbc/`, `test-layout/` and `test-qual/` predate this note and carry no recorded provenance:

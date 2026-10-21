@@ -31,7 +31,7 @@
 //! reported valid documents. A per-rule row cannot do that: it names the element and the attributes
 //! it permits, and it is added only where the specification states the constraint and the corpus can
 //! check it.
-use crate::constants::namespaces::{Namespace, NS_DISTRIB, NS_MULTI};
+use crate::constants::namespaces::{Namespace, NS_DISTRIB, NS_DYN, NS_MULTI};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use std::collections::BTreeSet;
@@ -610,6 +610,57 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         message: "An <uncertSpan> object must carry the attribute 'distrib:type' and may carry the \
                   ten optional attributes the class defines; no other attribute of the Distributions \
                   namespace is permitted on it.",
+    },    //dyn package
+    //  The attribute halves of the package's rules. Three of the five rules name the permitted set
+    //  and the required subset in one sentence (`dyn-20201`, `dyn-20302`, `dyn-20501`), so the row is
+    //  the permitted set and the required attributes are a `REQUIRED_ATTRIBUTES` row; the other two
+    //  (`dyn-20206`, `dyn-20404`) state that the two core attributes are the whole set, and their row
+    //  permits no attribute of the package. Every row permits `cboTerm`, because the extended `SBase`
+    //  class grants it on every object and rule `dyn-20201` says so explicitly for an event.
+    PackageAttributeRule {
+        id: "dyn-20201",
+        element: "event",
+        package: NS_DYN,
+        permitted: &["applyToAll", "cboTerm"],
+        message: "An <event> object may carry the optional attribute 'dyn:applyToAll', and with the \
+                  exception of 'dyn:cboTerm' no other attribute of the Dynamic Structures namespace \
+                  is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "dyn-20206",
+        element: "listOfDynElements",
+        package: NS_DYN,
+        permitted: &["cboTerm"],
+        message: "A <listOfDynElements> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Dynamic Structures \
+                  namespace is permitted on it, except 'dyn:cboTerm'.",
+    },
+    PackageAttributeRule {
+        id: "dyn-20302",
+        element: "dynElement",
+        package: NS_DYN,
+        permitted: &["id", "name", "idRef", "metaIdRef", "cboTerm"],
+        message: "A <dynElement> object must name its object with exactly one of 'dyn:idRef' and \
+                  'dyn:metaIdRef' and may carry 'dyn:id' and 'dyn:name'; no other attribute of the \
+                  Dynamic Structures namespace is permitted on it, except 'dyn:cboTerm'.",
+    },
+    PackageAttributeRule {
+        id: "dyn-20404",
+        element: "listOfSpatialComponents",
+        package: NS_DYN,
+        permitted: &["cboTerm"],
+        message: "A <listOfSpatialComponents> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3: no attribute of the Dynamic Structures namespace \
+                  is permitted on it, except 'dyn:cboTerm'.",
+    },
+    PackageAttributeRule {
+        id: "dyn-20501",
+        element: "spatialComponent",
+        package: NS_DYN,
+        permitted: &["id", "name", "spatialIndex", "variable", "cboTerm"],
+        message: "A <spatialComponent> object must carry the attributes 'dyn:spatialIndex' and \
+                  'dyn:variable' and may carry 'dyn:id' and 'dyn:name'; no other attribute of the \
+                  Dynamic Structures namespace is permitted on it, except 'dyn:cboTerm'.",
     },
 ];
 

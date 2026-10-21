@@ -1,10 +1,11 @@
-use crate::constants::namespaces::NS_SBML_CORE;
+use crate::constants::namespaces::{NS_DYN, NS_SBML_CORE};
 use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::math::{Math, MathNode};
+use crate::r#dyn::DynElement;
 use crate::xml::{
-    Document, OptionalChild, OptionalSbmlChild, OptionalXmlChild, RequiredSbmlProperty,
-    RequiredXmlProperty, XmlDefault, XmlElement, XmlList,
+    Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild,
+    RequiredSbmlProperty, RequiredXmlProperty, XmlDefault, XmlElement, XmlList,
 };
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
@@ -55,6 +56,31 @@ impl Event {
     /// The `listOfEventAssignments` child of this `<event>` element, as a list of [`EventAssignment`].
     pub fn event_assignments(&self) -> OptionalSbmlChild<'_, XmlList<EventAssignment>> {
         self.optional_sbml_child("listOfEventAssignments")
+    }
+
+    /// The `dyn:applyToAll` attribute of this event, when the Dynamic Structures package applies:
+    /// whether the event affects every object of the model or only the objects its
+    /// [`dyn_elements`](Event::dyn_elements) list names.
+    ///
+    /// The attribute is a boolean (rule `dyn-20202`) and it is optional, and rule `dyn-20201` is the
+    /// one that says it is the only attribute of the package an event may carry besides the
+    /// `dyn:cboTerm` every object may have. Its meaning when it is absent is the package's business:
+    /// a consumer that needs an answer decides what a missing attribute means, because no rule of
+    /// the appendix states one.
+    pub fn apply_to_all(&self) -> OptionalSbmlProperty<'_, bool> {
+        self.optional_package_property("applyToAll", NS_DYN, NS_DYN)
+    }
+
+    /// The `<dyn:listOfDynElements>` child of this event, when the Dynamic Structures package
+    /// applies: the objects the event applies to.
+    ///
+    /// The list is optional (rule `dyn-20204`), it may be empty, and rule `dyn-20203` permits at most
+    /// one of it per event. Its items are [`DynElement`] references, each naming an object by `id`
+    /// or by `metaid`; an event that says `dyn:applyToAll="true"` usually carries no list, and an
+    /// event that carries one usually says `false`, but no rule of the appendix ties the two
+    /// together, so the crate does not report a document that writes any combination.
+    pub fn dyn_elements(&self) -> OptionalSbmlChild<'_, XmlList<DynElement>> {
+        self.optional_package_child("listOfDynElements", NS_DYN, false)
     }
 }
 

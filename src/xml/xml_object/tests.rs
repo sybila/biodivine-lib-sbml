@@ -30,7 +30,7 @@ use crate::comp::{
 };
 use crate::constants::namespaces::NS_MULTI;
 use crate::constants::namespaces::{
-    NS_COMP, NS_DISTRIB, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_REQ,
+    NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_QUAL, NS_REQ,
     NS_SBML_CORE, URL_MATHML, URL_SBML_CORE, URL_XSI,
 };
 use crate::constraint::{
@@ -66,6 +66,7 @@ use crate::multi::{
 use crate::qual::{
     AbstractTerm, DefaultTerm, FunctionTerm, QualInput, QualOutput, QualitativeSpecies, Transition,
 };
+use crate::r#dyn::{DynElement, SpatialComponent};
 use crate::req::ChangedMath;
 use crate::xml::{
     Document, Namespace, SbmlObject, XmlDefault, XmlElement, XmlProperty, XmlWrapper,
@@ -193,7 +194,10 @@ macro_rules! for_each_object_type {
             UncertParameter,
             UncertSpan,
             UncertStatistic,
-            Uncertainty
+            Uncertainty,
+            // dyn
+            DynElement,
+            SpatialComponent
         )
     };
 }
@@ -345,14 +349,14 @@ fn the_identity_table_covers_every_wrapper_type_exactly_once() {
     let identities = identities();
     assert_eq!(
         identities.len(),
-        104,
-        "The table must cover all 104 wrapper types."
+        106,
+        "The table must cover all 106 wrapper types."
     );
     let names = identities
         .iter()
         .map(|(type_name, ..)| *type_name)
         .collect::<BTreeSet<_>>();
-    assert_eq!(names.len(), 104, "Two rows share a type name.");
+    assert_eq!(names.len(), 106, "Two rows share a type name.");
 
     // Every element name is recognized by at least one type of its namespace, and every
     // namespace that appears is one of the namespaces this crate supports.
@@ -366,6 +370,7 @@ fn the_identity_table_covers_every_wrapper_type_exactly_once() {
         NS_REQ.1,
         NS_MULTI.1,
         NS_DISTRIB.1,
+        NS_DYN.1,
         crate::constants::namespaces::URL_MATHML,
     ]);
     for (type_name, _, _, namespace) in identities.iter() {
@@ -622,8 +627,8 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     // constructed, and the table cannot shrink silently.
     let rows = identities().len();
     assert_eq!(
-        rows, 104,
-        "The identity table must cover all 104 wrapper types."
+        rows, 106,
+        "The identity table must cover all 106 wrapper types."
     );
     assert_eq!(
         constructed.len() + omitted.len(),
@@ -633,8 +638,8 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     );
     assert_eq!(
         constructed.len(),
-        98,
-        "Exactly the 98 types that declare an element of their own have a constructor."
+        100,
+        "Exactly the 100 types that declare an element of their own have a constructor."
     );
     assert_eq!(
         omitted.iter().copied().collect::<BTreeSet<_>>(),
@@ -710,6 +715,7 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
             (NS_REQ.1, 1),       // req: the one element class of the package
             (NS_MULTI.1, 14), // multi: 16 declarations, `SpeciesType` and `AbstractSpeciesFeature` omitted
             (NS_DISTRIB.1, 5), // distrib: 6 declarations, `UncertStatistic` omitted
+            (NS_DYN.1, 2),    // dyn: both declarations have a constructor
         ]),
         "The namespaces the constructors produced changed."
     );
@@ -1293,8 +1299,8 @@ fn the_creation_paths_of_the_crate_are_enumerated() {
         "The child-accessor scan found {read_pairs} sites instead of 33: a changed count is either          a new accessor (add it to the pins and to the identity table) or a lost one. The two          sites the comp package added are `SBase::replaced_by` (a default method of the trait, so          every SBML object reads it) and `SBaseRef::s_base_ref` (the recursive reference); its          list-typed sibling `SBase::replaced_elements` is not a single-child accessor and is          covered by the creation scan instead. The Distributions package adds one:          `SBase::uncertainty`, the single child of the draft schema of the package, whose          release writes the same element in a list (`SBase::uncertainties`), which the          scan does not count."
     );
     assert_eq!(
-        identity_sites, 79,
-        "The creation scan found {identity_sites} identity-derived creation sites instead of 74: a          changed count is either a new constructor or a site that stopped deriving its element          from its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by          name; the scan now skips every `tests.rs` (test sources are not the surface it pins), so          the one site of `math/tests.rs` no longer takes part in it. The comp package added eight          sites, one per typed constructor, and the groups package two (`Group` and `Member`), the          req package one (`ChangedMath`) and the Distributions package five, one per typed          constructor."
+        identity_sites, 81,
+        "The creation scan found {identity_sites} identity-derived creation sites instead of 81: a          changed count is either a new constructor or a site that stopped deriving its element          from its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by          name; the scan now skips every `tests.rs` (test sources are not the surface it pins), so          the one site of `math/tests.rs` no longer takes part in it. The comp package added eight          sites, one per typed constructor, and the groups package two (`Group` and `Member`), the          req package one (`ChangedMath`) and the Distributions package five, one per typed          constructor."
     );
 }
 
@@ -1884,15 +1890,15 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // three tables, which is where most of the 667 new names come from), and `drawFromDistribution`
     // joined the `functionDefinition` row of two tables.
     assert_eq!(
-        checked, 2658,
-        "The element-name scan checked {checked} names instead of 2658."
+        checked, 2730,
+        "The element-name scan checked {checked} names instead of 2730."
     );
     assert_eq!(
         counts,
         BTreeMap::from([
-            ("REQUIRED_CHILDREN", (44, 45)),
-            ("ALLOWED_CHILDREN", (141, 1195)),
-            ("UNIQUE_CHILDREN", (140, 1093)),
+            ("REQUIRED_CHILDREN", (45, 46)),
+            ("ALLOWED_CHILDREN", (145, 1227)),
+            ("UNIQUE_CHILDREN", (144, 1123)),
         ]),
         "The per-table key/value counts changed."
     );
@@ -1931,8 +1937,8 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // (`listOfUncertainties` in three, `listOfUncertParameters` in four, `listOfDistribInputs` in
     // three) and the `listOfUncertainties` child the `SBase` macro carries in all three tables.
     assert_eq!(
-        containers, 148,
-        "The container rule saw {containers} `listOf*` keys instead of 148."
+        containers, 153,
+        "The container rule saw {containers} `listOf*` keys instead of 153."
     );
 
     let found = findings

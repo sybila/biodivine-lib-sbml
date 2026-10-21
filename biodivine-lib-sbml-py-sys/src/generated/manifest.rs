@@ -20,6 +20,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -83,6 +84,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -144,6 +146,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -205,6 +208,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -272,6 +276,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -472,6 +477,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -540,6 +546,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -646,6 +653,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -712,6 +720,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -782,6 +791,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "changed_by",
                 "id",
                 "meta_id",
@@ -944,6 +954,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment_type",
                 "constant",
                 "id",
@@ -978,6 +989,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "changed_maths",
                 "compartment_references",
                 "replaced_elements",
+                "spatial_components",
                 "uncertainties",
             ]
             .into_iter()
@@ -1019,6 +1031,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment",
                 "id",
                 "meta_id",
@@ -1094,6 +1107,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment",
                 "id",
                 "meta_id",
@@ -1158,6 +1172,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -1274,6 +1289,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -1349,6 +1365,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -1417,6 +1434,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -1529,6 +1547,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -1593,6 +1612,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -1659,6 +1679,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "depth",
                 "height",
                 "id",
@@ -1725,6 +1746,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "index",
                 "meta_id",
@@ -1789,6 +1811,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -1852,12 +1875,82 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("DrawFromDistribution", entry_draw_from_distribution)?;
+    let entry_dyn_element = PyDict::new(py);
+    entry_dyn_element.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "cbo_term",
+                "id",
+                "id_ref",
+                "meta_id",
+                "meta_id_ref",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_dyn_element.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by", "uncertainty"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_dyn_element.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements", "uncertainties"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_dyn_element.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_dyn_element.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "new_for_id",
+                "new_for_meta_id",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("DynElement", entry_dyn_element)?;
     let entry_event = PyDict::new(py);
     entry_event.set_item(
         "attributes",
         PyList::new(
             py,
             vec![
+                "apply_to_all",
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -1893,6 +1986,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dyn_elements",
                 "event_assignments",
                 "replaced_elements",
                 "uncertainties",
@@ -1936,6 +2030,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -2001,6 +2096,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "md5",
                 "meta_id",
@@ -2067,6 +2163,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "lower_flux_bound",
                 "meta_id",
@@ -2140,6 +2237,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "charge",
                 "formula",
                 "id",
@@ -2207,6 +2305,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "coefficient",
                 "id",
                 "meta_id",
@@ -2272,6 +2371,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -2344,6 +2444,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -2413,6 +2514,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "associated_species",
+                "cbo_term",
                 "id",
                 "label",
                 "meta_id",
@@ -2477,6 +2579,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -2551,6 +2654,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "gene_product",
                 "id",
                 "meta_id",
@@ -2618,6 +2722,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "meta_id_ref",
@@ -2699,6 +2804,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "meta_id_ref",
@@ -2769,6 +2875,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "kind",
                 "member_list_id",
@@ -2842,6 +2949,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             vec![
                 "binding_site1",
                 "binding_site2",
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -2905,6 +3013,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -2970,6 +3079,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment",
                 "id",
                 "meta_id",
@@ -3037,6 +3147,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -3152,6 +3263,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -3230,6 +3342,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -3303,6 +3416,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -3413,6 +3527,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "id_ref",
                 "meta_id",
@@ -3480,6 +3595,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             vec![
                 "active_objective",
                 "area_units",
+                "cbo_term",
                 "conversion_factor",
                 "extent_units",
                 "id",
@@ -3574,6 +3690,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -3640,6 +3757,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment_reference",
                 "id",
                 "meta_id",
@@ -3705,6 +3823,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -3772,6 +3891,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "bound_type",
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -3840,6 +3960,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -3951,6 +4072,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "binding_status",
+                "cbo_term",
                 "component",
                 "id",
                 "meta_id",
@@ -4015,6 +4137,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "constant",
                 "id",
                 "meta_id",
@@ -4171,6 +4294,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -4237,6 +4361,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -4303,6 +4428,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -4370,6 +4496,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -4434,6 +4561,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -4501,6 +4629,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -4567,6 +4696,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment",
                 "constant",
                 "id",
@@ -4634,6 +4764,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "math_node",
                 "meta_id",
@@ -4702,6 +4833,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment",
                 "id",
                 "is_intra_species_reaction",
@@ -4781,6 +4913,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "meta_id_ref",
@@ -4861,6 +4994,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "glyph",
                 "id",
                 "meta_id",
@@ -4938,6 +5072,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -5005,6 +5140,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "conversion_factor",
                 "deletion",
                 "id",
@@ -5074,6 +5210,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "id_ref",
                 "meta_id",
@@ -5231,6 +5368,73 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Sep", entry_sep)?;
+    let entry_spatial_component = PyDict::new(py);
+    entry_spatial_component.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "cbo_term",
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "spatial_index",
+                "variable",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_spatial_component.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by", "uncertainty"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_spatial_component.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec!["changed_maths", "replaced_elements", "uncertainties"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_spatial_component.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_spatial_component.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_at",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("SpatialComponent", entry_spatial_component)?;
     let entry_species = PyDict::new(py);
     entry_species.set_item(
         "attributes",
@@ -5238,6 +5442,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "boundary_condition",
+                "cbo_term",
                 "compartment",
                 "constant",
                 "conversion_factor",
@@ -5315,6 +5520,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "component",
                 "id",
                 "meta_id",
@@ -5389,6 +5595,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -5458,6 +5665,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -5522,6 +5730,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "meta_id_ref",
@@ -5596,6 +5805,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment_reference",
                 "constant",
                 "id",
@@ -5668,6 +5878,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "meta_id_ref",
@@ -5745,6 +5956,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment",
                 "id",
                 "meta_id",
@@ -5815,6 +6027,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "component",
                 "id",
                 "identifying_parent",
@@ -5883,6 +6096,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -5952,6 +6166,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "compartment_reference",
                 "id",
                 "meta_id",
@@ -6017,6 +6232,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "component",
                 "id",
                 "meta_id",
@@ -6089,6 +6305,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "extent_conversion_factor",
                 "id",
                 "meta_id",
@@ -6160,6 +6377,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "graphical_object",
                 "id",
                 "meta_id",
@@ -6236,6 +6454,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -6306,6 +6525,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "initial_value",
                 "math_node",
@@ -6373,6 +6593,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "definition_url",
                 "id",
                 "kind",
@@ -6449,6 +6670,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "definition_url",
                 "id",
                 "kind",
@@ -6573,6 +6795,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",
@@ -6642,6 +6865,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "exponent",
                 "id",
                 "kind",
@@ -6709,6 +6933,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "cbo_term",
                 "id",
                 "meta_id",
                 "name",

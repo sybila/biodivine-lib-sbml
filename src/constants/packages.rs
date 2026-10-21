@@ -140,6 +140,17 @@ pub(crate) const PACKAGE_VERSIONS: &[PackageVersion] = &[
         generation: LevelVersion::L3V1,
         modelled: true,
     },
+    // Dynamic Structures: one namespace, the one the specification's RelaxNG schema declares
+    // (`RelaxNG/sbml-dyn/sbml-dyn.rng:14`). The schema is a draft ("Dyn Specification Version 1
+    // Release 0.1 XX Oct 2014"), the checkout holds the same 50 rules at Level 3 Version 2 with no
+    // Version 2 schema and no Version 2 namespace, and the crate's tables are that one appendix, so
+    // one row describes both levels.
+    PackageVersion {
+        prefix: "dyn",
+        url: "http://www.sbml.org/sbml/level3/version1/dyn/version1",
+        generation: LevelVersion::L3V1,
+        modelled: true,
+    },
     // Multistate, Multicomponent and Multicompartment Species: one namespace, shared by the sixteen
     // released revisions of the specification (1.0.1 to 1.1.2), so one row.
     PackageVersion {
@@ -196,8 +207,8 @@ mod tests {
     use super::*;
     use crate::constants::namespaces::{
         level_version_of_namespace, COMP_NAMESPACE_URLS, DISTRIB_NAMESPACE_URLS,
-        FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS,
-        MULTI_NAMESPACE_URLS, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS,
+        DYN_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, KNOWN_NAMESPACES,
+        LAYOUT_NAMESPACE_URLS, MULTI_NAMESPACE_URLS, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS,
     };
     use std::collections::BTreeSet;
 
@@ -212,6 +223,7 @@ mod tests {
             ("req", REQ_NAMESPACE_URLS),
             ("multi", MULTI_NAMESPACE_URLS),
             ("distrib", DISTRIB_NAMESPACE_URLS),
+            ("dyn", DYN_NAMESPACE_URLS),
         ]
     }
 

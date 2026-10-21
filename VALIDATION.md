@@ -52,8 +52,8 @@ suite present):
 
 | number | value | command |
 | --- | --- | --- |
-| enabled rules in the comparison set | **420** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
-| documented-disabled rules | **15** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
+| enabled rules in the comparison set | **444** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
+| documented-disabled rules | **40** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
 | `KnownDifference` entries | **113** (93 `Reported`, 20 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
 | unfiltered census | **2786 documents over 7524 events** (error 1118 / 1235; warning 2006 / 6285; info 4 / 4) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |

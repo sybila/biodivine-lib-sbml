@@ -333,6 +333,29 @@ pub const DISTRIB_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_DISTRIB];
 /// names with.
 pub const NS_DISTRIB: Namespace = ("distrib", URL_PACKAGE_DISTRIB);
 
+/// The namespace URL of the **Dynamic Structures** package (Version 1).
+pub const URL_PACKAGE_DYN: &str = "http://www.sbml.org/sbml/level3/version1/dyn/version1";
+
+/// The accepted namespace URL set of the **Dynamic Structures** package.
+///
+/// The package has one namespace. It is the `ns` of the specification's RelaxNG schema
+/// (`RelaxNG/sbml-dyn/sbml-dyn.rng:14`, whose header says the schema "reflects Dyn Specification
+/// Version 1 Release 0.1 XX Oct 2014"), and the specification sources beside it
+/// (`sbml-level-3/version-1/dyn/spec/`) state the same URL in rule `dyn-10101`. The checkout has
+/// the same 50 rules at Level 3 Version 2 (`sbml-level-3/version-2/dyn/spec/`) and no Version 2
+/// schema and no Version 2 namespace, so one row describes both levels.
+///
+/// The package is a draft: its introduction still asks for the URL of its own proposal, and no
+/// document of the compiled corpus binds the namespace. The two documents the repository ships
+/// (`RelaxNG/test-data/dyn/dyn-example1.xml` and `dyn-example2.xml`) and the two examples of the
+/// specification are what the crate's tests read from `test-inputs/dyn/`; [`crate::dyn`] states
+/// which of them exercises what, and which one the specification itself leaves broken.
+pub const DYN_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_DYN];
+
+/// The namespace of the **Dynamic Structures** package, as a `(prefix, url)` pair this crate
+/// writes names with.
+pub const NS_DYN: Namespace = ("dyn", URL_PACKAGE_DYN);
+
 /// The accepted namespace URLs of the package whose conventional prefix is `prefix`.
 ///
 /// The lookup is the *version-aware* one, and it is deliberately separate from the crate-internal
@@ -353,6 +376,7 @@ pub const NS_DISTRIB: Namespace = ("distrib", URL_PACKAGE_DISTRIB);
 pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
     match prefix {
         "distrib" => Some(DISTRIB_NAMESPACE_URLS),
+        "dyn" => Some(DYN_NAMESPACE_URLS),
         "fbc" => Some(FBC_NAMESPACE_URLS),
         "layout" => Some(LAYOUT_NAMESPACE_URLS),
         "qual" => Some(QUAL_NAMESPACE_URLS),
@@ -602,7 +626,7 @@ pub(crate) fn is_foreign_namespace(url: &str) -> bool {
 /// ([`FBC_NAMESPACE_URLS`], ...), reached through [`package_urls_of`] and
 /// [`package_of_namespace_url`]. A package version therefore does not take a second entry here; it
 /// takes one in the URL set of its package.
-pub(crate) const KNOWN_NAMESPACES: [Namespace; 9] = [
+pub(crate) const KNOWN_NAMESPACES: [Namespace; 10] = [
     NS_SBML_CORE,
     NS_LAYOUT,
     NS_QUAL,
@@ -612,6 +636,7 @@ pub(crate) const KNOWN_NAMESPACES: [Namespace; 9] = [
     NS_REQ,
     NS_MULTI,
     NS_DISTRIB,
+    NS_DYN,
 ];
 
 /// The conventional prefixes of the SBML *packages* this crate types, in alphabetical order.

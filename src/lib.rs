@@ -172,6 +172,12 @@ pub mod documentation;
 /// [spans][distrib::UncertSpan] and the distribution symbols of the MathML layer.
 pub mod distrib;
 
+/// The **Dynamic Structures** package (`dyn`): the [`DynElement`][dyn::DynElement] references with
+/// which an event names the objects it applies to, and the [spatial
+/// components][dyn::SpatialComponent] that place a compartment's participants on a coordinate axis,
+/// plus the [`cboTerm`][core::SBase::cbo_term] every object may carry.
+pub mod r#dyn;
+
 /// The surface an SBML *package* written outside this crate uses: the cast of a core object to the
 /// view the package adds ([`ExtensionOf`], [`ExtensionCast`]) and the injection of the package's
 /// validation rules into a document's validation ([`ExtensionValidation`]).

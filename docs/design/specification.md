@@ -38,9 +38,10 @@ crate models with typed objects are:
 | multi (Multi-state Species) | a species as a structure: species types declare the components, the components declare their states, and a species states which state it is in | [`multi`](crate::multi) |
 | req (Required Elements) | statements that another package or a custom annotation changes an object's mathematics, and whether the object is usable without it | [`req`](crate::req) |
 | distrib (Distributions) | the uncertainty of a value: its statistics, the spans they form, and the distribution symbols of the MathML subset | [`distrib`](crate::distrib) |
+| dyn (Dynamic Structures) | the objects an event applies to, the participants a compartment places on coordinate axes, and an ontology term on any object | [`dyn`](crate::dyn) |
 | MathML | not a package, but the formula language the core embeds | [`math`](crate::math) |
 
-The other Level 3 packages (Dynamic Structures, Rendering, Spatial Processes, Arrays) are readable
+The other Level 3 packages (Rendering, Spatial Processes, Arrays) are readable
 and editable through the raw XML layer but have no typed module; [the package coverage
 page](crate::documentation::package_coverage) says which of their rules are implemented, and why each
 of them is not typed, and [the rule coverage page](crate::documentation::rule_coverage) lists every

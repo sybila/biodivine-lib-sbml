@@ -72,13 +72,20 @@ GAPS = {
     "(Version 1 Release 1, 2 April 2020) and, beside it, the two legacy classes of the RelaxNG schema "
     "draft in the same directory (Version 0.14, March 2015), which describe a different element set; "
     "`src/distrib` says which accessor belongs to which shape.",
-    ("3", "1", "dyn"): "The Dynamic Structures package has no typed module and one corpus event; its "
-    "rules need the `rateOf` machinery the core already has, which is the natural place to start. "
-    "The two rows this table counts as `implemented` (one per version) are the draft appendix's "
-    "reuse of the id `comp-20101` for a rule about `dyn:cboTerm`; the crate reports `comp-20101` for "
-    "the comp rule of that id, not for the dyn one, so the count is an artefact of a shared id in a "
-    "draft text rather than coverage of this package.",
-    ("3", "2", "dyn"): "See the Level 3 Version 1 note.",
+    ("3", "1", "dyn"): "The package has a typed module (`src/dyn`) and 24 of its 50 rules are "
+    "reported: the attribute sets, the content models, the value spaces of `dyn:spatialIndex` and "
+    "`dyn:variable`, the two references of a `dynElement` and the parameter a spatial component "
+    "names. The 26 that no id reports are the two namespace rules, the 19 consistency rules (the 18 "
+    "CBO recommendations and the order of a compartment's `spatialIndex` values), the `xs:anyURI` "
+    "rule about the term's syntax, two rules whose sentences grant a permission no document can "
+    "violate, one rule that states a meaning rather than a constraint, and the borrowed "
+    "`comp-20101`. That id is the one the two rows of this table count as `implemented` at both "
+    "versions: the appendix reuses it for the rule about `dyn:cboTerm`, and the crate reports it for "
+    "the comp rule, not for the dyn one, so the count is an artefact of a shared id in a draft text. "
+    "The package itself is a draft (Version 1 Release 0.1 XX Oct 2014) and no document of the "
+    "corpus binds it, so `src/dyn` says which documents its rules are checked against.",
+    ("3", "2", "dyn"): "See the Level 3 Version 1 note: the appendix is the same 50 ids at both "
+    "levels, and the checkout has no Version 2 schema and no Version 2 namespace.",
     ("3", "1", "fbc"): "The FBC package has a typed module and 20 of its rules are enabled, but the "
     "remaining bar rules (the ones that unlock the most documents) are not implemented; the report "
     "names the cut point of that work.",
