@@ -242,17 +242,6 @@ pub(crate) fn matches_unit_sid_pattern(value: &Option<String>) -> bool {
     matches_sid_pattern(value)
 }
 
-fn matches_xml_string_pattern(value: &Option<String>) -> bool {
-    // TODO:
-    //      The `&` `'` and `"` escaping is probably handled by `biodivine-lib-xml-dom` and we should just see
-    //      "normal", unescaped strings in XML attributes, hence this check is probably a bit
-    //      too aggressive. But we should make sure to test this.
-    let pattern =
-        Regex::new(r###"^[^&'"\uFFFE\uFFFF]*(?:&(amp|apos|quot);[^&'"\uFFFE\uFFFF]*)*$"###)
-            .unwrap();
-    matches_pattern(value, &pattern)
-}
-
 /// ### Rule 10311
 /// Unit identifiers (that is, the values of the **id** attribute on
 /// [UnitDefinition](crate::core::UnitDefinition), the **units** attribute

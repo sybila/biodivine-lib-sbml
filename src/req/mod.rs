@@ -91,7 +91,7 @@
 //! | reason | rules | what a later batch would need |
 //! | --- | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `req-10101`, `req-10102` | nothing to add: the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer, and `Sbml::declared_package_prefix` resolves the declaration |
-//! | the value is `xs:string`, so no XML text violates it | `req-10203` (`req:name`), `req-10204` (`req:changedBy`'s type) | nothing: the crate's only `string` matcher rejects the characters `&`, `'` and `"` that `xs:string` admits (core rule 10312 is its known false positive), so a check built on it would report values the specification admits |
+//! | the value is `xs:string`, so no XML text violates it | `req-10203` (`req:name`), `req-10204` (`req:changedBy`'s type) | nothing: each states that the value "must have a value of data type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; both ids are documented as disabled in `validated-rules.txt` for that reason |
 //! | identifier uniqueness across the model | `req-10201` | a second identifier rule in the package's pass over the index `src/groups/validation` already builds for `groups-10301`. The mechanism exists; what it needs is the same batch that would generalize that index, not a design change. It is not wired here because the package has no corpus document to pin it and the crate's identifier rules are counted per rule id, so an untested addition would be a claim rather than a check |
 //!
 //! The count (12 checked, 5 not, 17 defined) and the two lists are pinned by

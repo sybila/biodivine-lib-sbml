@@ -154,7 +154,7 @@
 //! | reason | rules | what a check would need |
 //! | --- | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `distrib-10101`, `distrib-10102` | nothing to add here: the crate reports core rule 10102 for an element in a namespace no specification defines, and resolves the declaration through `Sbml::declared_package_prefix` |
-//! | the value is `xs:string`, so no XML text violates it | `distrib-10303` (`name`), `distrib-20309` (`definitionURL`) | nothing: the crate's only string matcher rejects the characters `&`, `'` and `"` that `xs:string` admits (core rule 10312 is its known false positive), so a check built on it would report values the specification admits |
+//! | the value is `xs:string`, so no XML text violates it | `distrib-10303` (`name`), `distrib-20309` (`definitionURL`) | nothing: each states that the value "must have a value of data type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; both ids are documented as disabled in `validated-rules.txt` for that reason |
 //! | the appendix gives two ids the same sentence | `distrib-20351` | a distinction between `distrib-20350` and `distrib-20351`: both read "An UncertParameter object may define either the attribute `value` or the attribute `var`, but not both", so a check cannot tell which of the two a document violates. The crate reports `distrib-20350` for the pair |
 //!
 //! ### The rule text and the package's own examples disagree in one place

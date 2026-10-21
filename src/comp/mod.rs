@@ -113,13 +113,14 @@
 //! | the rule needs the composed model | `comp-20616`, `comp-20617`, `comp-20622`, `comp-20623`, `comp-20701`-`comp-20705`, `comp-20714`, `comp-20804`, `comp-21004`-`comp-21006`, `comp-21010`, `comp-21011`, `comp-21104`, `comp-21201`-`comp-21204` | the model the package describes, with every submodel instantiated and every reference resolved: this is the flattening step the specification describes and this crate does not build |
 //! | the rule is a consistency (`should`) rule rather than a validation rule | `comp-10501`, `comp-20711` | the crate does not report consistency rules at all (the README roadmap has that as a separate item); `comp-20711` is the deprecated spelling, which the crate accepts and writes in the canonical form |
 //!
-//! Two of the groups are worth a sentence more than a row. The `string` group is a decision rather
-//! than a gap: core rule 10312 already reports a model named `a &amp; b`, because
-//! `matches_xml_string_pattern` rejects the characters `&`, `'` and `"` that `xs:string` admits, and
-//! wiring these three rules with that matcher would extend a known false positive to three more
-//! rules. The flattened-model group is the largest and the most expensive: it is 21 rules, half of
-//! them about whether a reference names an object of the submodel it points into, and the crate
-//! reads a document rather than a composition.
+//! Two of the groups are worth a sentence more than a row. The `string` ids cannot be violated
+//! rather than not being implemented: each states that an attribute "must have a value of data type
+//! `string`", and `xs:string` is the value space of every character sequence XML admits, so a
+//! document the parser accepted has no way to break one (core rule `10312` is the same sentence for
+//! a core `name`, and it is documented as a disabled rule for the same reason). The flattened-model
+//! group is the largest and the most expensive: it is 21 rules, half of them about whether a
+//! reference names an object of the submodel it points into, and the crate reads a document rather
+//! than a composition.
 //! The generated coverage page ([`crate::documentation::rule_coverage`]) is the maintained version
 //! of this count, per level and package.
 //!

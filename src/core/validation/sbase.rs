@@ -1,6 +1,6 @@
 use crate::core::validation::{
     check_identifier_uniqueness, is_level_3_version_1, matches_sboterm_pattern,
-    matches_sid_pattern, matches_xml_id_pattern, matches_xml_string_pattern,
+    matches_sid_pattern, matches_xml_id_pattern,
 };
 use crate::core::{MetaId, SBase, SId};
 use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlElement, XmlProperty, XmlWrapper};
@@ -18,13 +18,11 @@ pub(crate) fn validate_sbase<T: SBase>(
     let id = object.id();
     let meta_id = object.meta_id();
     let sbo_term = object.sbo_term();
-    let name = object.name();
 
     // These rules have to be checked first, because they validate the format of each attribute.
     apply_rule_10310(id.get_raw(), xml_element, issues);
     apply_rule_10309(meta_id.get_raw(), xml_element, issues);
     apply_rule_10308(sbo_term.get_raw(), xml_element, issues);
-    apply_rule_10312(name.get(), xml_element, issues);
 
     apply_rule_10307(meta_id.get(), xml_element, issues, meta_ids);
     if let Ok(id) = id.get_checked() {
@@ -209,21 +207,17 @@ pub(crate) fn apply_rule_10310(
     }
 }
 
-/// ### Rule 10312
-/// The value of a **name** attribute must always conform to the syntax of type **string**.
-pub(crate) fn apply_rule_10312(
-    name: Option<String>,
-    xml_element: &XmlElement,
-    issues: &mut Vec<SbmlIssue>,
-) {
-    if !matches_xml_string_pattern(&name) {
-        let message = format!(
-            "The [name] attribute value ('{0}') does not conform to the syntax of XML 1.0 string data type.",
-            name.unwrap()
-        );
-        issues.push(SbmlIssue::new("10312", xml_element, message))
-    }
-}
+//  Rule 10312 ("the value of a `name` attribute must always conform to the syntax of type
+//  `string`") has no check, and it is listed as a disabled rule in `validated-rules.txt`.
+//
+//  `xs:string` is the value space of every character sequence XML admits, so a document the parser
+//  accepted cannot violate it: the only values that are not `string` values, the control characters
+//  and the two non-characters `U+FFFE` and `U+FFFF`, cannot appear in a parsed document at all. The
+//  check that used to be here tested the *escaped* spelling of the value against a pattern that
+//  forbade `&`, `'` and `"`, but `biodivine-lib-xml-dom` unescapes an attribute value before the
+//  library reads it, so a model named `A & B` (written `name="A &amp; B"`) was reported as a
+//  violation. Removing the check is therefore the whole repair, and the rule stays out of the
+//  comparison set: enabling it would ask the corpus harness for a rule no input can trigger.
 
 /// ### Rule 10401
 /// Every top-level XML element within an **Annotation** object must have an XML namespace declared.
@@ -354,5 +348,71 @@ mod tests {
 </sbml>"#;
         let rules = rules_of(document);
         assert!(rules.contains("10301"), "expected 10301 in {rules:?}");
+    }
+    /// A `name` attribute may hold any character XML admits, and the library reports nothing for it.
+    ///
+    /// The regression this pins: rule `10312` tested the *escaped* spelling of the value against a
+    /// pattern that forbade `&`, `'` and `"`, but the XML layer unescapes an attribute value before
+    /// the library reads it, so a model named `A & B` (written `name="A &amp; B"`) was reported as a
+    /// violation of a rule it cannot violate (`xs:string` admits every character sequence). The rule
+    /// is disabled and has no check; these are the three shapes a real model name takes.
+    #[test]
+    fn a_name_that_xml_admits_is_not_reported() {
+        for value in ["A &amp; B", "O&apos;Brien", "&quot;quoted&quot;", "plain"] {
+            let document = format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m" name="{value}">
+    <listOfCompartments>
+      <compartment id="c" size="1" constant="true"/>
+    </listOfCompartments>
+  </model>
+</sbml>"#
+            );
+            let rules = rules_of(&document);
+            assert!(
+                rules.is_empty(),
+                "`name=\"{value}\"` is a legal name and must report nothing, got {rules:?}"
+            );
+        }
+    }
+
+    /// The three lexical checks that remain still report what they always reported.
+    ///
+    /// Removing the `string` check must not take the others with it: an `SId`, a `metaid` and a
+    /// `UnitSId` are real syntaxes with real violations.
+    #[test]
+    fn the_remaining_lexical_checks_still_report() {
+        let document = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfUnitDefinitions>
+      <unitDefinition id="1bad">
+        <listOfUnits><unit kind="litre" exponent="1" scale="0" multiplier="1"/></listOfUnits>
+      </unitDefinition>
+    </listOfUnitDefinitions>
+    <listOfCompartments>
+      <compartment id="c" size="1" constant="true" metaid="1bad" units="1bad"/>
+    </listOfCompartments>
+  </model>
+</sbml>"#;
+        let rules = rules_of(document);
+        // The `id` of the unit definition and of the compartment: rule 10310.
+        assert!(
+            rules.contains("10310"),
+            "a bad `id` reports 10310: {rules:?}"
+        );
+        // The `metaid` of the compartment: rule 10309.
+        assert!(
+            rules.contains("10309"),
+            "a bad `metaid` reports 10309: {rules:?}"
+        );
+        // The `units` of the compartment: rule 10311 (a `UnitSId`).
+        assert!(
+            rules.contains("10311"),
+            "bad `units` reports 10311: {rules:?}"
+        );
+        // And no `10312` can appear for any of them.
+        assert!(!rules.contains("10312"), "10312 has no check: {rules:?}");
     }
 }

@@ -58,7 +58,6 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
     RuleDescriptor { id: "10309", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a metaid attribute must always conform to the syntax of the XML data type ID" },
     RuleDescriptor { id: "10310", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of an id attribute must always conform to the syntax of the SBML data type SId" },
     RuleDescriptor { id: "10311", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "Unit identifiers (that is, the values of the id attribute on UnitDefinition, the units attribute on Compartment, the units …" },
-    RuleDescriptor { id: "10312", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a name attribute must always conform to the syntax of type string" },
     RuleDescriptor { id: "10313", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "Unit identifier references (that is, the units attribute on Compartment, the units attribute on Parameter, the units attribute on …" },
     RuleDescriptor { id: "10401", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "Every top-level XML element within an Annotation object must have an XML namespace declared" },
     RuleDescriptor { id: "10402", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A given XML namespace cannot be the namespace of more than one top-level element within a given Annotation object" },

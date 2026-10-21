@@ -52,8 +52,8 @@ suite present):
 
 | number | value | command |
 | --- | --- | --- |
-| enabled rules in the comparison set | **504** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
-| documented-disabled rules | **47** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
+| enabled rules in the comparison set | **503** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
+| documented-disabled rules | **49** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `10312`, `20107`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
 | `KnownDifference` entries | **118** (95 `Reported`, 23 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
 | unfiltered census | **2748 documents over 7441 events** (error side 1038 documents / 1152 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2748, because 300 documents appear on both sides) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
@@ -68,19 +68,21 @@ four informational events are the `spatial-23254` documents; the pinned census i
 every tool prints which of the two it is reporting. `scripts/full_corpus_parity.sh` fails when the
 first three rows of the snapshot change, so the census, the duplicate count and the lint count are
 *gated*; the `xsi:type` count is documentation only. The *filtered* CI gate reports 0 mismatches over
-those 504 rules. A stage that adjudicates a rule moves the denominator of the
+those 503 rules. A stage that adjudicates a rule moves the denominator of the
 filtered gate, which is why the filtered metric is always reported together with the size of the
-list that produced it.
+list that produced it. A rule that moves to *disabled* leaves both: it is no longer requested from
+the harness and no longer appears in the hollow list, so the two numbers that move in that commit are
+the enabled count above and the worklist's hollow total.
 
 Two properties of that list are worth stating because they are easy to mistake for progress. An
 **enabled rule the corpus never exercises** moves no event at all, so its row cannot be counted into
-a pass-rate claim. Twenty-nine *core* ids of the file are in that position, and
-`python3 scripts/corpus_worklist.py` counts **253** across every package. The reason is different per
+a pass-rate claim. Twenty-eight *core* ids of the file are in that position, and
+`python3 scripts/corpus_worklist.py` counts **252** across every package. The reason is different per
 group:
 
-  * `10104` and `10312` have no rule directory at all: the suite ships no document for either. It is
-    these two that the harness names in its own warning ("rules were requested but not found in the
-    test suite"), which is *directory*-level and therefore misses the other four below;
+  * `10104` has no rule directory at all: the suite ships no document for it. It is this one that the
+    harness names in its own warning ("rules were requested but not found in the test suite"), which
+    is *directory*-level and therefore misses the three groups below;
   * `10222` and `10401` have a rule directory, but every document in it is a Level 2 document
     (`l2v5` for `10222`, `l2v2`-`l2v5` for `10401`) and the comparison reads the two Level 3 halves;
   * `10208` and `10210` have documents in the compared halves, and none of them *expects* the rule:
@@ -93,16 +95,19 @@ group:
     data-type rule for a core attribute: the corpus states that violation under libSBML's own code
     (`01016`) and under the element's permitted-attribute rule (`21226`). Two of the 23 are reported
     for a document of the compared half (`21228` and `21229`, on the two `01016` documents), and the
-    difference in ids is a `KnownDifference` entry; the other 21 are reported for no document at all.
+    difference in ids is a `KnownDifference` entry; the other 21 are reported for no document at all
+    (checked one id at a time with `awk -F'|' '$2=="<id>"{s+=$1} END{print s+0}'` over the dump).
     The worklist's own definition calls an id in this position one "which the library reports for no
     document", which is not what the script tests: it reads the expectation files, so it cannot see a
-    report the comparison suppresses. The 253 is therefore an upper bound on the unexercised set, and
+    report the comparison suppresses. The 252 is therefore an upper bound on the unexercised set, and
     the two `01016` ids are the measured difference.
 
 The criterion `scripts/corpus_worklist.py` applies is the one that matters and it is data, not
-prose: an enabled id with **zero expected events in the compared halves and zero reported events**
-(`## Hollow enables`). `10104` and `10210` are additionally marked `harness-only` in the coverage
-matrix, because the crate reaches them only through the harness's own levels.
+prose: an enabled id with **no expectation and no mismatch in either compared half**
+(`## Hollow enables`; the section's printed definition says "which the library reports for no
+document", which is wider than what the code tests, see above). `10104` and `10210` are additionally
+marked `harness-only` in the coverage matrix, because the crate reaches them only through the
+harness's own levels.
 
 
 ### Whole-corpus gates
@@ -162,9 +167,20 @@ compared yet, belongs here:
   * `distrib-10101` and `distrib-10102` (the namespace declaration of the Distributions package):
     the crate reports core rule 10102 for an element in an undefined SBML namespace and resolves
     the declaration through `Sbml::declared_package_prefix`, which is the half it can answer.
-  * `distrib-10303` (`distrib:name`) and `distrib-20309` (`distrib:definitionURL`): both values are
-    `xs:string`, and the crate's only string matcher rejects characters `xs:string` admits (core
-    rule 10312 is its known false positive), so a check built on it would report valid documents.
+  * the ten ids whose rule states that a value "must have a value of data type `string`": `10312`
+    (a core `name`), `20107` (the root's `xmlns`), `groups-20306`, `groups-20311`, `groups-20404`,
+    `multi-10303`, `req-10203`, `req-10204`, `distrib-10303` and `distrib-20309`. `xs:string` is the
+    value space of every character sequence XML admits, so a document the parser accepted cannot
+    violate one: `10312` used to report a model named `A & B` because it tested the *escaped* spelling
+    against a pattern that forbade `&`, and the check is removed. `20107` is unreadable as well: the
+    root's namespace declaration is not an attribute the crate reads. A check that cannot fail would
+    claim coverage it does not have, which is why none of these ids is compared.
+    `10312` and `20107` are *disabled* (a `#` line in the file, so the matrix says `disabled`);
+    the eight package ids are *absent* from the file (the matrix says `missing`), because the module
+    tests of `groups`, `multi` and `req` pin that an unchecked rule may not appear in this file at
+    all. The crate therefore states one situation in two ways today; the two are reconciled by
+    choosing one of the two states for all ten, which is a decision for the maintainer and not for a
+    bug fix.
   * `distrib-20351`: the package's appendix gives `distrib-20350` and `distrib-20351` the same
     sentence, so a check cannot tell the two apart; the crate reports `distrib-20350` for the pair.
   * `distrib-10205`: the package widens the permitted `definitionURL` values of core rule 10205, and
