@@ -23,11 +23,10 @@
 //!
 //! The pass reports one issue per element and rule, and it never reports a rule the crate does not
 //! check (`crate::dyn` has the two buckets of the package's 50 rules).
-use std::collections::{BTreeMap, BTreeSet};
-
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of, NS_DYN};
+use crate::constants::namespaces::{is_package_namespace_of, NS_DYN};
 use crate::core::validation::type_check::type_check_problems;
+use crate::validation::ModelIndex;
 use crate::xml::XmlElement;
 use crate::{SbmlIssue, SbmlResult};
 
@@ -105,91 +104,6 @@ fn check_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     ));
 }
 
-/// What the package's rules ask about the enclosing model, read once.
-///
-/// Rule `dyn-20306` asks whether a `dyn:idRef` names an object of the model, rule `dyn-20307` whether
-/// a `dyn:metaIdRef` names an existing `metaid`, and rule `dyn-20508` whether a `dyn:variable` names
-/// a parameter and whether that parameter is constant. All three are answered from the `<model>`
-/// subtree.
-struct ModelIndex {
-    /// The value of every attribute whose local name is `id`, whatever namespace it is in.
-    identifiers: BTreeSet<String>,
-    /// The value of every attribute whose local name is `metaid`, whatever namespace it is in.
-    meta_ids: BTreeSet<String>,
-    /// The `constant` attribute of every `<parameter>` of the model, by the parameter's `id`.
-    ///
-    /// `None` is a parameter without the attribute, which the core's own required-attribute rule
-    /// reports; the package's rule 20508 is about a parameter "which cannot be constant", and a
-    /// parameter that does not say that it is constant is not reported under it.
-    parameters: BTreeMap<String, Option<bool>>,
-}
-
-impl ModelIndex {
-    /// Read the identifiers, the `metaid` values and the parameters of the document's model.
-    fn of(root: &XmlElement) -> ModelIndex {
-        let mut result = ModelIndex {
-            identifiers: BTreeSet::new(),
-            meta_ids: BTreeSet::new(),
-            parameters: BTreeMap::new(),
-        };
-        let Some(model) = root
-            .child_elements()
-            .into_iter()
-            .find(|it| it.tag_name() == "model")
-        else {
-            return result;
-        };
-        for element in model.recursive_child_elements() {
-            // The *local* name only, and any namespace: `groups-10301` says what the `SId` namespace
-            // of a model contains ("the values of the attributes `id` and `groups:id` ... plus any
-            // objects defined by any other package with `package:id` attributes defined as falling in
-            // the 'SId' namespace"), and the specification's own `dyn` example names a `groups:id`, so
-            // a check that read the unprefixed `id` alone would report the specification.
-            let mut id = None;
-            let mut is_parameter = false;
-            for (key, value) in element.attributes() {
-                match key.local_name_str() {
-                    "id" => {
-                        id = Some(value.as_str().to_string());
-                    }
-                    "metaid" => {
-                        result.meta_ids.insert(value.as_str().to_string());
-                    }
-                    _ => {}
-                }
-            }
-            if element.tag_name() == "parameter" && is_core_namespace(&element.namespace_url()) {
-                is_parameter = true;
-            }
-            // A `localParameter` is a parameter of a kinetic law, not of the model, and rule `dyn-20508`
-            // asks for "an SBML parameter": the map holds the identifiers of the model's parameters and
-            // nothing else, and a `dyn:variable` that names a local parameter is reported.
-            if let Some(id) = id {
-                if is_parameter {
-                    let constant = element.attributes().into_iter().find_map(|(key, value)| {
-                        (key.local_name_str() == "constant" && key.namespace().is_none())
-                            .then(|| value.as_str().to_string())
-                    });
-                    let constant = constant.map(|it| matches!(it.as_str(), "true" | "1"));
-                    result.parameters.insert(id.clone(), constant);
-                }
-                result.identifiers.insert(id);
-            }
-        }
-        result
-    }
-
-    /// Whether `name` is the identifier of an object of the model.
-    fn names_an_object(&self, name: &str) -> bool {
-        self.identifiers.contains(name)
-    }
-
-    /// Whether `name` is the `metaid` of an object of the model.
-    fn names_a_meta_id(&self, name: &str) -> bool {
-        self.meta_ids.contains(name)
-    }
-}
-
 /// The element-table checks of one package element, and the checks of the two classes of the package.
 fn walk(
     element: &XmlElement,
@@ -252,7 +166,7 @@ fn check_dyn_element_reference(
         _ => {}
     }
     if let Some(id_ref) = id_ref {
-        if !model.names_an_object(&id_ref) {
+        if !model.contains_sid(&id_ref) {
             issues.push(SbmlIssue::new(
                 "dyn-20306",
                 element,
@@ -264,7 +178,7 @@ fn check_dyn_element_reference(
         }
     }
     if let Some(meta_id_ref) = meta_id_ref {
-        if !model.names_a_meta_id(&meta_id_ref) {
+        if !model.contains_meta_id(&meta_id_ref) {
             issues.push(SbmlIssue::new(
                 "dyn-20307",
                 element,
@@ -289,7 +203,7 @@ fn check_spatial_variable(element: &XmlElement, model: &ModelIndex, issues: &mut
     let Some(variable) = dyn_attribute(element, "variable") else {
         return;
     };
-    match model.parameters.get(&variable) {
+    match model.parameter_constant(&variable) {
         None => issues.push(SbmlIssue::new(
             "dyn-20508",
             element,

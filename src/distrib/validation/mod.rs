@@ -33,10 +33,9 @@ use std::collections::BTreeSet;
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{is_package_namespace_of, NS_DISTRIB};
 use crate::core::validation::type_check::type_check_problems;
-use crate::core::BaseUnit;
+use crate::validation::ModelIndex;
 use crate::xml::XmlElement;
 use crate::{SbmlIssue, SbmlResult};
-use std::str::FromStr;
 
 /// Report every rule of the package that this pass checks.
 pub(crate) fn validate_distrib(
@@ -50,7 +49,7 @@ pub(crate) fn validate_distrib(
     }
     check_package_declaration(root, issues);
 
-    let identifiers = ModelIdentifiers::of(root);
+    let identifiers = ModelIndex::of(root);
     let mut distrib_identifiers: BTreeSet<String> = BTreeSet::new();
     let mut reported_identifiers: BTreeSet<String> = BTreeSet::new();
     walk(
@@ -118,68 +117,11 @@ fn check_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     ));
 }
 
-/// The identifiers of the enclosing model, read once.
-///
-/// Rule `distrib-20307` asks whether a `distrib:var` names an object of the model, and rule
-/// `distrib-10301` whether a `distrib:id` collides with one. Both questions are answered from this
-/// index, which is built from the `<model>` subtree: the `id` of every object in the core namespace
-/// is an identifier of the model, and the `id` of every `<unitDefinition>` is a unit identifier.
-struct ModelIdentifiers {
-    /// The values of the unprefixed `id` attributes of the model subtree.
-    ids: BTreeSet<String>,
-    /// The values of the unprefixed `id` attributes of `<unitDefinition>` elements.
-    unit_definitions: BTreeSet<String>,
-}
-
-impl ModelIdentifiers {
-    /// Read the identifiers of the model the document root holds, if it holds one.
-    fn of(root: &XmlElement) -> ModelIdentifiers {
-        let mut result = ModelIdentifiers {
-            ids: BTreeSet::new(),
-            unit_definitions: BTreeSet::new(),
-        };
-        let Some(model) = root
-            .child_elements()
-            .into_iter()
-            .find(|it| it.tag_name() == "model")
-        else {
-            return result;
-        };
-        for element in model.recursive_child_elements() {
-            // The *unprefixed* `id` only: `distrib:id` is an identifier of its own, and
-            // `get_attribute` matches a local name in any namespace, so the namespace has to be part
-            // of the question. Without this the package's own identifiers would count as core ones
-            // and every one of them would collide with itself.
-            let Some(id) = element.attributes().into_iter().find_map(|(key, value)| {
-                (key.local_name_str() == "id" && key.namespace().is_none())
-                    .then(|| value.as_str().to_string())
-            }) else {
-                continue;
-            };
-            if element.tag_name() == "unitDefinition" {
-                result.unit_definitions.insert(id.clone());
-            }
-            result.ids.insert(id);
-        }
-        result
-    }
-
-    /// Whether `name` is the identifier of an object of the model.
-    fn names_an_object(&self, name: &str) -> bool {
-        self.ids.contains(name)
-    }
-
-    /// Whether `name` is a unit the model defines: a unit definition's identifier or a base unit.
-    fn names_a_unit(&self, name: &str) -> bool {
-        self.unit_definitions.contains(name) || BaseUnit::from_str(name).is_ok()
-    }
-}
-
 /// The element-table checks of one package element, the four rules about the relations between its
 /// attributes and children, and the two uniqueness rules of an uncertainty.
 fn walk(
     element: &XmlElement,
-    identifiers: &ModelIdentifiers,
+    identifiers: &ModelIndex,
     distrib_identifiers: &mut BTreeSet<String>,
     reported_identifiers: &mut BTreeSet<String>,
     issues: &mut Vec<SbmlIssue>,
@@ -239,7 +181,7 @@ fn walk(
 /// about the package's values joining the namespace rather than about the core's.
 fn check_identifier(
     element: &XmlElement,
-    identifiers: &ModelIdentifiers,
+    identifiers: &ModelIndex,
     distrib_identifiers: &mut BTreeSet<String>,
     reported: &mut BTreeSet<String>,
     issues: &mut Vec<SbmlIssue>,
@@ -247,7 +189,7 @@ fn check_identifier(
     let Some(id) = distrib_attribute(element, "id") else {
         return;
     };
-    let duplicate_of_a_core_identifier = identifiers.names_an_object(&id);
+    let duplicate_of_a_core_identifier = identifiers.contains_core_id(&id);
     let duplicate_of_a_package_identifier = !distrib_identifiers.insert(id.clone());
     if !duplicate_of_a_core_identifier && !duplicate_of_a_package_identifier {
         return;
@@ -316,11 +258,7 @@ fn has_child(element: &XmlElement, name: &str) -> bool {
 /// The specification states the partition twice: as rules (`distrib-20350` to `distrib-20354`) and as
 /// the table of `UncertKind` values with the attributes and children each of them allows. This
 /// function is the table, and the rules are what it reports.
-fn check_parameter(
-    element: &XmlElement,
-    identifiers: &ModelIdentifiers,
-    issues: &mut Vec<SbmlIssue>,
-) {
+fn check_parameter(element: &XmlElement, identifiers: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     check_reference(element, "var", "distrib-20307", identifiers, issues);
     check_units(element, "units", "distrib-20308", identifiers, issues);
 
@@ -389,7 +327,7 @@ fn check_parameter(
 
 /// ### Rules distrib-20501 to distrib-20554, the attribute and child half
 /// The attributes and children a kind of `UncertSpan` permits.
-fn check_span(element: &XmlElement, identifiers: &ModelIdentifiers, issues: &mut Vec<SbmlIssue>) {
+fn check_span(element: &XmlElement, identifiers: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     check_units(element, "units", "distrib-20308", identifiers, issues);
     check_reference(element, "varLower", "distrib-20504", identifiers, issues);
     check_reference(element, "varUpper", "distrib-20506", identifiers, issues);
@@ -528,13 +466,13 @@ fn check_reference(
     element: &XmlElement,
     attribute: &str,
     rule: &str,
-    identifiers: &ModelIdentifiers,
+    identifiers: &ModelIndex,
     issues: &mut Vec<SbmlIssue>,
 ) {
     let Some(value) = distrib_attribute(element, attribute) else {
         return;
     };
-    if identifiers.names_an_object(&value) {
+    if identifiers.contains_core_id(&value) {
         return;
     }
     issues.push(SbmlIssue::new(
@@ -556,13 +494,13 @@ fn check_units(
     element: &XmlElement,
     attribute: &str,
     rule: &str,
-    identifiers: &ModelIdentifiers,
+    identifiers: &ModelIndex,
     issues: &mut Vec<SbmlIssue>,
 ) {
     let Some(value) = distrib_attribute(element, attribute) else {
         return;
     };
-    if identifiers.names_a_unit(&value) {
+    if identifiers.contains_unit(&value) {
         return;
     }
     issues.push(SbmlIssue::new(
