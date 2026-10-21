@@ -1,51 +1,33 @@
-//! The **Required Elements** package (`req`): whether a model component still makes sense to a
-//! reader who does not understand another package.
+//! The **Required Elements** package (`req`): whether a model component still makes sense to a reader
+//! who does not understand another package.
 //!
-//! SBML Level 3 lets a package change what a model *means*, and a consumer that does not implement
-//! that package then reads a document that is complete and wrong. The specification states the
-//! problem in the package's own words: a submodel of the Hierarchical Model Composition package may
-//! contain an event or a rule that assigns a new value to a parameter, and an interpreter without
-//! that package will not see the assignment; a spatial package may turn a compartment into a bounded
-//! region whose size is implied by its boundaries rather than stated by the `size` attribute. The
-//! Required Elements package is how a document says so, in one place, in a form any consumer can
-//! read.
-//!
-//! The package adds two elements. A [`req::ChangedMath`] names the package or annotation that changes the
-//! meaning of the object it hangs off, and says whether a consumer *without* that package still has
-//! a usable interpretation. The `listOfChangedMaths` container holds them, and it hangs off `SBase`,
-//! so every SBML object may carry one ([`SBase::changed_maths`]).
+//! SBML Level 3 lets a package change what a model *means*, and a consumer that does not implement that
+//! package then reads a document that is complete and wrong: a submodel may contain an event that
+//! assigns a new value, a spatial package may turn a compartment into a bounded region whose size is
+//! implied by its boundaries. This package is how a document says so, in one place, in a form any
+//! consumer can read. It adds two elements: a [`ChangedMath`](crate::req::ChangedMath) names the package
+//! or annotation that changes the meaning of the object it hangs off, and says whether a consumer
+//! without that package still has a usable interpretation, and the `listOfChangedMaths` container holds
+//! them. The container hangs off `SBase`, so every object may carry one.
 //!
 //! The package is not itself required, and cannot be: it states a fact about the model rather than
-//! changing it, so a document declares it with `req:required="false"` (rule `req-10103`). Its use is
-//! intended by the packages that *do* change a model's meaning, which is why the specification says a
-//! `changedBy` may not name a package that is itself declared optional (rule `req-20205`): such a
-//! package cannot make a model wrong.
+//! changing it, so a document declares it with `req:required="false"` (rule `req-10103`).
 //!
-//! ## The object model
+//! This page adapts the draft *Required Elements*, Version 1 Release 0.5 (30 May 2013), by Lucian P.
+//! Smith and Michael Hucka; there is no released specification document in the checkout, and the text
+//! is reused with the permission of the SBML Editors, whose attribution is on the [crate root](crate).
 //!
-//! | type | element | where it lives | what it is |
-//! | --- | --- | --- | --- |
-//! | [`req::ChangedMath`] | `<req:changedMath>` | `<req:listOfChangedMaths>` of any object | "this component's mathematics is changed by that package" |
-//!
-//! Two containers are part of the package and are handed out as lists rather than as types of their
-//! own, which is the crate's convention for every `listOf*` element: the statements of an object are
-//! [`SBase::changed_maths`], and that is the whole of the
-//! package's surface, because the package adds nothing else.
-//!
-//! ## Reading what changed
-//!
-//! The question a consumer asks is "can I use this component without understanding the package the
-//! document names", and the answer is one attribute:
+//! ## Example
 //!
 //! ```
-//! use biodivine_lib_sbml::core::{SBase, Species};
-//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlWrapper};
+//! use biodivine_lib_sbml::core::SBase;
+//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
 //!
 //! let document = Sbml::read_path("test-inputs/req/changed-math.sbml")
 //!     .expect("The example is a readable document.");
 //! let model = document.model().get().expect("The example has a model");
-//! let species = model.species().get().expect("The example has species").get(0);
+//! let species = model.species().get().expect("species").get(0);
 //!
 //! // The statements of an object, and what each of them says.
 //! let changed = species.changed_maths().get().expect("The first species is marked");
@@ -57,10 +39,40 @@
 //! );
 //! assert!(statement.viable_without_change().get());
 //!
-//! // A component that no package changes has no such child, and that is the whole of the answer.
+//! // A component that no package changes has no such child: that absence is the whole of the answer.
 //! let untouched = model.species().get().expect("two species").get(1);
 //! assert!(untouched.changed_maths().get().is_none());
 //! ```
+//!
+//! ## Rule coverage
+//!
+//! Which of the package's rules this crate reports, and which it does not, is [the package's row on the
+//! coverage page](crate::documentation::package_coverage#package-req). The reference section names the
+//! five the crate does not check, and the one constraint the specification states without giving it a
+//! rule id.
+//!
+//! ## Gaps
+//!
+//!  * **The URL is not interpreted.** A `changedBy` names a namespace, and what that namespace means is
+//!    that package's business; the crate does not decide whether anybody implements it.
+//!  * **Several statements are not added up.** Two packages may change the mathematics of one component
+//!    in two ways, and each statement is about its own aspect of the change.
+//!  * **The container is not restricted to `SBase`.** The crate implements `SBase` for the document
+//!    handle too, so a `listOfChangedMaths` on `<sbml>` is reachable; the specification does not permit
+//!    it there, and a document that carries one is reported by core rule `10102`.
+//!
+//! ## Where to read next
+//!
+//! Read [`ChangedMath`](crate::req::ChangedMath) first, and [`SBase::changed_maths`] for the container it
+//! hangs in. [`crate::distrib`] is the package a `changedBy` most often names, and [`crate::groups`] is
+//! the other package whose elements hang off an object rather than off the model.
+//!
+//! ## Outside this crate
+//!
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`, and
+//! what a consumer may assume about a document is `biodivine-book/src/sbml/limitations.md`.
+//!
+//! ## The rules this module reports
 //!
 //! ## Which of the package's rules are checked
 //!
@@ -99,6 +111,7 @@
 //! other fails the build. The generated coverage page ([`crate::documentation::rule_coverage`]) is
 //! the maintained version of the same count per level and package.
 //!
+//!
 //! ### A constraint the package states without a rule id
 //!
 //! The specification's section on the `changedBy` attribute states one requirement the validation
@@ -108,7 +121,8 @@
 //! crate invented. A reader who needs the constraint should compare the `changed_by` values of an
 //! object's statements, which is three lines over [`SBase::changed_maths`].
 //!
-//! ### The `<sbml required>` attribute, clause by clause
+//!
+//! #### The `<sbml required>` attribute, clause by clause
 //!
 //! The package changes the meaning of the one attribute every Level 3 document carries, so its
 //! treatment is worth stating in full:
@@ -132,21 +146,8 @@
 //! `Sbml::sbml_root`), and the package's rules give no answer of
 //! their own beyond the value rule above.
 //!
-//! ## What this module does not do
 //!
-//! It does not decide whether a `changedBy` URL is *implemented* by anybody: the attribute names a
-//! namespace, and what that namespace means is that package's business. It also does not add up
-//! several statements about one object into a verdict - two packages may change the mathematics of one
-//! component in two different ways, and each statement is about its own aspect of the change.
-//!
-//! One consequence of `SBase` is worth naming, because an editor will meet it: the crate implements
-//! `SBase` for the document handle as well, so [`Sbml`] answers `changed_maths()` and a caller can
-//! create the list on the `<sbml>` element. The specification permits the child on `SBase` only, and
-//! `<sbml>` is not derived from it, so such a document is reported by core rule 10102 (the child the
-//! container does not permit) rather than accepted; the same holds for comp's two children. The
-//! crate's tables are right about the document, and the accessor is the one every object shares.
-//!
-//! ## The document this crate implements
+//! ### The document this crate implements
 //!
 //! The package has no released specification document in the specification checkout this crate was
 //! written against. The document there is `sbml-level-3/version-1/req/specification/
@@ -156,14 +157,7 @@
 //! its two elements and the 17 rules of its appendix. A later release may change them, and this
 //! paragraph is where that would be recorded.
 //!
-//! ## Where to read next
 //!
-//! The specification's syntax section introduces the extended `SBase` class (Section 3.3), the
-//! `listOfChangedMaths` container (3.4) and the `changedBy` and `viableWithoutChange` attributes (3.6
-//! and 3.7) in fewer pages than any other package. For the crate, [`Model`] and
-//! every object that implements `SBase` are the types this package extends, [`Sbml::validate`] is
-//! where a rule becomes a report, and [`crate::groups`] is the other package whose elements hang off
-//! an object rather than off the model, with a pass of its own.
 
 mod changed_math;
 pub(crate) mod validation;
