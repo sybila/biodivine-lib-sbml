@@ -117,7 +117,7 @@ identifier cannot be confused with a free-form string.
 | the extension packages with typed support | `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual`, `req`: [`arrays`](crate::arrays), [`comp`](crate::comp), [`distrib`](crate::distrib), [`dyn`](crate::dyn), [`constraint`](crate::constraint) (FBC), [`groups`](crate::groups), [`layout`](crate::layout), [`multi`](crate::multi), [`qual`](crate::qual), [`req`](crate::req) |
 | a package written outside this crate | [`extension`](crate::extension): the cast to a package's view and the injection of its rules |
 | the XML document itself | [`xml`](crate::xml), a thin layer over [`biodivine_lib_xml_dom`] |
-| the conformance rules | [`Sbml::validate`](crate::Sbml::validate), [`RuleSet`](crate::RuleSet), [`SbmlIssue`](crate::SbmlIssue) |
+| the conformance rules | [`Sbml::validate`](crate::Sbml::validate), [`RuleSet`](crate::RuleSet), [`SbmlIssue`](crate::SbmlIssue); how to read the report: [`validation`](crate::documentation::validation) |
 | which rules are implemented | [`documentation::rule_coverage`](crate::documentation::rule_coverage) |
 
 A document is read as it is written: the XML tree is a verbatim view of the source, so a read, edit
@@ -128,9 +128,9 @@ whitespace around it is ignored, because the XML Schema datatypes collapse it.
 Reading a document is not the same as validating it: a document that violates the specification still
 reads, so that a caller can repair it. Validation reports a list of [`SbmlIssue`](crate::SbmlIssue)
 objects, each naming the rule, its kind (a rule of the standard or a diagnostic of this library), its
-severity and the element it was found on. See [`Sbml::validate`](crate::Sbml::validate) for exactly
-which phases run, what a type-check problem means for the walk, and how the cancellation of a long
-validation works.
+severity and the element it was found on. [The validation page](crate::documentation::validation) is
+the reader's view of that report, and the phases of a call, the walk guard and the cancellation of a
+long validation are written down on [the design page](crate::documentation::design).
 
 ## What this crate does not do
 

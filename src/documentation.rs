@@ -20,6 +20,7 @@
 //! | --- | --- |
 //! | [`specification`](crate::documentation::specification) | what SBML consists of (levels, versions, packages, the shape of a document), which module of this crate implements which part of it, and what the crate deliberately does not do |
 //! | [`package_coverage`](crate::documentation::package_coverage) | every Level 3 package in one row: whether it is typed, how many rules its specification states, how many the crate reports, and the technical reason for anything out of scope |
+//! | [`validation`](crate::documentation::validation) | how to read a report: what an issue names, the two kinds and the severities, the four lints, what this crate does not check, and what to do about each finding |
 //! | [`design`](crate::documentation::design) | why the library is built the way it is: the handle model, the validation abstraction, levels as deltas, the typed MathML layer, the extension cast, the declarations, namespaces, cancellation, the walk guard, and the policy that keeps the lint gate closed |
 //! | [`rule_coverage`](crate::documentation::rule_coverage) | which specification rules this crate implements, per level, version and package, with the gaps named - generated from `spec-coverage/rules.csv`, so it cannot drift from the matrix |
 //!
@@ -28,8 +29,9 @@
 //! Read [`specification`](crate::documentation::specification) first: it is the map from the standard to
 //! this crate. Then [`package_coverage`](crate::documentation::package_coverage), which is the answer to
 //! "is the part of SBML I need supported", and [`rule_coverage`](crate::documentation::rule_coverage) for
-//! the per-rule detail behind that answer. [`design`](crate::documentation::design) is for a reader who
-//! wants to know why the library is built this way, or who is about to change it.
+//! the per-rule detail behind that answer. [`validation`](crate::documentation::validation) is the page a
+//! reader needs once a report is in front of them. [`design`](crate::documentation::design) is for a
+//! reader who wants to know why the library is built this way, or who is about to change it.
 //!
 //! Every number in these pages is anchored to something the crate ships: the recorded baseline under
 //! `scripts/full-corpus-baseline/`, the scripts under `scripts/`, the coverage matrix under
@@ -63,6 +65,88 @@ pub mod design {}
 /// a package commit that forgets the page fails the test run.
 #[doc = include_str!("../docs/design/package-coverage.md")]
 pub mod package_coverage {}
+
+/// How to read a validation report, and what this crate does not check.
+///
+/// [`Sbml::validate`](crate::Sbml::validate) returns a list. Each entry names the rule that found the
+/// problem, the kind of rule it is, the severity the rule assigns, the element it was found on, and a
+/// message that explains it. An empty list means this crate found nothing among the checks it runs,
+/// which is not the same as "the document is valid in every respect": the section on what is not
+/// checked below says what a clean report can still hide.
+///
+/// ## The two kinds of report
+///
+///  * A **specification rule** ([`RuleKind::SpecRule`](crate::RuleKind::SpecRule)): the id is the id
+///    the standard gives that rule (`10301`, `qual-20804`, ...), and the severity is `Error` for a
+///    rule the standard requires and `Warning` for one it recommends.
+///  * A **library lint** ([`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint)): a diagnostic of
+///    this crate rather than a rule of the standard, so the document is valid SBML without it. Four
+///    exist: `not-validated`, `unused-namespace`, `unmodelled-level` and `unmodelled-package`.
+///
+/// The [rule table](crate::RuleSet::CORE) is where an id acquires its kind and its severity, so a
+/// report cannot carry a severity its rule does not have. Only specification rules are comparable
+/// with the expectation files of the SBML test suite, which is why a lint can never turn a document
+/// the suite expects to pass into a mismatch.
+///
+/// ## What this crate does not check
+///
+///  * **The standard's `consistency` and `modeling` rules.** Only rules of kind `validation` are
+///    checked, and of those only the ones [the rule coverage page](crate::documentation::rule_coverage)
+///    lists as implemented; that page names every gap by rule id.
+///  * **The content of a package this crate does not type.** The typed packages are `arrays`, `comp`,
+///    `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` and `req`; a document that declares
+///    `render` or `spatial` is reported once with the `unmodelled-package` lint, and its content stays
+///    readable and editable but is not validated
+///    ([the package coverage page](crate::documentation::package_coverage) states why each of them is
+///    not typed).
+///  * **A document of a published level this crate does not model.** It resolves no object model and
+///    is reported with the `unmodelled-level` lint; Level 1 is the case today.
+///  * **The subtree below an element whose typed view is unusable.** The walk reports one
+///    `not-validated` note on that element and does not descend into it.
+///  * **Two rules the XML layer satisfies for it**: 10101 (the document is UTF-8) and 10104 (it
+///    parses), because [biodivine_lib_xml_dom] rejects anything else while reading.
+///
+/// ## How to act on a report
+///
+///  1. Read the `Error`s first. A specification `Error` is a defect of the document, and the message
+///     quotes the rule that states it.
+///  2. A `not-validated` note means the subtree below that element was not walked. Its message names
+///     the first rule that made the typed view unusable; fixing that rule is what gets the subtree
+///     checked.
+///  3. The typed accessors remain unsafe on an element with a type-check problem, so read such an
+///     element through [`XmlElement`](crate::xml::XmlElement) until the problem is fixed.
+///  4. A `Warning` is a recommendation of the standard and an `Info` issue is a diagnostic of this
+///     crate; neither makes a document invalid.
+///
+/// The example below is the whole of the interaction: a document with one defect, the report it
+/// earns, and the fields a program reads out of one issue.
+///
+/// ```
+/// use biodivine_lib_sbml::Sbml;
+///
+/// let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+///   <model id="m"><listOfCompartments><compartment id="c" constant="true" size="1"/></listOfCompartments>
+///   <listOfSpecies>
+///     <species id="s" compartment="c" initialAmount="5" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+///     <species id="s" compartment="c" initialAmount="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+///   </listOfSpecies></model></sbml>"#;
+/// let document = Sbml::read_str(source)?;
+/// let report = document.validate()?;
+///
+/// // One rule is broken, and the report names it: two species share one identifier.
+/// assert_eq!(report.len(), 1, "{report:?}");
+/// let issue = &report[0];
+/// assert_eq!(issue.rule(), "10301");
+/// assert_eq!(issue.severity(), biodivine_lib_sbml::SbmlIssueSeverity::Error);
+/// assert!(issue.message().contains("already present"), "{}", issue.message());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
+/// ## Where the mechanism is written down
+///
+/// The phases of a call, the walk guard, the lints and rule injection are
+/// [the design page](crate::documentation::design)'s business rather than this page's.
+pub mod validation {}
 
 /// Which specification rules this crate implements, per level and package, with the gaps named.
 ///

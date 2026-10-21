@@ -1,117 +1,78 @@
 //!
-//! This crate provides a Rust interface for reading, editing, and validating Systems Biology
-//! Markup Language (SBML) files. Main features:
+//! `biodivine-lib-sbml` reads, edits and validates Systems Biology Markup Language documents: the model
+//! (compartments, species, reactions, rules, events, ...), the MathML formulas it is built from, and
+//! the SBML Level 3 packages. Reading keeps the document's text, so a read, edit and write cycle
+//! preserves `notes`, `annotation` and MathML; validation reports what the document breaks instead of
+//! refusing to read it.
 //!
-//!  - A typed object model of the SBML Level 3 Version 2 core specification and of ten Level 3
+//! ## What it supports
+//!
+//!  * A typed object model of the SBML Level 3 Version 2 core specification and of ten Level 3
 //!    packages: `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` and
-//!    `req`. [`documentation::package_coverage`] states what is typed, what is not, and why.
-//!  - Validation of the conformance rules this crate implements, under the specification's own rule
+//!    `req`. [Package coverage](documentation::package_coverage) states what is typed, what is not,
+//!    and why.
+//!  * Validation of the conformance rules this crate implements, under the specification's own rule
 //!    ids: 125 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
-//!    `spec-coverage/rules.csv` and 64 are not, and [`documentation::rule_coverage`] lists every rule
-//!    with the gap named. Only rules of that kind are checked: the `consistency` and `modeling` rules
-//!    of the standard are not, and neither is a rule the page lists as missing.
-//!  - Ability to (safely) edit invalid or partially corrupted files (e.g. to fix errors).
-//!  - Full access to the underlying XML document through the [biodivine_lib_xml_dom] interface.
-//!  - `Annotation`, `Notes` and other custom XML/HTML elements are fully accessible as raw `XmlElement` objects.
-//!  - Unofficial or unsupported features can be accessed using `DynamicProperty` or `DynamicChild` wrappers.
+//!    `spec-coverage/rules.csv` and 64 are not, and [rule coverage](documentation::rule_coverage)
+//!    lists every rule with the gap named. Only rules of that kind are checked; the standard's
+//!    `consistency` and `modeling` rules are not, and neither is a rule the page lists as missing.
+//!  * Editing of invalid documents: a document that breaks a rule still reads, and can be repaired.
+//!  * The raw XML of every object, through [biodivine_lib_xml_dom] and the [xml] layer: `notes`,
+//!    `annotation` and anything this crate does not type are reachable as elements.
 //!
-//! Reading a document preserves its text: the tree is a verbatim view of the source, so a read,
-//! edit and write cycle keeps the content of `notes`, `annotation` and MathML elements intact.
-//! Where SBML *interprets* text as a value (an identifier, a number or an enumerated value, in an
-//! attribute or in a MathML element such as `ci`), the incidental whitespace around that value is
-//! ignored, because the relevant XML Schema datatypes collapse it. See [`Sbml::read_str`].
+//! ## Reading order
 //!
-//! For basic usage, explore the documentation of SBML objects declared in the [core]
-//! module. More advanced operations can be then performed using the XML abstraction layer
-//! described in module [xml].
+//!  1. [`Sbml`], the document: [read](Sbml::read_path), [validate](Sbml::validate), write.
+//!  2. [core], the object model: [`Model`], then its compartments, species, parameters, reactions,
+//!     rules and events, all of them [`core::SBase`] objects.
+//!  3. [math], the formulas: the MathML subset as a typed tree ([`math::MathNode`]).
+//!  4. [validation](documentation::validation): what a report says, and what this crate does not
+//!     check.
+//!  5. The package modules, one page per package: [constraint] (FBC), [layout], [qual], [comp],
+//!     [groups], [req], [multi], [distrib], [dyn], [arrays]. Each says what its package adds, how to
+//!     read it, and which of its rules are checked.
+//!  6. [extension], for a package written outside this crate: the cast of a core object to the
+//!     package's view, and the injection of the package's rules.
 //!
-//! Four pages explain the project rather than the API: [documentation::specification] maps the
-//! SBML specification onto this crate (levels, versions, packages, the shape of a document),
-//! [documentation::package_coverage] states, package by package, what is typed and what is checked
-//! and why anything is not, [documentation::rule_coverage] states which specification rules are
-//! implemented, per level and package, with the gaps named, and [documentation::design] gives the
-//! reasoning behind the library. A reader who wants to know what this crate does and does not
-//! support should start with the package coverage page.
+//! ## The smallest useful program
 //!
-//! Note that primary documentation of the SBML objects is adapted from the SBML specification,
-//! including figures.
-//!
-//! ### Example
+//! One document, the two things a first program does with it, and the report it earns.
+//! [`Sbml::read_path`] reads a file instead of a string, and `examples/basic_example.rs` is the same
+//! tour with editing and writing added.
 //!
 //! ```rust
-//! use biodivine_lib_sbml::*;
-//! use biodivine_lib_sbml::core::*;
-//! use biodivine_lib_sbml::xml::*;
+//! use biodivine_lib_sbml::core::SBase;
+//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty};
+//! use biodivine_lib_sbml::Sbml;
 //!
-//! let doc = Sbml::read_path("./test-inputs/model.sbml")
-//!     .expect("This document is not valid XML.");
-//!
-//! // First, we want to know if the document we
-//! // just read is valid SBML. Validating is a cancellable, fallible
-//! // operation, so it returns a `Result`; here, no cancellation
-//! // trigger is registered, and a document that breaks a rule is
-//! // reported through the returned issues rather than as an error.
-//! let issues = doc
-//!     .validate()
-//!     .expect("Validation cannot be cancelled here.");
-//! if issues.len() > 0 {
-//!     // Note that these could be just warnings/notes. //!
-//!     // You can check `SbmlIssue::severity` of each item
-//!     // to detect fatal errors.
-//!     eprintln!("This document has issues:");
-//!     for issue in issues {
-//!         eprintln!("{:?}", issue);
-//!     }
-//! }
-//!
-//! let model = doc
-//!     .model()
-//!     .get()
-//!     // This is strange but allowed by the specification.
-//!     .expect("This document does not contain any model.");
-//!
-//! // Note that individual lists of model components
-//! // are also optional in the specification. Here,
-//! // an empty list is created if it does not exist.
-//! let species = model.species().get_or_create();
-//! let compartments = model.compartments().get_or_create();
-//! println!(
-//!     "This model has {} compartments and {} species.",
-//!     compartments.len(),
-//!     species.len(),
-//! );
-//!
-//! // We can use `DynamicProperty` and `DynamicChild` to access
-//! // items that are not in the SBML core specification.
-//!
-//! // For example, here, we are reading the list of qualitative species defined
-//! // in the sbml-qual package as a "generic" list of `XmlElement` objects.
-//! let qual_species: OptionalDynamicChild<XmlList<XmlElement>> =
-//!     OptionalDynamicChild::new(model.xml_element(), "listOfQualitativeSpecies");
-//! println!(
-//!     "This model has {} qualitative species.",
-//!     qual_species.get_or_create().len(),
-//! );
-//!
-//! // We can also modify the model.
-//!
-//! // First, create a new instance of a `Species` object.
-//! let species_id = SId::try_from("sp_1").unwrap();
-//! let compartment_id = compartments.get(0).id().get();
-//! let s = Species::new(model.xml_element().document(), &species_id, &compartment_id);
-//! let species_name = "MySpecies".to_string();
-//! s.name().set_some(&species_name);
-//!
-//! // Then, add it to the current list of species.
-//! species.push(s);
-//! assert_eq!(species.get(0).name().get(), Some(species_name));
-//!
-//! // Finally, we can print the model back as XML:
-//! let xml_string = doc.to_xml_string()
-//!     .expect("Encoding error.");
-//!
-//! println!("{} ... ", &xml_string[..200]);
+//! let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m"><listOfCompartments><compartment id="c" constant="true" size="1"/></listOfCompartments><listOfSpecies><species id="s" compartment="c" initialAmount="5" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies></model></sbml>"#;
+//! let document = Sbml::read_str(source)?;
+//! let model = document.model().get().expect("a model");
+//! let species = model.species().get().expect("a species list").get(0);
+//! assert_eq!(species.initial_amount().get(), Some(5.0));
+//! let report = document.validate()?;
+//! assert!(report.is_empty(), "{report:?}");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
+//!
+//! ## The project pages
+//!
+//! Five pages document the project rather than the API:
+//! [specification](documentation::specification) maps the standard onto this crate,
+//! [package_coverage](documentation::package_coverage) says what is typed and what is not,
+//! [validation](documentation::validation) says how to read a report and what is not checked,
+//! [rule_coverage](documentation::rule_coverage) lists every rule, and
+//! [design](documentation::design) gives the reasoning behind the library.
+//!
+//! ## Where the book continues
+//!
+//! The Biodivine book teaches the library and the standard together, in Rust and in Python:
+//! `biodivine-book/src/sbml/index.md` is its SBML part, and
+//! `biodivine-book/src/sbml/getting-started.md`, `object-model.md`, `mathml.md`,
+//! `levels-and-packages.md` and `validation.md` in the same directory are the chapters on the
+//! document, the model, the formulas, the packages and the reports. Its maintainer-facing notes are
+//! `biodivine-book/src/sbml/design-notes.md`, and the crate's own `AGENTS.md` and `Makefile` say how
+//! to build and check it.
 //!
 //! # The SBML specification and its authors
 //!
@@ -123,8 +84,8 @@
 //! Sven Sahle, James C. Schaff, Rahuman Sheriff, Lucian P. Smith, Dagmar Waltemath,
 //! Darren J. Wilkinson and Fengkai Zhang - the SBML Editors, `sbml-editors@sbml.org`,
 //! <https://sbml.org>. The material is reused with their permission; `README.md` and
-//! `docs-images/README.md` name the provenance of every figure.
-//!
+//! `docs-images/README.md` name the provenance of every figure, and each module page names the
+//! package specification it adapts.
 
 // The public surface of this crate is documented item by item, and the gate denies warnings, so an
 // undocumented public item is a build failure rather than a hole in the reference.
@@ -172,9 +133,11 @@ pub mod constraint;
 pub mod core;
 
 /// The documentation of the project rather than of the API: the specification this crate implements
-/// ([`specification`](documentation::specification)), the decisions behind the library
-/// ([`design`](documentation::design)) and which rules it covers
-/// ([`rule_coverage`](documentation::rule_coverage), generated from the coverage matrix).
+/// ([`specification`](documentation::specification)), what is typed and what is not and why
+/// ([`package_coverage`](documentation::package_coverage)), how to read a validation report and what
+/// is not checked ([`validation`](documentation::validation)), which rules this crate covers
+/// ([`rule_coverage`](documentation::rule_coverage), generated from the coverage matrix) and the
+/// decisions behind the library ([`design`](documentation::design)).
 pub mod documentation;
 
 /// The **Distributions** package (`distrib`): the [`Uncertainty`][distrib::Uncertainty] of a value
@@ -661,213 +624,41 @@ impl Sbml {
         Ok(())
     }
 
-    /// Validates the document against the validation rules specified in the
-    /// [specification](https://sbml.org/specifications/sbml-level-3/version-2/core/release-2/sbml-level-3-version-2-release-2-core.pdf).
-    /// Eventual issues are returned in the vector. Empty vector represents a valid document.
+    /// Validates the document against the rules of the SBML specification that this crate
+    /// implements, and returns the report as a list.
+    ///
+    /// An empty list means that nothing among the checks this crate runs was broken, which is not
+    /// the same as "the document is valid in every respect": what a report contains, which rules and
+    /// which packages are *not* checked, and what to do about each finding are on
+    /// [the validation page](crate::documentation::validation). The phases of the call, the guard
+    /// that decides which objects are walked, and the lints are on
+    /// [the design page](crate::documentation::design).
     ///
     /// Each issue names the rule that found it ([`SbmlIssue::rule`]), the [kind](RuleKind) of that
-    /// rule, the [severity](SbmlIssue::severity) the rule assigns to it, the element it was found
-    /// on and a message that explains it:
+    /// rule, the [severity](SbmlIssue::severity) the rule assigns to it, the element it was found on
+    /// and a message that explains it. An issue of a [`RuleKind::SpecRule`] is a violation of a rule
+    /// of the standard under the id the standard gives that rule; an issue of a
+    /// [`RuleKind::LibraryLint`] is a diagnostic of this crate, and the document is valid SBML
+    /// without it. The [rule table](RuleSet::CORE) is where an id acquires its kind and severity.
     ///
-    ///  * an issue of a [`RuleKind::SpecRule`] is a violation of a rule of the SBML standard, and
-    ///    its id is the id the specification gives that rule (`10301`, `fbc-21207`, ...). Its
-    ///    severity is `Error` for a rule the standard requires and `Warning` or `Info` for a rule
-    ///    it recommends.
-    ///  * an issue of a [`RuleKind::LibraryLint`] is a diagnostic of this library, not a rule of
-    ///    the standard: the document is valid SBML without it. Its id is not a specification rule
-    ///    id, and its severity is `Info` unless the diagnostic means that the typed view of the
-    ///    document is unavailable ([`SbmlIssue::kind`] tells the two kinds apart).
-    ///
-    /// Both kinds are reported here, and the lints are reported for every document: they are
-    /// appended after the type check, so a document whose typed view is unusable still reports its
-    /// lints, while a fatal problem stays the first issue of the report. Only the specification
-    /// rules are compared against the SBML test suite's expectations, because those list
-    /// specification rule ids.
-    ///
-    /// The [rule table](RuleSet::CORE) is where a rule id acquires its kind and severity, so an
-    /// issue cannot be reported with a severity that its rule does not have.
-    ///
-    /// ## Which documents resolve an object model
-    ///
-    /// The tables of the validation layer describe one level and version of SBML, and the object
-    /// model resolves only for a document whose declared level and version this crate models. Three
-    /// rules decide it, and the crate's `VALIDATION.md` states them with the tests that pin each of
-    /// them:
-    ///
-    ///  1. the root element's **own namespace** has to be a published SBML root namespace
-    ///     ([`SBML_ROOT_NAMESPACES`]); otherwise no model resolves and rule `20101` reports it;
-    ///  2. the declared `level`/`version` **attributes** select the tables (the namespace is the
-    ///     fallback when one of them is missing), because the specification makes the namespace a
-    ///     redundant encoding of the same fact;
-    ///  3. the pair has to be one the crate models; a published pair it does not model resolves no
-    ///     model and is named by the `unmodelled-level` lint, so a caller is never told "no issues"
-    ///     about a document that nothing checked.
-    ///
-    /// ```
-    /// use biodivine_lib_sbml::Sbml;
-    /// use biodivine_lib_sbml::xml::OptionalXmlChild;
-    ///
-    /// // A Level 3 Version 1 document resolves its model, and is checked against the Version 1
-    /// // tables: `fast` is a legal reaction attribute there, so nothing is reported.
-    /// let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
-    ///     <model><listOfReactions><reaction id="r" reversible="true" fast="false"/></listOfReactions></model>
-    /// </sbml>"#;
-    /// let document = Sbml::read_str(source)?;
-    /// assert!(document.model().get().is_some());
-    /// assert!(document.validate()?.is_empty());
-    ///
-    /// // A document of a published level this crate does not model resolves no model, and the
-    /// // `unmodelled-level` lint says so instead of reporting an empty result.
-    /// let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level1" level="1" version="2"><model/></sbml>"#;
-    /// let document = Sbml::read_str(source)?;
-    /// assert!(document.model().get().is_none());
-    /// let rules: Vec<String> = document.validate()?.into_iter().map(|it| it.rule().to_string()).collect();
-    /// assert_eq!(rules, vec!["unmodelled-level".to_string()]);
-    ///
-    /// // A root whose namespace no specification defines is reported by rule 20101, and nothing
-    /// // else is checked, because nothing in such a document can be interpreted.
-    /// let source = r#"<sbml xmlns="http://example.org/not-sbml" level="3" version="2"><model/></sbml>"#;
-    /// let document = Sbml::read_str(source)?;
-    /// assert!(document.model().get().is_none());
-    /// let rules: Vec<String> = document.validate()?.into_iter().map(|it| it.rule().to_string()).collect();
-    /// assert_eq!(rules, vec!["20101".to_string()]);
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    ///
-    /// ## What this call guarantees, and what a type-check issue means for the walk
-    ///
-    /// The call always produces a report; it never panics on a document, however broken. What it
-    /// *reaches* is decided per object, in four steps:
-    ///
-    ///  1. the type check of the whole document, which reports one issue per element that is not
-    ///     type-consistent;
-    ///  2. the document-level library lints: `unused-namespace` (a declared SBML namespace that
-    ///     nothing uses), `unmodelled-level` (a published level and version this crate does not
-    ///     model) and `unmodelled-package` (a package this crate does not type, whose content is
-    ///     therefore not validated);
-    ///  3. the walk of the object model, which visits every object whose own element is
-    ///     type-consistent and, for the objects whose element is not, reports **one
-    ///     `not-validated` issue** (a library lint of `Info` severity) that names the element and
-    ///     the rule that rejected it, and does not descend into it;
-    ///  4. nothing else: a type-check issue no longer suppresses the walk of the rest of the
-    ///     document, so a document with one broken compartment is still validated everywhere else.
-    ///
-    /// So a caller detects that part of a document was *not* validated with
-    /// [`SbmlIssue::is_not_validated`] (the rule id is `not-validated` and the kind is
-    /// [`RuleKind::LibraryLint`]); the element the issue is attached to is the root of the subtree
-    /// that was skipped, and its message names the first rule the type check reported for that
-    /// element. A report without such an issue means that every object of the document was walked.
-    ///
-    /// **The typed accessors remain unsafe on an element with a type-check issue.** The type check
-    /// is no longer a gate for the walk, but it is still the gate for typed access: reading a
-    /// property or child of an element whose type check failed can panic. What the type check
-    /// reports for an element is not enumerable from the outside - it emits `SANITY_CHECK`, the
-    /// specification rules its element tables name (for example `10102`, `20517`) and the rules of
-    /// the checks next to the element (for example `layout-10401`) - so the rule to follow is:
-    /// treat the typed view of an element as unusable when the report names a problem on it, and
-    /// look at [`SbmlIssue::is_not_validated`] for the subtrees the walk skipped. The evidence that
-    /// this is sufficient is the corpus: the panic inventory of
-    /// `scripts/corpus_panic_inventory.py` reports zero documents for the whole syntactic test
-    /// suite, and the guard exists because it reported 73 before this design. To edit such a
-    /// document, fix the reported problems (the crate allows editing a document that is invalid in
-    /// other ways) and validate again before reading it through the typed API.
-    ///
-    /// ### Rule 10101
-    /// is already satisfied implicitly by the use of the package *biodivine-lib-xml-dom* as writing
-    /// is done only in UTF-8 and reading produces an error if the declared encoding is anything
-    /// other than UTF-8. The specific error is covered in [Sbml::read_str].
-    ///
-    /// ### Rule 10104
-    /// is already satisfied implicitly by the use of the package *biodivine-lib-xml-dom* as loading
-    /// a document without an error ensures that the document conforms to the basic
-    /// structural and syntactic constraints.
+    /// A document that violates a rule is not an error: it still reads, and can be repaired and
+    /// validated again. The rules of an SBML *package* are the package's own, and they take part in
+    /// the validation through [`Sbml::validate_with`], which runs the checks of every
+    /// [`ExtensionValidation`] it is given after the checks above.
     ///
     /// ## Cancellation
     ///
-    /// The whole call is cancellable, through the same mechanism as reading and writing: a
-    /// [`cancel_this`] trigger registered on the current thread aborts the call, and the caller
-    /// sees [`SbmlError::Cancelled`] instead of a report. There is no separate parameter for it,
-    /// because a trigger registered for a long-running operation is expected to cover every step
-    /// of that operation.
-    ///
-    /// The phases are all covered:
-    ///
-    ///  1. the very first step of the call consults the triggers, so a trigger that has already
-    ///     fired aborts the call before any work is done — in particular before the type check and
-    ///     before the lints below, so an already-fired trigger produces `Cancelled` and no report
-    ///     at all;
-    ///  2. the type check of the document, one step per element;
-    ///  3. the document-level lints, one step per element each: `unused-namespace` and
-    ///     `unmodelled-package` both walk the whole document, while `unmodelled-level` reads the
-    ///     root and accounts for the one step it takes;
-    ///  4. the rule-by-rule walk of the object model, one step per object (the guard of the walk
-    ///     accounts for the object before the object's own checks do).
-    ///
-    /// The trigger is consulted once every 1024 steps rather than on every step, and every phase
-    /// shares the same countdown, so a caller that cancels a large document is delayed by at most a
-    /// few hundred steps of whichever phase is running. See the crate's `cancellation` module for
-    /// the policy and for its mirror in the XML layer, which covers the read and write halves of an
-    /// operation.
+    /// The whole call is cancellable through the same mechanism as reading and writing: a
+    /// [`cancel_this`] trigger registered on the current thread aborts it, and the caller sees
+    /// [`SbmlError::Cancelled`] instead of a report. There is no separate parameter, because a
+    /// trigger registered for a long-running operation is expected to cover every step of it; every
+    /// phase of the call shares one countdown (see [the design page](crate::documentation::design)).
     ///
     /// # Errors
     ///
     /// Returns [`SbmlError::Cancelled`] if a cancellation trigger registered on the current thread
     /// has fired. A document that violates rules of the specification is *not* an error: it is
     /// reported through the returned issues.
-    ///
-    /// ## SBML packages
-    ///
-    /// This method validates the rules of this crate. The rules of an SBML *package* are the
-    /// package's own, and they take part in the validation of a document through
-    /// [`Sbml::validate_with`], which runs the checks of every
-    /// [`ExtensionValidation`] it is given after the checks below:
-    ///
-    /// ```
-    /// # use biodivine_lib_sbml::extension::ExtensionValidation;
-    /// # use biodivine_lib_sbml::CancellationCheck;
-    /// # use biodivine_lib_sbml::xml::{Document, OptionalXmlChild, XmlWrapper};
-    /// # use biodivine_lib_sbml::{
-    /// #     RuleDescriptor, RuleKind, RuleSet, Sbml, SbmlIssue, SbmlIssueSeverity, SbmlResult,
-    /// #     URL_SBML_CORE,
-    /// # };
-    /// # struct MyExtensionRules { rules: RuleSet }
-    /// # impl MyExtensionRules {
-    /// #     fn new() -> Self { MyExtensionRules { rules: RuleSet::new(vec![RuleDescriptor::new(
-    /// #         "myext-10101", RuleKind::SpecRule, SbmlIssueSeverity::Error, "A model must not be empty.")]) } }
-    /// # }
-    /// # impl ExtensionValidation for MyExtensionRules {
-    /// #     fn rules(&self) -> &RuleSet { &self.rules }
-    /// #     fn validate(&self, document: &Sbml, issues: &mut Vec<SbmlIssue>, _check: &mut CancellationCheck) -> SbmlResult<()> {
-    /// #         if let Some(model) = document.model().get() {
-    /// #             if model.xml_element().child_elements().is_empty() {
-    /// #                 issues.push(SbmlIssue::new_in(self.rules(), "myext-10101", &model, "Empty model."));
-    /// #             }
-    /// #         }
-    /// #         Ok(())
-    /// #     }
-    /// # }
-    /// let document = Sbml::read_str(&format!(
-    ///     r#"<sbml xmlns="{URL_SBML_CORE}" level="3" version="2"><model/></sbml>"#
-    /// ))?;
-    /// let extension = MyExtensionRules::new();
-    ///
-    /// // The package's rule is not part of this method's report ...
-    /// assert!(document.validate()?.iter().all(|it| it.rule() != "myext-10101"));
-    ///
-    /// // ... and runs when the package is passed to `validate_with`.
-    /// let issues = document.validate_with(&[&extension])?;
-    /// assert!(issues.iter().any(|it| it.rule() == "myext-10101"));
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    ///
-    /// So a caller that wants the rules of a package to run passes the package explicitly. This is
-    /// a property of the call rather than of the document on purpose: the report of a validation is
-    /// then a function of the document and of the extensions the caller asked about, and not of a
-    /// process-wide registry (two documents in one process, or the SBML test-suite harness, would
-    /// otherwise disagree about what "the rules" are). A package that is relevant only for the
-    /// documents that *declare* it asks
-    /// [`declared_package_prefix`](Sbml::declared_package_prefix) itself, which is also what
-    /// [`ExtensionCast`] does.
     pub fn validate(&self) -> SbmlResult<Vec<SbmlIssue>> {
         self.validate_with(&[])
     }

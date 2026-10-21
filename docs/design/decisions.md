@@ -32,6 +32,32 @@ validation would then depend on process state, and two documents in one process 
 harness) would disagree about what "the rules" are. Passing the extensions explicitly keeps the report
 a function of the document and of the caller's question.
 
+## The phases of a validation call
+
+`Sbml::validate` is four phases in a fixed order, and the report of a call is the concatenation of
+what they find:
+
+1. **The type check** of the whole document, which reports one issue per element whose declared
+   attributes and children do not have the shape its class declares (a required attribute that is
+   missing or does not parse, a child the class does not permit). The specification rules it reports
+   under are the element's own; an element the tables have no rule for is reported as `SANITY_CHECK`,
+   which is why that id's count is treated as a regression signal (`VALIDATION.md`).
+2. **The document-level lints**: `unused-namespace` (a declared SBML namespace that nothing uses),
+   `unmodelled-level` (a published level and version this crate does not model, so its content was
+   read but not interpreted) and `unmodelled-package` (a package this crate does not type, so its
+   content was not validated). A lint is a [`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint), so it is never compared with
+   the expectation files of the test suite.
+3. **The walk of the object model**, which visits every object whose own element is type-consistent.
+   The guard described below decides per object what happens to the others.
+4. **The checks of the packages the caller passed** to `Sbml::validate_with`, in order, after the
+   walk: a package's rules are written against what the phases above have already established.
+
+Every phase shares one cancellation countdown (D8), so a caller that asks a call to stop stops it
+wherever it is, and a cancelled call returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled)
+rather than a partial report. The lints are appended after the type check on purpose: a document
+whose typed view is unusable still has a dead namespace declaration to report, and a fatal problem
+stays the first issue of the report.
+
 ## D3 - Levels are modules, versions are deltas
 
 Level 3 Version 2 is the base: the tables and the object model describe it. Everything else is a
@@ -137,6 +163,53 @@ steps rather than on every step, and the very first step always checks, so an op
 an already-fired trigger aborts immediately. There is one countdown per operation, handed down
 explicitly rather than read from a thread-local, and a package's check receives the same countdown, so
 a request to stop reaches a package's own walk too.
+
+## Which documents resolve an object model
+
+The tables of the validation layer describe one level and version of SBML, and an object model
+resolves only for a document whose declared level and version this crate models. Three rules decide
+it, and `VALIDATION.md` states them with the tests that pin each of them:
+
+1. the root element's **own namespace** has to be a published SBML root namespace
+   ([`SBML_ROOT_NAMESPACES`](crate::SBML_ROOT_NAMESPACES)); otherwise no model resolves and rule
+   `20101` reports it;
+2. the declared `level` and `version` **attributes** select the tables (the namespace is the fallback
+   when one of them is missing), because the specification makes the namespace a redundant encoding
+   of the same fact;
+3. the pair has to be one the crate models; a published pair it does not model resolves no model and
+   is named by the `unmodelled-level` lint, so a caller is never told "no issues" about a document
+   that nothing checked.
+
+```rust
+use biodivine_lib_sbml::Sbml;
+use biodivine_lib_sbml::xml::OptionalXmlChild;
+
+// A Level 3 Version 1 document resolves its model, and is checked against the Version 1 tables:
+// `fast` is a legal reaction attribute there, so nothing is reported.
+let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+    <model><listOfReactions><reaction id="r" reversible="true" fast="false"/></listOfReactions></model>
+</sbml>"#;
+let document = Sbml::read_str(source)?;
+assert!(document.model().get().is_some());
+assert!(document.validate()?.is_empty());
+
+// A document of a published level this crate does not model resolves no model, and the
+// `unmodelled-level` lint says so instead of reporting an empty result.
+let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level1" level="1" version="2"><model/></sbml>"#;
+let document = Sbml::read_str(source)?;
+assert!(document.model().get().is_none());
+let rules: Vec<String> = document.validate()?.into_iter().map(|it| it.rule().to_string()).collect();
+assert_eq!(rules, vec!["unmodelled-level".to_string()]);
+
+// A root whose namespace no specification defines is reported by rule 20101, and nothing else is
+// checked, because nothing in such a document can be interpreted.
+let source = r#"<sbml xmlns="http://example.org/not-sbml" level="3" version="2"><model/></sbml>"#;
+let document = Sbml::read_str(source)?;
+assert!(document.model().get().is_none());
+let rules: Vec<String> = document.validate()?.into_iter().map(|it| it.rule().to_string()).collect();
+assert_eq!(rules, vec!["20101".to_string()]);
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
 
 ## The walk guard: what a type-check problem does to validation
 
