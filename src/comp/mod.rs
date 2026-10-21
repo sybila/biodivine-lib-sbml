@@ -105,10 +105,12 @@
 //! 42 not, 101 defined) and the two lists are pinned by `tests::the_rule_lists_add_up`, so a rule
 //! that is wired without being moved from one list to the other fails the build.
 //!
-//! Every rule is a rule of **comp Version 1**, the version whose tables this crate holds. Version 2
-//! withdraws six of them (`comp-20203`, `comp-20204`, `comp-20401`, `comp-21007`, `comp-21008`,
-//! `comp-21009`) and adds three that this module says nothing about, so the two versions of the
-//! appendix are not the same list.
+//! Every rule is a rule of **comp Version 1**, the version whose tables this crate holds. The two
+//! appendices are `sbml-level-3/version-1/comp/spec/apdx-validation.tex` and
+//! `sbml-level-3/version-2/comp/spec/apdx-validation.tex` of the specification repository, and they
+//! are not the same list: Version 2 withdraws six rules (`comp-20203`, `comp-20204`, `comp-20401`,
+//! `comp-21007`, `comp-21008`, `comp-21009`) and adds three (`comp-20715`, `comp-20805`,
+//! `comp-20904`) that this module says nothing about.
 //!
 //! | reason | rules | what the check would need |
 //! | --- | --- | --- |

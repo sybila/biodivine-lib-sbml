@@ -7,7 +7,8 @@ can re-derive from a file in this repository.
 
 The mechanical statements of the same coverage are the generated
 [rule coverage page](crate::documentation::rule_coverage), which lists every rule with its status, and
-the module page of each package, which lists the ids the crate reports and the ids it does not. This
+the module page of each package that states its ids, which lists the ids the crate reports and the
+ids it does not (the `source` column below says which rows have one). This
 page is the overview: it routes to those two, and it is the place where the decision not to type a
 package is written down.
 
@@ -30,7 +31,8 @@ is not and why). Where the two overlap, the map sends a reader here for the numb
 A "reported" id is not the same as a "compared" one. An id the crate can report is one a check of this
 crate emits; an id `validated-rules.txt` enables is one whose reports are compared with the test
 suite's expectation files. The packages whose two numbers differ (FBC, Layout and Qual) report ids they
-do not compare, because their comparisons are a separate unit of work that their module pages describe.
+do not compare: which of an id's reports are compared is a separate unit of work, and
+[rule coverage](crate::documentation::rule_coverage) is the page that says per id whether it is.
 
 Two caveats apply to the whole table. First, the package documents of this checkout are not all
 released specifications: the Arrays schema says "Version 0.3 alpha XX September 2015", the Dynamic
@@ -169,7 +171,8 @@ Typed, with a ruled boundary: `src/constraint` types the Version 2 element set (
 objectives, flux bounds) and reports 37 of the 109 ids the appendix in this checkout uses, of which
 `validated-rules.txt` compares 4. The appendix belongs to the Version 3 sources, and the ids are shared
 across the three versions, so the number mixes versions in a way the module can only describe: the 72
-that are not reported are the Version 3 rules and the bar rules the module page names. Version 1 is
+that are not reported are the Version 3 rules and the bar rules, which [rule
+coverage](crate::documentation::rule_coverage) lists by id. Version 1 is
 partly typed (`listOfFluxBounds` has no type). Read [`crate::constraint`](crate::constraint) next.
 
 ## Package: fbc version 3
@@ -200,7 +203,8 @@ that make up most of the appendix need the rendered diagram rather than the docu
 
 Typed: `src/multi`, 16 types over the 25 element names the released specification states. 147 of its
 151 rules are reported (the matrix counts 156 because it does not strip the appendix's comment lines:
-156 = 147 reported + 4 not reported + 5 struck ids, which the module page lists separately). Read
+156 = 147 reported + 4 not reported + 5 commented-out ids, and the module page lists the struck and
+comment-out ids together, eleven of them). Read
 [`crate::multi`](crate::multi) next.
 
 ## Package: qual

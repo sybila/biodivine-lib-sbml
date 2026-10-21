@@ -56,8 +56,9 @@ GAPS = {
     "does not say which object it is about). `arrays-10204` is core rule 10201 word for word and is "
     "reported under the core id. The package is a draft (\"Version 0.3 alpha XX September 2015\") "
     "whose appendix prints its ids from a counter, so the ids are positions; the one specification "
-    "example does not satisfy rule `arrays-20115`, which the module page states. No document of the "
-    "corpus binds the package.",
+    "example does not satisfy rule `arrays-20115`, which the test that pins it states "
+    "(`the_example_reports_the_three_references_without_an_index` in `src/arrays/tests.rs`). No "
+    "document of the corpus binds the package.",
     ("3", "1", "comp"): "The package has a typed module (`src/comp`), and the rules this crate checks "
     "are the ones a reader of one element can answer: the set of attributes each class permits, the "
     "attributes each class requires, the data type of every attribute the package defines (reported "
