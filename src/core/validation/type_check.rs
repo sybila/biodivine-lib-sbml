@@ -1,4 +1,5 @@
 use crate::cancellation::CancellationCheck;
+use crate::constants::child_namespaces;
 use crate::constants::deltas;
 use crate::constants::namespaces::{
     is_core_namespace, is_foreign_namespace, is_well_formed_sbml_namespace, namespace_of_prefix,
@@ -570,8 +571,16 @@ pub fn validate_allowed_attributes(
     }
 }
 
-/// Validates for a given element that its children (tag names) are only from the predefined set
-/// of children (tag names). If not, an error is logged in the vector of issues.
+/// Validates for a given element that its children are the element's permitted children: a name the
+/// element's row permits, in the namespace that defines an element of that name. If not, an error is
+/// logged in the vector of issues.
+///
+/// The name and the namespace are two separate questions, and a permission granted by name is not a
+/// permission: `element::ALLOWED_CHILDREN` is keyed by local name alone, so the row that permits a
+/// `groups:listOfGroups` also permits a core `<listOfGroups>`, which no Level 3 core namespace
+/// defines. `child_namespaces` supplies the other half of the answer, and one name can be permitted
+/// in two namespaces (`listOfSpeciesTypes` is a Level 2 core element and a multi element; the table
+/// says so).
 pub(crate) fn validate_allowed_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let element_name = xml_element.tag_name();
     let version = document_level_version_or_base(xml_element);
@@ -626,6 +635,21 @@ pub(crate) fn validate_allowed_children(xml_element: &XmlElement, issues: &mut V
                 let message = format!(
                     "An unknown child <{}> of the element <{}> found.",
                     child_name, element_name
+                );
+                let rule_id = allowed_child_rule_id(element_name.as_str(), &child_namespace)
+                    .unwrap_or("10102");
+                issues.push(SbmlIssue::new(rule_id, xml_element, message));
+            } else if !child_namespaces::permits(&child_name, &child_namespace, version) {
+                // The name is permitted, but not in this namespace: a permission is a statement
+                // about a name, and a name is only an element in the namespace that defines it. A
+                // core `<listOfGroups>` satisfies the row that permits a `groups:listOfGroups`, and
+                // a `layout:curve` in the core namespace satisfies the row that permits a core
+                // `curve` of a `listOfCurveSegments`. The rule id is the container's own
+                // allowed-child rule, so the report lands next to the one an unknown name gets.
+                let message = format!(
+                    "An unknown child <{}> of the element <{}> found: the namespace '{}' does not \
+                     define an element of that name.",
+                    child_name, element_name, child_namespace
                 );
                 let rule_id = allowed_child_rule_id(element_name.as_str(), &child_namespace)
                     .unwrap_or("10102");
@@ -1556,6 +1580,137 @@ mod tests {
         assert!(
             !l3.contains("SANITY_CHECK"),
             "Level 3 has no charge row: {l3:?}"
+        );
+    }
+
+    /// A document with one model whose body is `body`, so a test can put children where they
+    /// belong without repeating the envelope. `extra` is declared on the `<sbml>` element, so a test
+    /// that uses no package namespace declares none (and the `unused-namespace` lint stays quiet).
+    fn document_with_model(extra: &str, body: &str) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+               <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" {extra}
+                     level="3" version="1">
+                 <model id="m">
+                   <listOfCompartments>
+                     <compartment id="c" size="1" constant="true"/>
+                   </listOfCompartments>
+                   {body}
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// The issues of one document as `rule: message` strings, in report order.
+    fn reports_of(document: &str) -> Vec<String> {
+        issues_of(document)
+            .into_iter()
+            .map(|issue| format!("{}: {}", issue.rule(), issue.message()))
+            .collect()
+    }
+
+    /// A permitted child name is not a permission: the name has to be in the namespace that
+    /// defines it. A core `<listOfGroups>` satisfies the row that permits a `groups:listOfGroups`,
+    /// and the core namespace of no Level 3 version defines such an element.
+    #[test]
+    fn a_package_element_in_the_core_namespace_is_reported() {
+        let reports = reports_of(&document_with_model("", "<listOfGroups/>"));
+        assert_eq!(reports.len(), 1, "{reports:#?}");
+        assert!(reports[0].starts_with("10102: "), "{reports:#?}");
+        assert!(
+            reports[0].contains("does not define an element of that name"),
+            "{reports:#?}"
+        );
+    }
+
+    /// The same element in its own namespace is legal, so the namespace dimension must not turn a
+    /// package document into a report.
+    #[test]
+    fn the_same_element_in_its_own_namespace_is_not_reported() {
+        let reports = reports_of(&document_with_model(
+            r#"xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+               groups:required="false""#,
+            r#"<groups:listOfGroups>
+                 <groups:group groups:id="g" groups:kind="classification"/>
+               </groups:listOfGroups>"#,
+        ));
+        assert!(reports.is_empty(), "{reports:#?}");
+    }
+
+    /// A core-owned name written in a package namespace is the other direction, and it is reported
+    /// under the container's own allowed-child rule.
+    #[test]
+    fn a_core_element_name_in_a_package_namespace_is_reported() {
+        let reports = reports_of(&document_with_model(
+            r#"xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+               xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+               groups:required="false" layout:required="false""#,
+            r#"<groups:listOfGroups>
+                 <groups:group groups:id="g" groups:kind="classification">
+                   <layout:annotation/>
+                 </groups:group>
+               </groups:listOfGroups>"#,
+        ));
+        assert_eq!(reports.len(), 1, "{reports:#?}");
+        assert!(reports[0].starts_with("groups-20302: "), "{reports:#?}");
+        assert!(
+            reports[0].contains("does not define an element of that name"),
+            "{reports:#?}"
+        );
+    }
+
+    /// A name owned by one package, written in another package's namespace: the branch where
+    /// `package_of_namespace_url` answers with a package the row does not list.
+    #[test]
+    fn a_package_element_name_in_another_package_namespace_is_reported() {
+        let reports = reports_of(&document_with_model(
+            r#"xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+               xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+               groups:required="false" layout:required="false""#,
+            r#"<groups:listOfGroups>
+                 <groups:group groups:id="g" groups:kind="classification">
+                   <layout:listOfMembers/>
+                 </groups:group>
+               </groups:listOfGroups>"#,
+        ));
+        assert_eq!(reports.len(), 1, "{reports:#?}");
+        assert!(reports[0].starts_with("groups-20302: "), "{reports:#?}");
+        assert!(
+            reports[0].contains("does not define an element of that name"),
+            "{reports:#?}"
+        );
+    }
+
+    /// `listOfSpeciesTypes` is a Level 2 core element and a Level 3 multi element, so a Level 2
+    /// document may write it in the core namespace. The row that says so is the measured one; the
+    /// 67 corpus documents that do this are the reason the table has a second dimension.
+    #[test]
+    fn a_level_two_document_may_write_its_species_type_list_in_the_core_namespace() {
+        let document = r#"<?xml version="1.0" encoding="UTF-8"?>
+           <sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4">
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="c" size="1"/>
+               </listOfCompartments>
+               <listOfSpeciesTypes>
+                 <speciesType id="t"/>
+               </listOfSpeciesTypes>
+             </model>
+           </sbml>"#;
+        let issues = super::tests::rules_of(document);
+        assert!(
+            !issues.contains("10102"),
+            "a Level 2 species-type list is a core element: {issues:?}"
+        );
+
+        // The same list in a Level 3 document is *not* a core element: the flag is
+        // `core_in_level_2`, so the name is the multi package's alone from Level 3 on.
+        let reports = reports_of(&document_with_model("", "<listOfSpeciesTypes/>"));
+        assert_eq!(reports.len(), 1, "{reports:#?}");
+        assert!(reports[0].starts_with("10102: "), "{reports:#?}");
+        assert!(
+            reports[0].contains("does not define an element of that name"),
+            "{reports:#?}"
         );
     }
 
