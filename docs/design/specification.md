@@ -114,7 +114,7 @@ identifier cannot be confused with a free-form string.
 | --- | --- |
 | the container, the model and the core objects | [`Sbml`](crate::Sbml), [`core`](crate::core) |
 | the MathML formulas | [`math`](crate::math): a typed tree over the subset SBML uses |
-| the extension packages with typed support | [`constraint`](crate::constraint), [`layout`](crate::layout), [`qual`](crate::qual), [`comp`](crate::comp), [`groups`](crate::groups), [`multi`](crate::multi), [`req`](crate::req) |
+| the extension packages with typed support | `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual`, `req`: [`arrays`](crate::arrays), [`comp`](crate::comp), [`distrib`](crate::distrib), [`dyn`](crate::dyn), [`constraint`](crate::constraint) (FBC), [`groups`](crate::groups), [`layout`](crate::layout), [`multi`](crate::multi), [`qual`](crate::qual), [`req`](crate::req) |
 | a package written outside this crate | [`extension`](crate::extension): the cast to a package's view and the injection of its rules |
 | the XML document itself | [`xml`](crate::xml), a thin layer over [`biodivine_lib_xml_dom`] |
 | the conformance rules | [`Sbml::validate`](crate::Sbml::validate), [`RuleSet`](crate::RuleSet), [`SbmlIssue`](crate::SbmlIssue) |
@@ -136,10 +136,12 @@ validation works.
 
 * **It does not simulate.** Reading, editing and validating a model is the whole of it; nothing here
   computes a steady state or a trajectory.
-* **It does not implement the *recommended* and *good practice* rules.** Only the *required* rules of
-  the standard are checked, plus the lints this library raises on its own initiative (which are
-  reported with a different [`RuleKind`](crate::RuleKind) and never take part in a comparison against
-  the standard).
+* **It does not implement every rule of the standard, and none of the `consistency` or `modeling`
+  rules.** Of the `validation` rules it can report the ones
+  [`rule_coverage`](crate::documentation::rule_coverage) lists as `implemented`: 125 of the 189 core
+  rules of Level 3 Version 2, and part or all of ten packages, with the gap named per rule. The lints
+  this library raises on its own initiative are reported with a different
+  [`RuleKind`](crate::RuleKind) and never take part in a comparison against the standard.
 * **It does not model the Rendering and Spatial Processes packages with typed objects.** Their
   elements are readable and editable through the raw XML layer and the general structural rules apply
   to them, but there are no wrappers and no package-specific checks; the coverage page records the

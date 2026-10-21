@@ -25,12 +25,14 @@
 //! The obvious implementation - report every attribute in a package namespace that the element's row
 //! of the attribute tables does not list - was built, measured and removed: the element tables are
 //! the *crate's* summary of several specifications, and their holes are not defects of the documents.
-//! The measurement (a corpus walk, `notes/g42-report.md` section 5) found legitimate attributes that
-//! no row names (`layout:originOfText` on a `<textGlyph>`, whose row spells it `layout:originText`;
-//! `layout:metaIdRef` on a `<curveSegment>`, which has no row entry at all), so the wholesale form
-//! reported valid documents. A per-rule row cannot do that: it names the element and the attributes
-//! it permits, and it is added only where the specification states the constraint and the corpus can
-//! check it.
+//! The corpus shows legitimate attributes that no row names, so the wholesale form reported valid
+//! documents: Layout documents write `layout:originOfText` 827 times
+//! (`grep -rho layout:originOfText syntactic --include='*.xml' | wc -l`) while the `textGlyph` row
+//! spells `layout:originText`, and the `curveSegment` row lists `xsi:type` alone while the
+//! specification's schema declares `layout:metaidRef` on a curve segment
+//! (`RelaxNG/sbml-layout/sbml-layout.rng`). A per-rule row cannot do that: it names the element and
+//! the attributes it permits, and it is added only where the specification states the constraint and
+//! the corpus can check it.
 use crate::constants::namespaces::{Namespace, NS_ARRAYS, NS_DISTRIB, NS_DYN, NS_MULTI};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;

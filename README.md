@@ -10,8 +10,16 @@
 
 This crate provides a Rust interface for reading, editing, and validating Systems Biology Markup Language (SBML) files. Main features:
 
- - [x] Complete support for the SBML Level 3 Version 2 core specification.
- - [x] Validation of the *required* SBML conformance rules, including validation of proper namespace usage.
+ - [x] A typed object model of the SBML Level 3 Version 2 core specification, and of ten Level 3
+   packages: `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` and
+   `req`. [`docs/design/package-coverage.md`](docs/design/package-coverage.md) states what is typed,
+   what is not, and why.
+ - [x] Validation of the conformance rules this crate implements, reported under the specification's
+   own rule ids: for Level 3 Version 2, 125 of the 189 core rules of kind `validation` carry the
+   status `implemented` in `spec-coverage/rules.csv` and 64 do not, and
+   [`docs/design/rule-coverage.md`](docs/design/rule-coverage.md) lists every rule with the gap
+   named. Only rules of that kind are checked: the `consistency` and `modeling` rules of the
+   standard are not, and neither is a rule the page lists as missing.
  - [x] Ability to (safely) edit invalid or partially corrupted files (e.g. to fix errors).
  - [x] Full access to the underlying XML document through the [`biodivine-lib-xml-dom`](https://github.com/sybila/biodivine-lib-xml-dom) interface.
  - [x] `Annotation`, `Notes` and other custom XML/HTML elements are fully accessible as raw `XmlElement` objects.

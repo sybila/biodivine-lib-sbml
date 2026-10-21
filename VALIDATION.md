@@ -261,8 +261,8 @@ and `10403/10403-pass-00-06-l3v2.xml` (a Level 2 core namespace inside the RDF o
 binding of the core namespace on a root that is itself in another namespace) and
 `spatial-20101/spatial-20101-fail-01-01-sev2-l3v1.xml` (the Spatial namespace on a document
 without spatial content). The lint runs for every document that is validated, independently of the
-rest of the validation: the two `20101` documents report a `SANITY_CHECK` error as well, and their
-lint line exists because the lint is not skipped when the type check fails. The number is recorded
+rest of the validation: the two `20101` documents report rule `20101` as well, and their lint line
+exists because the lint is not skipped when a specification rule fails. The number is recorded
 in the snapshot, so a change to it is either a change of the corpus or a change of the lint, and
 should be reviewed as one of the two.
 
@@ -648,14 +648,14 @@ The same applies to `compartment@constant` and `parameter@constant` (default `tr
 rows of the table. A caller that follows the documented read therefore cannot panic on a valid
 document of any level this crate models, and the panic inventory over the whole corpus is empty.
 
-##### The one `SANITY_CHECK` line with multiplicity three
+##### `SANITY_CHECK` is a regression signal
 
-The recorded issue dump has exactly one `SANITY_CHECK` line whose count is greater than one
-(`comp-20202-fail-01-01-01016-sev2-l3v1.xml`, three reports), and it is the signature of a defect
-rather than of the document: `src/core/validation/type_check.rs:131` re-checks each typed attribute
-once per attribute of its element, so a root with three attributes reports one bad value three times.
-The fix moves every type-check multiplicity in the corpus and is therefore its own unit; when it
-lands, that line must become a plain `1` and nothing else should move.
+The recorded issue dump holds no `SANITY_CHECK` line at all
+(`grep -c SANITY_CHECK scripts/full-corpus-baseline/test_suite_issues.txt.sorted` prints `0`), and
+that zero is the value the section guards: the diagnostic is the type check's fallback for a problem
+that no specification rule states, so a count above zero means the crate has started reporting
+something it cannot attribute, and `scripts/snapshot_diff.py` over two recordings names the document
+that gained it.
 
 ##### `not-validated` is a regression signal
 

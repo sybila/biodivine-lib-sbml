@@ -148,17 +148,17 @@ impl Sbml {
     /// Version 1 and was removed in Version 3, and FBC Version 1's `listOfFluxBounds` is an unknown
     /// child of `<model>` in the Version 2 table. A document that declares another published version
     /// of the package is therefore not validated against this version's tables; its content is that
-    /// version's business, and supporting a second version is a per-version delta in the tables
-    /// (measured in `notes/g42-report.md` section 4.1, together with what happens when the deltas are
-    /// missing).
+    /// version's business, and supporting a second version is a per-version delta in the tables.
     ///
     /// This gate and the requirement gate of the type check (`20222` and its siblings) are a pair,
     /// and that is worth knowing before relaxing either: the required *read* of a package attribute
     /// (`Model::strict`, for example) panics when the attribute is absent, and what keeps it away from
     /// such a document is the `not-validated` short-circuit that the requirement report triggers.
-    /// Relaxing this gate alone therefore turns a report into a panic (587 documents of the corpus),
-    /// and relaxing the tables alone reports every requirement of this version on every other version
-    /// of the package (147 unexpected reports of the corpus, 0 gained).
+    /// Relaxing this gate alone therefore turns a report into a panic on the documents whose typed
+    /// view the requirement report currently removes from the walk, and relaxing the tables alone
+    /// reports every requirement of this version on every other version of the package. Both
+    /// directions are pinned by `a_document_that_binds_another_package_version_is_not_checked_against_these_tables`
+    /// in `src/constraint/validation/tests/package_version.rs`.
     ///
     /// # Example
     ///

@@ -63,8 +63,8 @@ fn an_fbc_property_is_read_in_the_namespace_the_document_binds() {
 fn a_document_that_binds_another_package_version_is_not_checked_against_these_tables() {
     // `model@fbc:strict` is required by FBC Version 2 and by neither Version 1 nor Version 3, and
     // the crate's table states the Version 2 requirement. A document that uses another version is
-    // therefore not reported for it; doing so was a measured regression (65 unexpected events,
-    // `notes/g42-report.md`).
+    // therefore not reported for it: reporting it would state every requirement of this version on
+    // every other version of the package. The assertions below pin both directions.
     let modelled = Sbml::read_str(&document_with_fbc_version(FBC_NAMESPACE_URLS[1], "")).unwrap();
     assert!(modelled.declares_modelled_package(crate::NS_FBC));
     let reported = issues_of(&modelled);
