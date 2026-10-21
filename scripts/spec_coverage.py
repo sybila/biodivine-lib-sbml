@@ -47,10 +47,25 @@ kind: ``src/lib.rs`` documents both as already satisfied by the XML layer (a doc
 UTF-8 and structurally well formed), so no id is emitted and the id is documented rather than
 reported.
 
+Counter-derived rule ids
+------------------------
+
+One appendix prints its rule ids from a counter instead of writing them down: the Arrays draft
+(``sbml-level-3/version-1/arrays/spec/apdx-validation.tex``) defines a print macro and five
+``\\setcounter`` bases, so a rule's id is its position in its subsection. The pattern that recognises
+the definition is ``COUNTER_PRINT_DEFINITION``, and ``counter_rules`` reads the definition, the bases
+and the calls. The ids are therefore *positional*: inserting or deleting a rule renumbers the rules
+after it in that subsection, and the five bases are written by hand, so a revision that adds or
+removes a subsection moves the bases of the subsections after it. The matrix note of those rows says
+so. The compiled document prints the same 44 ids, so the derivation can be checked against the PDF
+(``pdftotext sbml-arrays-r0.3a.pdf - | grep -oE 'arrays-[0-9]{5}' | sort -u`` prints 44 ids), and
+``check_counter_derivation`` holds the derivation to the five ranges every run.
+
 Usage::
 
     python3 scripts/spec_coverage.py --spec /path/to/sbml-specifications
     python3 scripts/spec_coverage.py --spec ... --check   # fail if the outputs are stale
+    python3 scripts/spec_coverage.py --self-test          # the counter derivation, without a checkout
 """
 
 from __future__ import annotations
@@ -99,10 +114,160 @@ MACRO_KIND = {
 # extension macros take a second group with the rule text, which we ignore.
 RULE_CALL = re.compile(r"\\([A-Za-z]+)\{([A-Za-z0-9_.\-]+)\}")
 
-# ``\rule{0.15in}{0.5pt}`` is a LaTeX layout command, not a rule; the macro table already
-# excludes it, but a few proposals use counter-based ids (``\arabic{...}``) that we cannot
-# resolve, so we detect and report them instead of silently dropping them.
-COUNTER_BASED = re.compile(r"\\[A-Za-z]+\{[A-Za-z0-9_.\-]+-\\arabic\{[A-Za-z]+\}\}")
+# ``\rule{0.15in}{0.5pt}`` is a LaTeX layout command, not a rule, and the macro table already
+# excludes it. The two patterns below are the other spelling of a rule id: one an appendix *prints*
+# from a counter instead of writing it down. See "Counter-derived rule ids" below.
+#
+# Matches the definition of a print macro, which is also the detection predicate for an appendix
+# that derives its ids:
+#
+#   \newcommand{\printValid}{\validRule{arrays-\arabic{arraysCtr}\addtocounter{arraysCtr}{1}}}
+#
+# The definition names the id prefix, the counter and the kind of rule the print macro reports.
+COUNTER_PRINT_DEFINITION = re.compile(
+    r"\\newcommand\{\\(?P<print>[A-Za-z]+)\}"
+    r"\{\\(?P<kind>[A-Za-z]+)\{(?P<prefix>[A-Za-z0-9_.\-]+)-\\arabic\{(?P<counter>[A-Za-z]+)\}"
+    r"\\addtocounter\{(?P=counter)\}\{1\}\}\}"
+)
+
+# ``\setcounter{arraysCtr}{10201}``: the base of one number series.
+COUNTER_SET = re.compile(r"\\setcounter\{(?P<counter>[A-Za-z]+)\}\{(?P<value>[0-9]+)\}")
+
+# ``\printValid`` and any other print macro, as a call rather than as the name inside a definition.
+# The lookahead keeps ``\printValidity`` from matching ``\printValid``.
+PRINT_CALL = re.compile(r"\\([A-Za-z]+)(?![A-Za-z])")
+
+# A LaTeX comment runs from an unescaped `%` to the end of its line.
+LATEX_COMMENT = re.compile(r"(?<!\\)%.*")
+
+
+def _strip_comment(line: str) -> str:
+    """The line with its LaTeX comment removed."""
+
+    return LATEX_COMMENT.sub("", line)
+
+
+def counter_print_macros(text: str) -> dict[str, tuple[str, str, str]]:
+    """``{print macro: (kind, id prefix, counter)}`` for an appendix that derives its ids.
+
+    Empty for every appendix that writes its ids down, which is every appendix but the Arrays
+    draft. The kind comes from the macro the definition wraps, so an appendix with one print macro
+    per kind (``\\printValid`` and ``\\printModeling``) is read one call at a time rather than
+    assumed to be all one kind.
+    """
+
+    macros: dict[str, tuple[str, str, str]] = {}
+    for line in text.splitlines():
+        for match in COUNTER_PRINT_DEFINITION.finditer(_strip_comment(line)):
+            kind = MACRO_KIND.get(match.group("kind"), "unknown")
+            macros[match.group("print")] = (kind, match.group("prefix"), match.group("counter"))
+    return macros
+
+
+def counter_rules(text: str) -> dict[str, str]:
+    """``{rule_id: kind}`` for the rules an appendix prints from a counter.
+
+    The Arrays draft is the one appendix in the checkout whose rule ids are positions rather than
+    literals. It defines a counter and one print macro per rule kind:
+
+        \\newcounter{arraysCtr}
+        \\newcommand{\\printValid}{\\validRule{arrays-\\arabic{arraysCtr}\\addtocounter{arraysCtr}{1}}}
+        \\newcommand{\\printModeling}{\\modelingRule{arrays-\\arabic{arraysCtr}\\addtocounter{arraysCtr}{1}}}
+
+    so a call *prints* the counter's current value and *then* increments it. Five
+    ``\\setcounter{arraysCtr}{...}`` lines, one per subsection, set the base of each number series
+    (10101, 10201, 20101, 20201 and 20301), which is why the id of a rule is its position in its
+    subsection: inserting or deleting a rule renumbers the rules after it in that subsection, and
+    because the five bases are literals a revision that adds or removes a subsection moves the bases
+    of the subsections after it. A later subsection's ids do not move on their own, since its base is
+    not derived from the length of an earlier series.
+
+    Two details decide whether the count is right:
+
+      * the definition line names its own macro in the first brace group, so a scan for the print
+        macro finds it once more than the number of calls (45 occurrences of ``\\printValid``
+        against 44 live calls). The definition line is dropped, which is what this function does
+        rather than what a reader of the count has to remember;
+      * a call inside a commented-out rule takes no number. The LaTeX comment is stripped before
+        the line is read, so the seven commented calls of the Arrays appendix do not count. The
+        three live calls that are *indented* do count, which is why the count is not a line-anchored
+        grep: a ``^\\printValid`` pattern reports 41.
+
+    A duplicate id is a hard failure: two live calls that print the same number mean the counter was
+    reset in the middle of a series, and the matrix would silently lose a rule.
+    """
+
+    macros = counter_print_macros(text)
+    if not macros:
+        return {}
+
+    counters: dict[str, int] = {}
+    rules: dict[str, str] = {}
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = _strip_comment(raw)
+        if COUNTER_PRINT_DEFINITION.search(line) is not None:
+            # The definition names its own macro; counting it as a call would add one rule per kind.
+            continue
+        for match in COUNTER_SET.finditer(line):
+            counters[match.group("counter")] = int(match.group("value"))
+        for match in PRINT_CALL.finditer(line):
+            definition = macros.get(match.group(1))
+            if definition is None:
+                continue
+            kind, prefix, counter = definition
+            if counter not in counters:
+                raise SystemExit(
+                    f"line {number}: \\{match.group(1)} prints the counter '{counter}', which no "
+                    "\\setcounter line set before it."
+                )
+            rule_id = f"{prefix}-{counters[counter]}"
+            if rule_id in rules:
+                raise SystemExit(
+                    f"line {number}: the derived rule id '{rule_id}' occurs twice; a counter that "
+                    "is reset inside a number series renumbers the rules after it."
+                )
+            rules[rule_id] = kind
+            counters[counter] += 1
+    return rules
+
+
+#: The id ranges the counter derivation has to produce, written out here rather than compared with
+#: the derivation itself: five series, one per subsection of the Arrays appendix, of 2, 13, 16, 5 and
+#: 8 rules. The compiled specification prints exactly these 44 ids
+#: (``pdftotext sbml-arrays-r0.3a.pdf - | grep -oE 'arrays-[0-9]{5}' | sort -u``).
+COUNTER_DERIVATION_EXPECTATIONS: dict[str, tuple[tuple[int, int], ...]] = {
+    "arrays": ((10101, 2), (10201, 13), (20101, 16), (20201, 5), (20301, 8)),
+}
+
+
+def check_counter_derivation(spec: Path) -> None:
+    """Fail when the counter derivation of an appendix is not the rule list it has to be.
+
+    The matrix is generated from the derivation, so a derivation that silently undercounts would
+    make rules disappear from every table built on the matrix without any gate noticing. The check
+    is the one place the expected numbers are written down. It is skipped for a checkout that does
+    not hold the appendix (a checkout older than the Arrays draft still generates as it did).
+    """
+
+    for target in targets(spec):
+        expected = COUNTER_DERIVATION_EXPECTATIONS.get(target.package)
+        if expected is None or target.appendix is None or not target.appendix.exists():
+            continue
+        text = target.appendix.read_text(encoding="utf-8", errors="replace")
+        rules = counter_rules(text)
+        prefix = f"{target.package}-"
+        derived = sorted(
+            int(rule_id[len(prefix) :]) for rule_id in rules if rule_id.startswith(prefix)
+        )
+        wanted = [value for base, count in expected for value in range(base, base + count)]
+        if derived != wanted:
+            missing = sorted(set(wanted) - set(derived))
+            surplus = sorted(set(derived) - set(wanted))
+            raise SystemExit(
+                f"{target.appendix}: the counter derivation produced {len(derived)} ids, not the "
+                f"{len(wanted)} the appendix has to state. Missing: {missing}. Unexpected: "
+                f"{surplus}."
+            )
 
 
 @dataclass
@@ -159,7 +324,8 @@ def targets(spec: Path) -> list[Target]:
         Target("3", "1", "distrib", l3v1("distrib", "") / "apdx-validation.tex", None),
         Target("3", "1", "req", l3v1("req", "specification") / "apdx-validation.tex", None),
         Target("3", "1", "arrays", l3v1("arrays", "spec") / "apdx-validation.tex", None,
-               "proposal draft; rule ids are counter-based and not stable"),
+               "proposal draft; rule ids are positions in a subsection, so an inserted rule "
+               "renumbers the rules after it"),
         # Level 3, version 2.
         Target("3", "2", "core", l3v2("core", "spec") / "apdx-validation.tex",
                l3v2("core", "spec") / "validation-rules"),
@@ -180,6 +346,12 @@ def parse_appendix(path: Path) -> dict[str, str]:
         kind = MACRO_KIND.get(macro)
         if kind is not None:
             rules.setdefault(rule_id, kind)
+    # An appendix whose ids are printed from a counter never writes them down, so the scan above
+    # finds none of them. The two spellings can coexist, so this is an addition rather than an
+    # alternative: a literal id wins over a derived one, and no counter id is lost when an appendix
+    # also names a rule in prose.
+    for rule_id, kind in counter_rules(text).items():
+        rules.setdefault(rule_id, kind)
     return rules
 
 
@@ -431,18 +603,81 @@ def render_markdown(rows: list[dict[str, str]]) -> str:
     return "\n".join(lines)
 
 
+def self_test() -> int:
+    """Exercise the counter derivation on an appendix written for the test.
+
+    The synthetic appendix has three rules in the shape the Arrays draft uses, one of them indented
+    and one of them a modelling rule, and one commented-out rule that takes no number. The second
+    document inserts one rule after the first, which is the property a reader of the Arrays ids needs
+    to believe: every later id of the series moves. A later series keeps its ids, because its
+    ``\setcounter`` base is a literal and nothing derives it from the length of an earlier series.
+    """
+
+    base = r"""
+\newcounter{demoCtr}
+\newcommand{\printValid}{\validRule{demo-\arabic{demoCtr}\addtocounter{demoCtr}{1}}}
+\newcommand{\printModeling}{\modelingRule{demo-\arabic{demoCtr}\addtocounter{demoCtr}{1}}}
+
+\subsubsection*{General rules}
+\setcounter{demoCtr}{30101}
+\printValid{The first rule.}
+  \printValid{The second rule, indented like three live rules of the Arrays appendix.}
+% \printValid{The seventh commented-out rule takes no number.}
+
+\subsubsection*{Modelling rules}
+\setcounter{demoCtr}{30201}
+\printModeling{A modelling rule.}
+"""
+    first = counter_rules(base)
+    if first != {"demo-30101": "validation", "demo-30102": "validation", "demo-30201": "modeling"}:
+        raise SystemExit(f"self-test: the derivation of the synthetic appendix is wrong: {first}")
+
+    inserted = base.replace(
+        "  \\printValid{The second rule, indented like three live rules of the Arrays appendix.}",
+        "  \\printValid{The second rule.}\n  \\printValid{The inserted rule.}",
+    )
+    second = counter_rules(inserted)
+    if second != {
+        "demo-30101": "validation",
+        "demo-30102": "validation",
+        "demo-30103": "validation",
+        "demo-30201": "modeling",
+    }:
+        raise SystemExit(f"self-test: an inserted rule did not shift the series: {second}")
+    # The last series did not move here, because the insertion was in the first one; the previous
+    # assertion is what states the within-series shift, and this one that the count follows the file.
+    if len(second) != len(first) + 1:
+        raise SystemExit("self-test: the inserted rule did not add exactly one id.")
+
+    kinds = sorted(first.values())
+    if kinds != ["modeling", "validation", "validation"]:
+        raise SystemExit(f"self-test: the kind of a call is not the kind of its print macro: {kinds}")
+    print("counter derivation self-test: 3 ids, kinds split 2 validation / 1 modelling, one rule")
+    print("inserted shifts every later id of the series.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--spec", type=Path, required=True, help="path to the sbml-specifications checkout")
+    parser.add_argument("--spec", type=Path, default=None,
+                        help="path to the sbml-specifications checkout (required unless --self-test)")
     parser.add_argument("--crate", type=Path, default=Path(__file__).resolve().parent.parent,
                         help="path to the biodivine-lib-sbml crate (default: the crate containing this script)")
     parser.add_argument("--out", type=Path, default=None, help="output directory (default: <crate>/spec-coverage)")
     parser.add_argument("--check", action="store_true", help="verify the outputs are up to date instead of writing")
+    parser.add_argument("--self-test", action="store_true",
+                        help="exercise the counter derivation on a synthetic appendix and exit")
     args = parser.parse_args()
+
+    if args.self_test:
+        return self_test()
+    if args.spec is None:
+        parser.error("--spec is required unless you pass --self-test")
 
     spec: Path = args.spec
     crate: Path = args.crate
     out: Path = args.out or crate / "spec-coverage"
+    check_counter_derivation(spec)
     rows = build_rows(spec, crate)
     markdown = render_markdown(rows)
 

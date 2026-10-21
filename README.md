@@ -162,7 +162,10 @@ Future roadmap, including estimated development priorities:
  - [ ] Support for SBML packages. A checked item has typed objects for every element the package
    adds; the package's *validation* rules are a separate matter, and each checked item says how many
    of them are checked in full (`documentation::rule_coverage` has the per-rule detail).
-   * [ ] **[low]** Arrays
+   * [x] **[low]** Arrays (`arrays`: 37 of its 44 rules, plus `arrays-10204`, which is core rule 10201
+     word for word and is reported under the core id. The package is a draft, "Version 0.3 alpha XX
+     September 2015", and its appendix prints its rule ids from a counter, so the ids are positions;
+     `src/arrays` says so)
    * [x] **[medium]** Hierarchical model composition (`comp`: 59 of its 101 rules)
    * [x] **[medium]** Distributions (`distrib`: 46 of its 52 rules, plus the extension of core rule
      10205 it states. The released specification is Version 1 Release 1 (2 April 2020), and the

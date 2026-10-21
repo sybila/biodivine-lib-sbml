@@ -19,15 +19,17 @@ const PAGE: &str = include_str!("../../docs/design/package-coverage.md");
 /// lists its ids and pins them with a test that compares the list with the rule table and with
 /// `validated-rules.txt`. A package that gains such an inventory joins this list, which is what makes a
 /// row's `module page` token mean something.
-const MODULE_PAGES: &[&str] = &["comp", "distrib", "dyn", "groups", "multi", "req"];
+const MODULE_PAGES: &[&str] = &["arrays", "comp", "distrib", "dyn", "groups", "multi", "req"];
 
 /// The rules the crate checks under the id of a rule that belongs to another package, per package.
 ///
 /// The page subtracts these from a package's rule count so that the "unchecked" column does not
-/// claim a rule the crate does check. One entry exists today: `distrib-10205` widens the permitted
+/// claim a rule the crate does check. Two entries exist today: `distrib-10205` widens the permitted
 /// `definitionURL` values of core rule 10205, and the crate reports a violation of it under `10205`
-/// (`crate::distrib` states why). The list is what a package that adds a second such rule must edit.
-const CHECKED_UNDER_ANOTHER_ID: &[(&str, usize)] = &[("distrib", 1)];
+/// (`crate::distrib` states why); `arrays-10204` is core rule `10201` word for word, and the crate
+/// reports a `<math>` in the wrong namespace under `10201` (`crate::arrays` states why). The list is
+/// what a package that adds a third such rule must edit.
+const CHECKED_UNDER_ANOTHER_ID: &[(&str, usize)] = &[("arrays", 1), ("distrib", 1)];
 
 /// One row of the page's table, as the numbers this module checks.
 struct Row {
@@ -504,7 +506,7 @@ fn the_lint_names_exactly_the_untyped_packages() {
         .collect::<Vec<_>>();
     assert_eq!(
         named,
-        vec!["arrays", "render", "spatial"],
+        vec!["render", "spatial"],
         "The `unmodelled-package` lint names the packages this crate does not type."
     );
     // The page's `typed` column says the same of the three, and of no other package.

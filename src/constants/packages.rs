@@ -151,6 +151,17 @@ pub(crate) const PACKAGE_VERSIONS: &[PackageVersion] = &[
         generation: LevelVersion::L3V1,
         modelled: true,
     },
+    // Arrays: one namespace, the one the specification's RelaxNG schema declares
+    // (`RelaxNG/sbml-arrays/sbml-arrays.rng:15`) and the URL rule `arrays-10101` states. The package is
+    // a draft ("Arrays Specification Version 0.3 alpha XX September 2015") and no document of the
+    // compiled corpus binds it; the crate's tables are the draft's one appendix, whose 44 rule ids are
+    // positions in a counter (`scripts/spec_coverage.py`).
+    PackageVersion {
+        prefix: "arrays",
+        url: "http://www.sbml.org/sbml/level3/version1/arrays/version1",
+        generation: LevelVersion::L3V1,
+        modelled: true,
+    },
     // Multistate, Multicomponent and Multicompartment Species: one namespace, shared by the sixteen
     // released revisions of the specification (1.0.1 to 1.1.2), so one row.
     PackageVersion {
@@ -206,9 +217,10 @@ pub(crate) fn modelled_url_of(prefix: &str) -> Option<&'static str> {
 mod tests {
     use super::*;
     use crate::constants::namespaces::{
-        level_version_of_namespace, COMP_NAMESPACE_URLS, DISTRIB_NAMESPACE_URLS,
-        DYN_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, KNOWN_NAMESPACES,
-        LAYOUT_NAMESPACE_URLS, MULTI_NAMESPACE_URLS, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS,
+        level_version_of_namespace, ARRAYS_NAMESPACE_URLS, COMP_NAMESPACE_URLS,
+        DISTRIB_NAMESPACE_URLS, DYN_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS,
+        KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS, MULTI_NAMESPACE_URLS, QUAL_NAMESPACE_URLS,
+        REQ_NAMESPACE_URLS,
     };
     use std::collections::BTreeSet;
 
@@ -224,6 +236,7 @@ mod tests {
             ("multi", MULTI_NAMESPACE_URLS),
             ("distrib", DISTRIB_NAMESPACE_URLS),
             ("dyn", DYN_NAMESPACE_URLS),
+            ("arrays", ARRAYS_NAMESPACE_URLS),
         ]
     }
 

@@ -9,6 +9,7 @@
 use crate::document::PySbml;
 use crate::element::PyElement;
 use crate::error::value_err;
+use crate::generated::arrays::*;
 use crate::generated::comp::*;
 use crate::generated::req::*;
 use crate::list::{PySbmlClass, PySbmlList};
@@ -395,6 +396,71 @@ impl PyDistribInput {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyUncertainty::from(created))
+            }
+        }
+    }
+
+    /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn dimensions(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+    }
+
+    /// Creates the `dimensions` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_dimensions(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn indices(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::core::SBase>::indices(&self.inner))
+            .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
+    }
+
+    /// Creates the `indices` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_indices(&self) -> PyResult<PySbmlList> {
+        let view =
+            <biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::core::SBase>::indices(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
             }
         }
     }
@@ -886,6 +952,68 @@ impl PyDrawFromDistribution {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyUncertainty::from(created))
+            }
+        }
+    }
+
+    /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn dimensions(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+    }
+
+    /// Creates the `dimensions` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_dimensions(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn indices(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::indices(&self.inner))
+            .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
+    }
+
+    /// Creates the `indices` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_indices(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::indices(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
             }
         }
     }
@@ -1502,6 +1630,68 @@ impl PyUncertParameter {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyUncertainty::from(created))
+            }
+        }
+    }
+
+    /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn dimensions(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+    }
+
+    /// Creates the `dimensions` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_dimensions(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn indices(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::core::SBase>::indices(&self.inner))
+            .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
+    }
+
+    /// Creates the `indices` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_indices(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::core::SBase>::indices(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
             }
         }
     }
@@ -2269,6 +2459,75 @@ impl PyUncertSpan {
         }
     }
 
+    /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn dimensions(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+    }
+
+    /// Creates the `dimensions` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_dimensions(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn indices(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::core::SBase>::indices(
+                &self.inner,
+            ),
+        )
+        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
+    }
+
+    /// Creates the `indices` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_indices(&self) -> PyResult<PySbmlList> {
+        let view =
+            <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::core::SBase>::indices(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
+            }
+        }
+    }
+
     /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
@@ -2913,6 +3172,75 @@ impl PyUncertainty {
                 );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyUncertainty::from(created))
+            }
+        }
+    }
+
+    /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn dimensions(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+    }
+
+    /// Creates the `dimensions` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_dimensions(&self) -> PyResult<PySbmlList> {
+        let view = <biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
+    ///
+    /// The list is a view of the document: reading an item reads the element, and appending or
+    /// removing an item edits the document.
+    #[getter]
+    fn indices(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(
+            &<biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::core::SBase>::indices(
+                &self.inner,
+            ),
+        )
+        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
+    }
+
+    /// Creates the `indices` child element if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item of a
+    /// package list declares that package in the document.
+    fn create_indices(&self) -> PyResult<PySbmlList> {
+        let view =
+            <biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::core::SBase>::indices(
+                &self.inner,
+            );
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = XmlWrapper::xml_element(&self.inner)
+                    .element()
+                    .document()
+                    .create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
             }
         }
     }

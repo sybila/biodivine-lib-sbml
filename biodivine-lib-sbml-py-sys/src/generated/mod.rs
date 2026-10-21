@@ -6,6 +6,7 @@
 //! and moved to the manifest's explicit-exception list with a reason. `make bindings` regenerates
 //! and checks both.
 
+pub(crate) mod arrays;
 pub(crate) mod comp;
 pub(crate) mod constraint;
 pub(crate) mod core;
@@ -25,6 +26,8 @@ use pyo3::prelude::*;
 
 /// Adds every generated wrapper class to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<arrays::PyDimension>()?;
+    module.add_class::<arrays::PyIndex>()?;
     module.add_class::<comp::PyDeletion>()?;
     module.add_class::<comp::PyExternalModelDefinition>()?;
     module.add_class::<comp::PyModelDefinition>()?;

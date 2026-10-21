@@ -29,6 +29,7 @@ pub(crate) fn validate_package_rules(
     // here so that the callers see one entry point: see `crate::comp::validation`,
     // `crate::groups::validation` and `crate::req::validation`. Each of them reports only the rules
     // that a per-element table cannot express.
+    crate::arrays::validation::validate_arrays(root, issues, check)?;
     crate::comp::validation::validate_comp(root, issues, check)?;
     crate::distrib::validation::validate_distrib(root, issues, check)?;
     crate::r#dyn::validation::validate_dyn(root, issues, check)?;

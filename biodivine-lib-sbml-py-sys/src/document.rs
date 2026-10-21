@@ -19,6 +19,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyTuple, PyType};
 
 use crate::error::value_err;
+use crate::generated::arrays::{PyDimension, PyIndex};
 use crate::generated::comp::{
     PyExternalModelDefinition, PyModelDefinition, PyReplacedBy, PyReplacedElement,
 };
@@ -448,6 +449,60 @@ impl PySbml {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
+    }
+
+    /// The `listOfDimensions` child of the container, as a list of `Dimension` objects, or `None`.
+    ///
+    /// The Arrays package extends `SBase`, so the container is permitted on every SBML object,
+    /// including the document root. Its items are the axes the container is an array over.
+    #[getter]
+    fn dimensions(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<Sbml as SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+    }
+
+    /// Creates the `listOfDimensions` child if it does not exist and returns it as a list.
+    ///
+    /// The list element is written with the namespace it needs, so creating the first item declares
+    /// the Arrays package in the document.
+    fn create_dimensions(&self) -> PyResult<PySbmlList> {
+        let view = <Sbml as SBase>::dimensions(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = self.inner.root().element().document().create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
+            }
+        }
+    }
+
+    /// The `listOfIndices` child of the container, as a list of `Index` objects, or `None`.
+    ///
+    /// One index selects one element of one arrayed reference the container makes; the document root
+    /// is not an object with `SIdRef` attributes, so a list here is a document the Arrays rules do not
+    /// describe (rule `arrays-20114`), and the accessor is the same one every object has.
+    #[getter]
+    fn indices(&self) -> Option<PySbmlList> {
+        XmlChild::get_raw(&<Sbml as SBase>::indices(&self.inner))
+            .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
+    }
+
+    /// Creates the `listOfIndices` child if it does not exist and returns it as a list.
+    fn create_indices(&self) -> PyResult<PySbmlList> {
+        let view = <Sbml as SBase>::indices(&self.inner);
+        match XmlChild::get_raw(&view) {
+            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
+            None => {
+                let name = view.qualified_name(true).map_err(value_err)?;
+                let element = self.inner.root().element().document().create_element(name);
+                let created = XmlElement::new(element);
+                XmlChild::set_raw(&view, created.clone());
+                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
+            }
+        }
     }
 
     /// The `notes` child element of the container, or `None`.

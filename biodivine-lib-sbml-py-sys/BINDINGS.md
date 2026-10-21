@@ -32,21 +32,21 @@ fails when they do not add up to the inventory.
 | --- | --- | --- | --- | --- | --- |
 | `foreign` | an item re-exported from another crate | **bound** | {n/a: the other crate binds it} | The item is not this crate's type: `biodivine-lib-xml-dom` declares it, and its own `_sys` crate binds it. Python sees the one class of that crate (`biodivine_sys.xml_dom`), which is what makes the two libraries share document types instead of duplicating them. | 1 |
 | `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 18 |
-| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 106 |
-| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 251 |
-| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 103 |
-| `math-accessor` | a MathML accessor | **bound** | `<Owner>.<name>` | Returns `MathNode` (a typed formula node) or a unit conversion; both have Python classes. | 47 |
+| `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 108 |
+| `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 259 |
+| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 104 |
+| `math-accessor` | a MathML accessor | **bound** | `<Owner>.<name>` | Returns `MathNode` (a typed formula node) or a unit conversion; both have Python classes. | 48 |
 | `supertype-constructor` | the omitted constructor of a supertype | **not bound** | - (the concrete classes have constructors) | `AbstractRule`, `AbstractTerm`, `Association`, `SpeciesType` and `AbstractSpeciesFeature` are supertypes whose first declared name is that of a concrete sibling, so the crate deliberately omits their generated identity constructor: a bare element of such a type is not what a caller wants. The concrete classes (`AlgebraicRule`, `DefaultTerm`, `GeneProductRef`, `MultiSpeciesType`, `SpeciesFeature`, ...) have their constructors, and the declared form of the omitted one is still reachable through those. | 1 |
-| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 178 |
+| `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 184 |
 | `lookup` | a lookup by element or by identifier | **bound** | `<Owner>.<name>` | Answers a question about an element or a document; the element argument is the xml-dom `Element` the binding already exposes. | 3 |
-| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 1009 |
-| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 90 |
-| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 107 |
-| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 107 |
+| `trait-accessor` | an accessor provided by one of the crate's object traits | **bound** | <Owner>.<name> | A trait of this crate that provides an accessor to every implementor (`SBase`, `SimpleSpeciesReference`, `Rule`): the binding generates the accessor for each class that implements the trait, exactly as Rust provides it for each implementor. | 1211 |
+| `sbase` | a `SBase` accessor (provided to every SBML object) | **bound** | `<Owner>.<name>` | `SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, `meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class that implements it, exactly as Rust provides them for every implementor. | 92 |
+| `xml-wrapper` | the `XmlWrapper` accessor | **bound** | `<Owner>.element` | The element handle: Python exposes the xml-dom `Element` of the object, which is the escape hatch to the raw XML (attributes, children, text). | 109 |
+| `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 109 |
 | `xml-default` | the `XmlDefault` constructor | **bound** | <Owner>.default | The trait's `default(document)` is the same as the generated `new_empty(document)`; the binding exposes it under the name the Rust API gives it. | 13 |
-| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 749 |
-| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 2244 |
-| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 213 |
+| `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 763 |
+| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 2276 |
+| `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 217 |
 | `value-newtype` | an SBML value type (`SId`, `MetaId`, `SboTerm`) | **not bound** | - (a `str` in Python) | A distinct Rust type for a value, not an element wrapper: it exists so that an identifier cannot be confused with a name inside Rust. Python passes the string, and the accessor validates it (`SId::try_from`), raising `ValueError` on a malformed identifier -- which is the same error the Rust conversion produces. | 3 |
 | `value-conversion` | a `XmlPropertyType` conversion member | **not bound** | - (the accessor converts the string) | The read/write half of the attribute conversion (`try_get`, `set`, `trims_whitespace`). It is what the flattened accessors call; Python sees the value (a number, a bool, a string) and never the conversion, exactly as `XmlProperty` hides it in Rust. | 36 |
 | `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 118 |
@@ -96,11 +96,11 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6419 items** in total, of which **3119 are bound** and **3300 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6697 items** in total, of which **3357 are bound** and **3340 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **5895** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **524** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 5895 + 12 + 524 - 12 = 6419.
+The three parts add up to that total: **6171** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **526** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6171 + 12 + 526 - 12 = 6697.
 
-The second, independent measure is a scan of the crate sources, which finds 682 `pub fn`, 136 `pub struct`, 22 `pub enum`, 20 `pub trait`, 68 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The second, independent measure is a scan of the crate sources, which finds 696 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 71 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 
@@ -231,11 +231,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `Sbml::declared_package_prefix` | method | bound | Sbml.declared_package_prefix | `document` |
 | `Sbml::declares_modelled_package` | method | bound | Sbml.declares_modelled_package | `document` |
 | `Sbml::default` | method (Default) | not bound | - | `standard` |
+| `Sbml::dimensions` | method (SBase) | bound | Sbml.dimensions | `trait-accessor` |
 | `Sbml::element_names` | method (SbmlObject) | bound | Sbml.element_names | `sbml-object-identity` |
 | `Sbml::external_model_definitions` | method | bound | Sbml.external_model_definitions | `document` |
 | `Sbml::fmt` | method (Debug) | not bound | - | `standard` |
 | `Sbml::from` | method (From) | not bound | - | `standard` |
 | `Sbml::id` | method (SBase) | bound | Sbml.id | `trait-accessor` |
+| `Sbml::indices` | method (SBase) | bound | Sbml.indices | `trait-accessor` |
 | `Sbml::into` | method (Into) | not bound | - | `standard` |
 | `Sbml::is_element` | method (SbmlObject) | bound | Sbml.is_element | `sbml-object-identity` |
 | `Sbml::level` | method | bound | Sbml.level | `exception` |
@@ -352,6 +354,104 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `URL_SBML_CORE` | constant | bound | URL_SBML_CORE | `namespace-const` |
 | `URL_XSI` | constant | bound | URL_XSI | `namespace-const` |
 | `VERSION` | constant | bound | __version__ | `version-const` |
+| `arrays::Dimension` | struct | bound | Dimension | `wrapper-type` |
+| `arrays::Dimension::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `arrays::Dimension::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | Dimension.ELEMENT_NAME | `sbml-object-identity` |
+| `arrays::Dimension::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | Dimension.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `arrays::Dimension::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `arrays::Dimension::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `arrays::Dimension::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Dimension.XSI_TYPE | `sbml-object-identity` |
+| `arrays::Dimension::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `arrays::Dimension::annotation` | method (SBase) | bound | Dimension.annotation | `trait-accessor` |
+| `arrays::Dimension::array_dimension` | method | bound | Dimension.array_dimension | `property` |
+| `arrays::Dimension::borrow` | method (Borrow) | not bound | - | `standard` |
+| `arrays::Dimension::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `arrays::Dimension::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `arrays::Dimension::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `arrays::Dimension::cbo_term` | method (SBase) | bound | Dimension.cbo_term | `trait-accessor` |
+| `arrays::Dimension::changed_maths` | method (SBase) | bound | Dimension.changed_maths | `trait-accessor` |
+| `arrays::Dimension::clone` | method (Clone) | not bound | - | `standard` |
+| `arrays::Dimension::clone_from` | method (Clone) | not bound | - | `standard` |
+| `arrays::Dimension::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `arrays::Dimension::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `arrays::Dimension::dimensions` | method (SBase) | bound | Dimension.dimensions | `trait-accessor` |
+| `arrays::Dimension::element_names` | method (SbmlObject) | bound | Dimension.element_names | `sbml-object-identity` |
+| `arrays::Dimension::fmt` | method (Debug) | not bound | - | `standard` |
+| `arrays::Dimension::from` | method (From) | not bound | - | `standard` |
+| `arrays::Dimension::id` | method | bound | Dimension.id | `property` |
+| `arrays::Dimension::indices` | method (SBase) | bound | Dimension.indices | `trait-accessor` |
+| `arrays::Dimension::into` | method (Into) | not bound | - | `standard` |
+| `arrays::Dimension::is_element` | method (SbmlObject) | bound | Dimension.is_element | `sbml-object-identity` |
+| `arrays::Dimension::matches_element` | method (SbmlObject) | bound | Dimension.matches_element | `sbml-object-identity` |
+| `arrays::Dimension::meta_id` | method (SBase) | bound | Dimension.meta_id | `trait-accessor` |
+| `arrays::Dimension::name` | method | bound | Dimension.name | `property` |
+| `arrays::Dimension::new` | method | bound | Dimension.new | `constructor` |
+| `arrays::Dimension::new_axis` | method | bound | Dimension.new_axis | `constructor` |
+| `arrays::Dimension::new_empty` | method | bound | Dimension.new_empty | `constructor` |
+| `arrays::Dimension::notes` | method (SBase) | bound | Dimension.notes | `trait-accessor` |
+| `arrays::Dimension::replaced_by` | method (SBase) | bound | Dimension.replaced_by | `trait-accessor` |
+| `arrays::Dimension::replaced_elements` | method (SBase) | bound | Dimension.replaced_elements | `trait-accessor` |
+| `arrays::Dimension::sbml_root` | method (SBase) | bound | Dimension.sbml_root | `sbase` |
+| `arrays::Dimension::sbo_term` | method (SBase) | bound | Dimension.sbo_term | `trait-accessor` |
+| `arrays::Dimension::size` | method | bound | Dimension.size | `property` |
+| `arrays::Dimension::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `arrays::Dimension::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `arrays::Dimension::try_from_element` | method (SbmlObject) | bound | Dimension.try_from_element | `sbml-object-identity` |
+| `arrays::Dimension::try_into` | method (TryInto) | not bound | - | `standard` |
+| `arrays::Dimension::type_id` | method (Any) | not bound | - | `standard` |
+| `arrays::Dimension::uncertainties` | method (SBase) | bound | Dimension.uncertainties | `trait-accessor` |
+| `arrays::Dimension::uncertainty` | method (SBase) | bound | Dimension.uncertainty | `trait-accessor` |
+| `arrays::Dimension::xml_element` | method (XmlWrapper) | bound | Dimension.element | `xml-wrapper` |
+| `arrays::Index` | struct | bound | Index | `wrapper-type` |
+| `arrays::Index::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
+| `arrays::Index::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | Index.ELEMENT_NAME | `sbml-object-identity` |
+| `arrays::Index::ELEMENT_NAMESPACE` | associatedconstant (SbmlObject) | bound | Index.ELEMENT_NAMESPACE | `sbml-object-identity` |
+| `arrays::Index::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
+| `arrays::Index::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
+| `arrays::Index::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Index.XSI_TYPE | `sbml-object-identity` |
+| `arrays::Index::__clone_box` | method (DynClone) | not bound | - | `standard` |
+| `arrays::Index::annotation` | method (SBase) | bound | Index.annotation | `trait-accessor` |
+| `arrays::Index::array_dimension` | method | bound | Index.array_dimension | `property` |
+| `arrays::Index::borrow` | method (Borrow) | not bound | - | `standard` |
+| `arrays::Index::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `arrays::Index::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `arrays::Index::cast_or_activate` | method (ExtensionCast) | not bound | - | `blanket-cast` |
+| `arrays::Index::cbo_term` | method (SBase) | bound | Index.cbo_term | `trait-accessor` |
+| `arrays::Index::changed_maths` | method (SBase) | bound | Index.changed_maths | `trait-accessor` |
+| `arrays::Index::clone` | method (Clone) | not bound | - | `standard` |
+| `arrays::Index::clone_from` | method (Clone) | not bound | - | `standard` |
+| `arrays::Index::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `arrays::Index::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `arrays::Index::dimensions` | method (SBase) | bound | Index.dimensions | `trait-accessor` |
+| `arrays::Index::element_names` | method (SbmlObject) | bound | Index.element_names | `sbml-object-identity` |
+| `arrays::Index::fmt` | method (Debug) | not bound | - | `standard` |
+| `arrays::Index::from` | method (From) | not bound | - | `standard` |
+| `arrays::Index::id` | method | bound | Index.id | `property` |
+| `arrays::Index::indices` | method (SBase) | bound | Index.indices | `trait-accessor` |
+| `arrays::Index::into` | method (Into) | not bound | - | `standard` |
+| `arrays::Index::is_element` | method (SbmlObject) | bound | Index.is_element | `sbml-object-identity` |
+| `arrays::Index::matches_element` | method (SbmlObject) | bound | Index.matches_element | `sbml-object-identity` |
+| `arrays::Index::math` | method | bound | Index.math; Index.create_math | `child` |
+| `arrays::Index::math_node` | method | bound | Index.math_node | `math-accessor` |
+| `arrays::Index::meta_id` | method (SBase) | bound | Index.meta_id | `trait-accessor` |
+| `arrays::Index::name` | method | bound | Index.name | `property` |
+| `arrays::Index::new` | method | bound | Index.new | `constructor` |
+| `arrays::Index::new_empty` | method | bound | Index.new_empty | `constructor` |
+| `arrays::Index::new_for` | method | bound | Index.new_for | `constructor` |
+| `arrays::Index::notes` | method (SBase) | bound | Index.notes | `trait-accessor` |
+| `arrays::Index::referenced_attribute` | method | bound | Index.referenced_attribute | `property` |
+| `arrays::Index::replaced_by` | method (SBase) | bound | Index.replaced_by | `trait-accessor` |
+| `arrays::Index::replaced_elements` | method (SBase) | bound | Index.replaced_elements | `trait-accessor` |
+| `arrays::Index::sbml_root` | method (SBase) | bound | Index.sbml_root | `sbase` |
+| `arrays::Index::sbo_term` | method (SBase) | bound | Index.sbo_term | `trait-accessor` |
+| `arrays::Index::to_owned` | method (ToOwned) | not bound | - | `standard` |
+| `arrays::Index::try_from` | method (TryFrom) | not bound | - | `standard` |
+| `arrays::Index::try_from_element` | method (SbmlObject) | bound | Index.try_from_element | `sbml-object-identity` |
+| `arrays::Index::try_into` | method (TryInto) | not bound | - | `standard` |
+| `arrays::Index::type_id` | method (Any) | not bound | - | `standard` |
+| `arrays::Index::uncertainties` | method (SBase) | bound | Index.uncertainties | `trait-accessor` |
+| `arrays::Index::uncertainty` | method (SBase) | bound | Index.uncertainty | `trait-accessor` |
+| `arrays::Index::xml_element` | method (XmlWrapper) | bound | Index.element | `xml-wrapper` |
 | `comp::Deletion` | struct | bound | Deletion | `wrapper-type` |
 | `comp::Deletion::CONSTRUCT` | associatedconstant (SbmlObject) | not bound | - | `associated-fn-pointer` |
 | `comp::Deletion::ELEMENT_NAME` | associatedconstant (SbmlObject) | bound | Deletion.ELEMENT_NAME | `sbml-object-identity` |
@@ -372,11 +472,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `comp::Deletion::clone_from` | method (Clone) | not bound | - | `standard` |
 | `comp::Deletion::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `comp::Deletion::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::Deletion::dimensions` | method (SBase) | bound | Deletion.dimensions | `trait-accessor` |
 | `comp::Deletion::element_names` | method (SbmlObject) | bound | Deletion.element_names | `sbml-object-identity` |
 | `comp::Deletion::expected_tag_name` | method (XmlNamedSubtype) | bound | Deletion.expected_tag_name | `subtype-cast` |
 | `comp::Deletion::fmt` | method (Debug) | not bound | - | `standard` |
 | `comp::Deletion::from` | method (From) | not bound | - | `standard` |
 | `comp::Deletion::id` | method | bound | Deletion.id | `property` |
+| `comp::Deletion::indices` | method (SBase) | bound | Deletion.indices | `trait-accessor` |
 | `comp::Deletion::into` | method (Into) | not bound | - | `standard` |
 | `comp::Deletion::is_element` | method (SbmlObject) | bound | Deletion.is_element | `sbml-object-identity` |
 | `comp::Deletion::matches_element` | method (SbmlObject) | bound | Deletion.matches_element | `sbml-object-identity` |
@@ -418,10 +520,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `comp::ExternalModelDefinition::clone_from` | method (Clone) | not bound | - | `standard` |
 | `comp::ExternalModelDefinition::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `comp::ExternalModelDefinition::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::ExternalModelDefinition::dimensions` | method (SBase) | bound | ExternalModelDefinition.dimensions | `trait-accessor` |
 | `comp::ExternalModelDefinition::element_names` | method (SbmlObject) | bound | ExternalModelDefinition.element_names | `sbml-object-identity` |
 | `comp::ExternalModelDefinition::fmt` | method (Debug) | not bound | - | `standard` |
 | `comp::ExternalModelDefinition::from` | method (From) | not bound | - | `standard` |
 | `comp::ExternalModelDefinition::id` | method | bound | ExternalModelDefinition.id | `property` |
+| `comp::ExternalModelDefinition::indices` | method (SBase) | bound | ExternalModelDefinition.indices | `trait-accessor` |
 | `comp::ExternalModelDefinition::into` | method (Into) | not bound | - | `standard` |
 | `comp::ExternalModelDefinition::is_element` | method (SbmlObject) | bound | ExternalModelDefinition.is_element | `sbml-object-identity` |
 | `comp::ExternalModelDefinition::matches_element` | method (SbmlObject) | bound | ExternalModelDefinition.matches_element | `sbml-object-identity` |
@@ -465,11 +569,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `comp::ModelDefinition::clone_from` | method (Clone) | not bound | - | `standard` |
 | `comp::ModelDefinition::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `comp::ModelDefinition::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::ModelDefinition::dimensions` | method (SBase) | bound | ModelDefinition.dimensions | `trait-accessor` |
 | `comp::ModelDefinition::element_names` | method (SbmlObject) | bound | ModelDefinition.element_names | `sbml-object-identity` |
 | `comp::ModelDefinition::expected_tag_name` | method (XmlNamedSubtype) | bound | ModelDefinition.expected_tag_name | `subtype-cast` |
 | `comp::ModelDefinition::fmt` | method (Debug) | not bound | - | `standard` |
 | `comp::ModelDefinition::from` | method (From) | not bound | - | `standard` |
 | `comp::ModelDefinition::id` | method (SBase) | bound | ModelDefinition.id | `trait-accessor` |
+| `comp::ModelDefinition::indices` | method (SBase) | bound | ModelDefinition.indices | `trait-accessor` |
 | `comp::ModelDefinition::into` | method (Into) | not bound | - | `standard` |
 | `comp::ModelDefinition::is_element` | method (SbmlObject) | bound | ModelDefinition.is_element | `sbml-object-identity` |
 | `comp::ModelDefinition::matches_element` | method (SbmlObject) | bound | ModelDefinition.matches_element | `sbml-object-identity` |
@@ -512,11 +618,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `comp::Port::clone_from` | method (Clone) | not bound | - | `standard` |
 | `comp::Port::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `comp::Port::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::Port::dimensions` | method (SBase) | bound | Port.dimensions | `trait-accessor` |
 | `comp::Port::element_names` | method (SbmlObject) | bound | Port.element_names | `sbml-object-identity` |
 | `comp::Port::expected_tag_name` | method (XmlNamedSubtype) | bound | Port.expected_tag_name | `subtype-cast` |
 | `comp::Port::fmt` | method (Debug) | not bound | - | `standard` |
 | `comp::Port::from` | method (From) | not bound | - | `standard` |
 | `comp::Port::id` | method | bound | Port.id | `property` |
+| `comp::Port::indices` | method (SBase) | bound | Port.indices | `trait-accessor` |
 | `comp::Port::into` | method (Into) | not bound | - | `standard` |
 | `comp::Port::is_element` | method (SbmlObject) | bound | Port.is_element | `sbml-object-identity` |
 | `comp::Port::matches_element` | method (SbmlObject) | bound | Port.matches_element | `sbml-object-identity` |
@@ -559,11 +667,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `comp::ReplacedBy::clone_from` | method (Clone) | not bound | - | `standard` |
 | `comp::ReplacedBy::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `comp::ReplacedBy::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::ReplacedBy::dimensions` | method (SBase) | bound | ReplacedBy.dimensions | `trait-accessor` |
 | `comp::ReplacedBy::element_names` | method (SbmlObject) | bound | ReplacedBy.element_names | `sbml-object-identity` |
 | `comp::ReplacedBy::expected_tag_name` | method (XmlNamedSubtype) | bound | ReplacedBy.expected_tag_name | `subtype-cast` |
 | `comp::ReplacedBy::fmt` | method (Debug) | not bound | - | `standard` |
 | `comp::ReplacedBy::from` | method (From) | not bound | - | `standard` |
 | `comp::ReplacedBy::id` | method (SBase) | bound | ReplacedBy.id | `trait-accessor` |
+| `comp::ReplacedBy::indices` | method (SBase) | bound | ReplacedBy.indices | `trait-accessor` |
 | `comp::ReplacedBy::into` | method (Into) | not bound | - | `standard` |
 | `comp::ReplacedBy::is_element` | method (SbmlObject) | bound | ReplacedBy.is_element | `sbml-object-identity` |
 | `comp::ReplacedBy::matches_element` | method (SbmlObject) | bound | ReplacedBy.matches_element | `sbml-object-identity` |
@@ -609,11 +719,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `comp::ReplacedElement::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `comp::ReplacedElement::conversion_factor` | method | bound | ReplacedElement.conversion_factor | `property` |
 | `comp::ReplacedElement::deletion` | method | bound | ReplacedElement.deletion | `property` |
+| `comp::ReplacedElement::dimensions` | method (SBase) | bound | ReplacedElement.dimensions | `trait-accessor` |
 | `comp::ReplacedElement::element_names` | method (SbmlObject) | bound | ReplacedElement.element_names | `sbml-object-identity` |
 | `comp::ReplacedElement::expected_tag_name` | method (XmlNamedSubtype) | bound | ReplacedElement.expected_tag_name | `subtype-cast` |
 | `comp::ReplacedElement::fmt` | method (Debug) | not bound | - | `standard` |
 | `comp::ReplacedElement::from` | method (From) | not bound | - | `standard` |
 | `comp::ReplacedElement::id` | method (SBase) | bound | ReplacedElement.id | `trait-accessor` |
+| `comp::ReplacedElement::indices` | method (SBase) | bound | ReplacedElement.indices | `trait-accessor` |
 | `comp::ReplacedElement::into` | method (Into) | not bound | - | `standard` |
 | `comp::ReplacedElement::is_element` | method (SbmlObject) | bound | ReplacedElement.is_element | `sbml-object-identity` |
 | `comp::ReplacedElement::matches_element` | method (SbmlObject) | bound | ReplacedElement.matches_element | `sbml-object-identity` |
@@ -657,6 +769,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `comp::SBaseRef::clone_from` | method (Clone) | not bound | - | `standard` |
 | `comp::SBaseRef::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `comp::SBaseRef::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `comp::SBaseRef::dimensions` | method (SBase) | bound | SBaseRef.dimensions | `trait-accessor` |
 | `comp::SBaseRef::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `comp::SBaseRef::element_names` | method (SbmlObject) | bound | SBaseRef.element_names | `sbml-object-identity` |
 | `comp::SBaseRef::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
@@ -664,6 +777,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `comp::SBaseRef::from` | method (From) | not bound | - | `standard` |
 | `comp::SBaseRef::id` | method (SBase) | bound | SBaseRef.id | `trait-accessor` |
 | `comp::SBaseRef::id_ref` | method | bound | SBaseRef.id_ref | `property` |
+| `comp::SBaseRef::indices` | method (SBase) | bound | SBaseRef.indices | `trait-accessor` |
 | `comp::SBaseRef::into` | method (Into) | not bound | - | `standard` |
 | `comp::SBaseRef::is_element` | method (SbmlObject) | bound | SBaseRef.is_element | `sbml-object-identity` |
 | `comp::SBaseRef::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -710,11 +824,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `comp::Submodel::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `comp::Submodel::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `comp::Submodel::deletions` | method | bound | Submodel.deletions; Submodel.create_deletions | `child` |
+| `comp::Submodel::dimensions` | method (SBase) | bound | Submodel.dimensions | `trait-accessor` |
 | `comp::Submodel::element_names` | method (SbmlObject) | bound | Submodel.element_names | `sbml-object-identity` |
 | `comp::Submodel::extent_conversion_factor` | method | bound | Submodel.extent_conversion_factor | `property` |
 | `comp::Submodel::fmt` | method (Debug) | not bound | - | `standard` |
 | `comp::Submodel::from` | method (From) | not bound | - | `standard` |
 | `comp::Submodel::id` | method | bound | Submodel.id | `property` |
+| `comp::Submodel::indices` | method (SBase) | bound | Submodel.indices | `trait-accessor` |
 | `comp::Submodel::into` | method (Into) | not bound | - | `standard` |
 | `comp::Submodel::is_element` | method (SbmlObject) | bound | Submodel.is_element | `sbml-object-identity` |
 | `comp::Submodel::matches_element` | method (SbmlObject) | bound | Submodel.matches_element | `sbml-object-identity` |
@@ -758,11 +874,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::And::clone_from` | method (Clone) | not bound | - | `standard` |
 | `constraint::And::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::And::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `constraint::And::dimensions` | method (SBase) | bound | And.dimensions | `trait-accessor` |
 | `constraint::And::element_names` | method (SbmlObject) | bound | And.element_names | `sbml-object-identity` |
 | `constraint::And::expected_tag_name` | method (XmlNamedSubtype) | bound | And.expected_tag_name | `subtype-cast` |
 | `constraint::And::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::And::from` | method (From) | not bound | - | `standard` |
 | `constraint::And::id` | method (SBase) | bound | And.id | `trait-accessor` |
+| `constraint::And::indices` | method (SBase) | bound | And.indices | `trait-accessor` |
 | `constraint::And::into` | method (Into) | not bound | - | `standard` |
 | `constraint::And::is_element` | method (SbmlObject) | bound | And.is_element | `sbml-object-identity` |
 | `constraint::And::matches_element` | method (SbmlObject) | bound | And.matches_element | `sbml-object-identity` |
@@ -804,12 +922,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::Association::clone_from` | method (Clone) | not bound | - | `standard` |
 | `constraint::Association::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::Association::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `constraint::Association::dimensions` | method (SBase) | bound | Association.dimensions | `trait-accessor` |
 | `constraint::Association::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `constraint::Association::element_names` | method (SbmlObject) | bound | Association.element_names | `sbml-object-identity` |
 | `constraint::Association::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
 | `constraint::Association::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::Association::from` | method (From) | not bound | - | `standard` |
 | `constraint::Association::id` | method (SBase) | bound | Association.id | `trait-accessor` |
+| `constraint::Association::indices` | method (SBase) | bound | Association.indices | `trait-accessor` |
 | `constraint::Association::into` | method (Into) | not bound | - | `standard` |
 | `constraint::Association::is_element` | method (SbmlObject) | bound | Association.is_element | `sbml-object-identity` |
 | `constraint::Association::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -850,12 +970,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::FbcReaction::clone_from` | method (Clone) | not bound | - | `standard` |
 | `constraint::FbcReaction::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::FbcReaction::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `constraint::FbcReaction::dimensions` | method (SBase) | bound | FbcReaction.dimensions | `trait-accessor` |
 | `constraint::FbcReaction::element_names` | method (SbmlObject) | bound | FbcReaction.element_names | `sbml-object-identity` |
 | `constraint::FbcReaction::expected_tag_name` | method (XmlNamedSubtype) | bound | FbcReaction.expected_tag_name | `subtype-cast` |
 | `constraint::FbcReaction::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::FbcReaction::from` | method (From) | not bound | - | `standard` |
 | `constraint::FbcReaction::gene_product_association` | method | bound | FbcReaction.gene_product_association; FbcReaction.create_gene_product_association | `child` |
 | `constraint::FbcReaction::id` | method (SBase) | bound | FbcReaction.id | `trait-accessor` |
+| `constraint::FbcReaction::indices` | method (SBase) | bound | FbcReaction.indices | `trait-accessor` |
 | `constraint::FbcReaction::into` | method (Into) | not bound | - | `standard` |
 | `constraint::FbcReaction::is_element` | method (SbmlObject) | bound | FbcReaction.is_element | `sbml-object-identity` |
 | `constraint::FbcReaction::lower_flux_bound` | method | bound | FbcReaction.lower_flux_bound | `property` |
@@ -900,12 +1022,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::FbcSpecies::clone_from` | method (Clone) | not bound | - | `standard` |
 | `constraint::FbcSpecies::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::FbcSpecies::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `constraint::FbcSpecies::dimensions` | method (SBase) | bound | FbcSpecies.dimensions | `trait-accessor` |
 | `constraint::FbcSpecies::element_names` | method (SbmlObject) | bound | FbcSpecies.element_names | `sbml-object-identity` |
 | `constraint::FbcSpecies::expected_tag_name` | method (XmlNamedSubtype) | bound | FbcSpecies.expected_tag_name | `subtype-cast` |
 | `constraint::FbcSpecies::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::FbcSpecies::formula` | method | bound | FbcSpecies.formula | `property` |
 | `constraint::FbcSpecies::from` | method (From) | not bound | - | `standard` |
 | `constraint::FbcSpecies::id` | method (SBase) | bound | FbcSpecies.id | `trait-accessor` |
+| `constraint::FbcSpecies::indices` | method (SBase) | bound | FbcSpecies.indices | `trait-accessor` |
 | `constraint::FbcSpecies::into` | method (Into) | not bound | - | `standard` |
 | `constraint::FbcSpecies::is_element` | method (SbmlObject) | bound | FbcSpecies.is_element | `sbml-object-identity` |
 | `constraint::FbcSpecies::matches_element` | method (SbmlObject) | bound | FbcSpecies.matches_element | `sbml-object-identity` |
@@ -972,10 +1096,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::FluxObjective::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::FluxObjective::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `constraint::FluxObjective::coefficient` | method | bound | FluxObjective.coefficient | `property` |
+| `constraint::FluxObjective::dimensions` | method (SBase) | bound | FluxObjective.dimensions | `trait-accessor` |
 | `constraint::FluxObjective::element_names` | method (SbmlObject) | bound | FluxObjective.element_names | `sbml-object-identity` |
 | `constraint::FluxObjective::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::FluxObjective::from` | method (From) | not bound | - | `standard` |
 | `constraint::FluxObjective::id` | method | bound | FluxObjective.id | `property` |
+| `constraint::FluxObjective::indices` | method (SBase) | bound | FluxObjective.indices | `trait-accessor` |
 | `constraint::FluxObjective::into` | method (Into) | not bound | - | `standard` |
 | `constraint::FluxObjective::is_element` | method (SbmlObject) | bound | FluxObjective.is_element | `sbml-object-identity` |
 | `constraint::FluxObjective::matches_element` | method (SbmlObject) | bound | FluxObjective.matches_element | `sbml-object-identity` |
@@ -1017,10 +1143,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::GeneProduct::clone_from` | method (Clone) | not bound | - | `standard` |
 | `constraint::GeneProduct::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::GeneProduct::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `constraint::GeneProduct::dimensions` | method (SBase) | bound | GeneProduct.dimensions | `trait-accessor` |
 | `constraint::GeneProduct::element_names` | method (SbmlObject) | bound | GeneProduct.element_names | `sbml-object-identity` |
 | `constraint::GeneProduct::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::GeneProduct::from` | method (From) | not bound | - | `standard` |
 | `constraint::GeneProduct::id` | method | bound | GeneProduct.id | `property` |
+| `constraint::GeneProduct::indices` | method (SBase) | bound | GeneProduct.indices | `trait-accessor` |
 | `constraint::GeneProduct::into` | method (Into) | not bound | - | `standard` |
 | `constraint::GeneProduct::is_element` | method (SbmlObject) | bound | GeneProduct.is_element | `sbml-object-identity` |
 | `constraint::GeneProduct::label` | method | bound | GeneProduct.label | `property` |
@@ -1062,11 +1190,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::GeneProductAssociation::clone_from` | method (Clone) | not bound | - | `standard` |
 | `constraint::GeneProductAssociation::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::GeneProductAssociation::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `constraint::GeneProductAssociation::dimensions` | method (SBase) | bound | GeneProductAssociation.dimensions | `trait-accessor` |
 | `constraint::GeneProductAssociation::element_names` | method (SbmlObject) | bound | GeneProductAssociation.element_names | `sbml-object-identity` |
 | `constraint::GeneProductAssociation::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::GeneProductAssociation::from` | method (From) | not bound | - | `standard` |
 | `constraint::GeneProductAssociation::gene_product_ref` | method | bound | GeneProductAssociation.gene_product_ref; GeneProductAssociation.create_gene_product_ref | `child` |
 | `constraint::GeneProductAssociation::id` | method | bound | GeneProductAssociation.id | `property` |
+| `constraint::GeneProductAssociation::indices` | method (SBase) | bound | GeneProductAssociation.indices | `trait-accessor` |
 | `constraint::GeneProductAssociation::into` | method (Into) | not bound | - | `standard` |
 | `constraint::GeneProductAssociation::is_element` | method (SbmlObject) | bound | GeneProductAssociation.is_element | `sbml-object-identity` |
 | `constraint::GeneProductAssociation::matches_element` | method (SbmlObject) | bound | GeneProductAssociation.matches_element | `sbml-object-identity` |
@@ -1107,12 +1237,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::GeneProductRef::clone_from` | method (Clone) | not bound | - | `standard` |
 | `constraint::GeneProductRef::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::GeneProductRef::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `constraint::GeneProductRef::dimensions` | method (SBase) | bound | GeneProductRef.dimensions | `trait-accessor` |
 | `constraint::GeneProductRef::element_names` | method (SbmlObject) | bound | GeneProductRef.element_names | `sbml-object-identity` |
 | `constraint::GeneProductRef::expected_tag_name` | method (XmlNamedSubtype) | bound | GeneProductRef.expected_tag_name | `subtype-cast` |
 | `constraint::GeneProductRef::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::GeneProductRef::from` | method (From) | not bound | - | `standard` |
 | `constraint::GeneProductRef::gene_product` | method | bound | GeneProductRef.gene_product | `property` |
 | `constraint::GeneProductRef::id` | method | bound | GeneProductRef.id | `property` |
+| `constraint::GeneProductRef::indices` | method (SBase) | bound | GeneProductRef.indices | `trait-accessor` |
 | `constraint::GeneProductRef::into` | method (Into) | not bound | - | `standard` |
 | `constraint::GeneProductRef::is_element` | method (SbmlObject) | bound | GeneProductRef.is_element | `sbml-object-identity` |
 | `constraint::GeneProductRef::matches_element` | method (SbmlObject) | bound | GeneProductRef.matches_element | `sbml-object-identity` |
@@ -1155,11 +1287,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::Objective::clone_from` | method (Clone) | not bound | - | `standard` |
 | `constraint::Objective::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::Objective::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `constraint::Objective::dimensions` | method (SBase) | bound | Objective.dimensions | `trait-accessor` |
 | `constraint::Objective::element_names` | method (SbmlObject) | bound | Objective.element_names | `sbml-object-identity` |
 | `constraint::Objective::flux_objectives` | method | bound | Objective.flux_objectives; Objective.create_flux_objectives | `child` |
 | `constraint::Objective::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::Objective::from` | method (From) | not bound | - | `standard` |
 | `constraint::Objective::id` | method | bound | Objective.id | `property` |
+| `constraint::Objective::indices` | method (SBase) | bound | Objective.indices | `trait-accessor` |
 | `constraint::Objective::into` | method (Into) | not bound | - | `standard` |
 | `constraint::Objective::is_element` | method (SbmlObject) | bound | Objective.is_element | `sbml-object-identity` |
 | `constraint::Objective::matches_element` | method (SbmlObject) | bound | Objective.matches_element | `sbml-object-identity` |
@@ -1200,11 +1334,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `constraint::Or::clone_from` | method (Clone) | not bound | - | `standard` |
 | `constraint::Or::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `constraint::Or::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `constraint::Or::dimensions` | method (SBase) | bound | Or.dimensions | `trait-accessor` |
 | `constraint::Or::element_names` | method (SbmlObject) | bound | Or.element_names | `sbml-object-identity` |
 | `constraint::Or::expected_tag_name` | method (XmlNamedSubtype) | bound | Or.expected_tag_name | `subtype-cast` |
 | `constraint::Or::fmt` | method (Debug) | not bound | - | `standard` |
 | `constraint::Or::from` | method (From) | not bound | - | `standard` |
 | `constraint::Or::id` | method (SBase) | bound | Or.id | `trait-accessor` |
+| `constraint::Or::indices` | method (SBase) | bound | Or.indices | `trait-accessor` |
 | `constraint::Or::into` | method (Into) | not bound | - | `standard` |
 | `constraint::Or::is_element` | method (SbmlObject) | bound | Or.is_element | `sbml-object-identity` |
 | `constraint::Or::matches_element` | method (SbmlObject) | bound | Or.matches_element | `sbml-object-identity` |
@@ -1248,12 +1384,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::AbstractRule::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::AbstractRule::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::AbstractRule::default` | method | not bound | - | `supertype-constructor` |
+| `core::AbstractRule::dimensions` | method (SBase) | bound | AbstractRule.dimensions | `trait-accessor` |
 | `core::AbstractRule::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::AbstractRule::element_names` | method (SbmlObject) | bound | AbstractRule.element_names | `sbml-object-identity` |
 | `core::AbstractRule::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
 | `core::AbstractRule::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::AbstractRule::from` | method (From) | not bound | - | `standard` |
 | `core::AbstractRule::id` | method (SBase) | bound | AbstractRule.id | `trait-accessor` |
+| `core::AbstractRule::indices` | method (SBase) | bound | AbstractRule.indices | `trait-accessor` |
 | `core::AbstractRule::into` | method (Into) | not bound | - | `standard` |
 | `core::AbstractRule::is_element` | method (SbmlObject) | bound | AbstractRule.is_element | `sbml-object-identity` |
 | `core::AbstractRule::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -1297,11 +1435,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::AlgebraicRule::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::AlgebraicRule::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::AlgebraicRule::default` | method (XmlDefault) | bound | AlgebraicRule.default | `xml-default` |
+| `core::AlgebraicRule::dimensions` | method (SBase) | bound | AlgebraicRule.dimensions | `trait-accessor` |
 | `core::AlgebraicRule::element_names` | method (SbmlObject) | bound | AlgebraicRule.element_names | `sbml-object-identity` |
 | `core::AlgebraicRule::expected_tag_name` | method (XmlNamedSubtype) | bound | AlgebraicRule.expected_tag_name | `subtype-cast` |
 | `core::AlgebraicRule::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::AlgebraicRule::from` | method (From) | not bound | - | `standard` |
 | `core::AlgebraicRule::id` | method (SBase) | bound | AlgebraicRule.id | `trait-accessor` |
+| `core::AlgebraicRule::indices` | method (SBase) | bound | AlgebraicRule.indices | `trait-accessor` |
 | `core::AlgebraicRule::into` | method (Into) | not bound | - | `standard` |
 | `core::AlgebraicRule::is_element` | method (SbmlObject) | bound | AlgebraicRule.is_element | `sbml-object-identity` |
 | `core::AlgebraicRule::matches_element` | method (SbmlObject) | bound | AlgebraicRule.matches_element | `sbml-object-identity` |
@@ -1345,11 +1485,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::AssignmentRule::clone_from` | method (Clone) | not bound | - | `standard` |
 | `core::AssignmentRule::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::AssignmentRule::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `core::AssignmentRule::dimensions` | method (SBase) | bound | AssignmentRule.dimensions | `trait-accessor` |
 | `core::AssignmentRule::element_names` | method (SbmlObject) | bound | AssignmentRule.element_names | `sbml-object-identity` |
 | `core::AssignmentRule::expected_tag_name` | method (XmlNamedSubtype) | bound | AssignmentRule.expected_tag_name | `subtype-cast` |
 | `core::AssignmentRule::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::AssignmentRule::from` | method (From) | not bound | - | `standard` |
 | `core::AssignmentRule::id` | method (SBase) | bound | AssignmentRule.id | `trait-accessor` |
+| `core::AssignmentRule::indices` | method (SBase) | bound | AssignmentRule.indices | `trait-accessor` |
 | `core::AssignmentRule::into` | method (Into) | not bound | - | `standard` |
 | `core::AssignmentRule::is_element` | method (SbmlObject) | bound | AssignmentRule.is_element | `sbml-object-identity` |
 | `core::AssignmentRule::matches_element` | method (SbmlObject) | bound | AssignmentRule.matches_element | `sbml-object-identity` |
@@ -1449,10 +1591,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Compartment::compartment_type` | method | bound | Compartment.compartment_type | `property` |
 | `core::Compartment::constant` | method | bound | Compartment.constant | `property` |
 | `core::Compartment::default` | method (XmlDefault) | bound | Compartment.default | `xml-default` |
+| `core::Compartment::dimensions` | method (SBase) | bound | Compartment.dimensions | `trait-accessor` |
 | `core::Compartment::element_names` | method (SbmlObject) | bound | Compartment.element_names | `sbml-object-identity` |
 | `core::Compartment::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Compartment::from` | method (From) | not bound | - | `standard` |
 | `core::Compartment::id` | method | bound | Compartment.id | `property` |
+| `core::Compartment::indices` | method (SBase) | bound | Compartment.indices | `trait-accessor` |
 | `core::Compartment::into` | method (Into) | not bound | - | `standard` |
 | `core::Compartment::is_element` | method (SbmlObject) | bound | Compartment.is_element | `sbml-object-identity` |
 | `core::Compartment::is_type` | method | bound | Compartment.is_type | `property` |
@@ -1498,10 +1642,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Constraint::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::Constraint::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::Constraint::default` | method (XmlDefault) | bound | Constraint.default | `xml-default` |
+| `core::Constraint::dimensions` | method (SBase) | bound | Constraint.dimensions | `trait-accessor` |
 | `core::Constraint::element_names` | method (SbmlObject) | bound | Constraint.element_names | `sbml-object-identity` |
 | `core::Constraint::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Constraint::from` | method (From) | not bound | - | `standard` |
 | `core::Constraint::id` | method (SBase) | bound | Constraint.id | `trait-accessor` |
+| `core::Constraint::indices` | method (SBase) | bound | Constraint.indices | `trait-accessor` |
 | `core::Constraint::into` | method (Into) | not bound | - | `standard` |
 | `core::Constraint::is_element` | method (SbmlObject) | bound | Constraint.is_element | `sbml-object-identity` |
 | `core::Constraint::matches_element` | method (SbmlObject) | bound | Constraint.matches_element | `sbml-object-identity` |
@@ -1544,10 +1690,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Delay::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::Delay::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::Delay::default` | method (XmlDefault) | bound | Delay.default | `xml-default` |
+| `core::Delay::dimensions` | method (SBase) | bound | Delay.dimensions | `trait-accessor` |
 | `core::Delay::element_names` | method (SbmlObject) | bound | Delay.element_names | `sbml-object-identity` |
 | `core::Delay::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Delay::from` | method (From) | not bound | - | `standard` |
 | `core::Delay::id` | method (SBase) | bound | Delay.id | `trait-accessor` |
+| `core::Delay::indices` | method (SBase) | bound | Delay.indices | `trait-accessor` |
 | `core::Delay::into` | method (Into) | not bound | - | `standard` |
 | `core::Delay::is_element` | method (SbmlObject) | bound | Delay.is_element | `sbml-object-identity` |
 | `core::Delay::matches_element` | method (SbmlObject) | bound | Delay.matches_element | `sbml-object-identity` |
@@ -1591,12 +1739,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Event::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::Event::default` | method (XmlDefault) | bound | Event.default | `xml-default` |
 | `core::Event::delay` | method | bound | Event.delay; Event.create_delay | `child` |
+| `core::Event::dimensions` | method (SBase) | bound | Event.dimensions | `trait-accessor` |
 | `core::Event::dyn_elements` | method | bound | Event.dyn_elements; Event.create_dyn_elements | `child` |
 | `core::Event::element_names` | method (SbmlObject) | bound | Event.element_names | `sbml-object-identity` |
 | `core::Event::event_assignments` | method | bound | Event.event_assignments; Event.create_event_assignments | `child` |
 | `core::Event::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Event::from` | method (From) | not bound | - | `standard` |
 | `core::Event::id` | method (SBase) | bound | Event.id | `trait-accessor` |
+| `core::Event::indices` | method (SBase) | bound | Event.indices | `trait-accessor` |
 | `core::Event::into` | method (Into) | not bound | - | `standard` |
 | `core::Event::is_element` | method (SbmlObject) | bound | Event.is_element | `sbml-object-identity` |
 | `core::Event::matches_element` | method (SbmlObject) | bound | Event.matches_element | `sbml-object-identity` |
@@ -1639,10 +1789,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::EventAssignment::clone_from` | method (Clone) | not bound | - | `standard` |
 | `core::EventAssignment::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::EventAssignment::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `core::EventAssignment::dimensions` | method (SBase) | bound | EventAssignment.dimensions | `trait-accessor` |
 | `core::EventAssignment::element_names` | method (SbmlObject) | bound | EventAssignment.element_names | `sbml-object-identity` |
 | `core::EventAssignment::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::EventAssignment::from` | method (From) | not bound | - | `standard` |
 | `core::EventAssignment::id` | method (SBase) | bound | EventAssignment.id | `trait-accessor` |
+| `core::EventAssignment::indices` | method (SBase) | bound | EventAssignment.indices | `trait-accessor` |
 | `core::EventAssignment::into` | method (Into) | not bound | - | `standard` |
 | `core::EventAssignment::is_element` | method (SbmlObject) | bound | EventAssignment.is_element | `sbml-object-identity` |
 | `core::EventAssignment::matches_element` | method (SbmlObject) | bound | EventAssignment.matches_element | `sbml-object-identity` |
@@ -1686,12 +1838,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::FunctionDefinition::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::FunctionDefinition::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::FunctionDefinition::default` | method (XmlDefault) | bound | FunctionDefinition.default | `xml-default` |
+| `core::FunctionDefinition::dimensions` | method (SBase) | bound | FunctionDefinition.dimensions | `trait-accessor` |
 | `core::FunctionDefinition::draw_from_distribution` | method | bound | FunctionDefinition.draw_from_distribution; FunctionDefinition.create_draw_from_distribution | `child` |
 | `core::FunctionDefinition::element_names` | method (SbmlObject) | bound | FunctionDefinition.element_names | `sbml-object-identity` |
 | `core::FunctionDefinition::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::FunctionDefinition::for_child_element` | method | bound | FunctionDefinition.for_child_element | `lookup` |
 | `core::FunctionDefinition::from` | method (From) | not bound | - | `standard` |
 | `core::FunctionDefinition::id` | method (SBase) | bound | FunctionDefinition.id | `trait-accessor` |
+| `core::FunctionDefinition::indices` | method (SBase) | bound | FunctionDefinition.indices | `trait-accessor` |
 | `core::FunctionDefinition::into` | method (Into) | not bound | - | `standard` |
 | `core::FunctionDefinition::is_element` | method (SbmlObject) | bound | FunctionDefinition.is_element | `sbml-object-identity` |
 | `core::FunctionDefinition::matches_element` | method (SbmlObject) | bound | FunctionDefinition.matches_element | `sbml-object-identity` |
@@ -1732,10 +1886,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::InitialAssignment::clone_from` | method (Clone) | not bound | - | `standard` |
 | `core::InitialAssignment::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::InitialAssignment::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `core::InitialAssignment::dimensions` | method (SBase) | bound | InitialAssignment.dimensions | `trait-accessor` |
 | `core::InitialAssignment::element_names` | method (SbmlObject) | bound | InitialAssignment.element_names | `sbml-object-identity` |
 | `core::InitialAssignment::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::InitialAssignment::from` | method (From) | not bound | - | `standard` |
 | `core::InitialAssignment::id` | method (SBase) | bound | InitialAssignment.id | `trait-accessor` |
+| `core::InitialAssignment::indices` | method (SBase) | bound | InitialAssignment.indices | `trait-accessor` |
 | `core::InitialAssignment::into` | method (Into) | not bound | - | `standard` |
 | `core::InitialAssignment::is_element` | method (SbmlObject) | bound | InitialAssignment.is_element | `sbml-object-identity` |
 | `core::InitialAssignment::matches_element` | method (SbmlObject) | bound | InitialAssignment.matches_element | `sbml-object-identity` |
@@ -1779,11 +1935,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::KineticLaw::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::KineticLaw::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::KineticLaw::default` | method (XmlDefault) | bound | KineticLaw.default | `xml-default` |
+| `core::KineticLaw::dimensions` | method (SBase) | bound | KineticLaw.dimensions | `trait-accessor` |
 | `core::KineticLaw::element_names` | method (SbmlObject) | bound | KineticLaw.element_names | `sbml-object-identity` |
 | `core::KineticLaw::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::KineticLaw::for_child_element` | method | bound | KineticLaw.for_child_element | `lookup` |
 | `core::KineticLaw::from` | method (From) | not bound | - | `standard` |
 | `core::KineticLaw::id` | method (SBase) | bound | KineticLaw.id | `trait-accessor` |
+| `core::KineticLaw::indices` | method (SBase) | bound | KineticLaw.indices | `trait-accessor` |
 | `core::KineticLaw::into` | method (Into) | not bound | - | `standard` |
 | `core::KineticLaw::is_element` | method (SbmlObject) | bound | KineticLaw.is_element | `sbml-object-identity` |
 | `core::KineticLaw::local_parameters` | method | bound | KineticLaw.local_parameters; KineticLaw.create_local_parameters | `child` |
@@ -1825,10 +1983,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::LocalParameter::clone_from` | method (Clone) | not bound | - | `standard` |
 | `core::LocalParameter::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::LocalParameter::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `core::LocalParameter::dimensions` | method (SBase) | bound | LocalParameter.dimensions | `trait-accessor` |
 | `core::LocalParameter::element_names` | method (SbmlObject) | bound | LocalParameter.element_names | `sbml-object-identity` |
 | `core::LocalParameter::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::LocalParameter::from` | method (From) | not bound | - | `standard` |
 | `core::LocalParameter::id` | method | bound | LocalParameter.id | `property` |
+| `core::LocalParameter::indices` | method (SBase) | bound | LocalParameter.indices | `trait-accessor` |
 | `core::LocalParameter::into` | method (Into) | not bound | - | `standard` |
 | `core::LocalParameter::is_element` | method (SbmlObject) | bound | LocalParameter.is_element | `sbml-object-identity` |
 | `core::LocalParameter::matches_element` | method (SbmlObject) | bound | LocalParameter.matches_element | `sbml-object-identity` |
@@ -1903,6 +2063,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Model::constraints` | method | bound | Model.constraints; Model.create_constraints | `child` |
 | `core::Model::conversion_factor` | method | bound | Model.conversion_factor | `property` |
 | `core::Model::default` | method (XmlDefault) | bound | Model.default | `xml-default` |
+| `core::Model::dimensions` | method (SBase) | bound | Model.dimensions | `trait-accessor` |
 | `core::Model::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Model::element_names` | method (SbmlObject) | bound | Model.element_names | `sbml-object-identity` |
 | `core::Model::events` | method | bound | Model.events; Model.create_events | `child` |
@@ -1915,6 +2076,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Model::gene_products` | method | bound | Model.gene_products; Model.create_gene_products | `child` |
 | `core::Model::groups` | method | bound | Model.groups; Model.create_groups | `child` |
 | `core::Model::id` | method (SBase) | bound | Model.id | `trait-accessor` |
+| `core::Model::indices` | method (SBase) | bound | Model.indices | `trait-accessor` |
 | `core::Model::initial_assignments` | method | bound | Model.initial_assignments; Model.create_initial_assignments | `child` |
 | `core::Model::into` | method (Into) | not bound | - | `standard` |
 | `core::Model::is_element` | method (SbmlObject) | bound | Model.is_element | `sbml-object-identity` |
@@ -1975,10 +2137,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::ModifierSpeciesReference::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::compartment_reference` | method (SimpleSpeciesReference) | bound | ModifierSpeciesReference.compartment_reference | `trait-accessor` |
+| `core::ModifierSpeciesReference::dimensions` | method (SBase) | bound | ModifierSpeciesReference.dimensions | `trait-accessor` |
 | `core::ModifierSpeciesReference::element_names` | method (SbmlObject) | bound | ModifierSpeciesReference.element_names | `sbml-object-identity` |
 | `core::ModifierSpeciesReference::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::from` | method (From) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::id` | method (SBase) | bound | ModifierSpeciesReference.id | `trait-accessor` |
+| `core::ModifierSpeciesReference::indices` | method (SBase) | bound | ModifierSpeciesReference.indices | `trait-accessor` |
 | `core::ModifierSpeciesReference::into` | method (Into) | not bound | - | `standard` |
 | `core::ModifierSpeciesReference::is_element` | method (SbmlObject) | bound | ModifierSpeciesReference.is_element | `sbml-object-identity` |
 | `core::ModifierSpeciesReference::matches_element` | method (SbmlObject) | bound | ModifierSpeciesReference.matches_element | `sbml-object-identity` |
@@ -2020,10 +2184,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Parameter::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::Parameter::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::Parameter::constant` | method | bound | Parameter.constant | `property` |
+| `core::Parameter::dimensions` | method (SBase) | bound | Parameter.dimensions | `trait-accessor` |
 | `core::Parameter::element_names` | method (SbmlObject) | bound | Parameter.element_names | `sbml-object-identity` |
 | `core::Parameter::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Parameter::from` | method (From) | not bound | - | `standard` |
 | `core::Parameter::id` | method | bound | Parameter.id | `property` |
+| `core::Parameter::indices` | method (SBase) | bound | Parameter.indices | `trait-accessor` |
 | `core::Parameter::into` | method (Into) | not bound | - | `standard` |
 | `core::Parameter::is_element` | method (SbmlObject) | bound | Parameter.is_element | `sbml-object-identity` |
 | `core::Parameter::matches_element` | method (SbmlObject) | bound | Parameter.matches_element | `sbml-object-identity` |
@@ -2066,10 +2232,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Priority::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::Priority::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::Priority::default` | method (XmlDefault) | bound | Priority.default | `xml-default` |
+| `core::Priority::dimensions` | method (SBase) | bound | Priority.dimensions | `trait-accessor` |
 | `core::Priority::element_names` | method (SbmlObject) | bound | Priority.element_names | `sbml-object-identity` |
 | `core::Priority::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Priority::from` | method (From) | not bound | - | `standard` |
 | `core::Priority::id` | method (SBase) | bound | Priority.id | `trait-accessor` |
+| `core::Priority::indices` | method (SBase) | bound | Priority.indices | `trait-accessor` |
 | `core::Priority::into` | method (Into) | not bound | - | `standard` |
 | `core::Priority::is_element` | method (SbmlObject) | bound | Priority.is_element | `sbml-object-identity` |
 | `core::Priority::matches_element` | method (SbmlObject) | bound | Priority.matches_element | `sbml-object-identity` |
@@ -2111,11 +2279,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::RateRule::clone_from` | method (Clone) | not bound | - | `standard` |
 | `core::RateRule::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::RateRule::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `core::RateRule::dimensions` | method (SBase) | bound | RateRule.dimensions | `trait-accessor` |
 | `core::RateRule::element_names` | method (SbmlObject) | bound | RateRule.element_names | `sbml-object-identity` |
 | `core::RateRule::expected_tag_name` | method (XmlNamedSubtype) | bound | RateRule.expected_tag_name | `subtype-cast` |
 | `core::RateRule::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::RateRule::from` | method (From) | not bound | - | `standard` |
 | `core::RateRule::id` | method (SBase) | bound | RateRule.id | `trait-accessor` |
+| `core::RateRule::indices` | method (SBase) | bound | RateRule.indices | `trait-accessor` |
 | `core::RateRule::into` | method (Into) | not bound | - | `standard` |
 | `core::RateRule::is_element` | method (SbmlObject) | bound | RateRule.is_element | `sbml-object-identity` |
 | `core::RateRule::matches_element` | method (SbmlObject) | bound | RateRule.matches_element | `sbml-object-identity` |
@@ -2163,12 +2333,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Reaction::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::Reaction::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::Reaction::compartment` | method | bound | Reaction.compartment | `property` |
+| `core::Reaction::dimensions` | method (SBase) | bound | Reaction.dimensions | `trait-accessor` |
 | `core::Reaction::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Reaction::element_names` | method (SbmlObject) | bound | Reaction.element_names | `sbml-object-identity` |
 | `core::Reaction::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
 | `core::Reaction::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Reaction::from` | method (From) | not bound | - | `standard` |
 | `core::Reaction::id` | method | bound | Reaction.id | `property` |
+| `core::Reaction::indices` | method (SBase) | bound | Reaction.indices | `trait-accessor` |
 | `core::Reaction::into` | method (Into) | not bound | - | `standard` |
 | `core::Reaction::is_element` | method (SbmlObject) | bound | Reaction.is_element | `sbml-object-identity` |
 | `core::Reaction::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -2291,6 +2463,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Species::compartment` | method | bound | Species.compartment | `property` |
 | `core::Species::constant` | method | bound | Species.constant | `property` |
 | `core::Species::conversion_factor` | method | bound | Species.conversion_factor | `property` |
+| `core::Species::dimensions` | method (SBase) | bound | Species.dimensions | `trait-accessor` |
 | `core::Species::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `core::Species::element_names` | method (SbmlObject) | bound | Species.element_names | `sbml-object-identity` |
 | `core::Species::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
@@ -2298,6 +2471,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Species::from` | method (From) | not bound | - | `standard` |
 | `core::Species::has_only_substance_units` | method | bound | Species.has_only_substance_units | `property` |
 | `core::Species::id` | method | bound | Species.id | `property` |
+| `core::Species::indices` | method (SBase) | bound | Species.indices | `trait-accessor` |
 | `core::Species::initial_amount` | method | bound | Species.initial_amount | `property` |
 | `core::Species::initial_concentration` | method | bound | Species.initial_concentration | `property` |
 | `core::Species::into` | method (Into) | not bound | - | `standard` |
@@ -2347,10 +2521,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::SpeciesReference::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::SpeciesReference::compartment_reference` | method (SimpleSpeciesReference) | bound | SpeciesReference.compartment_reference | `trait-accessor` |
 | `core::SpeciesReference::constant` | method | bound | SpeciesReference.constant | `property` |
+| `core::SpeciesReference::dimensions` | method (SBase) | bound | SpeciesReference.dimensions | `trait-accessor` |
 | `core::SpeciesReference::element_names` | method (SbmlObject) | bound | SpeciesReference.element_names | `sbml-object-identity` |
 | `core::SpeciesReference::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::SpeciesReference::from` | method (From) | not bound | - | `standard` |
 | `core::SpeciesReference::id` | method (SBase) | bound | SpeciesReference.id | `trait-accessor` |
+| `core::SpeciesReference::indices` | method (SBase) | bound | SpeciesReference.indices | `trait-accessor` |
 | `core::SpeciesReference::into` | method (Into) | not bound | - | `standard` |
 | `core::SpeciesReference::is_element` | method (SbmlObject) | bound | SpeciesReference.is_element | `sbml-object-identity` |
 | `core::SpeciesReference::matches_element` | method (SbmlObject) | bound | SpeciesReference.matches_element | `sbml-object-identity` |
@@ -2394,10 +2570,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Trigger::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::Trigger::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::Trigger::default` | method (XmlDefault) | bound | Trigger.default | `xml-default` |
+| `core::Trigger::dimensions` | method (SBase) | bound | Trigger.dimensions | `trait-accessor` |
 | `core::Trigger::element_names` | method (SbmlObject) | bound | Trigger.element_names | `sbml-object-identity` |
 | `core::Trigger::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Trigger::from` | method (From) | not bound | - | `standard` |
 | `core::Trigger::id` | method (SBase) | bound | Trigger.id | `trait-accessor` |
+| `core::Trigger::indices` | method (SBase) | bound | Trigger.indices | `trait-accessor` |
 | `core::Trigger::initial_value` | method | bound | Trigger.initial_value | `property` |
 | `core::Trigger::into` | method (Into) | not bound | - | `standard` |
 | `core::Trigger::is_element` | method (SbmlObject) | bound | Trigger.is_element | `sbml-object-identity` |
@@ -2442,11 +2620,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::Unit::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::Unit::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::Unit::default` | method (XmlDefault) | bound | Unit.default | `xml-default` |
+| `core::Unit::dimensions` | method (SBase) | bound | Unit.dimensions | `trait-accessor` |
 | `core::Unit::element_names` | method (SbmlObject) | bound | Unit.element_names | `sbml-object-identity` |
 | `core::Unit::exponent` | method | bound | Unit.exponent | `property` |
 | `core::Unit::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::Unit::from` | method (From) | not bound | - | `standard` |
 | `core::Unit::id` | method (SBase) | bound | Unit.id | `trait-accessor` |
+| `core::Unit::indices` | method (SBase) | bound | Unit.indices | `trait-accessor` |
 | `core::Unit::into` | method (Into) | not bound | - | `standard` |
 | `core::Unit::is_element` | method (SbmlObject) | bound | Unit.is_element | `sbml-object-identity` |
 | `core::Unit::kind` | method | bound | Unit.kind | `property` |
@@ -2489,10 +2669,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `core::UnitDefinition::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `core::UnitDefinition::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::UnitDefinition::default` | method (XmlDefault) | bound | UnitDefinition.default | `xml-default` |
+| `core::UnitDefinition::dimensions` | method (SBase) | bound | UnitDefinition.dimensions | `trait-accessor` |
 | `core::UnitDefinition::element_names` | method (SbmlObject) | bound | UnitDefinition.element_names | `sbml-object-identity` |
 | `core::UnitDefinition::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::UnitDefinition::from` | method (From) | not bound | - | `standard` |
 | `core::UnitDefinition::id` | method (SBase) | bound | UnitDefinition.id | `trait-accessor` |
+| `core::UnitDefinition::indices` | method (SBase) | bound | UnitDefinition.indices | `trait-accessor` |
 | `core::UnitDefinition::into` | method (Into) | not bound | - | `standard` |
 | `core::UnitDefinition::is_element` | method (SbmlObject) | bound | UnitDefinition.is_element | `sbml-object-identity` |
 | `core::UnitDefinition::matches_element` | method (SbmlObject) | bound | UnitDefinition.matches_element | `sbml-object-identity` |
@@ -2532,11 +2714,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `distrib::DistribInput::clone_from` | method (Clone) | not bound | - | `standard` |
 | `distrib::DistribInput::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `distrib::DistribInput::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `distrib::DistribInput::dimensions` | method (SBase) | bound | DistribInput.dimensions | `trait-accessor` |
 | `distrib::DistribInput::element_names` | method (SbmlObject) | bound | DistribInput.element_names | `sbml-object-identity` |
 | `distrib::DistribInput::fmt` | method (Debug) | not bound | - | `standard` |
 | `distrib::DistribInput::from` | method (From) | not bound | - | `standard` |
 | `distrib::DistribInput::id` | method | bound | DistribInput.id | `property` |
 | `distrib::DistribInput::index` | method | bound | DistribInput.index | `property` |
+| `distrib::DistribInput::indices` | method (SBase) | bound | DistribInput.indices | `trait-accessor` |
 | `distrib::DistribInput::into` | method (Into) | not bound | - | `standard` |
 | `distrib::DistribInput::is_element` | method (SbmlObject) | bound | DistribInput.is_element | `sbml-object-identity` |
 | `distrib::DistribInput::matches_element` | method (SbmlObject) | bound | DistribInput.matches_element | `sbml-object-identity` |
@@ -2576,11 +2760,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `distrib::DrawFromDistribution::clone_from` | method (Clone) | not bound | - | `standard` |
 | `distrib::DrawFromDistribution::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `distrib::DrawFromDistribution::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `distrib::DrawFromDistribution::dimensions` | method (SBase) | bound | DrawFromDistribution.dimensions | `trait-accessor` |
 | `distrib::DrawFromDistribution::distrib_inputs` | method | bound | DrawFromDistribution.distrib_inputs; DrawFromDistribution.create_distrib_inputs | `child` |
 | `distrib::DrawFromDistribution::element_names` | method (SbmlObject) | bound | DrawFromDistribution.element_names | `sbml-object-identity` |
 | `distrib::DrawFromDistribution::fmt` | method (Debug) | not bound | - | `standard` |
 | `distrib::DrawFromDistribution::from` | method (From) | not bound | - | `standard` |
 | `distrib::DrawFromDistribution::id` | method (SBase) | bound | DrawFromDistribution.id | `trait-accessor` |
+| `distrib::DrawFromDistribution::indices` | method (SBase) | bound | DrawFromDistribution.indices | `trait-accessor` |
 | `distrib::DrawFromDistribution::into` | method (Into) | not bound | - | `standard` |
 | `distrib::DrawFromDistribution::is_element` | method (SbmlObject) | bound | DrawFromDistribution.is_element | `sbml-object-identity` |
 | `distrib::DrawFromDistribution::matches_element` | method (SbmlObject) | bound | DrawFromDistribution.matches_element | `sbml-object-identity` |
@@ -2623,11 +2809,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `distrib::UncertParameter::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `distrib::UncertParameter::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `distrib::UncertParameter::definition_url` | method | bound | UncertParameter.definition_url | `property` |
+| `distrib::UncertParameter::dimensions` | method (SBase) | bound | UncertParameter.dimensions | `trait-accessor` |
 | `distrib::UncertParameter::element_names` | method (SbmlObject) | bound | UncertParameter.element_names | `sbml-object-identity` |
 | `distrib::UncertParameter::expected_tag_name` | method (XmlNamedSubtype) | bound | UncertParameter.expected_tag_name | `subtype-cast` |
 | `distrib::UncertParameter::fmt` | method (Debug) | not bound | - | `standard` |
 | `distrib::UncertParameter::from` | method (From) | not bound | - | `standard` |
 | `distrib::UncertParameter::id` | method | bound | UncertParameter.id | `property` |
+| `distrib::UncertParameter::indices` | method (SBase) | bound | UncertParameter.indices | `trait-accessor` |
 | `distrib::UncertParameter::into` | method (Into) | not bound | - | `standard` |
 | `distrib::UncertParameter::is_element` | method (SbmlObject) | bound | UncertParameter.is_element | `sbml-object-identity` |
 | `distrib::UncertParameter::kind` | method | bound | UncertParameter.kind | `property` |
@@ -2677,11 +2865,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `distrib::UncertSpan::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `distrib::UncertSpan::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `distrib::UncertSpan::definition_url` | method | bound | UncertSpan.definition_url | `property` |
+| `distrib::UncertSpan::dimensions` | method (SBase) | bound | UncertSpan.dimensions | `trait-accessor` |
 | `distrib::UncertSpan::element_names` | method (SbmlObject) | bound | UncertSpan.element_names | `sbml-object-identity` |
 | `distrib::UncertSpan::expected_tag_name` | method (XmlNamedSubtype) | bound | UncertSpan.expected_tag_name | `subtype-cast` |
 | `distrib::UncertSpan::fmt` | method (Debug) | not bound | - | `standard` |
 | `distrib::UncertSpan::from` | method (From) | not bound | - | `standard` |
 | `distrib::UncertSpan::id` | method | bound | UncertSpan.id | `property` |
+| `distrib::UncertSpan::indices` | method (SBase) | bound | UncertSpan.indices | `trait-accessor` |
 | `distrib::UncertSpan::into` | method (Into) | not bound | - | `standard` |
 | `distrib::UncertSpan::is_element` | method (SbmlObject) | bound | UncertSpan.is_element | `sbml-object-identity` |
 | `distrib::UncertSpan::kind` | method | bound | UncertSpan.kind | `property` |
@@ -2766,10 +2956,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `distrib::Uncertainty::clone_from` | method (Clone) | not bound | - | `standard` |
 | `distrib::Uncertainty::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `distrib::Uncertainty::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `distrib::Uncertainty::dimensions` | method (SBase) | bound | Uncertainty.dimensions | `trait-accessor` |
 | `distrib::Uncertainty::element_names` | method (SbmlObject) | bound | Uncertainty.element_names | `sbml-object-identity` |
 | `distrib::Uncertainty::fmt` | method (Debug) | not bound | - | `standard` |
 | `distrib::Uncertainty::from` | method (From) | not bound | - | `standard` |
 | `distrib::Uncertainty::id` | method | bound | Uncertainty.id | `property` |
+| `distrib::Uncertainty::indices` | method (SBase) | bound | Uncertainty.indices | `trait-accessor` |
 | `distrib::Uncertainty::into` | method (Into) | not bound | - | `standard` |
 | `distrib::Uncertainty::is_element` | method (SbmlObject) | bound | Uncertainty.is_element | `sbml-object-identity` |
 | `distrib::Uncertainty::matches_element` | method (SbmlObject) | bound | Uncertainty.matches_element | `sbml-object-identity` |
@@ -2812,11 +3004,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `dyn::DynElement::clone_from` | method (Clone) | not bound | - | `standard` |
 | `dyn::DynElement::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `dyn::DynElement::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `dyn::DynElement::dimensions` | method (SBase) | bound | DynElement.dimensions | `trait-accessor` |
 | `dyn::DynElement::element_names` | method (SbmlObject) | bound | DynElement.element_names | `sbml-object-identity` |
 | `dyn::DynElement::fmt` | method (Debug) | not bound | - | `standard` |
 | `dyn::DynElement::from` | method (From) | not bound | - | `standard` |
 | `dyn::DynElement::id` | method | bound | DynElement.id | `property` |
 | `dyn::DynElement::id_ref` | method | bound | DynElement.id_ref | `property` |
+| `dyn::DynElement::indices` | method (SBase) | bound | DynElement.indices | `trait-accessor` |
 | `dyn::DynElement::into` | method (Into) | not bound | - | `standard` |
 | `dyn::DynElement::is_element` | method (SbmlObject) | bound | DynElement.is_element | `sbml-object-identity` |
 | `dyn::DynElement::matches_element` | method (SbmlObject) | bound | DynElement.matches_element | `sbml-object-identity` |
@@ -2859,10 +3053,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `dyn::SpatialComponent::clone_from` | method (Clone) | not bound | - | `standard` |
 | `dyn::SpatialComponent::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `dyn::SpatialComponent::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `dyn::SpatialComponent::dimensions` | method (SBase) | bound | SpatialComponent.dimensions | `trait-accessor` |
 | `dyn::SpatialComponent::element_names` | method (SbmlObject) | bound | SpatialComponent.element_names | `sbml-object-identity` |
 | `dyn::SpatialComponent::fmt` | method (Debug) | not bound | - | `standard` |
 | `dyn::SpatialComponent::from` | method (From) | not bound | - | `standard` |
 | `dyn::SpatialComponent::id` | method | bound | SpatialComponent.id | `property` |
+| `dyn::SpatialComponent::indices` | method (SBase) | bound | SpatialComponent.indices | `trait-accessor` |
 | `dyn::SpatialComponent::into` | method (Into) | not bound | - | `standard` |
 | `dyn::SpatialComponent::is_element` | method (SbmlObject) | bound | SpatialComponent.is_element | `sbml-object-identity` |
 | `dyn::SpatialComponent::matches_element` | method (SbmlObject) | bound | SpatialComponent.matches_element | `sbml-object-identity` |
@@ -2937,10 +3133,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `groups::Group::clone_from` | method (Clone) | not bound | - | `standard` |
 | `groups::Group::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `groups::Group::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `groups::Group::dimensions` | method (SBase) | bound | Group.dimensions | `trait-accessor` |
 | `groups::Group::element_names` | method (SbmlObject) | bound | Group.element_names | `sbml-object-identity` |
 | `groups::Group::fmt` | method (Debug) | not bound | - | `standard` |
 | `groups::Group::from` | method (From) | not bound | - | `standard` |
 | `groups::Group::id` | method | bound | Group.id | `property` |
+| `groups::Group::indices` | method (SBase) | bound | Group.indices | `trait-accessor` |
 | `groups::Group::into` | method (Into) | not bound | - | `standard` |
 | `groups::Group::is_element` | method (SbmlObject) | bound | Group.is_element | `sbml-object-identity` |
 | `groups::Group::kind` | method | bound | Group.kind | `property` |
@@ -3021,11 +3219,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `groups::Member::clone_from` | method (Clone) | not bound | - | `standard` |
 | `groups::Member::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `groups::Member::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `groups::Member::dimensions` | method (SBase) | bound | Member.dimensions | `trait-accessor` |
 | `groups::Member::element_names` | method (SbmlObject) | bound | Member.element_names | `sbml-object-identity` |
 | `groups::Member::fmt` | method (Debug) | not bound | - | `standard` |
 | `groups::Member::from` | method (From) | not bound | - | `standard` |
 | `groups::Member::id` | method | bound | Member.id | `property` |
 | `groups::Member::id_ref` | method | bound | Member.id_ref | `property` |
+| `groups::Member::indices` | method (SBase) | bound | Member.indices | `trait-accessor` |
 | `groups::Member::into` | method (Into) | not bound | - | `standard` |
 | `groups::Member::is_element` | method (SbmlObject) | bound | Member.is_element | `sbml-object-identity` |
 | `groups::Member::matches_element` | method (SbmlObject) | bound | Member.matches_element | `sbml-object-identity` |
@@ -3072,6 +3272,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::BoundingBox::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::BoundingBox::from` | method (From) | not bound | - | `standard` |
 | `layout::BoundingBox::id` | method | bound | BoundingBox.id | `property` |
+| `layout::BoundingBox::indices` | method (SBase) | bound | BoundingBox.indices | `trait-accessor` |
 | `layout::BoundingBox::into` | method (Into) | not bound | - | `standard` |
 | `layout::BoundingBox::is_element` | method (SbmlObject) | bound | BoundingBox.is_element | `sbml-object-identity` |
 | `layout::BoundingBox::matches_element` | method (SbmlObject) | bound | BoundingBox.matches_element | `sbml-object-identity` |
@@ -3115,11 +3316,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::CompartmentGlyph::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::CompartmentGlyph::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `layout::CompartmentGlyph::compartment` | method | bound | CompartmentGlyph.compartment | `property` |
+| `layout::CompartmentGlyph::dimensions` | method (SBase) | bound | CompartmentGlyph.dimensions | `trait-accessor` |
 | `layout::CompartmentGlyph::element_names` | method (SbmlObject) | bound | CompartmentGlyph.element_names | `sbml-object-identity` |
 | `layout::CompartmentGlyph::expected_tag_name` | method (XmlNamedSubtype) | bound | CompartmentGlyph.expected_tag_name | `subtype-cast` |
 | `layout::CompartmentGlyph::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::CompartmentGlyph::from` | method (From) | not bound | - | `standard` |
 | `layout::CompartmentGlyph::id` | method | bound | CompartmentGlyph.id | `property` |
+| `layout::CompartmentGlyph::indices` | method (SBase) | bound | CompartmentGlyph.indices | `trait-accessor` |
 | `layout::CompartmentGlyph::into` | method (Into) | not bound | - | `standard` |
 | `layout::CompartmentGlyph::is_element` | method (SbmlObject) | bound | CompartmentGlyph.is_element | `sbml-object-identity` |
 | `layout::CompartmentGlyph::matches_element` | method (SbmlObject) | bound | CompartmentGlyph.matches_element | `sbml-object-identity` |
@@ -3166,11 +3369,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::CubicBezier::clone_from` | method (Clone) | not bound | - | `standard` |
 | `layout::CubicBezier::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::CubicBezier::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `layout::CubicBezier::dimensions` | method (SBase) | bound | CubicBezier.dimensions | `trait-accessor` |
 | `layout::CubicBezier::element_names` | method (SbmlObject) | bound | CubicBezier.element_names | `sbml-object-identity` |
 | `layout::CubicBezier::end` | method | bound | CubicBezier.end; CubicBezier.create_end | `child` |
 | `layout::CubicBezier::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::CubicBezier::from` | method (From) | not bound | - | `standard` |
 | `layout::CubicBezier::id` | method (SBase) | bound | CubicBezier.id | `trait-accessor` |
+| `layout::CubicBezier::indices` | method (SBase) | bound | CubicBezier.indices | `trait-accessor` |
 | `layout::CubicBezier::into` | method (Into) | not bound | - | `standard` |
 | `layout::CubicBezier::is_element` | method (SbmlObject) | bound | CubicBezier.is_element | `sbml-object-identity` |
 | `layout::CubicBezier::matches_element` | method (SbmlObject) | bound | CubicBezier.matches_element | `sbml-object-identity` |
@@ -3215,10 +3420,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::Curve::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::Curve::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `layout::Curve::curve_segments` | method | bound | Curve.curve_segments; Curve.create_curve_segments | `child` |
+| `layout::Curve::dimensions` | method (SBase) | bound | Curve.dimensions | `trait-accessor` |
 | `layout::Curve::element_names` | method (SbmlObject) | bound | Curve.element_names | `sbml-object-identity` |
 | `layout::Curve::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::Curve::from` | method (From) | not bound | - | `standard` |
 | `layout::Curve::id` | method (SBase) | bound | Curve.id | `trait-accessor` |
+| `layout::Curve::indices` | method (SBase) | bound | Curve.indices | `trait-accessor` |
 | `layout::Curve::into` | method (Into) | not bound | - | `standard` |
 | `layout::Curve::is_element` | method (SbmlObject) | bound | Curve.is_element | `sbml-object-identity` |
 | `layout::Curve::matches_element` | method (SbmlObject) | bound | Curve.matches_element | `sbml-object-identity` |
@@ -3259,11 +3466,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::Dimensions::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::Dimensions::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `layout::Dimensions::depth` | method | bound | Dimensions.depth | `property` |
+| `layout::Dimensions::dimensions` | method (SBase) | bound | Dimensions.dimensions | `trait-accessor` |
 | `layout::Dimensions::element_names` | method (SbmlObject) | bound | Dimensions.element_names | `sbml-object-identity` |
 | `layout::Dimensions::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::Dimensions::from` | method (From) | not bound | - | `standard` |
 | `layout::Dimensions::height` | method | bound | Dimensions.height | `property` |
 | `layout::Dimensions::id` | method | bound | Dimensions.id | `property` |
+| `layout::Dimensions::indices` | method (SBase) | bound | Dimensions.indices | `trait-accessor` |
 | `layout::Dimensions::into` | method (Into) | not bound | - | `standard` |
 | `layout::Dimensions::is_element` | method (SbmlObject) | bound | Dimensions.is_element | `sbml-object-identity` |
 | `layout::Dimensions::matches_element` | method (SbmlObject) | bound | Dimensions.matches_element | `sbml-object-identity` |
@@ -3307,11 +3516,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::GeneralGlyph::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::GeneralGlyph::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `layout::GeneralGlyph::curve` | method | bound | GeneralGlyph.curve; GeneralGlyph.create_curve | `child` |
+| `layout::GeneralGlyph::dimensions` | method (SBase) | bound | GeneralGlyph.dimensions | `trait-accessor` |
 | `layout::GeneralGlyph::element_names` | method (SbmlObject) | bound | GeneralGlyph.element_names | `sbml-object-identity` |
 | `layout::GeneralGlyph::expected_tag_name` | method (XmlNamedSubtype) | bound | GeneralGlyph.expected_tag_name | `subtype-cast` |
 | `layout::GeneralGlyph::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::GeneralGlyph::from` | method (From) | not bound | - | `standard` |
 | `layout::GeneralGlyph::id` | method | bound | GeneralGlyph.id | `property` |
+| `layout::GeneralGlyph::indices` | method (SBase) | bound | GeneralGlyph.indices | `trait-accessor` |
 | `layout::GeneralGlyph::into` | method (Into) | not bound | - | `standard` |
 | `layout::GeneralGlyph::is_element` | method (SbmlObject) | bound | GeneralGlyph.is_element | `sbml-object-identity` |
 | `layout::GeneralGlyph::matches_element` | method (SbmlObject) | bound | GeneralGlyph.matches_element | `sbml-object-identity` |
@@ -3359,12 +3570,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::GraphicalObject::clone_from` | method (Clone) | not bound | - | `standard` |
 | `layout::GraphicalObject::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::GraphicalObject::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `layout::GraphicalObject::dimensions` | method (SBase) | bound | GraphicalObject.dimensions | `trait-accessor` |
 | `layout::GraphicalObject::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `layout::GraphicalObject::element_names` | method (SbmlObject) | bound | GraphicalObject.element_names | `sbml-object-identity` |
 | `layout::GraphicalObject::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
 | `layout::GraphicalObject::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::GraphicalObject::from` | method (From) | not bound | - | `standard` |
 | `layout::GraphicalObject::id` | method | bound | GraphicalObject.id | `property` |
+| `layout::GraphicalObject::indices` | method (SBase) | bound | GraphicalObject.indices | `trait-accessor` |
 | `layout::GraphicalObject::into` | method (Into) | not bound | - | `standard` |
 | `layout::GraphicalObject::is_element` | method (SbmlObject) | bound | GraphicalObject.is_element | `sbml-object-identity` |
 | `layout::GraphicalObject::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -3414,6 +3627,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::Layout::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::Layout::from` | method (From) | not bound | - | `standard` |
 | `layout::Layout::id` | method | bound | Layout.id | `property` |
+| `layout::Layout::indices` | method (SBase) | bound | Layout.indices | `trait-accessor` |
 | `layout::Layout::into` | method (Into) | not bound | - | `standard` |
 | `layout::Layout::is_element` | method (SbmlObject) | bound | Layout.is_element | `sbml-object-identity` |
 | `layout::Layout::matches_element` | method (SbmlObject) | bound | Layout.matches_element | `sbml-object-identity` |
@@ -3460,12 +3674,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::LineSegment::clone_from` | method (Clone) | not bound | - | `standard` |
 | `layout::LineSegment::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::LineSegment::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `layout::LineSegment::dimensions` | method (SBase) | bound | LineSegment.dimensions | `trait-accessor` |
 | `layout::LineSegment::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `layout::LineSegment::element_names` | method (SbmlObject) | bound | LineSegment.element_names | `sbml-object-identity` |
 | `layout::LineSegment::end` | method | bound | LineSegment.end; LineSegment.create_end | `child` |
 | `layout::LineSegment::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::LineSegment::from` | method (From) | not bound | - | `standard` |
 | `layout::LineSegment::id` | method (SBase) | bound | LineSegment.id | `trait-accessor` |
+| `layout::LineSegment::indices` | method (SBase) | bound | LineSegment.indices | `trait-accessor` |
 | `layout::LineSegment::into` | method (Into) | not bound | - | `standard` |
 | `layout::LineSegment::is_element` | method (SbmlObject) | bound | LineSegment.is_element | `sbml-object-identity` |
 | `layout::LineSegment::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -3511,10 +3727,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::Point::clone_from` | method (Clone) | not bound | - | `standard` |
 | `layout::Point::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::Point::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `layout::Point::dimensions` | method (SBase) | bound | Point.dimensions | `trait-accessor` |
 | `layout::Point::element_names` | method (SbmlObject) | bound | Point.element_names | `sbml-object-identity` |
 | `layout::Point::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::Point::from` | method (From) | not bound | - | `standard` |
 | `layout::Point::id` | method | bound | Point.id | `property` |
+| `layout::Point::indices` | method (SBase) | bound | Point.indices | `trait-accessor` |
 | `layout::Point::into` | method (Into) | not bound | - | `standard` |
 | `layout::Point::is_element` | method (SbmlObject) | bound | Point.is_element | `sbml-object-identity` |
 | `layout::Point::matches_element` | method (SbmlObject) | bound | Point.matches_element | `sbml-object-identity` |
@@ -3560,11 +3778,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::ReactionGlyph::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::ReactionGlyph::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `layout::ReactionGlyph::curve` | method | bound | ReactionGlyph.curve; ReactionGlyph.create_curve | `child` |
+| `layout::ReactionGlyph::dimensions` | method (SBase) | bound | ReactionGlyph.dimensions | `trait-accessor` |
 | `layout::ReactionGlyph::element_names` | method (SbmlObject) | bound | ReactionGlyph.element_names | `sbml-object-identity` |
 | `layout::ReactionGlyph::expected_tag_name` | method (XmlNamedSubtype) | bound | ReactionGlyph.expected_tag_name | `subtype-cast` |
 | `layout::ReactionGlyph::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::ReactionGlyph::from` | method (From) | not bound | - | `standard` |
 | `layout::ReactionGlyph::id` | method | bound | ReactionGlyph.id | `property` |
+| `layout::ReactionGlyph::indices` | method (SBase) | bound | ReactionGlyph.indices | `trait-accessor` |
 | `layout::ReactionGlyph::into` | method (Into) | not bound | - | `standard` |
 | `layout::ReactionGlyph::is_element` | method (SbmlObject) | bound | ReactionGlyph.is_element | `sbml-object-identity` |
 | `layout::ReactionGlyph::matches_element` | method (SbmlObject) | bound | ReactionGlyph.matches_element | `sbml-object-identity` |
@@ -3612,12 +3832,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::ReferenceGlyph::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::ReferenceGlyph::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `layout::ReferenceGlyph::curve` | method | bound | ReferenceGlyph.curve; ReferenceGlyph.create_curve | `child` |
+| `layout::ReferenceGlyph::dimensions` | method (SBase) | bound | ReferenceGlyph.dimensions | `trait-accessor` |
 | `layout::ReferenceGlyph::element_names` | method (SbmlObject) | bound | ReferenceGlyph.element_names | `sbml-object-identity` |
 | `layout::ReferenceGlyph::expected_tag_name` | method (XmlNamedSubtype) | bound | ReferenceGlyph.expected_tag_name | `subtype-cast` |
 | `layout::ReferenceGlyph::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::ReferenceGlyph::from` | method (From) | not bound | - | `standard` |
 | `layout::ReferenceGlyph::glyph` | method | bound | ReferenceGlyph.glyph | `property` |
 | `layout::ReferenceGlyph::id` | method | bound | ReferenceGlyph.id | `property` |
+| `layout::ReferenceGlyph::indices` | method (SBase) | bound | ReferenceGlyph.indices | `trait-accessor` |
 | `layout::ReferenceGlyph::into` | method (Into) | not bound | - | `standard` |
 | `layout::ReferenceGlyph::is_element` | method (SbmlObject) | bound | ReferenceGlyph.is_element | `sbml-object-identity` |
 | `layout::ReferenceGlyph::matches_element` | method (SbmlObject) | bound | ReferenceGlyph.matches_element | `sbml-object-identity` |
@@ -3695,11 +3917,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::SpeciesGlyph::clone_from` | method (Clone) | not bound | - | `standard` |
 | `layout::SpeciesGlyph::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::SpeciesGlyph::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `layout::SpeciesGlyph::dimensions` | method (SBase) | bound | SpeciesGlyph.dimensions | `trait-accessor` |
 | `layout::SpeciesGlyph::element_names` | method (SbmlObject) | bound | SpeciesGlyph.element_names | `sbml-object-identity` |
 | `layout::SpeciesGlyph::expected_tag_name` | method (XmlNamedSubtype) | bound | SpeciesGlyph.expected_tag_name | `subtype-cast` |
 | `layout::SpeciesGlyph::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::SpeciesGlyph::from` | method (From) | not bound | - | `standard` |
 | `layout::SpeciesGlyph::id` | method | bound | SpeciesGlyph.id | `property` |
+| `layout::SpeciesGlyph::indices` | method (SBase) | bound | SpeciesGlyph.indices | `trait-accessor` |
 | `layout::SpeciesGlyph::into` | method (Into) | not bound | - | `standard` |
 | `layout::SpeciesGlyph::is_element` | method (SbmlObject) | bound | SpeciesGlyph.is_element | `sbml-object-identity` |
 | `layout::SpeciesGlyph::matches_element` | method (SbmlObject) | bound | SpeciesGlyph.matches_element | `sbml-object-identity` |
@@ -3746,11 +3970,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::SpeciesReferenceGlyph::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::SpeciesReferenceGlyph::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `layout::SpeciesReferenceGlyph::curve` | method | bound | SpeciesReferenceGlyph.curve; SpeciesReferenceGlyph.create_curve | `child` |
+| `layout::SpeciesReferenceGlyph::dimensions` | method (SBase) | bound | SpeciesReferenceGlyph.dimensions | `trait-accessor` |
 | `layout::SpeciesReferenceGlyph::element_names` | method (SbmlObject) | bound | SpeciesReferenceGlyph.element_names | `sbml-object-identity` |
 | `layout::SpeciesReferenceGlyph::expected_tag_name` | method (XmlNamedSubtype) | bound | SpeciesReferenceGlyph.expected_tag_name | `subtype-cast` |
 | `layout::SpeciesReferenceGlyph::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::SpeciesReferenceGlyph::from` | method (From) | not bound | - | `standard` |
 | `layout::SpeciesReferenceGlyph::id` | method | bound | SpeciesReferenceGlyph.id | `property` |
+| `layout::SpeciesReferenceGlyph::indices` | method (SBase) | bound | SpeciesReferenceGlyph.indices | `trait-accessor` |
 | `layout::SpeciesReferenceGlyph::into` | method (Into) | not bound | - | `standard` |
 | `layout::SpeciesReferenceGlyph::is_element` | method (SbmlObject) | bound | SpeciesReferenceGlyph.is_element | `sbml-object-identity` |
 | `layout::SpeciesReferenceGlyph::matches_element` | method (SbmlObject) | bound | SpeciesReferenceGlyph.matches_element | `sbml-object-identity` |
@@ -3798,12 +4024,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `layout::TextGlyph::clone_from` | method (Clone) | not bound | - | `standard` |
 | `layout::TextGlyph::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `layout::TextGlyph::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `layout::TextGlyph::dimensions` | method (SBase) | bound | TextGlyph.dimensions | `trait-accessor` |
 | `layout::TextGlyph::element_names` | method (SbmlObject) | bound | TextGlyph.element_names | `sbml-object-identity` |
 | `layout::TextGlyph::expected_tag_name` | method (XmlNamedSubtype) | bound | TextGlyph.expected_tag_name | `subtype-cast` |
 | `layout::TextGlyph::fmt` | method (Debug) | not bound | - | `standard` |
 | `layout::TextGlyph::from` | method (From) | not bound | - | `standard` |
 | `layout::TextGlyph::graphical_object` | method | bound | TextGlyph.graphical_object | `property` |
 | `layout::TextGlyph::id` | method | bound | TextGlyph.id | `property` |
+| `layout::TextGlyph::indices` | method (SBase) | bound | TextGlyph.indices | `trait-accessor` |
 | `layout::TextGlyph::into` | method (Into) | not bound | - | `standard` |
 | `layout::TextGlyph::is_element` | method (SbmlObject) | bound | TextGlyph.is_element | `sbml-object-identity` |
 | `layout::TextGlyph::matches_element` | method (SbmlObject) | bound | TextGlyph.matches_element | `sbml-object-identity` |
@@ -4715,12 +4943,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::AbstractSpeciesFeature::clone_from` | method (Clone) | not bound | - | `standard` |
 | `multi::AbstractSpeciesFeature::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::AbstractSpeciesFeature::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::AbstractSpeciesFeature::dimensions` | method (SBase) | bound | AbstractSpeciesFeature.dimensions | `trait-accessor` |
 | `multi::AbstractSpeciesFeature::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `multi::AbstractSpeciesFeature::element_names` | method (SbmlObject) | bound | AbstractSpeciesFeature.element_names | `sbml-object-identity` |
 | `multi::AbstractSpeciesFeature::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
 | `multi::AbstractSpeciesFeature::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::AbstractSpeciesFeature::from` | method (From) | not bound | - | `standard` |
 | `multi::AbstractSpeciesFeature::id` | method (SBase) | bound | AbstractSpeciesFeature.id | `trait-accessor` |
+| `multi::AbstractSpeciesFeature::indices` | method (SBase) | bound | AbstractSpeciesFeature.indices | `trait-accessor` |
 | `multi::AbstractSpeciesFeature::into` | method (Into) | not bound | - | `standard` |
 | `multi::AbstractSpeciesFeature::is_element` | method (SbmlObject) | bound | AbstractSpeciesFeature.is_element | `sbml-object-identity` |
 | `multi::AbstractSpeciesFeature::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -4761,11 +4991,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::BindingSiteSpeciesType::clone_from` | method (Clone) | not bound | - | `standard` |
 | `multi::BindingSiteSpeciesType::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::BindingSiteSpeciesType::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::BindingSiteSpeciesType::dimensions` | method (SBase) | bound | BindingSiteSpeciesType.dimensions | `trait-accessor` |
 | `multi::BindingSiteSpeciesType::element_names` | method (SbmlObject) | bound | BindingSiteSpeciesType.element_names | `sbml-object-identity` |
 | `multi::BindingSiteSpeciesType::expected_tag_name` | method (XmlNamedSubtype) | bound | BindingSiteSpeciesType.expected_tag_name | `subtype-cast` |
 | `multi::BindingSiteSpeciesType::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::BindingSiteSpeciesType::from` | method (From) | not bound | - | `standard` |
 | `multi::BindingSiteSpeciesType::id` | method (SBase) | bound | BindingSiteSpeciesType.id | `trait-accessor` |
+| `multi::BindingSiteSpeciesType::indices` | method (SBase) | bound | BindingSiteSpeciesType.indices | `trait-accessor` |
 | `multi::BindingSiteSpeciesType::into` | method (Into) | not bound | - | `standard` |
 | `multi::BindingSiteSpeciesType::is_element` | method (SbmlObject) | bound | BindingSiteSpeciesType.is_element | `sbml-object-identity` |
 | `multi::BindingSiteSpeciesType::matches_element` | method (SbmlObject) | bound | BindingSiteSpeciesType.matches_element | `sbml-object-identity` |
@@ -4845,10 +5077,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::CompartmentReference::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::CompartmentReference::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `multi::CompartmentReference::compartment` | method | bound | CompartmentReference.compartment | `property` |
+| `multi::CompartmentReference::dimensions` | method (SBase) | bound | CompartmentReference.dimensions | `trait-accessor` |
 | `multi::CompartmentReference::element_names` | method (SbmlObject) | bound | CompartmentReference.element_names | `sbml-object-identity` |
 | `multi::CompartmentReference::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::CompartmentReference::from` | method (From) | not bound | - | `standard` |
 | `multi::CompartmentReference::id` | method | bound | CompartmentReference.id | `property` |
+| `multi::CompartmentReference::indices` | method (SBase) | bound | CompartmentReference.indices | `trait-accessor` |
 | `multi::CompartmentReference::into` | method (Into) | not bound | - | `standard` |
 | `multi::CompartmentReference::is_element` | method (SbmlObject) | bound | CompartmentReference.is_element | `sbml-object-identity` |
 | `multi::CompartmentReference::matches_element` | method (SbmlObject) | bound | CompartmentReference.matches_element | `sbml-object-identity` |
@@ -4890,10 +5124,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::InSpeciesTypeBond::clone_from` | method (Clone) | not bound | - | `standard` |
 | `multi::InSpeciesTypeBond::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::InSpeciesTypeBond::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::InSpeciesTypeBond::dimensions` | method (SBase) | bound | InSpeciesTypeBond.dimensions | `trait-accessor` |
 | `multi::InSpeciesTypeBond::element_names` | method (SbmlObject) | bound | InSpeciesTypeBond.element_names | `sbml-object-identity` |
 | `multi::InSpeciesTypeBond::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::InSpeciesTypeBond::from` | method (From) | not bound | - | `standard` |
 | `multi::InSpeciesTypeBond::id` | method | bound | InSpeciesTypeBond.id | `property` |
+| `multi::InSpeciesTypeBond::indices` | method (SBase) | bound | InSpeciesTypeBond.indices | `trait-accessor` |
 | `multi::InSpeciesTypeBond::into` | method (Into) | not bound | - | `standard` |
 | `multi::InSpeciesTypeBond::is_element` | method (SbmlObject) | bound | InSpeciesTypeBond.is_element | `sbml-object-identity` |
 | `multi::InSpeciesTypeBond::matches_element` | method (SbmlObject) | bound | InSpeciesTypeBond.matches_element | `sbml-object-identity` |
@@ -4935,10 +5171,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::IntraSpeciesReaction::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::IntraSpeciesReaction::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `multi::IntraSpeciesReaction::compartment` | method | bound | IntraSpeciesReaction.compartment | `property` |
+| `multi::IntraSpeciesReaction::dimensions` | method (SBase) | bound | IntraSpeciesReaction.dimensions | `trait-accessor` |
 | `multi::IntraSpeciesReaction::element_names` | method (SbmlObject) | bound | IntraSpeciesReaction.element_names | `sbml-object-identity` |
 | `multi::IntraSpeciesReaction::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::IntraSpeciesReaction::from` | method (From) | not bound | - | `standard` |
 | `multi::IntraSpeciesReaction::id` | method | bound | IntraSpeciesReaction.id | `property` |
+| `multi::IntraSpeciesReaction::indices` | method (SBase) | bound | IntraSpeciesReaction.indices | `trait-accessor` |
 | `multi::IntraSpeciesReaction::into` | method (Into) | not bound | - | `standard` |
 | `multi::IntraSpeciesReaction::is_element` | method (SbmlObject) | bound | IntraSpeciesReaction.is_element | `sbml-object-identity` |
 | `multi::IntraSpeciesReaction::matches_element` | method (SbmlObject) | bound | IntraSpeciesReaction.matches_element | `sbml-object-identity` |
@@ -4982,11 +5220,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::MultiSpeciesType::clone_from` | method (Clone) | not bound | - | `standard` |
 | `multi::MultiSpeciesType::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::MultiSpeciesType::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::MultiSpeciesType::dimensions` | method (SBase) | bound | MultiSpeciesType.dimensions | `trait-accessor` |
 | `multi::MultiSpeciesType::element_names` | method (SbmlObject) | bound | MultiSpeciesType.element_names | `sbml-object-identity` |
 | `multi::MultiSpeciesType::expected_tag_name` | method (XmlNamedSubtype) | bound | MultiSpeciesType.expected_tag_name | `subtype-cast` |
 | `multi::MultiSpeciesType::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::MultiSpeciesType::from` | method (From) | not bound | - | `standard` |
 | `multi::MultiSpeciesType::id` | method (SBase) | bound | MultiSpeciesType.id | `trait-accessor` |
+| `multi::MultiSpeciesType::indices` | method (SBase) | bound | MultiSpeciesType.indices | `trait-accessor` |
 | `multi::MultiSpeciesType::into` | method (Into) | not bound | - | `standard` |
 | `multi::MultiSpeciesType::is_element` | method (SbmlObject) | bound | MultiSpeciesType.is_element | `sbml-object-identity` |
 | `multi::MultiSpeciesType::matches_element` | method (SbmlObject) | bound | MultiSpeciesType.matches_element | `sbml-object-identity` |
@@ -5030,10 +5270,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::OutwardBindingSite::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::OutwardBindingSite::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `multi::OutwardBindingSite::component` | method | bound | OutwardBindingSite.component | `property` |
+| `multi::OutwardBindingSite::dimensions` | method (SBase) | bound | OutwardBindingSite.dimensions | `trait-accessor` |
 | `multi::OutwardBindingSite::element_names` | method (SbmlObject) | bound | OutwardBindingSite.element_names | `sbml-object-identity` |
 | `multi::OutwardBindingSite::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::OutwardBindingSite::from` | method (From) | not bound | - | `standard` |
 | `multi::OutwardBindingSite::id` | method | bound | OutwardBindingSite.id | `property` |
+| `multi::OutwardBindingSite::indices` | method (SBase) | bound | OutwardBindingSite.indices | `trait-accessor` |
 | `multi::OutwardBindingSite::into` | method (Into) | not bound | - | `standard` |
 | `multi::OutwardBindingSite::is_element` | method (SbmlObject) | bound | OutwardBindingSite.is_element | `sbml-object-identity` |
 | `multi::OutwardBindingSite::matches_element` | method (SbmlObject) | bound | OutwardBindingSite.matches_element | `sbml-object-identity` |
@@ -5073,10 +5315,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::PossibleSpeciesFeatureValue::clone_from` | method (Clone) | not bound | - | `standard` |
 | `multi::PossibleSpeciesFeatureValue::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::PossibleSpeciesFeatureValue::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::PossibleSpeciesFeatureValue::dimensions` | method (SBase) | bound | PossibleSpeciesFeatureValue.dimensions | `trait-accessor` |
 | `multi::PossibleSpeciesFeatureValue::element_names` | method (SbmlObject) | bound | PossibleSpeciesFeatureValue.element_names | `sbml-object-identity` |
 | `multi::PossibleSpeciesFeatureValue::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::PossibleSpeciesFeatureValue::from` | method (From) | not bound | - | `standard` |
 | `multi::PossibleSpeciesFeatureValue::id` | method | bound | PossibleSpeciesFeatureValue.id | `property` |
+| `multi::PossibleSpeciesFeatureValue::indices` | method (SBase) | bound | PossibleSpeciesFeatureValue.indices | `trait-accessor` |
 | `multi::PossibleSpeciesFeatureValue::into` | method (Into) | not bound | - | `standard` |
 | `multi::PossibleSpeciesFeatureValue::is_element` | method (SbmlObject) | bound | PossibleSpeciesFeatureValue.is_element | `sbml-object-identity` |
 | `multi::PossibleSpeciesFeatureValue::matches_element` | method (SbmlObject) | bound | PossibleSpeciesFeatureValue.matches_element | `sbml-object-identity` |
@@ -5192,11 +5436,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::SpeciesFeature::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::SpeciesFeature::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `multi::SpeciesFeature::component` | method | bound | SpeciesFeature.component | `property` |
+| `multi::SpeciesFeature::dimensions` | method (SBase) | bound | SpeciesFeature.dimensions | `trait-accessor` |
 | `multi::SpeciesFeature::element_names` | method (SbmlObject) | bound | SpeciesFeature.element_names | `sbml-object-identity` |
 | `multi::SpeciesFeature::expected_tag_name` | method (XmlNamedSubtype) | bound | SpeciesFeature.expected_tag_name | `subtype-cast` |
 | `multi::SpeciesFeature::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::SpeciesFeature::from` | method (From) | not bound | - | `standard` |
 | `multi::SpeciesFeature::id` | method | bound | SpeciesFeature.id | `property` |
+| `multi::SpeciesFeature::indices` | method (SBase) | bound | SpeciesFeature.indices | `trait-accessor` |
 | `multi::SpeciesFeature::into` | method (Into) | not bound | - | `standard` |
 | `multi::SpeciesFeature::is_element` | method (SbmlObject) | bound | SpeciesFeature.is_element | `sbml-object-identity` |
 | `multi::SpeciesFeature::matches_element` | method (SbmlObject) | bound | SpeciesFeature.matches_element | `sbml-object-identity` |
@@ -5241,10 +5487,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::SpeciesFeatureType::clone_from` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesFeatureType::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::SpeciesFeatureType::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesFeatureType::dimensions` | method (SBase) | bound | SpeciesFeatureType.dimensions | `trait-accessor` |
 | `multi::SpeciesFeatureType::element_names` | method (SbmlObject) | bound | SpeciesFeatureType.element_names | `sbml-object-identity` |
 | `multi::SpeciesFeatureType::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::SpeciesFeatureType::from` | method (From) | not bound | - | `standard` |
 | `multi::SpeciesFeatureType::id` | method | bound | SpeciesFeatureType.id | `property` |
+| `multi::SpeciesFeatureType::indices` | method (SBase) | bound | SpeciesFeatureType.indices | `trait-accessor` |
 | `multi::SpeciesFeatureType::into` | method (Into) | not bound | - | `standard` |
 | `multi::SpeciesFeatureType::is_element` | method (SbmlObject) | bound | SpeciesFeatureType.is_element | `sbml-object-identity` |
 | `multi::SpeciesFeatureType::matches_element` | method (SbmlObject) | bound | SpeciesFeatureType.matches_element | `sbml-object-identity` |
@@ -5286,10 +5534,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::SpeciesFeatureValue::clone_from` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesFeatureValue::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::SpeciesFeatureValue::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesFeatureValue::dimensions` | method (SBase) | bound | SpeciesFeatureValue.dimensions | `trait-accessor` |
 | `multi::SpeciesFeatureValue::element_names` | method (SbmlObject) | bound | SpeciesFeatureValue.element_names | `sbml-object-identity` |
 | `multi::SpeciesFeatureValue::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::SpeciesFeatureValue::from` | method (From) | not bound | - | `standard` |
 | `multi::SpeciesFeatureValue::id` | method (SBase) | bound | SpeciesFeatureValue.id | `trait-accessor` |
+| `multi::SpeciesFeatureValue::indices` | method (SBase) | bound | SpeciesFeatureValue.indices | `trait-accessor` |
 | `multi::SpeciesFeatureValue::into` | method (Into) | not bound | - | `standard` |
 | `multi::SpeciesFeatureValue::is_element` | method (SbmlObject) | bound | SpeciesFeatureValue.is_element | `sbml-object-identity` |
 | `multi::SpeciesFeatureValue::matches_element` | method (SbmlObject) | bound | SpeciesFeatureValue.matches_element | `sbml-object-identity` |
@@ -5332,6 +5582,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::SpeciesType::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::SpeciesType::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `multi::SpeciesType::compartment` | method | bound | SpeciesType.compartment | `property` |
+| `multi::SpeciesType::dimensions` | method (SBase) | bound | SpeciesType.dimensions | `trait-accessor` |
 | `multi::SpeciesType::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `multi::SpeciesType::element_names` | method (SbmlObject) | bound | SpeciesType.element_names | `sbml-object-identity` |
 | `multi::SpeciesType::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
@@ -5339,6 +5590,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::SpeciesType::from` | method (From) | not bound | - | `standard` |
 | `multi::SpeciesType::id` | method | bound | SpeciesType.id | `property` |
 | `multi::SpeciesType::in_species_type_bonds` | method | bound | SpeciesType.in_species_type_bonds; SpeciesType.create_in_species_type_bonds | `child` |
+| `multi::SpeciesType::indices` | method (SBase) | bound | SpeciesType.indices | `trait-accessor` |
 | `multi::SpeciesType::into` | method (Into) | not bound | - | `standard` |
 | `multi::SpeciesType::is_element` | method (SbmlObject) | bound | SpeciesType.is_element | `sbml-object-identity` |
 | `multi::SpeciesType::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -5382,11 +5634,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::SpeciesTypeComponentIndex::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentIndex::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentIndex::component` | method | bound | SpeciesTypeComponentIndex.component | `property` |
+| `multi::SpeciesTypeComponentIndex::dimensions` | method (SBase) | bound | SpeciesTypeComponentIndex.dimensions | `trait-accessor` |
 | `multi::SpeciesTypeComponentIndex::element_names` | method (SbmlObject) | bound | SpeciesTypeComponentIndex.element_names | `sbml-object-identity` |
 | `multi::SpeciesTypeComponentIndex::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentIndex::from` | method (From) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentIndex::id` | method | bound | SpeciesTypeComponentIndex.id | `property` |
 | `multi::SpeciesTypeComponentIndex::identifying_parent` | method | bound | SpeciesTypeComponentIndex.identifying_parent | `property` |
+| `multi::SpeciesTypeComponentIndex::indices` | method (SBase) | bound | SpeciesTypeComponentIndex.indices | `trait-accessor` |
 | `multi::SpeciesTypeComponentIndex::into` | method (Into) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentIndex::is_element` | method (SbmlObject) | bound | SpeciesTypeComponentIndex.is_element | `sbml-object-identity` |
 | `multi::SpeciesTypeComponentIndex::matches_element` | method (SbmlObject) | bound | SpeciesTypeComponentIndex.matches_element | `sbml-object-identity` |
@@ -5426,10 +5680,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::SpeciesTypeComponentMapInProduct::clone_from` | method (Clone) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentMapInProduct::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentMapInProduct::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `multi::SpeciesTypeComponentMapInProduct::dimensions` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.dimensions | `trait-accessor` |
 | `multi::SpeciesTypeComponentMapInProduct::element_names` | method (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.element_names | `sbml-object-identity` |
 | `multi::SpeciesTypeComponentMapInProduct::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentMapInProduct::from` | method (From) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentMapInProduct::id` | method | bound | SpeciesTypeComponentMapInProduct.id | `property` |
+| `multi::SpeciesTypeComponentMapInProduct::indices` | method (SBase) | bound | SpeciesTypeComponentMapInProduct.indices | `trait-accessor` |
 | `multi::SpeciesTypeComponentMapInProduct::into` | method (Into) | not bound | - | `standard` |
 | `multi::SpeciesTypeComponentMapInProduct::is_element` | method (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.is_element | `sbml-object-identity` |
 | `multi::SpeciesTypeComponentMapInProduct::matches_element` | method (SbmlObject) | bound | SpeciesTypeComponentMapInProduct.matches_element | `sbml-object-identity` |
@@ -5473,10 +5729,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::SpeciesTypeInstance::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::SpeciesTypeInstance::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `multi::SpeciesTypeInstance::compartment_reference` | method | bound | SpeciesTypeInstance.compartment_reference | `property` |
+| `multi::SpeciesTypeInstance::dimensions` | method (SBase) | bound | SpeciesTypeInstance.dimensions | `trait-accessor` |
 | `multi::SpeciesTypeInstance::element_names` | method (SbmlObject) | bound | SpeciesTypeInstance.element_names | `sbml-object-identity` |
 | `multi::SpeciesTypeInstance::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::SpeciesTypeInstance::from` | method (From) | not bound | - | `standard` |
 | `multi::SpeciesTypeInstance::id` | method | bound | SpeciesTypeInstance.id | `property` |
+| `multi::SpeciesTypeInstance::indices` | method (SBase) | bound | SpeciesTypeInstance.indices | `trait-accessor` |
 | `multi::SpeciesTypeInstance::into` | method (Into) | not bound | - | `standard` |
 | `multi::SpeciesTypeInstance::is_element` | method (SbmlObject) | bound | SpeciesTypeInstance.is_element | `sbml-object-identity` |
 | `multi::SpeciesTypeInstance::matches_element` | method (SbmlObject) | bound | SpeciesTypeInstance.matches_element | `sbml-object-identity` |
@@ -5519,11 +5777,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `multi::SubListOfSpeciesFeatures::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `multi::SubListOfSpeciesFeatures::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `multi::SubListOfSpeciesFeatures::component` | method | bound | SubListOfSpeciesFeatures.component | `property` |
+| `multi::SubListOfSpeciesFeatures::dimensions` | method (SBase) | bound | SubListOfSpeciesFeatures.dimensions | `trait-accessor` |
 | `multi::SubListOfSpeciesFeatures::element_names` | method (SbmlObject) | bound | SubListOfSpeciesFeatures.element_names | `sbml-object-identity` |
 | `multi::SubListOfSpeciesFeatures::expected_tag_name` | method (XmlNamedSubtype) | bound | SubListOfSpeciesFeatures.expected_tag_name | `subtype-cast` |
 | `multi::SubListOfSpeciesFeatures::fmt` | method (Debug) | not bound | - | `standard` |
 | `multi::SubListOfSpeciesFeatures::from` | method (From) | not bound | - | `standard` |
 | `multi::SubListOfSpeciesFeatures::id` | method | bound | SubListOfSpeciesFeatures.id | `property` |
+| `multi::SubListOfSpeciesFeatures::indices` | method (SBase) | bound | SubListOfSpeciesFeatures.indices | `trait-accessor` |
 | `multi::SubListOfSpeciesFeatures::into` | method (Into) | not bound | - | `standard` |
 | `multi::SubListOfSpeciesFeatures::is_element` | method (SbmlObject) | bound | SubListOfSpeciesFeatures.is_element | `sbml-object-identity` |
 | `multi::SubListOfSpeciesFeatures::matches_element` | method (SbmlObject) | bound | SubListOfSpeciesFeatures.matches_element | `sbml-object-identity` |
@@ -5571,12 +5831,14 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `qual::AbstractTerm::clone_from` | method (Clone) | not bound | - | `standard` |
 | `qual::AbstractTerm::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `qual::AbstractTerm::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `qual::AbstractTerm::dimensions` | method (SBase) | bound | AbstractTerm.dimensions | `trait-accessor` |
 | `qual::AbstractTerm::downcast` | method (XmlSupertype) | not bound | - | `supertype-cast` |
 | `qual::AbstractTerm::element_names` | method (SbmlObject) | bound | AbstractTerm.element_names | `sbml-object-identity` |
 | `qual::AbstractTerm::expected_tag_name` | method (XmlNamedSubtype) | not bound | - | `blanket-listing` |
 | `qual::AbstractTerm::fmt` | method (Debug) | not bound | - | `standard` |
 | `qual::AbstractTerm::from` | method (From) | not bound | - | `standard` |
 | `qual::AbstractTerm::id` | method (SBase) | bound | AbstractTerm.id | `trait-accessor` |
+| `qual::AbstractTerm::indices` | method (SBase) | bound | AbstractTerm.indices | `trait-accessor` |
 | `qual::AbstractTerm::into` | method (Into) | not bound | - | `standard` |
 | `qual::AbstractTerm::is_element` | method (SbmlObject) | bound | AbstractTerm.is_element | `sbml-object-identity` |
 | `qual::AbstractTerm::is_instance` | method (XmlSupertype) | not bound | - | `supertype-cast` |
@@ -5617,11 +5879,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `qual::DefaultTerm::clone_from` | method (Clone) | not bound | - | `standard` |
 | `qual::DefaultTerm::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `qual::DefaultTerm::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `qual::DefaultTerm::dimensions` | method (SBase) | bound | DefaultTerm.dimensions | `trait-accessor` |
 | `qual::DefaultTerm::element_names` | method (SbmlObject) | bound | DefaultTerm.element_names | `sbml-object-identity` |
 | `qual::DefaultTerm::expected_tag_name` | method (XmlNamedSubtype) | bound | DefaultTerm.expected_tag_name | `subtype-cast` |
 | `qual::DefaultTerm::fmt` | method (Debug) | not bound | - | `standard` |
 | `qual::DefaultTerm::from` | method (From) | not bound | - | `standard` |
 | `qual::DefaultTerm::id` | method (SBase) | bound | DefaultTerm.id | `trait-accessor` |
+| `qual::DefaultTerm::indices` | method (SBase) | bound | DefaultTerm.indices | `trait-accessor` |
 | `qual::DefaultTerm::into` | method (Into) | not bound | - | `standard` |
 | `qual::DefaultTerm::is_element` | method (SbmlObject) | bound | DefaultTerm.is_element | `sbml-object-identity` |
 | `qual::DefaultTerm::matches_element` | method (SbmlObject) | bound | DefaultTerm.matches_element | `sbml-object-identity` |
@@ -5665,11 +5929,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `qual::FunctionTerm::clone_from` | method (Clone) | not bound | - | `standard` |
 | `qual::FunctionTerm::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `qual::FunctionTerm::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `qual::FunctionTerm::dimensions` | method (SBase) | bound | FunctionTerm.dimensions | `trait-accessor` |
 | `qual::FunctionTerm::element_names` | method (SbmlObject) | bound | FunctionTerm.element_names | `sbml-object-identity` |
 | `qual::FunctionTerm::expected_tag_name` | method (XmlNamedSubtype) | bound | FunctionTerm.expected_tag_name | `subtype-cast` |
 | `qual::FunctionTerm::fmt` | method (Debug) | not bound | - | `standard` |
 | `qual::FunctionTerm::from` | method (From) | not bound | - | `standard` |
 | `qual::FunctionTerm::id` | method (SBase) | bound | FunctionTerm.id | `trait-accessor` |
+| `qual::FunctionTerm::indices` | method (SBase) | bound | FunctionTerm.indices | `trait-accessor` |
 | `qual::FunctionTerm::into` | method (Into) | not bound | - | `standard` |
 | `qual::FunctionTerm::is_element` | method (SbmlObject) | bound | FunctionTerm.is_element | `sbml-object-identity` |
 | `qual::FunctionTerm::matches_element` | method (SbmlObject) | bound | FunctionTerm.matches_element | `sbml-object-identity` |
@@ -5714,10 +5980,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `qual::QualInput::clone_from` | method (Clone) | not bound | - | `standard` |
 | `qual::QualInput::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `qual::QualInput::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `qual::QualInput::dimensions` | method (SBase) | bound | QualInput.dimensions | `trait-accessor` |
 | `qual::QualInput::element_names` | method (SbmlObject) | bound | QualInput.element_names | `sbml-object-identity` |
 | `qual::QualInput::fmt` | method (Debug) | not bound | - | `standard` |
 | `qual::QualInput::from` | method (From) | not bound | - | `standard` |
 | `qual::QualInput::id` | method | bound | QualInput.id | `property` |
+| `qual::QualInput::indices` | method (SBase) | bound | QualInput.indices | `trait-accessor` |
 | `qual::QualInput::into` | method (Into) | not bound | - | `standard` |
 | `qual::QualInput::is_element` | method (SbmlObject) | bound | QualInput.is_element | `sbml-object-identity` |
 | `qual::QualInput::matches_element` | method (SbmlObject) | bound | QualInput.matches_element | `sbml-object-identity` |
@@ -5761,10 +6029,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `qual::QualOutput::clone_from` | method (Clone) | not bound | - | `standard` |
 | `qual::QualOutput::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `qual::QualOutput::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `qual::QualOutput::dimensions` | method (SBase) | bound | QualOutput.dimensions | `trait-accessor` |
 | `qual::QualOutput::element_names` | method (SbmlObject) | bound | QualOutput.element_names | `sbml-object-identity` |
 | `qual::QualOutput::fmt` | method (Debug) | not bound | - | `standard` |
 | `qual::QualOutput::from` | method (From) | not bound | - | `standard` |
 | `qual::QualOutput::id` | method | bound | QualOutput.id | `property` |
+| `qual::QualOutput::indices` | method (SBase) | bound | QualOutput.indices | `trait-accessor` |
 | `qual::QualOutput::into` | method (Into) | not bound | - | `standard` |
 | `qual::QualOutput::is_element` | method (SbmlObject) | bound | QualOutput.is_element | `sbml-object-identity` |
 | `qual::QualOutput::matches_element` | method (SbmlObject) | bound | QualOutput.matches_element | `sbml-object-identity` |
@@ -5809,10 +6079,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `qual::QualitativeSpecies::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `qual::QualitativeSpecies::compartment` | method | bound | QualitativeSpecies.compartment | `property` |
 | `qual::QualitativeSpecies::constant` | method | bound | QualitativeSpecies.constant | `property` |
+| `qual::QualitativeSpecies::dimensions` | method (SBase) | bound | QualitativeSpecies.dimensions | `trait-accessor` |
 | `qual::QualitativeSpecies::element_names` | method (SbmlObject) | bound | QualitativeSpecies.element_names | `sbml-object-identity` |
 | `qual::QualitativeSpecies::fmt` | method (Debug) | not bound | - | `standard` |
 | `qual::QualitativeSpecies::from` | method (From) | not bound | - | `standard` |
 | `qual::QualitativeSpecies::id` | method | bound | QualitativeSpecies.id | `property` |
+| `qual::QualitativeSpecies::indices` | method (SBase) | bound | QualitativeSpecies.indices | `trait-accessor` |
 | `qual::QualitativeSpecies::initial_level` | method | bound | QualitativeSpecies.initial_level | `property` |
 | `qual::QualitativeSpecies::into` | method (Into) | not bound | - | `standard` |
 | `qual::QualitativeSpecies::is_element` | method (SbmlObject) | bound | QualitativeSpecies.is_element | `sbml-object-identity` |
@@ -5881,11 +6153,13 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `qual::Transition::clone_from` | method (Clone) | not bound | - | `standard` |
 | `qual::Transition::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `qual::Transition::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `qual::Transition::dimensions` | method (SBase) | bound | Transition.dimensions | `trait-accessor` |
 | `qual::Transition::element_names` | method (SbmlObject) | bound | Transition.element_names | `sbml-object-identity` |
 | `qual::Transition::fmt` | method (Debug) | not bound | - | `standard` |
 | `qual::Transition::from` | method (From) | not bound | - | `standard` |
 | `qual::Transition::function_terms` | method | bound | Transition.function_terms; Transition.create_function_terms | `child` |
 | `qual::Transition::id` | method (SBase) | bound | Transition.id | `trait-accessor` |
+| `qual::Transition::indices` | method (SBase) | bound | Transition.indices | `trait-accessor` |
 | `qual::Transition::inputs` | method | bound | Transition.inputs; Transition.create_inputs | `child` |
 | `qual::Transition::into` | method (Into) | not bound | - | `standard` |
 | `qual::Transition::is_element` | method (SbmlObject) | bound | Transition.is_element | `sbml-object-identity` |
@@ -5979,10 +6253,12 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `req::ChangedMath::clone_from` | method (Clone) | not bound | - | `standard` |
 | `req::ChangedMath::clone_into` | method (ToOwned) | not bound | - | `standard` |
 | `req::ChangedMath::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
+| `req::ChangedMath::dimensions` | method (SBase) | bound | ChangedMath.dimensions | `trait-accessor` |
 | `req::ChangedMath::element_names` | method (SbmlObject) | bound | ChangedMath.element_names | `sbml-object-identity` |
 | `req::ChangedMath::fmt` | method (Debug) | not bound | - | `standard` |
 | `req::ChangedMath::from` | method (From) | not bound | - | `standard` |
 | `req::ChangedMath::id` | method | bound | ChangedMath.id | `property` |
+| `req::ChangedMath::indices` | method (SBase) | bound | ChangedMath.indices | `trait-accessor` |
 | `req::ChangedMath::into` | method (Into) | not bound | - | `standard` |
 | `req::ChangedMath::is_element` | method (SbmlObject) | bound | ChangedMath.is_element | `sbml-object-identity` |
 | `req::ChangedMath::matches_element` | method (SbmlObject) | bound | ChangedMath.matches_element | `sbml-object-identity` |
@@ -6488,6 +6764,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `xml::XmlList::clone_from` | method (Clone) | not bound | - | `view-struct` |
 | `xml::XmlList::clone_into` | method (ToOwned) | not bound | - | `view-struct` |
 | `xml::XmlList::clone_to_uninit` | method (CloneToUninit) | not bound | - | `view-struct` |
+| `xml::XmlList::dimensions` | method (SBase) | not bound | - | `view-struct` |
 | `xml::XmlList::ensure` | method (XmlChildDefault) | not bound | - | `view-struct` |
 | `xml::XmlList::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::XmlList::from` | method (From) | not bound | - | `view-struct` |
@@ -6495,6 +6772,7 @@ The second, independent measure is a scan of the crate sources, which finds 682 
 | `xml::XmlList::get_checked` | method | not bound | - | `view-struct` |
 | `xml::XmlList::get_or_create` | method (XmlChildDefault) | not bound | - | `view-struct` |
 | `xml::XmlList::id` | method (SBase) | not bound | - | `view-struct` |
+| `xml::XmlList::indices` | method (SBase) | not bound | - | `view-struct` |
 | `xml::XmlList::insert` | method | not bound | - | `view-struct` |
 | `xml::XmlList::into` | method (Into) | not bound | - | `view-struct` |
 | `xml::XmlList::is_empty` | method | not bound | - | `view-struct` |

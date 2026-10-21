@@ -3,7 +3,8 @@ use std::str::FromStr;
 use crate::cancellation::CancellationCheck;
 use crate::constants::element::{
     MATHML_ALLOWED_CHILDREN_BY_ATTR, MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES,
-    MATHML_BINARY_OPERATORS, MATHML_PACKAGE_DEFINITION_URLS, MATHML_UNARY_OPERATORS,
+    MATHML_BINARY_OPERATORS, MATHML_PACKAGE_DEFINITION_URLS, MATHML_PACKAGE_PERMITTED_ELEMENTS,
+    MATHML_UNARY_OPERATORS,
 };
 use crate::core::validation::{
     apply_rule_10313, get_allowed_children, is_level_3_version_1, matches_unit_sid_pattern,
@@ -15,7 +16,7 @@ use crate::{Sbml, SbmlIssue, SbmlResult};
 
 impl Math {
     /// ### Applies rules:
-    ///  - **[10202](Math::apply_rule_10202)** - Validates list of permitted elements within [Math] element.
+    ///  - **[10202](Math::apply_rule_10202)** - Validates list of permitted elements within [Math] element, plus the elements a declared package adds to it.
     ///  - **[10203](Math::apply_rule_10203)** - Ensures *encoding* attribute correct placement.
     ///  - **[10204](Math::apply_rule_10204)** - Ensures *definitionURL* attribute correct placement.
     ///  - **[10205](Math::apply_rule_10205)** - Ensures *definitionURL* attribute correct value.
@@ -93,21 +94,54 @@ impl Math {
         Ok(())
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
     /// ### Rule 10202
     /// Validates that only the allowed subset of **MathML** child elements are present within
     /// a [Math] element. An SBML package may allow new MathML elements to be added to this list,
     /// and if so, the package must define **required="true"** on the SBML container element
     /// [**sbml**](crate::Sbml).
+    ///
+    /// The permitted set is the core list of the document's level for every document, plus the
+    /// elements of [`MATHML_PACKAGE_PERMITTED_ELEMENTS`] for each package the document declares
+    /// (today the Arrays package's `vector` and `selector`). A disallowed element is reported under
+    /// this rule even in a document that declares such a package: what a package adds is a
+    /// permission, and the prohibition the document broke is this rule's. The message names the set
+    /// the document would have permitted, so a reader of an Arrays document learns that `vector` and
+    /// `selector` are legal without opening the specification.
     pub(crate) fn apply_rule_10202(&self, issues: &mut Vec<SbmlIssue>) {
         let allowed_children = get_allowed_children(self.xml_element());
 
+        // Built at most once per formula, and only when a child is not a core element, so a document
+        // that uses no element of a package never pays for it.
+        let mut permitted: Option<Vec<&'static str>> = None;
         for child in self.xml_element().recursive_child_elements() {
             let child_tag_name = child.tag_name();
-            if !allowed_children.contains(&child_tag_name.as_str()) {
-                let message = format!("Unknown child <{child_tag_name}> of element <math>.");
-                issues.push(SbmlIssue::new("10202", &child, message));
+            if allowed_children.contains(&child_tag_name.as_str()) {
+                continue;
             }
+            let permitted = permitted.get_or_insert_with(|| {
+                let mut permitted = allowed_children.to_vec();
+                for extension in MATHML_PACKAGE_PERMITTED_ELEMENTS {
+                    // A package extends the rule only for the documents that declare it, which is
+                    // the condition core rule 10202 states and the one the Distributions extension of
+                    // rule 10205 reads: the namespace is declared on the `<sbml>` element and a
+                    // `required` attribute stands beside it in that namespace, whatever its value.
+                    let Some(document) = Sbml::try_for_child_element(self.xml_element()) else {
+                        continue;
+                    };
+                    if document.declared_package_prefix(extension.package).is_ok() {
+                        permitted.extend_from_slice(extension.permitted);
+                    }
+                }
+                permitted
+            });
+            if permitted.contains(&child_tag_name.as_str()) {
+                continue;
+            }
+            let message = format!(
+                "Unknown child <{child_tag_name}> of element <math>. Permitted elements are: \
+                 {permitted:?}"
+            );
+            issues.push(SbmlIssue::new("10202", &child, message));
         }
     }
 
@@ -1019,5 +1053,155 @@ mod tests {
             "the core symbols stay in the list: {}",
             report.message()
         );
+    }
+
+    /// The namespace of the Arrays package, as the specification's example declares it.
+    const ARRAYS: &str = "http://www.sbml.org/sbml/level3/version1/arrays/version1";
+
+    /// A Level 3 Version 1 document whose root declares `declarations` and whose model carries one
+    /// `math` element holding `expression`.
+    ///
+    /// The document names a parameter `V` and assigns its initial value, so the formula is one the
+    /// core rules of a document read; what the tests assert about is the element names inside it.
+    fn document_with_math(declarations: &str, expression: &str) -> String {
+        format!(
+            r#"<sbml xmlns="{CORE_L3V1}" level="3" version="1" {declarations}>
+                 <model id="m">
+                   <listOfParameters><parameter id="V" constant="true"/></listOfParameters>
+                   <listOfInitialAssignments>
+                     <initialAssignment symbol="V">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">
+                         {expression}
+                       </math>
+                     </initialAssignment>
+                   </listOfInitialAssignments>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// The `10202` reports of a document, in report order.
+    fn math_element_reports(document: &str) -> Vec<String> {
+        issues_of(document)
+            .into_iter()
+            .filter(|it| it.rule() == "10202")
+            .map(|it| it.message().to_string())
+            .collect()
+    }
+
+    /// ### Rule 10202, and rule `arrays-10205` of the Arrays package
+    ///
+    /// The specification's own Arrays example is a valid document, and its `math` elements contain
+    /// `<selector/>`: core rule 10202 does not permit that element on its own, and the package's rule
+    /// `arrays-10205` is what adds it ("The following is a list of the additional MathML 2.0 elements
+    /// permitted in the Arrays package: `vector` and `selector`").
+    ///
+    /// The assertion is the whole report, not the absence of `10202`. The package is typed, so no
+    /// `unmodelled-package` lint is expected either; the three reports the document does earn are rule
+    /// `arrays-20115`'s, one per species that names the arrayed compartment `s` and carries no index for
+    /// it ([`crate::arrays`] states that finding), and none of them is a MathML rule.
+    #[test]
+    fn the_arrays_example_has_no_mathml_report() {
+        let document = Sbml::read_path("test-inputs/arrays/arrays-example1.xml")
+            .expect("the specification's Arrays example is a readable document");
+        let reported = document
+            .validate()
+            .expect("validation cannot be cancelled")
+            .into_iter()
+            .map(|it| it.rule().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            reported,
+            vec![
+                "arrays-20115".to_string(),
+                "arrays-20115".to_string(),
+                "arrays-20115".to_string()
+            ],
+            "the example reports no MathML rule: the three reports are 20115's"
+        );
+        assert!(
+            !reported.iter().any(|it| it.starts_with("102")),
+            "no MathML rule reports the example's formula: {reported:?}"
+        );
+    }
+
+    /// ### Rule 10202
+    /// A `selector` is permitted only for a document that declares the Arrays package: the core
+    /// rule's permitted set is closed, and the extension is the package's.
+    ///
+    /// The document here writes `selector` twice, which is what the specification's example does, so
+    /// the count is the one the example would earn without the extension.
+    #[test]
+    fn a_selector_is_reported_when_the_package_is_not_declared() {
+        let expression = r#"<apply><selector/><ci>V</ci><cn>0</cn></apply>
+                            <apply><selector/><ci>V</ci><cn>0</cn></apply>"#;
+        let reports = math_element_reports(&document_with_math("", expression));
+        assert_eq!(reports.len(), 2, "{reports:?}");
+        assert!(reports[0].contains("selector"), "{}", reports[0]);
+    }
+
+    /// ### Rule 10202
+    /// A namespace declaration without the `required` attribute beside it is not a package
+    /// declaration: `Sbml::declared_package_prefix` asks for the attribute, so the element stays
+    /// reported.
+    #[test]
+    fn a_declaration_without_the_required_attribute_does_not_extend_the_math_rule() {
+        let expression = r#"<apply><selector/><ci>V</ci><cn>0</cn></apply>"#;
+        let reports = math_element_reports(&document_with_math(
+            &format!(r#"xmlns:arrays="{ARRAYS}""#),
+            expression,
+        ));
+        assert_eq!(reports.len(), 1, "{reports:?}");
+    }
+
+    /// ### Rule 10202
+    /// A declared Arrays package extends the permitted set with `vector` and `selector`, and a
+    /// declaration that says the package is optional extends it as well: `required="false"` says a
+    /// consumer may ignore the package, not that its elements are unknown.
+    #[test]
+    fn a_declared_arrays_package_extends_the_permitted_mathml_elements() {
+        // The two element uses of the specification: a `selector` over an arrayed identifier, and a
+        // `selector` over a `vector` literal.
+        let identifiers = r#"<apply><selector/><ci>V</ci><cn>0</cn></apply>"#;
+        let vector = r#"<apply><selector/><vector><cn>3</cn><cn>2</cn><cn>1</cn></vector><cn>0</cn></apply>"#;
+        for expression in [identifiers, vector] {
+            for required in ["true", "false"] {
+                let document = document_with_math(
+                    &format!(r#"xmlns:arrays="{ARRAYS}" arrays:required="{required}""#),
+                    expression,
+                );
+                assert!(
+                    math_element_reports(&document).is_empty(),
+                    "required=\"{required}\": {expression}"
+                );
+            }
+        }
+    }
+
+    /// ### Rule 10202
+    /// The extension widens the permitted set, it does not exempt the document: an element that
+    /// neither the core nor the package permits is still reported in a document that declares the
+    /// package, and the report names the set the document would have permitted.
+    ///
+    /// The element is a leaf on purpose. The check compares every descendant of the `math` element
+    /// against one flat set, so an unpermitted element that has children reports once per element
+    /// (`<matrix><matrixrow/></matrix>` reports twice), which is the pre-existing shape of the check
+    /// and not a property of this extension.
+    #[test]
+    fn an_element_no_package_permits_is_reported_in_a_declared_arrays_document() {
+        let reports = math_element_reports(&document_with_math(
+            &format!(r#"xmlns:arrays="{ARRAYS}" arrays:required="true""#),
+            "<matrix/>",
+        ));
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("matrix"), "{}", reports[0]);
+        // The message lists what the document would have permitted, so a reader of an Arrays
+        // document learns that `vector` and `selector` are legal there.
+        assert!(
+            reports[0].contains("Permitted elements are:"),
+            "{}",
+            reports[0]
+        );
+        assert!(reports[0].contains("selector"), "{}", reports[0]);
     }
 }

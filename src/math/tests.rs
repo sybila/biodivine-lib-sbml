@@ -22,7 +22,7 @@
 
 use crate::constants::element::{
     MATHML_ALLOWED_CHILDREN, MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES,
-    MATHML_BINARY_OPERATORS, MATHML_UNARY_OPERATORS,
+    MATHML_BINARY_OPERATORS, MATHML_PACKAGE_PERMITTED_ELEMENTS, MATHML_UNARY_OPERATORS,
 };
 use crate::constants::namespaces::{URL_MATHML, URL_PACKAGE_QUAL, URL_SBML_CORE};
 use crate::core::{Rule, RuleTypes};
@@ -1439,6 +1439,16 @@ struct Sweep {
     elements: usize,
     /// The descendant elements that are *not* nodes of the typed layer, by `name [why]`.
     outside: BTreeMap<String, usize>,
+    /// The descendant elements that the typed layer cannot describe but a package the document
+    /// declares permits, by element name.
+    ///
+    /// The typed layer is the SBML subset of MathML 2.0, and an SBML package may add element names to
+    /// that subset (core rule 10202's own sentence). The Arrays package's `selector` and `vector` are
+    /// the one such pair
+    /// ([`MATHML_PACKAGE_PERMITTED_ELEMENTS`](crate::constants::element::MATHML_PACKAGE_PERMITTED_ELEMENTS)),
+    /// and the specification's Arrays example uses `selector`, so the walk separates them from a
+    /// document that uses MathML the layer should describe and does not.
+    package_elements: BTreeMap<String, usize>,
 }
 
 /// Walk every formula of every document below `root`.
@@ -1463,31 +1473,44 @@ fn sweep_math(root: &str) -> Sweep {
             sweep.unreadable.push(path);
             continue;
         };
+        // The elements a package the document declares adds to the permitted set of rule 10202. It
+        // is read once per document, from the same table the rule reads.
+        let mut package_permitted: Vec<&'static str> = Vec::new();
+        for extension in MATHML_PACKAGE_PERMITTED_ELEMENTS {
+            if document.declared_package_prefix(extension.package).is_ok() {
+                package_permitted.extend_from_slice(extension.permitted);
+            }
+        }
         let formulas = document
             .xml_element()
             .recursive_child_elements_filtered(Math::matches_element);
         for formula in formulas {
             sweep.formulas += 1;
-            walk_formula(&formula, &mut sweep);
+            walk_formula(&formula, &package_permitted, &mut sweep);
         }
     }
     sweep
 }
 
 /// Count the descendant elements of `formula`, recording the ones outside the typed layer.
-fn walk_formula(element: &XmlElement, sweep: &mut Sweep) {
+fn walk_formula(element: &XmlElement, package_permitted: &[&'static str], sweep: &mut Sweep) {
     for child in element.child_elements() {
         sweep.elements += 1;
         if MathNode::try_from_element(child.clone()).is_none() {
-            let reason = if child.namespace_url() == URL_MATHML {
-                "in the MathML namespace, not permitted by SBML".to_string()
+            let name = child.tag_name();
+            if child.namespace_url() == URL_MATHML && package_permitted.contains(&name.as_str()) {
+                *sweep.package_elements.entry(name).or_default() += 1;
             } else {
-                format!("in the namespace '{}'", child.namespace_url())
-            };
-            let key = format!("{} [{}]", child.tag_name(), reason);
-            *sweep.outside.entry(key).or_default() += 1;
+                let reason = if child.namespace_url() == URL_MATHML {
+                    "in the MathML namespace, not permitted by SBML".to_string()
+                } else {
+                    format!("in the namespace '{}'", child.namespace_url())
+                };
+                let key = format!("{name} [{reason}]");
+                *sweep.outside.entry(key).or_default() += 1;
+            }
         }
-        walk_formula(&child, sweep);
+        walk_formula(&child, package_permitted, sweep);
     }
 }
 
@@ -1509,12 +1532,15 @@ fn collect_documents(root: &str, result: &mut Vec<String>) {
     }
 }
 
-/// Every element of every formula of the example documents is a node of the typed layer.
+/// Every element of every formula of the example documents is a node of the typed layer, or an
+/// element a package the document declares adds.
 ///
 /// This is the evidence that the subset the layer is pinned against is the subset real documents
-/// use: the example documents of this repository contain no MathML that the layer cannot describe,
-/// so there is no scope-out list to keep in sync (the module documentation says so, and this test
-/// shows it is true of the documents we ship).
+/// use: the example documents of this repository contain no MathML the layer should describe and
+/// does not. The one exception is named and counted rather than tolerated: `selector` is the Arrays
+/// package's addition to the permitted set of core rule 10202, the typed layer is the core subset,
+/// and the specification's Arrays example uses it twice. A document that gains a third one, or a
+/// document of another package that the layer cannot describe, still fails here.
 #[test]
 fn the_example_documents_are_covered_by_the_typed_layer() {
     let sweep = sweep_math("test-inputs");
@@ -1532,6 +1558,13 @@ fn the_example_documents_are_covered_by_the_typed_layer() {
         sweep.outside.is_empty(),
         "An example document uses MathML outside the SBML subset: {:?}",
         sweep.outside
+    );
+    // The one package extension the example documents exercise. The count is pinned so that a
+    // document which starts using a package element fails here as well as in the validator.
+    let expected = BTreeMap::from([("selector".to_string(), 2)]);
+    assert_eq!(
+        sweep.package_elements, expected,
+        "The example documents' package-permitted MathML elements changed: {sweep:?}"
     );
 }
 

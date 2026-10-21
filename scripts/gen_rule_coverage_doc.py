@@ -45,8 +45,19 @@ GAPS = {
     "their level is not modelled (`unmodelled-level`); it does not validate them.",
     ("1", "2", "core"): "As Level 1 Version 1: no machine-readable rule list, so no per-rule coverage.",
     ("2", "1", "core"): "As Level 1: Level 2 Version 1 ships no machine-readable rule list.",
-    ("3", "1", "arrays"): "While no document of the corpus binds the Arrays package, its rules stay "
-    "unimplemented; the package's content is readable and editable through the raw XML layer.",
+    ("3", "1", "arrays"): "The package has a typed module (`src/arrays`), and the 37 rules this crate "
+    "reports under their own ids are the ones a reader of one element or one formula can answer: the "
+    "declaration of the package, the two attributes and the required subsets of a `dimension` and an "
+    "`index`, the numbering of the axes of a list, where the two containers may hang, the references "
+    "a `dimension` and an `index` make into the model, and seven of the ten MathML rules about "
+    "`vector` and `selector`. Six rules are not reported: the two about the namespace declaration "
+    "itself, the permission `arrays-10205` (which the extension of core rule 10202 carries), the two "
+    "out-of-bounds rules (which need a MathML evaluator), and `arrays-20116` (a `should` rule that "
+    "does not say which object it is about). `arrays-10204` is core rule 10201 word for word and is "
+    "reported under the core id. The package is a draft (\"Version 0.3 alpha XX September 2015\") "
+    "whose appendix prints its ids from a counter, so the ids are positions; the one specification "
+    "example does not satisfy rule `arrays-20115`, which the module page states. No document of the "
+    "corpus binds the package.",
     ("3", "1", "comp"): "The package has a typed module (`src/comp`), and the rules this crate checks "
     "are the ones a reader of one element can answer: the set of attributes each class permits, the "
     "attributes each class requires, the data type of every attribute the package defines (reported "

@@ -1,6 +1,7 @@
+use crate::arrays::{Dimension, Index};
 use crate::comp::{ReplacedBy, ReplacedElement};
 use crate::constants::namespaces::{
-    Namespace, NS_COMP, NS_DISTRIB, NS_DYN, NS_HTML, NS_MATHML, NS_REQ, NS_SBML_CORE,
+    Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_HTML, NS_MATHML, NS_REQ, NS_SBML_CORE,
 };
 use crate::core::validation::{
     matches_sboterm_pattern, matches_sid_pattern, matches_xml_id_pattern,
@@ -324,6 +325,35 @@ pub trait SBase: XmlWrapper {
     /// it is preserved as raw XML and readable through [`XmlElement`].
     fn uncertainty(&self) -> OptionalSbmlChild<'_, Uncertainty> {
         self.optional_package_child("uncertainty", NS_DISTRIB, false)
+    }
+
+    /// The `listOfDimensions` child of this object, when the Arrays package applies: the axes this
+    /// object is an array over.
+    ///
+    /// The package extends `SBase`, so the child is permitted on **every** SBML object
+    /// ([`crate::arrays`] documents the extension), with the exceptions rules `arrays-20106` to
+    /// `arrays-20108` state: a `listOf*` container, a `dimension` and an `index` may not carry one, and
+    /// neither may the nine core classes rule `arrays-20107` names. The extension is one default method
+    /// of this trait rather than an accessor of each type for the same reason as
+    /// [`SBase::replaced_elements`]: the object that is an array is any object at all.
+    ///
+    /// The read follows the arrays namespace the *document* binds, and a document that does not declare
+    /// the package simply has no such child. `None` and an empty list are different answers: a list of
+    /// dimensions that is present holds at least one axis in every document the specification writes,
+    /// and rule `arrays-20202` requires the two attributes of each axis.
+    fn dimensions(&self) -> OptionalSbmlChild<'_, XmlList<Dimension>> {
+        self.optional_package_child("listOfDimensions", NS_ARRAYS, false)
+    }
+
+    /// The `listOfIndices` child of this object, when the Arrays package applies: the elements of the
+    /// arrays this object's references name.
+    ///
+    /// One index selects one element along one axis of **one attribute** of this object
+    /// ([`Index::referenced_attribute`](crate::arrays::Index::referenced_attribute)), so an object that
+    /// makes two indexed references carries two sets of indices in one container. Rules
+    /// `arrays-20111` and `arrays-20112` are about the numbers a set uses.
+    fn indices(&self) -> OptionalSbmlChild<'_, XmlList<Index>> {
+        self.optional_package_child("listOfIndices", NS_ARRAYS, false)
     }
 
     /// The `dyn:cboTerm` attribute of this object, when the Dynamic Structures package applies: the

@@ -146,6 +146,10 @@ use crate::xml::{
     OptionalSbmlChild, OptionalXmlChild, SbmlObject, XmlElement, XmlList, XmlWrapper,
 };
 
+/// The **Arrays** package (`arrays`): the [`Dimension`][arrays::Dimension] axes an object can be an
+/// array over, and the [`Index`][arrays::Index] formulas with which a reference names one element of
+/// that array.
+pub mod arrays;
 /// The **Hierarchical Model Composition** package: [`Submodel`][comp::Submodel] and the model
 /// definitions it instantiates ([`ModelDefinition`][comp::ModelDefinition],
 /// [`ExternalModelDefinition`][comp::ExternalModelDefinition]), the [ports][comp::Port] a model

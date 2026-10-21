@@ -265,3 +265,33 @@ One document of the specification's own examples is deliberately *not* copied: t
 and `code_SpeciesTypeAndComponent.xml` is a fragment with ellipses where the content would be. A
 fixture of a class the released specification no longer defines would test a language this crate
 does not describe.
+
+## The Arrays fixture
+
+Every file in `arrays/` comes from the Arrays package of the specification checkout. The package is a
+**draft**: the schema header says "current schema reflects Arrays Specification Version 0.3 alpha
+XX September 2015" (`RelaxNG/sbml-arrays/sbml-arrays.rng`), and its validation appendix prints its
+rule ids from a counter instead of writing them down, so the ids are positions
+(`scripts/spec_coverage.py` derives them; `spec-coverage/rules.csv` holds the 44). The document is a
+Level 3 Version 1 core document. No document of the compiled corpus binds the namespace.
+
+| file | source in the specification | changed? |
+| --- | --- | --- |
+| `arrays/arrays-example1.xml` | `RelaxNG/test-data/arrays/arrays-example1.xml` | no |
+
+| file | SHA-256 of the copy |
+| --- | --- |
+| `arrays/arrays-example1.xml` | `4d02d50e11d61a9f834fbf7918ec81f9ebc444548f859c0bd92be468e2d82bb8` |
+
+The document is the one piece of evidence that the package's MathML extension works: it declares the
+package with `arrays:required="true"` and writes a `<selector/>` twice, inside the `math` of the two
+`listOfIndices` of its reaction, which core rule 10202 does not permit on its own. Before that rule
+learned the package extension the specification's own example earned two `10202` Errors; the test
+`the_arrays_example_has_no_mathml_report` in `src/core/validation/math.rs` is what keeps it clean.
+
+It does not use `<vector>`, and no XML file of the checkout does. Two examples printed inside the
+specification's prose use it, both of them fragments rather than documents: the initial assignment of
+`sbml-level-3/version-1/arrays/spec/syntax.tex:438`-`:472` (a `selector` over a three-entry vector) and
+the one of `sbml-level-3/version-1/arrays/spec/examples.tex:180`-`:226` (a `selector` over an
+eleven-entry vector). The proposal directory has a third (`proposal/examples.tex:337`). The `vector`
+side of the extension is therefore evidenced by documents the tests build, not by a fixture.

@@ -31,7 +31,7 @@
 //! reported valid documents. A per-rule row cannot do that: it names the element and the attributes
 //! it permits, and it is added only where the specification states the constraint and the corpus can
 //! check it.
-use crate::constants::namespaces::{Namespace, NS_DISTRIB, NS_DYN, NS_MULTI};
+use crate::constants::namespaces::{Namespace, NS_ARRAYS, NS_DISTRIB, NS_DYN, NS_MULTI};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use std::collections::BTreeSet;
@@ -661,6 +661,48 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         message: "A <spatialComponent> object must carry the attributes 'dyn:spatialIndex' and \
                   'dyn:variable' and may carry 'dyn:id' and 'dyn:name'; no other attribute of the \
                   Dynamic Structures namespace is permitted on it, except 'dyn:cboTerm'.",
+    },
+    //arrays package
+    //  The attribute halves of the four classes. The two containers state that the two core attributes
+    //  are the whole set (`arrays-20105`, `arrays-20113`), so their rows permit no attribute of the
+    //  package; the two items state their package attributes in one sentence each (`arrays-20202`,
+    //  `arrays-20302`), so those rows are the permitted set and the required subset is a
+    //  `REQUIRED_ATTRIBUTES` row. The core half of each class is its element-table row.
+    PackageAttributeRule {
+        id: "arrays-20105",
+        element: "listOfDimensions",
+        package: NS_ARRAYS,
+        permitted: &[],
+        message: "A <listOfDimensions> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Arrays namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "arrays-20113",
+        element: "listOfIndices",
+        package: NS_ARRAYS,
+        permitted: &[],
+        message: "A <listOfIndices> object may have the optional attributes 'metaid' and 'sboTerm' \
+                  defined by SBML Level 3 Core: no attribute of the Arrays namespace is permitted on \
+                  it.",
+    },
+    PackageAttributeRule {
+        id: "arrays-20202",
+        element: "dimension",
+        package: NS_ARRAYS,
+        permitted: &["id", "name", "size", "arrayDimension"],
+        message: "A <dimension> object must carry the attributes 'arrays:size' and \
+                  'arrays:arrayDimension' and may carry 'arrays:id' and 'arrays:name'; no other \
+                  attribute of the Arrays namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "arrays-20302",
+        element: "index",
+        package: NS_ARRAYS,
+        permitted: &["id", "name", "arrayDimension", "referencedAttribute"],
+        message: "An <index> object must carry the attributes 'arrays:arrayDimension' and \
+                  'arrays:referencedAttribute' and may carry 'arrays:id' and 'arrays:name'; no other \
+                  attribute of the Arrays namespace is permitted on it.",
     },
 ];
 

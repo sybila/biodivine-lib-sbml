@@ -14,8 +14,11 @@ simpler route and diffs the two:
   * a rule id the matrix holds and this scan does not re-derive is **informational**: the scan is
     deliberately narrower than the generator. It reads the appendix of each target plus the
     per-rule files of a `validation-rules/` directory and only the macros whose name encodes a rule
-    kind, so a revision that states its rules some other way (Level 2 Version 1 inline, the
-    counter-based ids of the `arrays` draft) is expected to show up here.
+    kind, so a revision that states its rules some other way (Level 2 Version 1 inline) is expected
+    to show up here. The counter-derived ids of the `arrays` draft are the second case by
+    construction: `scripts/spec_coverage.py` derives them from the print macro and the
+    ``\\setcounter`` bases, while this scan reads only ``\\macro{id}`` calls, so the package's 44 ids
+    are informational here by design and are not a gap of either tool.
 
 The scan reuses the target list and the macro table of `scripts/spec_coverage.py`, so "which
 documents are released" has one answer in this repository.

@@ -39,10 +39,11 @@ crate models with typed objects are:
 | req (Required Elements) | statements that another package or a custom annotation changes an object's mathematics, and whether the object is usable without it | [`req`](crate::req) |
 | distrib (Distributions) | the uncertainty of a value: its statistics, the spans they form, and the distribution symbols of the MathML subset | [`distrib`](crate::distrib) |
 | dyn (Dynamic Structures) | the objects an event applies to, the participants a compartment places on coordinate axes, and an ontology term on any object | [`dyn`](crate::dyn) |
+| arrays (Arrays) | an object as an n-dimensional array: its axes with a length taken from a parameter, and the indices with which a reference names one element | [`arrays`](crate::arrays) |
 | MathML | not a package, but the formula language the core embeds | [`math`](crate::math) |
 
-The other Level 3 packages (Rendering, Spatial Processes, Arrays) are readable
-and editable through the raw XML layer but have no typed module; [the package coverage
+The other Level 3 packages (Rendering and Spatial Processes) are readable and editable through the raw
+XML layer but have no typed module; [the package coverage
 page](crate::documentation::package_coverage) says which of their rules are implemented, and why each
 of them is not typed, and [the rule coverage page](crate::documentation::rule_coverage) lists every
 rule with its status.
@@ -63,7 +64,11 @@ two `xs:string` rules and one identifier rule; the page for that package lists t
 batch would need. For distrib it is 46 of 52, reported under the package's own ids, plus
 `distrib-10205`, which is the extension of core rule 10205 and is reported under the core id; the
 five that are not checked are the two namespace-declaration rules, the two `xs:string` rules and one
-rule the appendix duplicates.
+rule the appendix duplicates. For arrays it is 37 of 44, and one more, `arrays-10204`, is core rule
+10201 word for word and is reported under the core id; the six that are not checked are the two
+namespace-declaration rules, the permission rule `arrays-10205` (which the extension of core rule 10202
+carries), the two out-of-bounds rules that need a MathML evaluator, and `arrays-20116`; the module page
+lists them with what a later change would need.
 
 One package the crate types has no released specification document in this checkout, and a reader of
 its module page needs to know it: the Required Elements package's appendices are the draft "Version 1

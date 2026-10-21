@@ -19,13 +19,13 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 
 | status | rules |
 | --- | --- |
-| `implemented` | 747 |
+| `implemented` | 784 |
 | `partial` | 146 |
-| `disabled` | 94 |
+| `disabled` | 101 |
 | `missing` | 1555 |
 | `harness-only` | 15 |
-| `not-machine-readable` | 4 |
-| **all** | **2561** |
+| `not-machine-readable` | 3 |
+| **all** | **2604** |
 
 ## Per level and version
 
@@ -38,14 +38,14 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | 2 | 3 | 30 | 4 | 6 | 119 | 2 | 0 | 161 |
 | 2 | 4 | 31 | 4 | 6 | 120 | 2 | 0 | 163 |
 | 2 | 5 | 32 | 4 | 6 | 121 | 3 | 0 | 166 |
-| 3 | 1 | 439 | 124 | 38 | 942 | 3 | 1 | 1547 |
+| 3 | 1 | 476 | 124 | 45 | 942 | 3 | 0 | 1590 |
 | 3 | 2 | 187 | 6 | 33 | 165 | 3 | 0 | 394 |
 
 ## Per package, with the gap named
 
 | package | rules | `implemented` | `partial` | `missing` | what the gap is |
 | --- | --- | --- | --- | --- | --- |
-| `arrays` | 1 | 0 | 0 | 0 | Level 3 Version 1: While no document of the corpus binds the Arrays package, its rules stay unimplemented; the package's content is readable and editable through the raw XML layer. |
+| `arrays` | 44 | 37 | 0 | 0 | Level 3 Version 1: The package has a typed module (`src/arrays`), and the 37 rules this crate reports under their own ids are the ones a reader of one element or one formula can answer: the declaration of the package, the two attributes and the required subsets of a `dimension` and an `index`, the numbering of the axes of a list, where the two containers may hang, the references a `dimension` and an `index` make into the model, and seven of the ten MathML rules about `vector` and `selector`. Six rules are not reported: the two about the namespace declaration itself, the permission `arrays-10205` (which the extension of core rule 10202 carries), the two out-of-bounds rules (which need a MathML evaluator), and `arrays-20116` (a `should` rule that does not say which object it is about). `arrays-10204` is core rule 10201 word for word and is reported under the core id. The package is a draft ("Version 0.3 alpha XX September 2015") whose appendix prints its ids from a counter, so the ids are positions; the one specification example does not satisfy rule `arrays-20115`, which the module page states. No document of the corpus binds the package. |
 | `comp` | 199 | 118 | 0 | 81 | Level 3 Version 1: The package has a typed module (`src/comp`), and the rules this crate checks are the ones a reader of one element can answer: the set of attributes each class permits, the attributes each class requires, the data type of every attribute the package defines (reported under the package's own ids), the content model of every class (the child a class permits, the child it permits at most once and the container it must not leave empty), the single target each pointing class must name, and the resolution of a submodel's `comp:modelRef`. The rest are not checked: three data-type rules are about values no XML document can violate (`xs:string` and `xs:anyURI`), one rule is commented out in the released appendix, and the flattening rules need a composed model rather than a document. Level 3 Version 2: See the Level 3 Version 1 note: the crate's tables for the package describe Version 1, and this checkout ships no Version 2 schema to extend them from. |
 | `core` | 1104 | 325 | 28 | 696 | Level 1 Version 1: Level 1 ships no machine-readable rule list (schema and released PDF only), so the matrix can only say that the rules exist. The crate reads Level 1 documents and reports that their level is not modelled (`unmodelled-level`); it does not validate them. Level 1 Version 2: As Level 1 Version 1: no machine-readable rule list, so no per-rule coverage. Level 2 Version 1: As Level 1: Level 2 Version 1 ships no machine-readable rule list. Level 3 Version 1: The Level 3 Version 1 core is a *delta* over the Version 2 tables, and the audit enumerated the remainder: 123 core rules are still missing at Version 1, including the expression-typing family that needs the typed MathML tree. Level 3 Version 2: The Level 3 Version 2 core is the crate's base and the best-covered part, but the audit enumerated 127 rules that are still missing, most of them the unit-consistency and circular-dependency families that need a whole-model view. |
 | `distrib` | 52 | 46 | 0 | 0 | Level 3 Version 1: The package has a typed module (`src/distrib`), and the rules this crate reports under their own ids are the ones a reader of one element can answer: the attributes and children each class permits, the required `distrib:type`, the data types and value spaces of the attributes the package defines, the identifier space of the package, the arity of the twelve distribution symbols the package adds to the MathML subset, the references a statistic makes into the model, the attribute and child sets of each kind of statistic, and the uniqueness of the measures of one uncertainty. Five rules are not reported: the two about the namespace declaration itself, the two whose value is `xs:string`, and one whose appendix sentence duplicates another rule's. `distrib-10205` is checked as the core rule 10205 states it (the package widens its permitted `definitionURL` values) and is reported under `10205`. No document of the corpus binds the package. The crate implements the released specification (Version 1 Release 1, 2 April 2020) and, beside it, the two legacy classes of the RelaxNG schema draft in the same directory (Version 0.14, March 2015), which describe a different element set; `src/distrib` says which accessor belongs to which shape. |

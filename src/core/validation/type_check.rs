@@ -861,6 +861,22 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
             name if name.starts_with("distrib:") => Some("distrib-20503"),
             _ => Some("distrib-20501"),
         },
+        // arrays package. Each class states its core half and its package half in two rules: the
+        // container rows permit no attribute of the package (`arrays-20105`, `arrays-20113`), and the
+        // two items state the whole package set in one sentence each (`arrays-20202`, `arrays-20302`),
+        // which is also the rule the missing-attribute check reports. The core `id` and `name` are not
+        // permitted on either item, so a document that writes one is reported under the class's core
+        // rule and not under a package rule whose sentence does not mention them.
+        "listOfDimensions" => Some("arrays-20105"),
+        "dimension" => match attr_name {
+            name if name.starts_with("arrays:") => Some("arrays-20202"),
+            _ => Some("arrays-20201"),
+        },
+        "listOfIndices" => Some("arrays-20113"),
+        "index" => match attr_name {
+            name if name.starts_with("arrays:") => Some("arrays-20302"),
+            _ => Some("arrays-20301"),
+        },
         "listOfQualitativeSpecies" => Some("qual-20205"),
         "listOfTransitions" => Some("qual-20206"),
         "listOfOutputs" => Some("qual-20411"),
@@ -1049,6 +1065,11 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "dynElement" => Some("dyn-20303"),
         "listOfSpatialComponents" => Some("dyn-20403"),
         "spatialComponent" => Some("dyn-20503"),
+        // arrays: the content model of the two containers. Each states its item in one sentence
+        // (`arrays-20102`, `arrays-20110`), and the sentence covers every child, of the package and of
+        // the core, which `allowed_child_rule_id` answers from this map for any namespace.
+        "listOfDimensions" => Some("arrays-20102"),
+        "listOfIndices" => Some("arrays-20110"),
         // distrib: the content model of each class of the package. Two of the five ids are the ones
         // whose rule states the whole content model; the two statistic classes state theirs in two
         // rules (`distrib-20302` for the core half and `distrib-20304` for the package half); the
@@ -1119,6 +1140,10 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfSpeciesFeatureValues" => Some("multi-21408"),
         "listOfCompartmentReferences" => Some("multi-20307"),
         "listOfSpeciesTypeComponentMapsInProduct" => Some("multi-21801"),
+        // arrays: the one required child of the package. Rule `arrays-20306` says an `Index` "must have
+        // exactly one MathML math element", and the same id reports the required half and the unique
+        // half of that sentence.
+        "index" => Some("arrays-20306"),
         _ => None,
     }
 }
@@ -1137,6 +1162,12 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
     match (tag_name, child_name) {
         (_, "annotation") => Some("10404"),
         (_, "notes") => Some("10805"),
+        // arrays: the two containers are unique on every object (rules `arrays-20101` and
+        // `arrays-20109`), so their arms are keyed on the child alone; and an `index` carries one
+        // `math` (rule `arrays-20306`).
+        (_, "listOfDimensions") => Some("arrays-20101"),
+        (_, "listOfIndices") => Some("arrays-20109"),
+        ("index", "math") => Some("arrays-20306"),
         ("sbml", "model") => Some("20201"),
         // The core lists of a `model` are all covered by 20205 ("There may be at most one instance
         // of each of the following kind of object in a Model object: ListOfFunctionDefinitions,

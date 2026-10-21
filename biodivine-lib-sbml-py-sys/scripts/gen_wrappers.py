@@ -49,6 +49,7 @@ MODULE_FILES = {
     "multi": "multi.rs",
     "req": "req.rs",
     "distrib": "distrib.rs",
+    "arrays": "arrays.rs",
     "dyn": "dyn.rs",
     "math": "math_elements.rs",
 }
@@ -1550,8 +1551,12 @@ def build_prelude(
     for stem in sorted({name[:-3] for name in MODULE_FILES.values()}):
         if stem == own_module:
             continue
+        # The body names the wrapper (`PyDimension`) and never the library type alone, so the search
+        # accepts either spelling: a generated accessor that mentions a class of another module has to
+        # be able to see it (`use crate::generated::<module>::*;`), and `\bDimension\b` does not match
+        # inside `PyDimension`.
         mentioned = any(
-            re.search(rf"\b{klass.name}\b", body)
+            re.search(rf"\b(Py)?{klass.name}\b", body)
             for klass in classes
             if MODULE_FILES.get(klass.module, f"{klass.module}.rs")[:-3] == stem
         )

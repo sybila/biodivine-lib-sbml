@@ -24,6 +24,14 @@ macro_rules! extended_sbase_attributes {
 /// ChangedMath child"). `listOfUncertainties` is the third: it *holds* uncertainties, so the
 /// uniqueness table of the container cannot list `uncertainty` the way this macro does for every
 /// other row, and its row is written out below.
+///
+/// The two containers of the Arrays package are the last pair, and they are here for the reason that
+/// package's rule `arrays-20101` gives: a `listOfDimensions` may stand on "any object derived from the
+/// extended `SBase` class", so every object permits it. The exceptions the package states (a `ListOf`
+/// object, a `dimension` or an `index`, and the nine core classes rule `arrays-20107` names) are
+/// reported by the package's document pass rather than by writing out one row per element. The two
+/// containers' own rows are written out below, because their item repeats and this macro's
+/// uniqueness row cannot name it.
 macro_rules! extended_sbase_children {
     ($($y:expr),*) => {
         &[
@@ -34,6 +42,8 @@ macro_rules! extended_sbase_children {
             "listOfChangedMaths",
             "listOfUncertainties",
             "uncertainty",
+            "listOfDimensions",
+            "listOfIndices",
             $($y),*
         ]
     };
@@ -111,7 +121,8 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
         "req:required",
         "multi:required",
         "distrib:required",
-        "dyn:required"
+        "dyn:required",
+        "arrays:required"
     ),
     "model" => model_attributes!(),
     "listOfFunctionDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
@@ -354,6 +365,16 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "dynElement" => &["metaid", "sboTerm", "dyn:id", "dyn:name", "dyn:idRef", "dyn:metaIdRef"],
     "listOfSpatialComponents" => &["metaid", "sboTerm"],
     "spatialComponent" => &["metaid", "sboTerm", "dyn:id", "dyn:name", "dyn:spatialIndex", "dyn:variable"],
+    //arrays package
+    //  The four classes of the package. The two containers permit the two core attributes and nothing
+    //  else (rules `arrays-20105` and `arrays-20113`), and the two items permit `metaid` and `sboTerm`
+    //  beside the attributes the package defines (rules `arrays-20201` and `arrays-20301`), so the rows
+    //  are written out rather than built from the macro: the package's own `arrays:id` and `arrays:name`
+    //  are the identifiers of these elements, and no rule of the package grants the core `id` or `name`.
+    "listOfDimensions" => &["metaid", "sboTerm"],
+    "dimension" => &["metaid", "sboTerm", "arrays:id", "arrays:name", "arrays:size", "arrays:arrayDimension"],
+    "listOfIndices" => &["metaid", "sboTerm"],
+    "index" => &["metaid", "sboTerm", "arrays:id", "arrays:name", "arrays:arrayDimension", "arrays:referencedAttribute"],
 };
 
 // <String> attributes are omitted as their value is always considered valid nevertheless the actual value
@@ -610,6 +631,13 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  runs the type check over the element (`crate::dyn::validation`), and reports the missing one
     //  under `dyn-20501` through `tag_to_attribute_rule_id`.
     "spatialComponent" => &["dyn:spatialIndex", "dyn:variable"],
+    //arrays package
+    //  Rule `arrays-20202` for a dimension and rule `arrays-20302` for an index: each class must have
+    //  its two package attributes. As with the other packages, the row is the only presence check
+    //  there is, and `tag_to_attribute_rule_id` names the rule the missing attribute is reported under
+    //  (`arrays-20202`, `arrays-20302`).
+    "dimension" => &["arrays:arrayDimension", "arrays:size"],
+    "index" => &["arrays:arrayDimension", "arrays:referencedAttribute"],
 };
 
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -695,6 +723,10 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     //  `listOfDynElements` "may contain 0 or more" objects, and the schema's narrower `oneOrMore` is
     //  not a rule of the appendix.
     "listOfSpatialComponents" => &["spatialComponent"],
+    //arrays package
+    //  Rule `arrays-20306`: "An Index object must have exactly one MathML math element". The presence
+    //  is this row and the uniqueness is the `math` entry of the uniqueness table for the same element.
+    "index" => &["math"],
 };
 
 pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -837,6 +869,18 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "dynElement" => ALLOWED_SBASE_CHILDREN,
     "listOfSpatialComponents" => extended_sbase_children!("spatialComponent"),
     "spatialComponent" => ALLOWED_SBASE_CHILDREN,
+    //arrays package
+    //  The two containers hold their item and the core payloads (rules `arrays-20102` and
+    //  `arrays-20110`), and their rows are written out rather than built from the macro: the macro
+    //  carries both container names in every row it builds, because both may hang on any object, and a
+    //  container that permits itself would be a content model the specification does not give it. The
+    //  two items are `SBase` objects like any other, so their rows come from the macro: a
+    //  `listOfDimensions` on `dimension` or `index` is permitted by those rows and reported by rule
+    //  `arrays-20108`.
+    "listOfDimensions" => &["notes", "annotation", "listOfReplacedElements", "replacedBy", "listOfChangedMaths", "listOfUncertainties", "uncertainty", "dimension"],
+    "dimension" => extended_sbase_children!(),
+    "listOfIndices" => &["notes", "annotation", "listOfReplacedElements", "replacedBy", "listOfChangedMaths", "listOfUncertainties", "uncertainty", "index"],
+    "index" => extended_sbase_children!("math"),
     //fbc package
     "objective" => extended_sbase_children!("listOfFluxObjectives"),
     "listOfFluxObjectives" => extended_sbase_children!("fluxObjective"),
@@ -1040,6 +1084,17 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "dynElement" => extended_sbase_children!(),
     "listOfSpatialComponents" => extended_sbase_children!(),
     "spatialComponent" => extended_sbase_children!(),
+    //arrays package
+    //  The two containers are unique on **every** object (rules `arrays-20101` and `arrays-20109`),
+    //  which `extended_sbase_children!` states for every row it builds: a name appears once in a
+    //  uniqueness row, so an object may carry one of each. Their own rows are written out for the
+    //  reason the `ALLOWED_CHILDREN` rows are: the macro would let a container contain itself. The item
+    //  of each container repeats, so those rows do not name it. An `index` carries the `math` child once
+    //  and exactly once (rule `arrays-20306`), which is the `math` entry below.
+    "listOfDimensions" => &["notes", "annotation", "listOfReplacedElements", "replacedBy", "listOfChangedMaths", "listOfUncertainties", "uncertainty"],
+    "dimension" => extended_sbase_children!(),
+    "listOfIndices" => &["notes", "annotation", "listOfReplacedElements", "replacedBy", "listOfChangedMaths", "listOfUncertainties", "uncertainty"],
+    "index" => extended_sbase_children!("math"),
     //layout package
     "layout" => extended_sbase_children!("dimensions", "listOfCompartmentGlyphs", "listOfSpeciesGlyphs", "listOfReactionGlyphs", "listOfTextGlyphs", "listOfAdditionalGraphicalObjects"),
     "listOfLayouts" => extended_sbase_children!(),
@@ -1246,6 +1301,49 @@ pub(crate) const MATHML_PACKAGE_DEFINITION_URLS: &[DefinitionUrlExtension] =
             "http://www.sbml.org/sbml/symbols/distrib/poisson",
             "http://www.sbml.org/sbml/symbols/distrib/rayleigh",
         ],
+    }];
+
+/// A package's extension of the permitted **element names** of core rule 10202.
+///
+/// Rule 10202 lists the MathML 2.0 elements that may appear inside a `math` element and says that "an
+/// SBML package may allow new MathML elements to be added to this list, and if so, the package must
+/// define `required="true"` on the SBML container element". A row of this table is that permission as
+/// data: the package it belongs to, and the element names it adds. The crate's one row is the Arrays
+/// package's, whose rule `arrays-10205` is "The following is a list of the additional MathML 2.0
+/// elements permitted in the Arrays package: `vector` and `selector`".
+///
+/// The table is keyed by *package* rather than by parent element, unlike
+/// [`MATHML_ALLOWED_CHILDREN`]: the core rule compares every descendant of a `math` element against
+/// one flat set, so an extension is a widening of that set and not a per-parent content model. The
+/// consequence is worth knowing before reading a report: `vector` and `selector` are accepted
+/// anywhere inside a `math` of a document that declares the package, and the positions the package
+/// requires are rules `arrays-10206` to `arrays-10212`, which this layer does not check: the package
+/// module states which of them the crate reports.
+///
+/// The report of a disallowed element stays under core `10202`, not under the package's id: core
+/// 10202 states the prohibition ("only the allowed subset") while the package rule states the
+/// permission, and this crate reports a violation under the rule that forbids the document's content
+/// (the same choice the Distributions package's `definitionURL` extension makes under core 10205).
+pub(crate) struct MathmlElementExtension {
+    /// The namespace of the package that publishes the extension.
+    pub(crate) package: crate::constants::namespaces::Namespace,
+    /// The element names the package adds to the permitted set of rule 10202.
+    pub(crate) permitted: &'static [&'static str],
+}
+
+/// The element names that SBML packages add to the permitted set of core rule 10202.
+///
+/// One row per package. The condition for reading a row is the one core rule 10202 states and the
+/// crate reads through [`Sbml::declared_package_prefix`](crate::Sbml::declared_package_prefix): the
+/// document declares the package's namespace on its `<sbml>` element and carries a `required`
+/// attribute in that namespace. The attribute's *value* is not part of the condition, so a document
+/// that declares the package as optional is extended as well and its value mistake is reported under
+/// the package's own rule about the value (`arrays-10203`), which is how the Distributions extension
+/// behaves too.
+pub(crate) const MATHML_PACKAGE_PERMITTED_ELEMENTS: &[MathmlElementExtension] =
+    &[MathmlElementExtension {
+        package: crate::constants::namespaces::NS_ARRAYS,
+        permitted: &["selector", "vector"],
     }];
 
 pub const MATHML_ALLOWED_TYPES: &[&str] = &["e-notation", "real", "integer", "rational"];

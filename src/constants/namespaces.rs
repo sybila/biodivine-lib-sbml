@@ -356,6 +356,31 @@ pub const DYN_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_DYN];
 /// writes names with.
 pub const NS_DYN: Namespace = ("dyn", URL_PACKAGE_DYN);
 
+/// The namespace URL of the **Arrays** package (Version 1), the only published version.
+///
+/// It is the `ns` attribute of the specification's RelaxNG schema
+/// (`RelaxNG/sbml-arrays/sbml-arrays.rng:15`, beside the `xmlns:arrays` binding on the line above;
+/// the schema's header says it "reflects Arrays Specification Version 0.3 alpha XX September 2015")
+/// and the URL rule `arrays-10101` states. No document of the compiled corpus binds it, and the
+/// repository ships one example (`RelaxNG/test-data/arrays/arrays-example1.xml`), which the crate's
+/// tests read from `test-inputs/arrays/`.
+///
+/// The package is a draft: its appendix prints its rule ids from a counter rather than writing them
+/// down (see `scripts/spec_coverage.py`), and the crate's one check of a rule of the package outside
+/// the tables is the extension of core MathML rule 10202 with the two elements rule `arrays-10205`
+/// grants (`MATHML_PACKAGE_PERMITTED_ELEMENTS`).
+pub const URL_PACKAGE_ARRAYS: &str = "http://www.sbml.org/sbml/level3/version1/arrays/version1";
+
+/// The accepted namespace URL set of the **Arrays** package.
+///
+/// The package has one published version, so the set holds the one URL; the crate types the package,
+/// which is what makes a document that binds it a document whose package content is read rather than
+/// named by the `unmodelled-package` lint.
+pub const ARRAYS_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_ARRAYS];
+
+/// The namespace of the **Arrays** package, as a `(prefix, url)` pair this crate writes names with.
+pub const NS_ARRAYS: Namespace = ("arrays", URL_PACKAGE_ARRAYS);
+
 /// The accepted namespace URLs of the package whose conventional prefix is `prefix`.
 ///
 /// The lookup is the *version-aware* one, and it is deliberately separate from the crate-internal
@@ -375,6 +400,7 @@ pub const NS_DYN: Namespace = ("dyn", URL_PACKAGE_DYN);
 /// table, so a missing entry costs a test failure rather than a dropped check.
 pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
     match prefix {
+        "arrays" => Some(ARRAYS_NAMESPACE_URLS),
         "distrib" => Some(DISTRIB_NAMESPACE_URLS),
         "dyn" => Some(DYN_NAMESPACE_URLS),
         "fbc" => Some(FBC_NAMESPACE_URLS),
@@ -626,7 +652,7 @@ pub(crate) fn is_foreign_namespace(url: &str) -> bool {
 /// ([`FBC_NAMESPACE_URLS`], ...), reached through [`package_urls_of`] and
 /// [`package_of_namespace_url`]. A package version therefore does not take a second entry here; it
 /// takes one in the URL set of its package.
-pub(crate) const KNOWN_NAMESPACES: [Namespace; 10] = [
+pub(crate) const KNOWN_NAMESPACES: [Namespace; 11] = [
     NS_SBML_CORE,
     NS_LAYOUT,
     NS_QUAL,
@@ -637,6 +663,7 @@ pub(crate) const KNOWN_NAMESPACES: [Namespace; 10] = [
     NS_MULTI,
     NS_DISTRIB,
     NS_DYN,
+    NS_ARRAYS,
 ];
 
 /// The conventional prefixes of the SBML *packages* this crate types, in alphabetical order.

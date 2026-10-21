@@ -46,9 +46,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_abstract_rule.set_item(
@@ -109,9 +115,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_abstract_species_feature.set_item(
@@ -171,9 +183,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_abstract_term.set_item(
@@ -234,9 +252,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_algebraic_rule.set_item(
@@ -301,9 +325,16 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["and", "changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "and",
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_and.set_item(
@@ -504,9 +535,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_assignment_rule.set_item(
@@ -571,9 +608,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_association.set_item(
@@ -678,9 +721,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_binding_site_species_type.set_item(
@@ -752,9 +801,14 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_bounding_box.set_item(
@@ -818,9 +872,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_changed_math.set_item(
@@ -988,6 +1048,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             vec![
                 "changed_maths",
                 "compartment_references",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "spatial_components",
                 "uncertainties",
@@ -1065,9 +1127,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_compartment_glyph.set_item(
@@ -1133,9 +1201,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_compartment_reference.set_item(
@@ -1205,9 +1279,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_constraint.set_item(
@@ -1324,9 +1404,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_cubic_bezier.set_item(
@@ -1393,6 +1479,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             vec![
                 "changed_maths",
                 "curve_segments",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "uncertainties",
             ]
@@ -1460,9 +1548,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_default_term.set_item(
@@ -1573,9 +1667,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_delay.set_item(
@@ -1637,9 +1737,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_deletion.set_item(
@@ -1673,6 +1779,79 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("Deletion", entry_deletion)?;
+    let entry_dimension = PyDict::new(py);
+    entry_dimension.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "array_dimension",
+                "cbo_term",
+                "id",
+                "meta_id",
+                "name",
+                "sbml_root",
+                "sbo_term",
+                "size",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_dimension.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "notes", "replaced_by", "uncertainty"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_dimension.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_dimension.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_dimension.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_axis",
+                "new_empty",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("Dimension", entry_dimension)?;
     let entry_dimensions = PyDict::new(py);
     entry_dimensions.set_item(
         "attributes",
@@ -1707,9 +1886,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_dimensions.set_item(
@@ -1772,9 +1957,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_distrib_input.set_item(
@@ -1839,7 +2030,9 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
                 "distrib_inputs",
+                "indices",
                 "replaced_elements",
                 "uncertainties",
             ]
@@ -1908,9 +2101,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_dyn_element.set_item(
@@ -1986,8 +2185,10 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
                 "dyn_elements",
                 "event_assignments",
+                "indices",
                 "replaced_elements",
                 "uncertainties",
             ]
@@ -2057,9 +2258,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_event_assignment.set_item(
@@ -2124,9 +2331,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_external_model_definition.set_item(
@@ -2196,9 +2409,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_fbc_reaction.set_item(
@@ -2264,9 +2483,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_fbc_species.set_item(
@@ -2332,9 +2557,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_flux_objective.set_item(
@@ -2404,9 +2635,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_function_definition.set_item(
@@ -2471,9 +2708,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_function_term.set_item(
@@ -2540,9 +2783,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_gene_product.set_item(
@@ -2613,6 +2862,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             vec![
                 "and",
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "or",
                 "replaced_elements",
                 "uncertainties",
@@ -2680,9 +2931,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_gene_product_ref.set_item(
@@ -2758,6 +3015,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "reference_glyphs",
                 "replaced_elements",
                 "sub_glyphs",
@@ -2836,9 +3095,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_graphical_object.set_item(
@@ -2905,6 +3170,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "members",
                 "replaced_elements",
                 "uncertainties",
@@ -2974,9 +3241,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_in_species_type_bond.set_item(
@@ -3007,6 +3280,80 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         )?,
     )?;
     manifest.set_item("InSpeciesTypeBond", entry_in_species_type_bond)?;
+    let entry_index = PyDict::new(py);
+    entry_index.set_item(
+        "attributes",
+        PyList::new(
+            py,
+            vec![
+                "array_dimension",
+                "cbo_term",
+                "id",
+                "math_node",
+                "meta_id",
+                "name",
+                "referenced_attribute",
+                "sbml_root",
+                "sbo_term",
+                "xml_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_index.set_item(
+        "children",
+        PyList::new(
+            py,
+            vec!["annotation", "math", "notes", "replaced_by", "uncertainty"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_index.set_item(
+        "lists",
+        PyList::new(
+            py,
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_index.set_item(
+        "methods",
+        PyList::new(
+            py,
+            vec!["is_element"]
+                .into_iter()
+                .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    entry_index.set_item(
+        "static_methods",
+        PyList::new(
+            py,
+            vec![
+                "ELEMENT_NAME",
+                "ELEMENT_NAMESPACE",
+                "XSI_TYPE",
+                "element_names",
+                "matches_element",
+                "new",
+                "new_empty",
+                "new_for",
+                "try_from_element",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
+        )?,
+    )?;
+    manifest.set_item("Index", entry_index)?;
     let entry_initial_assignment = PyDict::new(py);
     entry_initial_assignment.set_item(
         "attributes",
@@ -3040,9 +3387,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_initial_assignment.set_item(
@@ -3106,9 +3459,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_intra_species_reaction.set_item(
@@ -3175,6 +3534,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "local_parameters",
                 "replaced_elements",
                 "uncertainties",
@@ -3298,6 +3659,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "additional_graph_obj",
                 "changed_maths",
                 "compartment_glyphs",
+                "indices",
                 "reaction_glyphs",
                 "replaced_elements",
                 "species_glyphs",
@@ -3377,9 +3739,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_line_segment.set_item(
@@ -3443,9 +3811,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_local_parameter.set_item(
@@ -3554,9 +3928,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_member.set_item(
@@ -3631,10 +4011,12 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "changed_maths",
                 "compartments",
                 "constraints",
+                "dimensions",
                 "events",
                 "function_definitions",
                 "gene_products",
                 "groups",
+                "indices",
                 "initial_assignments",
                 "layouts",
                 "objectives",
@@ -3715,9 +4097,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_model_definition.set_item(
@@ -3784,9 +4172,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_modifier_species_reference.set_item(
@@ -3848,9 +4242,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_multi_species_type.set_item(
@@ -3918,7 +4318,9 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
                 "flux_objectives",
+                "indices",
                 "replaced_elements",
                 "uncertainties",
             ]
@@ -3985,9 +4387,16 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "or", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "or",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_or.set_item(
@@ -4098,9 +4507,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_outward_binding_site.set_item(
@@ -4165,9 +4580,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_parameter.set_item(
@@ -4322,9 +4743,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_point.set_item(
@@ -4386,9 +4813,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_port.set_item(
@@ -4454,9 +4887,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_possible_species_feature_value.set_item(
@@ -4522,9 +4961,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_priority.set_item(
@@ -4590,9 +5035,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_qual_input.set_item(
@@ -4657,9 +5108,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_qual_output.set_item(
@@ -4725,9 +5182,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_qualitative_species.set_item(
@@ -4791,9 +5254,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_rate_rule.set_item(
@@ -4869,6 +5338,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "modifiers",
                 "products",
                 "reactants",
@@ -4949,6 +5420,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "species_reference_glyphs",
                 "uncertainties",
@@ -5030,9 +5503,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_reference_glyph.set_item(
@@ -5098,9 +5577,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_replaced_by.set_item(
@@ -5168,9 +5653,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_replaced_element.set_item(
@@ -5245,9 +5736,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_s_base_ref.set_item(
@@ -5401,9 +5898,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_spatial_component.set_item(
@@ -5477,6 +5980,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "outward_binding_sites",
                 "replaced_elements",
                 "species_features",
@@ -5550,6 +6055,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "uncertainties",
                 "values",
@@ -5623,6 +6130,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "possible_species_feature_values",
                 "replaced_elements",
                 "uncertainties",
@@ -5691,9 +6200,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_feature_value.set_item(
@@ -5763,9 +6278,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_glyph.set_item(
@@ -5836,6 +6357,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "species_type_component_maps",
                 "uncertainties",
@@ -5914,9 +6437,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_reference_glyph.set_item(
@@ -5984,7 +6513,9 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
                 "in_species_type_bonds",
+                "indices",
                 "replaced_elements",
                 "species_feature_types",
                 "species_type_component_indexes",
@@ -6054,9 +6585,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_type_component_index.set_item(
@@ -6124,9 +6661,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_type_component_map_in_product.set_item(
@@ -6193,9 +6736,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_species_type_instance.set_item(
@@ -6260,9 +6809,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_sub_list_of_species_features.set_item(
@@ -6336,6 +6891,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             vec![
                 "changed_maths",
                 "deletions",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "uncertainties",
             ]
@@ -6412,9 +6969,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_text_glyph.set_item(
@@ -6481,7 +7044,9 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
                 "function_terms",
+                "indices",
                 "inputs",
                 "outputs",
                 "replaced_elements",
@@ -6553,9 +7118,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_trigger.set_item(
@@ -6625,6 +7196,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "uncert_parameters",
                 "uncertainties",
@@ -6706,6 +7279,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "uncert_parameters",
                 "uncertainties",
@@ -6823,6 +7398,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "uncert_parameters",
                 "uncertainties",
@@ -6894,9 +7471,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "lists",
         PyList::new(
             py,
-            vec!["changed_maths", "replaced_elements", "uncertainties"]
-                .into_iter()
-                .map(|it: &str| it.to_string()),
+            vec![
+                "changed_maths",
+                "dimensions",
+                "indices",
+                "replaced_elements",
+                "uncertainties",
+            ]
+            .into_iter()
+            .map(|it: &str| it.to_string()),
         )?,
     )?;
     entry_unit.set_item(
@@ -6960,6 +7543,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             py,
             vec![
                 "changed_maths",
+                "dimensions",
+                "indices",
                 "replaced_elements",
                 "uncertainties",
                 "units",

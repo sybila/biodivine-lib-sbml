@@ -44,8 +44,8 @@
 //! the same package is that version's business, exactly as in the element tables.
 
 use crate::constants::namespaces::{
-    namespace_of_prefix, separate_prefix_name, Namespace, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC,
-    NS_GROUPS, NS_LAYOUT, NS_MULTI, NS_QUAL, NS_REQ,
+    namespace_of_prefix, separate_prefix_name, Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN,
+    NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI, NS_QUAL, NS_REQ,
 };
 use crate::core::validation::{
     matches_sid_pattern, matches_unit_sid_pattern, matches_xml_id_pattern,
@@ -1124,6 +1124,55 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
                       always conform to the syntax of the SBML data type 'SIdRef'.",
         constraint: ValueConstraint::SId,
     },
+    // arrays, the data types and value spaces of the attributes the package defines. The sentences are
+    // the appendix's. The two rules about a `dimension`'s target (`arrays-20204`'s resolution and
+    // `arrays-20205`) are the document pass's, because they need the model; the syntax of the same
+    // attribute is the row below.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "arrays:required",
+        package: NS_ARRAYS,
+        rule: "arrays-10202",
+        requirement: "The value of attribute 'arrays:required' on the <sbml> object must be of the \
+                      data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "arrays:required",
+        package: NS_ARRAYS,
+        rule: "arrays-10203",
+        requirement: "The value of attribute 'arrays:required' on the <sbml> object must be set to \
+                      true.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
+    AttributeValueRule {
+        elements: &["dimension"],
+        attribute: "arrays:arrayDimension",
+        package: NS_ARRAYS,
+        rule: "arrays-20203",
+        requirement: "The value of the 'arrays:arrayDimension' attribute on a given <dimension> \
+                      object must be a non-negative integer value.",
+        constraint: ValueConstraint::UnsignedInteger,
+    },
+    AttributeValueRule {
+        elements: &["dimension"],
+        attribute: "arrays:size",
+        package: NS_ARRAYS,
+        rule: "arrays-20204",
+        requirement: "The value of the 'arrays:size' attribute on a given <dimension> object must be \
+                      a valid SIdRef to an object of type Parameter.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["index"],
+        attribute: "arrays:arrayDimension",
+        package: NS_ARRAYS,
+        rule: "arrays-20304",
+        requirement: "The value of the 'arrays:arrayDimension' attribute on a given <index> object \
+                      must be a non-negative integer value.",
+        constraint: ValueConstraint::UnsignedInteger,
+    },
 ];
 
 /// Whether `value` satisfies `constraint`.
@@ -1518,6 +1567,21 @@ mod tests {
                    </multi:listOfInSpeciesTypeBonds>
                  </multi:speciesType>
                </multi:listOfSpeciesTypes>
+             </model>
+           </sbml>"#,
+        // a dimension whose arrays:size is no SIdRef (the package's one identifier row)
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:arrays="http://www.sbml.org/sbml/level3/version1/arrays/version1"
+                 arrays:required="true">
+             <model id="m">
+               <listOfSpecies>
+                 <species id="s" compartment="c" constant="false"
+                          hasOnlySubstanceUnits="false" boundaryCondition="false">
+                   <arrays:listOfDimensions>
+                     <arrays:dimension arrays:size="1bad" arrays:arrayDimension="0"/>
+                   </arrays:listOfDimensions>
+                 </species>
+               </listOfSpecies>
              </model>
            </sbml>"#,
         // a changedMath whose req:id is no SId

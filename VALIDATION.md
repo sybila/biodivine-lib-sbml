@@ -52,15 +52,15 @@ suite present):
 
 | number | value | command |
 | --- | --- | --- |
-| enabled rules in the comparison set | **444** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
-| documented-disabled rules | **40** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
-| `KnownDifference` entries | **113** (93 `Reported`, 20 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
-| unfiltered census | **2786 documents over 7524 events** (error 1118 / 1235; warning 2006 / 6285; info 4 / 4) | `python3 scripts/corpus_census.py --baseline` |
+| enabled rules in the comparison set | **481** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
+| documented-disabled rules | **47** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
+| `KnownDifference` entries | **116** (93 `Reported`, 23 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
+| unfiltered census | **2748 documents over 7441 events** (error side 1038 documents / 1152 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2748, because 300 documents appear on both sides) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
-| library lints no expectation can cover | **1321** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | the same command |
-| `unmodelled-package` documents | **959** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
+| library lints no expectation can cover | **1195** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` (the line that begins with `## Library lints`) |
+| `unmodelled-package` documents | **813** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `unused-namespace` documents | **6** | `awk -F'\|' '$2=="unused-namespace"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
-| `not-validated` notes / documents | **356 / 356** | `awk -F'\|' '$2=="not-validated"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| wc -l` |
+| `not-validated` notes / documents | **376 / 376** | `awk -F'\|' '$2=="not-validated"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| wc -l` |
 | `xsi:type` values in the compared halves | **1132** | `grep -rho 'xsi:type="[^"]*"' syntactic --include="*-l3v1.xml" --include="*-l3v2.xml" \| wc -l` |
 
 The census counts an *event* per mismatch line and a *document* once, so the two columns differ. The
@@ -159,6 +159,14 @@ compared yet, belongs here:
     the crate implements exactly that and reports a violation under `10205`, because a value outside
     the widened set is not a Distributions value either. The id is never emitted, which is why it is
     documented rather than compared.
+  * the seven `arrays-` ids: `arrays-10101` and `arrays-10102` are the namespace declaration of the
+    Arrays package, which the crate answers the way it answers the other packages' pair; `arrays-10204`
+    is core rule 10201 word for word and is reported under the core id; `arrays-10205` grants the two
+    MathML elements the package adds, is carried by the extension of core rule 10202, and is never
+    emitted; `arrays-10210` and `arrays-20308` are the two out-of-bounds rules, which need a MathML
+    evaluator the crate does not have; and `arrays-20116` says "should" and does not say which object
+    carries the list it is about. The module page states each of them with what a later change would
+    need ([`crate::arrays`](crate::arrays)).
 
 The library reports two kinds of issue, and the snapshots above treat them differently:
 
@@ -235,18 +243,18 @@ whose namespace is not declared in scope, and a declaration that binds a used pr
 namespace — is decided by the XML layer and reported as a specification rule.
 
 The `unmodelled-package` lint is the other thing a report of "no issues" cannot say by itself. The
-crate types six packages (FBC, Layout, Qual, comp, groups and req) and accepts the namespace of every
-published version of them; a document that declares any other package of the standard is read,
-edited and written correctly, and the content of that package is not validated, because there are no
-types and no tables for it. The lint reports that in one issue per document, naming every untyped
-package the document declares with its namespace URI, and it does not depend on the package's
-`required` attribute: an optional package is unvalidated content just as a required one is. It fires
-on **959** documents of the corpus. By package, the documents that bind one of the untyped packages
-are `spatial` 777 and `multi` 146, and 40 documents of the `99107`, `99108`, `comp-90115` and
-`comp-90116` families declare an invented package (`appear`, `extra`) to test what a consumer does
-with a package nobody publishes. The 246 comp documents and the 106 groups documents are typed now,
-which is what the drop from the earlier numbers records. The per-package numbers come from the
-namespaces each of the reported documents declares:
+crate types ten packages (FBC, Layout, Qual, comp, groups, req, multi, distrib, dyn and arrays) and
+accepts the namespace of every published version of them; a document that declares any other package
+of the standard is read, edited and written correctly, and the content of that package is not
+validated, because there are no types and no tables for it. The lint reports that in one issue per
+document, naming every untyped package the document declares with its namespace URI, and it does not
+depend on the package's `required` attribute: an optional package is unvalidated content just as a
+required one is. It fires on **813** documents of the corpus. By package, the documents that bind one
+of the untyped packages are `spatial` 777, and the rest declare an invented package to test what a
+consumer does with a package nobody publishes (`extra` 24, `appear` 12, `appear2` 2, `appear1` 2).
+Every document that binds a typed package left the lint when the package was typed, which is what the
+drop from the earlier numbers records, and `arrays`, `distrib` and `dyn` have no corpus document at
+all. The per-package numbers come from the namespaces each of the reported documents declares:
 
     python3 - <<'EOF'
     import re, pathlib, collections
@@ -260,7 +268,8 @@ namespaces each of the reported documents declares:
     counts = collections.Counter()
     for doc in docs:
         text = pathlib.Path('syntactic', doc).read_text(errors='replace')
-        packages = {m.group(1) for m in pattern.finditer(text)} - {'fbc', 'layout', 'qual', 'comp', 'groups'}
+        packages = {m.group(1) for m in pattern.finditer(text)} - {
+            'fbc', 'layout', 'qual', 'comp', 'groups', 'req', 'multi', 'distrib', 'dyn', 'arrays'}
         for package in packages:
             counts[package] += 1
     print(len(docs), dict(counts))
@@ -271,8 +280,9 @@ The state it has to be told apart from is
 nothing, and the module documentation of the package says which of its rules are checked. `comp` is
 in that state for most of its rules (59 of its 101 are checked, so a comp document reports no lint
 and only the 59 can fire; `src/comp` has the per-rule table), and so are `groups` (26 of its 32;
-`src/groups`), `req` (12 of its 17; `src/req`) and `multi` (147 of its 151;
-`src/multi`). The
+`src/groups`), `req` (12 of its 17; `src/req`), `multi` (147 of its 151; `src/multi`), `distrib` (46
+of its 52; `src/distrib`), `dyn` (24 of its 50; `src/dyn`) and `arrays` (37 of its 44; `src/arrays`),
+and each module states the ids it does not report. The
 recorded number moves in one direction only, because typing a package removes its documents from the
 lint, which is why the lint reports one line per document rather than one per package.
 
@@ -625,7 +635,7 @@ lands, that line must become a plain `1` and nothing else should move.
 object whose own element fails the element-local type check, and skips that object and the
 subtree below it; the rest of the document is still walked. The count is a useful signal: a jump
 in it means a new check made elements type-inconsistent, not that the documents got worse. At the
-recorded baseline the whole corpus carries **341** of them over **341** documents
+recorded baseline the whole corpus carries **376** of them over **376** documents
 (`awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`),
 and the guard exists so that the panic inventory
 (`scripts/corpus_panic_inventory.py`) is empty.
