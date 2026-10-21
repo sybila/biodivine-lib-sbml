@@ -33,7 +33,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// rule `dyn-20303`) and no package half: no rule says which elements of the package a `dynElement`
 /// may contain, so the crate accepts none and reports a `dyn:` child under core rule 10102 rather
 /// than under a rule whose text does not state the prohibition
-/// ([`crate::dyn`](crate::dyn#where-a-wrong-namespace-child-is-reported) has the table).
+/// ([`crate::dyn`](crate::dyn#where-a-wrong-namespace-attribute-or-child-is-reported) has the table).
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "dynElement", namespace = NS_DYN)]
 pub struct DynElement(XmlElement);

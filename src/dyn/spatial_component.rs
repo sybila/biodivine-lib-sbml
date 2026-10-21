@@ -37,7 +37,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// only) and no package half, so a `dyn:` child of a `spatialComponent` is reported under core rule
 /// 10102; and rule `dyn-20502` grants `metaid` and `sboTerm` without stating that no other core
 /// attribute is permitted, so a core attribute on the element is reported under 10102 as well.
-/// [`crate::dyn`](crate::dyn#where-a-wrong-namespace-child-is-reported) has the table and the reason.
+/// [`crate::dyn`](crate::dyn#where-a-wrong-namespace-attribute-or-child-is-reported) has the table and the reason.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "spatialComponent", namespace = NS_DYN)]
 pub struct SpatialComponent(XmlElement);

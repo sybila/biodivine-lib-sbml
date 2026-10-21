@@ -1,20 +1,80 @@
-//! The **Dynamic Structures** package (`dyn`): which objects an event applies to, and where a
-//! compartment's participants are.
+//! The **Dynamic Structures** package (`dyn`): the objects of a model that an event applies to, and
+//! the participants a compartment places on coordinate axes.
 //!
-//! A core SBML model says what happens, but it has two gaps when a model describes a cell. An event
-//! affects every object of the model that its trigger and assignments mention and nothing says which
-//! *other* objects it concerns (a cell divides, so a group of species is involved); and a compartment
-//! is a volume with a size, with no notion of a position inside it. The Dynamic Structures package
-//! adds one answer to each gap, and a third extension that classifies any object with a Cell Behavior
-//! Ontology term:
+//! An SBML event applies to the whole model unless the document says otherwise; this package says
+//! otherwise. An event names the objects it changes, one [`DynElement`](crate::dyn::DynElement) per
+//! object, and a compartment places its participants on a grid with one
+//! [`SpatialComponent`](crate::dyn::SpatialComponent) per axis, whose value is a parameter of the
+//! model. The package also gives every object a Cell Behavior Ontology term, which is the one part of
+//! it that any SBML object may carry.
 //!
-//! | the package adds | to | read with |
-//! | --- | --- | --- |
-//! | a list of the objects an event applies to, and a boolean that says whether it applies to all | `<event>` | [`Event::dyn_elements`](crate::core::Event::dyn_elements), [`Event::apply_to_all`](crate::core::Event::apply_to_all) |
-//! | a list of the participants a compartment places on coordinate axes | `<compartment>` | [`Compartment::spatial_components`](crate::core::Compartment::spatial_components) |
-//! | a Cell Behavior Ontology term on any object | every object derived from `SBase` | [`SBase::cbo_term`] |
+//! This page adapts the draft *SBML Level 3 Package Specification for Dynamic Structures, Version 1*,
+//! Version 1 Release 0.1 (the specification sources in the checkout name no authors); the text is
+//! reused with the permission of the SBML Editors, whose full attribution is on the [crate root](crate).
 //!
-//! ## The draft
+//! ## Example
+//!
+//! ```
+//! use biodivine_lib_sbml::core::SBase;
+//! use biodivine_lib_sbml::r#dyn::SpatialComponent;
+//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty};
+//! use biodivine_lib_sbml::Sbml;
+//!
+//! // The smallest fixture: one compartment and three axes, one per Cartesian direction.
+//! let document = Sbml::read_path("test-inputs/dyn/spatial-components.xml")
+//!     .expect("The example is a readable document.");
+//! let model = document.model().get().expect("The example has a model");
+//! let compartment = model.compartments().get().expect("compartments").get(0);
+//! let components = compartment.spatial_components().get().expect("spatial components");
+//! assert_eq!(components.len(), 3);
+//!
+//! // Each component names an axis and the parameter that is its coordinate.
+//! let component: SpatialComponent = components.get(1);
+//! assert_eq!(component.spatial_index().get(), Some("cartesianY".to_string()));
+//! assert_eq!(component.variable().get().expect("an axis").to_string(), "posY");
+//! assert!(component.id().get().is_none());
+//!
+//! // The ontology term is the part of the package any object may carry.
+//! assert!(compartment.cbo_term().get().is_some());
+//! ```
+//!
+//! ## Rule coverage
+//!
+//! Which of the package's rules this crate reports, and which it does not, is [the package's row on
+//! the coverage page](crate::documentation::package_coverage#package-dyn). One rule of the appendix
+//! is another package's: the extension of `SBase` with `dyn:cboTerm` is stated as `comp-20101`, whose
+//! crate descriptor is comp's rule about `comp:required`, so a document is never reported under it,
+//! and the permission it grants is honoured by the attribute tables instead.
+//!
+//! ## Gaps
+//!
+//!  * **The ontology is not resolved.** A `dyn:cboTerm` is read as the URI string the specification
+//!    writes, and which term suits which class is a family of consistency rules the crate does not
+//!    report.
+//!  * **An axis is a spelling, not an enumeration.** `SpatialComponent::spatial_index` answers the
+//!    document's value, so an axis the specification does not name is representable and is reported
+//!    under the package's own rule; a consumer that switches on the axis compares the string.
+//!  * **The package is a draft, and the rules are checked against the documents the specification
+//!    ships.** No document of the compiled corpus binds the package, so a released specification,
+//!    not a design decision, is what would change this module.
+//!
+//! ## Where to read next
+//!
+//! Read [`DynElement`](crate::dyn::DynElement) first, then
+//! [`SpatialComponent`](crate::dyn::SpatialComponent): they are the two halves of the package, and
+//! [`SBase::cbo_term`] is the part any object may carry.
+//! [`Event::dyn_elements`](crate::core::Event::dyn_elements) and [`Compartment`](crate::core::Compartment)
+//! are the two core classes the package extends, and [`crate::groups`] and [`crate::comp`] are the packages
+//! the specification's own examples pair it with.
+//!
+//! ## Outside this crate
+//!
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`, and
+//! what a package may add to `SBase` is `biodivine-book/src/sbml/object-model.md`.
+//!
+//! ## The rules this module reports
+//!
+//! ### The draft
 //!
 //! This package is a **draft**, and the one document that defines it says so: the schema header is
 //! "current schema reflects Dyn Specification Version 1 Release 0.1 XX Oct 2014"
@@ -25,71 +85,6 @@
 //! against the documents the specification ships and against documents the crate's tests build. The
 //! reason to revisit the module is a released specification, not a design decision.
 //!
-//! ## The object model
-//!
-//! | type | element | where it lives | what it is |
-//! | --- | --- | --- | --- |
-//! | [`DynElement`](crate::dyn::DynElement) | `<dyn:dynElement>` | `<dyn:listOfDynElements>` of an event | one object the event applies to, named by `dyn:idRef` or by `dyn:metaIdRef` |
-//! | [`SpatialComponent`](crate::dyn::SpatialComponent) | `<dyn:spatialComponent>` | `<dyn:listOfSpatialComponents>` of a compartment | one parameter of the model, the axis it is a coordinate of, and the component's own identifier and name |
-//!
-//! The package's two containers are handed out as lists rather than as types of their own, which is
-//! the crate's convention for every `listOf*` element:
-//!
-//! | container | accessor | holds |
-//! | --- | --- | --- |
-//! | `<dyn:listOfDynElements>` | [`Event::dyn_elements`](crate::core::Event::dyn_elements) | [`DynElement`](crate::dyn::DynElement) |
-//! | `<dyn:listOfSpatialComponents>` | [`Compartment::spatial_components`](crate::core::Compartment::spatial_components) | [`SpatialComponent`](crate::dyn::SpatialComponent) |
-//!
-//! ## Reading a model that places its participants
-//!
-//! ```
-//! use biodivine_lib_sbml::core::{Compartment, SBase};
-//! use biodivine_lib_sbml::r#dyn::SpatialComponent;
-//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, XmlList};
-//! use biodivine_lib_sbml::Sbml;
-//!
-//! // The smallest of the fixtures: one compartment and three axes. The specification's own
-//! // lattice example is the larger one, `test-inputs/dyn/dyn-example-lattice.xml`.
-//! let document = Sbml::read_path("test-inputs/dyn/spatial-components.xml")
-//!     .expect("The example is a readable document.");
-//! let model = document.model().get().expect("The example has a model");
-//! let compartment = model.compartments().get().expect("The example has compartments").get(0);
-//!
-//! // One list of components, three of them, one per Cartesian axis.
-//! let components = compartment
-//!     .spatial_components()
-//!     .get()
-//!     .expect("The compartment places its participants");
-//! assert_eq!(components.len(), 3);
-//!
-//! // Each component is a parameter of the model and an axis, and nothing else is required.
-//! let component: SpatialComponent = components.get(1);
-//! assert_eq!(component.spatial_index().get(), Some("cartesianY".to_string()));
-//! assert_eq!(component.variable().get().expect("The axis names a parameter").to_string(), "posY");
-//! assert!(component.id().get().is_none());
-//!
-//! // The same extension point on any object: the ontology term of the compartment.
-//! assert!(compartment.cbo_term().get().is_some());
-//! ```
-//!
-//! The example reads values with `OptionalXmlProperty::get`, which panics when the attribute is
-//! absent; a document may omit any of them, and `get()` on the accessor itself answers `None`. The
-//! first component carries `dyn:id` and `dyn:name` and the other two do not, which is the shape the
-//! package's rules permit: `dyn:id` and `dyn:name` are optional on a `spatialComponent`, and only
-//! `dyn:spatialIndex` and `dyn:variable` are required.
-//!
-//! A document that names the objects of an event instead of applying to all of them attaches a
-//! `dynElement` per object; `test-inputs/dyn/dyn-example2-with-groups.xml` is the specification's own
-//! example of that, and [`crate::core::Event::dyn_elements`] is what reads it.
-//!
-//! ## Which of the package's rules are checked
-//!
-//! The package's validation appendix (`sbml-level-3/version-1/dyn/spec/apdx-validation.tex`) states
-//! **50** rules. This crate reports **24** of them under their own ids and does not check the other
-//! 26. One of the 26 is the appendix's borrowed id `comp-20101`, which belongs to the Hierarchical
-//! Model Composition package. The tables below are the maintained statement of the gap, and
-//! `the_rule_lists_add_up` fails when a rule moves from one bucket to another without this page
-//! moving with it.
 //!
 //! ### The 24 rules reported under their own ids
 //!
@@ -132,7 +127,8 @@
 //! no dyn row is accepted for the same reason, which is a property of the crate's row-driven check
 //! rather than of this package.
 //!
-//! ## Where a wrong-namespace attribute or child is reported
+//!
+//! ### Where a wrong-namespace attribute or child is reported
 //!
 //! The appendix states the content model of the two containers in one sentence that covers both
 //! namespaces, and the content model of the two leaf classes in a sentence about the core namespace
@@ -152,7 +148,8 @@
 //! specification does not state. Core rule 10102 forbids an element or an attribute the document does
 //! not permit, which is what the report says.
 //!
-//! ## The `SpatialKind` values
+//!
+//! ### The `SpatialKind` values
 //!
 //! Rule `dyn-20504` names the nine values of `dyn:spatialIndex`, and the crate compares the value
 //! without regard to case, so the rule accepts `CARTESIANX` as well as `cartesianX`:
@@ -168,7 +165,8 @@
 //! one all three; the crate reads the values but does not compare them with the compartment's
 //! `spatialDimensions`.
 //!
-//! ## The `<sbml>` declaration, clause by clause
+//!
+//! ### The `<sbml>` declaration, clause by clause
 //!
 //!  * **the attribute must be present** (rule `dyn-10201`): checked by the document pass for a
 //!    document that declares the namespace, so a document that declares Dynamic Structures and omits
@@ -181,40 +179,7 @@
 //!    vouch for: a `changedMath` that names Dynamic Structures and calls it optional violates both
 //!    `req-20205` and `dyn-10203`.
 //!
-//! ## What the package does not type
 //!
-//! The Cell Behavior Ontology is a vocabulary of its own, and the crate reads a `dyn:cboTerm` as the
-//! URI string the specification writes rather than resolving it: which term is appropriate for which
-//! class is `dyn-10301` to `dyn-10318`, all consistency rules, and the ontology is not part of this
-//! checkout.
-//!
-//! [`SpatialComponent::spatial_index`](crate::dyn::SpatialComponent::spatial_index) answers the
-//! document's spelling of the value rather than a Rust enumeration, so a tenth axis is representable
-//! and reported under `dyn-20504`. A consumer that switches on the axis compares the string.
-//!
-//! ## Where to read next
-//!
-//! The specification is *SBML Level 3 Package Specification for Dynamic Structures, Version 1*
-//! (`sbml-level-3/version-1/dyn/spec/`, `sbml-dyn-v1-rel0.1.pdf`). Its "Proposed syntax and
-//! semantics" section is the whole of the class model: "Primitive data types" defines `CBOTerm` and
-//! `SpatialKind`, "The extended `SBase` abstract class" the ontology term, "The extended `Event`
-//! object" the list of objects and `dyn:applyToAll`, "The `DynElement` class" the reference, and
-//! "The extended `Compartment` object" with "The `SpatialComponent` class" the spatial half. "The
-//! Cell Behavior Ontology and the `cboTerm` attribute" is where the ontology and its use are
-//! described, and "Examples" holds the three documents: a single cell with dynamic events, a
-//! lattice model that uses the spatial half together with the Hierarchical Model Composition
-//! package, and a cell whose event names a `groups` group.
-//!
-//! The copies the tests read are in `test-inputs/dyn/`, with their source, their SHA-256 and what
-//! each one exercises in `test-inputs/README.md`: the two schema test-data documents, the second and
-//! the third example of `examples.tex`, and a small hand-written document that is the module page's
-//! example.
-//!
-//! For the crate, [`crate::core::SBase`] is the type the package extends, [`crate::core::Event`] and
-//! [`crate::core::Compartment`] are the two classes it extends, [`crate::groups`] is the package the
-//! specification's third example pairs with this one (its `dyn:idRef` names a `groups:id`, which is
-//! what the `SId` namespace of a model contains), and [`crate::comp`] is the package its second
-//! example pairs it with.
 
 mod dyn_element;
 mod spatial_component;
