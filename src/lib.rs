@@ -1550,16 +1550,16 @@ mod tests {
         document
     }
 
-    /// A document with a type-check issue *inside* its model is validated, not skipped: `validate`
-    /// returns a report instead of panicking, and the report names the element it could not walk.
+    /// A content-model finding does not stop the walk of its element: the element's own rule is
+    /// reported and the element is not named as skipped.
     ///
     /// The document is a real Level 3 Version 1 corpus document, read as its own level (no namespace
-    /// translation), and its type-check problem is a genuine one: a `<curve>` inside a
-    /// `<referenceGlyph>`, which the layout package does not permit there. The report carries both
-    /// the problem and the `not-validated` note, and - the point of the contract - the issues of the
-    /// *rest* of the document, so the guard is per element rather than per document.
+    /// translation), and its finding is a genuine content-model one: a second `<curve>` inside a
+    /// `<referenceGlyph>`, where the layout package permits one. A repeated child leaves the typed
+    /// view usable (the child accessor reads the first match), so the walk of the glyph and of the
+    /// rest of the document runs, which is what makes the report carry `layout-21103`.
     #[test]
-    pub fn test_a_type_check_issue_does_not_skip_the_document() {
+    pub fn test_a_content_model_finding_does_not_stop_the_walk() {
         let Some(source) = corpus_document("layout-21103/layout-21103-fail-01-01-sev2-l3v1.xml")
         else {
             return;
@@ -1571,35 +1571,22 @@ mod tests {
         );
         let issues = document.validate().expect("validation cannot be cancelled");
 
-        let note = issues
-            .iter()
-            .find(|issue| issue.rule() == "not-validated")
-            .unwrap_or_else(|| {
-                panic!(
-                    "the document must name the subtree it did not validate: {:?}",
-                    issues.iter().map(|issue| issue.rule()).collect::<Vec<_>>()
-                )
-            });
-        assert_eq!(note.kind(), RuleKind::LibraryLint);
-        assert_eq!(note.severity(), SbmlIssueSeverity::Info);
-        assert!(
-            note.message().contains("was not validated"),
-            "the note has to say what happened: {}",
-            note.message()
-        );
-        assert!(
-            note.message().contains("referenceGlyph"),
-            "the note names the element it skipped: {}",
-            note.message()
-        );
-        // The walk of the rest of the document is not suppressed: the document reports the rule of
-        // the layout package whose element is broken (`layout-21103`, the two `<curve>` children of
-        // the glyph), and that report is on the skipped element's own element, while the issues
-        // below are on others.
+        // The rule of the element whose child repeats is reported: the element was walked.
         assert!(
             issues.iter().any(|issue| issue.rule() == "layout-21103"),
-            "the document is still walked outside the skipped subtree: {:?}",
+            "the element with the content-model finding is still walked: {:?}",
             issues.iter().map(|issue| issue.rule()).collect::<Vec<_>>()
+        );
+        // And nothing claims the glyph could not be read: a repeated child does not make the typed
+        // view unusable, so the walk has no reason to name a skipped subtree.
+        let skipped: Vec<&str> = issues
+            .iter()
+            .filter(|issue| issue.rule() == "not-validated")
+            .map(|issue| issue.message())
+            .collect();
+        assert!(
+            skipped.is_empty(),
+            "a repeated child must not make a subtree unvalidated: {skipped:?}"
         );
     }
 

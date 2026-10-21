@@ -298,6 +298,54 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
     //  reports the specification's data-type rule for the attribute itself, which is `21228` for
     //  `persistent` and `21229` for `initialValue`. Both are correct; the ids differ.
     KnownDifference {
+        rule: "10313",
+        document: "20205/20205-fail-01-03-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its species also writes `substanceUnits=\"substance\"`, which names no unit definition of the model and no base unit, so rule 10313 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model that the repeated container caused.",
+    },
+    KnownDifference {
+        rule: "10313",
+        document: "20205/20205-fail-01-04-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its species also writes `substanceUnits=\"substance\"`, which names no unit definition of the model and no base unit, so rule 10313 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model that the repeated container caused.",
+    },
+    KnownDifference {
+        rule: "10313",
+        document: "20205/20205-fail-01-05-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its species also writes `substanceUnits=\"substance\"`, which names no unit definition of the model and no base unit, so rule 10313 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model that the repeated container caused.",
+    },
+    KnownDifference {
+        rule: "10313",
+        document: "20205/20205-fail-01-13-sev2-l3v2.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its species also writes `substanceUnits=\"substance\"`, which names no unit definition of the model and no base unit, so rule 10313 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model that the repeated container caused.",
+    },
+    KnownDifference {
+        rule: "10313",
+        document: "20205/20205-fail-01-14-sev2-l3v2.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its species also writes `substanceUnits=\"substance\"`, which names no unit definition of the model and no base unit, so rule 10313 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model that the repeated container caused.",
+    },
+    KnownDifference {
+        rule: "10313",
+        document: "20205/20205-fail-01-15-sev2-l3v2.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its species also writes `substanceUnits=\"substance\"`, which names no unit definition of the model and no base unit, so rule 10313 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model that the repeated container caused.",
+    },
+    KnownDifference {
+        rule: "10215",
+        document: "20205/20205-fail-01-07-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its `<ci>` names an entity the model does not define, so rule 10215 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model.",
+    },
+    KnownDifference {
+        rule: "10215",
+        document: "20205/20205-fail-01-17-sev2-l3v2.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its `<ci>` names an entity the model does not define, so rule 10215 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model.",
+    },
+    KnownDifference {
         rule: "21228",
         document: "01016/01016-fail-01-01-21226-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
@@ -1070,86 +1118,6 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
         direction: DifferenceDirection::Missed,
         reason: "The crate reports the MathML placement of these documents under the rules of the \
                  elements that carry the content rather than under 10201, which the suite lists as well.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21503/layout-21503-fail-01-05-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21503/layout-21503-fail-01-06-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21602/layout-21602-pass-00-01-sev1-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21603/layout-21603-fail-01-01-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21603/layout-21603-fail-01-03-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21603/layout-21603-fail-01-04-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21603/layout-21603-fail-01-05-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21603/layout-21603-fail-01-06-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21603/layout-21603-fail-01-07-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
-    },
-    KnownDifference {
-        rule: "10307",
-        document: "layout-21604/layout-21604-fail-01-01-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has a `metaid` that is already present in the model, which the crate \
-                 reports as rule 10307; the suite's file lists only the rule the document is about, \
-                 because its reference implementation stops at the document's first problem.",
     },
     KnownDifference {
         rule: "10307",

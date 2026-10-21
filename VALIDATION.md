@@ -54,13 +54,13 @@ suite present):
 | --- | --- | --- |
 | enabled rules in the comparison set | **503** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
 | documented-disabled rules | **49** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10224`, `10312`, `20107`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
-| `KnownDifference` entries | **118** (95 `Reported`, 23 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
+| `KnownDifference` entries | **116** (93 `Reported`, 23 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
 | unfiltered census | **2748 documents over 7441 events** (error side 1038 documents / 1152 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2748, because 300 documents appear on both sides) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
-| library lints no expectation can cover | **1197** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` (the line that begins with `## Library lints`) |
+| library lints no expectation can cover | **980** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` (the line that begins with `## Library lints`) |
 | `unmodelled-package` documents | **813** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `unused-namespace` documents | **6** | `awk -F'\|' '$2=="unused-namespace"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
-| `not-validated` notes / documents | **383 / 378** | `awk -F'\|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted` (the count-prefixed line's first field is the multiplicity; `wc -l` on the same filter gives the 378 documents) |
+| `not-validated` notes / documents | **161 / 161** | `awk -F'\|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted` (the count-prefixed line's first field is the multiplicity; `wc -l` on the same filter gives the documents half of the cell) |
 | `xsi:type` values in the compared halves | **1132** | `grep -rho 'xsi:type="[^"]*"' syntactic --include="*-l3v1.xml" --include="*-l3v2.xml" \| wc -l` |
 
 The census counts an *event* per mismatch line and a *document* once, so the two columns differ. The
@@ -660,10 +660,16 @@ lands, that line must become a plain `1` and nothing else should move.
 ##### `not-validated` is a regression signal
 
 `Sbml::validate` reports one `not-validated` issue (a library lint of `Info` severity) for every
-object whose own element fails the element-local type check, and skips that object and the
-subtree below it; the rest of the document is still walked. The count is a useful signal: a jump
-in it means a new check made elements type-inconsistent, not that the documents got worse. At the
-recorded baseline the whole corpus carries **383** of them over **378** documents
+object whose typed view is unusable, and skips that object and the subtree below it; the rest of the
+document is still walked. What makes the view unusable is narrow and is decided where the finding is
+produced: an attribute value that does not convert, a missing required attribute, a missing required
+child, and a curve segment whose variant requires geometry it does not have. A *content-model*
+finding does not qualify, because an unknown child, an unknown attribute and a repeated child all
+leave every typed read working: such an element is walked and its remaining rules are reported (the
+eight corpus reports of `10313` and `10215` that the suite does not expect are of that kind, and
+each is a `KnownDifference` entry). The count is a useful signal: a jump in it means a new check made
+elements unreadable, not that the documents got worse. At the recorded baseline the whole corpus
+carries **161** of them over **161** documents
 (`awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`),
 and the guard exists so that the panic inventory
 (`scripts/corpus_panic_inventory.py`) is empty.

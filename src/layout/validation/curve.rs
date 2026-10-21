@@ -62,6 +62,18 @@ impl SbmlValidable for LineSegment {
         check: &mut CancellationCheck,
     ) -> SbmlResult<()> {
         check.tick()?;
+
+        // The two wrappers describe the same XML element seen through a narrower one, and each of
+        // them validates its own element (its `sBase` part included), so the walk is handed to the
+        // variant and the line-segment body below runs only for the element that *is* a line
+        // segment. Validating both would run the identifier and metaid rules twice on one element,
+        // and the second `metaid` of an element is reported as a duplicate: the corpus document
+        // `layout-21602-fail-01-01` carries one `metaid` and reported `10307` for it. The same
+        // dispatch is what `GraphicalObject::validate_object` does for the glyph variants.
+        if let Some(segment) = CubicBezier::try_cast_from_super(self) {
+            return segment.validate(issues, identifiers, meta_ids, check);
+        }
+
         validate_sbase(self, issues, identifiers, meta_ids);
 
         // The two points are required (rule `layout-21503`), and a segment without one is reported
@@ -78,9 +90,7 @@ impl SbmlValidable for LineSegment {
                 .validate(issues, identifiers, meta_ids, check)?;
         }
 
-        if let Some(segment) = CubicBezier::try_cast_from_super(self) {
-            segment.validate(issues, identifiers, meta_ids, check)?;
-        } else if self.xsi_type().get() != XsiType::LineSegment {
+        if self.xsi_type().get() != XsiType::LineSegment {
             let message = "Attribute [xsi:type] has to be of value LineSegment";
             issues.push(SbmlIssue::new("layout-10402", self, message));
         }
@@ -280,6 +290,22 @@ impl SbmlValidable for CubicBezier {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+
+        // The two points of the segment, which a cubic bezier carries as well: the walk of a bezier
+        // reaches this method through `LineSegment` (the wrappers are a subtype chain over one
+        // element) and the line-segment half of it is skipped for a bezier, so the points are
+        // validated here. A point the document does not have is reported by the element check of the
+        // segment, which is why the walk only descends into the ones it has.
+        if self.start().get_raw().is_some() {
+            self.start()
+                .get()
+                .validate(issues, identifiers, meta_ids, check)?;
+        }
+        if self.end().get_raw().is_some() {
+            self.end()
+                .get()
+                .validate(issues, identifiers, meta_ids, check)?;
+        }
 
         if !self.base_point1().is_set() {
             let message =

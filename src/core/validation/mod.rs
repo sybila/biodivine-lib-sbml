@@ -60,12 +60,17 @@ pub(crate) trait SbmlValidable: XmlWrapper {
     /// Walk this object and its SBML children, unless its typed view is unusable.
     ///
     /// This method is the one entry point of the object walk, and it is a *guard*: it asks the
-    /// element-local type check of [`type_check_probe`] whether the object's own element has a
-    /// problem - the type check is what tells the walk which typed reads are safe - and, if it has,
-    /// it reports one `not-validated` issue for the object and returns without descending. The
-    /// check is not skipped for the whole document any more: the walk of a document reaches every
-    /// object whose own element is type-consistent, and the objects it does not reach are named in
-    /// the report.
+    /// element-local type check of [`type_check_probe`] whether the object's typed view is usable,
+    /// and, if it is not, it reports one `not-validated` issue for the object and returns without
+    /// descending. What makes the view unusable is narrow, and it is decided where the finding is
+    /// produced (see `type_check::TypeCheckProbe`): an attribute value that does not convert, a
+    /// missing required attribute, a missing required child, and a curve segment whose geometry the
+    /// variant requires. A *content-model* finding does not qualify: an unknown child, an unknown
+    /// attribute or a repeated child leaves every typed read working, because the lists filter by
+    /// name and the properties are keyed by name, so the object is walked and its remaining rules
+    /// are reported. The check is not skipped for the whole document either: the walk reaches every
+    /// object whose typed view is usable, and the objects it does not reach are named in the
+    /// report.
     ///
     /// A `check` is handed down explicitly rather than read from a thread-local, so that the
     /// countdown of a document walk cannot be reset by a nested walk; the guard accounts for the
@@ -88,18 +93,21 @@ pub(crate) trait SbmlValidable: XmlWrapper {
         // properties of the typed view, so they are reported here and the object is still walked:
         // see `type_check::validate_version_required_children` for why that distinction matters.
         validate_version_required_children(self.xml_element(), issues);
-        let problems = type_check_probe(self.xml_element());
-        if !problems.is_empty() {
+        let probe = type_check_probe(self.xml_element());
+        if !probe.blocking.is_empty() {
             let element = self.xml_element().tag_name();
-            let count = problems.len();
-            let first = problems
+            let total = probe.findings.len();
+            let blocking = probe.blocking.len();
+            let first = probe
+                .blocking
                 .first()
                 .map(|issue| issue.rule())
                 .unwrap_or("type check");
             let message = format!(
                 "The element <{element}> was not validated, together with the elements below it: \
-                 its type check reported {count} problem(s), the first of them rule {first}. Fix \
-                 the report of that rule to have this part of the document validated."
+                 its type check reported {total} finding(s), {blocking} of which make its typed \
+                 view unusable, the first of them rule {first}. Fix the report of that rule to \
+                 have this part of the document validated."
             );
             issues.push(SbmlIssue::new("not-validated", self.xml_element(), message));
             return Ok(());
@@ -408,6 +416,131 @@ mod version_applicability_tests {
         assert!(
             !version_1.contains("10223") && !version_1.contains("10224"),
             "the Version 1 document is not checked against the rateOf rules: {version_1:?}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod walk_guard_tests {
+    use std::collections::BTreeSet;
+
+    use crate::Sbml;
+
+    fn issues_of(document: &str) -> Vec<crate::SbmlIssue> {
+        Sbml::read_str(document)
+            .expect("the document is well-formed XML")
+            .validate()
+            .expect("validation cannot be cancelled")
+    }
+
+    fn rules_of(document: &str) -> BTreeSet<String> {
+        issues_of(document)
+            .into_iter()
+            .map(|issue| issue.rule().to_string())
+            .collect()
+    }
+
+    /// A content-model finding does not cost the element its remaining rules.
+    ///
+    /// The regression this pins: the guard asked whether the element-local type check had *any*
+    /// finding and skipped the element when it had, so an unknown child of `<model>` (rule 10102) hid
+    /// the duplicate identifiers of two compartments (rule 10301) below it. An unknown child leaves
+    /// the typed view usable (the lists filter by name), so the walk continues and both rules are
+    /// reported. The same holds for an unknown attribute, which is the second case below.
+    #[test]
+    fn a_content_model_finding_does_not_cost_the_element_its_rules() {
+        let document = |model_attributes: &str, extra_child: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m"{model_attributes}>
+    <listOfCompartments>
+      <compartment id="c" size="1" constant="true"/>
+      <compartment id="c" size="2" constant="true"/>
+    </listOfCompartments>{extra_child}
+  </model>
+</sbml>"#
+            )
+        };
+        // The control: the duplicate is reported when the model carries nothing else.
+        let clean = rules_of(&document("", ""));
+        assert!(
+            clean.contains("10301"),
+            "the duplicate is reported: {clean:?}"
+        );
+        // An unknown child of the model, and an unknown attribute of it: both keep the rules below.
+        for (attributes, child) in [("", "\n    <foo/>"), (" bogus=\"1\"", "")] {
+            let rules = rules_of(&document(attributes, child));
+            assert!(
+                rules.contains("10301"),
+                "the duplicate below a content-model finding is still reported: {rules:?}"
+            );
+            assert!(
+                !rules.contains("not-validated"),
+                "the model is not skipped for a content-model finding: {rules:?}"
+            );
+        }
+    }
+
+    /// The findings that make the typed view unusable still stop the walk.
+    ///
+    /// Three classes, one per finding the guard treats as blocking: a missing required attribute (a
+    /// `RequiredXmlProperty` read would panic), a missing required child (`RequiredXmlChild`) and a
+    /// value that does not convert (`OptionalXmlProperty::get` panics on a conversion error, so even
+    /// an optional attribute of the wrong type counts).
+    #[test]
+    fn the_findings_that_make_the_typed_view_unusable_still_stop_the_walk() {
+        // A missing required attribute: `parameter@constant`.
+        let missing_attribute = rules_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfParameters><parameter id="p"/></listOfParameters>
+  </model>
+</sbml>"#,
+        );
+        assert!(
+            missing_attribute.contains("not-validated"),
+            "a missing required attribute stops the walk: {missing_attribute:?}"
+        );
+        // A missing required child: a `layout:boundingBox` reads `position` and `dimensions` as
+        // required children.
+        let missing_child = rules_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+      xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+      level="3" version="1" layout:required="false">
+  <model id="m">
+    <layout:listOfLayouts>
+      <layout:layout layout:id="l">
+        <layout:dimensions layout:width="1" layout:height="1"/>
+        <layout:listOfSpeciesGlyphs>
+          <layout:speciesGlyph layout:id="g">
+            <layout:boundingBox/>
+          </layout:speciesGlyph>
+        </layout:listOfSpeciesGlyphs>
+      </layout:layout>
+    </layout:listOfLayouts>
+  </model>
+</sbml>"#,
+        );
+        assert!(
+            missing_child.contains("not-validated"),
+            "a missing required child stops the walk: {missing_child:?}"
+        );
+        // A value that does not convert: an optional attribute, which is enough because the typed
+        // read of an optional property panics on a conversion error as well.
+        let bad_value = rules_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfCompartments><compartment id="c" size="1e" constant="true"/></listOfCompartments>
+  </model>
+</sbml>"#,
+        );
+        assert!(
+            bad_value.contains("not-validated"),
+            "a value that does not convert stops the walk: {bad_value:?}"
         );
     }
 }

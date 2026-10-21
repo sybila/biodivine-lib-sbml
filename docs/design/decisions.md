@@ -142,17 +142,28 @@ a request to stop reaches a package's own walk too.
 
 Validation walks the object model, and a typed read of an element whose *type check* failed can panic
 (a required attribute that does not parse, a required child that is missing). The library therefore
-guards the walk **per object**: an object whose own element fails the element-local type check is not
-walked, and instead of silently skipping it the report gets one `not-validated` issue - a library lint
-of `Info` severity - naming the element and the first rule the type check reported for it. The rest of
-the document is still validated.
+guards the walk **per object**: an object whose *typed view is unusable* is not walked, and instead of
+silently skipping it the report gets one `not-validated` issue - a library lint of `Info` severity -
+naming the element and the first rule that reported a finding on it. The rest of the document is still
+validated.
+
+What makes a typed view unusable is decided where the finding is produced, not by asking whether the
+type check found *anything*: an attribute value that does not convert, a missing required attribute, a
+missing required child, and a curve segment whose variant requires geometry it does not have. A
+*content-model* finding does not qualify. An unknown child, an unknown attribute and a repeated child
+all leave every typed read working (the lists filter by name and the properties are keyed by name), so
+the element is walked and its remaining rules are reported. Asking the coarser question cost the
+corpus eight reports (`10313` and `10215` on documents whose other defect is a repeated container),
+and it hid a false one as well: a `curveSegment` was validated twice, once as a line segment and once
+as its `CubicBezier` subtype, so its one `metaid` was reported as a duplicate (`10307`) - a report the
+guard's skip kept out of sight on the document that carries it.
 
 Three consequences are worth knowing:
 
 * a report without a `not-validated` issue means every object of the document was walked;
-* a jump in the number of those notes is a signal that a new check made elements type-inconsistent, not
-  that the documents got worse. At the recorded baseline the whole corpus carries **341** of them over
-  **341** documents (`awk -F'|' '$2=="not-validated"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted | wc -l`);
+* a jump in the number of those notes is a signal that a new check made elements unreadable, not
+  that the documents got worse. At the recorded baseline the whole corpus carries **161** of them over
+  **161** documents (`awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`);
 * the typed accessors stay *unsafe* on an element with a type-check problem: the guard decides what is
   walked, not what is readable. A caller that reads a document through the typed API has to see no
   type-check issue at all.

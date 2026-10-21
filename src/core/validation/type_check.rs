@@ -74,6 +74,7 @@ fn internal_type_check(
     xml_element: &XmlElement,
     findings: TypeCheckFindings,
     issues: &mut Vec<SbmlIssue>,
+    blocking: &mut Vec<SbmlIssue>,
 ) {
     let element_name = xml_element.tag_name();
 
@@ -82,7 +83,7 @@ fn internal_type_check(
     //  - Only allowed children are present.
     //  - All required children are present.
     //  - Each allowed child is present at most once.
-    apply_rule_10102_and_derivatives(xml_element, issues);
+    apply_rule_10102_and_derivatives(xml_element, issues, blocking);
 
     // The version-aware tables: the element tables of this crate are the Level 3 Version 2 base
     // tables, and the deltas of the document's own level and version are applied here. The version
@@ -106,7 +107,11 @@ fn internal_type_check(
                 );
                 let rule_id = tag_to_attribute_rule_id(element_name.as_str(), req_attr)
                     .unwrap_or("SANITY_CHECK");
-                issues.push(SbmlIssue::new(rule_id, xml_element, message));
+                let issue = SbmlIssue::new(rule_id, xml_element, message);
+                // A typed accessor for a required attribute panics when the attribute is absent
+                // (`RequiredXmlProperty::get`), so the walk cannot descend into this element.
+                blocking.push(issue.clone());
+                issues.push(issue);
             }
         }
     }
@@ -120,7 +125,14 @@ fn internal_type_check(
     // `SANITY_CHECK` diagnostic.
     if let Some(types) = deltas::attribute_types(element_name.as_str(), version) {
         for (attribute, type_name) in types.iter() {
-            type_check_of_attribute(xml_element, attribute, type_name, findings, issues);
+            type_check_of_attribute(
+                xml_element,
+                attribute,
+                type_name,
+                findings,
+                issues,
+                blocking,
+            );
         }
     }
 }
@@ -158,6 +170,7 @@ fn type_check_of_attribute(
     type_name: &str,
     findings: TypeCheckFindings,
     issues: &mut Vec<SbmlIssue>,
+    blocking: &mut Vec<SbmlIssue>,
 ) {
     debug_assert!(
         ATTRIBUTE_TYPE_NAMES.contains(&type_name),
@@ -186,30 +199,35 @@ fn type_check_of_attribute(
     // specification's rule for it, once per element, so this pass reports the lint only where no
     // rule exists. The guard's own findings keep the violation (under the rule that reports it),
     // because the typed view of the element is unusable whichever rule speaks about it.
+    //
+    // A value that does not parse makes the typed view of the element unusable whichever rule
+    // reports it (`OptionalXmlProperty::get` and `RequiredXmlProperty::get` both panic on a
+    // conversion error), so every finding of this check is also a blocking one. The slice of
+    // `issues` this call adds is what carries the finding, whichever of the three paths produced it.
+    let before = issues.len();
     let covered = match findings {
         TypeCheckFindings::All => {
             package_value_rules::report_violation(xml_element, attribute, issues)
         }
         TypeCheckFindings::Reported => package_value_rules::violation_of(xml_element, attribute),
     };
-    if covered {
-        return;
+    if !covered {
+        // The specification states the data type of a core attribute in a rule of its own (`20515`
+        // for a compartment's `size`, `20622` for a species' `constant`), so a core attribute value
+        // that does not parse is reported under that rule rather than as the library's diagnostic.
+        // A Level 2 attribute, and a row the specification says nothing about, keeps the lint:
+        // Level 2 states no numbered validation rules at all.
+        if !crate::constants::attribute_type_rules::report_violation(
+            xml_element,
+            attribute,
+            &error,
+            issues,
+        ) {
+            let message = format!("Sanity check failed: {error} On the attribute [{attribute}].");
+            issues.push(SbmlIssue::new("SANITY_CHECK", xml_element, message));
+        }
     }
-    // The specification states the data type of a core attribute in a rule of its own (`20515` for
-    // a compartment's `size`, `20622` for a species' `constant`), so a core attribute value that
-    // does not parse is reported under that rule rather than as the library's diagnostic. A
-    // Level 2 attribute, and a row the specification says nothing about, keeps the lint: Level 2
-    // states no numbered validation rules at all.
-    if crate::constants::attribute_type_rules::report_violation(
-        xml_element,
-        attribute,
-        &error,
-        issues,
-    ) {
-        return;
-    }
-    let message = format!("Sanity check failed: {error} On the attribute [{attribute}].");
-    issues.push(SbmlIssue::new("SANITY_CHECK", xml_element, message));
+    blocking.extend(issues[before..].iter().cloned());
 }
 
 /// What [`internal_type_check`] reports about an attribute value.
@@ -233,7 +251,15 @@ enum TypeCheckFindings {
 /// it under the specification's rule (see [`TypeCheckFindings`]).
 pub(crate) fn type_check_problems(xml_element: &XmlElement) -> Vec<SbmlIssue> {
     let mut problems = Vec::new();
-    internal_type_check(xml_element, TypeCheckFindings::Reported, &mut problems);
+    // The reporting pass does not ask which findings block the walk, so the blocking sink is a
+    // scratch vector here.
+    let mut blocking = Vec::new();
+    internal_type_check(
+        xml_element,
+        TypeCheckFindings::Reported,
+        &mut problems,
+        &mut blocking,
+    );
     crate::layout::validation::curve::check_curve_segment_element(xml_element, &mut problems);
     problems
 }
@@ -246,11 +272,37 @@ pub(crate) fn type_check_problems(xml_element: &XmlElement) -> Vec<SbmlIssue> {
 /// very same checks as the type-check pass (into a report of its own, so it cannot add the same
 /// finding to the caller's report twice) and keeps the findings a package rule reports, under the
 /// rule's id: a check that exists for one purpose exists for the other.
-pub(crate) fn type_check_probe(xml_element: &XmlElement) -> Vec<SbmlIssue> {
-    let mut probe = Vec::new();
-    internal_type_check(xml_element, TypeCheckFindings::All, &mut probe);
-    crate::layout::validation::curve::check_curve_segment_element(xml_element, &mut probe);
-    probe
+pub(crate) fn type_check_probe(xml_element: &XmlElement) -> TypeCheckProbe {
+    let mut findings = Vec::new();
+    let mut blocking = Vec::new();
+    internal_type_check(
+        xml_element,
+        TypeCheckFindings::All,
+        &mut findings,
+        &mut blocking,
+    );
+    // A curve segment whose geometry is malformed has no usable typed view either: the layout
+    // accessors for its points are required children of the variant. The check reports under the
+    // rule of the variant, and its findings block the walk for the same reason a missing required
+    // child does.
+    let before = findings.len();
+    crate::layout::validation::curve::check_curve_segment_element(xml_element, &mut findings);
+    blocking.extend(findings[before..].iter().cloned());
+    TypeCheckProbe { findings, blocking }
+}
+
+/// What the element-local type check found about one element.
+///
+/// The walk of the object model asks whether it may read the object's typed properties, and the
+/// answer is in [`blocking`](TypeCheckProbe::blocking): a typed read panics on a value it cannot
+/// convert and on a required property that is absent, so those findings stop the walk, while the
+/// content-model findings that leave the typed view usable (an unknown child, an unknown attribute,
+/// a repeated child) do not.
+pub(crate) struct TypeCheckProbe {
+    /// Every finding, in the order the checks report them.
+    pub(crate) findings: Vec<SbmlIssue>,
+    /// The findings that make the typed view of the element unusable.
+    pub(crate) blocking: Vec<SbmlIssue>,
 }
 
 /// A utility function to perform a type check on an [XmlList] instance and all its valid
@@ -419,7 +471,11 @@ fn read_attribute<T: XmlPropertyType>(
 /// Internally, this can also resolve to a more specific rule ID if such rule exists.
 /// See [tag_to_allowed_child_rule_id], [tag_to_unique_child_rule_id], and
 /// [tag_to_attribute_rule_id] for the exact mapping between rule IDs and problematic tags.
-fn apply_rule_10102_and_derivatives(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+fn apply_rule_10102_and_derivatives(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+    blocking: &mut Vec<SbmlIssue>,
+) {
     let attributes = xml_element
         .attributes()
         .keys()
@@ -428,7 +484,14 @@ fn apply_rule_10102_and_derivatives(xml_element: &XmlElement, issues: &mut Vec<S
 
     validate_allowed_attributes(xml_element, &attributes, issues);
     validate_allowed_children(xml_element, issues);
+    // A missing *required* child is the one content-model finding that blocks the walk: the typed
+    // view reads such a child through `RequiredXmlChild`, whose `get` panics when it is absent. An
+    // element with an unknown child, an unknown attribute or a repeated child keeps a usable typed
+    // view (the lists filter by name and the properties are keyed by name), so its own rules and
+    // the rules of its subtree are still checked.
+    let before = issues.len();
     validate_required_children(xml_element, issues);
+    blocking.extend(issues[before..].iter().cloned());
     validate_unique_children(xml_element, issues);
 
     // The rules that constrain the attributes of an element *in a package namespace*, one row per
@@ -1562,9 +1625,13 @@ mod tests {
         .expect("well-formed XML");
         let element = element_named(document.sbml_root().xml_element(), "input")
             .expect("the document has an input");
-        let findings = type_check_probe(&element);
+        let probe = type_check_probe(&element);
+        let findings = &probe.findings;
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].rule(), "qual-20507");
+        // A value that does not parse makes the typed view unusable, so it is also a blocking
+        // finding: the walk must not read the element.
+        assert_eq!(probe.blocking.len(), 1, "{:?}", probe.blocking);
     }
 
     /// A value that a row of `package_value_rules` covers is reported under the specification's
