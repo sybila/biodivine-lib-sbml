@@ -20,7 +20,7 @@
 //! | --- | --- |
 //! | [`specification`](crate::documentation::specification) | what SBML consists of (levels, versions, packages, the shape of a document), which module of this crate implements which part of it, and what the crate deliberately does not do |
 //! | [`package_coverage`](crate::documentation::package_coverage) | every Level 3 package in one row: whether it is typed, how many rules its specification states, how many the crate reports, and the technical reason for anything out of scope |
-//! | [`validation`](crate::documentation::validation) | how to read a report: what an issue names, the two kinds and the severities, the four lints, what this crate does not check, and what to do about each finding |
+//! | [`validation`](crate::documentation::validation) | how to read a report: what an issue names, the two kinds and the severities, the five lints, what this crate does not check, and what to do about each finding |
 //! | [`design`](crate::documentation::design) | why the library is built the way it is: the handle model, the validation abstraction, levels as deltas, the typed MathML layer, the extension cast, the declarations, namespaces, cancellation, the walk guard, and the policy that keeps the lint gate closed |
 //! | [`rule_coverage`](crate::documentation::rule_coverage) | which specification rules this crate implements, per level, version and package, with the gaps named - generated from `spec-coverage/rules.csv`, so it cannot drift from the matrix |
 //!
@@ -72,7 +72,9 @@ pub mod package_coverage {}
 /// problem, the kind of rule it is, the severity the rule assigns, the element it was found on, and a
 /// message that explains it. An empty list means this crate found nothing among the checks it runs,
 /// which is not the same as "the document is valid in every respect": the section on what is not
-/// checked below says what a clean report can still hide.
+/// checked below says what a clean report can still hide. A document that breaks a rule still reads,
+/// so the usual next step is to fix it and call [`Sbml::validate`](crate::Sbml::validate) again, with
+/// [`Sbml::validate_with`](crate::Sbml::validate_with) if the rules of a package should run too.
 ///
 /// ## The two kinds of report
 ///
@@ -80,8 +82,10 @@ pub mod package_coverage {}
 ///    the standard gives that rule (`10301`, `qual-20804`, ...), and the severity is `Error` for a
 ///    rule the standard requires and `Warning` for one it recommends.
 ///  * A **library lint** ([`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint)): a diagnostic of
-///    this crate rather than a rule of the standard, so the document is valid SBML without it. Four
-///    exist: `not-validated`, `unused-namespace`, `unmodelled-level` and `unmodelled-package`.
+///    this crate rather than a rule of the standard, so the document is valid SBML without it. Five
+///    exist: `SANITY_CHECK` (the one with severity `Error`: an element is not type-consistent, so its
+///    typed view cannot be used), `not-validated`, `unused-namespace`, `unmodelled-level` and
+///    `unmodelled-package`.
 ///
 /// The [rule table](crate::RuleSet::CORE) is where an id acquires its kind and its severity, so a
 /// report cannot carry a severity its rule does not have. Only specification rules are comparable
@@ -117,6 +121,11 @@ pub mod package_coverage {}
 ///     element through [`XmlElement`](crate::xml::XmlElement) until the problem is fixed.
 ///  4. A `Warning` is a recommendation of the standard and an `Info` issue is a diagnostic of this
 ///     crate; neither makes a document invalid.
+///  5. A `SANITY_CHECK` error is the crate saying it cannot interpret an element at all, so it is
+///     neither a specification defect nor a skipped subtree: the element's typed view is unusable,
+///     the attribute or child it names is what to fix, and until then read that element through
+///     [`XmlElement`](crate::xml::XmlElement). A nonzero count of these is a regression signal
+///     (`VALIDATION.md`) rather than a property of the document.
 ///
 /// The example below is the whole of the interaction: a document with one defect, the report it
 /// earns, and the fields a program reads out of one issue.
