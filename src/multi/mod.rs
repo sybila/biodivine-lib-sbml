@@ -51,9 +51,9 @@
 //!
 //! Which of the package's rules this crate reports, and which it does not, is [the package's row on the
 //! coverage page](crate::documentation::package_coverage#package-multi). The row counts more rules than
-//! the appendix of the released specification states, because the generator behind it cannot see the
-//! comment and strike-out markup the appendix marks rules with; the reference section says which ids
-//! those are.
+//! the appendix of the released specification states, because the generator behind it
+//! (`scripts/spec_coverage.py`) cannot see the comment and strike-out markup the appendix marks rules
+//! with; the reference section says which ids those are.
 //!
 //! ## Gaps
 //!
@@ -62,9 +62,9 @@
 //!    where the specification states a rule about the target.
 //!  * **States are not computed.** [`SpeciesFeature`](crate::multi::SpeciesFeature) says what is set; the
 //!    "don't care" reading of a feature type with no matching feature is a property of the package's
-//!    semantics that no accessor produces.
-//!  * **Four rules of the appendix are not reported**, and eleven ids it no longer states are not rules
-//!    at all; the reference section lists both groups by id.
+//!    semantics that no accessor produces (the specification states it in Section 3.15).
+//!  * **Some rules of the appendix are not reported**, and some ids it prints were struck out before
+//!    release and are not rules at all; the reference section lists both groups by id.
 //!
 //! ## Where to read next
 //!
@@ -113,18 +113,9 @@
 //! `multi-21904` to `multi-21906`, `multi-22004`), the compartment type/instance split (`multi-20304`,
 //! `multi-20305`, `multi-22005`, `multi-22006`) and the content of the two composite containers
 //! (`multi-20202`, `multi-21212`, `multi-21213`, `multi-21214`, `multi-21216`).
+//! ### The ids the appendix no longer states
 //!
-//! ## What this module does not do
-//!
-//! It does not resolve identifiers for you. Every reference the package defines (a component, a
-//! feature type, a binding site, a compartment reference) is read as an identifier, and the object it
-//! names is found by the caller in the model it already holds. The validation layer resolves them
-//! where the specification states a rule about the target, and a caller that wants the object has to
-//! search the lists this module returns.
-//!
-//! It does not compute states either: [`SpeciesFeature`](crate::multi::SpeciesFeature) says what is set, and the "don't care"
-//! reading of a feature type without a matching feature is a property of the specification's
-//! semantics that no accessor can produce (Multi Package, Version 1 Release 1.1.2, Section 3.15).\n//!\n### The ids the appendix no longer states\n//!\n//! These eleven ids are struck out or commented out in the appendix of the released specification, so
+//! These ids are struck out or commented out in the appendix of the released specification, so
 //! they are not rules of the package and this crate describes none of them. They are listed because
 //! the coverage matrix counts some of them, and a reader who compares the two lists should know why.
 //!

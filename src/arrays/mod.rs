@@ -14,11 +14,11 @@
 //! | an `arrays:required` declaration | the `<sbml>` element | [`Sbml::declared_package_prefix`] |
 //! | the MathML elements `vector` and `selector` | the MathML subset | the permitted set of core rule `10202`, which the crate extends per package |
 //!
-//! This page adapts the *SBML Level 3 Package Specification: Arrays (`arrays')*, Version 0.3 alpha, a
-//! draft whose appendix prints its rule ids from a counter and whose author list names Leandro
-//! Watanabe. The text is reused with the permission of the SBML Editors, whose full attribution is on
-//! the [crate root](crate). Its "Syntax" chapter is the class model, its "Examples" chapter has six
-//! worked models, and what an id being a position implies is stated with the ids, below.
+//! This page adapts the draft specification *SBML Level 3 Package Specification: Arrays*, Version 0.3
+//! alpha, which the specification checkout leaves undated. It is a draft whose appendix prints its rule
+//! ids from a counter and whose author list names Leandro Watanabe; the text is reused with the
+//! permission of the SBML Editors, whose full attribution is on the [crate root](crate). Its "Syntax"
+//! chapter is the class model and its "Examples" chapter has six worked models.
 //!
 //! ## Example
 //!

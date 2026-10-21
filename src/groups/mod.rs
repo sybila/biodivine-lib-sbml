@@ -57,8 +57,8 @@
 //!    not model.
 //!  * **Set operations are not computed.** A group is a set of references, and the union that nesting
 //!    expresses is the only operation the package defines.
-//!  * **The six rules the crate does not check** are the namespace-declaration pair, the three whose
-//!    value is `xs:string` and one consistency rule; the reference section lists them with their reasons.
+//!  * **Some rules are not checked**: the namespace-declaration pair, the rules whose value is
+//!    `xs:string` and one consistency rule. The reference section names them with their reasons.
 //!
 //! ## Where to read next
 //!
@@ -73,11 +73,11 @@
 //!
 //! ## The rules this module reports
 //!
-//! ## Which of the package's rules are checked
+//! ### The rules the crate checks, by what they are about
 //!
-//! The package defines 32 validation rules (`sbml-level-3/version-1/groups/specification/
-//! apdx-validation.tex`). This crate checks **26** of them; the rules it does not check are listed
-//! below with the reason, and no report claims they were checked.
+//! A rule is checked when a reader of one element can answer it. The table groups them by what they
+//! are about, and says where the check lives; the rules the crate does not check follow it, with the
+//! reason, and no report claims they were checked.
 //!
 //! | what the rules are about | rules | where the check lives |
 //! | --- | --- | --- |
@@ -94,7 +94,7 @@
 //! | a reference that must resolve | `groups-20405`, `groups-20406` | `src/groups/validation`, because the objects a member may name are the whole model |
 //! | membership that must not be circular | `groups-20313` | `src/groups/validation`, because the rule spans the reference graph of the model |
 //!
-//! ### The six rules this crate does not check, per id
+//! ### The rules this crate does not check, per id
 //!
 //! | reason | rules |
 //! | --- | --- |

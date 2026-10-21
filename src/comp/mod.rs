@@ -53,8 +53,8 @@
 //!
 //! Which of the package's rules this crate reports, and which it does not, is [the package's row on
 //! the coverage page](crate::documentation::package_coverage#package-comp). Every rule here belongs to
-//! **comp Version 1**, the version whose tables this crate holds: Version 2 withdraws five of them and
-//! adds none that this module reports.
+//! **comp Version 1**, the version whose tables this crate holds: Version 2 withdraws six of them and
+//! adds three that this module does not report.
 //!
 //! ## Gaps
 //!
@@ -106,9 +106,9 @@
 //! that is wired without being moved from one list to the other fails the build.
 //!
 //! Every rule is a rule of **comp Version 1**, the version whose tables this crate holds. Version 2
-//! withdraws five of the 101 (`comp-10304`, `comp-20104`, `comp-20206`, `comp-20502`, `comp-20604`,
-//! all of them checked here for Version 1), which is the only place where a rule of this table is
-//! not the same in both versions.
+//! withdraws six of them (`comp-20203`, `comp-20204`, `comp-20401`, `comp-21007`, `comp-21008`,
+//! `comp-21009`) and adds three that this module says nothing about, so the two versions of the
+//! appendix are not the same list.
 //!
 //! | reason | rules | what the check would need |
 //! | --- | --- | --- |

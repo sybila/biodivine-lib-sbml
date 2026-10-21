@@ -64,8 +64,8 @@
 //! ## Where to read next
 //!
 //! Read [`ChangedMath`](crate::req::ChangedMath) first, and [`SBase::changed_maths`] for the container it
-//! hangs in. [`crate::distrib`] is the package a `changedBy` most often names, and [`crate::groups`] is
-//! the other package whose elements hang off an object rather than off the model.
+//! hangs in. [`crate::distrib`] is the package a `changedBy` most often names, and [`crate::arrays`] is
+//! the other package whose children hang off every object rather than off the model.
 //!
 //! ## Outside this crate
 //!
@@ -74,11 +74,11 @@
 //!
 //! ## The rules this module reports
 //!
-//! ## Which of the package's rules are checked
+//! ### The rules the crate checks, and where the check lives
 //!
-//! The package defines 17 validation rules (`sbml-level-3/version-1/req/specification/
-//! apdx-validation.tex`). This crate checks **12** of them, and the five it does not are listed below
-//! with the reason and with what a later batch would need.
+//! A rule is checked when a reader of one element can answer it. The rules the crate does not check
+//! follow, with the reason and with what a later batch would need, and no report claims they were
+//! checked.
 //!
 //! | what the rules are about | rules | where the check lives |
 //! | --- | --- | --- |
@@ -98,7 +98,7 @@
 //! direction: the container hangs off the parent, so the parent's own type check sees it and the
 //! unique-children row reports it, and the pass does not report it a second time.
 //!
-//! ### The five rules this crate does not check, per id
+//! ### The rules this crate does not check, per id
 //!
 //! | reason | rules | what a later batch would need |
 //! | --- | --- | --- |
@@ -122,7 +122,7 @@
 //! object's statements, which is three lines over [`SBase::changed_maths`].
 //!
 //!
-//! #### The `<sbml required>` attribute, clause by clause
+//! ### The `<sbml required>` attribute, clause by clause
 //!
 //! The package changes the meaning of the one attribute every Level 3 document carries, so its
 //! treatment is worth stating in full:
