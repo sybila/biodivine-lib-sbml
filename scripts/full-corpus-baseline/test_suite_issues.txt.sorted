@@ -1,4 +1,8 @@
       1 01013/01013-fail-01-11-sev2-l3v1.xml|10101|Error
+      1 01016/01016-fail-01-01-21226-sev2-l3v1.xml|21228|Error
+      1 01016/01016-fail-01-01-21226-sev2-l3v1.xml|not-validated|Informational
+      1 01016/01016-fail-01-02-21226-sev2-l3v1.xml|21229|Error
+      1 01016/01016-fail-01-02-21226-sev2-l3v1.xml|not-validated|Informational
       1 10101/10101-fail-01-07-sev2-l3v1.xml|10101|Error
       1 10101/10101-fail-01-09-sev2-l3v2.xml|10101|Error
       1 10102/10102-fail-01-25-sev2-l3v1.xml|10102|Error

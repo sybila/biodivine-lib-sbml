@@ -406,9 +406,16 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     "model" => &[("fbc:strict", "boolean")],
     "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
     "compartment" => &[("spatialDimensions", "double"), ("size", "double"), ("constant", "boolean"), ("multi:isType", "boolean")],
-    "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean"), ("charge", "int")],
+        //  `charge` is not here: it is a Level 2 attribute (`species@charge`, deprecated in Level 2
+    //  Version 2 and absent from Level 3), so the type belongs to a version delta rather than to a
+    //  base row. See `ATTRIBUTE_TYPE_DELTAS`.
+    "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean")],
     "parameter" => &[("value", "double"), ("constant", "boolean")],
-    "reaction" => &[("reversible", "boolean"), ("lowerFluxBound", "sid"), ("upperFluxBound", "sid"), ("multi:isIntraSpeciesReaction", "boolean")],
+        //  `lowerFluxBound` and `upperFluxBound` are attributes of the *Flux Balance Constraints*
+    //  package; the rows for them here spelled them without a prefix, so they could never match an
+    //  attribute a document writes. The package's own value rules report a bad `fbc:lowerFluxBound`
+    //  (`fbc-20703`).
+    "reaction" => &[("reversible", "boolean"), ("multi:isIntraSpeciesReaction", "boolean")],
     "speciesReference" => &[("stoichiometry", "double"), ("constant", "boolean")],
     "localParameter" => &[("value", "double")],
     "event" => &[("useValuesFromTriggerTime", "boolean")],

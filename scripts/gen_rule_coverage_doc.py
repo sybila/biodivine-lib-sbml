@@ -150,10 +150,10 @@ GAPS = {
     "rules, ~1,600 lines of table) and 63% need one function per rule (123 rules), plus a review of "
     "the 451 affected documents.",
     ("3", "1", "core"): "The Level 3 Version 1 core is a *delta* over the Version 2 tables, and the "
-    "audit enumerated the remainder: 123 core rules are still missing at Version 1, including the "
+    "audit enumerated the remainder: 99 core rules are still missing at Version 1, including the "
     "expression-typing family that needs the typed MathML tree.",
     ("3", "2", "core"): "The Level 3 Version 2 core is the crate's base and the best-covered part, but "
-    "the audit enumerated 127 rules that are still missing, most of them the unit-consistency and "
+    "the audit enumerated 103 rules that are still missing, most of them the unit-consistency and "
     "circular-dependency families that need a whole-model view.",
 }
 

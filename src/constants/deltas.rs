@@ -332,6 +332,10 @@ pub(crate) static REQUIRED_ATTRIBUTE_DELTAS: Map<&str, &[NameDelta]> = phf_map! 
 /// for `fast`, so the delta adds one.
 pub(crate) static ATTRIBUTE_TYPE_DELTAS: Map<&str, &[TypeDelta]> = phf_map! {
     "reaction" => &[TypeDelta { versions: L3V1, added: &[("fast", "boolean")], removed: &[] }],
+    // Level 2: `charge` is the Level 2 integer attribute of a species (deprecated in Version 2,
+    // removed in Level 3), and Level 2 states no numbered rule for it, so a value that does not
+    // parse is reported as the library's `SANITY_CHECK`.
+    "species" => &[TypeDelta { versions: L2_ALL, added: &[("charge", "int")], removed: &[] }],
     // Level 2 Version 1 only (`sbml-level-2/version-1/schema/sbml.xsd:132`).
     "unit" => &[TypeDelta { versions: L2_V1, added: &[("offset", "double")], removed: &[] }],
 };

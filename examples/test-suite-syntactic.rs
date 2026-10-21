@@ -292,6 +292,27 @@ fn abbreviated(text: &str) -> String {
 /// is right about the specification and the suite's reference implementation does not report the
 /// violation, so the alternative to listing it would be to weaken a correct check.
 const KNOWN_DIFFERENCES: &[KnownDifference] = &[
+    //  The two documents of `01016` carry a `trigger` whose `persistent` or `initialValue` is
+    //  `2`, which is not a boolean. The suite (and libSBML) report the coarser permitted-attribute
+    //  rule of the element (`21226`) and libSBML's own type-mismatch code (`01016`); the crate
+    //  reports the specification's data-type rule for the attribute itself, which is `21228` for
+    //  `persistent` and `21229` for `initialValue`. Both are correct; the ids differ.
+    KnownDifference {
+        rule: "21228",
+        document: "01016/01016-fail-01-01-21226-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "`<trigger persistent=\"2\">` is not a boolean, so L3V1 rule 21228 requires a \
+                 report; the expectation file lists 01016 and 21226 (the element's \
+                 permitted-attribute rule) and not the data-type rule of the attribute.",
+    },
+    KnownDifference {
+        rule: "21229",
+        document: "01016/01016-fail-01-02-21226-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "`<trigger initialValue=\"2\">` is not a boolean, so L3V1 rule 21229 requires a \
+                 report; the expectation file lists 01016 and 21226 and not the data-type rule of \
+                 the attribute.",
+    },
     KnownDifference {
         rule: "10215",
         document: "20212/20212-fail-01-02-sev2-l3v2.xml",

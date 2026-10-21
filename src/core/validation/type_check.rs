@@ -96,23 +96,8 @@ fn internal_type_check(
             let namespace = namespace_of_prefix(prefix);
             let property = SbmlProperty::<String>::new(xml_element, name, namespace, namespace);
 
-            if namespace != NS_SBML_CORE {
-                let package_declaration = Sbml::try_for_child(xml_element)
-                    .unwrap()
-                    .declared_package_prefix(namespace);
-                if package_declaration.is_err() {
-                    // This package is not declared, hence it's required attributes are not relevant.
-                    continue;
-                }
-                // A package versions its own attributes: `model@fbc:strict` is required by FBC
-                // Version 2, does not exist in Version 1, and was removed in Version 3. The
-                // requirement below is the requirement of the version this crate models, so it is
-                // imposed only on a document that *uses* that version; a document that declares
-                // another published version of the same package is bound by that version's rules,
-                // which are not the tables used here.
-                if !uses_modelled_package_version(xml_element, namespace) {
-                    continue;
-                }
+            if !namespace_is_live(xml_element, namespace) {
+                continue;
             }
 
             if !property.is_set() {
@@ -129,8 +114,10 @@ fn internal_type_check(
     // Type-check every typed attribute of the element, once each. The element's table names its
     // attributes, so this walks the table rather than the document: a document attribute with no
     // row is not this check's business, and a row is read once however many attributes the element
-    // carries. Of the rows of `ATTRIBUTE_TYPES`, only those in a package namespace can report
-    // anything: the read of a core attribute is skipped before it happens (`read_attribute`).
+    // carries. A core row reports under the specification's data-type rule for that attribute
+    // (`crate::constants::attribute_type_rules`), a package row under the package's own value rule
+    // (`crate::constants::package_value_rules`), and a row neither names keeps the library's
+    // `SANITY_CHECK` diagnostic.
     if let Some(types) = deltas::attribute_types(element_name.as_str(), version) {
         for (attribute, type_name) in types.iter() {
             type_check_of_attribute(xml_element, attribute, type_name, findings, issues);
@@ -206,6 +193,19 @@ fn type_check_of_attribute(
         TypeCheckFindings::Reported => package_value_rules::violation_of(xml_element, attribute),
     };
     if covered {
+        return;
+    }
+    // The specification states the data type of a core attribute in a rule of its own (`20515` for
+    // a compartment's `size`, `20622` for a species' `constant`), so a core attribute value that
+    // does not parse is reported under that rule rather than as the library's diagnostic. A
+    // Level 2 attribute, and a row the specification says nothing about, keeps the lint: Level 2
+    // states no numbered validation rules at all.
+    if crate::constants::attribute_type_rules::report_violation(
+        xml_element,
+        attribute,
+        &error,
+        issues,
+    ) {
         return;
     }
     let message = format!("Sanity check failed: {error} On the attribute [{attribute}].");
@@ -351,40 +351,58 @@ fn is_package_of_the_modelled_version(url: &str) -> bool {
     crate::constants::packages::is_modelled_namespace(url)
 }
 
+/// Whether the attributes of `namespace` are relevant to the type check of `xml_element`.
+///
+/// Two questions, both about the document rather than about the attribute: does the document
+/// declare the namespace, and are the tables of this crate the tables of the version it declares?
+///
+/// The core namespace is the case the two used to get wrong. A package is declared by a `required`
+/// attribute on the `<sbml>` element, and [`Sbml::declared_package_prefix`] reads exactly that, so
+/// asking it about the core namespace answers "not declared" for every document: the core namespace
+/// has no `required` attribute. A core document declares its namespace through its root element and
+/// the `level`/`version` attributes, and the element tables are the tables of that level and
+/// version, so the core namespace is always live.
+///
+/// A package versions its own attributes: `model@fbc:strict` is required by FBC Version 2, does not
+/// exist in Version 1, and was removed in Version 3. The tables are the tables of the version this
+/// crate models, so they are applied only to a document that *uses* that version; a document that
+/// declares another published version of the same package is bound by that version's rules, which
+/// these tables do not describe (see `uses_modelled_package_version`).
+fn namespace_is_live(xml_element: &XmlElement, namespace: crate::xml::Namespace) -> bool {
+    if namespace == NS_SBML_CORE {
+        return true;
+    }
+    let package_declaration = Sbml::try_for_child(xml_element)
+        .unwrap()
+        .declared_package_prefix(namespace);
+    if package_declaration.is_err() {
+        // This package is not declared, hence its attributes are not relevant.
+        return false;
+    }
+    uses_modelled_package_version(xml_element, namespace)
+}
+
 /// The error of the typed read of `attribute` (spelled `prefix:local`, as the element tables
 /// spell it), if the read fails.
 ///
 /// `None` covers both "the value parses" and "there is nothing to read": an attribute of a package
 /// the document does not declare, an attribute of a package version whose tables these are not, and
-/// an absent attribute. A package's attribute values are the version's own, so the read is done only
-/// for the version whose name the tables use (see `uses_modelled_package_version`).
+/// an absent attribute. Which namespaces are relevant is [`namespace_is_live`]; the core namespace
+/// is always one of them, so a `<compartment id="c" size="1e"/>` reports `20515` and a
+/// `spatialDimensions="three"` on the same element reports `20514` (see
+/// [`crate::constants::attribute_type_rules`] for the rule of each typed attribute).
 ///
-/// **Every attribute of the core namespace falls into the first case, so no core attribute value is
-/// checked at all.** The declaration test above asks `declared_package_prefix` for the attribute's
-/// namespace, and that method requires the `<sbml>` element to carry a `required` attribute in the
-/// namespace it matched; the core namespace has no `required` attribute, so the lookup fails for it
-/// and the read is skipped. A `<compartment id="c" size="1e" spatialDimensions="three"
-/// constant="yes"/>` reports nothing: not a rule, not a `SANITY_CHECK`. The same is true of every
-/// core attribute the element tables type (`initialAmount`, `stoichiometry`, `reversible`, ...).
-/// Repairing it is a unit of its own, because a core value that does not read changes the walk
-/// guard for many elements and therefore the report of the whole corpus.
+/// The read is the typed one, so it applies the same rules a caller's accessor applies: the value
+/// is trimmed when the type collapses whitespace, the `xsd:double` special values `INF`, `-INF` and
+/// `NaN` parse, and a boolean accepts `1`/`0` as well as `true`/`false`.
 fn read_attribute<T: XmlPropertyType>(
     xml_element: &XmlElement,
     attribute: &'static str,
 ) -> Option<String> {
     let (prefix, name) = separate_prefix_name(attribute);
     let namespace = namespace_of_prefix(prefix);
-    let package_declaration = Sbml::try_for_child(xml_element)
-        .unwrap()
-        .declared_package_prefix(namespace);
-    if package_declaration.is_err() {
-        // This package is not declared, hence its attributes are not relevant.
-        return None;
-    }
-    if !uses_modelled_package_version(xml_element, namespace) {
-        // The attribute's *type* is described by the version this crate models; a document that
-        // declares another published version is not checked against it (see the required-attribute
-        // loop for the measured reason).
+    if !namespace_is_live(xml_element, namespace) {
+        // Neither declared, nor described by the tables of the document's version.
         return None;
     }
     OptionalSbmlProperty::<T>::new(xml_element, name, namespace, namespace)
@@ -1309,6 +1327,173 @@ mod tests {
             .into_iter()
             .map(|issue| issue.rule().to_string())
             .collect()
+    }
+
+    /// The core attributes the element tables type are type-checked, and a bad value is reported
+    /// under the specification's rule for that attribute.
+    ///
+    /// The regression this pins: `read_attribute` asked `declared_package_prefix` about the
+    /// attribute's namespace, and that method answers "not declared" for the core namespace (it
+    /// looks for a `required` attribute, which only a package has), so no core attribute value was
+    /// ever read and `<compartment size="1e">` reported nothing at all.
+    #[test]
+    fn a_core_attribute_value_is_reported_under_its_specification_rule() {
+        let document = |attributes: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model>
+    <listOfCompartments>
+      <compartment {attributes}/>
+    </listOfCompartments>
+  </model>
+</sbml>"#
+            )
+        };
+        // One bad value per attribute, each under the rule that states its data type.
+        let cases = [
+            (r#"id="c" size="1e" constant="true""#, "20515"),
+            (
+                r#"id="c" spatialDimensions="three" constant="true""#,
+                "20514",
+            ),
+            (r#"id="c" constant="yes""#, "20516"),
+        ];
+        for (attributes, rule) in cases {
+            let rules = rules_of(&document(attributes));
+            assert!(
+                rules.contains(rule),
+                "`{attributes}` must report {rule}, got {rules:?}"
+            );
+            assert!(
+                !rules.contains("SANITY_CHECK"),
+                "`{attributes}` must not report the library's lint, got {rules:?}"
+            );
+        }
+        // A valid document reports nothing at all.
+        let rules = rules_of(&document(r#"id="c" size="1" constant="false""#));
+        assert!(rules.is_empty(), "a valid compartment reports {rules:?}");
+    }
+
+    /// The `double` reader accepts the whole lexical space of `xsd:double`, including the special
+    /// values, so a legal value is not reported as a data-type violation.
+    ///
+    /// This is the half of the change that would be a *false positive* if it were wrong: the three
+    /// special values and a signed number are what the XML Schema datatype admits beyond the plain
+    /// decimal notation, and the corpus carries them (`fbc-20711` documents write
+    /// `parameter value="INF"`).
+    #[test]
+    fn a_double_attribute_accepts_the_whole_xsd_double_lexical_space() {
+        for value in [
+            "1", "+1", "-1", "1.5", ".5", "5.", "1E5", "1e-5", "INF", "-INF", "NaN",
+        ] {
+            let document = format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model>
+    <listOfCompartments>
+      <compartment id="c" size="{value}" constant="true"/>
+    </listOfCompartments>
+  </model>
+</sbml>"#
+            );
+            let rules = rules_of(&document);
+            assert!(
+                rules.is_empty(),
+                "`size=\"{value}\"` is a legal double and must report nothing, got {rules:?}"
+            );
+        }
+        // The value that is *not* a double, for the other direction.
+        let rules = rules_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model>
+    <listOfCompartments>
+      <compartment id="c" size="1e" constant="true"/>
+    </listOfCompartments>
+  </model>
+</sbml>"#,
+        );
+        assert!(rules.contains("20515"), "`1e` is not a double: {rules:?}");
+    }
+
+    /// A Level 3 Version 1 document reports a bad `fast` under the Version 1 rule, which is a
+    /// delta row of the attribute-type table, and a Level 3 Version 2 document does not type the
+    /// attribute at all (Version 2 removed it).
+    #[test]
+    fn the_version_one_fast_attribute_is_typed() {
+        let l3v1 = rules_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model>
+    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfReactions><reaction id="r" reversible="false" fast="maybe"/></listOfReactions>
+  </model>
+</sbml>"#,
+        );
+        assert!(
+            l3v1.contains("21109"),
+            "a bad `fast` reports 21109: {l3v1:?}"
+        );
+        // Version 2 does not permit the attribute, so the document is malformed rather than
+        // mistyped: the report is the permitted-attribute rule of the element.
+        let l3v2 = rules_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model>
+    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfReactions><reaction id="r" reversible="false" fast="maybe"/></listOfReactions>
+  </model>
+</sbml>"#,
+        );
+        assert!(l3v2.contains("21110"), "Version 2 forbids `fast`: {l3v2:?}");
+        assert!(!l3v2.contains("21109"), "Version 2 has no 21109: {l3v2:?}");
+    }
+
+    /// The Level 2 `species@charge` is still typed, by the delta row, and it reports the library's
+    /// lint because Level 2 states no numbered rule for it.
+    ///
+    /// The other direction of the same row: in Level 3 the attribute does not exist, so an
+    /// unprefixed `charge` is an unknown attribute (`20623`) and no data-type report is added to it.
+    #[test]
+    fn the_level_two_species_charge_is_typed_and_has_no_rule() {
+        let l2 = rules_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4">
+  <model>
+    <listOfCompartments><compartment id="c" size="1"/></listOfCompartments>
+    <listOfSpecies><species id="s" compartment="c" charge="x"/></listOfSpecies>
+  </model>
+</sbml>"#,
+        );
+        assert!(
+            l2.contains("SANITY_CHECK"),
+            "Level 2 has no rule id: {l2:?}"
+        );
+        let l3 = rules_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model>
+    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="s" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false"
+               constant="false" charge="1"/>
+    </listOfSpecies>
+  </model>
+</sbml>"#,
+        );
+        // The attribute is not permitted in Level 3, and it is reported as such. The id is the
+        // *FBC* permitted-attribute rule, because `tag_to_attribute_rule_id` chooses by local name
+        // and `charge` is a name the FBC row also claims; the core rule for the same report is
+        // `20623`. That misattribution predates this row and is recorded as its own finding.
+        assert!(
+            l3.contains("fbc-20301"),
+            "an unprefixed `charge` is not permitted in Level 3: {l3:?}"
+        );
+        assert!(
+            !l3.contains("SANITY_CHECK"),
+            "Level 3 has no charge row: {l3:?}"
+        );
     }
 
     /// ### Rule 10102
