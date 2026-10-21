@@ -1,42 +1,23 @@
 //! The **Hierarchical Model Composition** package (`comp`): one model, built from other models.
 //!
-//! A document that uses this package contains more than one model. Some of those models are
-//! *definitions* - complete models that exist before anything uses them - and some are *uses* of a
-//! definition inside another model. The specification is explicit about the two words, and the
-//! accessors of this module follow it:
+//! A document that uses this package contains more than one model: some are *definitions* (a
+//! [`ModelDefinition`](crate::comp::ModelDefinition), an
+//! [`ExternalModelDefinition`](crate::comp::ExternalModelDefinition) in another file, or the `<model>`
+//! of the document), and some are *uses* of one inside another model (a
+//! [`Submodel`](crate::comp::Submodel)). A large model is assembled from tested submodels, one of which
+//! may be used several times. What adapts an instantiation is a
+//! [`Deletion`](crate::comp::Deletion) (a component to leave out), a
+//! [`ReplacedElement`](crate::comp::ReplacedElement) or [`ReplacedBy`](crate::comp::ReplacedBy) (two
+//! objects, one of which stands in for the other), and a [`Port`](crate::comp::Port) (a declared
+//! interface); all of them name what they refer to through a
+//! [`SBaseRef`](crate::comp::SBaseRef).
 //!
-//!  * a **model definition** is a [`ModelDefinition`](crate::comp::ModelDefinition), a [`ExternalModelDefinition`](crate::comp::ExternalModelDefinition) (a definition
-//!    that lives in another file) or the `<model>` of the document itself;
-//!  * a **submodel** is a [`Submodel`](crate::comp::Submodel): an instantiation of one of those definitions inside a
-//!    model.
+//! This page adapts the *SBML Level 3 Package Specification: Hierarchical Model Composition*, Version 1
+//! Release 3 (14 November 2013), by Lucian P. Smith, Michael Hucka, Stefan Hoops, Andrew Finney, Martin
+//! Ginkel, Chris J. Myers, Ion Moraru and Wolfram Liebermeister; the text is reused with the permission
+//! of the SBML Editors, whose attribution is on the [crate root](crate).
 //!
-//! The point of the package is that a large model can be assembled from tested submodels, and that
-//! one definition can be instantiated several times. Two mechanisms adapt an instantiation: a
-//! submodel may [delete](crate::comp::Deletion) components of the model it instantiates, and an object of the
-//! containing model may state that it [replaces](crate::comp::ReplacedElement) a component of a submodel (or that
-//! it [is replaced by](crate::comp::ReplacedBy) one). A [`Port`](crate::comp::Port) is the modeler's declared interface to a
-//! submodel, and every one of those constructs names what it refers to through [`SBaseRef`](crate::comp::SBaseRef).
-//!
-//! ## The object model
-//!
-//! | type | element | where it lives | what it is |
-//! | --- | --- | --- | --- |
-//! | [`ModelDefinition`](crate::comp::ModelDefinition) | `<modelDefinition>` | `<listOfModelDefinitions>` under `<sbml>` | a model, defined for later use |
-//! | [`ExternalModelDefinition`](crate::comp::ExternalModelDefinition) | `<externalModelDefinition>` | `<listOfExternalModelDefinitions>` under `<sbml>` | a definition in another document |
-//! | [`Submodel`](crate::comp::Submodel) | `<submodel>` | `<listOfSubmodels>` of a model | the use of a definition |
-//! | [`Port`](crate::comp::Port) | `<port>` | `<listOfPorts>` of a model | an interface to a component |
-//! | [`Deletion`](crate::comp::Deletion) | `<deletion>` | `<listOfDeletions>` of a submodel | a component to leave out |
-//! | [`ReplacedElement`](crate::comp::ReplacedElement) | `<replacedElement>` | `<listOfReplacedElements>` of any object | "I replace that" |
-//! | [`ReplacedBy`](crate::comp::ReplacedBy) | `<replacedBy>` | `<replacedBy>` of any object | "that replaces me" |
-//! | [`SBaseRef`](crate::comp::SBaseRef) | `<sBaseRef>` | `<sBaseRef>` of a port, deletion or replacement | what a reference refers to |
-//!
-//! Two of the lists are children of the `<sbml>` container rather than of a model, which is the
-//! package's largest structural change to the core object model: a document holds definitions
-//! *beside* its model. They are read with [`Sbml::model_definitions`] and
-//! [`Sbml::external_model_definitions`]; the lists of a model are [`Model::submodels`] and
-//! [`Model::ports`].
-//!
-//! ## Walking a composed model
+//! ## Example
 //!
 //! ```
 //! use biodivine_lib_sbml::comp::ModelDefinition;
@@ -48,21 +29,19 @@
 //!
 //! let document = Sbml::read_path("test-inputs/comp/comp-example1.xml")
 //!     .expect("The example is a readable document.");
-//!
-//! // The definitions of the document, and then the model that uses them.
 //! let definitions = document.model_definitions();
 //! let model = document.model().get().expect("The example has a model");
 //! let submodels = model.submodels().get().expect("The example has two submodels");
 //! assert_eq!(submodels.len(), 2);
 //!
-//! // A submodel names its definition by identifier; this crate resolves the name by hand.
+//! // A submodel names its definition by identifier, and this crate resolves that name by hand.
 //! let definition_id = submodels.get(0).model_ref().get();
-//! let definition = definitions
+//! let definition: ModelDefinition = definitions
 //!     .get()
 //!     .expect("The document defines the model it uses")
 //!     .as_vec()
 //!     .into_iter()
-//!     .find(|it: &ModelDefinition| it.upcast().id().get() == Some(definition_id.clone()))
+//!     .find(|it| it.upcast().id().get() == Some(definition_id.clone()))
 //!     .expect("The submodel refers to a definition of this document");
 //!
 //! // The content of a definition is the content of a model.
@@ -70,12 +49,41 @@
 //! assert_eq!(enzyme.species().get().expect("four species").len(), 4);
 //! ```
 //!
-//! ## Which of the package's rules are checked
+//! ## Rule coverage
 //!
-//! The package defines 101 validation rules (`sbml-level-3/version-1/comp/spec/apdx-validation.tex`).
-//! This crate checks **59** of them, and the rest are not checked at all - no check reports them,
-//! and no report says they were skipped. The 59 are the rules that a reader of one element can
-//! answer, without a flattened model:
+//! Which of the package's rules this crate reports, and which it does not, is [the package's row on
+//! the coverage page](crate::documentation::package_coverage#package-comp). Every rule here belongs to
+//! **comp Version 1**, the version whose tables this crate holds: Version 2 withdraws five of them and
+//! adds none that this module reports.
+//!
+//! ## Gaps
+//!
+//!  * **References are read as identifiers, not resolved.** `modelRef` of a submodel, `submodelRef`
+//!    and `deletion` of a replacement are handed out as identifiers, and the caller looks the name up
+//!    in the lists this module provides. Whether a reference *is* resolvable is a rule of the
+//!    flattening step the specification describes, which this crate does not build; those rules are
+//!    listed, per id, in the reference section, together with the ones that need a second document
+//!    (the crate never opens the document a `comp:source` names) and the consistency rules, which this
+//!    crate reports for no package.
+//!  * **The deprecated `sbaseRef` spelling has no table rows of its own**: both spellings are read
+//!    through one accessor, and the tables are keyed by the name a document writes.
+//!
+//! ## Where to read next
+//!
+//! Read [`Sbml::model_definitions`](crate::Sbml::model_definitions) first: it is the entry point of a
+//! composed document. Then [`Submodel`](crate::comp::Submodel) (the use of a definition) and
+//! [`SBaseRef`](crate::comp::SBaseRef), what every reference of the package points with.
+//!
+//! ## Outside this crate
+//!
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`.
+//!
+//! ## The rules this module reports
+//!
+//! ### The rules this crate checks, by what they are about
+//!
+//! A rule is checked when a reader of one element can answer it, without a flattened model. The table
+//! groups them by what they are about, and names where the check lives.
 //!
 //! | what the rules are about | rules | where the check lives |
 //! | --- | --- | --- |
@@ -89,7 +97,8 @@
 //! | the declaration of the package on the `<sbml>` container | `comp-20201` (the attribute is present), `comp-20202` and `comp-20212` (its value is a boolean, and `true`) | the comp validation pass (the presence) and the value-rule table, applied by the same pass as the other packages' value rules |
 //! | the resolution of a submodel's `comp:modelRef` | `comp-20615` | the comp validation pass |
 //!
-//! ## The 42 rules this crate does not check, per id
+//!
+//! ### The rules this crate does not check, per id
 //!
 //! The list below is the complement of the table above, one row per rule, with the reason and the
 //! mechanism the rule would need. It is the maintained statement of the gap: the count (59 checked,
@@ -110,7 +119,7 @@
 //! | the rule is about the declaration of the namespace itself | `comp-10101`, `comp-10102` | a check of the *declaration* on the root; the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer |
 //! | identifier uniqueness across the objects of a document | `comp-10301`, `comp-10302`, `comp-10303` | a wider set of objects for the pass core rule 10301 already runs: that pass collects the `id` of every object of a model, and these three rules add the `comp:id` of a submodel and a deletion (in the model), the `id` and `comp:id` of the models and external definitions (in the document) and the `comp:id` of a port (in the model). The mechanism exists; what the rules need is the second identifier attribute in the collection, not a new pass |
 //! | the rule reads a second document | `comp-20304`, `comp-20305`, `comp-20306`, `comp-20310` | the document the `comp:source` attribute names, which this crate never opens (it does not do I/O outside the document it was given) |
-//! | the rule needs the composed model | `comp-20616`, `comp-20617`, `comp-20622`, `comp-20623`, `comp-20701`-`comp-20705`, `comp-20714`, `comp-20804`, `comp-21004`-`comp-21006`, `comp-21010`, `comp-21011`, `comp-21104`, `comp-21201`-`comp-21204` | the model the package describes, with every submodel instantiated and every reference resolved: this is the flattening step the specification describes and this crate does not build |
+//! | the rule needs the composed model | `comp-20616`, `comp-20617`, `comp-20622`, `comp-20623`, `comp-20701`, `comp-20702`, `comp-20703`, `comp-20704`, `comp-20705`, `comp-20714`, `comp-20804`, `comp-21004`, `comp-21005`, `comp-21006`, `comp-21010`, `comp-21011`, `comp-21104`, `comp-21201`, `comp-21202`, `comp-21203`, `comp-21204` | the model the package describes, with every submodel instantiated and every reference resolved: this is the flattening step the specification describes and this crate does not build |
 //! | the rule is a consistency (`should`) rule rather than a validation rule | `comp-10501`, `comp-20711` | the crate does not report consistency rules at all (the README roadmap has that as a separate item); `comp-20711` is the deprecated spelling, which the crate accepts and writes in the canonical form |
 //!
 //! Two of the groups are worth a sentence more than a row. The `string` ids cannot be violated
@@ -139,28 +148,8 @@
 //! `unmodelled-package` lint stops naming it, and `comp:required` on `<sbml>` is type-checked for
 //! every document, because the root is the one element the type check always reaches.
 //!
-//! ### Why the child checks of a comp element are made by the validation pass
 //!
-//! The three child checks (`ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN`) are
-//! called by the type check, and the type check never reaches an element of this package: there is
-//! no `CanTypeCheck` implementation under `src/comp/`. `comp::validation::check_content_model`
-//! therefore makes the three checks for a comp element, from the pass that visits every element
-//! once, and the rows of the tables are live data rather than documentation. The elements of FBC,
-//! Layout and Qual are not checked there: the typed walk reaches them, and a second call would
-//! report one mistake twice.
-//!
-//! ### The `SBase` children, and why no element row lists them
-//!
-//! The package extends `SBase`, so *every* SBML object may carry a `<listOfReplacedElements>` and a
-//! `<replacedBy>` child ([`SBase::replaced_elements`], [`SBase::replaced_by`]). The
-//! `ALLOWED_CHILDREN` and `UNIQUE_CHILDREN` tables therefore ought to list the two names on every
-//! row, and they do not: the only consumer of those tables skips a comp-namespaced child, because
-//! comp is not a package whose content model the tables describe
-//! (`crate::core::validation::type_check::is_package_of_the_modelled_version`), so the rows would be
-//! inert data. The unit that makes the tables describe the package's content model adds them, and
-//! the crate's own element-name scan (`src/xml/xml_object/tests.rs`) is what will fail if it forgets.
-//!
-//! ## The `sBaseRef` spelling
+//! ### The `sBaseRef` spelling
 //!
 //! The package declares its recursive reference element under two names. Both are legal, and the
 //! lower-case `sbaseRef` is deprecated by rule `comp-20711` ("it is expected that future versions of
@@ -170,23 +159,7 @@
 //! of its own; that residual under-check is the price of not duplicating every row, and the rules
 //! unit is where it is closed.
 //!
-//! ## What this module does not do
 //!
-//! It does not resolve references, and that is deliberate rather than missing by accident:
-//! `modelRef` of a submodel, `submodelRef` of a replacement and `deletion` of a replacement are read
-//! as identifiers, and a caller finds the object they name in the lists this module hands out. The
-//! rules that decide whether such a reference *is* resolvable, and whether the composed model is
-//! valid, are `comp-20303`-`comp-20310`, `comp-20601`-`comp-20623` and `comp-21001`-`comp-21205`, and
-//! they belong to the flattening step the specification describes rather than to a typed reader.
-//!
-//! ## Where to read next
-//!
-//! The package specification is *SBML Level 3 Package Specification: Hierarchical Model Composition,
-//! Version 1 Release 3*. Section 3.1 introduces the `<sbml>` extension and the external definition,
-//! Section 3.2 the ports, Section 3.3 the submodels, Section 3.4 replacements and Section 3.6
-//! `SBaseRef`. For the crate, [`crate::core::Model`] and [`crate::core::SBase`] are the two types
-//! this module extends, and [`Sbml::model_definitions`] is the entry
-//! point of a composed document.
 
 mod deletion;
 mod external_model_definition;

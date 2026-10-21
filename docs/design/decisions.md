@@ -264,3 +264,25 @@ package attribute of that type: the attribute tables do not name them, so rules 
 `arrays-20115` speak about those seven core attributes and nothing else, and a package class that
 carries an index list through an attribute of its own is reported by neither. Reading the model once
 instead of once per rule is what makes that boundary cheap to state and to keep.
+
+## Why a package's content model is checked by a document pass, not by the type check
+
+The three child checks (`ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN`) are
+called by the type check, and the type check never reaches an element of this package: there is
+no `CanTypeCheck` implementation under `src/comp/`. `comp::validation::check_content_model`
+therefore makes the three checks for a comp element, from the pass that visits every element
+once, and the rows of the tables are live data rather than documentation. The elements of FBC,
+Layout and Qual are not checked there: the typed walk reaches them, and a second call would
+report one mistake twice.
+
+### The `SBase` children, and why no element row lists them
+
+The package extends `SBase`, so *every* SBML object may carry a `<listOfReplacedElements>` and a
+`<replacedBy>` child ([`SBase::replaced_elements`](crate::core::SBase::replaced_elements) and
+[`SBase::replaced_by`](crate::core::SBase::replaced_by)). The
+`ALLOWED_CHILDREN` and `UNIQUE_CHILDREN` tables therefore ought to list the two names on every
+row, and they do not: the only consumer of those tables skips a comp-namespaced child, because
+comp is not a package whose content model the tables describe
+(`crate::core::validation::type_check::is_package_of_the_modelled_version`), so the rows would be
+inert data. The unit that makes the tables describe the package's content model adds them, and
+the crate's own element-name scan (`src/xml/xml_object/tests.rs`) is what will fail if it forgets.
