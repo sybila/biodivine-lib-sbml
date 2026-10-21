@@ -41,8 +41,10 @@ crate models with typed objects are:
 | MathML | not a package, but the formula language the core embeds | [`math`](crate::math) |
 
 The other Level 3 packages (Dynamic Structures, Rendering, Spatial Processes, Arrays) are readable
-and editable through the raw XML layer but have no typed module; the coverage page says which of
-their rules are implemented and, for each, what the gap is.
+and editable through the raw XML layer but have no typed module; [the package coverage
+page](crate::documentation::package_coverage) says which of their rules are implemented, and why each
+of them is not typed, and [the rule coverage page](crate::documentation::rule_coverage) lists every
+rule with its status.
 
 Typing a package does not mean validating it. The object model of a package is the set of its
 elements with typed accessors, and it is what makes a document's package content readable as

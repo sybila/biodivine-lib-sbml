@@ -134,6 +134,9 @@ in this documentation are adapted from the SBML specification, in particular:
 >
 > SBML is developed and maintained by the SBML Editors, <sbml-editors@sbml.org>, <https://sbml.org>.
 
+Which packages that means, and what of each of them is typed and checked, is one page in the crate
+documentation: [SBML package coverage](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/package_coverage/index.html).
+
 The specification text, the rule identifiers and the figures are reused here with the permission of
 the SBML Editors: the class diagrams in `docs-images/` are reproduced from the specification's own SVG
 sources (eight of the nine byte for byte; the SBML container figure is redrawn from the TikZ source

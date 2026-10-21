@@ -1,0 +1,217 @@
+# SBML package coverage, package by package
+
+This page answers three questions about every Level 3 package, in one row each: whether this crate
+types the package's elements, how many rules the specification states for it, and how many of them the
+crate reports (and how many of those the corpus gate compares). Anything that is not typed or not reported says why, and every number is one a reader
+can re-derive from a file in this repository.
+
+The mechanical statements of the same coverage are the generated
+[rule coverage page](crate::documentation::rule_coverage), which lists every rule with its status, and
+the module page of each package, which lists the ids the crate reports and the ids it does not. This
+page is the overview: it routes to those two, and it is the place where the decision not to type a
+package is written down.
+
+[What SBML consists of](crate::documentation::specification) is the other half of the picture and it is
+deliberately a different page: that one is the map (which level, version and package is what, and which
+module of this crate implements it), and this one is the verdict (what is typed, what is checked, what
+is not and why). Where the two overlap, the map sends a reader here for the numbers.
+
+## The numbers, and where they come from
+
+| column | what it counts | where it comes from |
+| --- | --- | --- |
+| rules | the validation rules the package's specification states, at the version this crate implements | `spec-coverage/rules.csv`, rendered with its per-rule status by [rule coverage](crate::documentation::rule_coverage) |
+| reported | the rule ids the crate can report for the package, i.e. the ids with a descriptor in the rule table of `src/validation/rules.rs` | the rule table, generated into `docs/design/rule-coverage.md` and pinned by `tests::the_page_numbers_are_the_crate_numbers` |
+| compared | the ids of those that `validated-rules.txt` enables, i.e. the ones the corpus gate compares against the SBML test suite | `validated-rules.txt` |
+| elsewhere | rules the crate checks under the id of another rule, so that the package's own count does not include them | the module page of the package |
+| unchecked | rules − reported − elsewhere: no report of this crate names the rule | computed from the three numbers beside it |
+| source | which of three files the reported number comes from: the `rule table`, the package's `module page` (when the module states its ids itself), or the `lint` (when the package has no id at all). The FBC Version 3 row says `nothing to count`, because the version has no schema to count rules in | one of those four tokens, and the test rejects any other value |
+
+A "reported" id is not the same as a "compared" one. An id the crate can report is one a check of this
+crate emits; an id `validated-rules.txt` enables is one whose reports are compared with the test
+suite's expectation files. The packages whose two numbers differ (FBC, Layout and Qual) report ids they
+do not compare, because their comparisons are a separate unit of work that their module pages describe.
+
+Two caveats apply to the whole table. First, the package documents of this checkout are not all
+released specifications: the Arrays schema says "Version 0.3 alpha XX September 2015", the Dynamic
+Structures schema says "Version 1 Release 0.1 XX Oct 2014", and the Distributions schema is an older
+draft of that package beside its release. Where a package is typed from a draft, its module page says
+which draft and what would change with a release. Second, no document of the compiled corpus binds
+`arrays`, `distrib` or `dyn`, so their rules are checked against the documents the specification ships
+and against documents the crate's tests build, and their rows cannot move the corpus census.
+
+## The table
+
+Each package name links to its own section below, where the reasons live. Every section heading has the
+form `Package: <name>`, so the anchors this page offers to other documents are one per package and
+stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, `#package-fbc`,
+`#package-fbc-version-3`, `#package-groups`, `#package-layout`, `#package-multi`, `#package-qual`,
+`#package-render`, `#package-req`, `#package-spatial`.
+
+| package | typed | rules | reported | compared | elsewhere | unchecked | source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [arrays](#package-arrays) | no | 1 | 0 | 0 | 0 | 1 | lint |
+| [comp](#package-comp) | yes | 101 | 59 | 59 | 0 | 42 | module page |
+| [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
+| [dyn](#package-dyn) | no | 50 | 0 | 0 | 0 | 50 | lint |
+| [fbc](#package-fbc) | yes | 109 | 37 | 4 | 0 | 72 | rule table |
+| [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
+| [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
+| [layout](#package-layout) | yes | 145 | 64 | 3 | 0 | 81 | rule table |
+| [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
+| [qual](#package-qual) | yes | 72 | 41 | 16 | 0 | 31 | rule table |
+| [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
+| [req](#package-req) | yes | 17 | 12 | 12 | 0 | 5 | module page |
+| [spatial](#package-spatial) | no, out of scope | 336 | 0 | 0 | 0 | 336 | lint |
+
+The `fbc` row counts the one appendix the checkout holds, which is the Version 3 sources in
+`sbml-level-3/version-1/fbc/spec/` (`\packageVersion{Version 3, Release 1}`); the crate's tables are
+Version 2, so its 37 reported ids are the ones the two versions share, which is why its source is the
+rule table rather than a module page that states a per-version count. The `fbc version 3` row is the one
+row outside the matrix, and it counts nothing because the version has no schema here: see
+[its section](#package-fbc-version-3).
+
+## What a document of an untyped package gets
+
+The user-visible consequence of the rows that say "no" is one library lint, `unmodelled-package`: a
+document that declares a package this crate does not type is reported once, with the package named, so
+that "no issues" never means "checked" for content the crate did not read. The lint names `arrays`,
+`dyn`, `render` and `spatial` today, and a package namespace the table of published namespaces has no
+modelled version of, which includes the invented packages the corpus uses to test a consumer (`appear`,
+`extra`). Typing a
+package removes it from the lint by registering its namespace, with no second list to keep in step;
+`tests::the_lint_names_exactly_the_untyped_packages` pins the set, and it also pins that no package whose
+namespace is in the table of published versions is ever named.
+
+The next two packages of the batch change four cells of this table and the set above, and nothing else:
+typing `dyn` and `arrays` flips their `typed` cell to `yes`, gives each of them a non-zero `reported` and
+`compared` count with `elsewhere` still `0`, shrinks their `unchecked` count to the rules no data row
+states, and leaves the lint naming `render` and `spatial` alone. Their source token becomes `module page`
+once their modules state their ids. A later commit that types either package without moving this page
+fails the test run.
+
+## Package: arrays
+
+Not typed. The package adds four elements to `SBase` (`listOfDimensions` with `dimension`,
+`listOfIndices` with `index`) and five attributes, and a MathML `selector` that the crate's MathML layer
+has no hook for: it is the one package whose element set is partly outside the namespace system the
+crate's object model is keyed on. The schema is an alpha draft ("Version 0.3 alpha XX September 2015")
+and its rule ids are counter-generated by the LaTeX, so the coverage matrix can hold one
+`not-machine-readable` row for it and not a rule list. Every reason, and the four elements that are
+typeable, is in `reports/02-package-assessment.md`; the package has no corpus document and one
+specification example, so nothing in this repository measures a design before it is written.
+
+## Package: comp
+
+Typed: `src/comp`, the 15 elements and 13 attributes, in Version 1 (the version the checkout's schema
+holds). 59 of its 101 rules are reported: the attribute sets, the data types, the content models, the
+single target of each pointing class and the resolution of a submodel's `comp:modelRef`. The 42 that are
+not need either a rule text no XML document can violate (three are `xs:string` or `xs:anyURI`), a rule
+the appendix withdraws, or the flattened model the package describes rather than a document. Version 2
+(98 further rules in the matrix) has no schema in this checkout. Read
+[`crate::comp`](crate::comp) next.
+
+## Package: distrib
+
+Typed: `src/distrib`, both shapes of the package. The release (Version 1 Release 1, 2 April 2020)
+defines `Uncertainty`, `UncertParameter` and `UncertSpan` under a `listOfUncertainties` list; the
+RelaxNG schema beside it is an older draft (Version 0.14, March 2015) with `drawFromDistribution`,
+`distribInput` and an `SBase`-level `uncertainty`, and its two classes are typed as well because the
+schema test-data of the repository uses them. 46 of the 52 rules are reported, and one more,
+`distrib-10205`, is checked as the core rule 10205 it extends, so its report carries the core id and the
+count above does not include it. The five that no id reports are the namespace-declaration pair, the
+two `xs:string` rules, and one rule the appendix duplicates. The package adds no attribute to a core
+element and states no rule about the attributes a core element may carry, so an invented `distrib:`
+attribute on a core element is not reported; what the package's rule set constrains is the attributes
+of its own classes. Read [`crate::distrib`](crate::distrib) next.
+
+## Package: dyn
+
+Not typed. The package adds four elements, six attributes and three extensions of core classes
+(`dyn:cboTerm` on `SBase`, `dyn:applyToAll` on `event`, `dyn:required` on `<sbml>`), and the checkout
+holds a draft of it ("Version 1 Release 0.1 XX Oct 2014") whose introduction still asks for the URL of
+its own proposal.
+
+The row's 50 is the rule count of Level 3 Version 1, which is the version the row of the table counts.
+The matrix also holds the package at Level 3 Version 2, with the same 50 ids, because the draft that
+defines it is the same appendix at both levels, so the package appears twice in
+`spec-coverage/rules.csv` and this page's table counts it once. The two
+rows the matrix calls `implemented` are that one borrowed id, `comp-20101` (the draft reuses it for a
+rule about `dyn:cboTerm`), counted once per level: the crate reports `comp-20101` for the comp rule of
+that id and no `dyn` id at all, which is why the row's `reported` is 0 and not 2. Nothing in the corpus
+binds the package, so a typed module would be checked against the two specification examples only. The
+reason to revisit it is a released specification, not a design decision.
+
+## Package: fbc
+
+Typed, with a ruled boundary: `src/constraint` types the Version 2 element set (gene products,
+objectives, flux bounds) and reports 37 of the 109 ids the appendix in this checkout uses, of which
+`validated-rules.txt` compares 4. The appendix belongs to the Version 3 sources, and the ids are shared
+across the three versions, so the number mixes versions in a way the module can only describe: the 72
+that are not reported are the Version 3 rules and the bar rules the module page names. Version 1 is
+partly typed (`listOfFluxBounds` has no type). Read [`crate::constraint`](crate::constraint) next.
+
+## Package: fbc version 3
+
+Deliberately out of scope, and it is the one row of this table with no rule count of its own: **there is
+no RelaxNG schema for FBC Version 3 in this checkout**, only four classes stated in prose
+(`UserDefinedConstraint`, `UserDefinedConstraintComponent`, `ListOfKeyValuePairs`, `KeyValuePair`, in
+`sbml-level-3/version-1/fbc/spec/syntax_user_constraints.tex`). The namespace is published and the crate
+knows it (`PACKAGE_VERSIONS` has a row for it), so a document that binds Version 3 is not reported by
+the lint; what it does not get is typed objects for the four classes of its version. When a schema
+exists, this is a small addition to `src/constraint` rather than a new module.
+
+## Package: groups
+
+Typed: `src/groups`, both elements. 26 of its 32 rules are reported; the six that are not are the
+namespace-declaration pair, three whose value is `xs:string`, and one consistency rule (the crate does
+not report consistency rules at all). Read [`crate::groups`](crate::groups) next.
+
+## Package: layout
+
+Typed: `src/layout`, all 28 elements. 64 of its 145 rules are reported and 3 are compared, which is the
+widest gap between the two numbers in this table: the module's checks are element-local (the attribute
+sets, the content models, the `xsi:type` discrimination of the curve segments), and the geometric rules
+that make up most of the appendix need the rendered diagram rather than the document. Read
+[`crate::layout`](crate::layout) next.
+
+## Package: multi
+
+Typed: `src/multi`, 16 types over the 25 element names the released specification states. 147 of its
+151 rules are reported (the matrix counts 156 because it does not strip the appendix's comment lines:
+156 = 147 reported + 4 not reported + 5 struck ids, which the module page lists separately). Read
+[`crate::multi`](crate::multi) next.
+
+## Package: qual
+
+Typed: `src/qual`, all 11 elements. 41 of its 72 rules are reported, 16 of them compared: the module
+checks the attribute sets, the content models, the value spaces of the enumerated attributes and the
+reference resolution, and the rest need the logical model the transitions define. Read
+[`crate::qual`](crate::qual) next.
+
+## Package: render
+
+Deliberately out of scope. The package is the instruction set of a renderer: 22 elements and 58
+attributes, more attributes than any other package, and it extends Layout classes whose rules this crate
+does not check (3 of Layout's 145 are compared). No document of the compiled corpus exercises it and
+the specification ships seven XML files of which six are usable, so a module would be checked against
+six hand-written examples and would tie this library's release cycle to a drawing standard. That is a
+product decision rather than a budget one, and it belongs to whoever wants rendering here.
+
+## Package: req
+
+Typed: `src/req`, both elements. 12 of its 17 rules are reported. The package has no *released*
+specification document in this checkout: its only PDF is the draft "Version 1 Release 0.5" of 30 May
+2013, which is what the crate implements, and the module page says so. Read [`crate::req`](crate::req)
+next.
+
+## Package: spatial
+
+Deliberately out of scope. The package is a geometry payload for spatial simulators: 46 elements and 54
+attributes, four separate geometry representations (analytic, CSG, sampled field, parametric) that each
+need their own typings, and 777 documents of the compiled corpus that exercise it, the most of any
+package. Nothing inside this library consumes a geometry: the crate reads, edits and writes those
+documents without loss (the round-trip report in `reports/02-package-assessment.md` measures 1,313 rows
+of such content), and a consumer that needs the geometry reads it through the raw XML layer. A typed
+module would be four typings with no user in this crate, which is why it is out of scope rather than
+next in a queue.

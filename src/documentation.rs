@@ -11,6 +11,7 @@
 //! | page | contents |
 //! | --- | --- |
 //! | [`specification`](crate::documentation::specification) | what SBML consists of (levels, versions, packages, the shape of a document), which module of this crate implements which part of it, and what the crate deliberately does not do |
+//! | [`package_coverage`](crate::documentation::package_coverage) | every Level 3 package in one row: whether it is typed, how many rules its specification states, how many the crate reports, and the technical reason for anything out of scope |
 //! | [`design`](crate::documentation::design) | why the library is built the way it is: the handle model, the validation abstraction, levels as deltas, the typed MathML layer, the extension cast, the declarations, namespaces, cancellation, the walk guard, and the policy that keeps the lint gate closed |
 //! | [`rule_coverage`](crate::documentation::rule_coverage) | which specification rules this crate implements, per level, version and package, with the gaps named - generated from `spec-coverage/rules.csv`, so it cannot drift from the matrix |
 //!
@@ -35,9 +36,22 @@ pub mod specification {}
 #[doc = include_str!("../docs/design/decisions.md")]
 pub mod design {}
 
+/// Every Level 3 package in one row, with the decision behind it.
+///
+/// The page is the overview the other two route to: [`specification`] says what SBML consists of,
+/// [`rule_coverage`] says which rules are implemented, and this page says which packages are typed at
+/// all and why the ones that are not were left out. Its numbers are checked against the rule table,
+/// `validated-rules.txt` and the coverage matrix by `tests::the_page_numbers_are_the_crate_numbers`, so
+/// a package commit that forgets the page fails the test run.
+#[doc = include_str!("../docs/design/package-coverage.md")]
+pub mod package_coverage {}
+
 /// Which specification rules this crate implements, per level and package, with the gaps named.
 ///
 /// The page is generated: `scripts/gen_rule_coverage_doc.py` renders it from
 /// `spec-coverage/rules.csv`, and `scripts/verify.sh` fails when the file is out of date.
 #[doc = include_str!("../docs/design/rule-coverage.md")]
 pub mod rule_coverage {}
+
+#[cfg(test)]
+mod tests;

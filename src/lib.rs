@@ -19,11 +19,13 @@
 //! module. More advanced operations can be then performed using the XML abstraction layer
 //! described in module [xml].
 //!
-//! Three pages explain the project rather than the API: [documentation::specification] maps the
+//! Four pages explain the project rather than the API: [documentation::specification] maps the
 //! SBML specification onto this crate (levels, versions, packages, the shape of a document),
-//! [documentation::design] gives the reasoning behind the library, and
-//! [documentation::rule_coverage] states which specification rules are implemented, per level and
-//! package, with the gaps named.
+//! [documentation::package_coverage] states, package by package, what is typed and what is checked
+//! and why anything is not, [documentation::rule_coverage] states which specification rules are
+//! implemented, per level and package, with the gaps named, and [documentation::design] gives the
+//! reasoning behind the library. A reader who wants to know what this crate does and does not
+//! support should start with the package coverage page.
 //!
 //! Note that primary documentation of the SBML objects is adapted from the SBML specification,
 //! including figures.
