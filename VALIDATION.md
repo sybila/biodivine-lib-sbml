@@ -425,8 +425,12 @@ Two consequences are worth stating explicitly, because they are the boundary of 
     what produces the `20222` report and the `not-validated` short-circuit that report triggers is
     what keeps the required read away from a document that does not carry the attribute. (A third,
     incorrect relaxation that removed the gate's declaration test altogether - "validate every
-    document as if it carried FBC" - is the one that panics on 587 documents; it is recorded in the
-    report as a non-candidate.) Supporting a second version of a package is therefore the same work as
+    document as if it carried FBC" - is the one that panics on 587 documents; it is not a candidate,
+    because a document that declares no FBC namespace has no FBC attribute to require. Panic counts
+    of this kind are measured with the corpus harness's `--report-panics` flag
+    (`cargo run --release --example test-suite-syntactic -- --report-panics`), which reports the
+    document a panic stops at instead of ending the run; `examples/test-suite-syntactic.rs`
+    documents the flag and the rest of the harness.) Supporting a second version of a package is therefore the same work as
     supporting a second version of the core: a per-version delta for the tables, its requirements and
     its content model.
 
