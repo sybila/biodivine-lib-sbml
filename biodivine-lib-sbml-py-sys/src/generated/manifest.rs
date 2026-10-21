@@ -7021,6 +7021,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "id",
                 "meta_id",
                 "name",
+                "qual_id",
+                "qual_name",
                 "sbml_root",
                 "sbo_term",
                 "xml_element",

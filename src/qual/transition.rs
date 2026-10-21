@@ -1,11 +1,12 @@
 use crate::constants::namespaces::NS_QUAL;
 use crate::core::sbase::SbmlUtils;
+use crate::core::SId;
 use crate::qual::qual_input::QualInput;
 use crate::qual::qual_output::QualOutput;
 use crate::qual::terms::AbstractTerm;
 use crate::xml::{
-    Document, OptionalSbmlChild, OptionalXmlChild, RequiredSbmlChild, RequiredXmlChild, XmlElement,
-    XmlList,
+    Document, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, RequiredSbmlChild,
+    RequiredXmlChild, XmlElement, XmlList,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -32,6 +33,20 @@ impl Transition {
         obj.function_terms().set(function_terms);
         obj
     }
+    /// The `id` attribute this `<transition>` element carries in the Qual namespace.
+    ///
+    /// This is `qual:id`, not the core `id` of [`SBase`](crate::core::SBase): the Qual package
+    /// declares the identifier a transition is referenced by inside its own namespace, and a
+    /// transition usually has no core identifier at all.
+    pub fn qual_id(&self) -> OptionalSbmlProperty<'_, SId> {
+        self.optional_package_property("id", NS_QUAL, NS_QUAL)
+    }
+
+    /// The `name` attribute this `<transition>` element carries in the Qual namespace.
+    pub fn qual_name(&self) -> OptionalSbmlProperty<'_, String> {
+        self.optional_package_property("name", NS_QUAL, NS_QUAL)
+    }
+
     /// The `listOfInputs` child of this `<transition>` element, as a list of [`QualInput`].
     pub fn inputs(&self) -> OptionalSbmlChild<'_, XmlList<QualInput>> {
         self.optional_package_child("listOfInputs", NS_QUAL, true)

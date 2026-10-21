@@ -3854,6 +3854,54 @@ impl PyTransition {
         ))
     }
 
+    /// The `qual_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    #[getter]
+    fn qual_id(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&self.inner.qual_id()).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `qual_id` attribute; `None` removes it.
+    #[setter]
+    fn set_qual_id(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.qual_id();
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
+    /// The `qual_name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    #[getter]
+    fn qual_name(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&self.inner.qual_name()).map_err(value_err)?;
+        Ok(value)
+    }
+
+    /// Sets the `qual_name` attribute; `None` removes it.
+    #[setter]
+    fn set_qual_name(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.qual_name();
+        match value {
+            Some(value) => {
+                let value = value.to_string();
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `inputs` child, as a list of [`QualInput`](biodivine_lib_sbml::QualInput) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or

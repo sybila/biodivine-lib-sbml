@@ -40,6 +40,11 @@
   test time. A new fixture is copied in and its provenance recorded in `test-inputs/README.md`; the
   corpus delta that a new or changed rule produces is audited by rule id and severity before the
   snapshots are re-recorded.
+- The `examples/` directory holds two kinds of program: the runnable examples the documentation
+  sends a reader to, which the examples gate runs, and the `probe-*` diagnostic tools, which need a
+  document or a corpus directory as an argument and are therefore reported as skipped (they are
+  listed in `VALIDATION.md`). `test-suite-syntactic` is the corpus harness and the gate runs it in
+  release mode with the enabled rule list.
 - A new package starts from the worked example of an existing one (`src/comp`, `src/multi` and
   `src/groups` are the most complete) and follows the steps in the book's maintainer chapter: the
   module, the namespace row in `src/constants/packages.rs`, the element tables, the rule rows, the

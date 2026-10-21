@@ -91,7 +91,26 @@ equivalent) to run the wrapper crate's tests"
 fi
 
 # --- examples ---------------------------------------------------------------------------------
+# The examples are the code the crate's documentation sends a reader to, so they are *run* here and
+# not only built: a module guide that points at an example which panics would otherwise pass every
+# gate. Two kinds of example are excluded, and the Makefile's `examples` target applies the same
+# rule: the `probe-*` programs are diagnostic tools that need a document or a corpus directory as an
+# argument (they are listed in VALIDATION.md), and `test-suite-syntactic` is the corpus harness,
+# which the gates below run in release mode with the enabled rule list.
 run cargo build --examples
+for example in $(ls examples/*.rs | sed 's|examples/||; s|\.rs||'); do
+    case "$example" in
+        probe-*)
+            printf '\n--- SKIPPED (diagnostic tool, needs an input): examples/%s.rs\n' "$example"
+            ;;
+        test-suite-syntactic)
+            printf '\n--- SKIPPED (run below, in release mode): examples/%s.rs\n' "$example"
+            ;;
+        *)
+            run cargo run --quiet --example "$example"
+            ;;
+    esac
+done
 
 # --- documentation ----------------------------------------------------------------------------
 # The coverage page of the crate's documentation is generated from the coverage matrix; this check

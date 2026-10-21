@@ -32,6 +32,12 @@ module that is enabled by the `sbml_test_suite` feature. To run it, execute
 but we don't check if the result is correct. This is mainly to (a) measure code
 coverage, and (b) detect if the library outright fails on some of the examples.
 
+The crate's `examples/` directory also holds the runnable examples that the documentation sends a
+reader to. `scripts/verify.sh` runs every one of them (and `make examples` does the same), except
+the `probe-*` programs, which are diagnostic tools that need a document or a corpus directory as
+their argument and are therefore reported as skipped, and `test-suite-syntactic`, which the gate runs
+separately in release mode with the enabled rule list.
+
 Second, a dedicated "example" binary (executed as 
 `cargo run --example test-suite-syntactic`) provides additional options to
 tune the testing process. First, it prints additional info about the results

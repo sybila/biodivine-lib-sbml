@@ -1,3 +1,5 @@
+use crate::core::SBase;
+use crate::xml::{OptionalXmlChild, OptionalXmlProperty};
 use crate::Sbml;
 
 #[test]
@@ -91,4 +93,45 @@ fn check_qual_20409_b() {
 
     assert_eq!(issues.len(), 1);
     assert_eq!(issues.first().unwrap().rule(), "qual-20409")
+}
+
+/// ### A transition's identifier lives in the Qual namespace
+///
+/// `<qual:transition>` accepts `qual:id` and `qual:name` in its own namespace; the core `id` and
+/// `name` attributes are not part of its content model. The accessors therefore read the package
+/// attributes, and a document that carries them round-trips them.
+#[test]
+fn check_transition_qual_attributes() {
+    let document = Sbml::read_str(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
+                level="3" version="1" qual:required="false">
+             <model>
+               <qual:listOfTransitions>
+                 <qual:transition qual:id="t1" qual:name="activation">
+                   <qual:listOfFunctionTerms>
+                     <qual:defaultTerm resultLevel="0"/>
+                   </qual:listOfFunctionTerms>
+                 </qual:transition>
+               </qual:listOfTransitions>
+             </model>
+           </sbml>"#,
+    )
+    .unwrap();
+
+    let model = document.model().get().unwrap();
+    let transitions = model.transitions().get().unwrap();
+    let transition = transitions.get(0);
+
+    assert_eq!(
+        transition.qual_id().get().map(|it| it.to_string()),
+        Some("t1".to_string())
+    );
+    assert_eq!(transition.qual_name().get(), Some("activation".to_string()));
+    // The core accessors stay empty: the package declares its own attributes.
+    assert!(transition.id().get().is_none());
+
+    let written = document.to_xml_string().unwrap();
+    assert!(written.contains(r#"qual:id="t1""#), "{written}");
+    assert!(written.contains(r#"qual:name="activation""#), "{written}");
 }

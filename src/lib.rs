@@ -274,10 +274,12 @@ pub enum SbmlError {
     NotSbmlDocument,
     /// The document declares an SBML level/version outside the range this crate can process.
     ///
-    /// The document declares an SBML level and version that this crate does not model.
-    ///
-    /// Returned by level/version dispatch when a document declares a level/version that the crate
-    /// does not support.
+    /// This variant is **not returned today**: a document that declares a level and version the
+    /// crate does not model is read like any other, resolves no object model, and is reported by the
+    /// `unmodelled-level` lint (see [`RuleKind::LibraryLint`]), so a caller can still repair it. The variant
+    /// exists for a future operation that cannot proceed at all (a typed read that has no tables to
+    /// work with) and is kept in the error type so that adding such an operation is not a breaking
+    /// change. The Python bindings expose it as `SbmlUnsupportedLevelError` for the same reason.
     #[error("Unsupported SBML level {level} version {version}.")]
     UnsupportedLevel {
         /// The level the document declares.
