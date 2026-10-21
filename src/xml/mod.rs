@@ -1,24 +1,59 @@
-//! A thin, type-safe layer over [biodivine_lib_xml_dom] used to represent SBML objects.
+//! A thin, type-safe layer over [biodivine_lib_xml_dom], the base every SBML object of this crate is
+//! built on.
 //!
-//! The SBML object model is a set of thin wrappers around the elements of an underlying XML
-//! document. This module provides the abstractions that make such wrappers convenient:
+//! The object model is a set of thin wrappers around the elements of an XML document, and this module is
+//! what makes such a wrapper convenient: an element handle with explicit accessors, one accessor surface
+//! for an attribute and for a child, a typed list for a container, and a checked conversion between a
+//! supertype and the subtype an element turns out to be. Nothing here knows about SBML: the classes of
+//! the specification are in [`crate::core`] and in the package modules, and the document model itself
+//! (parsing, serialization, node editing, namespace handling) lives in [biodivine_lib_xml_dom] and is
+//! not duplicated here.
 //!
-//!  - [XmlElement]: a thin newtype over a [biodivine_lib_xml_dom] element with explicit
-//!    accessors (and no implicit dereference).
-//!  - [XmlWrapper]: the trait implemented by every SBML object; it provides access to the
-//!    underlying [XmlElement], which is the canonical accessor surface for element data.
-//!  - [XmlProperty](crate::xml::XmlProperty) (with the [OptionalXmlProperty](crate::xml::OptionalXmlProperty) and [RequiredXmlProperty](crate::xml::RequiredXmlProperty) variants):
-//!    type-safe access to a single attribute of an element.
-//!  - [XmlChild](crate::xml::XmlChild) (with the [OptionalXmlChild], [RequiredXmlChild](crate::xml::RequiredXmlChild) and [XmlChildDefault](crate::xml::XmlChildDefault)
-//!    variants): type-safe access to a single child element.
-//!  - [XmlList]: a typed list of child elements.
-//!  - [XmlPropertyType](crate::xml::XmlPropertyType): conversion between an attribute value and a Rust type.
-//!  - [XmlSubtype](crate::xml::XmlSubtype) / [XmlSupertype](crate::xml::XmlSupertype): a safe downcast/upcast mechanism between related object
-//!    types.
+//! ## Example
 //!
-//! The document model itself (parsing, serialization, node editing, namespace handling and
-//! whole-document validation) lives in [biodivine_lib_xml_dom] and is not duplicated here.
-
+//! ```
+//! use biodivine_lib_sbml::core::SBase;
+//! use biodivine_lib_sbml::xml::{
+//!     OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlWrapper,
+//! };
+//! use biodivine_lib_sbml::Sbml;
+//!
+//! let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
+//! let model = document.model().get().expect("the document has a model");
+//!
+//! // Every typed object gives the element behind it, and the element answers about its XML.
+//! let element = model.xml_element();
+//! assert_eq!(element.get_attribute("id").as_deref(), Some("model_id"));
+//! let children = element.child_elements();
+//! assert!(children.iter().any(|it| it.tag_name() == "listOfCompartments"));
+//!
+//! // The typed accessors of the object model are thin wrappers over the same element.
+//! let compartment = model.compartments().get().expect("a compartment").get(0);
+//! assert_eq!(compartment.id().get().to_string(), "comp1");
+//! ```
+//!
+//! ## Gaps
+//!
+//!  * **An `XmlElement` is not a `Deref` of the DOM element.** The wrapping is explicit on purpose: an
+//!    accessor of this crate always names the attribute or the child it reads, so a typo is a compile
+//!    error and not a `None` at run time.
+//!  * **Nothing here validates.** A wrapper reads what the document says, including a value that breaks
+//!    a rule; the rules are the validation layer's, and their report is what says a document is wrong.
+//!
+//! ## Where to read next
+//!
+//! Read [`XmlWrapper`] first: it is the trait every SBML object implements, and
+//! [`XmlWrapper::xml_element`] is the canonical surface of element
+//! data. Then [`XmlProperty`](crate::xml::XmlProperty) and [`XmlChild`](crate::xml::XmlChild) for the two
+//! accessor families, and [`XmlSubtype`](crate::xml::XmlSubtype) for the checked conversions between
+//! related object types. [`crate::core::SBase`] is the first typed object to read, and [`crate::extension`]
+//! is what an SBML package written outside this crate builds with these types.
+//!
+//! ## Outside this crate
+//!
+//! The book's tour of the object model is `biodivine-book/src/sbml/object-model.md`, and
+//! `biodivine-book/src/sbml/getting-started.md` is the first reading of a document.
+//!
 /// Implementation of the [XmlElement] struct.
 mod xml_element;
 
