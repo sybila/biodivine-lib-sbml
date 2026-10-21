@@ -51,8 +51,8 @@
 //!
 //! ## Outside this crate
 //!
-//! The book's tour of the object model is `biodivine-book/src/sbml/object-model.md`, and
-//! `biodivine-book/src/sbml/getting-started.md` is the first reading of a document.
+//! The book's tour of the object model is `biodivine-book/src/sbml/the-object-model.md`, and
+//! `biodivine-book/src/sbml/what-is-sbml.md` is the first reading of a document.
 //!
 /// Implementation of the [XmlElement] struct.
 mod xml_element;

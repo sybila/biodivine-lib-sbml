@@ -75,9 +75,9 @@
 //!
 //! ## Outside this crate
 //!
-//! The book chapter on levels and packages is `biodivine-book/src/sbml/levels-and-packages.md`,
+//! The book chapter on levels and packages is `biodivine-book/src/sbml/levels-versions-and-packages.md`,
 //! reading a report is `biodivine-book/src/sbml/validation.md`, formulas are
-//! `biodivine-book/src/sbml/mathml.md`.
+//! `biodivine-book/src/sbml/formulas.md`.
 
 mod qual_input;
 mod qual_output;

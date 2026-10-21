@@ -74,9 +74,9 @@
 //!
 //! ## Outside this crate
 //!
-//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`, the
-//! object model is `biodivine-book/src/sbml/object-model.md`, and the formula layer is
-//! `biodivine-book/src/sbml/mathml.md`.
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-versions-and-packages.md`, the
+//! object model is `biodivine-book/src/sbml/the-object-model.md`, and the formula layer is
+//! `biodivine-book/src/sbml/formulas.md`.
 //!
 //! ## The rules this module reports
 //!

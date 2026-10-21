@@ -69,7 +69,7 @@
 //!
 //! ## Outside this crate
 //!
-//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`.
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-versions-and-packages.md`.
 //!
 //! ## The rules this module reports
 //!

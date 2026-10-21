@@ -74,8 +74,8 @@
 //!
 //! ## Outside this crate
 //!
-//! The book's chapter on formulas is `biodivine-book/src/sbml/mathml.md`, and the sites a formula hangs
-//! on are `biodivine-book/src/sbml/object-model.md`.
+//! The book's chapter on formulas is `biodivine-book/src/sbml/formulas.md`, and the sites a formula hangs
+//! on are `biodivine-book/src/sbml/the-object-model.md`.
 //!
 mod elements;
 mod node;

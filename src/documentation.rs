@@ -45,7 +45,7 @@
 //! which the [`extension`] module documents, and it is compiled and run by
 //! `tests/extension-example.rs`. The book's overview of the library is
 //! `biodivine-book/src/sbml/index.md`, and its maintainer-facing notes are
-//! `biodivine-book/src/sbml/design-notes.md`. The attribution of the specification text these pages adapt
+//! `biodivine-book/src/sbml/for-maintainers.md`. The attribution of the specification text these pages adapt
 //! is on the crate's main page and in `README.md`.
 //!
 /// What SBML consists of, and where this crate implements it.

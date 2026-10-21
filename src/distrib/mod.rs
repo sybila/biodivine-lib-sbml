@@ -75,8 +75,8 @@
 //!
 //! ## Outside this crate
 //!
-//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`, and
-//! the formula layer the package widens is `biodivine-book/src/sbml/mathml.md`.
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-versions-and-packages.md`, and
+//! the formula layer the package widens is `biodivine-book/src/sbml/formulas.md`.
 //!
 //! ## The rules this module reports
 //!

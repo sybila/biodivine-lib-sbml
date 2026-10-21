@@ -63,9 +63,9 @@
 //!
 //! ## Outside this crate
 //!
-//! The book's tour of the object model is `biodivine-book/src/sbml/object-model.md`, the first reading
-//! of a document is `biodivine-book/src/sbml/getting-started.md`, and the formulas are
-//! `biodivine-book/src/sbml/mathml.md`.
+//! The book's tour of the object model is `biodivine-book/src/sbml/the-object-model.md`, the first reading
+//! of a document is `biodivine-book/src/sbml/what-is-sbml.md`, and the formulas are
+//! `biodivine-book/src/sbml/formulas.md`.
 
 mod compartment;
 mod constraint;

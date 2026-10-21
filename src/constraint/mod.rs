@@ -69,7 +69,7 @@
 //!
 //! ## Outside this crate
 //!
-//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`, and
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-versions-and-packages.md`, and
 //! reading a validation report is `biodivine-book/src/sbml/validation.md`.
 
 mod association;

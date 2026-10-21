@@ -75,7 +75,8 @@
 //!
 //! ## Outside this crate
 //!
-//! The book's chapter on writing an SBML extension is `biodivine-book/src/sbml/extensions.md`, and what a
+//! The book's chapter for maintainers, which covers writing a package, is
+//! `biodivine-book/src/sbml/for-maintainers.md`, and what a
 //! package can and cannot do from Python is `biodivine-book/src/sbml/python-usage.md`.
 //!
 mod cast;

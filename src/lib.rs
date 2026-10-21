@@ -70,11 +70,12 @@
 //!
 //! The Biodivine book teaches the library and the standard together, in Rust and in Python:
 //! `biodivine-book/src/sbml/index.md` is its SBML part, and
-//! `biodivine-book/src/sbml/getting-started.md`, `object-model.md`, `mathml.md`,
-//! `levels-and-packages.md` and `validation.md` in the same directory are the chapters on the
-//! document, the model, the formulas, the packages and the reports. Its maintainer-facing notes are
-//! `biodivine-book/src/sbml/design-notes.md`, and the crate's own `AGENTS.md` and `Makefile` say how
-//! to build and check it.
+//! `biodivine-book/src/sbml/what-is-sbml.md`, `the-object-model.md`, `formulas.md`,
+//! `levels-versions-and-packages.md`, `packages-in-practice.md`, `validation.md` and
+//! `workflows/index.md` in the same directory are the chapters on the document, the model, the
+//! formulas, the packages, the reports and the tasks. Its maintainer-facing chapter is
+//! `biodivine-book/src/sbml/for-maintainers.md`, and the crate's own `Makefile` and `scripts/verify.sh`
+//! say how to build and check it.
 //!
 //! # The SBML specification and its authors
 //!
