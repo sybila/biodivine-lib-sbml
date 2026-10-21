@@ -20,7 +20,7 @@ impl SbmlValidable for AbstractTerm {
         check.tick()?;
         if let Some(term) = DefaultTerm::try_cast_from_super(self) {
             term.validate(issues, identifiers, meta_ids, check)?;
-        } else if let Some(term) = DefaultTerm::try_cast_from_super(self) {
+        } else if let Some(term) = FunctionTerm::try_cast_from_super(self) {
             term.validate(issues, identifiers, meta_ids, check)?;
         }
         Ok(())

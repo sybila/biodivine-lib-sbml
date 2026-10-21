@@ -1274,6 +1274,48 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
                  (`RelaxNG/sbml-core/sbml-sbase-l3v1.rng`, `SBase_attrib`). The expectation file \
                  lists only the circularity rule the document is about.",
     },
+    // The four documents below gained a `10215` report when `AbstractTerm::validate_object` was
+    // fixed to hand a `<qual:functionTerm>` to `FunctionTerm` instead of to `DefaultTerm` a second
+    // time. The rule applies to the formula of a function term exactly as it does to every other
+    // formula, and each document names an identifier that no class of the document defines. The
+    // suite's expectation files list only the rule each document is about.
+    KnownDifference {
+        rule: "10215",
+        document: "qual-10301/qual-10301-fail-01-01-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The function term of transition `tr_B` compares `A` and `theta_B_A`, and no input \
+                 of that transition carries the `id` `theta_B_A`: the only input of `tr_B` is \
+                 `nucleus`, which the document reports as a duplicate of a compartment id. A `ci` \
+                 naming an identifier no class of the model defines violates rule 10215. The \
+                 expectation file lists `qual-10301` only.",
+    },
+    KnownDifference {
+        rule: "10215",
+        document: "qual-10301/qual-10301-fail-01-02-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "Same shape as `qual-10301-fail-01-01`: the function term of transition `tr_B` \
+                 reads `theta_B_A`, which is not the id of any input of that transition, so the \
+                 reference names no identifier of the model. The expectation file lists \
+                 `qual-10301` only.",
+    },
+    KnownDifference {
+        rule: "10215",
+        document: "qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "Same shape as `qual-10301-fail-01-01`: the function term of transition `tr_B` \
+                 reads `theta_B_A`, which is not the id of any input of that transition, so the \
+                 reference names no identifier of the model. The expectation file lists \
+                 `qual-10301` only.",
+    },
+    KnownDifference {
+        rule: "10215",
+        document: "qual-20303/qual-20303-fail-01-03-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document's first `<qualitativeSpecies>` has no `id` (the defect the document is \
+                 about), so the function term's `<ci>A</ci>` names an identifier that no class of \
+                 the model defines, which rule 10215 forbids. The expectation file lists \
+                 `qual-20303` only.",
+    },
 
 ];
 

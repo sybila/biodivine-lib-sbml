@@ -44,7 +44,7 @@
                             <apply>
                                 <geq/>
                                 <ci>theta_A</ci>
-                                <cn type="integer">1</cn>
+                                <ci>A</ci>
                             </apply>
                         </math>
                     </qual:functionTerm>

@@ -48,7 +48,7 @@
                                     </apply>
                                     <apply>
                                         <eq/>
-                                        <ci>s_CII</ci>
+                                        <ci>s_Cll</ci>
                                         <cn type="integer">1</cn>
                                     </apply>
                                 </apply>
@@ -76,7 +76,7 @@
                                 <and/>
                                 <apply>
                                     <leq/>
-                                    <ci>s_CI</ci>
+                                    <ci>s_Cl</ci>
                                     <cn type="integer">1</cn>
                                 </apply>
                                 <apply>
@@ -93,7 +93,7 @@
                                 <and/>
                                 <apply>
                                     <leq/>
-                                    <ci>s_CI</ci>
+                                    <ci>s_Cl</ci>
                                     <cn type="integer">1</cn>
                                 </apply>
                                 <apply>
@@ -127,7 +127,7 @@
                                 <and/>
                                 <apply>
                                     <leq/>
-                                    <ci>s_CI</ci>
+                                    <ci>s_Cl</ci>
                                     <cn type="integer">1</cn>
                                 </apply>
                                 <apply>
@@ -164,7 +164,7 @@
                                 <and/>
                                 <apply>
                                     <eq/>
-                                    <ci>s_CI</ci>
+                                    <ci>s_Cl</ci>
                                     <cn type="integer">0</cn>
                                 </apply>
                                 <apply>

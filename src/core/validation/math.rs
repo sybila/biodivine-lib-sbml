@@ -1296,7 +1296,9 @@ mod tests {
     fn an_identifier_no_class_defines_is_reported_by_rule_10215() {
         let source = std::fs::read_to_string(QUAL_IDENTIFIERS)
             .expect("the fixture is readable")
-            .replace("<ci>A</ci>", "<ci>not_an_identifier</ci>");
+            // The fixture names `A` twice (the initial assignment and the function term), so the
+            // replacement is limited to the first occurrence: the assertion is about one report.
+            .replacen("<ci>A</ci>", "<ci>not_an_identifier</ci>", 1);
         let reports = reports_of_rule(&issues_of(&source), "10215");
         assert_eq!(reports.len(), 1, "{reports:?}");
         assert!(reports[0].contains("not_an_identifier"), "{}", reports[0]);

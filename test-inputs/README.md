@@ -165,6 +165,21 @@ came from, and several of them are hand-written minimal documents rather than co
 needs to re-derive one of them has to match it against the specification or the syntactic test suite
 by content. They are listed here so that the absence is visible rather than assumed.
 
+Two facts about `test-qual/` are known and are recorded here because they are easy to trip over:
+
+  * `test_qual_10215_identifiers.xml` and `test_qual_10215_function_term.xml` are hand-written
+    documents of this repository, not copies. They exist for rule 10215: the first names a
+    `qualitativeSpecies` id and the id of an `input` of its transition, the two classes the Qual
+    package defines with mathematical meaning, and the second names an identifier its model does not
+    declare.
+  * The other eleven files are variants of the specification's own example,
+    `sbml-level-3/version-1/qual/spec/Examples/phage_lambda.sbml`. That example declares the
+    qualitative species `s_Cl` and `s_Cll` and then writes `s_CI` and `s_CII` in its formulas, so a
+    reader that checks the identifiers of a formula reports five violations of core rule 10215 in
+    the published example itself. The crate's copies use the declared spellings (`s_Cl`, `s_Cll`),
+    because a fixture of this repository is a document the crate should read without a report that
+    is not the point of the test. The published example is left as it is.
+
 ## Why the directory is not shipped
 
 `Cargo.toml` lists `test-inputs` in `exclude`, so the published crate does not contain it, while the

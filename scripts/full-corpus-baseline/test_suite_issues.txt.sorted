@@ -1153,6 +1153,9 @@
       1 multi-22004/multi-22004-fail-01-01-sev2-l3v1.xml|multi-22004|Error
       1 multi-22005/multi-22005-fail-01-01-sev2-l3v1.xml|multi-22005|Error
       2 multi-22006/multi-22006-fail-02-01-sev2-l3v1.xml|multi-22006|Error
+      1 qual-10301/qual-10301-fail-01-01-sev2-l3v1.xml|10215|Error
+      1 qual-10301/qual-10301-fail-01-02-sev2-l3v1.xml|10215|Error
+      1 qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml|10215|Error
       3 qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml|qual-20508|Error
       1 qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml|qual-20607|Error
       1 qual-20201/qual-20201-fail-01-01-sev2-l3v1.xml|qual-20201|Error
@@ -1164,6 +1167,7 @@
       1 qual-20303/qual-20303-fail-01-01-sev2-l3v1.xml|qual-20303|Error
       1 qual-20303/qual-20303-fail-01-02-sev2-l3v1.xml|not-validated|Informational
       1 qual-20303/qual-20303-fail-01-02-sev2-l3v1.xml|qual-20303|Error
+      1 qual-20303/qual-20303-fail-01-03-sev2-l3v1.xml|10215|Error
       1 qual-20303/qual-20303-fail-01-03-sev2-l3v1.xml|not-validated|Informational
       1 qual-20303/qual-20303-fail-01-03-sev2-l3v1.xml|qual-20303|Error
       1 qual-20304/qual-20304-fail-01-01-sev2-l3v1.xml|not-validated|Informational
