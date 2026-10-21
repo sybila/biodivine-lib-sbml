@@ -94,7 +94,7 @@ impl PyDynElement {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -118,7 +118,7 @@ impl PyDynElement {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -142,7 +142,7 @@ impl PyDynElement {
         Ok(())
     }
 
-    /// The `id_ref` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id_ref` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id_ref(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id_ref()).map_err(value_err)?;
@@ -166,7 +166,7 @@ impl PyDynElement {
         Ok(())
     }
 
-    /// The `meta_id_ref` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id_ref` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id_ref(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.meta_id_ref()).map_err(value_err)?;
@@ -190,7 +190,7 @@ impl PyDynElement {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -222,7 +222,7 @@ impl PyDynElement {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -549,7 +549,7 @@ impl PyDynElement {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -725,7 +725,7 @@ impl PySpatialComponent {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -749,7 +749,7 @@ impl PySpatialComponent {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -773,7 +773,7 @@ impl PySpatialComponent {
         Ok(())
     }
 
-    /// The `spatial_index` attribute, or `None` when it is missing or has an invalid value.
+    /// The `spatial_index` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn spatial_index(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.spatial_index()).map_err(value_err)?;
@@ -797,7 +797,7 @@ impl PySpatialComponent {
         Ok(())
     }
 
-    /// The `variable` attribute, or `None` when it is missing or has an invalid value.
+    /// The `variable` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn variable(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.variable()).map_err(value_err)?;
@@ -821,7 +821,7 @@ impl PySpatialComponent {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::r#dyn::SpatialComponent as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -845,7 +845,7 @@ impl PySpatialComponent {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::r#dyn::SpatialComponent as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -1133,7 +1133,7 @@ impl PySpatialComponent {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::r#dyn::SpatialComponent as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;

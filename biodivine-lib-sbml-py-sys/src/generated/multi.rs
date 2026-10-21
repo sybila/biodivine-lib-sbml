@@ -61,7 +61,7 @@ impl From<biodivine_lib_sbml::multi::AbstractSpeciesFeature> for PyAbstractSpeci
 
 #[pymethods]
 impl PyAbstractSpeciesFeature {
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::AbstractSpeciesFeature as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
@@ -85,7 +85,7 @@ impl PyAbstractSpeciesFeature {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::AbstractSpeciesFeature as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
@@ -109,7 +109,7 @@ impl PyAbstractSpeciesFeature {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::AbstractSpeciesFeature as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -133,7 +133,7 @@ impl PyAbstractSpeciesFeature {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::AbstractSpeciesFeature as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -418,7 +418,7 @@ impl PyAbstractSpeciesFeature {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::AbstractSpeciesFeature as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -571,7 +571,7 @@ impl PyBindingSiteSpeciesType {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::BindingSiteSpeciesType as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
@@ -595,7 +595,7 @@ impl PyBindingSiteSpeciesType {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::BindingSiteSpeciesType as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
@@ -619,7 +619,7 @@ impl PyBindingSiteSpeciesType {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::BindingSiteSpeciesType as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -643,7 +643,7 @@ impl PyBindingSiteSpeciesType {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::BindingSiteSpeciesType as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -928,7 +928,7 @@ impl PyBindingSiteSpeciesType {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::BindingSiteSpeciesType as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -1117,7 +1117,7 @@ impl PyCompartmentReference {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -1141,7 +1141,7 @@ impl PyCompartmentReference {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -1165,7 +1165,7 @@ impl PyCompartmentReference {
         Ok(())
     }
 
-    /// The `compartment` attribute, or `None` when it is missing or has an invalid value.
+    /// The `compartment` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn compartment(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.compartment()).map_err(value_err)?;
@@ -1189,7 +1189,7 @@ impl PyCompartmentReference {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::CompartmentReference as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -1213,7 +1213,7 @@ impl PyCompartmentReference {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::CompartmentReference as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -1498,7 +1498,7 @@ impl PyCompartmentReference {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::CompartmentReference as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -1658,7 +1658,7 @@ impl PyInSpeciesTypeBond {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -1682,7 +1682,7 @@ impl PyInSpeciesTypeBond {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -1706,7 +1706,7 @@ impl PyInSpeciesTypeBond {
         Ok(())
     }
 
-    /// The `binding_site1` attribute, or `None` when it is missing or has an invalid value.
+    /// The `binding_site1` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn binding_site1(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.binding_site1()).map_err(value_err)?;
@@ -1730,7 +1730,7 @@ impl PyInSpeciesTypeBond {
         Ok(())
     }
 
-    /// The `binding_site2` attribute, or `None` when it is missing or has an invalid value.
+    /// The `binding_site2` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn binding_site2(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.binding_site2()).map_err(value_err)?;
@@ -1754,7 +1754,7 @@ impl PyInSpeciesTypeBond {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::InSpeciesTypeBond as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -1778,7 +1778,7 @@ impl PyInSpeciesTypeBond {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::InSpeciesTypeBond as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -2063,7 +2063,7 @@ impl PyInSpeciesTypeBond {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::InSpeciesTypeBond as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -2215,7 +2215,7 @@ impl PyIntraSpeciesReaction {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -2239,7 +2239,7 @@ impl PyIntraSpeciesReaction {
         Ok(())
     }
 
-    /// The `compartment` attribute, or `None` when it is missing or has an invalid value.
+    /// The `compartment` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn compartment(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.compartment()).map_err(value_err)?;
@@ -2263,7 +2263,7 @@ impl PyIntraSpeciesReaction {
         Ok(())
     }
 
-    /// The `reversible` attribute, or `None` when it is missing or has an invalid value.
+    /// The `reversible` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn reversible(&self) -> PyResult<Option<bool>> {
         let value = XmlProperty::get_checked(&self.inner.reversible()).map_err(value_err)?;
@@ -2284,7 +2284,7 @@ impl PyIntraSpeciesReaction {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::IntraSpeciesReaction as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
@@ -2308,7 +2308,7 @@ impl PyIntraSpeciesReaction {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::IntraSpeciesReaction as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -2332,7 +2332,7 @@ impl PyIntraSpeciesReaction {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::IntraSpeciesReaction as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -2617,7 +2617,7 @@ impl PyIntraSpeciesReaction {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::IntraSpeciesReaction as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -2796,7 +2796,7 @@ impl PyMultiSpeciesType {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2828,7 +2828,7 @@ impl PyMultiSpeciesType {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2860,7 +2860,7 @@ impl PyMultiSpeciesType {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::MultiSpeciesType as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -2884,7 +2884,7 @@ impl PyMultiSpeciesType {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::MultiSpeciesType as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -3172,7 +3172,7 @@ impl PyMultiSpeciesType {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::MultiSpeciesType as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -3372,7 +3372,7 @@ impl PyOutwardBindingSite {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -3396,7 +3396,7 @@ impl PyOutwardBindingSite {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -3420,7 +3420,7 @@ impl PyOutwardBindingSite {
         Ok(())
     }
 
-    /// The `binding_status` attribute, or `None` when it is missing or has an invalid value.
+    /// The `binding_status` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn binding_status(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.binding_status()).map_err(value_err)?;
@@ -3451,7 +3451,7 @@ impl PyOutwardBindingSite {
         Ok(())
     }
 
-    /// The `component` attribute, or `None` when it is missing or has an invalid value.
+    /// The `component` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn component(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.component()).map_err(value_err)?;
@@ -3475,7 +3475,7 @@ impl PyOutwardBindingSite {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::OutwardBindingSite as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -3499,7 +3499,7 @@ impl PyOutwardBindingSite {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::OutwardBindingSite as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -3784,7 +3784,7 @@ impl PyOutwardBindingSite {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::OutwardBindingSite as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -3939,7 +3939,7 @@ impl PyPossibleSpeciesFeatureValue {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -3963,7 +3963,7 @@ impl PyPossibleSpeciesFeatureValue {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -3987,7 +3987,7 @@ impl PyPossibleSpeciesFeatureValue {
         Ok(())
     }
 
-    /// The `numeric_value` attribute, or `None` when it is missing or has an invalid value.
+    /// The `numeric_value` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn numeric_value(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.numeric_value()).map_err(value_err)?;
@@ -4011,7 +4011,7 @@ impl PyPossibleSpeciesFeatureValue {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::PossibleSpeciesFeatureValue as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -4035,7 +4035,7 @@ impl PyPossibleSpeciesFeatureValue {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::PossibleSpeciesFeatureValue as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -4320,7 +4320,7 @@ impl PyPossibleSpeciesFeatureValue {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::PossibleSpeciesFeatureValue as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -4470,7 +4470,7 @@ impl PySpeciesFeature {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -4494,7 +4494,7 @@ impl PySpeciesFeature {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -4518,7 +4518,7 @@ impl PySpeciesFeature {
         Ok(())
     }
 
-    /// The `species_feature_type` attribute, or `None` when it is missing or has an invalid value.
+    /// The `species_feature_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn species_feature_type(&self) -> PyResult<Option<String>> {
         let value =
@@ -4543,7 +4543,7 @@ impl PySpeciesFeature {
         Ok(())
     }
 
-    /// The `occur` attribute, or `None` when it is missing or has an invalid value.
+    /// The `occur` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn occur(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.occur()).map_err(value_err)?;
@@ -4564,7 +4564,7 @@ impl PySpeciesFeature {
         Ok(())
     }
 
-    /// The `component` attribute, or `None` when it is missing or has an invalid value.
+    /// The `component` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn component(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.component()).map_err(value_err)?;
@@ -4623,7 +4623,7 @@ impl PySpeciesFeature {
         }
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeature as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -4650,7 +4650,7 @@ impl PySpeciesFeature {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeature as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -4945,7 +4945,7 @@ impl PySpeciesFeature {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeature as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -5132,7 +5132,7 @@ impl PySpeciesFeatureType {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -5156,7 +5156,7 @@ impl PySpeciesFeatureType {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -5180,7 +5180,7 @@ impl PySpeciesFeatureType {
         Ok(())
     }
 
-    /// The `occur` attribute, or `None` when it is missing or has an invalid value.
+    /// The `occur` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn occur(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.occur()).map_err(value_err)?;
@@ -5236,7 +5236,7 @@ impl PySpeciesFeatureType {
         }
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeatureType as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -5260,7 +5260,7 @@ impl PySpeciesFeatureType {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeatureType as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -5545,7 +5545,7 @@ impl PySpeciesFeatureType {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeatureType as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -5696,7 +5696,7 @@ impl PySpeciesFeatureValue {
         ))
     }
 
-    /// The `value` attribute, or `None` when it is missing or has an invalid value.
+    /// The `value` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn value(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.value()).map_err(value_err)?;
@@ -5720,7 +5720,7 @@ impl PySpeciesFeatureValue {
         Ok(())
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeatureValue as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
@@ -5747,7 +5747,7 @@ impl PySpeciesFeatureValue {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeatureValue as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
@@ -5771,7 +5771,7 @@ impl PySpeciesFeatureValue {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeatureValue as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -5795,7 +5795,7 @@ impl PySpeciesFeatureValue {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeatureValue as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -6080,7 +6080,7 @@ impl PySpeciesFeatureValue {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesFeatureValue as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -6204,7 +6204,7 @@ impl From<biodivine_lib_sbml::multi::SpeciesType> for PySpeciesType {
 
 #[pymethods]
 impl PySpeciesType {
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -6228,7 +6228,7 @@ impl PySpeciesType {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -6252,7 +6252,7 @@ impl PySpeciesType {
         Ok(())
     }
 
-    /// The `compartment` attribute, or `None` when it is missing or has an invalid value.
+    /// The `compartment` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn compartment(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.compartment()).map_err(value_err)?;
@@ -6416,7 +6416,7 @@ impl PySpeciesType {
         }
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -6448,7 +6448,7 @@ impl PySpeciesType {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -6761,7 +6761,7 @@ impl PySpeciesType {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -6927,7 +6927,7 @@ impl PySpeciesTypeComponentIndex {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -6951,7 +6951,7 @@ impl PySpeciesTypeComponentIndex {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -6975,7 +6975,7 @@ impl PySpeciesTypeComponentIndex {
         Ok(())
     }
 
-    /// The `component` attribute, or `None` when it is missing or has an invalid value.
+    /// The `component` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn component(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.component()).map_err(value_err)?;
@@ -6999,7 +6999,7 @@ impl PySpeciesTypeComponentIndex {
         Ok(())
     }
 
-    /// The `identifying_parent` attribute, or `None` when it is missing or has an invalid value.
+    /// The `identifying_parent` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn identifying_parent(&self) -> PyResult<Option<String>> {
         let value =
@@ -7024,7 +7024,7 @@ impl PySpeciesTypeComponentIndex {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesTypeComponentIndex as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -7048,7 +7048,7 @@ impl PySpeciesTypeComponentIndex {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesTypeComponentIndex as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -7333,7 +7333,7 @@ impl PySpeciesTypeComponentIndex {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesTypeComponentIndex as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -7501,7 +7501,7 @@ impl PySpeciesTypeComponentMapInProduct {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -7525,7 +7525,7 @@ impl PySpeciesTypeComponentMapInProduct {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -7549,7 +7549,7 @@ impl PySpeciesTypeComponentMapInProduct {
         Ok(())
     }
 
-    /// The `reactant` attribute, or `None` when it is missing or has an invalid value.
+    /// The `reactant` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn reactant(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.reactant()).map_err(value_err)?;
@@ -7573,7 +7573,7 @@ impl PySpeciesTypeComponentMapInProduct {
         Ok(())
     }
 
-    /// The `reactant_component` attribute, or `None` when it is missing or has an invalid value.
+    /// The `reactant_component` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn reactant_component(&self) -> PyResult<Option<String>> {
         let value =
@@ -7598,7 +7598,7 @@ impl PySpeciesTypeComponentMapInProduct {
         Ok(())
     }
 
-    /// The `product_component` attribute, or `None` when it is missing or has an invalid value.
+    /// The `product_component` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn product_component(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.product_component()).map_err(value_err)?;
@@ -7622,7 +7622,7 @@ impl PySpeciesTypeComponentMapInProduct {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesTypeComponentMapInProduct as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -7646,7 +7646,7 @@ impl PySpeciesTypeComponentMapInProduct {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesTypeComponentMapInProduct as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -7931,7 +7931,7 @@ impl PySpeciesTypeComponentMapInProduct {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesTypeComponentMapInProduct as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -8084,7 +8084,7 @@ impl PySpeciesTypeInstance {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -8108,7 +8108,7 @@ impl PySpeciesTypeInstance {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -8132,7 +8132,7 @@ impl PySpeciesTypeInstance {
         Ok(())
     }
 
-    /// The `species_type` attribute, or `None` when it is missing or has an invalid value.
+    /// The `species_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn species_type(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.species_type()).map_err(value_err)?;
@@ -8156,7 +8156,7 @@ impl PySpeciesTypeInstance {
         Ok(())
     }
 
-    /// The `compartment_reference` attribute, or `None` when it is missing or has an invalid value.
+    /// The `compartment_reference` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn compartment_reference(&self) -> PyResult<Option<String>> {
         let value =
@@ -8181,7 +8181,7 @@ impl PySpeciesTypeInstance {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesTypeInstance as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -8205,7 +8205,7 @@ impl PySpeciesTypeInstance {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesTypeInstance as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -8490,7 +8490,7 @@ impl PySpeciesTypeInstance {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SpeciesTypeInstance as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -8645,7 +8645,7 @@ impl PySubListOfSpeciesFeatures {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -8669,7 +8669,7 @@ impl PySubListOfSpeciesFeatures {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -8693,7 +8693,7 @@ impl PySubListOfSpeciesFeatures {
         Ok(())
     }
 
-    /// The `component` attribute, or `None` when it is missing or has an invalid value.
+    /// The `component` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn component(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.component()).map_err(value_err)?;
@@ -8717,7 +8717,7 @@ impl PySubListOfSpeciesFeatures {
         Ok(())
     }
 
-    /// The `relation` attribute, or `None` when it is missing or has an invalid value.
+    /// The `relation` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn relation(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.relation()).map_err(value_err)?;
@@ -8764,7 +8764,7 @@ impl PySubListOfSpeciesFeatures {
         self.inner.push_species_feature(feature.inner);
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SubListOfSpeciesFeatures as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -8788,7 +8788,7 @@ impl PySubListOfSpeciesFeatures {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SubListOfSpeciesFeatures as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -9073,7 +9073,7 @@ impl PySubListOfSpeciesFeatures {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::SubListOfSpeciesFeatures as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;

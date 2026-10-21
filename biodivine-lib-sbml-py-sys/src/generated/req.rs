@@ -72,7 +72,7 @@ impl PyChangedMath {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -96,7 +96,7 @@ impl PyChangedMath {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -120,7 +120,7 @@ impl PyChangedMath {
         Ok(())
     }
 
-    /// The `changed_by` attribute, or `None` when it is missing or has an invalid value.
+    /// The `changed_by` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn changed_by(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.changed_by()).map_err(value_err)?;
@@ -144,7 +144,7 @@ impl PyChangedMath {
         Ok(())
     }
 
-    /// The `viable_without_change` attribute, or `None` when it is missing or has an invalid value.
+    /// The `viable_without_change` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn viable_without_change(&self) -> PyResult<Option<bool>> {
         let value =
@@ -166,7 +166,7 @@ impl PyChangedMath {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -198,7 +198,7 @@ impl PyChangedMath {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -532,7 +532,7 @@ impl PyChangedMath {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(

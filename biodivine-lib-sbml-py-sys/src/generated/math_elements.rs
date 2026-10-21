@@ -57,7 +57,7 @@ impl PyAnnotation {
         ))
     }
 
-    /// The `encoding` attribute, or `None` when it is missing or has an invalid value.
+    /// The `encoding` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn encoding(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.encoding()).map_err(value_err)?;
@@ -196,7 +196,7 @@ impl PyAnnotationXml {
         ))
     }
 
-    /// The `encoding` attribute, or `None` when it is missing or has an invalid value.
+    /// The `encoding` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn encoding(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.encoding()).map_err(value_err)?;
@@ -563,7 +563,7 @@ impl PyCi {
         Ok(())
     }
 
-    /// The `definition_url` attribute, or `None` when it is missing or has an invalid value.
+    /// The `definition_url` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn definition_url(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.definition_url()).map_err(value_err)?;
@@ -593,7 +593,7 @@ impl PyCi {
         self.inner.units()
     }
 
-    /// The `species_reference` attribute, or `None` when it is missing or has an invalid value.
+    /// The `species_reference` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn species_reference(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.species_reference()).map_err(value_err)?;
@@ -617,7 +617,7 @@ impl PyCi {
         Ok(())
     }
 
-    /// The `representation_type` attribute, or `None` when it is missing or has an invalid value.
+    /// The `representation_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn representation_type(&self) -> PyResult<Option<String>> {
         let value =
@@ -748,7 +748,7 @@ impl PyCn {
         ))
     }
 
-    /// The `type_` attribute, or `None` when it is missing or has an invalid value.
+    /// The `type_` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn type_(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.type_()).map_err(value_err)?;
@@ -902,7 +902,7 @@ impl PyCsymbol {
         ))
     }
 
-    /// The `definition_url` attribute, or `None` when it is missing or has an invalid value.
+    /// The `definition_url` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn definition_url(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.definition_url()).map_err(value_err)?;
@@ -926,7 +926,7 @@ impl PyCsymbol {
         Ok(())
     }
 
-    /// The `encoding` attribute, or `None` when it is missing or has an invalid value.
+    /// The `encoding` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn encoding(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.encoding()).map_err(value_err)?;
@@ -1729,7 +1729,7 @@ impl PySemantics {
         ))
     }
 
-    /// The `definition_url` attribute, or `None` when it is missing or has an invalid value.
+    /// The `definition_url` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn definition_url(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.definition_url()).map_err(value_err)?;

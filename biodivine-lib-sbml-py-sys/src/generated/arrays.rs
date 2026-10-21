@@ -84,7 +84,7 @@ impl PyDimension {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -108,7 +108,7 @@ impl PyDimension {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -132,7 +132,7 @@ impl PyDimension {
         Ok(())
     }
 
-    /// The `size` attribute, or `None` when it is missing or has an invalid value.
+    /// The `size` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn size(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.size()).map_err(value_err)?;
@@ -156,7 +156,7 @@ impl PyDimension {
         Ok(())
     }
 
-    /// The `array_dimension` attribute, or `None` when it is missing or has an invalid value.
+    /// The `array_dimension` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn array_dimension(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.array_dimension()).map_err(value_err)?;
@@ -177,7 +177,7 @@ impl PyDimension {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -209,7 +209,7 @@ impl PyDimension {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -536,7 +536,7 @@ impl PyDimension {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -705,7 +705,7 @@ impl PyIndex {
         )))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -729,7 +729,7 @@ impl PyIndex {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -753,7 +753,7 @@ impl PyIndex {
         Ok(())
     }
 
-    /// The `array_dimension` attribute, or `None` when it is missing or has an invalid value.
+    /// The `array_dimension` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn array_dimension(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.array_dimension()).map_err(value_err)?;
@@ -774,7 +774,7 @@ impl PyIndex {
         Ok(())
     }
 
-    /// The `referenced_attribute` attribute, or `None` when it is missing or has an invalid value.
+    /// The `referenced_attribute` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn referenced_attribute(&self) -> PyResult<Option<String>> {
         let value =
@@ -827,7 +827,7 @@ impl PyIndex {
         self.inner.math_node().map(PyMathNode::from)
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -858,7 +858,7 @@ impl PyIndex {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -1204,7 +1204,7 @@ impl PyIndex {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(

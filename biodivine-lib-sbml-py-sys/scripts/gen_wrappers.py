@@ -459,7 +459,7 @@ class Generator:
             else ".map(|value| " + get.replace("{e}", "value") + ")"
         )
         member_code = f'''
-    /// The `{name}` attribute, or `None` when it is missing or has an invalid value.
+    /// The `{name}` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn {name}(&self) -> PyResult<Option<{annotation}>> {{
         let value = XmlProperty::get_checked(&{call}).map_err(value_err)?;
@@ -487,7 +487,7 @@ class Generator:
             # Numeric and boolean values are accepted as their Python type; a string spelling is
             # accepted too, because that is what the document stores.
             member_code = f'''
-    /// The `{name}` attribute, or `None` when it is missing or has an invalid value.
+    /// The `{name}` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn {name}(&self) -> PyResult<Option<{annotation}>> {{
         let value = XmlProperty::get_checked(&{call}).map_err(value_err)?;

@@ -76,7 +76,7 @@ impl PyGroup {
         )))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -100,7 +100,7 @@ impl PyGroup {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -124,7 +124,7 @@ impl PyGroup {
         Ok(())
     }
 
-    /// The `kind` attribute, or `None` when it is missing or has an invalid value.
+    /// The `kind` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn kind(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.kind()).map_err(value_err)?;
@@ -198,7 +198,7 @@ impl PyGroup {
         self.inner.member_list_name()
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -229,7 +229,7 @@ impl PyGroup {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -575,7 +575,7 @@ impl PyGroup {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -727,7 +727,7 @@ impl PyMember {
         )))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -751,7 +751,7 @@ impl PyMember {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -775,7 +775,7 @@ impl PyMember {
         Ok(())
     }
 
-    /// The `id_ref` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id_ref` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id_ref(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id_ref()).map_err(value_err)?;
@@ -799,7 +799,7 @@ impl PyMember {
         Ok(())
     }
 
-    /// The `meta_id_ref` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id_ref` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id_ref(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.meta_id_ref()).map_err(value_err)?;
@@ -823,7 +823,7 @@ impl PyMember {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -854,7 +854,7 @@ impl PyMember {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -1201,7 +1201,7 @@ impl PyMember {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(

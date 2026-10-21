@@ -56,7 +56,7 @@ impl From<biodivine_lib_sbml::qual::AbstractTerm> for PyAbstractTerm {
 
 #[pymethods]
 impl PyAbstractTerm {
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -87,7 +87,7 @@ impl PyAbstractTerm {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -119,7 +119,7 @@ impl PyAbstractTerm {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -151,7 +151,7 @@ impl PyAbstractTerm {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -464,7 +464,7 @@ impl PyAbstractTerm {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -616,7 +616,7 @@ impl PyDefaultTerm {
         ))
     }
 
-    /// The `result_level` attribute, or `None` when it is missing or has an invalid value.
+    /// The `result_level` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn result_level(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.result_level()).map_err(value_err)?;
@@ -637,7 +637,7 @@ impl PyDefaultTerm {
         Ok(())
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -668,7 +668,7 @@ impl PyDefaultTerm {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -699,7 +699,7 @@ impl PyDefaultTerm {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -731,7 +731,7 @@ impl PyDefaultTerm {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -1058,7 +1058,7 @@ impl PyDefaultTerm {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -1247,7 +1247,7 @@ impl PyFunctionTerm {
         ))
     }
 
-    /// The `result_level` attribute, or `None` when it is missing or has an invalid value.
+    /// The `result_level` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn result_level(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.result_level()).map_err(value_err)?;
@@ -1296,7 +1296,7 @@ impl PyFunctionTerm {
         PyMathNode::from(self.inner.math_node())
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -1327,7 +1327,7 @@ impl PyFunctionTerm {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -1359,7 +1359,7 @@ impl PyFunctionTerm {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -1391,7 +1391,7 @@ impl PyFunctionTerm {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -1704,7 +1704,7 @@ impl PyFunctionTerm {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -1906,7 +1906,7 @@ impl PyQualInput {
         )))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -1930,7 +1930,7 @@ impl PyQualInput {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -1954,7 +1954,7 @@ impl PyQualInput {
         Ok(())
     }
 
-    /// The `sign` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sign` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sign(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.sign()).map_err(value_err)?;
@@ -1983,7 +1983,7 @@ impl PyQualInput {
         Ok(())
     }
 
-    /// The `qualitative_species` attribute, or `None` when it is missing or has an invalid value.
+    /// The `qualitative_species` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn qualitative_species(&self) -> PyResult<Option<String>> {
         let value =
@@ -2008,7 +2008,7 @@ impl PyQualInput {
         Ok(())
     }
 
-    /// The `transition_effect` attribute, or `None` when it is missing or has an invalid value.
+    /// The `transition_effect` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn transition_effect(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.transition_effect()).map_err(value_err)?;
@@ -2039,7 +2039,7 @@ impl PyQualInput {
         Ok(())
     }
 
-    /// The `threshold_level` attribute, or `None` when it is missing or has an invalid value.
+    /// The `threshold_level` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn threshold_level(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.threshold_level()).map_err(value_err)?;
@@ -2060,7 +2060,7 @@ impl PyQualInput {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2092,7 +2092,7 @@ impl PyQualInput {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2432,7 +2432,7 @@ impl PyQualInput {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2600,7 +2600,7 @@ impl PyQualOutput {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -2624,7 +2624,7 @@ impl PyQualOutput {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -2648,7 +2648,7 @@ impl PyQualOutput {
         Ok(())
     }
 
-    /// The `qualitative_species` attribute, or `None` when it is missing or has an invalid value.
+    /// The `qualitative_species` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn qualitative_species(&self) -> PyResult<Option<String>> {
         let value =
@@ -2673,7 +2673,7 @@ impl PyQualOutput {
         Ok(())
     }
 
-    /// The `transition_effect` attribute, or `None` when it is missing or has an invalid value.
+    /// The `transition_effect` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn transition_effect(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.transition_effect()).map_err(value_err)?;
@@ -2704,7 +2704,7 @@ impl PyQualOutput {
         Ok(())
     }
 
-    /// The `output_level` attribute, or `None` when it is missing or has an invalid value.
+    /// The `output_level` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn output_level(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.output_level()).map_err(value_err)?;
@@ -2725,7 +2725,7 @@ impl PyQualOutput {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2757,7 +2757,7 @@ impl PyQualOutput {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -3091,7 +3091,7 @@ impl PyQualOutput {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -3256,7 +3256,7 @@ impl PyQualitativeSpecies {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -3280,7 +3280,7 @@ impl PyQualitativeSpecies {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -3304,7 +3304,7 @@ impl PyQualitativeSpecies {
         Ok(())
     }
 
-    /// The `compartment` attribute, or `None` when it is missing or has an invalid value.
+    /// The `compartment` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn compartment(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.compartment()).map_err(value_err)?;
@@ -3328,7 +3328,7 @@ impl PyQualitativeSpecies {
         Ok(())
     }
 
-    /// The `constant` attribute, or `None` when it is missing or has an invalid value.
+    /// The `constant` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn constant(&self) -> PyResult<Option<bool>> {
         let value = XmlProperty::get_checked(&self.inner.constant()).map_err(value_err)?;
@@ -3349,7 +3349,7 @@ impl PyQualitativeSpecies {
         Ok(())
     }
 
-    /// The `initial_level` attribute, or `None` when it is missing or has an invalid value.
+    /// The `initial_level` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn initial_level(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.initial_level()).map_err(value_err)?;
@@ -3370,7 +3370,7 @@ impl PyQualitativeSpecies {
         Ok(())
     }
 
-    /// The `max_level` attribute, or `None` when it is missing or has an invalid value.
+    /// The `max_level` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn max_level(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.max_level()).map_err(value_err)?;
@@ -3391,7 +3391,7 @@ impl PyQualitativeSpecies {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::qual::QualitativeSpecies as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -3415,7 +3415,7 @@ impl PyQualitativeSpecies {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::qual::QualitativeSpecies as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -3700,7 +3700,7 @@ impl PyQualitativeSpecies {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::qual::QualitativeSpecies as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -3947,7 +3947,7 @@ impl PyTransition {
         }
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -3978,7 +3978,7 @@ impl PyTransition {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -4009,7 +4009,7 @@ impl PyTransition {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -4041,7 +4041,7 @@ impl PyTransition {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -4375,7 +4375,7 @@ impl PyTransition {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(

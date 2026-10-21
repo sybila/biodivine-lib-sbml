@@ -74,7 +74,7 @@ impl PyDistribInput {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -98,7 +98,7 @@ impl PyDistribInput {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -122,7 +122,7 @@ impl PyDistribInput {
         Ok(())
     }
 
-    /// The `index` attribute, or `None` when it is missing or has an invalid value.
+    /// The `index` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn index(&self) -> PyResult<Option<u32>> {
         let value = XmlProperty::get_checked(&self.inner.index()).map_err(value_err)?;
@@ -143,7 +143,7 @@ impl PyDistribInput {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -170,7 +170,7 @@ impl PyDistribInput {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -465,7 +465,7 @@ impl PyDistribInput {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -661,7 +661,7 @@ impl PyDrawFromDistribution {
             .collect()
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
@@ -685,7 +685,7 @@ impl PyDrawFromDistribution {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
@@ -709,7 +709,7 @@ impl PyDrawFromDistribution {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -733,7 +733,7 @@ impl PyDrawFromDistribution {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -1018,7 +1018,7 @@ impl PyDrawFromDistribution {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -1167,7 +1167,7 @@ impl PyUncertParameter {
         ))
     }
 
-    /// The `kind` attribute, or `None` when it is missing or has an invalid value.
+    /// The `kind` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn kind(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.kind()).map_err(value_err)?;
@@ -1191,7 +1191,7 @@ impl PyUncertParameter {
         Ok(())
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -1215,7 +1215,7 @@ impl PyUncertParameter {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -1239,7 +1239,7 @@ impl PyUncertParameter {
         Ok(())
     }
 
-    /// The `value` attribute, or `None` when it is missing or has an invalid value.
+    /// The `value` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn value(&self) -> PyResult<Option<f64>> {
         let value = XmlProperty::get_checked(&self.inner.value()).map_err(value_err)?;
@@ -1260,7 +1260,7 @@ impl PyUncertParameter {
         Ok(())
     }
 
-    /// The `var` attribute, or `None` when it is missing or has an invalid value.
+    /// The `var` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn var(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.var()).map_err(value_err)?;
@@ -1284,7 +1284,7 @@ impl PyUncertParameter {
         Ok(())
     }
 
-    /// The `units` attribute, or `None` when it is missing or has an invalid value.
+    /// The `units` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn units(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.units()).map_err(value_err)?;
@@ -1308,7 +1308,7 @@ impl PyUncertParameter {
         Ok(())
     }
 
-    /// The `definition_url` attribute, or `None` when it is missing or has an invalid value.
+    /// The `definition_url` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn definition_url(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.definition_url()).map_err(value_err)?;
@@ -1387,7 +1387,7 @@ impl PyUncertParameter {
         }
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
@@ -1411,7 +1411,7 @@ impl PyUncertParameter {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -1696,7 +1696,7 @@ impl PyUncertParameter {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
@@ -1879,7 +1879,7 @@ impl PyUncertSpan {
         ))
     }
 
-    /// The `kind` attribute, or `None` when it is missing or has an invalid value.
+    /// The `kind` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn kind(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.kind()).map_err(value_err)?;
@@ -1903,7 +1903,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -1927,7 +1927,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -1951,7 +1951,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `value` attribute, or `None` when it is missing or has an invalid value.
+    /// The `value` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn value(&self) -> PyResult<Option<f64>> {
         let value = XmlProperty::get_checked(&self.inner.value()).map_err(value_err)?;
@@ -1972,7 +1972,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `var` attribute, or `None` when it is missing or has an invalid value.
+    /// The `var` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn var(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.var()).map_err(value_err)?;
@@ -1996,7 +1996,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `units` attribute, or `None` when it is missing or has an invalid value.
+    /// The `units` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn units(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.units()).map_err(value_err)?;
@@ -2020,7 +2020,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `definition_url` attribute, or `None` when it is missing or has an invalid value.
+    /// The `definition_url` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn definition_url(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.definition_url()).map_err(value_err)?;
@@ -2044,7 +2044,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `value_lower` attribute, or `None` when it is missing or has an invalid value.
+    /// The `value_lower` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn value_lower(&self) -> PyResult<Option<f64>> {
         let value = XmlProperty::get_checked(&self.inner.value_lower()).map_err(value_err)?;
@@ -2065,7 +2065,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `value_upper` attribute, or `None` when it is missing or has an invalid value.
+    /// The `value_upper` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn value_upper(&self) -> PyResult<Option<f64>> {
         let value = XmlProperty::get_checked(&self.inner.value_upper()).map_err(value_err)?;
@@ -2086,7 +2086,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `var_lower` attribute, or `None` when it is missing or has an invalid value.
+    /// The `var_lower` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn var_lower(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.var_lower()).map_err(value_err)?;
@@ -2110,7 +2110,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `var_upper` attribute, or `None` when it is missing or has an invalid value.
+    /// The `var_upper` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn var_upper(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.var_upper()).map_err(value_err)?;
@@ -2189,7 +2189,7 @@ impl PyUncertSpan {
         }
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2221,7 +2221,7 @@ impl PyUncertSpan {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2528,7 +2528,7 @@ impl PyUncertSpan {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2811,7 +2811,7 @@ impl PyUncertainty {
         ))
     }
 
-    /// The `id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
@@ -2835,7 +2835,7 @@ impl PyUncertainty {
         Ok(())
     }
 
-    /// The `name` attribute, or `None` when it is missing or has an invalid value.
+    /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.name()).map_err(value_err)?;
@@ -2911,7 +2911,7 @@ impl PyUncertainty {
         }
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing or has an invalid value.
+    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn meta_id(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(
@@ -2943,7 +2943,7 @@ impl PyUncertainty {
         Ok(())
     }
 
-    /// The `sbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn sbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
@@ -3245,7 +3245,7 @@ impl PyUncertainty {
         }
     }
 
-    /// The `cbo_term` attribute, or `None` when it is missing or has an invalid value.
+    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn cbo_term(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&<biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
