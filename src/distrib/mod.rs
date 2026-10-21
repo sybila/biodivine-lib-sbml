@@ -1,19 +1,86 @@
 //! The **Distributions** package (`distrib`): the uncertainty of the values a model is built from.
 //!
-//! A model states numbers: a parameter is `5.13`, a species starts at `1102`, a stoichiometry is
-//! `1`. Those numbers were measured, estimated or fitted, and the Distributions package is where a
-//! document says how sure it is. The value keeps its number, so an interpreter without this package
-//! still reads a complete model; the package adds the statistics of that number (a mean, a standard
-//! deviation, a confidence interval, a distribution), which an uncertainty-aware simulation can
-//! propagate and which every other tool can ignore.
+//! A model states numbers: a parameter is `5.13`, a species starts at `1102`, a stoichiometry is `1`.
+//! Those numbers were measured, estimated or fitted, and this package is where a document says how sure
+//! it is. A value keeps its number, so a reader without the package still reads a complete model; the
+//! package adds the statistics of that number (a mean, a standard deviation, a confidence interval, a
+//! distribution), which an uncertainty-aware tool propagates and every other tool ignores. It also
+//! widens the formula layer: twelve distribution symbols are permitted as the `definitionUrl` of a
+//! MathML `csymbol`, and the number of inputs each of them takes is fixed.
 //!
-//! The package is metadata in the strict sense: it changes nothing about the mathematics of a model,
-//! and no rule of it constrains what the model computes. What it does change is the *math* layer, in
-//! two ways: it permits twelve distribution symbols as the `definitionURL` of a MathML `csymbol`
-//! (`distrib-10205`), and it fixes how many inputs each of those symbols takes (`distrib-10250` to
-//! `distrib-10254`).
+//! This page adapts the *SBML Level 3 Package Specification for Distributions, Version 1*, Version 1
+//! Release 1 (2 April 2020), by Lucian P. Smith and Stuart L. Moodie; the text is reused with the
+//! permission of the SBML Editors, whose full attribution is on the [crate root](crate).
 //!
-//! ## The release, and the schema draft beside it
+//! ## Example
+//!
+//! ```
+//! use biodivine_lib_sbml::core::SBase;
+//! use biodivine_lib_sbml::distrib::{UncertParameter, UncertSpan};
+//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, XmlSupertype};
+//! use biodivine_lib_sbml::Sbml;
+//!
+//! let document = Sbml::read_path("test-inputs/distrib/confidence-intervals.xml")
+//!     .expect("The example is a readable document.");
+//! let model = document.model().get().expect("The example has a model");
+//!
+//! // One species carries one set of measures, and one measure is a single value.
+//! let species = model.species().get().expect("The example has species").get(0);
+//! let statistics = species.uncertainties().get().expect("an uncertainty").get(0).uncert_statistics();
+//! let deviation: UncertParameter = statistics[0].try_downcast().expect("a single value");
+//! assert_eq!(deviation.kind().get(), Some("standardDeviation".to_string()));
+//! assert_eq!(deviation.value().get(), Some(0.3));
+//!
+//! // The other class of measure is a range, and it has two ends instead of one value.
+//! let parameter = model.parameters().get().expect("The example has parameters").get(0);
+//! let span: UncertSpan = parameter
+//!     .uncertainties()
+//!     .get()
+//!     .expect("an uncertainty")
+//!     .get(0)
+//!     .uncert_statistics()[0]
+//!     .try_downcast()
+//!     .expect("a confidence interval is a span");
+//! assert_eq!(span.kind().get(), Some("confidenceInterval".to_string()));
+//! assert_eq!(span.value_lower().get(), Some(5.0));
+//! assert_eq!(span.value_upper().get(), Some(5.32));
+//! ```
+//!
+//! ## Rule coverage
+//!
+//! Which of the package's rules this crate reports, and which it does not, is [the package's row on
+//! the coverage page](crate::documentation::package_coverage#package-distrib). One rule is reported
+//! under the id of the core rule it extends: `distrib-10205` widens the `definitionUrl` values core
+//! rule `10205` permits, so the crate reports a violation of it under `10205`.
+//!
+//! ## Gaps
+//!
+//!  * **Two element sets share the namespace.** The release states `uncertainty` and
+//!    `listOfUncertainties`; the older schema beside it states `drawFromDistribution` and its inputs,
+//!    and the package's own test data still uses that shape. Both are typed, and each accessor's
+//!    documentation says which shape it reads.
+//!  * **The UncertML payload is not interpreted.** The schema leaves it open (any element, any depth),
+//!    so it is read and written as raw XML rather than implemented as a second specification.
+//!  * **Two requirements of the package have no rule id**, and the crate reports neither: a
+//!    `definitionUrl` is required on a statistic of kind `externalParameter`, and a span's lower end
+//!    must not exceed its upper end. A consumer compares the two values itself.
+//!
+//! ## Where to read next
+//!
+//! Read [`Uncertainty`](crate::distrib::Uncertainty) first: it is one set of measures of one object.
+//! Then [`UncertParameter`](crate::distrib::UncertParameter) and [`UncertSpan`](crate::distrib::UncertSpan),
+//! the two kinds of statistic, which are read through [`UncertStatistic`](crate::distrib::UncertStatistic).
+//! [`crate::math`] is where the distribution symbols live, [`crate::core::SBase`] is the type the
+//! package extends, and [`crate::req`] is how a document says that a consumer cannot use a value.
+//!
+//! ## Outside this crate
+//!
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`, and
+//! the formula layer the package widens is `biodivine-book/src/sbml/mathml.md`.
+//!
+//! ## The rules this module reports
+//!
+//! ### The release, and the schema draft beside it
 //!
 //! The specification documents of this package do **not** describe the same element set, and a reader
 //! who compares them will not recognize one in the other. Two shapes exist, and this crate types both:
@@ -38,89 +105,6 @@
 //! package at all, so every rule here is checked against documents copied from the specification and
 //! against documents the tests build.
 //!
-//! ## The object model
-//!
-//! | type | element | where it lives | what it is |
-//! | --- | --- | --- | --- |
-//! | [`Uncertainty`](crate::distrib::Uncertainty) | `<distrib:uncertainty>` | `<distrib:listOfUncertainties>` of any object, or as a direct child of any object | one set of statistical measures of that object |
-//! | [`UncertParameter`](crate::distrib::UncertParameter) | `<distrib:uncertParameter>` | `<distrib:uncertainty>`, or `<distrib:listOfUncertParameters>` of a parameter | one statistic: a mean, a variance, a distribution |
-//! | [`UncertSpan`](crate::distrib::UncertSpan) | `<distrib:uncertSpan>` | the same two places | one statistic that is a range: a confidence interval |
-//! | [`UncertStatistic`](crate::distrib::UncertStatistic) | either of the two above | the same two places | the reading type of the class the two share |
-//! | (inherited by [`UncertSpan`](crate::distrib::UncertSpan)) | `<math>`, `<distrib:listOfUncertParameters>` | the span | the formula and the nested list an `externalParameter` span may carry |
-//! | [`DrawFromDistribution`](crate::distrib::DrawFromDistribution) | `<distrib:drawFromDistribution>` | `<functionDefinition>` | the draft schema's replacement of a formula by a distribution |
-//! | [`DistribInput`](crate::distrib::DistribInput) | `<distrib:distribInput>` | `<distrib:listOfDistribInputs>` of a draw | one function parameter the distribution supplies |
-//!
-//! The three containers of the package are handed out as lists rather than as types of their own,
-//! which is the crate's convention for every `listOf*` element:
-//!
-//! | container | accessor | holds |
-//! | --- | --- | --- |
-//! | `<distrib:listOfUncertainties>` | `SBase::uncertainties` | `Uncertainty` |
-//! | `<distrib:listOfUncertParameters>` | `Uncertainty::uncert_parameters` and `UncertParameter::uncert_parameters` | `UncertStatistic` |
-//! | `<distrib:listOfDistribInputs>` | `DrawFromDistribution::distrib_inputs` | `DistribInput` |
-//!
-//! One shape has no container: the statistics written as direct children of an uncertainty, which is
-//! the shape every example of the release uses. `Uncertainty::uncert_statistics` reads them, and
-//! `Uncertainty::push_uncert_statistic` appends one.
-//!
-//! ## Reading the uncertainty of a value
-//!
-//! ```
-//! use biodivine_lib_sbml::core::{SBase, Species};
-//! use biodivine_lib_sbml::distrib::{UncertParameter, UncertSpan, UncertStatistic};
-//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, XmlSupertype, XmlWrapper};
-//! use biodivine_lib_sbml::Sbml;
-//!
-//! let document = Sbml::read_path("test-inputs/distrib/confidence-intervals.xml")
-//!     .expect("The example is a readable document.");
-//! let model = document.model().get().expect("The example has a model");
-//! let species = model.species().get().expect("The example has species").get(0);
-//!
-//! // One set of measures, written as a `listOfUncertainties` child of the species.
-//! let uncertainty = species
-//!     .uncertainties()
-//!     .get()
-//!     .expect("The first species carries an uncertainty")
-//!     .get(0);
-//! let statistics = uncertainty.uncert_statistics();
-//! assert_eq!(statistics.len(), 1);
-//!
-//! // The statistic is a parameter with a value and a kind, and the kind is what it means.
-//! let deviation: UncertParameter = statistics[0]
-//!     .try_downcast()
-//!     .expect("The first measure is a single value, not a span");
-//! assert_eq!(deviation.kind().get(), Some("standardDeviation".to_string()));
-//! assert_eq!(deviation.value().get(), Some(0.3));
-//!
-//! // A span is the other class of measure, and it has two ends instead of one value.
-//! let parameter = model.parameters().get().expect("The example has parameters").get(0);
-//! let span: UncertSpan = parameter
-//!     .uncertainties()
-//!     .get()
-//!     .expect("The first parameter carries an uncertainty")
-//!     .get(0)
-//!     .uncert_statistics()[0]
-//!     .try_downcast()
-//!     .expect("A confidence interval is a span");
-//! assert_eq!(span.kind().get(), Some("confidenceInterval".to_string()));
-//! assert_eq!(span.value_lower().get(), Some(5.0));
-//! assert_eq!(span.value_upper().get(), Some(5.32));
-//! // A span is also a parameter: the two classes are not disjoint.
-//! let as_parameter: &UncertStatistic = &statistics[0];
-//! assert!(as_parameter.try_downcast::<UncertParameter>().is_some());
-//! ```
-//!
-//! The example reads values with `OptionalXmlProperty::get`, which panics when the attribute is
-//! absent; a document may omit any of them, and `get()` on the accessor itself answers `None`.
-//!
-//! ## Which of the package's rules are checked
-//!
-//! The package's validation appendix
-//! (`sbml-level-3/version-1/distrib/apdx-validation.tex`) states **52** rules. This crate reports
-//! **46** of them under their own ids, checks one more under the id of the core rule it extends, and
-//! does not check the remaining five. The three buckets are the maintained statement of the gap, and
-//! `the_rule_lists_add_up` fails when a rule moves from one to another without the module
-//! documentation moving with it.
 //!
 //! ### The 46 rules reported under their own ids
 //!
@@ -206,7 +190,8 @@
 //! not applied to a span for the opposite reason (the rule names the parameter class and no other rule
 //! states the span's content model), which is the entry above.
 //!
-//! ## The `<sbml>` declaration, clause by clause
+//!
+//! ### The `<sbml>` declaration, clause by clause
 //!
 //! The package changes nothing about the one attribute every Level 3 document carries except its own
 //! namespace's `required`, and its three rules about it are worth stating in one place:
@@ -226,43 +211,7 @@
 //!    [`crate::req`] cannot vouch for: a `changedBy` that names Distributions and declares it optional
 //!    violates both `req-20205` and `distrib-20103`.
 //!
-//! ## What the package does not type
 //!
-//! The UncertML payload of the schema draft is a foreign vocabulary (`http://www.uncertml.org/3.0`)
-//! that the schema leaves open: any element, any attribute and any depth. The crate reads it as raw
-//! XML (`DrawFromDistribution::payload` hands it out), writes it back unchanged, and does not interpret
-//! it, because interpreting it means implementing a second specification that no rule of this package
-//! constrains. The vocabulary counts as a *foreign* namespace for rule 10102 wherever it appears, not
-//! only under the two elements the schema permits it in: that rule forbids undefined elements "in the
-//! SBML Level 3 Core namespace or in a SBML Level 3 package namespace", and a payload vocabulary is
-//! neither, so the narrowing is not package-specific.
-//!
-//! Two requirements of the specification have no rule id, and the crate therefore does not report
-//! them. A consumer that needs either decides it itself:
-//!
-//!  * a `definitionURL` is *required* on a statistic of kind `externalParameter` (the specification's
-//!    section on the attribute: it "must be used when the `type` of the `UncertParameter` is
-//!    `externalParameter`"), and no rule of the appendix states the requirement, so
-//!    `<distrib:uncertParameter distrib:type="externalParameter" distrib:value="3"/>` is accepted;
-//!  * the value of a span's lower end "must be lesser or equal to the value of the upper end, at the
-//!    initial conditions of the model", which depends on the values the model computes and has no rule
-//!    id either. A caller compares [`UncertSpan::value_lower`](crate::distrib::UncertSpan::value_lower)
-//!    with [`UncertSpan::value_upper`](crate::distrib::UncertSpan::value_upper), and the crate does not
-//!    compare across references.
-//!
-//! ## Where to read next
-//!
-//! The package specification is *The Distributions Package for SBML Level 3*, Version 1 Release 1
-//! (2 April 2020), in `sbml-level-3/version-1/distrib/`. "The extended `SBase` class" introduces the
-//! uncertainty, "The `Uncertainty` class" the set of measures, "The `UncertParameter` class" and "The
-//! `UncertSpan` class" the two statistics, and "Extended `Math`" the distribution symbols. The example
-//! documents of the release are in `sbml-level-3/version-1/distrib/examples/`, and four of them are
-//! copied into `test-inputs/distrib/` for the tests here, together with the two schema-test-data
-//! documents of the draft shape.
-//!
-//! For the crate, [`crate::core::SBase`] is the type the package extends, [`crate::math`] is where the
-//! distribution symbols live, and [`crate::req`] is the package a document uses to say that a
-//! consumer without Distributions cannot use a value.
 
 mod distrib_input;
 mod draw_from_distribution;
