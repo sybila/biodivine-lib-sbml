@@ -3,18 +3,84 @@
 //!
 //! A core SBML model states one number per parameter and one species per compartment. A model of a
 //! tissue, a lattice or a discretized gradient needs the same object many times over, with one formula
-//! that applies to all of it. The Arrays package gives a model n-dimensional arrays: an object carries
-//! a list of **dimensions** (its axes, each with a length taken from a parameter), and a reference to
-//! that object says which element it means with a list of **indices** (one formula per axis).
+//! that applies to all of it. The package gives a model n-dimensional arrays: an object carries a list
+//! of **dimensions** (its axes, each with a length taken from a parameter), and a reference to that
+//! object says which element it means with a list of **indices** (one formula per axis).
 //!
 //! | the package adds | to | read with |
 //! | --- | --- | --- |
 //! | a list of axes, each with a length and a number | every object derived from `SBase` | [`SBase::dimensions`] |
 //! | a list of the axes of a reference this object makes | every object derived from `SBase` | [`SBase::indices`] |
 //! | an `arrays:required` declaration | the `<sbml>` element | [`Sbml::declared_package_prefix`] |
-//! | the MathML elements `vector` and `selector` | the MathML subset | the permitted set of the core rule `10202`, which the crate extends per package |
+//! | the MathML elements `vector` and `selector` | the MathML subset | the permitted set of core rule `10202`, which the crate extends per package |
 //!
-//! ## The draft, and the ids that are positions
+//! This page adapts the *SBML Level 3 Package Specification: Arrays (`arrays')*, Version 0.3 alpha, a
+//! draft whose appendix prints its rule ids from a counter and whose author list names Leandro
+//! Watanabe. The text is reused with the permission of the SBML Editors, whose full attribution is on
+//! the [crate root](crate). Its "Syntax" chapter is the class model, its "Examples" chapter has six
+//! worked models, and what an id being a position implies is stated with the ids, below.
+//!
+//! ## Example
+//!
+//! ```
+//! use biodivine_lib_sbml::arrays::{Dimension, Index};
+//! use biodivine_lib_sbml::core::SBase;
+//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty};
+//! use biodivine_lib_sbml::Sbml;
+//!
+//! // The specification's example: a compartment, three species and a reaction, over one axis whose
+//! // length is the parameter `n`.
+//! let document = Sbml::read_path("test-inputs/arrays/arrays-example1.xml")
+//!     .expect("The example is a readable document.");
+//! let model = document.model().get().expect("The example has a model");
+//! let compartment = model.compartments().get().expect("a compartment").get(0);
+//!
+//! // One axis, numbered 0 and named `i`, whose length is the parameter `n`.
+//! let axis: Dimension = compartment.dimensions().get().expect("an arrayed compartment").get(0);
+//! assert_eq!(axis.array_dimension().get(), Some(0));
+//! assert_eq!(axis.size().get().expect("a length").to_string(), "n");
+//!
+//! // The reaction refers to one element of the species array; the index says which one.
+//! let reaction = model.reactions().get().expect("a reaction").get(0);
+//! let reactant = reaction.reactants().get().expect("reactants").get(0);
+//! let index: Index = reactant.indices().get().expect("an indexed reference").get(0);
+//! assert_eq!(index.referenced_attribute().get().expect("an attribute"), "species");
+//! ```
+//!
+//! ## Rule coverage
+//!
+//! Which of the package's rules this crate reports, and which it does not, is [the package's row on
+//! the coverage page](crate::documentation::package_coverage#package-arrays). One of the rules is
+//! reported under the id of a core rule whose sentence it repeats (`arrays-10204` is core `10201` word
+//! for word), and the coverage page counts it as checked elsewhere.
+//!
+//! ## Gaps
+//!
+//!  * **Nothing here evaluates a formula.** The two out-of-bounds rules need an interpreter that binds
+//!    each axis to the values `0` to `size-1`, and the selector checks read the element tree: the
+//!    reference section says, rule by rule, what each of them cannot see.
+//!  * **`vector` and `selector` have no typed node.** They are permitted inside a `math` element and
+//!    are read as raw XML; the rest of the package is typed.
+//!  * **A container on `<sbml>` reads, although the schema does not permit one there.** `<sbml>` is an
+//!    `SBase` in this crate, so [`SBase::dimensions`] answers on the document root too.
+//!
+//! ## Where to read next
+//!
+//! Read [`Dimension`](crate::arrays::Dimension) first: it is one axis, and its `size` is the parameter
+//! that makes an array finite. Then [`Index`](crate::arrays::Index), which names one element of one,
+//! and the two containers [`SBase::dimensions`] and [`SBase::indices`]. [`crate::math`] is the formula
+//! layer whose subset the package widens, and [`crate::distrib`] is another package that extends a
+//! core MathML rule.
+//!
+//! ## Outside this crate
+//!
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-and-packages.md`, the
+//! object model is `biodivine-book/src/sbml/object-model.md`, and the formula layer is
+//! `biodivine-book/src/sbml/mathml.md`.
+//!
+//! ## The rules this module reports
+//!
+//! ### The draft, and the ids that are positions
 //!
 //! This package is a **draft**: the schema header is "current schema reflects Arrays Specification
 //! Version 0.3 alpha XX September 2015" (`RelaxNG/sbml-arrays/sbml-arrays.rng`). Its validation
@@ -33,90 +99,6 @@
 //! draft; the compiled document (`sbml-arrays-r0.3a.pdf`) prints the same 44, and
 //! `scripts/spec_coverage.py` derives them and fails when the five ranges change shape.
 //!
-//! ## The object model
-//!
-//! | type | element | where it lives | what it is |
-//! | --- | --- | --- | --- |
-//! | [`Dimension`](crate::arrays::Dimension) | `<arrays:dimension>` | `<arrays:listOfDimensions>` of any object | one axis: its number and the parameter that is its length |
-//! | [`Index`](crate::arrays::Index) | `<arrays:index>` | `<arrays:listOfIndices>` of any object | one axis of one reference the object makes, and the formula that computes the position |
-//!
-//! The package's two containers are handed out as lists rather than as types of their own, which is the
-//! crate's convention for every `listOf*` element:
-//!
-//! | container | accessor | holds |
-//! | --- | --- | --- |
-//! | `<arrays:listOfDimensions>` | [`SBase::dimensions`] | [`Dimension`](crate::arrays::Dimension) |
-//! | `<arrays:listOfIndices>` | [`SBase::indices`] | [`Index`](crate::arrays::Index) |
-//!
-//! Both containers hang off **every** object, which is the widest extension of the package: a species,
-//! a parameter, a reaction, a compartment, a rule and a species reference can each be an array, and a
-//! reference from one object to another can each be indexed. The package states which objects may not
-//! carry them, and rules `arrays-20106` to `arrays-20108` say so.
-//!
-//! One object the crate accepts and the schema does not is the document root: `<sbml>` is an `SBase`
-//! in this crate, so [`SBase::dimensions`] and
-//! [`SBase::indices`] read a container on it, while
-//! `RelaxNG/sbml-arrays/sbml-arrays.rng` extends `SBase.datatype` and not `sbml.datatype`. Rule
-//! `arrays-20107` names nine classes and not the root, so the crate reports nothing there; treat a
-//! container on `<sbml>` as a document no interpreter has to read.
-//!
-//! ## Reading and indexing an array
-//!
-//! ```
-//! use biodivine_lib_sbml::arrays::{Dimension, Index};
-//! use biodivine_lib_sbml::core::{SBase, SId};
-//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, XmlList};
-//! use biodivine_lib_sbml::Sbml;
-//!
-//! // The specification's own example: a compartment, three species and a reaction, all arrayed over
-//! // one axis whose length is the parameter `n` (100).
-//! let document = Sbml::read_path("test-inputs/arrays/arrays-example1.xml")
-//!     .expect("The example is a readable document.");
-//! let model = document.model().get().expect("The example has a model");
-//! let compartment = model.compartments().get().expect("The example has a compartment").get(0);
-//!
-//! // One axis, numbered 0, whose length is the parameter `n`.
-//! let axes = compartment
-//!     .dimensions()
-//!     .get()
-//!     .expect("The compartment is an array");
-//! assert_eq!(axes.len(), 1);
-//! let axis: Dimension = axes.get(0);
-//! assert_eq!(axis.array_dimension().get(), Some(0));
-//! assert_eq!(axis.size().get().expect("The axis names its length").to_string(), "n");
-//!
-//! // The reaction refers to one element of the species array, and the index says which one.
-//! let reaction = model.reactions().get().expect("The example has a reaction").get(0);
-//! let reactant = reaction.reactants().get().expect("The reaction has reactants").get(0);
-//! let index: Index = reactant
-//!     .indices()
-//!     .get()
-//!     .expect("The reactant names one element of the array")
-//!     .get(0);
-//! assert_eq!(index.array_dimension().get(), Some(0));
-//! assert_eq!(
-//!     index.referenced_attribute().get().expect("The index names its attribute"),
-//!     "species"
-//! );
-//! // The formula is a `selector` over the arrayed species and the axis identifier `i`.
-//! let formula = index.math_node().expect("The index has a formula");
-//! assert!(formula.to_string().contains("selector"));
-//! ```
-//!
-//! The example reads values with `OptionalXmlProperty::get`, which panics when the attribute is absent;
-//! a document may omit any of them, and `get()` on the accessor itself answers `None`. The formula of an
-//! index is read as a typed [`MathNode`](crate::math::MathNode) like every other formula, but the two
-//! elements the package adds to MathML are not nodes of that layer: a `selector` or a `vector` appears
-//! in a document and validates, and a reader that wants its arguments reads the raw
-//! [`XmlElement`] tree.
-//!
-//! ## Which of the package's rules are checked
-//!
-//! The appendix states **44** rules. This crate reports **37** of them under their own ids, checks one
-//! more under the id of the core rule whose sentence it repeats, and does not check the other 6. The
-//! lists in `crate::arrays::tests` and the table below are the maintained statement of the gap, and
-//! `the_rule_lists_add_up` fails when a rule moves from one bucket to another without this page moving
-//! with it.
 //!
 //! ### The 44 rules, one by one
 //!
@@ -200,7 +182,8 @@
 //! the core check rather than of this package, and the crate's own MathML layer is what a later change
 //! would have to extend.
 //!
-//! ## The MathML elements the package adds
+//!
+//! ### The MathML elements the package adds
 //!
 //! Core rule `10202` lists the MathML elements a `math` element may contain, and the package adds two:
 //! a `vector` (a list of elements) and a `selector` (an operator whose first argument is a vector or an
@@ -217,7 +200,8 @@
 //!    XML and not as a typed tree. That is the boundary of "typed" for this package: the four elements
 //!    of the package and its two containers are typed, the two MathML elements are not.
 //!
-//! ## What the checks cannot see
+//!
+//! ### What the checks cannot see
 //!
 //! Every reported rule of the MathML family is checked on the raw element tree, and each has a limit
 //! that a reader should know before trusting a clean report:
@@ -233,60 +217,7 @@
 //! | `arrays-10213` | an object whose `math` is a `vector` element or a bare `ci` naming an arrayed object | an expression whose result is a vector, which needs the type system |
 //! | `arrays-20307` | a `ci` of an index formula that is neither a `dimension` `id` nor a constant | the array operand of a selector, which is not a value of the formula; a `Dimension` `id` of *another* object (the check accepts any id of the document); and any identifier that reaches the model through a `referencedAttribute` outside the seven core `SIdRef` attributes the appendix lists |
 //!
-//! ## The registers the document pass keeps
 //!
-//! The pass reads the model once and answers five questions from that snapshot: the identifier of each
-//! object; the axes of each object with their numbers, their identifiers and the value of the parameter
-//! each `arrays:size` names; the value of the `SIdRef` attributes the appendix lists; and the `constant`
-//! and `value` attributes of every parameter. Nothing else about the document is read.
-//!
-//! The `SIdRef` attributes are the ones the appendix itself names (rule `arrays-20114`): `Model`'s
-//! `conversionFactor`, `Species`'s `compartment` and `conversionFactor`, `Reaction`'s `compartment`,
-//! `InitialAssignment`'s `symbol`, `Rule`'s `variable`, `SpeciesReference`'s `species` and
-//! `EventAssignment`'s `variable`. The rule says "any SBML object in a package with a defined attribute
-//! of type `SIdRef` may also have a `ListOfIndices`", and the pass does **not** follow a package
-//! attribute of that type: the tables do not name them, so rules `arrays-20114` and `arrays-20115` speak
-//! about the seven core cases and nothing else. A package class that carries a `listOfIndices` through
-//! its own `SIdRef` attribute is reported by neither.
-//!
-//! ## The specification's example, and the three reports it earns
-//!
-//! `test-inputs/arrays/arrays-example1.xml` is the specification's own example, copied verbatim. Its
-//! compartment, its three species and its reaction are all arrayed over one axis, its two
-//! `speciesReference`s index the arrayed species they name, and the document does **not** satisfy one
-//! rule of its own appendix: the three species name the compartment `s`, which carries a
-//! `listOfDimensions`, and carry no `listOfIndices` for their `compartment` attribute, so rule
-//! `arrays-20115` ("`SBase` objects containg `SIdRef` must have a `ListOfIndices` if the referenced
-//! `SBase` is an array") reports each of them. The copy stays verbatim: a fixture is somebody else's
-//! document, and the report is what the rule says about it. `test-inputs/README.md` states the same.
-//!
-//! ## What the package does not type
-//!
-//! The two attributes the package adds to MathML are the only part of it with no typed object: a
-//! `selector` and a `vector` are raw XML (see above). Everything else the schema defines is typed:
-//! `Dimension`, `Index` and the two containers, with an accessor per attribute.
-//!
-//! [`Dimension::array_dimension`](crate::arrays::Dimension::array_dimension) answers the document's
-//! number rather than an enumeration, because rules `arrays-20103`, `arrays-20104`, `arrays-20111` and
-//! `arrays-20112` are about the *set* of numbers an object uses and not about one number; the
-//! specification once restricted the value to `0`, `1` or `2` and the restriction is commented out in
-//! the appendix, so a document may write any non-negative integer (`arrays-20203`, `arrays-20304`).
-//!
-//! ## Where to read next
-//!
-//! The specification is *SBML Level 3 Package Specification: Arrays, Version 0.3 alpha*
-//! (`sbml-level-3/version-1/arrays/spec/`). Its "Introduction" and "Background" say what the package is
-//! for, "Syntax" is the class model: "The `dimension` element", "The `index` element" and "Mathematical
-//! formulas" (which is where the two MathML elements and the six argument rules come from), and
-//! "Examples" holds six worked models (an array of initial assignments, of rate rules, of reactions, of
-//! events, and two on array referencing). The validation appendix is the list this page counts, and
-//! "Example algorithm for producing a flattened model" is the semantics: how an arrayed document
-//! becomes a core document, which is what an interpreter does with the package.
-//!
-//! For the crate, [`crate::core::SBase`] is the class the package extends, [`crate::math`] is the MathML
-//! layer whose subset the package widens, and [`crate::distrib`] is the other package of this crate that
-//! widens a core MathML rule: its twelve distribution symbols are checked under core rule `10205` the
-//! way this package's two elements are checked under core rule `10202`.
 
 mod dimension;
 mod index;

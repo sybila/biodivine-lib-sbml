@@ -245,3 +245,22 @@ nothing would otherwise pass.
 * `scripts/corpus_census.py`, `scripts/corpus_duplicates.py`, `scripts/corpus_worklist.py` and the
   other tools in `scripts/` turn those reports into the numbers `VALIDATION.md` quotes; each names the
   command that reproduces it.
+
+## What a package's document pass reads, and what it does not
+
+A package whose rules compare one part of the document with another is checked by a pass that reads
+the model **once** and answers every question from that snapshot, rather than by accessors that walk
+the tree again per rule. The Arrays package is the example: its pass reads five things, the identifier
+of each object; the axes of each object with their numbers, their identifiers and the value of the
+parameter each `arrays:size` names; the value of the `SIdRef` attributes its appendix lists; and the
+`constant` and `value` attributes of every parameter. Nothing else about the document is read.
+
+The `SIdRef` attributes are the ones the appendix itself names (rule `arrays-20114`): `Model`'s
+`conversionFactor`, `Species`'s `compartment` and `conversionFactor`, `Reaction`'s `compartment`,
+`InitialAssignment`'s `symbol`, `Rule`'s `variable`, `SpeciesReference`'s `species` and
+`EventAssignment`'s `variable`. The rule says that "any SBML object in a package with a defined
+attribute of type `SIdRef`" may also carry a list of indices, and the pass does **not** follow a
+package attribute of that type: the attribute tables do not name them, so rules `arrays-20114` and
+`arrays-20115` speak about those seven core attributes and nothing else, and a package class that
+carries an index list through an attribute of its own is reported by neither. Reading the model once
+instead of once per rule is what makes that boundary cheap to state and to keep.

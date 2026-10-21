@@ -95,6 +95,11 @@ impl Dimension {
     /// The attribute is required (rule `arrays-20202`) and its value is a non-negative integer (rule
     /// `arrays-20203`). The numbers of one object are `0` to `n-1` with no gaps and no repeats, which
     /// are rules `arrays-20103` and `arrays-20104`.
+    ///
+    /// The value is a number rather than an enumeration: the rules above are about the *set* of numbers
+    /// an object uses, not about one number. The draft once restricted the value to `0`, `1` and `2`
+    /// (`apdx-validation.tex` and `syntax.tex` in its specification sources keep that sentence
+    /// commented out), so any non-negative integer is a value this crate accepts.
     pub fn array_dimension(&self) -> OptionalSbmlProperty<'_, u32> {
         self.optional_package_property("arrayDimension", NS_ARRAYS, NS_ARRAYS)
     }

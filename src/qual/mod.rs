@@ -70,7 +70,7 @@
 //! Read [`QualitativeSpecies`](crate::qual::QualitativeSpecies) first, then
 //! [`Transition`](crate::qual::Transition): everything else hangs off those two objects, and a
 //! function term's formula is read as a [`MathNode`](crate::math::MathNode) like any other formula.
-//! [`crate::distrib`] is the other package that reaches into the MathML layer, and [`crate::req`]
+//! [`crate::distrib`] is another package that reaches into the MathML layer, and [`crate::req`]
 //! states, about an object, that another package changed its mathematics.
 //!
 //! ## Outside this crate
