@@ -1378,4 +1378,89 @@ mod tests {
         );
         assert!(reports[0].contains("selector"), "{}", reports[0]);
     }
+
+    /// A Level 3 Version 2 document with parameters `p1` (constant) and `p2` (whose `constant`
+    /// attribute is `p2_constant`), an algebraic rule `p2 + 2 = 0`, and an initial assignment of
+    /// `p1` that takes `rateOf(p2)`. It is the corpus case `10224-fail-01-02` with a variable
+    /// `constant` attribute.
+    fn document_with_algebraic_rate_of_target(p2_constant: &str) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                 <model>
+                   <listOfParameters>
+                     <parameter id="p1" value="1" units="dimensionless" constant="true"/>
+                     <parameter id="p2" value="1" units="dimensionless" {p2_constant}/>
+                   </listOfParameters>
+                   <listOfRules>
+                     <algebraicRule>
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">
+                         <apply><plus/><ci> p2 </ci><cn> 2 </cn></apply>
+                       </math>
+                     </algebraicRule>
+                   </listOfRules>
+                   <listOfInitialAssignments>
+                     <initialAssignment symbol="p1">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">
+                         <apply>
+                           <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/rateOf"> r </csymbol>
+                           <ci> p2 </ci>
+                         </apply>
+                       </math>
+                     </initialAssignment>
+                   </listOfInitialAssignments>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// The issues of rule 10224 in a document.
+    fn rule_10224_issues(document: &str) -> Vec<SbmlIssue> {
+        issues_of(document)
+            .into_iter()
+            .filter(|issue| issue.rule() == "10224")
+            .collect()
+    }
+
+    /// ### Rule 10224, the algebraic rule branch
+    ///
+    /// The target of a `rateOf` csymbol must not have its value determined by an algebraic rule.
+    /// A variable parameter that appears in an algebraic rule is such a target, so taking its
+    /// `rateOf` is reported once, at the `<ci>` of the `rateOf` call.
+    #[test]
+    fn a_rate_of_a_variable_parameter_in_an_algebraic_rule_is_reported() {
+        let issues = rule_10224_issues(&document_with_algebraic_rate_of_target(
+            r#"constant="false""#,
+        ));
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert!(issues[0].message().contains("algebraicRule"), "{issues:?}");
+    }
+
+    /// ### Rule 10224, the algebraic rule branch
+    ///
+    /// An algebraic rule cannot determine a constant quantity, so a constant parameter that
+    /// appears in one is a valid `rateOf` target.
+    #[test]
+    fn a_rate_of_a_constant_parameter_in_an_algebraic_rule_is_not_reported() {
+        let issues = rule_10224_issues(&document_with_algebraic_rate_of_target(
+            r#"constant="true""#,
+        ));
+        assert!(issues.is_empty(), "{issues:?}");
+    }
+
+    /// ### Rule 10224, an unreadable `constant` attribute
+    ///
+    /// Whether an algebraic rule determines the target depends on its `constant` attribute. A
+    /// missing or malformed one is reported by the attribute checks of the parameter, and rule
+    /// 10224 neither panics on it nor reports a second issue.
+    #[test]
+    fn a_rate_of_a_target_with_an_unreadable_constant_is_not_reported() {
+        for attribute in ["", r#"constant="maybe""#] {
+            let document = document_with_algebraic_rate_of_target(attribute);
+            assert!(
+                rule_10224_issues(&document).is_empty(),
+                "{attribute}: {:?}",
+                issues_of(&document)
+            );
+        }
+    }
 }

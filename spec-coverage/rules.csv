@@ -2234,7 +2234,7 @@ level,version,package,rule_id,kind,status,source,in_validated_rules,in_source,no
 3,2,core,10220,validation,implemented,sbml-level-3/version-2/core/spec/apdx-validation.tex,yes,yes,
 3,2,core,10221,validation,implemented,sbml-level-3/version-2/core/spec/apdx-validation.tex,yes,yes,
 3,2,core,10223,validation,disabled,sbml-level-3/version-2/core/spec/apdx-validation.tex,disabled,yes,
-3,2,core,10224,validation,disabled,sbml-level-3/version-2/core/spec/apdx-validation.tex,disabled,yes,
+3,2,core,10224,validation,implemented,sbml-level-3/version-2/core/spec/apdx-validation.tex,yes,yes,
 3,2,core,10225,validation,implemented,sbml-level-3/version-2/core/spec/apdx-validation.tex,yes,yes,
 3,2,core,10301,validation,implemented,sbml-level-3/version-2/core/spec/apdx-validation.tex,yes,yes,
 3,2,core,10302,validation,partial,sbml-level-3/version-2/core/spec/apdx-validation.tex,no,yes,

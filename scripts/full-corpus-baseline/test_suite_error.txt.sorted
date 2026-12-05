@@ -23,7 +23,6 @@
       1 Test 10218/10218-fail-01-11-10213-sev2-l3v1.xml: Missed issue 10218 (severity "Error").
       1 Test 10218/10218-fail-01-12-sev2-l3v1.xml: Missed issue 10218 (severity "Error").
       1 Test 10218/10218-fail-02-10-sev2-l3v1.xml: Missed issue 10218 (severity "Error").
-      1 Test 10224/10224-fail-01-02-sev2-l3v2.xml: Missed issue 10224 (severity "Error").
       1 Test 10601/10601-fail-01-07-sev2-l3v1.xml: Missed issue 10601 (severity "Error").
       1 Test 10601/10601-fail-01-08-sev2-l3v1.xml: Missed issue 10601 (severity "Error").
       1 Test 10601/10601-fail-01-10-sev2-l3v2.xml: Missed issue 10601 (severity "Error").

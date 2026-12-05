@@ -13,9 +13,8 @@ use crate::layout::Layout;
 use crate::multi::SpeciesType;
 use crate::qual::{get_outputs_from_transition, QualOutput, QualitativeSpecies, Transition};
 use crate::xml::{
-    Document, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, OptionalXmlProperty,
-    RequiredSbmlProperty, RequiredXmlProperty, XmlDefault, XmlElement, XmlList, XmlProperty,
-    XmlSupertype, XmlWrapper,
+    Document, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, RequiredSbmlProperty,
+    XmlDefault, XmlElement, XmlList, XmlProperty, XmlSupertype, XmlWrapper,
 };
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
@@ -638,41 +637,64 @@ impl Model {
         }
     }
 
+    /// Decides whether the target of a `rateOf` csymbol is a constant quantity, that is whether
+    /// its `constant` attribute is `true`. The target is looked up among the compartments,
+    /// parameters and species of the model and the reactants and products of its reactions.
+    ///
+    /// An element whose `id` is missing or malformed is skipped. A target that is not found is
+    /// treated as constant, as is a target whose `constant` attribute is missing or malformed:
+    /// an algebraic rule can only determine a quantity that is known to be variable, and the
+    /// unreadable attribute is reported by the attribute checks of that element, so rule 10224
+    /// does not report a second issue on top of it.
     pub(crate) fn is_rateof_target_constant(&self, target: &str) -> bool {
-        fn find_target<T: SBase>(target: &str, object: &XmlList<T>) -> Option<T> {
-            for x in object.iter() {
-                if let Some(value) = object.id().get() {
-                    if value.as_str() == target {
-                        return Some(x);
-                    }
-                }
-            }
-            None
+        fn find_target<T: SBase>(target: &str, list: &XmlList<T>) -> Option<T> {
+            list.iter().find(|item| {
+                XmlProperty::get_checked(&item.id())
+                    .ok()
+                    .flatten()
+                    .is_some_and(|id| id.as_str() == target)
+            })
         }
 
-        let compartments = self.compartments().get();
-        let parameters = self.parameters().get();
-        let species = self.species().get();
+        // A missing or malformed `constant` counts as constant (see above).
+        fn is_constant(constant: RequiredSbmlProperty<'_, bool>) -> bool {
+            XmlProperty::get_checked(&constant)
+                .ok()
+                .flatten()
+                .unwrap_or(true)
+        }
 
-        if let Some(compartment) = compartments.and_then(|list| find_target(target, &list)) {
-            return compartment.constant().get();
+        if let Some(compartment) = self
+            .compartments()
+            .get()
+            .and_then(|list| find_target(target, &list))
+        {
+            return is_constant(compartment.constant());
         }
-        if let Some(parameter) = parameters.and_then(|list| find_target(target, &list)) {
-            return parameter.constant().get();
+        if let Some(parameter) = self
+            .parameters()
+            .get()
+            .and_then(|list| find_target(target, &list))
+        {
+            return is_constant(parameter.constant());
         }
-        if let Some(species) = species.and_then(|list| find_target(target, &list)) {
-            return species.constant().get();
+        if let Some(species) = self
+            .species()
+            .get()
+            .and_then(|list| find_target(target, &list))
+        {
+            return is_constant(species.constant());
         }
 
         if let Some(reactions) = self.reactions().get() {
             for reaction in reactions.iter() {
-                let species_ref = reaction.reactants().get();
+                let reactants = reaction.reactants().get();
                 let products = reaction.products().get();
-                if let Some(species_ref) = species_ref.and_then(|list| find_target(target, &list)) {
-                    return species_ref.constant().get();
+                if let Some(species_ref) = reactants.and_then(|list| find_target(target, &list)) {
+                    return is_constant(species_ref.constant());
                 }
                 if let Some(species_ref) = products.and_then(|list| find_target(target, &list)) {
-                    return species_ref.constant().get();
+                    return is_constant(species_ref.constant());
                 }
             }
         }
