@@ -858,7 +858,7 @@ impl Math {
         for cn in cn_elements {
             let value = cn.get_attribute("units");
 
-            if !matches_unit_sid_pattern(&value) {
+            if !matches_unit_sid_pattern(value.as_deref()) {
                 let message = format!(
                     "The [units] value ('{0}') does not conform to the syntax of UnitSId data type.",
                     value.unwrap()

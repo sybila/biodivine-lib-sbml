@@ -711,7 +711,7 @@ pub(crate) fn apply_rule_layout_20405(
     xml_element: &XmlElement,
     issues: &mut Vec<SbmlIssue>,
 ) {
-    if !matches_xml_id_pattern(&value) {
+    if !matches_xml_id_pattern(value.as_deref()) {
         let message = format!(
             "The [metaidRef] attribute value ('{0}') does not conform to the syntax of the IDREF data type.",
             value.unwrap()

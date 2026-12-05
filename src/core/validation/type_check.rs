@@ -20,9 +20,13 @@ use crate::SbmlResult;
 use crate::{Sbml, SbmlIssue};
 use std::collections::{HashMap, HashSet};
 
-/// Denotes an element that possess a way to self-test against the most critical checks. This
-/// should be executed **before** the actual document validation. If the type check fails,
-/// validation is likely to panic and crash the program.
+/// Denotes an element that possesses a way to self-test against the most critical checks: the
+/// element-local type check of [`type_check_problems`], together with the objects it contains.
+///
+/// The implementations are the per-element validators that want the same element-local checks the
+/// walk guard performs, run as part of the document walk; the guard of
+/// [`SbmlValidable::validate`](crate::core::validation::SbmlValidable) then never reads an
+/// element whose own check has found the typed view unusable.
 ///
 /// Once a document is type checked, performing only safe operations on it should always keep
 /// it in a type checked state.
@@ -495,17 +499,18 @@ fn apply_rule_10102_and_derivatives(
     validate_required_children(xml_element, issues);
     blocking.extend(issues[before..].iter().cloned());
     validate_unique_children(xml_element, issues);
-
-    // The rules that constrain the attributes of an element *in a package namespace*, one row per
-    // rule (`crate::constants::package_rules`). They are a separate pass because the check above is
-    // a whitelist consulted by name: an attribute the package defines but the element does not
-    // permit is invisible to it, and the tables cannot express "this element has no attribute of
-    // this package at all".
 }
 
 /// Validates for a given element that its attributes (keys) are only from predefined set of
 /// attributes (keys). If not, an error is logged in the vector of issues.
-pub fn validate_allowed_attributes(
+///
+/// The set is the element's row of the attribute tables, in the version of the document the
+/// element belongs to. An attribute with a prefix is not compared against the row: the core
+/// attributes live in no namespace, so only an *unprefixed* attribute is. A prefixed one is
+/// either an attribute of a package - the package's own pass reports the ones its classes do
+/// not permit - or an attribute of a namespace no specification defines, which this check
+/// reports in its own branch.
+pub(crate) fn validate_allowed_attributes(
     xml_element: &XmlElement,
     attributes: &[String],
     issues: &mut Vec<SbmlIssue>,
@@ -711,7 +716,9 @@ fn report_missing_children(
         if !child_tag_names.contains(*required) {
             let message =
                 format!("Missing required child <{required}> of the element <{element_name}>.");
-            // TODO: Check if these rule IDs are ok.
+            // The ids this map answers with are the ones the corpus comparison has walked since
+            // the map was written: a wrong id here shows up as a deviation of the whole-corpus
+            // gate, not as a silent wrong report.
             let rule_id = tag_to_required_child_rule_id(element_name).unwrap_or("10102");
             issues.push(SbmlIssue::new(rule_id, xml_element, message));
         }
@@ -1001,35 +1008,81 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         "output" => Some("qual-20603"),
         "defaultTerm" => Some("qual-20703"),
         "functionTerm" => Some("qual-20803"),
-        // layout package
-        "dimensions" => Some("layout-21703"),
+        // layout package. The appendix states the attribute set of a class in two rules: the core
+        // half ("may have the optional SBML Level 3 Core attributes metaid and sboTerm; no other
+        // attributes from the SBML Level 3 Core namespace are permitted", `layout-20602` for a
+        // `speciesGlyph`) and the package half (the attributes of the Layout namespace the class
+        // requires and permits, `layout-20604` for a `speciesGlyph`). The map answers per
+        // (element, attribute) the way the multi and groups rows do: an attribute of the Layout
+        // namespace - which is also how the required-attribute check spells the names it reports -
+        // belongs to the package half, and every other attribute to the core half. The two classes
+        // whose package half states no attribute (`curve` forbids them all in `layout-21404`,
+        // `boundingBox` permits only an optional `layout:id` in `layout-21304`) keep a single
+        // answer, because the paths that consult this map (an unknown core attribute, an
+        // attribute of an undefined namespace) name no attribute of the package. The `listOf*`
+        // rows keep their single answer as well: their own rule covers both halves in one
+        // sentence ("no other attributes from the SBML Level 3 Core namespace or the Layout
+        // namespace"), the convention the `fbc` and `qual` list rows follow too.
+        "dimensions" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-21703"),
+            _ => Some("layout-21702"),
+        },
         "curve" => Some("layout-21402"),
         "boundingBox" => Some("layout-21302"),
-        "position" => Some("layout-21204"),
-        "referenceGlyph" => Some("layout-21104"),
-        "speciesReferenceGlyph" => Some("layout-21004"),
-        "textGlyph" => Some("layout-20904"),
+        "position" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-21203"),
+            _ => Some("layout-21202"),
+        },
+        "referenceGlyph" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-21104"),
+            _ => Some("layout-21102"),
+        },
+        "speciesReferenceGlyph" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-21004"),
+            _ => Some("layout-21002"),
+        },
+        "textGlyph" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-20904"),
+            _ => Some("layout-20902"),
+        },
         "listOfSubGlyphs" => Some("layout-20813"),
         "listOfReferenceGlyphs" => Some("layout-20811"),
-        "generalGlyph" => Some("layout-20804"),
+        "generalGlyph" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-20804"),
+            _ => Some("layout-20802"),
+        },
         "listOfSpeciesReferenceGlyphs" => Some("layout-20711"),
-        "reactionGlyph" => Some("layout-20704"),
-        "speciesGlyph" => Some("layout-20604"),
-        "compartmentGlyph" => Some("layout-20504"),
-        "graphicalObject" => Some("layout-20404"),
+        "reactionGlyph" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-20704"),
+            _ => Some("layout-20702"),
+        },
+        "speciesGlyph" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-20604"),
+            _ => Some("layout-20602"),
+        },
+        "compartmentGlyph" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-20504"),
+            _ => Some("layout-20502"),
+        },
+        "graphicalObject" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-20404"),
+            _ => Some("layout-20402"),
+        },
         "listOfTextGlyphs" => Some("layout-20316"),
         "listOfAdditionalGraphicalObjects" => Some("layout-20313"),
         "listOfReactionGlyphs" => Some("layout-20311"),
         "listOfSpeciesGlyphs" => Some("layout-20309"),
         "listOfCompartmentGlyphs" => Some("layout-20307"),
-        "layout" => Some("layout-20305"),
+        "layout" => match attr_name {
+            name if name.starts_with("layout:") => Some("layout-20305"),
+            _ => Some("layout-20302"),
+        },
         _ => None,
     }
 }
 
 /// Similar to [tag_to_attribute_rule_id], resolves a tag name into a rule ID which specifies
 /// what child elements are allowed for that particular element.
-/// TODO: Add elements from packages...
 fn allowed_child_rule_id(tag_name: &str, child_namespace: &str) -> Option<&'static str> {
     // Two classes of the Distributions package state their content model in two rules, one for the
     // children in the SBML core namespaces and one for the children in their own, and the second
@@ -1099,7 +1152,11 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "functionTerm" => Some("qual-20804"),
         //layout package
         "boundingBox" => Some("layout-21303"),
-        "layout" => Some("layout-20302"),
+        // The elements half of the Layout class (`layout-20301` states the core subobjects it
+        // permits and that "no other elements from the SBML Level 3 Core namespace are permitted
+        // on a Layout"), not the attribute half at `layout-20302`: this map answers a report
+        // about a *child* of the element.
+        "layout" => Some("layout-20301"),
         "listOfCompartmentGlyphs" => Some("layout-20308"),
         "listOfSpeciesGlyphs" => Some("layout-20310"),
         "listOfReactionGlyphs" => Some("layout-20312"),
@@ -1904,6 +1961,111 @@ mod tests {
             .expect("the document is well-formed XML")
             .validate()
             .expect("validation cannot be cancelled")
+    }
+
+    /// A Level 3 Version 1 document with one species glyph whose bounding box holds a `position`
+    /// with `position_attributes`, so a test can break exactly one attribute of it.
+    fn layout_document(position_attributes: &str) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+      xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1" layout:required="false">
+  <model id="m">
+    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+    <layout:listOfLayouts>
+      <layout:layout layout:id="l">
+        <layout:dimensions layout:width="1" layout:height="1"/>
+        <layout:listOfSpeciesGlyphs>
+          <layout:speciesGlyph layout:id="g">
+            <layout:boundingBox>
+              <layout:position {position_attributes}/>
+              <layout:dimensions layout:width="1" layout:height="1"/>
+            </layout:boundingBox>
+          </layout:speciesGlyph>
+        </layout:listOfSpeciesGlyphs>
+      </layout:layout>
+    </layout:listOfLayouts>
+  </model>
+</sbml>"#
+        )
+    }
+
+    /// The attribute reports of a `<position>` answer the half of the Layout specification that
+    /// states them, not the data type rule of the coordinates.
+    ///
+    /// The regression this pins: the `position` row of the attribute-rule map answered
+    /// `layout-21204` - the id of the rule that says the three coordinates are doubles - for
+    /// every attribute, so a stray core attribute and a missing coordinate were both reported
+    /// under a rule whose text speaks about neither. The appendix states the attribute set of a
+    /// Point in two rules, `layout-21202` (the core half) and `layout-21203` (the package half),
+    /// and the corpus pins the same two halves with its fail documents
+    /// (`layout-21202-fail-01-01`, the two `layout-21203-fail` documents).
+    #[test]
+    fn the_attribute_reports_of_a_position_answer_the_half_that_states_them() {
+        // A stray *core* attribute of a `position`: the core half of the class.
+        let core_half = rules_of(&layout_document(
+            r#"layout:x="1" layout:y="1" compartment="C""#,
+        ));
+        assert!(
+            core_half.contains("layout-21202"),
+            "a stray core attribute is the core half: {core_half:?}"
+        );
+        assert!(
+            !core_half.contains("layout-21204"),
+            "the data type rule does not state the attribute set: {core_half:?}"
+        );
+        // A missing coordinate: the package half of the class.
+        let package_half = rules_of(&layout_document(r#"layout:x="1""#));
+        assert!(
+            package_half.contains("layout-21203"),
+            "a missing coordinate is the package half: {package_half:?}"
+        );
+        assert!(
+            !package_half.contains("layout-21204"),
+            "the data type rule does not state the requirement: {package_half:?}"
+        );
+        // The one report that does belong to `layout-21204`: a coordinate that is not a double.
+        let data_type = rules_of(&layout_document(r#"layout:x="1" layout:y="one""#));
+        assert!(
+            data_type.contains("layout-21204"),
+            "the data type of the coordinates is the double rule: {data_type:?}"
+        );
+    }
+
+    /// The glyph classes state their two halves in two rules as well, and a stray *core*
+    /// attribute of a glyph answers the core half.
+    ///
+    /// No document of the corpus exercises this half, so the pin lives here: `layout-20602` says
+    /// a `speciesGlyph` "may have the optional SBML Level 3 Core attributes metaid and sboTerm"
+    /// and no other core attribute, while `layout-20604` - the id the row used to answer for
+    /// every attribute - is the rule about the attributes of the Layout namespace.
+    #[test]
+    fn a_stray_core_attribute_of_a_glyph_answers_the_core_half_of_the_class() {
+        let document = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+      xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1" layout:required="false">
+  <model id="m">
+    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+    <layout:listOfLayouts>
+      <layout:layout layout:id="l">
+        <layout:dimensions layout:width="1" layout:height="1"/>
+        <layout:listOfSpeciesGlyphs>
+          <layout:speciesGlyph layout:id="g" compartment="X">
+            <layout:boundingBox>
+              <layout:position layout:x="1" layout:y="1"/>
+              <layout:dimensions layout:width="1" layout:height="1"/>
+            </layout:boundingBox>
+          </layout:speciesGlyph>
+        </layout:listOfSpeciesGlyphs>
+      </layout:layout>
+    </layout:listOfLayouts>
+  </model>
+</sbml>"#;
+        let rules = rules_of(document);
+        assert!(
+            rules.contains("layout-20602"),
+            "the core half of a speciesGlyph answers a stray core attribute: {rules:?}"
+        );
     }
 
     /// An element in an undefined SBML namespace is the same rule, and a *package* namespace the

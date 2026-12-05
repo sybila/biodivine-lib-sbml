@@ -47,7 +47,7 @@ impl TryFrom<String> for SId {
     type Error = String;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
-        if matches_sid_pattern(&Some(value.clone())) {
+        if matches_sid_pattern(Some(value.as_str())) {
             Ok(Self(value))
         } else {
             Err(format!("ID '{value}' does not represent a valid SId."))
@@ -117,7 +117,7 @@ impl TryFrom<String> for MetaId {
     type Error = String;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
-        if matches_xml_id_pattern(&Some(value.clone())) {
+        if matches_xml_id_pattern(Some(value.as_str())) {
             Ok(Self(value))
         } else {
             Err(format!(
@@ -182,7 +182,7 @@ impl From<SboTerm> for String {
 impl TryFrom<String> for SboTerm {
     type Error = String;
     fn try_from(value: String) -> Result<Self, Self::Error> {
-        if matches_sboterm_pattern(&Some(value.clone())) {
+        if matches_sboterm_pattern(Some(value.as_str())) {
             Ok(Self(value))
         } else {
             Err(format!(

@@ -35,7 +35,6 @@ pub(crate) fn validate_sbase<T: SBase>(
     }
 }
 
-// TODO: Complete implementation when adding extension/packages is solved
 /// ### Rule 10301
 /// The value of the attribute id on every instance of the following classes of objects must be unique
 /// across the set of all id attribute values of all such objects in a model:
@@ -58,6 +57,12 @@ pub(crate) fn validate_sbase<T: SBase>(
 /// [Reaction](crate::core::Reaction), [Species](crate::core::Species), [SpeciesReference](crate::core::SpeciesReference),
 /// [Trigger](crate::core::Trigger), and [Unit](crate::core::Unit), plus the *id* attribute values of any SBML Level 3 package
 /// element defined to be in the *SId* namespace of the [Model](crate::core::Model).
+///
+/// The package half of the rule ("plus the id attribute values of any SBML Level 3 package
+/// element") is not this check's: each package states the identifier namespace of its own
+/// classes in a rule of its own (for example `multi-10301`, which extends the uniqueness of the
+/// core identifiers to the identifiers of the multi classes), and the package's document pass is
+/// the check that reports it.
 pub(crate) fn apply_rule_10301(
     id: Option<SId>,
     xml_element: &XmlElement,
@@ -84,18 +89,13 @@ pub(crate) fn apply_rule_10301(
     check_identifier_uniqueness("10301", "id", id, xml_element, issues, identifiers);
 }
 
-/// The classes whose `id` has to be unique across a model, as L3V2 rule 10301 names them.
+/// The classes whose `id` has to be unique across a model, as the Level 3 Version 1 rule 10301
+/// names them: nine of them, `Model`, `FunctionDefinition`, `Compartment`, `Species`,
+/// `Reaction`, `SpeciesReference`, `ModifierSpeciesReference`, `Event` and `Parameter`.
 ///
-/// The list is the rule text of the specification (the Level 3 Version 2 class list; the Level 3
-/// Version 1 text names a shorter one, which is a version difference for the versioning work). It
-/// contains the container classes as well as the object classes, because the rule names both, and
-/// it deliberately does not contain `UnitDefinition`, `LocalParameter` or `LocalSpeciesReference`:
-/// they have rules of their own (10302 and 10303) and are therefore not part of this one.
-/// The classes of L3V1 rule 10301, which names nine of them: `Model`, `FunctionDefinition`,
-/// `Compartment`, `Species`, `Reaction`, `SpeciesReference`, `ModifierSpeciesReference`, `Event` and
-/// `Parameter`. A class the Version 2 list adds (a rule, a constraint, a delay, the container
-/// classes, ...) is not part of the Version 1 rule, so a Version 1 document is not reported for a
-/// conflict on one of them.
+/// A class the Version 2 list adds (a rule, a constraint, a delay, the container classes, ...) is
+/// not part of the Version 1 rule, so a Version 1 document is not reported for a conflict on one
+/// of them.
 pub(crate) const RULES_10301_CLASSES_L3V1: &[&str] = &[
     "model",
     "functionDefinition",
@@ -108,6 +108,13 @@ pub(crate) const RULES_10301_CLASSES_L3V1: &[&str] = &[
     "parameter",
 ];
 
+/// The classes whose `id` has to be unique across a model, as L3V2 rule 10301 names them.
+///
+/// The list is the rule text of the specification: the Level 3 Version 2 class list, which
+/// contains the container classes as well as the object classes, because the rule names both.
+/// It deliberately does not contain `UnitDefinition`, `LocalParameter` or
+/// `LocalSpeciesReference`: they have rules of their own (10302 and 10303) and are therefore
+/// not part of this one.
 pub(crate) const RULES_10301_CLASSES: &[&str] = &[
     "algebraicRule",
     "assignmentRule",
@@ -166,7 +173,7 @@ pub(crate) fn apply_rule_10308(
     xml_element: &XmlElement,
     issues: &mut Vec<SbmlIssue>,
 ) {
-    if !matches_sboterm_pattern(&sbo_term) {
+    if !matches_sboterm_pattern(sbo_term.as_deref()) {
         let message = format!(
             "The [sboTerm] attribute value ('{0}') does not conform to the syntax of SBOTerm data type.",
             sbo_term.unwrap()
@@ -182,7 +189,7 @@ pub(crate) fn apply_rule_10309(
     xml_element: &XmlElement,
     issues: &mut Vec<SbmlIssue>,
 ) {
-    if !matches_xml_id_pattern(&meta_id) {
+    if !matches_xml_id_pattern(meta_id.as_deref()) {
         let message = format!(
             "The [metaId] attribute value ('{0}') does not conform to the syntax of XML 1.0 ID data type.",
             meta_id.unwrap()
@@ -198,7 +205,7 @@ pub(crate) fn apply_rule_10310(
     xml_element: &XmlElement,
     issues: &mut Vec<SbmlIssue>,
 ) {
-    if !matches_sid_pattern(&id) {
+    if !matches_sid_pattern(id.as_deref()) {
         let message = format!(
             "The [id] attribute value ('{0}') does not conform to the syntax of SId data type.",
             id.unwrap()
@@ -225,7 +232,9 @@ pub(crate) fn apply_rule_10401(annotation: &XmlElement, issues: &mut Vec<SbmlIss
     let top_level_elements = annotation.child_elements();
 
     for element in top_level_elements {
-        // TODO: is this correct and sufficient?
+        // "Declared" includes a namespace an ancestor declares: an element that inherits the
+        // document's default namespace has one, and only an element in *no* namespace violates
+        // the rule. `namespace_url` answers "" exactly for that element.
         if element.namespace_url().is_empty() {
             let message = format!(
                 "XML namespace not declared for '{0}' in annotation.",
@@ -238,7 +247,7 @@ pub(crate) fn apply_rule_10401(annotation: &XmlElement, issues: &mut Vec<SbmlIss
 
 /// ### Rule 10402
 /// A given XML namespace cannot be the namespace of more than *one* top-level element within a
-// given **Annotation** object.
+/// given **Annotation** object.
 pub(crate) fn apply_rule_10402(annotation: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let top_level_elements =
         annotation.child_elements_filtered(|el| !el.namespace_url().is_empty());
