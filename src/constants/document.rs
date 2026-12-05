@@ -13,7 +13,12 @@ const XML_DEFAULT_HEADER: &str = formatcp!(
 );
 
 const SBML_DEFAULT_LEVEL: &str = "3";
-const SBML_DEFAULT_VERSION: &str = "1";
+/// The version of the default document: Version 2, the version the crate's tables describe.
+///
+/// The pair has to agree with [`SBML_DEFAULT_NAMESPACE`], which is what rules `20102` and
+/// `20103` require of every document, and the crate's own validation of the default document
+/// would report a disagreement.
+const SBML_DEFAULT_VERSION: &str = "2";
 const SBML_DEFAULT_NAMESPACE: &str = URL_SBML_CORE;
 // const SBML_DEFAULT_NAMESPACE: &str = formatcp!(
 //     "http://www.sbml.org/sbml/level{}/version{}/core",
@@ -28,3 +33,53 @@ const SBML_DEFAULT_ROOT: &str = formatcp!(
 );
 
 pub const SBML_DEFAULT_DOCUMENT: &str = formatcp!("{}{}", XML_DEFAULT_HEADER, SBML_DEFAULT_ROOT);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::constants::namespaces::level_version_of_namespace;
+    use crate::constants::version::LevelVersion;
+    use crate::xml::{Document, XmlElement};
+
+    /// The default document declares the pair its namespace names, and that pair is the one the
+    /// crate's tables are written for.
+    ///
+    /// Rules `20102` and `20103` require the `level` and `version` attributes to be consistent
+    /// with the root namespace, so a default skeleton that broke that would be a document the
+    /// crate's own validation reports the moment a caller creates one. The pair must also be
+    /// [`LevelVersion::L3V2`], because that is the version the base tables describe and the one a
+    /// detached element is checked against: a default document of any other pair would make the
+    /// crate read its own skeleton with tables it does not hold.
+    #[test]
+    fn the_default_document_declares_the_modelled_pair() {
+        let document = Document::parse_string(SBML_DEFAULT_DOCUMENT)
+            .expect("The default document is well-formed XML.");
+        let root = XmlElement::new(document.root().expect("The default document has a root."));
+        assert_eq!(root.tag_name(), "sbml", "The root of the default document.");
+
+        let (namespace_level, namespace_version) =
+            level_version_of_namespace(&root.namespace_url());
+        let level = root
+            .get_attribute("level")
+            .expect("The default root declares its level.")
+            .parse::<u32>()
+            .expect("The declared level is a number.");
+        let version = root
+            .get_attribute("version")
+            .expect("The default root declares its version.")
+            .parse::<u32>()
+            .expect("The declared version is a number.");
+
+        assert_eq!(
+            (level, Some(version)),
+            (namespace_level, namespace_version),
+            "The default document's attributes and namespace disagree, which rules 20102 and \
+             20103 report.",
+        );
+        assert_eq!(
+            LevelVersion::from_pair(level, version),
+            Some(LevelVersion::L3V2),
+            "The default document is not the pair the crate's tables are written for.",
+        );
+    }
+}
