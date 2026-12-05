@@ -185,94 +185,40 @@ impl CanTypeCheck for Model {
 }
 
 impl Model {
+    /// ### Rule 10311
+    /// Checks the six unit attributes of the [Model] against the UnitSId syntax. Full description
+    /// of the rule [here](crate::core::validation::apply_rule_10311).
     pub(crate) fn apply_rule_10311(&self, xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-        let sbstnc_units = self.substance_units();
-        let volume_units = self.volume_units();
-        let area_units = self.area_units();
-        let length_units = self.length_units();
-        let time_units = self.time_units();
-        let extent_units = self.extent_units();
-
-        apply_rule_10311(
-            sbstnc_units.simple_name(),
-            sbstnc_units.get_raw(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10311(
-            volume_units.simple_name(),
-            volume_units.get_raw(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10311(
-            area_units.simple_name(),
-            area_units.get_raw(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10311(
-            length_units.simple_name(),
-            length_units.get_raw(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10311(
-            time_units.simple_name(),
-            time_units.get_raw(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10311(
-            extent_units.simple_name(),
-            extent_units.get_raw(),
-            xml_element,
-            issues,
-        );
+        // All six attributes are the same view type, so one loop checks them all.
+        let unit_attributes = [
+            self.substance_units(),
+            self.volume_units(),
+            self.area_units(),
+            self.length_units(),
+            self.time_units(),
+            self.extent_units(),
+        ];
+        for units in unit_attributes {
+            apply_rule_10311(units.simple_name(), units.get_raw(), xml_element, issues);
+        }
     }
-    pub(crate) fn apply_rule_10313(&self, xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-        let sbstnc_units = self.substance_units();
-        let volume_units = self.volume_units();
-        let area_units = self.area_units();
-        let length_units = self.length_units();
-        let time_units = self.time_units();
-        let extent_units = self.extent_units();
 
-        apply_rule_10313(
-            sbstnc_units.simple_name(),
-            sbstnc_units.get(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10313(
-            volume_units.simple_name(),
-            volume_units.get(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10313(
-            area_units.simple_name(),
-            area_units.get(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10313(
-            length_units.simple_name(),
-            length_units.get(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10313(
-            time_units.simple_name(),
-            time_units.get(),
-            xml_element,
-            issues,
-        );
-        apply_rule_10313(
-            extent_units.simple_name(),
-            extent_units.get(),
-            xml_element,
-            issues,
-        );
+    /// ### Rule 10313
+    /// Checks the six unit attributes of the [Model] against the unit identifiers of the model and
+    /// the predefined units. Full description of the rule
+    /// [here](crate::core::validation::apply_rule_10313).
+    pub(crate) fn apply_rule_10313(&self, xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+        // The same six attributes as rule 10311 above, read through their typed form this time.
+        let unit_attributes = [
+            self.substance_units(),
+            self.volume_units(),
+            self.area_units(),
+            self.length_units(),
+            self.time_units(),
+            self.extent_units(),
+        ];
+        for units in unit_attributes {
+            apply_rule_10313(units.simple_name(), units.get(), xml_element, issues);
+        }
     }
 }

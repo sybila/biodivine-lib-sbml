@@ -63,17 +63,12 @@
       1 Test 20305/20305-fail-01-01-sev2-l3v2.xml: Missed issue 20305 (severity "Error").
       1 Test 20305/20305-fail-01-08-sev2-l3v1.xml: Found unexpected issue 10218 (severity "Error").
       1 Test 20305/20305-fail-01-08-sev2-l3v1.xml: Missed issue 20305 (severity "Error").
-      1 Test 20401/20401-fail-01-07-sev2-l3v1.xml: Missed issue 20401 (severity "Error").
-      1 Test 20401/20401-fail-01-08-sev2-l3v1.xml: Missed issue 20401 (severity "Error").
-      1 Test 20401/20401-fail-01-10-sev2-l3v2.xml: Missed issue 20401 (severity "Error").
-      1 Test 20401/20401-fail-01-11-sev2-l3v2.xml: Missed issue 20401 (severity "Error").
       1 Test 20410/20410-fail-01-17-sev2-l3v1.xml: Missed issue 20410 (severity "Error").
       1 Test 20410/20410-fail-01-18-sev2-l3v1.xml: Missed issue 20410 (severity "Error").
       1 Test 20410/20410-fail-01-19-sev2-l3v1.xml: Missed issue 20410 (severity "Error").
       1 Test 20410/20410-fail-01-25-sev2-l3v2.xml: Missed issue 20410 (severity "Error").
       1 Test 20410/20410-fail-01-26-sev2-l3v2.xml: Missed issue 20410 (severity "Error").
       1 Test 20410/20410-fail-01-27-sev2-l3v2.xml: Missed issue 20410 (severity "Error").
-      1 Test 20413/20413-fail-01-01-sev2-l3v1.xml: Missed issue 20413 (severity "Error").
       1 Test 20601/20601-fail-01-07-sev2-l3v1.xml: Missed issue 20601 (severity "Error").
       1 Test 20601/20601-fail-01-09-sev2-l3v2.xml: Missed issue 20601 (severity "Error").
       1 Test 20609/20609-fail-01-05-sev2-l3v1.xml: Missed issue 20609 (severity "Error").

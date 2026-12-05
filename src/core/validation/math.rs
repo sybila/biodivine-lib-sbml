@@ -14,6 +14,11 @@ use crate::math::Math;
 use crate::xml::{RequiredXmlProperty, XmlElement, XmlWrapper};
 use crate::{Sbml, SbmlIssue, SbmlResult};
 
+/// The `definitionURL` value of the `rateOf` csymbol, the one symbol of the SBML subset that
+/// takes an identifier for its single argument. Rules 10223, 10224 and 10225 all recognize a
+/// call of the symbol by this URL, so it is spelled once.
+const RATE_OF_DEFINITION_URL: &str = "http://www.sbml.org/sbml/symbols/rateOf";
+
 impl Math {
     /// ### Applies rules:
     ///  - **[10202](Math::apply_rule_10202)** - Validates list of permitted elements within [Math] element, plus the elements a declared package adds to it.
@@ -29,7 +34,7 @@ impl Math {
     ///  - **[10218](Math::apply_rule_10218)** - Validates number of arguments for operators.
     ///  - **[10219](Math::apply_rule_10219)** - Validates number of arguments for [FunctionDefinition].
     ///  - **[10220](Math::apply_rule_10220)** - Ensures *units* attribute correct placement.
-    ///  - **[10221](Math::apply_rule_10220)** - Ensures *units* attribute correct value.
+    ///  - **[10221](Math::apply_rule_10221)** - Ensures *units* attribute correct value.
     ///  - **[10223](Math::apply_rule_10223)** - Validates *rateOf* *csymbol* element has single argument.
     ///  - **[10224](Math::apply_rule_10224)** - Validates the argument of *rateOf* *csymbol* element.
     ///  - **[10225](Math::apply_rule_10225)** - Validates the value of argument of *rateOf* *csymbol* element.
@@ -59,6 +64,10 @@ impl Math {
     /// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of
     /// the current thread has fired; the checks below walk the whole formula, so the step of the
     /// walk that accounts for this formula consults the triggers too.
+    ///
+    /// Every rule method this walk calls assumes the walk's own guarantees, which is why their
+    /// model and parent lookups do not check for failure: the object walk reaches a `<math>`
+    /// element only inside a `<model>`, and only as somebody's child.
     pub(crate) fn validate(
         &self,
         issues: &mut Vec<SbmlIssue>,
@@ -145,7 +154,10 @@ impl Math {
         }
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
+    // The package-extension sentence is data, not code: no package of the registry extends
+    // this rule today (the registry's two extensions are rule 10202's permitted elements
+    // and rule 10205's definition URLs), so the permitted set is the core one until a row
+    // says otherwise.
     /// ### Rule 10203
     /// In the SBML subset of MathML 2.0, the MathML attribute **encoding** is only permitted on
     /// **csymbol**, **annotation** and **annotation-xml**. No other MathML elements may have
@@ -170,7 +182,10 @@ impl Math {
         }
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
+    // The package-extension sentence is data, not code: no package of the registry extends
+    // this rule today (the registry's two extensions are rule 10202's permitted elements
+    // and rule 10205's definition URLs), so the permitted set is the core one until a row
+    // says otherwise.
     /// ### Rule 10204
     /// In the SBML subset of MathML 2.0, the MathML attribute **definitionURL** is only permitted
     /// on **ci**, **csymbol** and **semantics**. No other MathML elements may have a
@@ -250,7 +265,10 @@ impl Math {
         }
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
+    // The package-extension sentence is data, not code: no package of the registry extends
+    // this rule today (the registry's two extensions are rule 10202's permitted elements
+    // and rule 10205's definition URLs), so the permitted set is the core one until a row
+    // says otherwise.
     /// ### Rule 10206
     /// In the SBML subset of MathML 2.0, the MathML attribute **type** is only permitted on the
     /// **cn**
@@ -274,7 +292,10 @@ impl Math {
         }
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
+    // The package-extension sentence is data, not code: no package of the registry extends
+    // this rule today (the registry's two extensions are rule 10202's permitted elements
+    // and rule 10205's definition URLs), so the permitted set is the core one until a row
+    // says otherwise.
     /// ### Rule 10207
     /// The only permitted values for the attribute **type** on MathML cn elements are
     /// "**e-notation**", "**real**", "**integer**", and "**rational**". An SBML package may
@@ -298,7 +319,10 @@ impl Math {
         }
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
+    // The package-extension sentence is data, not code: no package of the registry extends
+    // this rule today (the registry's two extensions are rule 10202's permitted elements
+    // and rule 10205's definition URLs), so the permitted set is the core one until a row
+    // says otherwise.
     /// ### Rule 10208
     /// MathML **lambda** elements are only permitted as either the first element inside the
     /// **Math** element of a [**FunctionDefinition**](FunctionDefinition) object,
@@ -397,7 +421,9 @@ impl Math {
             for child in children_of_interest {
                 // This unwrap must succeed because we enforced that ci is the first child.
                 let value = child.get_child_at(0).unwrap().interpreted_text();
-                // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
+                // A content that is not an SId is skipped: no rule of the specification
+                // states the syntax of `ci` content (10214 and 10215 constrain the
+                // choice among identifiers), so this check does not invent one.
                 let Ok(value_id) = SId::try_from(value) else {
                     continue;
                 };
@@ -466,7 +492,9 @@ impl Math {
 
             for ci in ci_elements {
                 let value = ci.interpreted_text();
-                // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
+                // A content that is not an SId is skipped: no rule of the specification
+                // states the syntax of `ci` content (10214 and 10215 constrain the
+                // choice among identifiers), so this check does not invent one.
                 let Ok(value_id) = SId::try_from(value) else {
                     continue;
                 };
@@ -497,7 +525,8 @@ impl Math {
             None => Vec::new(),
         };
 
-        // TODO: Should be check that all bvar elements contain a valid sid? (as a separate rule?)
+        // A `bvar` child that is not an SId is skipped: no rule of the specification
+        // states the syntax of `bvar` content, so this check does not invent one.
         let b_variables = self
             .xml_element()
             .recursive_child_elements()
@@ -513,7 +542,9 @@ impl Math {
 
         for ci in ci_elements {
             let value = ci.interpreted_text();
-            // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
+            // A content that is not an SId is skipped: no rule of the specification
+            // states the syntax of `ci` content (10214 and 10215 constrain the
+            // choice among identifiers), so this check does not invent one.
             let Ok(value_id) = SId::try_from(value) else {
                 continue;
             };
@@ -602,6 +633,8 @@ impl Math {
         let apply_elements = self
             .xml_element()
             .recursive_child_elements_filtered(|child| child.tag_name() == "apply");
+        // Collected once for the formula: every `apply` below asks the same set.
+        let func_identifiers = model.function_definition_identifiers();
 
         for apply in apply_elements {
             let children = apply.child_elements();
@@ -614,9 +647,10 @@ impl Math {
             }
 
             let arg_count = children.len() - 1;
-            let func_identifiers = model.function_definition_identifiers();
             let id = function_call.interpreted_text();
-            // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
+            // A content that is not an SId is skipped: no rule of the specification
+            // states the syntax of `ci` content (10214 and 10215 constrain the
+            // choice among identifiers), so this check does not invent one.
             let Ok(id) = SId::try_from(id) else {
                 continue;
             };
@@ -636,7 +670,10 @@ impl Math {
         }
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
+    // The package-extension sentence is data, not code: no package of the registry extends
+    // this rule today (the registry's two extensions are rule 10202's permitted elements
+    // and rule 10205's definition URLs), so the permitted set is the core one until a row
+    // says otherwise.
     /// ### Rule 10220
     /// The SBML attribute **units** may only be added to MathML **cn** elements; no other MathML elements
     /// are permitted to have the **units** attribute. An SBML package may allow the **units** attribute
@@ -676,7 +713,9 @@ impl Math {
         for cn in cn_elements {
             // We can unwrap because we selected only elements where `units` attribute is set.
             let value = cn.get_attribute("units").unwrap();
-            // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
+            // A content that is not an SId is skipped: no rule of the specification
+            // states the syntax of `ci` content (10214 and 10215 constrain the
+            // choice among identifiers), so this check does not invent one.
             let Ok(value_id) = SId::try_from(value) else {
                 continue;
             };
@@ -703,7 +742,7 @@ impl Math {
                     if let Some(first_child) = child.get_child_at(0) {
                         first_child
                             .get_attribute("definitionURL")
-                            .is_some_and(|url| url == "http://www.sbml.org/sbml/symbols/rateOf")
+                            .is_some_and(|url| url == RATE_OF_DEFINITION_URL)
                     } else {
                         false
                     }
@@ -741,31 +780,14 @@ impl Math {
     /// [AlgebraicRule](crate::core::rule::AlgebraicRule).
     pub(crate) fn apply_rule_10224(&self, issues: &mut Vec<SbmlIssue>) {
         let model = Model::for_child_element(self.xml_element()).unwrap();
-        let apply_elements = self
-            .xml_element()
-            .recursive_child_elements_filtered(|child| {
-                child.tag_name() == "apply" && {
-                    let children = child.child_elements();
-                    if children.len() < 2 {
-                        false
-                    } else {
-                        let fst = &children[0];
-                        let snd = &children[1];
-                        let is_rate_of = fst
-                            .get_attribute("definitionURL")
-                            .is_some_and(|url| url == "http://www.sbml.org/sbml/symbols/rateOf");
-                        let is_ci = snd.tag_name() == "ci";
-                        is_ci && is_rate_of
-                    }
-                }
-            });
         let assignment_rule_variables = model.assignment_rule_variables();
         let algebraic_rule_parameters = model.algebraic_rule_ci_variables();
 
-        for apply in apply_elements {
-            let ci = apply.child_elements()[1].clone(); // This is safe due to the filter expression.
+        for ci in self.rate_of_targets() {
             let value = ci.interpreted_text();
-            // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
+            // A content that is not an SId is skipped: no rule of the specification
+            // states the syntax of `ci` content (10214 and 10215 constrain the
+            // choice among identifiers), so this check does not invent one.
             let Ok(value_id) = SId::try_from(value) else {
                 continue;
             };
@@ -796,27 +818,8 @@ impl Math {
         let model = Model::for_child_element(self.xml_element()).unwrap();
         let assignment_rule_variables = model.assignment_rule_variables();
         let algebraic_ci_values = model.algebraic_rule_ci_variables();
-        let apply_elements = self
-            .xml_element()
-            .recursive_child_elements_filtered(|child| {
-                child.tag_name() == "apply" && {
-                    let children = child.child_elements();
-                    if children.len() < 2 {
-                        false
-                    } else {
-                        let fst = &children[0];
-                        let snd = &children[1];
-                        let is_rate_of = fst
-                            .get_attribute("definitionURL")
-                            .is_some_and(|url| url == "http://www.sbml.org/sbml/symbols/rateOf");
-                        let is_ci = snd.tag_name() == "ci";
-                        is_ci && is_rate_of
-                    }
-                }
-            });
 
-        for apply in apply_elements {
-            let ci = apply.child_elements()[1].clone(); // This is safe due to the filter expression.
+        for ci in self.rate_of_targets() {
             let value = ci.interpreted_text();
 
             let Some(species) = model.find_species(value.as_str()) else {
@@ -845,6 +848,36 @@ impl Math {
         }
     }
 
+    /// The `<ci>` target of every well-formed `rateOf` call in this formula: an `<apply>` whose
+    /// first child is the csymbol of [`RATE_OF_DEFINITION_URL`] and whose second child is the
+    /// `<ci>` the symbol takes.
+    ///
+    /// Rules 10224 and 10225 read the same calls, so the shape they accept is stated once here.
+    /// An `<apply>` that is not a call of this shape is rule 10223's to report.
+    fn rate_of_targets(&self) -> Vec<XmlElement> {
+        let applies = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "apply" && {
+                    let children = child.child_elements();
+                    if children.len() < 2 {
+                        false
+                    } else {
+                        let is_rate_of = children[0]
+                            .get_attribute("definitionURL")
+                            .is_some_and(|url| url == RATE_OF_DEFINITION_URL);
+                        is_rate_of && children[1].tag_name() == "ci"
+                    }
+                }
+            });
+        // The second child of a filtered `<apply>` is the `<ci>` the symbol takes; the filter
+        // guarantees it exists, and `nth` answers the question without indexing.
+        applies
+            .into_iter()
+            .filter_map(|apply| apply.child_elements().into_iter().nth(1))
+            .collect()
+    }
+
     /// ### Rule 10311
     /// The SBML *units* attribute on MathML **cn** elements must always conform to the syntax of the
     /// SBML data type **UnitSId**. Full description of the rule [here](crate::core::validation::apply_rule_10311).
@@ -859,6 +892,8 @@ impl Math {
             let value = cn.get_attribute("units");
 
             if !matches_unit_sid_pattern(value.as_deref()) {
+                // The filter above selected `<cn>` elements that have the attribute, so the
+                // value is present and the report can name it.
                 let message = format!(
                     "The [units] value ('{0}') does not conform to the syntax of UnitSId data type.",
                     value.unwrap()
@@ -880,7 +915,9 @@ impl Math {
             });
 
         for ci in ci_elements {
-            // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
+            // A content that is not an SId is skipped: no rule of the specification
+            // states the syntax of `ci` content (10214 and 10215 constrain the
+            // choice among identifiers), so this check does not invent one.
             let value = ci
                 .get_attribute("units")
                 .and_then(|it| SId::try_from(it).ok());

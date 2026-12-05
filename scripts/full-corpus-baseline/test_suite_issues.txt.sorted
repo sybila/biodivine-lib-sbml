@@ -367,6 +367,11 @@
       1 20307/20307-fail-01-04-sev2-l3v2.xml|not-validated|Informational
       1 20307/20307-fail-01-05-sev2-l3v2.xml|20307|Error
       1 20307/20307-fail-01-06-sev2-l3v2.xml|20307|Error
+      1 20401/20401-fail-01-07-sev2-l3v1.xml|20401|Error
+      1 20401/20401-fail-01-08-sev2-l3v1.xml|20401|Error
+      1 20401/20401-fail-01-10-sev2-l3v2.xml|20401|Error
+      1 20401/20401-fail-01-11-sev2-l3v2.xml|20401|Error
+      1 20413/20413-fail-01-01-sev2-l3v1.xml|20413|Error
       1 20414/20414-fail-01-01-sev2-l3v1.xml|20414|Error
       1 20414/20414-fail-01-02-sev2-l3v2.xml|20414|Error
       1 20415/20415-fail-01-01-sev2-l3v1.xml|20415|Error

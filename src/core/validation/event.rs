@@ -109,6 +109,8 @@ impl Event {
         list_of_event_assignments: &XmlList<EventAssignment>,
         issues: &mut Vec<SbmlIssue>,
     ) {
+        // The walk reaches an event assignment list only inside a model, so the lookup cannot
+        // fail.
         let model = Model::for_child_element(list_of_event_assignments.xml_element()).unwrap();
         let assignment_rule_variables = model.assignment_rule_variables();
 
