@@ -68,13 +68,27 @@ if [ ! -d "$CORPUS" ]; then
 fi
 
 # A fingerprint of the corpus, so that a snapshot recorded from one release is not compared against
-# a different release. Order-independent (the file list is sorted before it is measured).
+# a different release. Order-independent (the file list is sorted before it is measured). The counts
+# go through `tr`, because BSD `wc` (macOS) pads its output with spaces and GNU `wc` does not.
 corpus_fingerprint() {
     local dirs files bytes
-    dirs=$(find "$CORPUS" -mindepth 1 -maxdepth 1 -type d | wc -l)
-    files=$(find "$CORPUS" -type f -name '*.xml' | wc -l)
-    bytes=$(find "$CORPUS" -type f -name '*.xml' -print0 | sort -z | xargs -0 cat | wc -c)
+    dirs=$(find "$CORPUS" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d '[:space:]')
+    files=$(find "$CORPUS" -type f -name '*.xml' | wc -l | tr -d '[:space:]')
+    bytes=$(find "$CORPUS" -type f -name '*.xml' -print0 | LC_ALL=C sort -z | xargs -0 cat | wc -c \
+        | tr -d '[:space:]')
     echo "rule_dirs=$dirs xml_files=$files xml_bytes=$bytes"
+}
+
+# Sorts a report and counts its duplicate lines, in the format of GNU `uniq -c` (the count
+# right-aligned in seven columns, then one space). BSD `uniq -c` aligns the count differently, so
+# the snapshot is formatted here rather than by `uniq`, and the order is the byte order of the C
+# locale, so that the same report gives the same snapshot on every system.
+count_lines() {
+    LC_ALL=C sort "$1" | awk '
+        NR > 1 && $0 != previous { printf "%7d %s\n", count, previous; count = 0 }
+        { previous = $0; count++ }
+        END { if (NR > 0) printf "%7d %s\n", count, previous }
+    '
 }
 
 current_fingerprint=$(corpus_fingerprint)
@@ -145,7 +159,7 @@ done
 
 failed=0
 for report in "${REPORTS[@]}"; do
-    sort "$report" | uniq -c > "$workdir/$report.sorted"
+    count_lines "$report" > "$workdir/$report.sorted"
     if [ "$record" -eq 1 ]; then
         continue
     fi
