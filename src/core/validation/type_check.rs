@@ -425,9 +425,10 @@ fn namespace_is_live(xml_element: &XmlElement, namespace: crate::xml::Namespace)
     if namespace == NS_SBML_CORE {
         return true;
     }
-    let package_declaration = Sbml::try_for_child(xml_element)
-        .unwrap()
-        .declared_package_prefix(namespace);
+    let Some(document) = Sbml::try_for_child(xml_element) else {
+        return false;
+    };
+    let package_declaration = document.declared_package_prefix(namespace);
     if package_declaration.is_err() {
         // This package is not declared, hence its attributes are not relevant.
         return false;
