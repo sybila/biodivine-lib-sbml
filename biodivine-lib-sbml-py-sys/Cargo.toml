@@ -18,11 +18,12 @@ name = "biodivine_lib_sbml_sys"
 # The library this crate wraps.
 biodivine-lib-sbml = { path = ".." }
 # The XML layer keeps exactly one Python class per XML type, so the SBML wrappers return and accept
-# the XML DOM classes instead of declaring a second `Element`/`Document`. Inside the workspace both
-# sides are `path` dependencies on the checkouts next to each other (the way `biodivine-lib-sbml`
-# itself depends on `biodivine-lib-xml-dom`); after a release of both libraries this becomes the
-# same git dependency the `biodivine-sys` extension uses, pinned to a tag.
-biodivine-lib-xml-dom-py-sys = { path = "../../biodivine-lib-xml-dom/biodivine-lib-xml-dom-py-sys" }
+# the XML DOM classes instead of declaring a second `Element`/`Document`. The wrappers come from the
+# release tag of the `biodivine-lib-xml-dom` repository, the same git dependency the `biodivine-sys`
+# extension uses; the workspace manifest patches the crates.io XML DOM library to the same tag, so
+# both sides share one copy of it. Inside the `biodivine` workspace, a `[patch]` on the command line
+# replaces this source with the checkout next to this repository (see the book's `python-env`).
+biodivine-lib-xml-dom-py-sys = { git = "https://github.com/sybila/biodivine-lib-xml-dom", tag = "v0.1.1" }
 pyo3 = { version = "0.29", features = ["macros"] }
 # The same cancellation crate the library uses; the bindings register a trigger around a long
 # operation, exactly as the XML DOM wrappers do.

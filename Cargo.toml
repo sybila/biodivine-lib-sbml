@@ -2,10 +2,24 @@
 name = "biodivine-lib-sbml"
 version = "0.1.0"
 edition = "2021"
+# `biodivine-lib-xml-dom` 0.1.1 requires 1.95, so that is the floor of this crate as well. The CI
+# workflow's `min-rust-version` matches this value, and clippy reads it as its `msrv`.
+rust-version = "1.95"
+description = "Read, edit and validate SBML (Systems Biology Markup Language) documents."
+readme = "README.md"
+keywords = ["sbml", "systems-biology", "xml", "validation", "bioinformatics"]
+categories = ["parser-implementations", "science"]
+license = "MIT"
+authors = ["Samuel Pastva <sam.pastva@gmail.com>", "Sybila Laboratory <sybila@fi.muni.cz>"]
+repository = "https://github.com/sybila/biodivine-lib-sbml"
 # Keep the published crate to the files the library needs: the Python wrappers, the development
-# tooling and the test-suite harness are part of the repository, not of the crate.
+# tooling and the test-suite harness are part of the repository, not of the crate. The design
+# documents under `docs/design/` and the figures under `docs-images/` stay, because rustdoc
+# includes them (`include_str!`, `embed_doc_image`).
 exclude = [
     ".github",
+    ".pr_agent.toml",
+    ".releasenotes.yml",
     "AGENTS.md",
     ".gitignore",
     "Makefile",
@@ -16,7 +30,6 @@ exclude = [
     "sbml-test-suite",
     "spec-coverage",
     "test-inputs",
-    "docs",
     "venv",
     "test_suite_*.txt",
     "validated-rules.txt",
@@ -47,8 +60,20 @@ regex = "1.10.3"
 biodivine-lib-xml-dom = "0.1.1"
 cancel-this = { version = "0.6", default-features = false }
 thiserror = "2"
-sbml-macros = { path = "sbml-macros" }
+# Published as `biodivine-lib-sbml-macros` (the name `sbml-macros` is taken on crates.io); the
+# rename keeps `sbml_macros` as the name the sources use. It has to be published before this crate.
+sbml-macros = { package = "biodivine-lib-sbml-macros", path = "sbml-macros", version = "0.1.0" }
 embed-doc-image = "0.1.4"
 
 [dev-dependencies]
 sbml-test-suite = { path = "sbml-test-suite" }
+
+# The wrapper crate takes the XML DOM wrappers from the `biodivine-lib-xml-dom` repository (a git
+# dependency pinned to the release tag), and those wrappers depend on the XML DOM library of the
+# same checkout. Without this patch, the graph would also contain the crates.io copy of the library
+# that this crate depends on: two `biodivine_lib_xml_dom` crates, whose types do not match. The
+# patch makes the whole workspace use the tagged checkout, which is the same release. It does not
+# affect the published crate (a `[patch]` is never published), and the tag has to follow the
+# version above.
+[patch.crates-io]
+biodivine-lib-xml-dom = { git = "https://github.com/sybila/biodivine-lib-xml-dom", tag = "v0.1.1" }
