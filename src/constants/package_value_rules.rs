@@ -715,7 +715,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         attribute: "multi:identifyingParent",
         package: NS_MULTI,
         rule: "multi-10316",
-        requirement: "The value of a 'multi:identifyingParent' attribute on \\
+        requirement: "The value of a 'multi:identifyingParent' attribute on \
                       SpeciesTypeComponentIndex objects must conform to the syntax of the SBML data \
                       type 'SIdRef'.",
         constraint: ValueConstraint::SId,
