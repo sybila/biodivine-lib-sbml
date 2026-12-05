@@ -48,7 +48,7 @@ fn validate_variants(fixture: &str, attributes: &[&str]) {
 #[test]
 fn an_unreadable_strict_or_coefficient_does_not_stop_the_validation() {
     validate_variants(
-        "test-inputs/test-fbc/example_fbc.xml",
+        "test-inputs/test-fbc/strict_model.xml",
         &["fbc:strict", "fbc:coefficient"],
     );
 }
