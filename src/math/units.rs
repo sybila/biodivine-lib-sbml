@@ -35,7 +35,11 @@ const SBML_PREFIX: &str = "sbml";
 ///  * reading matches the attribute by local name, so it also finds an unprefixed or differently
 ///    prefixed `units` (which is what the validation rules do);
 ///  * writing produces the prefixed spelling `sbml:units` and declares the prefix on the element if
-///    the document does not bind it yet. An existing declaration is reused, never rewritten.
+///    the document does not bind it yet. An existing declaration is reused, never rewritten, but
+///    another *spelling* of the attribute is not: a document that carries several (an unprefixed
+///    `units` next to the prefixed one — an invalid document) is canonicalized by the write and
+///    clear halves, which account for every spelling they find, so that what a write writes is
+///    what a read reads back.
 pub struct SbmlUnits<'a> {
     element: &'a XmlElement,
 }
@@ -77,13 +81,21 @@ impl<'a> SbmlUnits<'a> {
         Self::prefixed_name(&namespace)
     }
 
-    /// The attribute exactly as the document writes it, whatever its namespace is.
-    fn existing_name(&self) -> Option<QualifiedName> {
+    /// Every spelling of the `units` attribute that the document writes on this element, whatever
+    /// its namespace is, in the order the element holds them.
+    ///
+    /// A document that breaks the specification can carry more than one spelling — an unprefixed
+    /// `units` next to the `sbml:units` the specification requires. Reading answers with the first
+    /// of them; writing and clearing have to see all of them, or a value that was overwritten or
+    /// cleared would stay readable (the write half would add `sbml:units` while the read half kept
+    /// answering with the spelling the document already had).
+    fn existing_names(&self) -> Vec<QualifiedName> {
         self.element
             .attributes()
             .keys()
-            .find(|it| it.local_name_str() == "units")
+            .filter(|it| it.local_name_str() == "units")
             .cloned()
+            .collect()
     }
 }
 
@@ -107,17 +119,19 @@ impl XmlProperty<String> for SbmlUnits<'_> {
             Ok(self.written_name())
         } else {
             Ok(self
-                .existing_name()
+                .existing_names()
+                .into_iter()
+                .next()
                 .unwrap_or_else(|| Self::prefixed_name(&Self::written_namespace())))
         }
     }
 
     fn is_set(&self) -> bool {
-        self.existing_name().is_some()
+        !self.existing_names().is_empty()
     }
 
     fn get_raw(&self) -> Option<String> {
-        let name = self.existing_name()?;
+        let name = self.existing_names().into_iter().next()?;
         self.element
             .element()
             .attribute(&name)
@@ -128,14 +142,20 @@ impl XmlProperty<String> for SbmlUnits<'_> {
         Ok(self.get_raw())
     }
 
+    /// Removes every spelling of the attribute, so that a document which carries more than one is
+    /// cleared completely rather than left with the spelling the first lookup found.
     fn clear(&self) -> Result<(), String> {
-        if let Some(name) = self.existing_name() {
+        for name in self.existing_names() {
             self.element.element().remove_attribute(&name);
         }
         Ok(())
     }
 
+    /// Writes the prefixed spelling after removing every other one, so that what this method
+    /// writes is what [`SbmlUnits::get_raw`] reads back even on a document that carried another
+    /// spelling (an unprefixed `units`, for example).
     fn set_raw(&self, value: String) -> Result<(), String> {
+        self.clear()?;
         let name = self.written_name();
         self.element
             .element()

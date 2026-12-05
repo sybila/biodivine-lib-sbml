@@ -1148,6 +1148,56 @@ fn a_read_only_units_name_leaves_the_document_alone() {
     assert!(node.to_string().contains("xmlns:sbml="));
 }
 
+/// Writing and clearing account for every spelling of the `units` attribute.
+///
+/// A document that breaks the specification can carry more than one spelling of it (an unprefixed
+/// `units` next to the required `sbml:units`). The read half answers with the first spelling, so
+/// the write and clear halves have to see all of them: otherwise a written value stays unreadable
+/// behind the spelling the document already had, and a cleared attribute stays set.
+#[test]
+fn writing_and_clearing_see_every_spelling_of_units() {
+    // One nonstandard spelling: writing makes the prefixed form the only one, and the read half
+    // agrees with what was written.
+    let source = format!("<cn xmlns=\"{URL_MATHML}\" units=\"mM\">1</cn>");
+    let probe = Document::parse_string(&source).expect("The probe is well-formed XML.");
+    let element = XmlElement::new(probe.root().expect("a root"));
+    let cn = match MathNode::try_from_element(element).expect("a `cn` node") {
+        MathNode::Cn(cn) => cn,
+        other => panic!("the probe is a `cn`, found {}", other.element_name()),
+    };
+    assert_eq!(cn.units().get(), Some("mM".to_string()));
+    cn.units().set_some(&"mole".to_string());
+    assert_eq!(
+        cn.units().get(),
+        Some("mole".to_string()),
+        "what a write writes is what a read reads back"
+    );
+    let written = cn.xml_element().element().to_string();
+    assert_eq!(
+        written.matches("units").count(),
+        1,
+        "one spelling: {written}"
+    );
+    assert!(written.contains("sbml:units=\"mole\""), "{written}");
+
+    // Two spellings: clearing removes both, not just the first one the lookup finds.
+    let source = format!(
+        "<cn xmlns=\"{URL_MATHML}\" xmlns:sbml=\"{URL_SBML_CORE}\" units=\"mM\" \
+         sbml:units=\"mole\">1</cn>"
+    );
+    let probe = Document::parse_string(&source).expect("The probe is well-formed XML.");
+    let element = XmlElement::new(probe.root().expect("a root"));
+    let cn = match MathNode::try_from_element(element).expect("a `cn` node") {
+        MathNode::Cn(cn) => cn,
+        other => panic!("the probe is a `cn`, found {}", other.element_name()),
+    };
+    assert!(cn.units().is_set());
+    cn.units().clear().expect("clearing cannot fail");
+    assert!(!cn.units().is_set(), "clear clears every spelling");
+    let cleared = cn.xml_element().element().to_string();
+    assert!(!cleared.contains("units"), "no spelling remains: {cleared}");
+}
+
 // ---------------------------------------------------------------------------------------------
 // The formula sites of the object model
 // ---------------------------------------------------------------------------------------------
