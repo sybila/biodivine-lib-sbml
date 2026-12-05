@@ -2452,3 +2452,52 @@ fn a_trigger_that_fires_during_the_document_pass_stops_it() {
     });
     assert!(matches!(result, Err(SbmlError::Cancelled(_))), "{result:?}");
 }
+
+/// The document pass of the package runs for every document that declares it, including one whose
+/// type check failed. A missing required attribute or a malformed value is the type check's to
+/// report; the pass reads around it, so the validation still returns a report instead of
+/// panicking. Without the package namespace, the same documents always validated.
+#[test]
+fn a_missing_or_malformed_attribute_does_not_stop_the_document_pass() {
+    let cases = [
+        (
+            "a compartment without an id",
+            r#"<listOfCompartments><compartment constant="true"/></listOfCompartments>"#,
+        ),
+        (
+            "a parameter without an id",
+            r#"<listOfParameters><parameter constant="true"/></listOfParameters>"#,
+        ),
+        (
+            "a species without an id",
+            r#"<listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfSpecies><species compartment="c" hasOnlySubstanceUnits="false"
+                 boundaryCondition="false" constant="false"/></listOfSpecies>"#,
+        ),
+        (
+            "a reaction without an id",
+            r#"<listOfReactions><reaction reversible="false"/></listOfReactions>"#,
+        ),
+        (
+            "a malformed multi:speciesType",
+            r#"<listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfSpecies><species id="s" compartment="c" hasOnlySubstanceUnits="false"
+                 boundaryCondition="false" constant="false" multi:speciesType="1 bad"/>
+               </listOfSpecies>"#,
+        ),
+    ];
+    for (case, body) in cases {
+        let source = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                     xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1"
+                     level="3" version="1" multi:required="true">
+                 <model id="m">{body}</model>
+               </sbml>"#
+        );
+        let document = Sbml::read_str(&source).expect("the document is well formed");
+        let issues = document
+            .validate()
+            .unwrap_or_else(|error| panic!("{case}: validation cannot be cancelled here: {error}"));
+        assert!(!issues.is_empty(), "{case}: the problem is reported");
+    }
+}

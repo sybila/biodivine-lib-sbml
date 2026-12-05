@@ -21,8 +21,7 @@ use crate::multi::{
     SpeciesTypeInstance, SubListOfSpeciesFeatures,
 };
 use crate::xml::{
-    OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlElement, XmlList, XmlProperty,
-    XmlSupertype, XmlWrapper,
+    OptionalXmlChild, XmlElement, XmlList, XmlProperty, XmlPropertyType, XmlSupertype, XmlWrapper,
 };
 use crate::{CancellationCheck, SbmlIssue, SbmlResult};
 
@@ -219,6 +218,29 @@ fn multi_attribute(element: &XmlElement, name: &str) -> Option<String> {
         })
 }
 
+/// Reads a typed attribute without the panics of `get`.
+///
+/// This pass runs on every document that declares the package, including a document whose type
+/// check failed: a missing required attribute (a compartment without an `id`) or a malformed value
+/// is reported by the type check, and the pass has to keep going rather than abort the validation.
+/// So every typed attribute here is read through this method, which gives `None` for both, instead
+/// of the accessor's `get`, which panics on them. The pass then skips the rule that needed the
+/// value, because a missing value is not a wrong one.
+trait ReadLeniently<T> {
+    fn read(&self) -> Option<T>;
+}
+
+impl<T: XmlPropertyType, P: XmlProperty<T>> ReadLeniently<T> for P {
+    fn read(&self) -> Option<T> {
+        self.get_checked().ok().flatten()
+    }
+}
+
+/// An identifier read by [`ReadLeniently::read`], as a message quotes it.
+fn shown_id(id: Option<SId>) -> String {
+    id.map_or_else(|| "<no id>".to_string(), |it| it.to_string())
+}
+
 impl ModelIndex {
     fn new(model: XmlElement) -> Self {
         let typed = Model::from(model.clone());
@@ -234,18 +256,12 @@ impl ModelIndex {
             }
         }
         ModelIndex {
-            species_type_by_id: positions_by_id(&species_types, |it| {
-                it.id().get_checked().ok().flatten()
-            }),
-            compartment_by_id: positions_by_id(&compartments, |it| {
-                it.id().get_checked().ok().flatten()
-            }),
-            parameter_by_id: positions_by_id(&parameters, |it| {
-                it.id().get_checked().ok().flatten()
-            }),
-            species_by_id: positions_by_id(&species, |it| it.id().get_checked().ok().flatten()),
+            species_type_by_id: positions_by_id(&species_types, |it| it.id().read()),
+            compartment_by_id: positions_by_id(&compartments, |it| it.id().read()),
+            parameter_by_id: positions_by_id(&parameters, |it| it.id().read()),
+            species_by_id: positions_by_id(&species, |it| it.id().read()),
             compartment_reference_by_id: positions_by_id(&compartment_references, |(_, it)| {
-                it.id().get_checked().ok().flatten()
+                it.id().read()
             }),
             model: typed,
             species_types,
@@ -473,7 +489,7 @@ fn element_local_checks(
     }
     for species in &index.species {
         check.tick()?;
-        let has_type = species.species_type().get().is_some();
+        let has_type = species.species_type().read().is_some();
         if !has_type && species.outward_binding_sites().get().is_some() {
             issues.push(SbmlIssue::new(
                 "multi-21213",
@@ -481,7 +497,7 @@ fn element_local_checks(
                 format!(
                     "The species '{}' has a <multi:listOfOutwardBindingSites> and does not write \
                      the required attribute 'multi:speciesType'.",
-                    species.id().get()
+                    shown_id(species.id().read())
                 ),
             ));
         }
@@ -492,7 +508,7 @@ fn element_local_checks(
                 format!(
                     "The species '{}' has a <multi:listOfSpeciesFeatures> and does not write the \
                      required attribute 'multi:speciesType'.",
-                    species.id().get()
+                    shown_id(species.id().read())
                 ),
             ));
         }
@@ -528,40 +544,39 @@ fn identifier_checks(
     let mut claim_core = |element: &XmlElement, id: &str| {
         core.insert(id.to_string(), element.clone());
     };
-    if let Some(model_id) = index.model.id().get() {
+    if let Some(model_id) = index.model.id().read() {
         claim_core(&index.model.xml_element().clone(), model_id.as_str());
     }
     for compartment in &index.compartments {
         check.tick()?;
-        claim_core(
-            &compartment.xml_element().clone(),
-            compartment.id().get().as_str(),
-        );
+        if let Some(id) = compartment.id().read() {
+            claim_core(&compartment.xml_element().clone(), id.as_str());
+        }
     }
     for parameter in &index.parameters {
         check.tick()?;
-        claim_core(
-            &parameter.xml_element().clone(),
-            parameter.id().get().as_str(),
-        );
+        if let Some(id) = parameter.id().read() {
+            claim_core(&parameter.xml_element().clone(), id.as_str());
+        }
     }
     for species in &index.species {
         check.tick()?;
-        claim_core(&species.xml_element().clone(), species.id().get().as_str());
+        if let Some(id) = species.id().read() {
+            claim_core(&species.xml_element().clone(), id.as_str());
+        }
     }
     for reaction in &index.reactions {
         check.tick()?;
-        claim_core(
-            &reaction.xml_element().clone(),
-            reaction.id().get().as_str(),
-        );
+        if let Some(id) = reaction.id().read() {
+            claim_core(&reaction.xml_element().clone(), id.as_str());
+        }
         for reference in reaction
             .reactants()
             .get()
             .map(|it| it.as_vec())
             .unwrap_or_default()
         {
-            if let Some(id) = reference.id().get() {
+            if let Some(id) = reference.id().read() {
                 claim_core(&reference.xml_element().clone(), id.as_str());
             }
         }
@@ -571,7 +586,7 @@ fn identifier_checks(
             .map(|it| it.as_vec())
             .unwrap_or_default()
         {
-            if let Some(id) = reference.id().get() {
+            if let Some(id) = reference.id().read() {
                 claim_core(&reference.xml_element().clone(), id.as_str());
             }
         }
@@ -647,18 +662,18 @@ fn identifier_checks(
         if let Some(list) = species.species_features().get() {
             for item in list.as_vec() {
                 if let Some(feature) = item.try_downcast::<SpeciesFeature>() {
-                    if let Some(id) = feature.id().get() {
+                    if let Some(id) = feature.id().read() {
                         owned.push((
                             id.to_string(),
                             Owned::Feature(feature.xml_element().clone()),
                         ));
                     }
                 } else if let Some(group) = item.try_downcast::<SubListOfSpeciesFeatures>() {
-                    if let Some(id) = group.id().get() {
+                    if let Some(id) = group.id().read() {
                         owned.push((id.to_string(), Owned::Group(group.xml_element().clone())));
                     }
                     for feature in group.species_features() {
-                        if let Some(id) = feature.id().get() {
+                        if let Some(id) = feature.id().read() {
                             owned.push((
                                 id.to_string(),
                                 Owned::Feature(feature.xml_element().clone()),
@@ -678,7 +693,7 @@ fn identifier_checks(
                 let message = format!(
                     "The multi identifier '{id}' is used by two objects of the species '{}'. The \
                      other one is <{}>.",
-                    species.id().get(),
+                    shown_id(species.id().read()),
                     first.tag_name().as_str()
                 );
                 //  The rule is the rule of the class that declares the identifier.
@@ -756,7 +771,7 @@ fn species_type_checks(
         check.tick()?;
         let element = species_type.xml_element().clone();
         //  multi-20404: the compartment a species type names must exist.
-        if let Some(compartment) = species_type.compartment().get() {
+        if let Some(compartment) = species_type.compartment().read() {
             if index.compartment(&compartment).is_none() {
                 issues.push(SbmlIssue::new(
                     "multi-20404",
@@ -968,7 +983,7 @@ fn species_checks(
 ) -> SbmlResult<()> {
     for species in &index.species {
         check.tick()?;
-        let Some(type_id) = species.species_type().get() else {
+        let Some(type_id) = species.species_type().read() else {
             continue;
         };
         let Some(species_type) = index.species_type(&type_id) else {
@@ -978,7 +993,7 @@ fn species_checks(
                 format!(
                     "The species '{}' names the species type '{type_id}', which the model does not \
                      define.",
-                    species.id().get()
+                    shown_id(species.id().read())
                 ),
             ));
             continue;
@@ -1018,7 +1033,7 @@ fn species_checks(
                                      'multi:component=\"{component}\"', which is not a component of \
                                      the species type '{}' of the species '{}'.",
                                     package_id(&species_type.xml_element().clone()),
-                                    species.id().get()
+                                    shown_id(species.id().read())
                                 ),
                             ));
                         }
@@ -1090,7 +1105,7 @@ fn check_feature(
     //  belongs to, or by a species type reachable through its instances and component indexes.
     let found = host_types
         .iter()
-        .find(|it| it.id().get() == type_id)
+        .find(|it| it.id().read().as_ref() == Some(&type_id))
         .cloned();
     if found.is_none() {
         issues.push(SbmlIssue::new(
@@ -1150,7 +1165,10 @@ fn check_feature(
             let Some(name) = attribute_id(&value_element, "value") else {
                 continue;
             };
-            if !permitted.iter().any(|it| it.id().get() == name) {
+            if !permitted
+                .iter()
+                .any(|it| it.id().read().as_ref() == Some(&name))
+            {
                 issues.push(SbmlIssue::new(
                     "multi-21504",
                     &value_element,
@@ -1224,7 +1242,7 @@ fn compartment_checks(
         check.tick()?;
         let element = compartment.xml_element().clone();
         if attribute_bool(&element, "isType") == Some(true)
-            && compartment.compartment_type().get().is_some()
+            && compartment.compartment_type().read().is_some()
         {
             issues.push(SbmlIssue::new(
                 "multi-20305",
@@ -1232,7 +1250,7 @@ fn compartment_checks(
                 format!(
                     "The compartment '{}' has 'multi:isType=\"true\"' and also names a \
                      'multi:compartmentType', which a compartment type is not permitted to have.",
-                    compartment.id().get()
+                    shown_id(compartment.id().read())
                 ),
             ));
         }
@@ -1266,7 +1284,7 @@ fn compartment_checks(
                         "The compartment reference is in the compartment '{}', which has \
                          'multi:isType=\"{parent_is_type}\"', and names the compartment '{target}', \
                          which has 'multi:isType=\"{target_is_type}\"'. The two have to agree.",
-                        compartment.id().get()
+                        shown_id(compartment.id().read())
                     ),
                 ));
             }
@@ -1310,9 +1328,15 @@ fn compartment_checks(
     let mut edges: BTreeMap<String, Vec<(String, XmlElement)>> = BTreeMap::new();
     for (compartment, reference) in references {
         check.tick()?;
-        if let Some(target) = attribute_id(&reference.xml_element().clone(), "compartment") {
+        // A compartment without an identifier cannot be the target of a reference, so it cannot
+        // close a cycle either; the type check reports the missing identifier.
+        let source = compartment.id().read();
+        if let (Some(source), Some(target)) = (
+            source,
+            attribute_id(&reference.xml_element().clone(), "compartment"),
+        ) {
             edges
-                .entry(compartment.id().get().to_string())
+                .entry(source.to_string())
                 .or_default()
                 .push((target.to_string(), reference.xml_element().clone()));
         }
@@ -1363,7 +1387,7 @@ fn reaction_checks(
             .map(|it| it.as_vec())
             .unwrap_or_default()
         {
-            if let Some(id) = reference.id().get() {
+            if let Some(id) = reference.id().read() {
                 identifiers.insert(id.to_string());
             }
         }
@@ -1373,13 +1397,13 @@ fn reaction_checks(
             .map(|it| it.as_vec())
             .unwrap_or_default()
         {
-            if let Some(id) = reference.id().get() {
+            if let Some(id) = reference.id().read() {
                 identifiers.insert(id.to_string());
             }
         }
         if let Some(list) = reaction.modifiers().get() {
             for reference in list.as_vec() {
-                if let Some(id) = SBase::id(&reference).get() {
+                if let Some(id) = SBase::id(&reference).read() {
                     identifiers.insert(id.to_string());
                 }
             }
@@ -1399,7 +1423,7 @@ fn reaction_checks(
                             format!(
                                 "The <ci> element names 'multi:speciesReference=\"{name}\"', which \
                                  is not the identifier of a species reference of the reaction '{}'.",
-                                reaction.id().get()
+                                shown_id(reaction.id().read())
                             ),
                         ));
                     }
@@ -1414,7 +1438,7 @@ fn reaction_checks(
         //  multi-21702: every class of species reference may name a compartment reference of the
         //  model, and a reactant is one of the three classes.
         for reactant in &reactants {
-            if let Some(reference) = reactant.compartment_reference().get() {
+            if let Some(reference) = reactant.compartment_reference().read() {
                 if index.compartment_reference(&reference).is_none() {
                     issues.push(SbmlIssue::new(
                         "multi-21702",
@@ -1438,7 +1462,7 @@ fn reaction_checks(
                     check_component_map(index, &reactants, &product, &map, issues);
                 }
             }
-            if let Some(reference) = product.compartment_reference().get() {
+            if let Some(reference) = product.compartment_reference().read() {
                 if index.compartment_reference(&reference).is_none() {
                     issues.push(SbmlIssue::new(
                         "multi-21702",
@@ -1453,7 +1477,7 @@ fn reaction_checks(
         }
         if let Some(list) = reaction.modifiers().get() {
             for modifier in list.as_vec() {
-                if let Some(reference) = modifier.compartment_reference().get() {
+                if let Some(reference) = modifier.compartment_reference().read() {
                     if index.compartment_reference(&reference).is_none() {
                         issues.push(SbmlIssue::new(
                             "multi-21702",
@@ -1485,7 +1509,7 @@ fn check_component_map(
     };
     let Some(reference) = reactants
         .iter()
-        .find(|it| it.id().get().as_ref() == Some(&reactant))
+        .find(|it| it.id().read().as_ref() == Some(&reactant))
     else {
         issues.push(SbmlIssue::new(
             "multi-21904",
@@ -1497,9 +1521,12 @@ fn check_component_map(
         ));
         return;
     };
-    let species = index.species(&reference.species().get()).cloned();
+    let species = reference
+        .species()
+        .read()
+        .and_then(|id| index.species(&id).cloned());
     if let Some(species) = &species {
-        if let Some(type_id) = species.species_type().get() {
+        if let Some(type_id) = species.species_type().read() {
             if let Some(species_type) = index.species_type(&type_id) {
                 if let Some(component) = attribute_id(&element, "reactantComponent") {
                     if index.component(species_type, component.as_str()).is_none() {
@@ -1511,7 +1538,7 @@ fn check_component_map(
                                  'multi:reactantComponent=\"{component}\"', which is not a \
                                  component of the species type '{}' of the species '{}'.",
                                 package_id(&species_type.xml_element().clone()),
-                                species.id().get()
+                                shown_id(species.id().read())
                             ),
                         ));
                     }
@@ -1521,8 +1548,9 @@ fn check_component_map(
     }
     let product_type = species
         .as_ref()
-        .and_then(|_| index.species(&product.species().get()).cloned())
-        .and_then(|it| it.species_type().get())
+        .and_then(|_| product.species().read())
+        .and_then(|id| index.species(&id).cloned())
+        .and_then(|it| it.species_type().read())
         .and_then(|it| index.species_type(&it).cloned());
     if let Some(product_type) = product_type {
         if let Some(component) = attribute_id(&element, "productComponent") {
