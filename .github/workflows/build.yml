@@ -1,131 +1,65 @@
 name: build
 
-# This should ensure that the workflow won't run on `dev-*` branches, but will
-# otherwise execute on any other branch and any pull request (including from dev
-# branches).
+# This should ensure that the workflow won't run on `feat/*`, `fix/*` and `chore/*` branches, but will
+# otherwise execute on any other branch and any pull request.
 on:
   push:
     branches-ignore:
-      - 'dev-*'
+      - '**/feat/*'
+      - '**/fix/*'
+      - '**/chore/*'
   pull_request:
     branches:
       - '*'
 
 env:
-  # A fixed version used for testing, so that the builds don't
-  # spontaneously break after a few years.
-  # Make sure to update this from time to time.
-  RUST_VERSION: "1.77.0"
+  # The same pinned toolchain as the `rust-version` of the shared workflow below.
+  RUST_VERSION: "1.99.0"
+  # The release of the SBML syntactic test suite that the `sbml-test-suite` job runs.
+  SBML_TEST_SUITE: "https://github.com/sbmlteam/sbml-test-suite/releases/download/3.4.0/syntactic_tests.v3.4.0.zip"
 
 jobs:
-  # Check formatting
-  fmt:
-    name: Rustfmt
-    runs-on: ubuntu-latest
-    env:
-      RUSTFLAGS: "-D warnings"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-          components: rustfmt
-      - run: cargo fmt --all -- --check
+  # Formatting, docs, build check, tests, clippy, the minimum supported Rust version and code
+  # coverage, from the workflow shared by the Biodivine libraries.
+  validate:
+    uses: sybila/github-workflows/.github/workflows/rust-build-and-check.yml@main
+    with:
+      rust-version: "1.99.0"
+      min-rust-version: "1.95.0"
+      # Not `--all-features`: the `sbml_test_suite` feature runs the whole SBML syntactic test
+      # suite as a unit test, which needs the suite unpacked in `./syntactic`. The shared workflow
+      # does not download it; the `sbml-test-suite` job below runs the suite instead. The crate
+      # has no default features, so this builds and tests exactly the default configuration.
+      features: "--no-default-features"
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      # Lets the shared workflow push `cargo fmt` fixes to pull request branches (optional).
+      FORMAT_PUSH_TOKEN: ${{ secrets.FORMAT_PUSH_TOKEN }}
 
-  # Run basic code validity check.
-  check:
-    needs: fmt
-    name: Check
-    runs-on: ubuntu-latest
-    env:
-      RUSTFLAGS: "-D warnings"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-      - run: cargo check --all-features
-
-  # Run all tests
-  test:
-    needs: check
-    name: Test Suite
-    runs-on: ubuntu-latest
-    env:
-      RUSTFLAGS: "-D warnings"
-    steps:
-      - uses: actions/checkout@v4
-      - run: wget https://github.com/sbmlteam/sbml-test-suite/releases/download/3.4.0/syntactic_tests.v3.4.0.zip
-      - run: unzip syntactic_tests.v3.4.0.zip
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-          components: rustfmt
-      - run: cargo test --all-features --release
-
-  # Check code style
-  clippy:
-    needs: check
-    name: Clippy
-    runs-on: ubuntu-latest
-    env:
-      RUSTFLAGS: "-D warnings"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-          components: clippy
-      - run: cargo clippy --all-features
-
-  # Run SBML test suite
+  # Runs the SBML syntactic test suite with the rules this crate checks (`validated-rules.txt`):
+  # the run fails when an enabled rule disagrees with the expectations of the suite. The reports
+  # are uploaded as an artifact either way.
   sbml-test-suite:
-    needs: check
     name: SBML Test Suite
     runs-on: ubuntu-latest
     env:
       RUSTFLAGS: "-D warnings"
     steps:
-      - uses: actions/checkout@v4
-      - run: wget https://github.com/sbmlteam/sbml-test-suite/releases/download/3.4.0/syntactic_tests.v3.4.0.zip
-      - run: unzip syntactic_tests.v3.4.0.zip
+      - uses: actions/checkout@v5
+      - run: wget --no-verbose "$SBML_TEST_SUITE" -O syntactic_tests.zip
+      - run: unzip -q syntactic_tests.zip
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          components: rustfmt
-      - run: cargo run --release --example test-suite-syntactic -- `cat validated-rules.txt`
-      - run: zip test-results.zip ./test_suite_error.txt ./test_suite_info.txt ./test_suite_warning.txt
+      # `validated-rules.txt` also holds comments and disabled rules; only the bare rule ids are
+      # passed to the harness (the same filter as `make examples` and `scripts/verify.sh`).
+      - run: |
+          cargo run --release --example test-suite-syntactic -- \
+            $(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt | tr '\n' ' ')
+      - run: zip test-results.zip ./test_suite_*.txt
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: results
+          name: sbml-test-suite-results
           path: ./test-results.zip
-
-  # Compute code coverage
-  codecov:
-    needs: test
-    name: Code coverage
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      # Should allow tarpaulin to also measure coverage for the SBML test suite.
-      - run: wget https://github.com/sbmlteam/sbml-test-suite/releases/download/3.4.0/syntactic_tests.v3.4.0.zip
-      - run: unzip syntactic_tests.v3.4.0.zip
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-      # Install action using cargo-binstall, which is faster because we don't have to compile tarpaulin every time.
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-tarpaulin
-      - run: cargo tarpaulin --verbose --lib --examples --release --all-features --out xml
-      - name: Upload to codecov.io
-        uses: codecov/codecov-action@v4
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-      - name: Archive code coverage results
-        uses: actions/upload-artifact@v4
-        with:
-          name: code-coverage-report
-          path: cobertura.xml

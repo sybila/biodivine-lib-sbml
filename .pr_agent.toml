@@ -1,0 +1,34 @@
+# Repository-level configuration for PR-Agent (https://docs.pr-agent.ai).
+#
+# Endpoint, model and credentials are deliberately not configured here: those are
+# host-controlled settings supplied through the GitHub Actions variables and secrets that are
+# documented in `.github/workflows/pr-review.yml`.
+
+[ignore]
+# Generated artifacts (each has a `--check` gate that keeps it in step with its source), recorded
+# corpus snapshots and test fixtures: reviewing the change that produces them is enough.
+glob = [
+    "spec-coverage/**",
+    "test-inputs/**",
+    "scripts/full-corpus-baseline/**",
+    "docs/design/rule-coverage.md",
+    "biodivine-lib-sbml-py-sys/BINDINGS.md",
+    "biodivine-lib-sbml-py-sys/src/generated/**",
+]
+
+[pr_reviewer]
+# AGENTS.md is included as context by default, and remains the source of truth for conventions.
+# These instructions only add the review focus that is specific to this repository.
+extra_instructions = """
+Project-specific review focus:
+
+- SBML semantics: when a change affects how an SBML object is read, written or validated, check it
+  against the specification summary in docs/design/specification.md and the rule descriptions in
+  src/validation/rules.rs. A new or changed rule must be registered in the rule table, emitted by a
+  check and enabled (or explained) in validated-rules.txt.
+- Documentation numbers: docs/design/package-coverage.md and the module documentation must change in
+  the same pull request as the package or rule they describe.
+- Generated artifacts must be regenerated, not edited by hand.
+- Bindings parity: a change to the public Rust API should be mirrored in biodivine-lib-sbml-py-sys
+  (BINDINGS.md and the generated wrappers) and in the downstream biodivine.sbml Python module.
+"""
