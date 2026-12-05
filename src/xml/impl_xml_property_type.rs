@@ -25,7 +25,7 @@ impl XmlPropertyType for String {
     }
 }
 
-/// A "trivial conversion between an XML attribute and a `bool`.
+/// A "trivial" conversion between an XML attribute and a `bool`.
 ///
 /// Note that (per specification), both `0/1` and `true/false` are allowed here. However, when
 /// writing, `true/false` notation is preferred. This ensures that the output is compatible with
@@ -53,8 +53,8 @@ impl XmlPropertyType for bool {
 /// A "trivial" conversion between an XML attribute and a `i32` integer (`int` type in the SBML
 /// specification).
 ///
-/// As far as I know, the default algorithm for parsing/printing integers should be equivalent
-/// to the representation expected by SBML.
+/// The standard parsing and printing of Rust integers matches the decimal representation the
+/// SBML specification expects.
 ///
 /// ## Specification
 ///  - Section 3.1.3
@@ -78,6 +78,11 @@ impl XmlPropertyType for i32 {
     }
 }
 
+/// A "trivial" conversion between an XML attribute and a `u32` integer (`nonNegativeInteger`
+/// type in the SBML specification).
+///
+/// ## Specification
+///  - Section 3.1.4
 impl XmlPropertyType for u32 {
     fn try_get(value: Option<&str>) -> Result<Option<Self>, String> {
         if let Some(value) = value {

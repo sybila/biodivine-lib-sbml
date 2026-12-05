@@ -24,6 +24,30 @@ pub(crate) fn resolve_attribute_name(
 /// Any [XmlProperty] object provides type-safe access to a single XML attribute
 /// of an underlying tag.
 ///
+/// ## Example
+///
+/// The accessors of the object model are [XmlProperty] instances: `id` of a compartment is
+/// a required property, and the accessor reads and writes the attribute behind it.
+///
+/// ```
+/// use biodivine_lib_sbml::core::{Compartment, SId};
+/// use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty, XmlProperty};
+/// use biodivine_lib_sbml::Sbml;
+///
+/// let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
+/// let model = document.model().get().expect("the document has a model");
+/// let compartment = model.compartments().get().expect("a list").get(0);
+///
+/// let id = compartment.id();
+/// assert_eq!(id.get().to_string(), "comp1");
+/// assert!(id.is_set());
+/// id.clear().expect("a core attribute can always be erased");
+/// assert!(!id.is_set());
+/// let other = SId::try_from("other".to_string()).expect("a valid identifier");
+/// id.set(&other);
+/// assert_eq!(id.get().to_string(), "other");
+/// ```
+///
 /// Note that implementations of [XmlProperty] do not store the value of the attribute.
 /// Instead, [XmlProperty] objects maintain a reference to the underlying [XmlElement] and
 /// manipulate this element directly.

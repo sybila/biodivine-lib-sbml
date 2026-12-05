@@ -5,6 +5,29 @@ use crate::xml::{SbmlObject, XmlWrapper};
 /// In general, we expect the classic OOP substitution principle to hold. That is, every instance
 /// of a sub-type can be used as a valid instance of the super type. However, casting a super type
 /// into a sub-type involves a runtime check and can fail.
+///
+/// ## Example
+///
+/// The rule types of the core are one such hierarchy: an `<assignmentRule>` element is one of
+/// the three kinds of rule, and the checked conversions say which kind an element is.
+///
+/// ```
+/// use biodivine_lib_sbml::core::{AbstractRule, AssignmentRule};
+/// use biodivine_lib_sbml::xml::{XmlSubtype, XmlSupertype, XmlWrapper};
+/// use biodivine_lib_sbml::Sbml;
+///
+/// let document = Sbml::default();
+///
+/// // The cast to the super type always succeeds, and the checked cast back says which
+/// // kind of rule the element is.
+/// let assignment = AssignmentRule::new_empty(document.xml_element().document());
+/// let rule: AbstractRule = assignment.upcast();
+/// assert!(rule.try_downcast::<AssignmentRule>().is_some());
+///
+/// // The checked cast of the wrong kind answers `None`; the unchecked one panics.
+/// let algebraic = AbstractRule::default(document.xml_element().document(), "algebraicRule");
+/// assert!(algebraic.try_downcast::<AssignmentRule>().is_none());
+/// ```
 pub trait XmlSubtype<Super: XmlSupertype>: XmlWrapper {
     /// Try to cast the value of `Super` type as `Self`.
     ///
@@ -13,7 +36,11 @@ pub trait XmlSubtype<Super: XmlSupertype>: XmlWrapper {
     fn try_cast_from_super(value: &Super) -> Option<Self>;
 
     /// Create a value of `Self` from the provided `Super` type.
-    /// Panics when the cast is not successful.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the cast is not successful, i.e. when the XML tag of `value` is not
+    /// one that `Self` recognizes.
     fn cast_from_super(value: &Super) -> Self {
         Self::try_cast_from_super(value).unwrap_or_else(|| {
             panic!(
@@ -48,7 +75,11 @@ pub trait XmlSupertype: XmlWrapper {
     }
 
     /// Cast the value of `Self` as the value of `Sub` type.
-    /// Panics when the cast is unsuccessful.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the cast is unsuccessful; see [XmlSubtype::cast_from_super] for the
+    /// condition.
     ///
     /// See also [XmlSubtype::cast_from_super].
     fn downcast<Sub: XmlSubtype<Self>>(&self) -> Sub {

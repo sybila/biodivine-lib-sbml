@@ -10,6 +10,32 @@ use biodivine_lib_xml_dom::Document;
 /// subtype/supertype casts, and the package-declaration helpers all work with any [XmlWrapper],
 /// while the element API itself lives in exactly one place, on [XmlElement].
 ///
+/// ## Example
+///
+/// A function that works with *any* object of the model takes the trait as its bound, and reads
+/// the XML of the object through the element:
+///
+/// ```
+/// use biodivine_lib_sbml::core::Compartment;
+/// use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlWrapper};
+/// use biodivine_lib_sbml::Sbml;
+///
+/// fn tag_name_of<T: XmlWrapper>(object: &T) -> String {
+///     object.xml_element().tag_name()
+/// }
+///
+/// let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
+/// let model = document.model().get().expect("the document has a model");
+/// let compartment = model.compartments().get().expect("a list").get(0);
+/// assert_eq!(tag_name_of(&compartment), "compartment");
+///
+/// // The conversions of the trait go both ways, and they never fail: an `XmlElement` becomes
+/// // the wrapper of any type, and the wrapper gives the element back.
+/// let element = compartment.xml_element().clone();
+/// let other: Compartment = Compartment::from(element.clone());
+/// assert_eq!(tag_name_of(&other), "compartment");
+/// ```
+///
 /// The type safety offered by a wrapper is checked when the properties or children of the element
 /// are read or written; creating a wrapper does not by itself verify that the element has the
 /// expected structure. Converting an arbitrary [XmlElement] into a wrapper `T` is a plain

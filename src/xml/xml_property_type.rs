@@ -32,6 +32,59 @@
 /// optional types. Instead, the "optional-ness" is handled through a higher level abstraction,
 /// such as the XML property and child traits. In particular, in this setting, a missing
 /// attribute value is never read as an error.
+///
+/// ## Example
+///
+/// A custom attribute type is an implementation of this trait, and the property accessors
+/// ([`OptionalProperty`](crate::xml::OptionalProperty) and friends) read and write it through
+/// the two conversions:
+///
+/// ```
+/// use biodivine_lib_sbml::xml::{
+///     OptionalProperty, OptionalXmlProperty, XmlElement, XmlProperty, XmlPropertyType,
+///     XmlWrapper,
+/// };
+/// use biodivine_lib_sbml::{NS_SBML_CORE, Sbml};
+///
+/// /// A custom attribute type: the values `on` and `off`, written by the specification
+/// /// of a hypothetical package.
+/// #[derive(Debug, PartialEq)]
+/// enum Flag {
+///     On,
+///     Off,
+/// }
+///
+/// impl XmlPropertyType for Flag {
+///     fn try_get(value: Option<&str>) -> Result<Option<Self>, String> {
+///         match value {
+///             Some("on") => Ok(Some(Flag::On)),
+///             Some("off") => Ok(Some(Flag::Off)),
+///             Some(other) => Err(format!("`{other}` is neither `on` nor `off`.")),
+///             None => Ok(None),
+///         }
+///     }
+///
+///     fn set(&self) -> Option<String> {
+///         Some(match self {
+///             Flag::On => "on".to_string(),
+///             Flag::Off => "off".to_string(),
+///         })
+///     }
+/// }
+///
+/// let document = Sbml::default();
+/// let element = XmlElement::new_qualified(
+///     document.xml_element().document(),
+///     "flag",
+///     NS_SBML_CORE,
+/// );
+/// let state = OptionalProperty::<Flag>::new(&element, "state");
+///
+/// assert!(!state.is_set());
+/// state.set_some(&Flag::On);
+/// assert_eq!(state.get(), Some(Flag::On));
+/// assert_eq!(element.get_attribute("state").as_deref(), Some("on"));
+/// ```
 pub trait XmlPropertyType: Sized {
     /// Try to read a value of type `Self` from an optional XML attribute value, or give
     /// a [String] explaining the error.
