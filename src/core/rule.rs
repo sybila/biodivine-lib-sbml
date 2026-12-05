@@ -10,9 +10,8 @@ use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The kind of a rule, as [`AbstractRule::cast`] decides it from the element it wraps.
+#[derive(Debug)]
 pub enum RuleTypes {
-    // Other is used to represent rules that are only defined in (hypothetical) SBML extensions
-    // that are not covered by this library.
     /// A rule of a kind this crate does not model (a rule only an SBML package defines).
     Other(AbstractRule),
     /// An `<algebraicRule>`: a rule with no subject identifier.

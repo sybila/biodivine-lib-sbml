@@ -7,7 +7,7 @@ use crate::xml::{
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
 
-/// Individual function definition
+/// The `<functionDefinition>` element of the SBML core specification.
 ///
 /// ![UML][sbml-functiondefinition]
 #[embed_doc_image("sbml-functiondefinition", "docs-images/uml-functiondefinition.svg")]

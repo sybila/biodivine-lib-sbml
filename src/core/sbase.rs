@@ -44,14 +44,9 @@ impl From<SId> for String {
 }
 
 impl TryFrom<String> for SId {
-    type Error = String; // This could just be a String with the description of the error.
+    type Error = String;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
-        // Here, we need to validate that value is a valid SBML ID according to rules in the specification.
-        // TODO:
-        //      `matches_sid_pattern` is not a very good API, because we need to copy the
-        //      string value here, but that's unfortunately a past mistake that's not important
-        //      right now.
         if matches_sid_pattern(&Some(value.clone())) {
             Ok(Self(value))
         } else {
@@ -70,10 +65,14 @@ impl TryFrom<&str> for SId {
 }
 
 impl XmlPropertyType for SId {
+    /// An identifier type reads a value that is not a valid `SId` as absent (`Ok(None)`) rather
+    /// than reporting an error: the attribute tables report the malformed attribute as their own
+    /// issue, and the object model then simply does not see an identifier to use, which is what
+    /// the identifier lists of [`Model`](crate::core::Model) and the reference checks of the
+    /// packages rely on. Value types without a dedicated check (numbers, booleans, units)
+    /// report the error instead, so a malformed value of one of those is never mistaken for a
+    /// missing one.
     fn try_get(value: Option<&str>) -> Result<Option<Self>, String> {
-        // value.map(|value| {
-        //     SbmlId::try_from(value.to_string())
-        // }).transpose()
         match value {
             Some(value) => match SId::try_from(value.to_string()) {
                 Ok(id) => Ok(Some(id)),
@@ -138,6 +137,9 @@ impl TryFrom<&str> for MetaId {
 }
 
 impl XmlPropertyType for MetaId {
+    /// A malformed value reads as absent rather than as an error, for the reason the
+    /// [`XmlPropertyType`] implementation of [`SId`] gives: the attribute checks report the
+    /// malformed attribute, and the object model does not see an identifier to use.
     fn try_get(value: Option<&str>) -> Result<Option<Self>, String> {
         match value {
             Some(value) => match MetaId::try_from(value.to_string()) {
@@ -201,6 +203,9 @@ impl TryFrom<&str> for SboTerm {
 }
 
 impl XmlPropertyType for SboTerm {
+    /// A malformed value reads as absent rather than as an error, for the reason the
+    /// [`XmlPropertyType`] implementation of [`SId`] gives: the attribute checks report the
+    /// malformed attribute, and the object model does not see a term to use.
     fn try_get(value: Option<&str>) -> Result<Option<Self>, String> {
         match value {
             Some(value) => match SboTerm::try_from(value.to_string()) {
@@ -378,15 +383,20 @@ pub trait SBase: XmlWrapper {
     /// `<sbml>` tag. For detached elements, this uses the internal [`Document`] reference
     /// to get the document root directly.
     ///
-    /// The method panics if the element is not a member of an SBML document.
+    /// # Panics
+    ///
+    /// Panics if the element is not a member of an SBML document, i.e. if the root of its
+    /// document is not an `<sbml>` tag. [`Sbml::try_for_child`](crate::Sbml::try_for_child)
+    /// is the checked form.
     fn sbml_root(&self) -> Sbml {
-        Sbml::try_for_child(self).unwrap()
+        Sbml::try_for_child(self).expect(
+            "The element is not a member of an SBML document: its root is not an `<sbml>` tag.",
+        )
     }
 }
 
-/// TODO:
-///     In the end, this trait probably should not be accessible from the outside, but we can
-///     discuss this later.
+/// Crate-internal helpers every [`SBase`] type inherits: the constructors and accessors the
+/// object model is built from, and the identifier lookups its validation uses.
 pub(crate) trait SbmlUtils: SBase {
     /// Create a new instance of `Self` by traversing the parents of the given
     /// XML element until the appropriate tag is discovered. If no such tag is found,
@@ -536,46 +546,52 @@ pub(crate) trait SbmlUtils: SBase {
         RequiredSbmlProperty::new(self.xml_element(), name, property_package, element_package)
     }
 
+    /// Find the element of the containing document whose `id` attribute holds the given
+    /// identifier, as a wrapper of the type `E`.
+    ///
+    /// The search matches the attribute on elements of every kind, and the wrapper type is not
+    /// verified to fit the element found: an identifier that (against the specification, which
+    /// makes the `id`s of a model unique across its objects) names an element of another kind
+    /// yields a wrapper of *that* element. The callers are the reference checks of the validation
+    /// layer, which compare identifiers and report the ones that name nothing or the wrong thing.
     fn find_by_sid<E: SBase>(&self, id: &SId) -> Option<E> {
-        let e = self.find_element_by_sid(id)?;
-        // TODO: This should check that the conversion can succeed?
-        Some(E::from(e))
+        let element = self.find_element_by_sid(id)?;
+        Some(E::from(element))
     }
 
+    /// Find the element of the containing document whose `id` attribute holds the given
+    /// identifier, or `None` if no element has it.
     fn find_element_by_sid(&self, id: &SId) -> Option<XmlElement> {
-        let root = self.xml_element().document().root()?;
-
-        for child in root.descendants() {
-            let Some(child) = child.as_element() else {
-                continue;
-            };
-            for (name, value) in child.attributes() {
-                // TODO: Can we check if the namespace corresponds to an SBML extension? Probably not...
-                if name.local_name_str() == "id" && id.as_str() == value.as_str() {
-                    return Some(XmlElement::new(child));
-                }
-            }
-        }
-
-        None
+        self.find_element_by_attribute("id", id.as_str())
     }
 
+    /// The `metaid` form of [`SbmlUtils::find_by_sid`].
     fn find_by_meta_id<E: SBase>(&self, id: &MetaId) -> Option<E> {
-        let e = self.find_element_by_meta_id(id)?;
-        // TODO: This should check that the conversion can succeed?
-        Some(E::from(e))
+        let element = self.find_element_by_meta_id(id)?;
+        Some(E::from(element))
     }
 
+    /// Find the element of the containing document whose `metaid` attribute holds the given
+    /// identifier, or `None` if no element has it.
     fn find_element_by_meta_id(&self, id: &MetaId) -> Option<XmlElement> {
+        self.find_element_by_attribute("metaid", id.as_str())
+    }
+
+    /// Find the first element of the containing document whose attribute `attribute` holds
+    /// `value`, or `None` if no element has it.
+    ///
+    /// The attribute is matched by local name only, so it matches in every namespace: whether
+    /// an extension's attribute of the same local name should count is not a question the two
+    /// lookups above need answered, because the core `id` and `metaid` are unqualified.
+    fn find_element_by_attribute(&self, attribute: &str, value: &str) -> Option<XmlElement> {
         let root = self.xml_element().document().root()?;
 
         for child in root.descendants() {
             let Some(child) = child.as_element() else {
                 continue;
             };
-            for (name, value) in child.attributes() {
-                // TODO: Can we check if the namespace corresponds to an SBML extension? Probably not...
-                if name.local_name_str() == "metaid" && id.as_str() == value.as_str() {
+            for (name, attr) in child.attributes() {
+                if name.local_name_str() == attribute && value == attr.as_str() {
                     return Some(XmlElement::new(child));
                 }
             }

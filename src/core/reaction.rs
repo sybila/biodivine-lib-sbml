@@ -78,7 +78,7 @@ impl Reaction {
 /// A species reference that has a `species` attribute: the supertype of
 /// [`SpeciesReference`] and [`ModifierSpeciesReference`].
 pub trait SimpleSpeciesReference: SBase {
-    /// The `species` attribute of this `<reaction>` element.
+    /// The `species` attribute of this species reference: the species it names.
     fn species(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_sbml_property("species")
     }

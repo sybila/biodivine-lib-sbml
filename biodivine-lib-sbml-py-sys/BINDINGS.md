@@ -45,7 +45,7 @@ fails when they do not add up to the inventory.
 | `associated-fn-pointer` | `SbmlObject::CONSTRUCT` | **not bound** | - | An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same capability is `new_empty(document)` / `try_from_element(element)` on the class, both of which are bound. | 109 |
 | `xml-default` | the `XmlDefault` constructor | **bound** | <Owner>.default | The trait's `default(document)` is the same as the generated `new_empty(document)`; the binding exposes it under the name the Rust API gives it. | 13 |
 | `sbml-object-identity` | the `SbmlObject` identity surface | **bound** | `<Owner>.element_names()` / `.matches_element()` / `.is_element()` / `.try_from_element()` / `.ELEMENT_NAME` / `.ELEMENT_NAMESPACE` / `.XSI_TYPE` | The declared identity of a wrapper type, which is what lets Python ask "is this element a `Species`?" the way `SbmlObject` does in Rust. The members are *generated* for every wrapper class (seven members per class: `element_names`, `matches_element`, `is_element`, `try_from_element`, `ELEMENT_NAME`, `ELEMENT_NAMESPACE`, `XSI_TYPE`), so the family is one expansion of `scripts/gen_wrappers.py` rather than 568 hand-written methods. `CONSTRUCT` is a Rust fn pointer and is the one associated constant left unbound. | 763 |
-| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 2276 |
+| `standard` | a standard-library or derive trait member | **not bound** | - | A Rust ergonomics trait (`Clone`, `Debug`, `From`, `Into`, `Send`, ...). Python has no equivalent: a wrapper class *is* its element handle (cloning is `copy.copy` of the handle), `Debug` is the `__repr__` of the class, and the `From<XmlElement>` conversion is `try_from_element`, which checks the identity instead of trusting the caller. | 2285 |
 | `blanket-cast` | the blanket `ExtensionCast` implementation | **not bound** | - | `ExtensionCast::cast::<E>()` is generic over the extension type, and a Python value cannot supply a Rust type parameter. The concrete cast of a package becomes an inherent method when a package gets first-class support; the extension surface this crate publishes (`ExtensionError`, `activate_package`) is bound. | 217 |
 | `value-newtype` | an SBML value type (`SId`, `MetaId`, `SboTerm`) | **not bound** | - (a `str` in Python) | A distinct Rust type for a value, not an element wrapper: it exists so that an identifier cannot be confused with a name inside Rust. Python passes the string, and the accessor validates it (`SId::try_from`), raising `ValueError` on a malformed identifier -- which is the same error the Rust conversion produces. | 3 |
 | `value-conversion` | a `XmlPropertyType` conversion member | **not bound** | - (the accessor converts the string) | The read/write half of the attribute conversion (`try_get`, `set`, `trims_whitespace`). It is what the flattened accessors call; Python sees the value (a number, a bool, a string) and never the conversion, exactly as `XmlProperty` hides it in Rust. | 36 |
@@ -96,9 +96,9 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6709 items** in total, of which **3369 are bound** and **3340 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6719 items** in total, of which **3369 are bound** and **3350 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **6183** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **526** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6183 + 12 + 526 - 12 = 6709.
+The three parts add up to that total: **6192** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **527** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6192 + 12 + 527 - 12 = 6719.
 
 The second, independent measure is a scan of the crate sources, which finds 700 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 70 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
@@ -1552,6 +1552,7 @@ The second, independent measure is a scan of the crate sources, which finds 700 
 | `core::BaseUnit::Mole` | variant | bound | BaseUnit.MOLE | `enum-variant` |
 | `core::BaseUnit::Newton` | variant | bound | BaseUnit.NEWTON | `enum-variant` |
 | `core::BaseUnit::Ohm` | variant | bound | BaseUnit.OHM | `enum-variant` |
+| `core::BaseUnit::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
 | `core::BaseUnit::Pascal` | variant | bound | BaseUnit.PASCAL | `enum-variant` |
 | `core::BaseUnit::Radian` | variant | bound | BaseUnit.RADIAN | `enum-variant` |
 | `core::BaseUnit::Second` | variant | bound | BaseUnit.SECOND | `enum-variant` |
@@ -1562,15 +1563,23 @@ The second, independent measure is a scan of the crate sources, which finds 700 
 | `core::BaseUnit::Volt` | variant | bound | BaseUnit.VOLT | `enum-variant` |
 | `core::BaseUnit::Watt` | variant | bound | BaseUnit.WATT | `enum-variant` |
 | `core::BaseUnit::Weber` | variant | bound | BaseUnit.WEBER | `enum-variant` |
+| `core::BaseUnit::__clone_box` | method (DynClone) | not bound | - | `standard` |
 | `core::BaseUnit::borrow` | method (Borrow) | not bound | - | `standard` |
 | `core::BaseUnit::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
+| `core::BaseUnit::clone` | method (Clone) | not bound | - | `standard` |
+| `core::BaseUnit::clone_from` | method (Clone) | not bound | - | `standard` |
+| `core::BaseUnit::clone_into` | method (ToOwned) | not bound | - | `standard` |
+| `core::BaseUnit::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `core::BaseUnit::eq` | method (PartialEq) | not bound | - | `standard` |
 | `core::BaseUnit::fmt` | method (Debug) | not bound | - | `standard` |
 | `core::BaseUnit::from` | method (From) | not bound | - | `standard` |
 | `core::BaseUnit::from_str` | method (FromStr) | not bound | - | `standard` |
+| `core::BaseUnit::hash` | method (Hash) | not bound | - | `standard` |
+| `core::BaseUnit::hash_slice` | method (Hash) | not bound | - | `standard` |
 | `core::BaseUnit::into` | method (Into) | not bound | - | `standard` |
 | `core::BaseUnit::ne` | method (PartialEq) | not bound | - | `standard` |
 | `core::BaseUnit::set` | method (XmlPropertyType) | not bound | - | `value-conversion` |
+| `core::BaseUnit::to_owned` | method (ToOwned) | not bound | - | `standard` |
 | `core::BaseUnit::to_string` | method (ToString) | not bound | - | `standard` |
 | `core::BaseUnit::trims_whitespace` | method (XmlPropertyType) | not bound | - | `value-conversion` |
 | `core::BaseUnit::try_from` | method (TryFrom) | not bound | - | `standard` |
@@ -2389,6 +2398,7 @@ The second, independent measure is a scan of the crate sources, which finds 700 
 | `core::RuleTypes::Rate` | variant | not bound | - | `structural-enum` |
 | `core::RuleTypes::borrow` | method (Borrow) | not bound | - | `structural-enum` |
 | `core::RuleTypes::borrow_mut` | method (BorrowMut) | not bound | - | `structural-enum` |
+| `core::RuleTypes::fmt` | method (Debug) | not bound | - | `structural-enum` |
 | `core::RuleTypes::from` | method (From) | not bound | - | `structural-enum` |
 | `core::RuleTypes::into` | method (Into) | not bound | - | `structural-enum` |
 | `core::RuleTypes::try_from` | method (TryFrom) | not bound | - | `structural-enum` |

@@ -8,7 +8,7 @@ use crate::xml::{
 };
 use sbml_macros::{SBase, XmlWrapper};
 
-/// Individual specie definition
+/// The `<species>` element of the SBML core specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "species", namespace = NS_SBML_CORE)]
 pub struct Species(XmlElement);
@@ -17,6 +17,11 @@ impl XmlSupertype for Species {}
 
 impl Species {
     /// Creates a new `<species>` element with the given `id`, `compartment`.
+    ///
+    /// The three required boolean attributes are written with the values that make the new
+    /// species inert: `hasOnlySubstanceUnits` is `false`, and `boundaryCondition` and `constant`
+    /// are `true`, so the species does not change under any reaction or rule until the caller
+    /// says it does.
     pub fn new(document: Document, id: &SId, compartment: &SId) -> Self {
         let obj = Species::new_empty(document);
         obj.id().set(id);
@@ -47,8 +52,11 @@ impl Species {
         self.optional_sbml_property("initialConcentration")
     }
 
-    // TODO: need to embrace recommended units (p. 148)
-    /// The `substanceUnits` attribute of this `<species>` element.
+    /// The `substanceUnits` attribute of this `<species>` element: the unit of its quantities.
+    ///
+    /// A species without the attribute inherits the `substanceUnits` of the
+    /// [`Model`](crate::core::Model); whether a unit is one the specification *recommends*
+    /// (Section 8.2.1) is not checked.
     pub fn substance_units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("substanceUnits")
     }

@@ -5,7 +5,7 @@ use crate::xml::{Document, OptionalSbmlChild, XmlDefault, XmlElement, XmlList};
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
 
-/// Individual unit definition
+/// The `<unitDefinition>` element of the SBML core specification.
 ///
 /// ![UML][sbml-unitdefinition]
 #[embed_doc_image("sbml-unitdefinition", "docs-images/uml-unitdefinition.svg")]
