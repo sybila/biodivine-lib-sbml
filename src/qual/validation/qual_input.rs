@@ -6,7 +6,7 @@ use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, SId};
 use crate::qual::qual_input::QualInput;
 use crate::qual::{QualitativeSpecies, TransitionInputEffect};
-use crate::xml::{RequiredXmlProperty, XmlProperty, XmlWrapper};
+use crate::xml::{XmlProperty, XmlWrapper};
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -30,8 +30,16 @@ impl SbmlValidable for QualInput {
 impl CanTypeCheck for QualInput {}
 
 fn apply_rule_qual_20509_and_20508(element: &QualInput, issues: &mut Vec<SbmlIssue>) {
-    let qual_species =
-        element.find_by_sid::<QualitativeSpecies>(&element.qualitative_species().get());
+    // The attributes are read without the panic of `get`: a missing `qual:qualitativeSpecies` is
+    // reported by the type check, and a value that is not an identifier reads as absent (see
+    // `SId`'s `XmlPropertyType`), so the rules below only use readable values.
+    let Some(species_id) = XmlProperty::get_checked(&element.qualitative_species())
+        .ok()
+        .flatten()
+    else {
+        return;
+    };
+    let qual_species = element.find_by_sid::<QualitativeSpecies>(&species_id);
 
     if qual_species.is_none()
         || qual_species.clone().unwrap().xml_element().tag_name() != "qualitativeSpecies"
@@ -48,10 +56,10 @@ fn apply_rule_qual_20509_and_20508(element: &QualInput, issues: &mut Vec<SbmlIss
         .flatten()
         .unwrap_or(false);
 
-    if element.transition_effect().get_raw().is_some()
-        && is_constant
-        && element.transition_effect().get() == TransitionInputEffect::Consumption
-    {
+    let effect = XmlProperty::get_checked(&element.transition_effect())
+        .ok()
+        .flatten();
+    if is_constant && effect == Some(TransitionInputEffect::Consumption) {
         let message = "When qualitativeSpecies attribute const is set to true the transitionEffect attribute can not be set to consumption!".to_string();
         issues.push(SbmlIssue::new("qual-20509", element, message));
     }
