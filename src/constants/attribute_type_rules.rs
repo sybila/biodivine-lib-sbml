@@ -239,6 +239,27 @@ mod tests {
                 );
             }
         }
+        // The version deltas type attributes the base table does not (`reaction@fast` of Level 3
+        // Version 1, `species@charge` and `unit@offset` of Level 2), and a dropped rule row for one
+        // of them is invisible to the loop above, because the base table never names it.
+        for (element, deltas) in crate::constants::deltas::ATTRIBUTE_TYPE_DELTAS.entries() {
+            for delta in deltas.iter() {
+                for (attribute, _type_name) in delta.added.iter() {
+                    let has_rule = rule_of(element, attribute).is_some();
+                    let exempt = ROWS_WITHOUT_A_RULE
+                        .iter()
+                        .any(|(it_element, it_attribute)| {
+                            *it_element == *element && *it_attribute == *attribute
+                        });
+                    assert!(
+                        has_rule || exempt,
+                        "The version deltas type the core attribute `{element}@{attribute}` and no \
+                         rule row says what a failed read reports; add the specification's rule \
+                         to `ATTRIBUTE_TYPE_RULES` or the row to `ROWS_WITHOUT_A_RULE`."
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -273,6 +294,14 @@ mod tests {
 
     #[test]
     fn the_rows_are_unique_and_cover_every_element_once_per_attribute() {
+        // The pin first: the loops above and below iterate whatever the table happens to contain,
+        // so a row dropped entirely is invisible to them. The size turns a silent narrowing into
+        // a failure; move it when a row is added or removed on purpose.
+        assert_eq!(
+            ATTRIBUTE_TYPE_RULES.len(),
+            23,
+            "the number of typed-attribute rule rows"
+        );
         let mut seen = std::collections::BTreeSet::new();
         for row in ATTRIBUTE_TYPE_RULES {
             assert!(

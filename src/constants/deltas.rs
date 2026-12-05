@@ -29,10 +29,9 @@
 //! `components.tex` mark only the *optional* attributes, so reading required-ness off a diagram is
 //! wrong in both directions.
 //!
-//! Every delta row of this module therefore names the rule id it comes from in a comment, and the
-//! number of corpus documents that exercise it is recorded in the report of the unit that added it.
-//! A row without corpus coverage is legitimate - it states what the specification says - but it has
-//! to say so.
+//! Every delta row of this module therefore names the rule id it comes from in a comment. A row
+//! without corpus coverage is legitimate - it states what the specification says - but its comment
+//! has to say so.
 //!
 //! ## The shape of the accessors
 //!
@@ -79,8 +78,12 @@ pub(crate) struct TypeDelta {
 
 /// The version group of a Level 3 Version 1-only delta, spelled once so the rows stay one line.
 const L3V1: &[LevelVersion] = &[LevelVersion::L3V1];
+/// Level 2 Versions 1 and 2 (the two that permit `species@spatialSizeUnits`).
 const L2_V1_AND_V2: &[LevelVersion] = &[LevelVersion::L2V1, LevelVersion::L2V2];
+/// Level 2 Versions 1 to 3 (the three that have no `event@useValuesFromTriggerTime`).
 const L2_V1_TO_V3: &[LevelVersion] = &[LevelVersion::L2V1, LevelVersion::L2V2, LevelVersion::L2V3];
+/// Level 2 Versions 2 to 5 (the four that have `compartment@compartmentType` and
+/// `species@speciesType`).
 const L2_V2_TO_V5: &[LevelVersion] = &[
     LevelVersion::L2V2,
     LevelVersion::L2V3,
@@ -191,8 +194,7 @@ const ID_AND_NAME: &[&str] = &["id", "name"];
 ///    `sboTerm`, `name` and `compartment`", while Version 2 reads "must have the required
 ///    attributes `id` and `reversible`" (`\verdiff{id, reversible and fast}{id and reversible}`)
 ///    and has a paragraph "The `fast` attribute (removed)". The attribute is therefore a Version 1
-///    addition. It is the largest class of the unit: 1721 corpus reports of rule `21110` are this
-///    one name;
+///    addition, and the one attribute the two versions disagree about;
 ///  * the elements whose Version 1 text lists only `metaid` and `sboTerm` (the rule ids in
 ///    the table below), which lose `id` and `name`.
 pub(crate) static ALLOWED_ATTRIBUTE_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
@@ -342,14 +344,19 @@ pub(crate) static ATTRIBUTE_TYPE_DELTAS: Map<&str, &[TypeDelta]> = phf_map! {
 
 /// The per-element deltas of the allowed-children table.
 ///
-/// Empty: the two versions of the Level 3 core permit the same child elements. What differs is what
-/// they *require* (Version 1 requires a `model`, requires the core lists to be non-empty and
-/// requires a `math` child in more places), and a requirement is a rule, not a relaxation - adding
-/// it here would turn the table into a rule table. Those rules are enumerated in the report of the
-/// unit that landed this module, with their ids (`20201`, `20203`, `20306`, `20804`, `20907`,
-/// `21007`, `21101`, `21103`, `21123`, `21130`, `21201`, `21203`, `21209`, `21210`, `21213`,
-/// `21231`).
-pub(crate) static ALLOWED_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {    "kineticLaw" => &[
+/// The two versions of the Level 3 core permit the same child elements, so no row of this table
+/// applies to Level 3; what differs between the two is what they *require* (Version 1 requires a
+/// `model`, requires the core lists to be non-empty and requires a `math` child in more places),
+/// and a requirement is a rule, not a relaxation - adding it here would turn the table into a rule
+/// table. The ids of those rules are `20201`, `20203`, `20306`, `20804`, `20907`, `21007`, `21101`,
+/// `21103`, `21123`, `21130`, `21201`, `21203`, `21209`, `21210`, `21213` and `21231`.
+///
+/// The rows below are the Level 2 differences: the renamed list of a `KineticLaw`, the two lists
+/// of the Level 2 core classes (`listOfCompartmentTypes` from Version 2, `listOfSpeciesTypes`
+/// already in the base row for the multi package's list to reuse), and the `stoichiometryMath`
+/// child of a species reference.
+pub(crate) static ALLOWED_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
+    "kineticLaw" => &[
         // Level 2 calls the list of a `KineticLaw` `listOfParameters`; Level 3 renamed it.
         NameDelta { versions: L2_ALL, added: &["listOfParameters"], removed: &["listOfLocalParameters"] },
     ],
@@ -477,7 +484,7 @@ pub(crate) static UNIQUE_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {};
 /// Rule 10202 lists the MathML subset, and Version 2 added five operators to it (`implies`, `max`,
 /// `min`, `quotient` and `rem` are the names the Version 2 specification marks with `\vertwo`), so
 /// a Version 1 document that uses one of them has an unknown `<math>` child. This is the row that
-/// replaced a hand-maintained copy of the whole 70-name list: the copy differed by exactly these
+/// replaced a hand-maintained copy of the whole 73-name list: the copy differed by exactly these
 /// five names and was invisible to the element-name completeness scan, which is the duplication
 /// this module exists to prevent.
 pub(crate) static MATHML_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
@@ -762,13 +769,6 @@ mod tests {
         })
     }
 
-    /// A delta row is a statement about a base row, so it has to be *consistent* with it: it names
-    /// an element the base table describes, it removes names the base row has, it adds names the
-    /// base row does not have, and it changes something.
-    ///
-    /// Without this, a delta row is a silent no-op - the failure mode that makes hand-maintained
-    /// copies of a table drift - because nothing would compare it against the row it claims to
-    /// describe. The test reads the same tables the accessors read, so it cannot go stale.
     /// The one table where a version *adds* requirements: Version 1 requires the `math` child (and
     /// the `trigger` of an `event`, and the `model` of a document) that Version 2 makes optional, and
     /// the two halves the validation layer reads are kept apart on purpose - the base row is what
@@ -822,6 +822,13 @@ mod tests {
         }
     }
 
+    /// A delta row is a statement about a base row, so it has to be *consistent* with it: it names
+    /// an element the base table describes, it removes names the base row has, it adds names the
+    /// base row does not have, and it changes something.
+    ///
+    /// Without this, a delta row is a silent no-op - the failure mode that makes hand-maintained
+    /// copies of a table drift - because nothing would compare it against the row it claims to
+    /// describe. The test reads the same tables the accessors read, so it cannot go stale.
     #[test]
     fn every_delta_row_is_consistent_with_the_base_row_it_names() {
         let mut rows = 0usize;
@@ -958,7 +965,7 @@ mod tests {
     /// The MathML subset of rule 10202 is a delta row now: the five operators Version 2 added are
     /// not in the Version 1 subset, and every other name is unchanged.
     ///
-    /// This replaced a hand-maintained copy of the whole 70-name list, which differed by exactly
+    /// This replaced a hand-maintained copy of the whole 73-name list, which differed by exactly
     /// these five names and which the element-name completeness scan never read.
     #[test]
     fn the_mathml_subset_delta_is_exactly_the_five_operators_version_2_added() {
@@ -967,6 +974,8 @@ mod tests {
         let v2 = mathml_children("math", LevelVersion::L3V2).expect("the table has a row");
         let base = MATHML_ALLOWED_CHILDREN["math"];
 
+        // The count the documentation above states, re-derived here so it cannot go stale.
+        assert_eq!(base.len(), 73, "the size of the rule 10202 subset");
         assert_eq!(v2.as_ref(), base, "Version 2 is the base table");
         assert_eq!(
             v1.len(),
