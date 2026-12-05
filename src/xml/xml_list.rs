@@ -12,6 +12,30 @@ use std::marker::PhantomData;
 /// actually is a valid `Type`, and validity is decided by the validation layer.
 ///
 /// The list tag must not contain any other content other than the list items.
+///
+/// ## Example
+///
+/// ```
+/// use biodivine_lib_sbml::core::Compartment;
+/// use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlWrapper};
+/// use biodivine_lib_sbml::Sbml;
+///
+/// let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
+/// let model = document.model().get().expect("the document has a model");
+/// let compartments = model.compartments().get().expect("a list of compartments");
+///
+/// assert_eq!(compartments.len(), 1);
+/// for compartment in compartments.iter() {
+///     // Every item is the typed wrapper of one child element.
+///     assert_eq!(compartment.xml_element().tag_name(), "compartment");
+/// }
+///
+/// // A new item is attached to the end of the list and can be removed again.
+/// compartments.push(Compartment::new_empty(document.xml_element().document()));
+/// assert_eq!(compartments.len(), 2);
+/// let removed = compartments.remove(1);
+/// assert_eq!(removed.xml_element().tag_name(), "compartment");
+/// ```
 #[derive(Clone, Debug)]
 pub struct XmlList<Type: XmlWrapper> {
     element: XmlElement,
@@ -119,7 +143,10 @@ impl<Type: XmlWrapper> XmlList<Type> {
     ///
     /// Panics if the list is already empty.
     pub fn pop(&self) -> Type {
-        self.remove(self.len() - 1)
+        let Some(index) = self.len().checked_sub(1) else {
+            panic!("Cannot pop an element from an empty XML list.")
+        };
+        self.remove(index)
     }
 
     /// Get an element from the last position similarly as in stack, but without removing.
@@ -128,10 +155,17 @@ impl<Type: XmlWrapper> XmlList<Type> {
     ///
     /// Panics if the list is already empty.
     pub fn top(&self) -> Type {
-        self.get(self.len() - 1)
+        let Some(index) = self.len().checked_sub(1) else {
+            panic!("Cannot read the top element of an empty XML list.")
+        };
+        self.get(index)
     }
 
     /// Get the number of elements contained in the list.
+    ///
+    /// This walks the child nodes of the wrapped tag (text and comments do not count), so it is
+    /// proportional to the length of the list; a caller that needs the items as well reads them
+    /// through [`XmlList::iter`] or [`XmlList::as_vec`], which walk the children only once.
     pub fn len(&self) -> usize {
         self.element.child_elements().len()
     }
@@ -151,10 +185,15 @@ impl<Type: XmlWrapper> XmlList<Type> {
     }
 
     /// An iterator over the elements of the list.
+    ///
+    /// The child elements are read once, when the iterator is created, and every item is then
+    /// the typed wrapper of one of them; the iterator is therefore linear in the length of the
+    /// list, unlike a loop over [`XmlList::get`] positions, which reads the children for every
+    /// position.
     pub fn iter(&self) -> XmlListIterator<'_, Type> {
         XmlListIterator {
-            list: self,
-            index: 0,
+            elements: self.element.child_elements().into_iter(),
+            _marker: PhantomData,
         }
     }
 }
@@ -168,22 +207,30 @@ impl<Type: XmlWrapper> XmlList<Type> {
 //   do not use `SBase`.
 impl<T: XmlWrapper> SBase for XmlList<T> {}
 
-/// A helper structure which allows us to iterate over the elements of a [XmlList].
+/// An iterator over the elements of a [XmlList], created by [XmlList::iter].
+///
+/// The iterator reads the child elements once, when it is created, so advancing it does not
+/// walk the document again. Every item is the typed wrapper of one child element, exactly as
+/// [`XmlList::get`] returns for the item's position.
 pub struct XmlListIterator<'a, T: XmlWrapper> {
-    list: &'a XmlList<T>,
-    index: usize,
+    elements: std::vec::IntoIter<XmlElement>,
+    _marker: PhantomData<&'a XmlList<T>>,
 }
 
 impl<T: XmlWrapper> Iterator for XmlListIterator<'_, T> {
     type Item = T;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.index >= self.list.len() {
-            None
-        } else {
-            let item = self.list.get(self.index);
-            self.index += 1;
-            Some(item)
-        }
+        self.elements.next().map(T::from)
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.elements.size_hint()
+    }
+}
+
+impl<T: XmlWrapper> ExactSizeIterator for XmlListIterator<'_, T> {
+    fn len(&self) -> usize {
+        self.elements.len()
     }
 }
