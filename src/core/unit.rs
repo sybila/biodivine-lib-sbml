@@ -1,7 +1,8 @@
+use crate::constants::namespaces::NS_SBML_CORE;
 use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::xml::{
-    RequiredSbmlProperty, RequiredXmlProperty, XmlDefault, XmlDocument, XmlElement, XmlPropertyType,
+    Document, RequiredSbmlProperty, RequiredXmlProperty, XmlDefault, XmlElement, XmlPropertyType,
 };
 use sbml_macros::{SBase, XmlWrapper};
 use std::str::FromStr;
@@ -9,29 +10,34 @@ use strum_macros::{Display, EnumString};
 
 /// Unit representation
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "unit", namespace = NS_SBML_CORE)]
 pub struct Unit(XmlElement);
 
 impl Unit {
-    pub fn kind(&self) -> RequiredSbmlProperty<BaseUnit> {
+    /// The `kind` attribute of this `<unit>` element.
+    pub fn kind(&self) -> RequiredSbmlProperty<'_, BaseUnit> {
         self.required_sbml_property("kind")
     }
 
-    pub fn exponent(&self) -> RequiredSbmlProperty<f64> {
+    /// The `exponent` attribute of this `<unit>` element.
+    pub fn exponent(&self) -> RequiredSbmlProperty<'_, f64> {
         self.required_sbml_property("exponent")
     }
 
-    pub fn scale(&self) -> RequiredSbmlProperty<u32> {
+    /// The `scale` attribute of this `<unit>` element.
+    pub fn scale(&self) -> RequiredSbmlProperty<'_, u32> {
         self.required_sbml_property("scale")
     }
 
-    pub fn multiplier(&self) -> RequiredSbmlProperty<f64> {
+    /// The `multiplier` attribute of this `<unit>` element.
+    pub fn multiplier(&self) -> RequiredSbmlProperty<'_, f64> {
         self.required_sbml_property("multiplier")
     }
 }
 
 impl XmlDefault for Unit {
-    fn default(document: XmlDocument) -> Self {
-        let unit = Unit::new_empty(document, "unit");
+    fn default(document: Document) -> Self {
+        let unit = Unit::new_empty(document);
 
         unit.kind().set(&BaseUnit::Dimensionless);
         unit.multiplier().set(&1.0);
@@ -44,70 +50,103 @@ impl XmlDefault for Unit {
 /// Set of pre-defined base units that are allowed for unit definition
 #[derive(Debug, Display, EnumString, PartialEq)]
 pub enum BaseUnit {
+    /// The `ampere` value.
     #[strum(serialize = "ampere")]
     Ampere,
+    /// The `avogadro` value.
     #[strum(serialize = "avogadro")]
     Avogadro,
+    /// The `becquerel` value.
     #[strum(serialize = "becquerel")]
     Becquerel,
+    /// The `candela` value.
     #[strum(serialize = "candela")]
     Candela,
+    /// The `coulomb` value.
     #[strum(serialize = "coulomb")]
     Coulomb,
+    /// The `dimensionless` value.
     #[strum(serialize = "dimensionless")]
     Dimensionless,
+    /// The `farad` value.
     #[strum(serialize = "farad")]
     Farad,
+    /// The `gram` value.
     #[strum(serialize = "gram")]
     Gram,
+    /// The `gray` value.
     #[strum(serialize = "gray")]
     Gray,
+    /// The `hertz` value.
     #[strum(serialize = "hertz")]
     Hertz,
+    /// The `henry` value.
     #[strum(serialize = "henry")]
     Henry,
+    /// The `item` value.
     #[strum(serialize = "item")]
     Item,
+    /// The `joule` value.
     #[strum(serialize = "joule")]
     Joule,
+    /// The `katal` value.
     #[strum(serialize = "katal")]
     Katal,
+    /// The `kelvin` value.
     #[strum(serialize = "kelvin")]
     Kelvin,
+    /// The `kilogram` value.
     #[strum(serialize = "kilogram")]
     Kilogram,
+    /// The `litre` value.
     #[strum(serialize = "litre")]
     Litre,
+    /// The `lumen` value.
     #[strum(serialize = "lumen")]
     Lumen,
+    /// The `lux` value.
     #[strum(serialize = "lux")]
     Lux,
+    /// The `metre` value.
     #[strum(serialize = "metre")]
     Metre,
+    /// The `mole` value.
     #[strum(serialize = "mole")]
     Mole,
+    /// The `newton` value.
     #[strum(serialize = "newton")]
     Newton,
+    /// The `ohm` value.
     #[strum(serialize = "ohm")]
     Ohm,
+    /// The `pascal` value.
     #[strum(serialize = "pascal")]
     Pascal,
+    /// The `radian` value.
     #[strum(serialize = "radian")]
     Radian,
+    /// The `second` value.
     #[strum(serialize = "second")]
     Second,
+    /// The `siemens` value.
     #[strum(serialize = "siemens")]
     Siemens,
+    /// The `sievert` value.
     #[strum(serialize = "sievert")]
     Sievert,
+    /// The `steradian` value.
     #[strum(serialize = "steradian")]
     Steradian,
+    /// The `tesla` value.
     #[strum(serialize = "tesla")]
     Tesla,
+    /// The `volt` value.
     #[strum(serialize = "volt")]
     Volt,
+    /// The `watt` value.
     #[strum(serialize = "watt")]
     Watt,
+    /// The `weber` value.
     #[strum(serialize = "weber")]
     Weber,
 }

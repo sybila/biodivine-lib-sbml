@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+      xmlns:req="http://www.sbml.org/sbml/level3/version1/req/version1"
+      level="3" version="1" req:required="false">
+  <model id="changed_math_example">
+    <listOfCompartments>
+      <compartment id="cell" spatialDimensions="3" size="1" constant="true"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species id="x" compartment="cell" initialAmount="1" constant="false"
+               hasOnlySubstanceUnits="false" boundaryCondition="false">
+        <req:listOfChangedMaths>
+          <req:changedMath req:changedBy="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+                           req:viableWithoutChange="true"/>
+        </req:listOfChangedMaths>
+      </species>
+      <species id="y" compartment="cell" initialAmount="2" constant="false"
+               hasOnlySubstanceUnits="false" boundaryCondition="false"/>
+    </listOfSpecies>
+  </model>
+</sbml>

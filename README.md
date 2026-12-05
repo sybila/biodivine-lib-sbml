@@ -8,14 +8,31 @@
 
 # Biodivine/LibSBML
 
+> Notice: This project is being maintained with extensive use of large language models. However, all major features
+> and releases have been audited by a human contributor.
+
 This crate provides a Rust interface for reading, editing, and validating Systems Biology Markup Language (SBML) files. Main features:
 
- - [x] Complete support for the SBML Level 3 Version 2 core specification.
- - [x] Validation of the *required* SBML conformance rules, including validation of proper namespace usage.
+ - [x] A typed object model of the SBML Level 3 Version 2 core specification, and of ten Level 3
+   packages: `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` and
+   `req`. [`docs/design/package-coverage.md`](docs/design/package-coverage.md) states what is typed,
+   what is not, and why.
+ - [x] Validation of the conformance rules this crate implements, reported under the specification's
+   own rule ids: for Level 3 Version 2, 125 of the 189 core rules of kind `validation` carry the
+   status `implemented` in `spec-coverage/rules.csv` and 64 do not, and
+   [`docs/design/rule-coverage.md`](docs/design/rule-coverage.md) lists every rule with the gap
+   named. Only rules of that kind are checked: the `consistency` and `modeling` rules of the
+   standard are not, and neither is a rule the page lists as missing.
  - [x] Ability to (safely) edit invalid or partially corrupted files (e.g. to fix errors).
- - [x] Full access to the raw underlying XML document through the `xml-doc` interface. 
+ - [x] Full access to the underlying XML document through the [`biodivine-lib-xml-dom`](https://github.com/sybila/biodivine-lib-xml-dom) interface.
  - [x] `Annotation`, `Notes` and other custom XML/HTML elements are fully accessible as raw `XmlElement` objects.
  - [x] Unofficial or unsupported features can be accessed using `DynamicProperty` or `DynamicChild` wrappers.
+
+Reading a document preserves its text: the tree is a verbatim view of the source, so a read, edit
+and write cycle keeps the content of `notes`, `annotation` and MathML elements intact. Where SBML
+*interprets* text as a value (an identifier, a number or an enumerated value, in an attribute or in
+a MathML element such as `ci`), the incidental whitespace around that value is ignored, because the
+relevant XML Schema datatypes collapse it.
 
 ## Usage
 
@@ -33,74 +50,79 @@ biodivine-lib-sbml = { git = "https://github.com/sybila/biodivine-lib-sbml" }
 Then, you can use `Sbml`, `Model` and other SBML wrapper objects that should directly map to the SBML specification:
 
 ```rust
-use biodivine_lib_sbml::*;
-use biodivine_lib_sbml::core::*;
-use biodivine_lib_sbml::xml::*;
+use biodivine_lib_sbml::core::{SBase, SId, Species};
+use biodivine_lib_sbml::xml::{
+    OptionalDynamicChild, OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty,
+    XmlChildDefault, XmlElement, XmlList, XmlWrapper,
+};
+use biodivine_lib_sbml::Sbml;
 
 fn main() {
-   let doc = Sbml::read_path("./test-inputs/model.sbml").expect("This document is not valid XML.");
+    let doc = Sbml::read_path("./test-inputs/model.sbml").expect("This document is not valid XML.");
 
-   // First, we want to know if the document we
-   // just read is valid SBML.
-   let issues = doc.validate();
-   if issues.len() > 0 {
-      // Note that these could be just warnings/notes.
-      // You can check `SbmlIssue::severity` of each item
-      // to detect fatal errors.
-      eprintln!("This document has issues:");
-      for issue in issues {
-         eprintln!("{:?}", issue);
-      }
-   }
+    // First, we want to know if the document we
+    // just read is valid SBML. Validating can be cancelled (see the
+    // `cancel-this` crate), so it returns a `Result`; this example
+    // registers no cancellation trigger.
+    let issues = doc
+        .validate()
+        .expect("The validation cannot be cancelled here.");
+    if !issues.is_empty() {
+        // Note that these could be just warnings/notes.
+        // You can check `SbmlIssue::severity` of each item
+        // to detect fatal errors.
+        eprintln!("This document has issues:");
+        for issue in issues {
+            eprintln!("{:?}", issue);
+        }
+    }
 
-   let model = doc
-           .model()
-           .get()
-           // This is strange but allowed by the specification.
-           .expect("This document does not contain any model.");
+    let model = doc
+        .model()
+        .get()
+        // This is strange but allowed by the specification.
+        .expect("This document does not contain any model.");
 
-   // Note that individual lists of model components
-   // are also optional in the specification. Here,
-   // an empty list is created if it does not exist.
-   let species = model.species().get_or_create();
-   let compartments = model.compartments().get_or_create();
-   println!(
-      "This model has {} compartments and {} species.",
-      compartments.len(),
-      species.len(),
-   );
+    // Note that individual lists of model components
+    // are also optional in the specification. Here,
+    // an empty list is created if it does not exist.
+    let species = model.species().get_or_create();
+    let compartments = model.compartments().get_or_create();
+    println!(
+        "This model has {} compartments and {} species.",
+        compartments.len(),
+        species.len(),
+    );
 
-   // We can use `DynamicProperty` and `DynamicChild` to access
-   // items that are not in the SBML core specification.
-   let qual_namespace = "http://www.sbml.org/sbml/level3/version1/qual/version1";
+    // We can use `DynamicProperty` and `DynamicChild` to access
+    // items that are not in the SBML core specification.
 
-   // For example, here, we are reading the list of qualitative species defined
-   // in the sbml-qual package as a "generic" list of `XmlElement` objects.
-   let qual_species: OptionalDynamicChild<XmlList<XmlElement>> =
-           model.optional_child("listOfQualitativeSpecies", qual_namespace);
-   println!(
-      "This model has {} qualitative species.",
-      qual_species.get_or_create().len(),
-   );
+    // For example, here, we are reading the list of qualitative species defined
+    // in the sbml-qual package as a "generic" list of `XmlElement` objects.
+    let qual_species: OptionalDynamicChild<XmlList<XmlElement>> =
+        OptionalDynamicChild::new(model.xml_element(), "listOfQualitativeSpecies");
+    println!(
+        "This model has {} qualitative species.",
+        qual_species.get_or_create().len(),
+    );
 
-   // We can also modify the model.
+    // We can also modify the model.
 
-   // First, create a new instance of a `Species` object.
-   let species_id = "sp-1".to_string();
-   let compartment_id = compartments.get(0).id().get();
-   let s = Species::new(model.document(), &species_id, &compartment_id);
-   let species_name = "MySpecies".to_string();
-   s.name().set_some(&species_name);
+    // First, create a new instance of a `Species` object.
+    let species_id = SId::try_from("sp_1").unwrap();
+    let compartment_id = compartments.get(0).id().get();
+    let s = Species::new(model.xml_element().document(), &species_id, &compartment_id);
+    let species_name = "MySpecies".to_string();
+    s.name().set_some(&species_name);
 
-   // Then, add it to the current list of species.
-   species.push(s);
-   assert_eq!(species.get(0).name().get(), Some(species_name));
+    // Then, add it to the current list of species.
+    species.push(s);
+    assert_eq!(species.get(0).name().get(), Some(species_name));
 
-   // Finally, we can print the model back as XML:
-   let xml_string = doc.to_xml_string()
-           .expect("Encoding error.");
+    // Finally, we can print the model back as XML:
+    let xml_string = doc.to_xml_string().expect("Encoding error.");
 
-   println!("{} ... ", &xml_string[..200]);
+    println!("{} ... ", &xml_string[..200]);
 }
 ```
 
@@ -108,28 +130,69 @@ The code above is also available in `examples/basic_example.rs`. Hence, you can 
 
 You can learn more about the library API in the official documentation.
 
+## The SBML specification and its authors
+
+The object model this crate implements, the summaries of the validation rules, and the class diagrams
+in this documentation are adapted from the SBML specification, in particular:
+
+> **The Systems Biology Markup Language (SBML): Language Specification for Level 3 Version 2 Core**,
+> Release 2, 29 March 2019.
+>
+> Michael Hucka (Chair), Frank T. Bergmann, Claudine Chaouiya, Andreas Dräger, Stefan Hoops,
+> Sarah M. Keating, Matthias König, Nicolas Le Novère, Chris J. Myers, Brett G. Olivier, Sven Sahle,
+> James C. Schaff, Rahuman Sheriff, Lucian P. Smith, Dagmar Waltemath, Darren J. Wilkinson and
+> Fengkai Zhang.
+>
+> SBML is developed and maintained by the SBML Editors, <sbml-editors@sbml.org>, <https://sbml.org>.
+
+Which packages that means, and what of each of them is typed and checked, is one page in the crate
+documentation: [SBML package coverage](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/package_coverage/index.html).
+
+The specification text, the rule identifiers and the figures are reused here with the permission of
+the SBML Editors: the class diagrams in `docs-images/` are reproduced from the specification's own SVG
+sources (eight of the nine byte for byte; the SBML container figure is redrawn from the TikZ source
+the specification draws it with, and `docs-images/README.md` says which is which, next to the source
+of every figure). Where this documentation quotes a rule, the rule identifier is the specification's
+and the wording is a summary rather than a copy.
+
 ## Roadmap
 
 Future roadmap, including estimated development priorities:
 
- - [ ] **[high]** Idiomatic MathML support.
- - [ ] **[high]** Python bindings using `pyo3` (currently under development).
+ - [ ] **[high]** Python bindings using `pyo3` (the `sys` layer is under development).
  - [ ] **[medium]** WASM/JS bindings using `wasm-bindgen`.
- - [ ] **[medium]** Hooks for incorporating packages into the validation flow.
  - [ ] **[medium]** Validation of the *recommendation* SBML conformance rules.
  - [ ] **[low]** Validation of the *good practice* SBML conformance rules.
- - [ ] **[low]** Support for SBML Level 1 and SBML Level 2.
+ - [ ] **[low]** Support for SBML Level 1 (documents are read and named by the `unmodelled-level` lint).
  - [ ] **[low]** Automated Level 1 => Level 2 => Level 3 migrations.
- - [ ] Support for SBML packages.
-   * [ ] **[low]** Arrays
-   * [ ] **[medium]** Hierarchical model composition
-   * [ ] **[medium]** Distributions
-   * [ ] **[low]** Dynamic structures
-   * [x] **[medium]** Flux balance constraints
-   * [ ] **[low]** Groups
-   * [x] **[high]** Layout
+ - [x] **[high]** SBML Level 2 (Versions 1-5) and Level 3 Version 1, as deltas on the Level 3 Version 2
+   model (see `documentation::design`).
+ - [x] **[high]** Idiomatic MathML support for the subset SBML uses (`math::MathNode`).
+ - [x] **[medium]** Hooks for incorporating packages into the validation flow (`documentation::design`
+   and the `extension` module: the cast and the injected rule set).
+ - [ ] Support for SBML packages. A checked item has typed objects for every element the package
+   adds; the package's *validation* rules are a separate matter, and each checked item says how many
+   of them are checked in full (`documentation::rule_coverage` has the per-rule detail).
+   * [x] **[low]** Arrays (`arrays`: 37 of its 44 rules, plus `arrays-10204`, which is core rule 10201
+     word for word and is reported under the core id. The package is a draft, "Version 0.3 alpha XX
+     September 2015", and its appendix prints its rule ids from a counter, so the ids are positions;
+     `src/arrays` says so)
+   * [x] **[medium]** Hierarchical model composition (`comp`: 59 of its 101 rules)
+   * [x] **[medium]** Distributions (`distrib`: 46 of its 52 rules, plus the extension of core rule
+     10205 it states. The released specification is Version 1 Release 1 (2 April 2020), and the
+     RelaxNG schema beside it is an older draft that describes a different element set: the crate types
+     both, and `src/distrib` says which accessor belongs to which shape)
+   * [x] **[low]** Dynamic structures (`dyn`: 24 of its 50 rules. The package is a draft, "Version 1
+     Release 0.1 XX Oct 2014", and `src/dyn` says so)
+   * [x] **[medium]** Flux balance constraints (`constraint`: 4 of its 109 rules, 32 more partly)
+   * [x] **[medium]** Groups (`groups`: 26 of its 32 rules)
+   * [x] **[high]** Layout (`layout`: 3 of its 145 rules, 61 more partly)
    * [ ] **[high]** Rendering
+   * [x] **[medium]** Required Elements (`req`: 12 of its 17 rules; the package has no released
+     specification document, so the crate implements the draft Release 0.5)
    * [ ] **[medium]** Extended MathML
-   * [ ] **[high]** Multi-state species
-   * [x] **[high]** Qualitative models
+   * [x] **[high]** Multi-state species (`multi`: 147 of its 151 rules; the coverage page counts
+     156 because it does not strip the appendix's comment lines, 156 = 147 + 4 not reported + 5
+     commented out)
+   * [x] **[high]** Qualitative models (`qual`: 16 of its 72 rules, 25 more partly)
    * [ ] **[low]** Spatial processes

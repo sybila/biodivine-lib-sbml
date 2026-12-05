@@ -2,6 +2,47 @@
 name = "biodivine-lib-sbml"
 version = "0.1.0"
 edition = "2021"
+# `biodivine-lib-xml-dom` 0.1.1 requires 1.95, so that is the floor of this crate as well. The CI
+# workflow's `min-rust-version` matches this value, and clippy reads it as its `msrv`.
+rust-version = "1.95"
+description = "Read, edit and validate SBML (Systems Biology Markup Language) documents."
+readme = "README.md"
+keywords = ["sbml", "systems-biology", "xml", "validation", "bioinformatics"]
+categories = ["parser-implementations", "science"]
+license = "MIT"
+authors = ["Samuel Pastva <sam.pastva@gmail.com>", "Adam Valent", "Kateřina Bosáková", "Sybila Laboratory <sybila@fi.muni.cz>"]
+repository = "https://github.com/sybila/biodivine-lib-sbml"
+# Keep the published crate to the files the library needs: the Python wrappers, the development
+# tooling and the test-suite harness are part of the repository, not of the crate. The design
+# documents under `docs/design/` and the figures under `docs-images/` stay, because rustdoc
+# includes them (`include_str!`, `embed_doc_image`).
+exclude = [
+    ".github",
+    ".pr_agent.toml",
+    ".releasenotes.yml",
+    "AGENTS.md",
+    ".gitignore",
+    "Makefile",
+    "VALIDATION.md",
+    "biodivine-lib-sbml-py-sys",
+    "syntactic",
+    "scripts",
+    "sbml-test-suite",
+    "spec-coverage",
+    "test-inputs",
+    "venv",
+    "test_suite_*.txt",
+    "validated-rules.txt",
+]
+
+# The Python wrappers of this library live in a crate of their own so that the library itself
+# contains no PyO3 code. The member is a development-only crate: it does not change this package's
+# dependencies or features, and the two helper crates of the repository (`sbml-macros`,
+# `sbml-test-suite`) become members with it, because a path dependency inside the workspace
+# directory cannot be excluded. `cargo test` in the repository root still tests this package alone;
+# `scripts/verify.sh` runs the members' gates separately.
+[workspace]
+members = ["biodivine-lib-sbml-py-sys"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -16,9 +57,23 @@ phf = { version = "0.11.2", features = ["macros"] }
 strum = "0.26"
 strum_macros = "0.26"
 regex = "1.10.3"
-biodivine-xml-doc = "0.3.1"
-sbml-macros = { path = "sbml-macros" }
+biodivine-lib-xml-dom = "0.1.1"
+cancel-this = { version = "0.6", default-features = false }
+thiserror = "2"
+# Published as `biodivine-lib-sbml-macros` (the name `sbml-macros` is taken on crates.io); the
+# rename keeps `sbml_macros` as the name the sources use. It has to be published before this crate.
+sbml-macros = { package = "biodivine-lib-sbml-macros", path = "sbml-macros", version = "0.1.0" }
 embed-doc-image = "0.1.4"
 
 [dev-dependencies]
 sbml-test-suite = { path = "sbml-test-suite" }
+
+# The wrapper crate takes the XML DOM wrappers from the `biodivine-lib-xml-dom` repository (a git
+# dependency pinned to the release tag), and those wrappers depend on the XML DOM library of the
+# same checkout. Without this patch, the graph would also contain the crates.io copy of the library
+# that this crate depends on: two `biodivine_lib_xml_dom` crates, whose types do not match. The
+# patch makes the whole workspace use the tagged checkout, which is the same release. It does not
+# affect the published crate (a `[patch]` is never published), and the tag has to follow the
+# version above.
+[patch.crates-io]
+biodivine-lib-xml-dom = { git = "https://github.com/sybila/biodivine-lib-xml-dom", tag = "v0.1.1" }

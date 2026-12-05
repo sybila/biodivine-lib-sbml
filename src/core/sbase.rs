@@ -1,21 +1,26 @@
-// TODO:
-//      At some point, we should probably have an `SId` type instead of using a string here,
-//      because IDs have a special format that should be enforced. This is also related to other
-//      types that are "string like", e.g. meta id and sboTerm.
-
-use crate::constants::namespaces::{Namespace, NS_HTML, NS_MATHML, NS_SBML_CORE, URL_SBML_CORE};
+use crate::arrays::{Dimension, Index};
+use crate::comp::{ReplacedBy, ReplacedElement};
+use crate::constants::namespaces::{
+    Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_HTML, NS_MATHML, NS_REQ, NS_SBML_CORE,
+};
 use crate::core::validation::{
     matches_sboterm_pattern, matches_sid_pattern, matches_xml_id_pattern,
 };
+use crate::distrib::Uncertainty;
+use crate::req::ChangedMath;
 use crate::xml::{
-    OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild,
-    RequiredSbmlProperty, XmlDocument, XmlElement, XmlPropertyType, XmlWrapper,
+    Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild,
+    RequiredSbmlProperty, XmlElement, XmlList, XmlPropertyType, XmlWrapper,
 };
 use crate::Sbml;
-use biodivine_xml_doc::{Document, Element};
+use embed_doc_image::embed_doc_image;
 use std::fmt::Display;
-use std::ops::Deref;
 
+/// The value of an `id` attribute: the identifier of an SBML object inside its model
+/// (Section 3.1.7).
+///
+/// The wrapper makes an identifier a distinct type from a `String`, and it is what the uniqueness
+/// of identifiers in a model is checked on.
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 pub struct SId(String);
 
@@ -83,6 +88,11 @@ impl XmlPropertyType for SId {
     }
 }
 
+/// The value of a `metaid` attribute: the document-wide identifier of any element
+/// (Section 3.1.7).
+///
+/// Unlike [`SId`], a `metaid` is unique across the whole document rather than inside a model, which
+/// is what lets a package refer to an element of any kind.
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 pub struct MetaId(String);
 
@@ -143,6 +153,8 @@ impl XmlPropertyType for MetaId {
     }
 }
 
+/// The value of an `sboTerm` attribute: the Systems Biology Ontology term that classifies an
+/// object (Section 3.1.7).
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 pub struct SboTerm(String);
 
@@ -206,33 +218,164 @@ impl XmlPropertyType for SboTerm {
 
 /// Abstract class SBase that is the parent of most of the elements in SBML.
 /// Thus, there is no need to implement concrete structure.
+///
+/// ![UML][sbml-sbase]
+#[embed_doc_image("sbml-sbase", "docs-images/uml-sbase.svg")]
 pub trait SBase: XmlWrapper {
-    fn id(&self) -> OptionalSbmlProperty<SId> {
+    /// The `id` attribute of this object: its identifier inside the model.
+    fn id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("id")
     }
 
-    fn name(&self) -> OptionalSbmlProperty<String> {
+    /// The `name` attribute of this object: a human-readable name that carries no semantics.
+    fn name(&self) -> OptionalSbmlProperty<'_, String> {
         self.optional_sbml_property("name")
     }
 
-    fn meta_id(&self) -> OptionalSbmlProperty<MetaId> {
+    /// The `metaid` attribute of this object: its identifier across the whole document.
+    fn meta_id(&self) -> OptionalSbmlProperty<'_, MetaId> {
         self.optional_sbml_property("metaid")
     }
 
-    fn sbo_term(&self) -> OptionalSbmlProperty<SboTerm> {
+    /// The `sboTerm` attribute of this object: the ontology term that classifies it.
+    fn sbo_term(&self) -> OptionalSbmlProperty<'_, SboTerm> {
         self.optional_sbml_property("sboTerm")
     }
 
-    fn notes(&self) -> OptionalSbmlChild<XmlElement> {
+    /// The `notes` child of this object: XHTML content meant to be read by a human.
+    fn notes(&self) -> OptionalSbmlChild<'_, XmlElement> {
         self.optional_sbml_child("notes")
     }
 
-    fn annotation(&self) -> OptionalSbmlChild<XmlElement> {
+    /// The `annotation` child of this object: machine-readable content of a tool or a package.
+    fn annotation(&self) -> OptionalSbmlChild<'_, XmlElement> {
         self.optional_sbml_child("annotation")
     }
 
+    /// The `listOfReplacedElements` child of this object, when the Hierarchical Model Composition
+    /// package applies: the submodel components that this object replaces.
+    ///
+    /// The package extends `SBase`, so the child is permitted on **every** SBML object, of the core
+    /// and of every other package ([`crate::comp`] documents the extension). The accessor is
+    /// therefore one default method of this trait rather than an accessor of each type: the object
+    /// holding the list is the one *doing* the replacing, and each item names what it replaces
+    /// ([`ReplacedElement`]).
+    ///
+    /// The read follows the comp namespace the *document* binds, and a document that does not
+    /// declare the package simply has no such child.
+    fn replaced_elements(&self) -> OptionalSbmlChild<'_, XmlList<ReplacedElement>> {
+        self.optional_package_child("listOfReplacedElements", NS_COMP, false)
+    }
+
+    /// The `replacedBy` child of this object, when the Hierarchical Model Composition package
+    /// applies: the submodel component that replaces this object.
+    ///
+    /// It is the converse of [`SBase::replaced_elements`], and like it a child the package adds to
+    /// every SBML object ([`crate::comp`] documents the extension). A `replacedBy` adds one
+    /// reference to a component of a submodel, and the object holding it is the one *being*
+    /// replaced ([`ReplacedBy`]).
+    fn replaced_by(&self) -> OptionalSbmlChild<'_, ReplacedBy> {
+        self.optional_package_child("replacedBy", NS_COMP, false)
+    }
+
+    /// The `listOfChangedMaths` child of this object, when the Required Elements package applies: the
+    /// statements that another package or a custom annotation changes this object's mathematics.
+    ///
+    /// The package extends `SBase`, so the child is permitted on **every** SBML object, of the core
+    /// and of every other package ([`crate::req`] documents the extension). As with
+    /// [`SBase::replaced_elements`] the extension is one default method of this trait rather than an
+    /// accessor of each type, because the object that carries the statements is any object at all.
+    ///
+    /// The read follows the req namespace the *document* binds, and a document that does not declare
+    /// the package simply has no such child. `None` and an empty list are different answers: the
+    /// specification says a `listOfChangedMaths` that is present must hold at least one statement
+    /// (rule `req-20104`), so an empty list is a document error rather than a state of the model.
+    fn changed_maths(&self) -> OptionalSbmlChild<'_, XmlList<ChangedMath>> {
+        self.optional_package_child("listOfChangedMaths", NS_REQ, false)
+    }
+
+    /// The `listOfUncertainties` child of this object, when the Distributions package applies: the
+    /// sets of statistical measures of the value of this object.
+    ///
+    /// The package extends `SBase`, so the child is permitted on **every** SBML object
+    /// ([`crate::distrib`] documents the extension), and the extension is one default method of this
+    /// trait for the same reason as [`SBase::replaced_elements`]. The specification recommends it for
+    /// the objects with mathematical meaning (a compartment, a parameter, a reaction, a species, a
+    /// species reference) and for the objects with a `math` child.
+    ///
+    /// This accessor reads the *released* shape of the package (Version 1 Release 1, 2 April 2020).
+    /// The draft schema of the same package has no `listOfUncertainties` at all and puts a single
+    /// `uncertainty` child on `SBase`, which [`SBase::uncertainty`] reads; a document normally writes
+    /// one of the two.
+    fn uncertainties(&self) -> OptionalSbmlChild<'_, XmlList<Uncertainty>> {
+        self.optional_package_child("listOfUncertainties", NS_DISTRIB, false)
+    }
+
+    /// The `uncertainty` child of this object, when the Distributions package applies: the
+    /// statistical description of the value this object takes.
+    ///
+    /// This is the shape of the *draft schema* of the package
+    /// (`RelaxNG/sbml-distrib/sbml-distrib.rng`, "Distrib Spec Version 0.14 XX March 2015"), where
+    /// `SBase` gains one optional `uncertainty` child whose content is an UncertML distribution and
+    /// nothing else. The same element name is the item of the release's
+    /// [`SBase::uncertainties`] list, so the two accessors read the same element in the two shapes the
+    /// package gives it; [`crate::distrib`] says which shape each specification document uses.
+    ///
+    /// The element is typed ([`Uncertainty`]), and the UncertML payload of the draft shape is not:
+    /// it is preserved as raw XML and readable through [`XmlElement`].
+    fn uncertainty(&self) -> OptionalSbmlChild<'_, Uncertainty> {
+        self.optional_package_child("uncertainty", NS_DISTRIB, false)
+    }
+
+    /// The `listOfDimensions` child of this object, when the Arrays package applies: the axes this
+    /// object is an array over.
+    ///
+    /// The package extends `SBase`, so the child is permitted on **every** SBML object
+    /// ([`crate::arrays`] documents the extension), with the exceptions rules `arrays-20106` to
+    /// `arrays-20108` state: a `listOf*` container, a `dimension` and an `index` may not carry one, and
+    /// neither may the nine core classes rule `arrays-20107` names. The extension is one default method
+    /// of this trait rather than an accessor of each type for the same reason as
+    /// [`SBase::replaced_elements`]: the object that is an array is any object at all.
+    ///
+    /// The read follows the arrays namespace the *document* binds, and a document that does not declare
+    /// the package simply has no such child. `None` and an empty list are different answers: a list of
+    /// dimensions that is present holds at least one axis in every document the specification writes,
+    /// and rule `arrays-20202` requires the two attributes of each axis.
+    fn dimensions(&self) -> OptionalSbmlChild<'_, XmlList<Dimension>> {
+        self.optional_package_child("listOfDimensions", NS_ARRAYS, false)
+    }
+
+    /// The `listOfIndices` child of this object, when the Arrays package applies: the elements of the
+    /// arrays this object's references name.
+    ///
+    /// One index selects one element along one axis of **one attribute** of this object
+    /// ([`Index::referenced_attribute`](crate::arrays::Index::referenced_attribute)), so an object that
+    /// makes two indexed references carries two sets of indices in one container. Rules
+    /// `arrays-20111` and `arrays-20112` are about the numbers a set uses.
+    fn indices(&self) -> OptionalSbmlChild<'_, XmlList<Index>> {
+        self.optional_package_child("listOfIndices", NS_ARRAYS, false)
+    }
+
+    /// The `dyn:cboTerm` attribute of this object, when the Dynamic Structures package applies: the
+    /// Cell Behavior Ontology term that classifies the object.
+    ///
+    /// The package extends `SBase`, so the attribute is permitted on **every** SBML object
+    /// ([`crate::dyn`] documents the extension), and the extension is one default method of this
+    /// trait rather than an accessor of each type for the same reason as
+    /// [`SBase::replaced_elements`]: the object the term classifies is any object at all.
+    ///
+    /// The value is a URI that names a term of the ontology, as the specification's own examples
+    /// write it (`http://cbo.biocomplexity.indiana.edu/svn/cbo/trunk/CBO_1_0.owl#CellDeath`): the
+    /// appendix types it as `CBOTerm`, which its "Primitive data types" section defines as following
+    /// the syntax of `xs:anyURI`, so the crate reads it as a string and reports nothing about its
+    /// content. Which term is *appropriate* for which class is a consistency rule (`dyn-10301` to
+    /// `dyn-10318`), and the crate does not report consistency rules.
+    fn cbo_term(&self) -> OptionalSbmlProperty<'_, String> {
+        self.optional_package_property("cboTerm", NS_DYN, NS_DYN)
+    }
+
     /// Returns the root [`Sbml`] object, assuming the root of the containing document is an
-    /// `<sbml>` tag. For detached elements, this uses the internal [`XmlDocument`] reference
+    /// `<sbml>` tag. For detached elements, this uses the internal [`Document`] reference
     /// to get the document root directly.
     ///
     /// The method panics if the element is not a member of an SBML document.
@@ -249,46 +392,55 @@ pub(crate) trait SbmlUtils: SBase {
     /// XML element until the appropriate tag is discovered. If no such tag is found,
     /// returns `None`.
     ///
-    /// TODO: Currently, this requires SBML core namespace.
+    /// The search matches the *core* namespace of the document rather than one fixed core URL:
+    /// the ancestor it looks for is a core element of whatever level the document declares, and a
+    /// Level 3 Version 1 `<model>` lives in a different namespace than a Version 2 one. This is the
+    /// shorthand of [`SbmlUtils::search_in_parents_matching`] for the core namespace, which is what
+    /// every core class needs; a class of a package calls that method with the predicate of its own
+    /// namespace.
     fn search_in_parents(child: &XmlElement, tag_name: &str) -> Option<Self> {
-        let parent = {
-            let read_doc = child.read_doc();
-            fn check_name(doc: &Document, e: Element, tag_name: &str) -> bool {
-                let name = e.name(doc);
-                let Some(namespace) = e.namespace(doc) else {
-                    return false;
-                };
+        Self::search_in_parents_matching(child, tag_name, |url| {
+            crate::constants::namespaces::is_core_namespace(url)
+        })
+    }
 
-                name == tag_name && namespace == URL_SBML_CORE
-            }
-
-            let mut parent = child.raw_element();
-            while !check_name(read_doc.deref(), parent, tag_name) {
-                parent = parent.parent(read_doc.deref())?;
-            }
-            parent
-        };
-        let model = XmlElement::new_raw(child.document(), parent);
-        // Safe because we checked that the element has the correct tag name and namespace.
-        Some(unsafe { Self::unchecked_cast(model) })
+    /// Create a new instance of `Self` from the nearest ancestor of `child` (itself included) that
+    /// has the given local name in a namespace the predicate accepts.
+    ///
+    /// The predicate takes the namespace URL, so a caller decides what "the right namespace" means
+    /// for its element: the core set of published levels for a core class, or the accepted URLs of
+    /// one package for a package class. Nothing about the search is duplicated between the two,
+    /// which is the point of the split.
+    fn search_in_parents_matching(
+        child: &XmlElement,
+        tag_name: &str,
+        accept_namespace: impl Fn(&str) -> bool,
+    ) -> Option<Self> {
+        let found = child.ancestor_matching(tag_name, accept_namespace)?;
+        Some(Self::from(found))
     }
 
     /// Create a new instance of `Self` which is just an empty tag with the given `tag_name`
     /// and using SBML namespace.
     ///
+    /// This is the *named* form of the creation path: it is what a supertype uses when the element
+    /// name is chosen by its caller (a rule is created as an `algebraicRule`, an `assignmentRule` or
+    /// a `rateRule`), which is exactly the case in which the type cannot have an identity-derived
+    /// constructor (see [`crate::xml::SbmlObject::CONSTRUCT`]). Every other type is created through
+    /// its own inherent `new_empty(document)`, which takes the name and the namespace from the
+    /// declaration instead of a literal.
+    ///
     /// Warning: Depending on the specific contract of the underlying type, this can create
     /// an element that is not in a valid state (e.g., missing certain required attributes).
     #[inline(always)]
-    fn new_empty(document: XmlDocument, tag_name: &str) -> Self {
-        unsafe {
-            let element = XmlElement::new_quantified(document, tag_name, NS_SBML_CORE);
-            Self::unchecked_cast(element)
-        }
+    fn new_empty_named(document: Document, tag_name: &str) -> Self {
+        let element = XmlElement::new_qualified(document, tag_name, NS_SBML_CORE);
+        Self::from(element)
     }
 
     /// Create an instance of [OptionalChild] with the given `name` and using the SBML namespace.
     #[inline(always)]
-    fn optional_sbml_child<T: XmlWrapper>(&self, name: &'static str) -> OptionalSbmlChild<T> {
+    fn optional_sbml_child<T: XmlWrapper>(&self, name: &'static str) -> OptionalSbmlChild<'_, T> {
         OptionalSbmlChild::new(self.xml_element(), name, NS_SBML_CORE)
     }
 
@@ -298,8 +450,30 @@ pub(crate) trait SbmlUtils: SBase {
         name: &'static str,
         extension: Namespace,
         _required: bool,
-    ) -> OptionalSbmlChild<T> {
+    ) -> OptionalSbmlChild<'_, T> {
         OptionalSbmlChild::new(self.xml_element(), name, extension)
+    }
+
+    /// An optional package child whose element the specification declares under more than one
+    /// spelling: `name` is the one this crate writes and the one a read looks for first, and
+    /// `alternate_names` are further names a read accepts.
+    ///
+    /// The one user is the recursive `sBaseRef` child of the Hierarchical Model Composition package,
+    /// whose lower-case spelling `sbaseRef` is deprecated but legal (rule `comp-20711`). An element
+    /// with one spelling uses [`SbmlUtils::optional_package_child`] instead.
+    #[inline(always)]
+    fn optional_package_child_spelled<T: XmlWrapper>(
+        &self,
+        name: &'static str,
+        alternate_names: &'static [&'static str],
+        extension: Namespace,
+    ) -> OptionalSbmlChild<'_, T> {
+        OptionalSbmlChild::new_with_alternate_names(
+            self.xml_element(),
+            name,
+            alternate_names,
+            extension,
+        )
     }
 
     #[inline(always)]
@@ -308,39 +482,39 @@ pub(crate) trait SbmlUtils: SBase {
         name: &'static str,
         extension: Namespace,
         _required: bool,
-    ) -> RequiredSbmlChild<T> {
+    ) -> RequiredSbmlChild<'_, T> {
         RequiredSbmlChild::new(self.xml_element(), name, extension)
     }
 
     /// Create an instance of [OptionalChild] with the given `name` and using the MathML namespace.
     #[inline(always)]
-    fn optional_math_child<T: XmlWrapper>(&self, name: &'static str) -> OptionalChild<T> {
+    fn optional_math_child<T: XmlWrapper>(&self, name: &'static str) -> OptionalChild<'_, T> {
         OptionalChild::new(self.xml_element(), name, NS_MATHML)
     }
 
     /// Create an instance of [OptionalChild] with the given `name` and using the HTML namespace.
     #[inline(always)]
-    fn optional_html_child<T: XmlWrapper>(&self, name: &'static str) -> OptionalChild<T> {
+    fn optional_html_child<T: XmlWrapper>(&self, name: &'static str) -> OptionalChild<'_, T> {
         OptionalChild::new(self.xml_element(), name, NS_HTML)
     }
 
-    /// Create an instance of a [RequiredProperty] with the given `name` which adheres to
+    /// Create an instance of a [RequiredProperty](crate::xml::RequiredProperty) with the given `name` which adheres to
     /// the SBML namespace.
     #[inline(always)]
     fn required_sbml_property<T: XmlPropertyType>(
         &self,
         name: &'static str,
-    ) -> RequiredSbmlProperty<T> {
+    ) -> RequiredSbmlProperty<'_, T> {
         RequiredSbmlProperty::new(self.xml_element(), name, NS_SBML_CORE, NS_SBML_CORE)
     }
 
-    /// Create an instance of a [OptionalProperty] with the given `name` which adheres to
+    /// Create an instance of a [OptionalProperty](crate::xml::OptionalProperty) with the given `name` which adheres to
     /// the SBML namespace.
     #[inline(always)]
     fn optional_sbml_property<T: XmlPropertyType>(
         &self,
         name: &'static str,
-    ) -> OptionalSbmlProperty<T> {
+    ) -> OptionalSbmlProperty<'_, T> {
         OptionalSbmlProperty::new(self.xml_element(), name, NS_SBML_CORE, NS_SBML_CORE)
     }
 
@@ -349,7 +523,7 @@ pub(crate) trait SbmlUtils: SBase {
         name: &'static str,
         property_package: Namespace,
         element_package: Namespace,
-    ) -> OptionalSbmlProperty<T> {
+    ) -> OptionalSbmlProperty<'_, T> {
         OptionalSbmlProperty::new(self.xml_element(), name, property_package, element_package)
     }
 
@@ -358,28 +532,27 @@ pub(crate) trait SbmlUtils: SBase {
         name: &'static str,
         property_package: Namespace,
         element_package: Namespace,
-    ) -> RequiredSbmlProperty<T> {
+    ) -> RequiredSbmlProperty<'_, T> {
         RequiredSbmlProperty::new(self.xml_element(), name, property_package, element_package)
     }
 
     fn find_by_sid<E: SBase>(&self, id: &SId) -> Option<E> {
         let e = self.find_element_by_sid(id)?;
         // TODO: This should check that the conversion can succeed?
-        unsafe { Some(E::unchecked_cast(e)) }
+        Some(E::from(e))
     }
 
     fn find_element_by_sid(&self, id: &SId) -> Option<XmlElement> {
-        let doc = self.document();
-        let doc = doc.read().unwrap();
+        let root = self.xml_element().document().root()?;
 
-        let root = doc.root_element()?;
-
-        for child in root.child_elements_recursive(&doc) {
-            for (name, value) in child.attributes(&doc) {
-                let (_namespace, attr_name) = Element::separate_prefix_name(name.as_str());
+        for child in root.descendants() {
+            let Some(child) = child.as_element() else {
+                continue;
+            };
+            for (name, value) in child.attributes() {
                 // TODO: Can we check if the namespace corresponds to an SBML extension? Probably not...
-                if attr_name == "id" && id.as_str() == value.as_str() {
-                    return Some(XmlElement::new_raw(self.document(), child));
+                if name.local_name_str() == "id" && id.as_str() == value.as_str() {
+                    return Some(XmlElement::new(child));
                 }
             }
         }
@@ -390,21 +563,20 @@ pub(crate) trait SbmlUtils: SBase {
     fn find_by_meta_id<E: SBase>(&self, id: &MetaId) -> Option<E> {
         let e = self.find_element_by_meta_id(id)?;
         // TODO: This should check that the conversion can succeed?
-        unsafe { Some(E::unchecked_cast(e)) }
+        Some(E::from(e))
     }
 
     fn find_element_by_meta_id(&self, id: &MetaId) -> Option<XmlElement> {
-        let doc = self.document();
-        let doc = doc.read().unwrap();
+        let root = self.xml_element().document().root()?;
 
-        let root = doc.root_element()?;
-
-        for child in root.child_elements_recursive(&doc) {
-            for (name, value) in child.attributes(&doc) {
-                let (_namespace, attr_name) = Element::separate_prefix_name(name.as_str());
+        for child in root.descendants() {
+            let Some(child) = child.as_element() else {
+                continue;
+            };
+            for (name, value) in child.attributes() {
                 // TODO: Can we check if the namespace corresponds to an SBML extension? Probably not...
-                if attr_name == "metaid" && id.as_str() == value.as_str() {
-                    return Some(XmlElement::new_raw(self.document(), child));
+                if name.local_name_str() == "metaid" && id.as_str() == value.as_str() {
+                    return Some(XmlElement::new(child));
                 }
             }
         }
@@ -413,5 +585,6 @@ pub(crate) trait SbmlUtils: SBase {
     }
 }
 
-/// [crate::sbase::SbmlUtils] is implemented for all types that implement [crate::sbase::SBase].
+/// `SbmlUtils` (a crate-internal helper trait) is implemented for all types that implement
+/// [SBase].
 impl<T: SBase> SbmlUtils for T {}

@@ -16,8 +16,12 @@ fn main() {
     let doc = Sbml::read_path("./test-inputs/model.sbml").expect("This document is not valid XML.");
 
     // First, we want to know if the document we
-    // just read is valid SBML.
-    let issues = doc.validate();
+    // just read is valid SBML. Validating can be cancelled (see the
+    // `cancel-this` crate), so it returns a `Result`; this example
+    // registers no cancellation trigger.
+    let issues = doc
+        .validate()
+        .expect("The validation cannot be cancelled here.");
     if !issues.is_empty() {
         // Note that these could be just warnings/notes.
         // You can check `SbmlIssue::severity` of each item
@@ -51,7 +55,7 @@ fn main() {
     // For example, here, we are reading the list of qualitative species defined
     // in the sbml-qual package as a "generic" list of `XmlElement` objects.
     let qual_species: OptionalDynamicChild<XmlList<XmlElement>> =
-        model.optional_child("listOfQualitativeSpecies");
+        OptionalDynamicChild::new(model.xml_element(), "listOfQualitativeSpecies");
     println!(
         "This model has {} qualitative species.",
         qual_species.get_or_create().len(),
@@ -62,7 +66,7 @@ fn main() {
     // First, create a new instance of a `Species` object.
     let species_id = SId::try_from("sp_1").unwrap();
     let compartment_id = compartments.get(0).id().get();
-    let s = Species::new(model.document(), &species_id, &compartment_id);
+    let s = Species::new(model.xml_element().document(), &species_id, &compartment_id);
     let species_name = "MySpecies".to_string();
     s.name().set_some(&species_name);
 

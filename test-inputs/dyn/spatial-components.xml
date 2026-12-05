@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+      xmlns:dyn="http://www.sbml.org/sbml/level3/version1/dyn/version1"
+      level="3" version="1" dyn:required="true">
+  <model id="movingCell">
+    <listOfCompartments>
+      <compartment id="cell" spatialDimensions="3" size="1" constant="true"
+                   dyn:cboTerm="http://cbo.biocomplexity.indiana.edu/svn/cbo/trunk/CBO_1_0.owl#Cell">
+        <dyn:listOfSpatialComponents>
+          <dyn:spatialComponent dyn:id="x_position" dyn:name="x position"
+                                dyn:spatialIndex="cartesianX" dyn:variable="posX"/>
+          <dyn:spatialComponent dyn:spatialIndex="cartesianY" dyn:variable="posY"/>
+          <dyn:spatialComponent dyn:spatialIndex="cartesianZ" dyn:variable="posZ"/>
+        </dyn:listOfSpatialComponents>
+      </compartment>
+    </listOfCompartments>
+    <listOfParameters>
+      <parameter id="posX" value="0" constant="false"/>
+      <parameter id="posY" value="0" constant="false"/>
+      <parameter id="posZ" value="0" constant="false"/>
+    </listOfParameters>
+  </model>
+</sbml>

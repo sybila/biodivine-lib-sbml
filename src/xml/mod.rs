@@ -1,11 +1,67 @@
-use biodivine_xml_doc::Document;
-use std::sync::{Arc, RwLock};
-
+//! A thin, type-safe layer over [biodivine_lib_xml_dom], the base every SBML object of this crate is
+//! built on.
+//!
+//! The object model is a set of thin wrappers around the elements of an XML document, and this module is
+//! what makes such a wrapper convenient: an element handle with explicit accessors, one accessor surface
+//! for an attribute and for a child, a typed list for a container, and a checked conversion between a
+//! supertype and the subtype an element turns out to be. Nothing here knows about SBML: the classes of
+//! the specification are in [`crate::core`] and in the package modules, and the document model itself
+//! (parsing, serialization, node editing, namespace handling) lives in [biodivine_lib_xml_dom] and is
+//! not duplicated here.
+//!
+//! ## Example
+//!
+//! ```
+//! use biodivine_lib_sbml::core::SBase;
+//! use biodivine_lib_sbml::xml::{
+//!     OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlWrapper,
+//! };
+//! use biodivine_lib_sbml::Sbml;
+//!
+//! let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
+//! let model = document.model().get().expect("the document has a model");
+//!
+//! // Every typed object gives the element behind it, and the element answers about its XML.
+//! let element = model.xml_element();
+//! assert_eq!(element.get_attribute("id").as_deref(), Some("model_id"));
+//! let children = element.child_elements();
+//! assert!(children.iter().any(|it| it.tag_name() == "listOfCompartments"));
+//!
+//! // The typed accessors of the object model are thin wrappers over the same element.
+//! let compartment = model.compartments().get().expect("a compartment").get(0);
+//! assert_eq!(compartment.id().get().to_string(), "comp1");
+//! ```
+//!
+//! ## Gaps
+//!
+//!  * **An `XmlElement` is not a `Deref` of the DOM element.** The wrapping is explicit on purpose: an
+//!    accessor of this crate always names the attribute or the child it reads, so a typo is a compile
+//!    error and not a `None` at run time.
+//!  * **Nothing here validates.** A wrapper reads what the document says, including a value that breaks
+//!    a rule; the rules are the validation layer's, and their report is what says a document is wrong.
+//!
+//! ## Where to read next
+//!
+//! Read [`XmlWrapper`] first: it is the trait every SBML object implements, and
+//! [`XmlWrapper::xml_element`] is the canonical surface of element
+//! data. Then [`XmlProperty`](crate::xml::XmlProperty) and [`XmlChild`](crate::xml::XmlChild) for the two
+//! accessor families, and [`XmlSubtype`](crate::xml::XmlSubtype) for the checked conversions between
+//! related object types. [`crate::core::SBase`] is the first typed object to read, and [`crate::extension`]
+//! is what an SBML package written outside this crate builds with these types.
+//!
+//! ## Outside this crate
+//!
+//! The book's tour of the object model is `biodivine-book/src/sbml/the-object-model.md`, and
+//! `biodivine-book/src/sbml/what-is-sbml.md` is the first reading of a document.
+//!
 /// Implementation of the [XmlElement] struct.
 mod xml_element;
 
 /// Declaration of the [XmlWrapper] and [XmlDefault] traits.
 mod xml_wrapper;
+
+/// Implementation of the [SbmlObject] trait: the declared XML identity of an SBML object type.
+mod xml_object;
 
 /// Declaration of the [XmlPropertyType] trait.
 mod xml_property_type;
@@ -27,7 +83,13 @@ mod impl_xml_property;
 /// including required/optional variants.
 mod impl_xml_child;
 
+/// Implementation of the SBML-package-aware child abstraction.
 mod impl_sbml_child;
+
+/// Declaration of the SBML packages used by a document: which prefix a package is declared with,
+/// and how a declaration is introduced when the object model writes into a package the document
+/// does not declare yet.
+mod impl_sbml_package;
 
 /// Some primitive [XmlPropertyType] implementations, as declared in SBML
 /// specification Section 3.1.
@@ -56,13 +118,24 @@ pub use crate::xml::xml_child::{OptionalXmlChild, RequiredXmlChild, XmlChild, Xm
 pub use crate::xml::xml_element::XmlElement;
 pub use crate::xml::xml_inheritance::{XmlNamedSubtype, XmlSubtype, XmlSupertype};
 pub use crate::xml::xml_list::XmlList;
+pub use crate::xml::xml_object::{set_xsi_type, SbmlObject};
 pub use crate::xml::xml_property::{OptionalXmlProperty, RequiredXmlProperty, XmlProperty};
 pub use crate::xml::xml_property_type::XmlPropertyType;
 pub use crate::xml::xml_wrapper::XmlDefault;
 pub use crate::xml::xml_wrapper::XmlWrapper;
 
-/// A type alias which defines `XmlDocument` as a `xml_doc::Document` object
-/// that is wrapped in a reference-counted read-write lock. This makes the
-/// document (1) thread safe for parallel computing and (2) memory safe outside
-/// of Rust's borrow checker capabilities.
-pub type XmlDocument = Arc<RwLock<Document>>;
+/// A namespace as this crate names it: the conventional prefix a new declaration is written with,
+/// and the URL that identifies the namespace itself.
+///
+/// Names are compared by URL, so the prefix only decides how the crate *writes* a name; a document
+/// that binds the URL under another prefix is read the same way. The type is a pair rather than a
+/// struct so that a namespace constant is a `const` value (see
+/// [`SbmlObject::ELEMENT_NAMESPACE`]).
+pub use crate::constants::namespaces::Namespace;
+
+/// The XML document type used by the SBML object model.
+///
+/// This is a re-export of [biodivine_lib_xml_dom::Document]; a document is a cheap, cloneable,
+/// thread-safe handle, so it can be passed around freely (for example to the constructors of
+/// new SBML objects).
+pub use biodivine_lib_xml_dom::Document;

@@ -1,11 +1,17 @@
 [package]
-name = "sbml-macros"
+name = "biodivine-lib-sbml-macros"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.95"
+description = "Derive macros of biodivine-lib-sbml (XmlWrapper, SBase)."
+license = "MIT"
+authors = ["Samuel Pastva <sam.pastva@gmail.com>", "Sybila Laboratory <sybila@fi.muni.cz>"]
+repository = "https://github.com/sybila/biodivine-lib-sbml"
 
 [lib]
 proc-macro = true
 
 [dependencies]
 syn = { version = "1.0.107", features = ["full"] }
+proc-macro2 = "1.0"
 quote = "1.0.32"

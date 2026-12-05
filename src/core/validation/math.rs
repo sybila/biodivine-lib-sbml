@@ -1,17 +1,22 @@
 use std::str::FromStr;
 
+use crate::cancellation::CancellationCheck;
 use crate::constants::element::{
-    MATHML_ALLOWED_CHILDREN_BY_ATTR, MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES,
-    MATHML_BINARY_OPERATORS, MATHML_UNARY_OPERATORS,
+    MATHEMATICAL_IDENTIFIER_EXTENSIONS, MATHML_ALLOWED_CHILDREN_BY_ATTR,
+    MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES, MATHML_BINARY_OPERATORS,
+    MATHML_PACKAGE_DEFINITION_URLS, MATHML_PACKAGE_PERMITTED_ELEMENTS, MATHML_UNARY_OPERATORS,
 };
-use crate::core::validation::{apply_rule_10313, get_allowed_children, matches_unit_sid_pattern};
-use crate::core::{BaseUnit, FunctionDefinition, KineticLaw, Math, Model, SId};
+use crate::core::validation::{
+    apply_rule_10313, get_allowed_children, is_level_3_version_1, matches_unit_sid_pattern,
+};
+use crate::core::{BaseUnit, FunctionDefinition, KineticLaw, Model, SId};
+use crate::math::Math;
 use crate::xml::{RequiredXmlProperty, XmlElement, XmlWrapper};
-use crate::SbmlIssue;
+use crate::{Sbml, SbmlIssue, SbmlResult};
 
 impl Math {
     /// ### Applies rules:
-    ///  - **[10202](Math::apply_rule_10202)** - Validates list of permitted elements within [Math] element.
+    ///  - **[10202](Math::apply_rule_10202)** - Validates list of permitted elements within [Math] element, plus the elements a declared package adds to it.
     ///  - **[10203](Math::apply_rule_10203)** - Ensures *encoding* attribute correct placement.
     ///  - **[10204](Math::apply_rule_10204)** - Ensures *definitionURL* attribute correct placement.
     ///  - **[10205](Math::apply_rule_10205)** - Ensures *definitionURL* attribute correct value.
@@ -49,7 +54,17 @@ impl Math {
     ///   or "e-notation" numbers, or the time, delay, avogadro, or rateOf csymbol): math in KineticLaw, math in InitialAssignment, math in
     ///   AssignmentRule, math in RateRule, math in AlgebraicRule, math in Event Delay, and math in EventAssignment."
     ///
-    pub(crate) fn validate(&self, issues: &mut Vec<SbmlIssue>) {
+    /// # Errors
+    ///
+    /// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of
+    /// the current thread has fired; the checks below walk the whole formula, so the step of the
+    /// walk that accounts for this formula consults the triggers too.
+    pub(crate) fn validate(
+        &self,
+        issues: &mut Vec<SbmlIssue>,
+        check: &mut CancellationCheck,
+    ) -> SbmlResult<()> {
+        check.tick()?;
         self.apply_rule_10202(issues);
         self.apply_rule_10203(issues);
         self.apply_rule_10204(issues);
@@ -64,28 +79,69 @@ impl Math {
         self.apply_rule_10219(issues);
         self.apply_rule_10220(issues);
         self.apply_rule_10221(issues);
-        self.apply_rule_10223(issues);
-        self.apply_rule_10224(issues);
-        self.apply_rule_10225(issues);
+        // The three `rateOf` rules are new in Level 3 Version 2 (the specification marks them with
+        // `\validationRuleVerTwo`), and no rule of the same number exists in Version 1, so a
+        // Version 1 document is not checked against them: the `rateOf` symbol itself is a Version 2
+        // addition, which is why the Version 1 specification has nothing to say about it.
+        if !is_level_3_version_1(self.xml_element()) {
+            self.apply_rule_10223(issues);
+            self.apply_rule_10224(issues);
+            self.apply_rule_10225(issues);
+        }
         self.apply_rule_10311(issues);
         self.apply_rule_10313(issues);
+
+        Ok(())
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
     /// ### Rule 10202
     /// Validates that only the allowed subset of **MathML** child elements are present within
     /// a [Math] element. An SBML package may allow new MathML elements to be added to this list,
     /// and if so, the package must define **required="true"** on the SBML container element
     /// [**sbml**](crate::Sbml).
+    ///
+    /// The permitted set is the core list of the document's level for every document, plus the
+    /// elements of [`MATHML_PACKAGE_PERMITTED_ELEMENTS`] for each package the document declares
+    /// (today the Arrays package's `vector` and `selector`). A disallowed element is reported under
+    /// this rule even in a document that declares such a package: what a package adds is a
+    /// permission, and the prohibition the document broke is this rule's. The message names the set
+    /// the document would have permitted, so a reader of an Arrays document learns that `vector` and
+    /// `selector` are legal without opening the specification.
     pub(crate) fn apply_rule_10202(&self, issues: &mut Vec<SbmlIssue>) {
         let allowed_children = get_allowed_children(self.xml_element());
 
-        for child in self.recursive_child_elements() {
+        // Built at most once per formula, and only when a child is not a core element, so a document
+        // that uses no element of a package never pays for it.
+        let mut permitted: Option<Vec<&'static str>> = None;
+        for child in self.xml_element().recursive_child_elements() {
             let child_tag_name = child.tag_name();
-            if !allowed_children.contains(&child_tag_name.as_str()) {
-                let message = format!("Unknown child <{child_tag_name}> of element <math>.");
-                issues.push(SbmlIssue::new_error("10202", &child, message));
+            if allowed_children.contains(&child_tag_name.as_str()) {
+                continue;
             }
+            let permitted = permitted.get_or_insert_with(|| {
+                let mut permitted = allowed_children.to_vec();
+                for extension in MATHML_PACKAGE_PERMITTED_ELEMENTS {
+                    // A package extends the rule only for the documents that declare it, which is
+                    // the condition core rule 10202 states and the one the Distributions extension of
+                    // rule 10205 reads: the namespace is declared on the `<sbml>` element and a
+                    // `required` attribute stands beside it in that namespace, whatever its value.
+                    let Some(document) = Sbml::try_for_child_element(self.xml_element()) else {
+                        continue;
+                    };
+                    if document.declared_package_prefix(extension.package).is_ok() {
+                        permitted.extend_from_slice(extension.permitted);
+                    }
+                }
+                permitted
+            });
+            if permitted.contains(&child_tag_name.as_str()) {
+                continue;
+            }
+            let message = format!(
+                "Unknown child <{child_tag_name}> of element <math>. Permitted elements are: \
+                 {permitted:?}"
+            );
+            issues.push(SbmlIssue::new("10202", &child, message));
         }
     }
 
@@ -98,8 +154,9 @@ impl Math {
     /// element [**sbml**](crate::Sbml).
     pub(crate) fn apply_rule_10203(&self, issues: &mut Vec<SbmlIssue>) {
         let allowed = MATHML_ALLOWED_CHILDREN_BY_ATTR["encoding"];
-        let relevant_children =
-            self.recursive_child_elements_filtered(|it| it.has_attribute("encoding"));
+        let relevant_children = self
+            .xml_element()
+            .recursive_child_elements_filtered(|it| it.has_attribute("encoding"));
 
         for child in relevant_children {
             let name = child.tag_name();
@@ -108,7 +165,7 @@ impl Math {
                     "Attribute [encoding] found on element <{name}>, which is forbidden. \
                         Attribute [encoding] is only permitted on <csymbol>, <annotation> and <annotation-xml>."
                 );
-                issues.push(SbmlIssue::new_error("10203", &child, message));
+                issues.push(SbmlIssue::new("10203", &child, message));
             }
         }
     }
@@ -122,8 +179,9 @@ impl Math {
     /// element [**sbml**](crate::Sbml).
     pub(crate) fn apply_rule_10204(&self, issues: &mut Vec<SbmlIssue>) {
         let allowed = MATHML_ALLOWED_CHILDREN_BY_ATTR["definitionURL"];
-        let relevant_children =
-            self.recursive_child_elements_filtered(|it| it.has_attribute("definitionURL"));
+        let relevant_children = self
+            .xml_element()
+            .recursive_child_elements_filtered(|it| it.has_attribute("definitionURL"));
 
         for child in relevant_children {
             let name = child.tag_name();
@@ -132,35 +190,63 @@ impl Math {
                     "Attribute [definitionURL] found on element <{name}>, which is forbidden. \
                         Attribute [definitionURL] is only permitted on <ci>, <csymbol> and <semantics>."
                 );
-                issues.push(SbmlIssue::new_error("10204", &child, message));
+                issues.push(SbmlIssue::new("10204", &child, message));
             }
         }
     }
 
-    // TODO: Complete implementation when adding extensions/packages is solved
     /// ### Rule 10205
     /// In SBML Level 3, the only values permitted for the attribute **definitionURL** on a
-    /// **csymbol** are "**http://www.sbml.org/sbml/symbols/time**",
-    /// "**http://www.sbml.org/sbml/symbols/delay**",
-    /// "**http://www.sbml.org/sbml/symbols/avogadro**", and
-    /// "**http://www.sbml.org/sbml/symbols/rateOf**". An SBML package may allow new values for the
+    /// **csymbol** are "**<http://www.sbml.org/sbml/symbols/time>**",
+    /// "**<http://www.sbml.org/sbml/symbols/delay>**",
+    /// "**<http://www.sbml.org/sbml/symbols/avogadro>**", and
+    /// "**<http://www.sbml.org/sbml/symbols/rateOf>**". An SBML package may allow new values for the
     /// definitionURL attribute of a csymbol, and if so, the package must define **required="true"**
     /// on the SBML container element [**sbml**](crate::Sbml).
     pub(crate) fn apply_rule_10205(&self, issues: &mut Vec<SbmlIssue>) {
-        let children_of_interest = self.recursive_child_elements_filtered(|child| {
-            child.tag_name() == "csymbol" && child.has_attribute("definitionURL")
-        });
+        let children_of_interest = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "csymbol" && child.has_attribute("definitionURL")
+            });
 
+        // The permitted set is the core list for every document, and the package rows of
+        // `MATHML_PACKAGE_DEFINITION_URLS` for the packages the document declares. It is built at
+        // most once per formula, and only when a value is not one of the four core symbols, so a
+        // document that uses no package symbol never pays for it.
+        let mut permitted: Option<Vec<&'static str>> = None;
         for child in children_of_interest {
             // Unwrap is safe, because we only consider children where the attribute is set.
             let value = child.get_attribute("definitionURL").unwrap();
-            if !MATHML_ALLOWED_DEFINITION_URLS.contains(&value.as_str()) {
-                let message = format!(
-                    "Invalid definitionURL value found '{}'. Permitted values are: {:?}",
-                    value, MATHML_ALLOWED_DEFINITION_URLS
-                );
-                issues.push(SbmlIssue::new_error("10205", &child, message));
+            if MATHML_ALLOWED_DEFINITION_URLS.contains(&value.as_str()) {
+                continue;
             }
+            let permitted = permitted.get_or_insert_with(|| {
+                let mut permitted = MATHML_ALLOWED_DEFINITION_URLS.to_vec();
+                for extension in MATHML_PACKAGE_DEFINITION_URLS {
+                    // A package extends the rule only for the documents that declare it, which is
+                    // the specification's own condition ("the package must define
+                    // required='true' on the SBML container element"). The declaration is read
+                    // exactly as `Sbml::declared_package_prefix` reads it, so a package declared
+                    // under another prefix, or in another published version, is found just the
+                    // same; the extension is keyed by the package, so the package's own module
+                    // (`crate::distrib`) and this table cannot disagree about which symbols it adds.
+                    let Some(document) = Sbml::try_for_child_element(self.xml_element()) else {
+                        continue;
+                    };
+                    if document.declared_package_prefix(extension.package).is_ok() {
+                        permitted.extend_from_slice(extension.permitted);
+                    }
+                }
+                permitted
+            });
+            if permitted.iter().any(|it| *it == value) {
+                continue;
+            }
+            let message = format!(
+                "Invalid definitionURL value found '{value}'. Permitted values are: {permitted:?}"
+            );
+            issues.push(SbmlIssue::new("10205", &child, message));
         }
     }
 
@@ -172,8 +258,9 @@ impl Math {
     /// the type attribute on other elements, and if so, the package must define **required="true"**
     /// on the SBML container element [**sbml**](crate::Sbml).
     pub(crate) fn apply_rule_10206(&self, issues: &mut Vec<SbmlIssue>) {
-        let children_of_interest =
-            self.recursive_child_elements_filtered(|child| child.has_attribute("type"));
+        let children_of_interest = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.has_attribute("type"));
 
         for child in children_of_interest {
             let name = child.tag_name();
@@ -182,7 +269,7 @@ impl Math {
                     "Attribute [type] found on element <{name}>, which is forbidden. \
                         Attribute [type] is only permitted on <cn>."
                 );
-                issues.push(SbmlIssue::new_error("10206", &child, message));
+                issues.push(SbmlIssue::new("10206", &child, message));
             }
         }
     }
@@ -194,8 +281,9 @@ impl Math {
     /// allow new values for the type attribute, and if so, the package must define
     /// **required="true"** on the SBML container element [**sbml**](crate::Sbml).
     pub(crate) fn apply_rule_10207(&self, issues: &mut Vec<SbmlIssue>) {
-        let children_of_interest =
-            self.recursive_child_elements_filtered(|child| child.has_attribute("type"));
+        let children_of_interest = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.has_attribute("type"));
 
         for child in children_of_interest {
             let value = child.get_attribute("type").unwrap();
@@ -205,7 +293,7 @@ impl Math {
                     "Invalid type value found '{value}'. Permitted values are: \
                     'e-notation', 'real', 'integer' and 'rational'"
                 );
-                issues.push(SbmlIssue::new_error("10207", &child, message));
+                issues.push(SbmlIssue::new("10207", &child, message));
             }
         }
     }
@@ -213,15 +301,16 @@ impl Math {
     // TODO: Complete implementation when adding extensions/packages is solved
     /// ### Rule 10208
     /// MathML **lambda** elements are only permitted as either the first element inside the
-    /// [**Math**] element of a [**FunctionDefinition**](FunctionDefinition) object,
-    /// or as the first element of a **semantics** element immediately inside the [**Math**] element
+    /// **Math** element of a [**FunctionDefinition**](FunctionDefinition) object,
+    /// or as the first element of a **semantics** element immediately inside the **Math** element
     /// of a [**FunctionDefinition**](FunctionDefinition) object. MathML **lambda**
     /// elements may not be used elsewhere in an SBML model. An SBML package may allow **lambda**
     /// elements on other elements, and if so, the package must define **required="true"** on the
     /// SBML container element [**sbml**](crate::Sbml).
     pub(crate) fn apply_rule_10208(&self, issues: &mut Vec<SbmlIssue>) {
-        let children_of_interest =
-            self.recursive_child_elements_filtered(|child| child.tag_name() == "lambda");
+        let children_of_interest = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.tag_name() == "lambda");
 
         for child in children_of_interest {
             // The parent must exist, because these are children of this math element.
@@ -244,7 +333,7 @@ impl Math {
                     "Invalid immediate parent of <lambda>. Only <math> and <semantics> are \
                         valid immediate parents. Actual parent: <{parent_name}>"
                 );
-                issues.push(SbmlIssue::new_error("10208", &child, message));
+                issues.push(SbmlIssue::new("10208", &child, message));
             }
         }
     }
@@ -265,19 +354,19 @@ impl Math {
                 "A <lambda> found in invalid scope of <{toplevel_parent}>. \
                 The <lambda> can be located only within <functionDefinition> (in <math>)."
             );
-            issues.push(SbmlIssue::new_error("10208", &child, message));
+            issues.push(SbmlIssue::new("10208", &child, message));
             return;
         }
 
         let is_first_child = parent
             .get_child_at(0)
-            .map(|it| it.raw_element() == child.raw_element())
+            .map(|it| it.xml_element().element() == child.xml_element().element())
             .unwrap_or(false);
 
         if !is_first_child {
             // the <lambda> must be the first child inside <math> (or <semantics>)
             let message = "The <lambda> must be the first element within <math>.".to_string();
-            issues.push(SbmlIssue::new_error("10208", &child, message));
+            issues.push(SbmlIssue::new("10208", &child, message));
         }
     }
 
@@ -287,17 +376,19 @@ impl Math {
     /// the set of identifiers of [FunctionDefinition] objects defined in the enclosing
     /// SBML [Model] object.
     pub(crate) fn apply_rule_10214(&self, issues: &mut Vec<SbmlIssue>) {
-        let parent_name = self.parent().unwrap().tag_name();
+        let parent_name = self.xml_element().parent().unwrap().tag_name();
 
         if parent_name != "functionDefinition" {
-            let children_of_interest = self.recursive_child_elements_filtered(|child| {
-                child.tag_name() == "apply" && {
-                    child
-                        .get_child_at(0)
-                        .map(|it| it.tag_name() == "ci")
-                        .unwrap_or(false)
-                }
-            });
+            let children_of_interest =
+                self.xml_element()
+                    .recursive_child_elements_filtered(|child| {
+                        child.tag_name() == "apply" && {
+                            child
+                                .get_child_at(0)
+                                .map(|it| it.tag_name() == "ci")
+                                .unwrap_or(false)
+                        }
+                    });
 
             let identifiers = Model::for_child_element(self.xml_element())
                 .unwrap()
@@ -305,7 +396,7 @@ impl Math {
 
             for child in children_of_interest {
                 // This unwrap must succeed because we enforced that ci is the first child.
-                let value = child.get_child_at(0).unwrap().text_content();
+                let value = child.get_child_at(0).unwrap().interpreted_text();
                 // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
                 let Ok(value_id) = SId::try_from(value) else {
                     continue;
@@ -317,7 +408,7 @@ impl Math {
                             Function referred by <ci> must be defined in <functionDefinition> object \
                             with relevant identifier (id)."
                     );
-                    issues.push(SbmlIssue::new_error("10214", &child, message));
+                    issues.push(SbmlIssue::new("10214", &child, message));
                 }
             }
         }
@@ -326,12 +417,21 @@ impl Math {
     /// ### Rule 10215
     /// Outside a [FunctionDefinition] object, if a MathML **ci** element is not the first element within
     /// a MathML **apply**, then the **ci** element's value may only be chosen from the following set of
-    /// identifiers: the identifiers of [Species], [Compartment], [Parameter], [SpeciesReference]
-    /// and [Reaction] objects defined in the enclosing [Model] object; the identifiers of
-    /// [LocalParameter] objects that are children of the [Reaction] in which the
+    /// identifiers: the identifiers of [Species](crate::core::Species), [Compartment](crate::core::Compartment), [Parameter](crate::core::Parameter), [SpeciesReference](crate::core::SpeciesReference)
+    /// and [Reaction](crate::core::Reaction) objects defined in the enclosing [Model] object; the identifiers of
+    /// [LocalParameter](crate::core::LocalParameter) objects that are children of the [Reaction](crate::core::Reaction) in which the
     /// [FunctionDefinition] appears (if it appears inside the [Math] object of a [KineticLaw]),
     /// and any identifiers (in the SId namespace of the model) belonging to an
     /// object class defined by an SBML Level 3 package as having mathematical meaning.
+    ///
+    /// The last clause is the one the crate cannot spell out in the list above, because it depends on
+    /// the packages a document declares. The classes it covers are data, one row per package in
+    /// [`MATHEMATICAL_IDENTIFIER_EXTENSIONS`], and two of them exist today, both in the Qual package:
+    /// the `id` of a `qualitativeSpecies` of the model, and the `id` of an `input` of the transition
+    /// that contains the formula. The second one is scoped: the Qual specification's section on the
+    /// Input class says "The `id` of the `Input` represents this value and can be used in the `math`
+    /// element of a `FunctionTerm`", and that is the only place it is visible, exactly as a
+    /// [LocalParameter](crate::core::LocalParameter) is visible only in its own reaction.
     pub(crate) fn apply_rule_10215(&self, issues: &mut Vec<SbmlIssue>) {
         let is_out_of_function_definition =
             FunctionDefinition::for_child_element(self.xml_element()).is_none();
@@ -341,7 +441,7 @@ impl Math {
         }
 
         let model = Model::for_child_element(self.xml_element()).unwrap();
-        let identifiers = [
+        let mut identifiers = [
             model.species_identifiers(),
             model.compartment_identifiers(),
             model.parameter_identifiers(),
@@ -350,9 +450,11 @@ impl Math {
             model.local_parameter_identifiers(),
         ]
         .concat();
+        identifiers.extend(package_mathematical_identifiers(self.xml_element(), &model));
 
-        let apply_elements =
-            self.recursive_child_elements_filtered(|child| child.tag_name() == "apply");
+        let apply_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.tag_name() == "apply");
 
         for apply in apply_elements {
             let ci_elements = apply
@@ -363,7 +465,7 @@ impl Math {
                 .collect::<Vec<_>>();
 
             for ci in ci_elements {
-                let value = ci.text_content();
+                let value = ci.interpreted_text();
                 // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
                 let Ok(value_id) = SId::try_from(value) else {
                     continue;
@@ -373,19 +475,19 @@ impl Math {
                     let message = format!(
                         "Invalid identifier value '{value_id}' in <ci>. Identifier not found."
                     );
-                    issues.push(SbmlIssue::new_error("10215", &ci, message));
+                    issues.push(SbmlIssue::new("10215", &ci, message));
                 }
             }
         }
     }
 
     /// ### Rule 10216
-    /// The id attribute value of a [LocalParameter] object defined within a [KineticLaw] object may only be
+    /// The id attribute value of a [LocalParameter](crate::core::LocalParameter) object defined within a [KineticLaw] object may only be
     /// used, in core, in MathML ci elements within the math element of that same [KineticLaw]; in other
-    /// words, the identifier of the [LocalParameter] object is not visible to other parts of the model outside
-    /// of that [Reaction] instance. In package constructs, the **id** attribute value of a [LocalParameter] object
+    /// words, the identifier of the [LocalParameter](crate::core::LocalParameter) object is not visible to other parts of the model outside
+    /// of that [Reaction](crate::core::Reaction) instance. In package constructs, the **id** attribute value of a [LocalParameter](crate::core::LocalParameter) object
     /// may only be used in MathML ci elements or as the target of an SIdRef attribute if that package
-    /// construct is a child of the parent [Reaction].
+    /// construct is a child of the parent [Reaction](crate::core::Reaction).
     pub(crate) fn apply_rule_10216(&self, issues: &mut Vec<SbmlIssue>) {
         let model = Model::for_child_element(self.xml_element()).unwrap();
         let all_local_param_ids = model.local_parameter_identifiers();
@@ -397,17 +499,20 @@ impl Math {
 
         // TODO: Should be check that all bvar elements contain a valid sid? (as a separate rule?)
         let b_variables = self
+            .xml_element()
             .recursive_child_elements()
             .into_iter()
             .filter(|child| child.tag_name() == "bvar")
-            .filter_map(|bvar| bvar.get_child_at(0).map(|it| it.text_content()))
+            .filter_map(|bvar| bvar.get_child_at(0).map(|it| it.interpreted_text()))
             .filter_map(|it| SId::try_from(it).ok())
             .collect::<Vec<SId>>();
 
-        let ci_elements = self.recursive_child_elements_filtered(|child| child.tag_name() == "ci");
+        let ci_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.tag_name() == "ci");
 
         for ci in ci_elements {
-            let value = ci.text_content();
+            let value = ci.interpreted_text();
             // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
             let Ok(value_id) = SId::try_from(value) else {
                 continue;
@@ -417,7 +522,7 @@ impl Math {
                 && !scoped_local_param_ids.contains(&value_id)
             {
                 let message = format!("A <localParameter> identifier '{value_id}' found out of scope of its <KineticLaw>");
-                issues.push(SbmlIssue::new_error("10216", &ci, message));
+                issues.push(SbmlIssue::new("10216", &ci, message));
             }
         }
     }
@@ -425,14 +530,15 @@ impl Math {
     /// ### Rule 10218
     /// A MathML operator must be supplied the number of arguments appropriate for that operator.
     pub(crate) fn apply_rule_10218(&self, issues: &mut Vec<SbmlIssue>) {
-        let apply_elements =
-            self.recursive_child_elements_filtered(|child| child.tag_name() == "apply");
+        let apply_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.tag_name() == "apply");
 
         for apply in apply_elements {
             let children = apply.child_elements();
             if children.is_empty() {
                 let message = "No operator specified in <apply>.".to_string();
-                issues.push(SbmlIssue::new_error("10218", &apply, message));
+                issues.push(SbmlIssue::new("10218", &apply, message));
                 continue;
             }
             let arg_count = children.len() - 1;
@@ -445,12 +551,12 @@ impl Math {
                         "Invalid number ({arg_count}) of arguments for operator <minus>. \
                                 The operator <minus> can take either 1 or 2 arguments."
                     );
-                    issues.push(SbmlIssue::new_error("10218", &apply, message));
+                    issues.push(SbmlIssue::new("10218", &apply, message));
                 } else if operator != "minus" && arg_count != 1 {
                     let message = format!(
                         "Invalid number ({arg_count}) of arguments for unary operator <{operator}>"
                     );
-                    issues.push(SbmlIssue::new_error("10218", &apply, message));
+                    issues.push(SbmlIssue::new("10218", &apply, message));
                 }
             } else if MATHML_BINARY_OPERATORS.contains(&operator.as_str()) {
                 // root is allowed to have 1 OR 2 arguments
@@ -459,16 +565,17 @@ impl Math {
                         "Invalid number ({arg_count}) of arguments for operator <root>. \
                                 The operator <root> can take either 1 or 2 arguments."
                     );
-                    issues.push(SbmlIssue::new_error("10218", &apply, message));
+                    issues.push(SbmlIssue::new("10218", &apply, message));
                 } else if operator != "root" && arg_count != 2 {
                     let message = format!("Invalid number ({arg_count}) of arguments for binary operator <{operator}>.");
-                    issues.push(SbmlIssue::new_error("10218", &apply, message));
+                    issues.push(SbmlIssue::new("10218", &apply, message));
                 }
             }
         }
 
-        let piecewise_elements =
-            self.recursive_child_elements_filtered(|child| child.tag_name() == "piecewise");
+        let piecewise_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.tag_name() == "piecewise");
 
         for e in piecewise_elements {
             // Explicitly handle the piecewise operator that is technically n-ary, but must
@@ -479,7 +586,7 @@ impl Math {
                     "Invalid number ({arg_count}) of arguments for the operator <piecewise>. \
                         The operator <piecewise> must contain at least one <piece> or <otherwise> element."
                 );
-                issues.push(SbmlIssue::new_error("10218", &e, message));
+                issues.push(SbmlIssue::new("10218", &e, message));
             }
         }
     }
@@ -492,8 +599,9 @@ impl Math {
     pub(crate) fn apply_rule_10219(&self, issues: &mut Vec<SbmlIssue>) {
         let model = Model::for_child_element(self.xml_element()).unwrap();
 
-        let apply_elements =
-            self.recursive_child_elements_filtered(|child| child.tag_name() == "apply");
+        let apply_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.tag_name() == "apply");
 
         for apply in apply_elements {
             let children = apply.child_elements();
@@ -507,7 +615,7 @@ impl Math {
 
             let arg_count = children.len() - 1;
             let func_identifiers = model.function_definition_identifiers();
-            let id = function_call.text_content();
+            let id = function_call.interpreted_text();
             // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
             let Ok(id) = SId::try_from(id) else {
                 continue;
@@ -521,7 +629,7 @@ impl Math {
                             "Invalid number of arguments ({arg_count}) provided for function '{id}'. \
                                 The function '{id}' takes {expected_args} arguments."
                         );
-                        issues.push(SbmlIssue::new_error("10219", function_call, message));
+                        issues.push(SbmlIssue::new("10219", function_call, message));
                     }
                 }
             }
@@ -535,8 +643,9 @@ impl Math {
     /// on other elements, and if so, the package must define **required="true"** on the SBML container
     /// element [**sbml**](crate::Sbml).
     pub(crate) fn apply_rule_10220(&self, issues: &mut Vec<SbmlIssue>) {
-        let children_of_interest =
-            self.recursive_child_elements_filtered(|child| child.has_attribute("units"));
+        let children_of_interest = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.has_attribute("units"));
 
         for child in children_of_interest {
             let name = child.tag_name();
@@ -546,7 +655,7 @@ impl Math {
                     "Attribute [units] found on element <{name}>, which is forbidden. \
                         Attribute [units] is only permitted on <cn>."
                 );
-                issues.push(SbmlIssue::new_error("10220", &child, message));
+                issues.push(SbmlIssue::new("10220", &child, message));
             }
         }
     }
@@ -558,9 +667,11 @@ impl Math {
         let unit_identifiers = Model::for_child_element(self.xml_element())
             .unwrap()
             .unit_definition_identifiers();
-        let cn_elements = self.recursive_child_elements_filtered(|child| {
-            child.tag_name() == "cn" && child.has_attribute("units")
-        });
+        let cn_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "cn" && child.has_attribute("units")
+            });
 
         for cn in cn_elements {
             // We can unwrap because we selected only elements where `units` attribute is set.
@@ -577,7 +688,7 @@ impl Math {
                     "Invalid unit identifier '{value_id}' found. \
                         Only identifiers of <unitDefinition> objects and base units can be used in <cn>."
                 );
-                issues.push(SbmlIssue::new_error("10221", &cn, message));
+                issues.push(SbmlIssue::new("10221", &cn, message));
             }
         }
     }
@@ -585,17 +696,19 @@ impl Math {
     /// ### Rule 10223
     /// The single argument for the *rateOf* **csymbol** function must be a **ci** element.
     pub(crate) fn apply_rule_10223(&self, issues: &mut Vec<SbmlIssue>) {
-        let children_of_interest = self.recursive_child_elements_filtered(|child| {
-            child.tag_name() == "apply" && {
-                if let Some(first_child) = child.get_child_at(0) {
-                    first_child
-                        .get_attribute("definitionURL")
-                        .is_some_and(|url| url == "http://www.sbml.org/sbml/symbols/rateOf")
-                } else {
-                    false
+        let children_of_interest = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "apply" && {
+                    if let Some(first_child) = child.get_child_at(0) {
+                        first_child
+                            .get_attribute("definitionURL")
+                            .is_some_and(|url| url == "http://www.sbml.org/sbml/symbols/rateOf")
+                    } else {
+                        false
+                    }
                 }
-            }
-        });
+            });
 
         for child in children_of_interest {
             let apply_children = child.child_elements();
@@ -606,7 +719,7 @@ impl Math {
                          The call of rateOf <csymbol> must have precisely one argument.",
                     apply_children.len() - 1
                 );
-                issues.push(SbmlIssue::new_error("10223", &child, message));
+                issues.push(SbmlIssue::new("10223", &child, message));
             } else {
                 // This unwrap is ok because we only selected elements with at least one child.
                 let argument_name = apply_children.last().unwrap().tag_name();
@@ -616,7 +729,7 @@ impl Math {
                         "Invalid argument <{argument_name}> provided for <csymbol>.\
                              The rateOf <csymbol> must have <ci> as its only argument."
                     );
-                    issues.push(SbmlIssue::new_error("10223", &child, message));
+                    issues.push(SbmlIssue::new("10223", &child, message));
                 }
             }
         }
@@ -628,28 +741,30 @@ impl Math {
     /// [AlgebraicRule](crate::core::rule::AlgebraicRule).
     pub(crate) fn apply_rule_10224(&self, issues: &mut Vec<SbmlIssue>) {
         let model = Model::for_child_element(self.xml_element()).unwrap();
-        let apply_elements = self.recursive_child_elements_filtered(|child| {
-            child.tag_name() == "apply" && {
-                let children = child.child_elements();
-                if children.len() < 2 {
-                    false
-                } else {
-                    let fst = &children[0];
-                    let snd = &children[1];
-                    let is_rate_of = fst
-                        .get_attribute("definitionURL")
-                        .is_some_and(|url| url == "http://www.sbml.org/sbml/symbols/rateOf");
-                    let is_ci = snd.tag_name() == "ci";
-                    is_ci && is_rate_of
+        let apply_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "apply" && {
+                    let children = child.child_elements();
+                    if children.len() < 2 {
+                        false
+                    } else {
+                        let fst = &children[0];
+                        let snd = &children[1];
+                        let is_rate_of = fst
+                            .get_attribute("definitionURL")
+                            .is_some_and(|url| url == "http://www.sbml.org/sbml/symbols/rateOf");
+                        let is_ci = snd.tag_name() == "ci";
+                        is_ci && is_rate_of
+                    }
                 }
-            }
-        });
+            });
         let assignment_rule_variables = model.assignment_rule_variables();
         let algebraic_rule_parameters = model.algebraic_rule_ci_variables();
 
         for apply in apply_elements {
             let ci = apply.child_elements()[1].clone(); // This is safe due to the filter expression.
-            let value = ci.text_content();
+            let value = ci.interpreted_text();
             // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
             let Ok(value_id) = SId::try_from(value) else {
                 continue;
@@ -661,13 +776,13 @@ impl Math {
                     "The value of target ('{value_id}') of rateOf <csymbol> \
                 found as a variable of <assignmentRule>."
                 );
-                issues.push(SbmlIssue::new_error("10224", &ci, message));
+                issues.push(SbmlIssue::new("10224", &ci, message));
             } else if !is_target_constant && algebraic_rule_parameters.contains(&value_id) {
                 let message = format!(
                     "The value of target ('{value_id}') of rateOf <csymbol> \
                 determined by an <algebraicRule>."
                 );
-                issues.push(SbmlIssue::new_error("10224", &ci, message));
+                issues.push(SbmlIssue::new("10224", &ci, message));
             }
         }
     }
@@ -681,26 +796,28 @@ impl Math {
         let model = Model::for_child_element(self.xml_element()).unwrap();
         let assignment_rule_variables = model.assignment_rule_variables();
         let algebraic_ci_values = model.algebraic_rule_ci_variables();
-        let apply_elements = self.recursive_child_elements_filtered(|child| {
-            child.tag_name() == "apply" && {
-                let children = child.child_elements();
-                if children.len() < 2 {
-                    false
-                } else {
-                    let fst = &children[0];
-                    let snd = &children[1];
-                    let is_rate_of = fst
-                        .get_attribute("definitionURL")
-                        .is_some_and(|url| url == "http://www.sbml.org/sbml/symbols/rateOf");
-                    let is_ci = snd.tag_name() == "ci";
-                    is_ci && is_rate_of
+        let apply_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "apply" && {
+                    let children = child.child_elements();
+                    if children.len() < 2 {
+                        false
+                    } else {
+                        let fst = &children[0];
+                        let snd = &children[1];
+                        let is_rate_of = fst
+                            .get_attribute("definitionURL")
+                            .is_some_and(|url| url == "http://www.sbml.org/sbml/symbols/rateOf");
+                        let is_ci = snd.tag_name() == "ci";
+                        is_ci && is_rate_of
+                    }
                 }
-            }
-        });
+            });
 
         for apply in apply_elements {
             let ci = apply.child_elements()[1].clone(); // This is safe due to the filter expression.
-            let value = ci.text_content();
+            let value = ci.interpreted_text();
 
             let Some(species) = model.find_species(value.as_str()) else {
                 continue;
@@ -719,11 +836,11 @@ impl Math {
 
             if assignment_rule_variables.contains(&compartment_id) {
                 let message = format!("The <compartment> with id '{compartment_id}' found as the [variable] of an <assignmentRule>.");
-                issues.push(SbmlIssue::new_error("10225", &ci, message));
+                issues.push(SbmlIssue::new("10225", &ci, message));
             } else if !compartment.constant().get() && algebraic_ci_values.contains(&compartment_id)
             {
                 let message = format!("The <compartment>'s size with id '{compartment_id}' is possible to determine by an <algebraicRule>.");
-                issues.push(SbmlIssue::new_error("10225", &ci, message));
+                issues.push(SbmlIssue::new("10225", &ci, message));
             }
         }
     }
@@ -732,9 +849,11 @@ impl Math {
     /// The SBML *units* attribute on MathML **cn** elements must always conform to the syntax of the
     /// SBML data type **UnitSId**. Full description of the rule [here](crate::core::validation::apply_rule_10311).
     pub(crate) fn apply_rule_10311(&self, issues: &mut Vec<SbmlIssue>) {
-        let cn_elements = self.recursive_child_elements_filtered(|child| {
-            child.tag_name() == "cn" && child.has_attribute("units")
-        });
+        let cn_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "cn" && child.has_attribute("units")
+            });
 
         for cn in cn_elements {
             let value = cn.get_attribute("units");
@@ -744,7 +863,7 @@ impl Math {
                     "The [units] value ('{0}') does not conform to the syntax of UnitSId data type.",
                     value.unwrap()
                 );
-                issues.push(SbmlIssue::new_error("10311", self.xml_element(), message))
+                issues.push(SbmlIssue::new("10311", self.xml_element(), message))
             }
         }
     }
@@ -754,9 +873,11 @@ impl Math {
     /// [UnitDefinition](crate::core::unit_definition::UnitDefinition) in the [Model], or the
     /// identifier of a predefined unit in SBML. Full description of the rule [here](apply_rule_10313);
     pub(crate) fn apply_rule_10313(&self, issues: &mut Vec<SbmlIssue>) {
-        let ci_elements = self.recursive_child_elements_filtered(|child| {
-            child.tag_name() == "ci" && child.has_attribute("units")
-        });
+        let ci_elements = self
+            .xml_element()
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "ci" && child.has_attribute("units")
+            });
 
         for ci in ci_elements {
             // TODO: Should we have a separate rule that all ci elements contain valid and used SIds?
@@ -764,6 +885,582 @@ impl Math {
                 .get_attribute("units")
                 .and_then(|it| SId::try_from(it).ok());
             apply_rule_10313(ci.tag_name().as_str(), value, self.xml_element(), issues);
+        }
+    }
+}
+
+/// The identifiers that the packages a document declares contribute to rule 10215.
+///
+/// The rows are [`MATHEMATICAL_IDENTIFIER_EXTENSIONS`]; this function is the one place that reads
+/// them, so a package that gains a class with mathematical meaning is a row and nothing else. Every
+/// identifier is read by its expanded name and a value that does not parse is skipped rather than
+/// unwrapped: the malformed attribute is reported by the rule that states the attribute, and a
+/// parent rule of the formula must not panic on it.
+fn package_mathematical_identifiers(math: &XmlElement, model: &Model) -> Vec<SId> {
+    let mut identifiers = Vec::new();
+    for row in MATHEMATICAL_IDENTIFIER_EXTENSIONS {
+        let prefix = row.package.0;
+        for (container, item) in row.model_scope {
+            for list in package_children(model.xml_element(), prefix, container) {
+                identifiers.extend(package_item_identifiers(&list, prefix, item));
+            }
+        }
+        if let Some((owner, container, item)) = row.local_scope {
+            let scope = math.ancestor_matching(owner, |url| {
+                crate::constants::namespaces::is_package_namespace_of(url, prefix)
+            });
+            if let Some(scope) = scope {
+                for list in package_children(&scope, prefix, container) {
+                    identifiers.extend(package_item_identifiers(&list, prefix, item));
+                }
+            }
+        }
+    }
+    identifiers
+}
+
+/// The children of `element` that have the given local name in a published namespace of `prefix`.
+fn package_children(element: &XmlElement, prefix: &str, local_name: &str) -> Vec<XmlElement> {
+    element.child_elements_filtered(|child| {
+        child.tag_name() == local_name
+            && crate::constants::namespaces::is_package_namespace_of(
+                child.namespace_url().as_str(),
+                prefix,
+            )
+    })
+}
+
+/// The `id` of every item of `list` that is a `local_name` of the package `prefix`.
+fn package_item_identifiers(list: &XmlElement, prefix: &str, local_name: &str) -> Vec<SId> {
+    package_children(list, prefix, local_name)
+        .iter()
+        .filter_map(|item| package_id_attribute(item, prefix))
+        .collect()
+}
+
+/// The `id` attribute of a package element, read by expanded name, or `None` when it is absent or is
+/// not an `SId`.
+fn package_id_attribute(element: &XmlElement, prefix: &str) -> Option<SId> {
+    element.attributes().iter().find_map(|(attribute, value)| {
+        (attribute.local_name_str() == "id"
+            && attribute.namespace().is_some_and(|namespace| {
+                crate::constants::namespaces::is_package_namespace_of(namespace.uri(), prefix)
+            }))
+        .then(|| SId::try_from(value.as_str().trim()).ok())
+        .flatten()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+
+    use super::{package_mathematical_identifiers, MATHEMATICAL_IDENTIFIER_EXTENSIONS};
+    use crate::xml::{OptionalXmlChild, XmlWrapper};
+    use crate::{Sbml, SbmlIssue};
+
+    /// The Distributions examples of the specification repository, in `test-inputs/distrib/`.
+    ///
+    /// They are copied verbatim; `test-inputs/README.md` records the source path and the SHA-256 of
+    /// each one.
+    const DISTRIB_EXAMPLES: [&str; 4] = [
+        "confidence-intervals.xml",
+        "example_mh_mech.xml",
+        "pkpd.xml",
+        "user-defined.xml",
+    ];
+
+    const DISTRIB: &str = "http://www.sbml.org/sbml/level3/version1/distrib/version1";
+    const CORE_L3V1: &str = "http://www.sbml.org/sbml/level3/version1/core";
+
+    /// The issues of a document.
+    fn issues_of(document: &str) -> Vec<SbmlIssue> {
+        Sbml::read_str(document)
+            .expect("the test document is well-formed XML")
+            .validate()
+            .expect("validation cannot be cancelled")
+    }
+
+    /// The `definitionURL` value the tests use: the Distributions symbol rule 10205 is extended with.
+    const NORMAL: &str = "http://www.sbml.org/sbml/symbols/distrib/normal";
+
+    /// A Level 3 Version 1 document whose root declares `declarations` and whose model carries one
+    /// `<csymbol>` with the given `definitionURL`.
+    fn document_with_csymbol(declarations: &str, definition_url: &str) -> String {
+        format!(
+            r#"<sbml xmlns="{CORE_L3V1}" level="3" version="1" {declarations}>
+                 <model id="m">
+                   <listOfParameters><parameter id="V" constant="true"/></listOfParameters>
+                   <listOfInitialAssignments>
+                     <initialAssignment symbol="V">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">
+                         <apply>
+                           <csymbol encoding="text" definitionURL="{definition_url}">normal</csymbol>
+                           <ci>V</ci>
+                         </apply>
+                       </math>
+                     </initialAssignment>
+                   </listOfInitialAssignments>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// ### Rule 10205, and rule `distrib-10205` of the Distributions package
+    ///
+    /// The specification examples are valid documents, and three of the four release-generation
+    /// examples use a `csymbol` whose `definitionURL` is one of the twelve values the Distributions
+    /// package adds to the permitted set. They are copied into `test-inputs/distrib/` so that this
+    /// stays pinned: a rule that admits only the four core symbols reports five false-positive Errors
+    /// over these documents (`pkpd.xml` 3, `example_mh_mech.xml` 1, `user-defined.xml` 1).
+    ///
+    /// The assertion is that the report of each document is empty. The package is typed
+    /// (`crate::distrib`), so the documents earn neither a false positive from the math rule nor the
+    /// `unmodelled-package` lint, and the package's own rules find nothing in a document the
+    /// specification ships as valid.
+    #[test]
+    fn the_distrib_examples_validate_without_a_false_positive() {
+        for name in DISTRIB_EXAMPLES {
+            let path = format!("test-inputs/distrib/{name}");
+            let document = Sbml::read_path(&path)
+                .unwrap_or_else(|it| panic!("{path} must be a readable document: {it}"));
+            let issues = document.validate().expect("validation cannot be cancelled");
+
+            let reported = issues
+                .iter()
+                .map(|it| it.rule().to_string())
+                .collect::<Vec<_>>();
+            assert!(
+                reported.is_empty(),
+                "{name} is a valid Distributions document and should report nothing: {reported:?} \
+                 ({:?})",
+                issues.iter().map(|it| it.message()).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    /// ### Rule 10205
+    /// A `definitionURL` that neither the core nor a declared package permits is reported, and the
+    /// message lists what the document would have permitted.
+    #[test]
+    fn an_unpermitted_definition_url_is_reported() {
+        let document = document_with_csymbol("", "http://example.org/a-symbol");
+        let issues = issues_of(&document);
+        assert_eq!(
+            issues.iter().filter(|it| it.rule() == "10205").count(),
+            1,
+            "{:?}",
+            issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+        );
+    }
+
+    /// ### Rule 10205
+    /// The Distributions symbols are permitted only for a document that declares the package: the
+    /// core rule's permitted set is closed, and the extension is the package's.
+    #[test]
+    fn a_package_symbol_is_reported_when_the_package_is_not_declared() {
+        // No declaration at all.
+        let document = document_with_csymbol("", NORMAL);
+        assert!(issues_of(&document).iter().any(|it| it.rule() == "10205"));
+
+        // The namespace is declared, but without the `<prefix>:required` attribute that makes it a
+        // package declaration (`Sbml::declared_package_prefix` is what reads it, and the
+        // specification's own sentence for the extension asks for `required="true"`).
+        let document = document_with_csymbol(&format!(r#"xmlns:distrib="{DISTRIB}""#), NORMAL);
+        let issues = issues_of(&document);
+        let report = issues
+            .iter()
+            .find(|it| it.rule() == "10205")
+            .expect("a declaration without `required` does not extend the rule");
+        // The message names the value that failed and the set the document would have permitted,
+        // which is the core set alone here.
+        assert!(report.message().contains(NORMAL), "{}", report.message());
+        assert!(
+            !report.message().contains("distrib/uniform"),
+            "{}",
+            report.message()
+        );
+    }
+
+    /// ### Rule 10205
+    /// A declared Distributions package extends the permitted set, and a declaration that says the
+    /// package is optional extends it as well: `required="false"` says a consumer may ignore the
+    /// package, not that its symbols are unknown.
+    #[test]
+    fn a_declared_package_extends_the_permitted_set() {
+        for required in ["true", "false"] {
+            let document = document_with_csymbol(
+                &format!(r#"xmlns:distrib="{DISTRIB}" distrib:required="{required}""#),
+                NORMAL,
+            );
+            let issues = issues_of(&document);
+            assert!(
+                !issues.iter().any(|it| it.rule() == "10205"),
+                "required=\"{required}\" ({:?})",
+                issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    /// ### Rule 10205
+    /// The report of a value nobody permits lists the package's values when the document declares
+    /// the package, so a reader can see what would have been accepted instead.
+    #[test]
+    fn the_report_lists_the_extended_set_of_a_declared_package() {
+        let document = document_with_csymbol(
+            &format!(r#"xmlns:distrib="{DISTRIB}" distrib:required="true""#),
+            "http://example.org/a-symbol",
+        );
+        let issues = issues_of(&document);
+        let report = issues
+            .iter()
+            .find(|it| it.rule() == "10205")
+            .expect("the value is not permitted by the core or by the package");
+        assert!(
+            report.message().contains("distrib/uniform"),
+            "{}",
+            report.message()
+        );
+        assert!(
+            report
+                .message()
+                .contains("http://www.sbml.org/sbml/symbols/time"),
+            "the core symbols stay in the list: {}",
+            report.message()
+        );
+    }
+
+    /// The namespace of the Arrays package, as the specification's example declares it.
+    const ARRAYS: &str = "http://www.sbml.org/sbml/level3/version1/arrays/version1";
+
+    /// A Level 3 Version 1 document whose root declares `declarations` and whose model carries one
+    /// `math` element holding `expression`.
+    ///
+    /// The document names a parameter `V` and assigns its initial value, so the formula is one the
+    /// core rules of a document read; what the tests assert about is the element names inside it.
+    fn document_with_math(declarations: &str, expression: &str) -> String {
+        format!(
+            r#"<sbml xmlns="{CORE_L3V1}" level="3" version="1" {declarations}>
+                 <model id="m">
+                   <listOfParameters><parameter id="V" constant="true"/></listOfParameters>
+                   <listOfInitialAssignments>
+                     <initialAssignment symbol="V">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">
+                         {expression}
+                       </math>
+                     </initialAssignment>
+                   </listOfInitialAssignments>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// The `10202` reports of a document, in report order.
+    fn math_element_reports(document: &str) -> Vec<String> {
+        issues_of(document)
+            .into_iter()
+            .filter(|it| it.rule() == "10202")
+            .map(|it| it.message().to_string())
+            .collect()
+    }
+
+    /// ### Rule 10202, and rule `arrays-10205` of the Arrays package
+    ///
+    /// The specification's own Arrays example is a valid document, and its `math` elements contain
+    /// `<selector/>`: core rule 10202 does not permit that element on its own, and the package's rule
+    /// `arrays-10205` is what adds it ("The following is a list of the additional MathML 2.0 elements
+    /// permitted in the Arrays package: `vector` and `selector`").
+    ///
+    /// The assertion is the whole report, not the absence of `10202`. The package is typed, so no
+    /// `unmodelled-package` lint is expected either; the three reports the document does earn are rule
+    /// `arrays-20115`'s, one per species that names the arrayed compartment `s` and carries no index for
+    /// it ([`crate::arrays`] states that finding), and none of them is a MathML rule.
+    #[test]
+    fn the_arrays_example_has_no_mathml_report() {
+        let document = Sbml::read_path("test-inputs/arrays/arrays-example1.xml")
+            .expect("the specification's Arrays example is a readable document");
+        let reported = document
+            .validate()
+            .expect("validation cannot be cancelled")
+            .into_iter()
+            .map(|it| it.rule().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            reported,
+            vec![
+                "arrays-20115".to_string(),
+                "arrays-20115".to_string(),
+                "arrays-20115".to_string()
+            ],
+            "the example reports no MathML rule: the three reports are 20115's"
+        );
+        assert!(
+            !reported.iter().any(|it| it.starts_with("102")),
+            "no MathML rule reports the example's formula: {reported:?}"
+        );
+    }
+
+    /// ### Rule 10202
+    /// A `selector` is permitted only for a document that declares the Arrays package: the core
+    /// rule's permitted set is closed, and the extension is the package's.
+    ///
+    /// The document here writes `selector` twice, which is what the specification's example does, so
+    /// the count is the one the example would earn without the extension.
+    #[test]
+    fn a_selector_is_reported_when_the_package_is_not_declared() {
+        let expression = r#"<apply><selector/><ci>V</ci><cn>0</cn></apply>
+                            <apply><selector/><ci>V</ci><cn>0</cn></apply>"#;
+        let reports = math_element_reports(&document_with_math("", expression));
+        assert_eq!(reports.len(), 2, "{reports:?}");
+        assert!(reports[0].contains("selector"), "{}", reports[0]);
+    }
+
+    /// ### Rule 10202
+    /// A namespace declaration without the `required` attribute beside it is not a package
+    /// declaration: `Sbml::declared_package_prefix` asks for the attribute, so the element stays
+    /// reported.
+    #[test]
+    fn a_declaration_without_the_required_attribute_does_not_extend_the_math_rule() {
+        let expression = r#"<apply><selector/><ci>V</ci><cn>0</cn></apply>"#;
+        let reports = math_element_reports(&document_with_math(
+            &format!(r#"xmlns:arrays="{ARRAYS}""#),
+            expression,
+        ));
+        assert_eq!(reports.len(), 1, "{reports:?}");
+    }
+
+    /// ### Rule 10202
+    /// A declared Arrays package extends the permitted set with `vector` and `selector`, and a
+    /// declaration that says the package is optional extends it as well: `required="false"` says a
+    /// consumer may ignore the package, not that its elements are unknown.
+    #[test]
+    fn a_declared_arrays_package_extends_the_permitted_mathml_elements() {
+        // The two element uses of the specification: a `selector` over an arrayed identifier, and a
+        // `selector` over a `vector` literal.
+        let identifiers = r#"<apply><selector/><ci>V</ci><cn>0</cn></apply>"#;
+        let vector = r#"<apply><selector/><vector><cn>3</cn><cn>2</cn><cn>1</cn></vector><cn>0</cn></apply>"#;
+        for expression in [identifiers, vector] {
+            for required in ["true", "false"] {
+                let document = document_with_math(
+                    &format!(r#"xmlns:arrays="{ARRAYS}" arrays:required="{required}""#),
+                    expression,
+                );
+                assert!(
+                    math_element_reports(&document).is_empty(),
+                    "required=\"{required}\": {expression}"
+                );
+            }
+        }
+    }
+
+    /// The issues of a document read from a fixture, which is how the qual tests read theirs.
+    fn issues_of_path(path: &str) -> Vec<SbmlIssue> {
+        Sbml::read_path(path)
+            .expect("the fixture is a readable XML document")
+            .validate()
+            .expect("validation cannot be cancelled")
+    }
+
+    /// The reports of one rule, as messages.
+    fn reports_of_rule(issues: &[SbmlIssue], rule: &str) -> Vec<String> {
+        issues
+            .iter()
+            .filter(|it| it.rule() == rule)
+            .map(|it| it.message().to_string())
+            .collect()
+    }
+
+    /// The Qual fixture of the rule 10215 tests: an initial assignment that reads a qualitative
+    /// species, and a transition whose function term reads the id of its input.
+    const QUAL_IDENTIFIERS: &str = "test-inputs/test-qual/test_qual_10215_identifiers.xml";
+
+    /// ### Rule 10215, and the model-scope class the Qual package contributes to it
+    ///
+    /// The rule admits "any identifiers ... belonging to an object class defined by an SBML Level 3
+    /// package as having mathematical meaning", and a `qualitativeSpecies` of the Qual package is
+    /// such a class. The fixture's initial assignment names one, and the fixture is otherwise a
+    /// valid document: a rule 10215 check that knows only the core classes reports the qualitative
+    /// species as an unknown identifier, which is the false positive
+    /// [`MATHEMATICAL_IDENTIFIER_EXTENSIONS`] removes.
+    #[test]
+    fn a_qualitative_species_id_is_an_identifier_of_rule_10215() {
+        let issues = issues_of_path(QUAL_IDENTIFIERS);
+        let reports = reports_of_rule(&issues, "10215");
+        assert!(reports.is_empty(), "{reports:?}");
+    }
+
+    /// ### Rule 10215, negative case
+    ///
+    /// The extension admits the package's classes, it does not stop the rule from reporting: an
+    /// identifier that no class of the document defines is reported once, under the rule's own id.
+    #[test]
+    fn an_identifier_no_class_defines_is_reported_by_rule_10215() {
+        let source = std::fs::read_to_string(QUAL_IDENTIFIERS)
+            .expect("the fixture is readable")
+            // The fixture names `A` twice (the initial assignment and the function term), so the
+            // replacement is limited to the first occurrence: the assertion is about one report.
+            .replacen("<ci>A</ci>", "<ci>not_an_identifier</ci>", 1);
+        let reports = reports_of_rule(&issues_of(&source), "10215");
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("not_an_identifier"), "{}", reports[0]);
+    }
+
+    /// ### Rule 10215, and the two scopes a package class can have
+    ///
+    /// The table states, per package, which classes contribute identifiers and where those
+    /// identifiers are visible. This test enumerates the rows and asks the collector for the
+    /// fixture's identifiers on the function term's formula, which is the place where both scopes
+    /// are in play: the qualitative species is visible model-wide, the input id only inside its
+    /// transition. A row whose names no element of its package carries contributes nothing and fails
+    /// here, which is what keeps the next package's row from being written blind.
+    #[test]
+    fn the_mathematical_identifier_rows_are_usable() {
+        let source = std::fs::read_to_string(QUAL_IDENTIFIERS).expect("the fixture is readable");
+        let document = Sbml::read_str(&source).expect("the fixture is well-formed XML");
+        let model = document.model().get().expect("the fixture has a model");
+        let math = document
+            .xml_element()
+            .recursive_child_elements_filtered(|child| child.tag_name() == "math")
+            .into_iter()
+            .find(|it| {
+                it.ancestor_matching("functionTerm", |url| {
+                    crate::constants::namespaces::is_package_namespace_of(url, "qual")
+                })
+                .is_some()
+            })
+            .expect("the fixture has a function term formula");
+
+        let identifiers = package_mathematical_identifiers(&math, &model);
+        for row in MATHEMATICAL_IDENTIFIER_EXTENSIONS {
+            assert!(
+                crate::constants::namespaces::package_urls_of(row.package.0).is_some(),
+                "the row's package `{}` has no published namespace",
+                row.package.0
+            );
+            assert!(
+                !row.model_scope.is_empty() || row.local_scope.is_some(),
+                "the row of `{}` names no class",
+                row.package.0
+            );
+        }
+        assert!(
+            identifiers.iter().any(|it| it.as_str() == "A"),
+            "{identifiers:?}"
+        );
+        assert!(
+            identifiers.iter().any(|it| it.as_str() == "theta_A"),
+            "{identifiers:?}"
+        );
+    }
+
+    /// ### Rule 10202
+    /// The extension widens the permitted set, it does not exempt the document: an element that
+    /// neither the core nor the package permits is still reported in a document that declares the
+    /// package, and the report names the set the document would have permitted.
+    ///
+    /// The element is a leaf on purpose. The check compares every descendant of the `math` element
+    /// against one flat set, so an unpermitted element that has children reports once per element
+    /// (`<matrix><matrixrow/></matrix>` reports twice), which is the pre-existing shape of the check
+    /// and not a property of this extension.
+    #[test]
+    fn an_element_no_package_permits_is_reported_in_a_declared_arrays_document() {
+        let reports = math_element_reports(&document_with_math(
+            &format!(r#"xmlns:arrays="{ARRAYS}" arrays:required="true""#),
+            "<matrix/>",
+        ));
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("matrix"), "{}", reports[0]);
+        // The message lists what the document would have permitted, so a reader of an Arrays
+        // document learns that `vector` and `selector` are legal there.
+        assert!(
+            reports[0].contains("Permitted elements are:"),
+            "{}",
+            reports[0]
+        );
+        assert!(reports[0].contains("selector"), "{}", reports[0]);
+    }
+
+    /// A Level 3 Version 2 document with parameters `p1` (constant) and `p2` (whose `constant`
+    /// attribute is `p2_constant`), an algebraic rule `p2 + 2 = 0`, and an initial assignment of
+    /// `p1` that takes `rateOf(p2)`. It is the corpus case `10224-fail-01-02` with a variable
+    /// `constant` attribute.
+    fn document_with_algebraic_rate_of_target(p2_constant: &str) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                 <model>
+                   <listOfParameters>
+                     <parameter id="p1" value="1" units="dimensionless" constant="true"/>
+                     <parameter id="p2" value="1" units="dimensionless" {p2_constant}/>
+                   </listOfParameters>
+                   <listOfRules>
+                     <algebraicRule>
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">
+                         <apply><plus/><ci> p2 </ci><cn> 2 </cn></apply>
+                       </math>
+                     </algebraicRule>
+                   </listOfRules>
+                   <listOfInitialAssignments>
+                     <initialAssignment symbol="p1">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">
+                         <apply>
+                           <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/rateOf"> r </csymbol>
+                           <ci> p2 </ci>
+                         </apply>
+                       </math>
+                     </initialAssignment>
+                   </listOfInitialAssignments>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// The issues of rule 10224 in a document.
+    fn rule_10224_issues(document: &str) -> Vec<SbmlIssue> {
+        issues_of(document)
+            .into_iter()
+            .filter(|issue| issue.rule() == "10224")
+            .collect()
+    }
+
+    /// ### Rule 10224, the algebraic rule branch
+    ///
+    /// The target of a `rateOf` csymbol must not have its value determined by an algebraic rule.
+    /// A variable parameter that appears in an algebraic rule is such a target, so taking its
+    /// `rateOf` is reported once, at the `<ci>` of the `rateOf` call.
+    #[test]
+    fn a_rate_of_a_variable_parameter_in_an_algebraic_rule_is_reported() {
+        let issues = rule_10224_issues(&document_with_algebraic_rate_of_target(
+            r#"constant="false""#,
+        ));
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert!(issues[0].message().contains("algebraicRule"), "{issues:?}");
+    }
+
+    /// ### Rule 10224, the algebraic rule branch
+    ///
+    /// An algebraic rule cannot determine a constant quantity, so a constant parameter that
+    /// appears in one is a valid `rateOf` target.
+    #[test]
+    fn a_rate_of_a_constant_parameter_in_an_algebraic_rule_is_not_reported() {
+        let issues = rule_10224_issues(&document_with_algebraic_rate_of_target(
+            r#"constant="true""#,
+        ));
+        assert!(issues.is_empty(), "{issues:?}");
+    }
+
+    /// ### Rule 10224, an unreadable `constant` attribute
+    ///
+    /// Whether an algebraic rule determines the target depends on its `constant` attribute. A
+    /// missing or malformed one is reported by the attribute checks of the parameter, and rule
+    /// 10224 neither panics on it nor reports a second issue.
+    #[test]
+    fn a_rate_of_a_target_with_an_unreadable_constant_is_not_reported() {
+        for attribute in ["", r#"constant="maybe""#] {
+            let document = document_with_algebraic_rate_of_target(attribute);
+            assert!(
+                rule_10224_issues(&document).is_empty(),
+                "{attribute}: {:?}",
+                issues_of(&document)
+            );
         }
     }
 }

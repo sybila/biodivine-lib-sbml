@@ -1,10 +1,238 @@
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+/// A disagreement between the library and the expectation files of the suite that is accepted and
+/// documented, instead of being counted as a mismatch.
+///
+/// The suite's expectation files list the issues its own reference implementation reports, so a
+/// check of this library that is *correct* but stricter than that implementation makes the filtered
+/// gate red without anything being wrong: the document does violate the rule, the suite just does
+/// not list it (typically because the reference implementation stops at the first problem of a
+/// document, or because the rule is not one it implements). Such a disagreement is recorded here,
+/// one entry per rule and document, with the reason and the specification citation, so that it is
+/// visible in the harness instead of hidden in a disabled rule id: the rule stays implemented and
+/// enabled, the *unfiltered* dump still shows the reported issue, and only the comparison against
+/// the suite's list is relaxed for exactly that pair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DifferenceDirection {
+    /// The library reports the rule, the suite's expectation file does not list it.
+    Reported,
+    /// The suite's expectation file lists the rule, the library does not report it.
+    ///
+    /// This is the other half of the same idea, and it exists because a rule can be *right* and
+    /// still not report: a package the library does not model (its content is not validated at
+    /// all), a report the library expresses under a more specific rule id, or a rule the crate
+    /// reports as a library diagnostic instead of a specification id. Without this direction those
+    /// cases would have to be answered by disabling the rule, which would stop the check for every
+    /// other document too.
+    Missed,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct KnownDifference {
+    /// The rule id the library reports.
+    pub rule: &'static str,
+    /// A substring of the `directory/file` name of the documents it applies to.
+    pub document: &'static str,
+    /// Which way round the disagreement is.
+    pub direction: DifferenceDirection,
+    /// Why the library is right and the suite's list does not mention it, with the citation.
+    pub reason: &'static str,
+}
+
+impl KnownDifference {
+    /// Whether this entry covers a reported issue of a document.
+    ///
+    /// The document is matched **exactly**, against the `directory/file` id the reports use: a
+    /// substring match would let an entry silently cover a different document whose name happens to
+    /// contain the pattern, which is the opposite of what this list is for.
+    pub fn covers(&self, rule: &str, document: &str) -> bool {
+        self.direction == DifferenceDirection::Reported
+            && self.rule == rule
+            && self.document == document
+    }
+
+    /// Whether this entry covers an expectation of the suite that the library does not report.
+    pub fn covers_missed(&self, rule: &str, document: &str) -> bool {
+        self.direction == DifferenceDirection::Missed
+            && self.rule == rule
+            && self.document == document
+    }
+}
+
+/// The result of a whole-corpus run of [`test_helper`].
 pub struct TestResults {
+    /// Mismatches where the library reported an issue the suite does not expect, by severity.
     pub error: Vec<String>,
     pub warning: Vec<String>,
     pub info: Vec<String>,
+    /// The known differences that did **not** cover any reported issue in this run, by index.
+    ///
+    /// An entry of [`KnownDifference`] is a claim about a specific disagreement; if the library
+    /// stops reporting that issue (because the check was weakened, or because the document is not
+    /// in this corpus any more), the entry silently keeps the comparison relaxed for a case that no
+    /// longer exists - which is exactly the property the list must not have. A run therefore
+    /// reports its unused entries, and the caller is expected to treat a non-empty list as a
+    /// failure (the example does, with the entry and its reason in the message).
+    pub unused_known_differences: Vec<usize>,
+    /// One `document|rule|severity` line for *every* issue the library reported, for every
+    /// document that was read.
+    ///
+    /// This report is deliberately *not* filtered by the `is_spec_rule` predicate of
+    /// [`test_helper`]: the mismatch reports cover the specification rules only (they compare
+    /// against the suite's expectation files, which list specification rule ids), so a library
+    /// lint appears here and nowhere else. The diagnostic of a lint has no other coverage.
+    ///
+    /// Every document the harness reads is both compared and dumped, so this list is a superset of
+    /// what the mismatch reports can express: it is the only coverage of the reports the comparison
+    /// cannot express (a report beyond the expectation, and the library's own diagnostics). The list
+    /// is unsorted; callers that compare it should sort it.
+    pub issues: Vec<String>,
+}
+
+/// The documents of one rule directory of the syntactic corpus.
+pub struct CorpusRule {
+    /// The name of the rule directory (which is also the rule id the suite associates with it).
+    pub name: String,
+    /// The documents in the directory that the harness reads.
+    pub documents: Vec<CorpusDocument>,
+}
+
+/// A single document of the syntactic corpus.
+pub struct CorpusDocument {
+    /// The rule directory the document belongs to.
+    pub rule: String,
+    /// The file name of the document.
+    pub file: String,
+    /// The content of the document, exactly as the suite ships it.
+    pub content: String,
+}
+
+impl CorpusDocument {
+    /// The `rule/file` identifier under which every report refers to this document.
+    pub fn id(&self) -> String {
+        format!("{}/{}", self.rule, self.file)
+    }
+
+    /// The path of the file that lists the expected issues (the same file name with a `.txt`
+    /// suffix).
+    pub fn expectation_path(&self, dir_path: &str) -> String {
+        let stem = self.file.replace(".xml", ".txt");
+        format!("{dir_path}/{}/{}", self.rule, stem)
+    }
+}
+
+/// Enumerate the documents of the syntactic test suite that the harness reads.
+///
+/// The corpus is a directory per rule, each containing one XML document per test case. Only the
+/// `l3v2` documents are read as they are; with `all_versions`, the `l3v1` documents are read as
+/// well, after substituting the Level 3 Version 1 Core namespace with the Level 3 Version 2 Core
+/// one ("lifting" the document). The remaining documents (other SBML levels and versions) are
+/// skipped.
+///
+/// The enumeration is silent: it reports the non-directory entries of `dir_path` (which are not
+/// documents) and otherwise returns the documents for the caller to process. It is the single
+/// place where the selection rules of the corpus live, so every tool that walks the corpus sees
+/// exactly the same documents.
+///
+/// Which levels the harness reads, and why the others are left out.
+///
+/// The suite names every document with the level and version it is for, and the harness reads the
+/// ones whose level this crate models: Level 3 Version 2 always, and Level 3 Version 1 when
+/// `all_versions` is set. The documents are read **as they are** - the version a document declares
+/// is the version it is validated as, and it is compared against its own expectation file, which is
+/// what makes the suite's `l3v1` half part of the gate rather than a dump.
+///
+/// The levels the crate does not model yet are not read at all, because a document of such a level
+/// resolves no object model (see the crate's `VALIDATION.md`), so reading it would only produce the
+/// root-level rules and report every other expectation of its file as missed. [`unread_levels`]
+/// names them for the run's output.
+pub fn unread_levels() -> Vec<(&'static str, &'static str)> {
+    vec![
+        (
+            "Level 1 Version 1",
+            "this crate does not model that level yet, so a document of it resolves no object model \
+             and its expectation file would be reported as missed",
+        ),
+        (
+            "Level 1 Version 2",
+            "this crate does not model that level yet (see the row above)",
+        ),
+        (
+            "Level 2 Version 1",
+            "the crate models that level, but the comparison of its half and the dispositions of \
+             the classes it reports are the next step; reading it without them would turn the \
+             filtered gate red",
+        ),
+        (
+            "Level 2 Version 2",
+            "the crate models that level (see the row above)",
+        ),
+        (
+            "Level 2 Version 3",
+            "the crate models that level (see the row above)",
+        ),
+        (
+            "Level 2 Version 4",
+            "the crate models that level (see the row above)",
+        ),
+        (
+            "Level 2 Version 5",
+            "the crate models that level (see the row above)",
+        ),
+    ]
+}
+
+/// Whether the harness reads a document whose file name ends with `test_name`.
+fn is_read_level(test_name: &str, all_versions: bool) -> bool {
+    if test_name.contains("l3v2") {
+        return true;
+    }
+    all_versions && test_name.contains("l3v1")
+}
+
+/// # Panics
+///
+/// Panics if `dir_path` is not a directory.
+pub fn corpus_documents(dir_path: &str, all_versions: bool) -> Vec<CorpusRule> {
+    if !Path::new(dir_path).is_dir() {
+        panic!("Test data is missing.")
+    }
+
+    let mut result = Vec::new();
+    for rule_dir in std::fs::read_dir(dir_path).unwrap() {
+        let rule_dir = rule_dir.unwrap();
+        let name = rule_dir.file_name();
+        let name = name.to_str().unwrap();
+        if !rule_dir.path().is_dir() {
+            println!("Skipping file {} (not a directory).", name);
+            continue;
+        }
+
+        let mut documents = Vec::new();
+        for test_file in std::fs::read_dir(rule_dir.path()).unwrap() {
+            let test_file = test_file.unwrap();
+            let test_name = test_file.file_name();
+            let test_name = test_name.to_str().unwrap();
+            if !test_name.ends_with(".xml") {
+                continue;
+            }
+            if !is_read_level(test_name, all_versions) {
+                continue;
+            }
+            documents.push(CorpusDocument {
+                rule: name.to_string(),
+                file: test_name.to_string(),
+                content: std::fs::read_to_string(rule_dir.path().join(test_name)).unwrap(),
+            });
+        }
+
+        result.push(CorpusRule {
+            name: name.to_string(),
+            documents,
+        });
+    }
+    result
 }
 
 /// A helper function that actually runs the test.
@@ -22,16 +250,27 @@ pub struct TestResults {
 /// a `read_document` function that will actually validate the document for us. The function
 /// should return a vector of pairs `(rule_id, severity)` indicating all issues that were found
 /// in the document.
+///
+/// The mismatch reports compare against the specification rule ids of the suite's expectation
+/// files, so they must not contain an issue that no rule of the standard requires. The caller
+/// therefore supplies `is_spec_rule`, which classifies a reported rule id; only issues the
+/// predicate accepts take part in the comparison. The complete issue list of
+/// [`TestResults::issues`] is *not* filtered, because it is the only coverage that diagnostics
+/// outside the specification have.
+///
+/// Besides the mismatch reports, the result carries a line for every reported issue of every
+/// document (see [`TestResults::issues`]).
+///
+/// `known_differences` lists the disagreements that are accepted and documented (see
+/// [`KnownDifference`]); an issue that one of them covers is reported in neither mismatch report.
 pub fn test_helper<F: Fn(&str) -> Vec<(String, String)>>(
     dir_path: &str,
     filter: Option<HashSet<String>>,
     all_versions: bool,
+    is_spec_rule: impl Fn(&str) -> bool,
+    known_differences: &[KnownDifference],
     read_document: F,
 ) -> TestResults {
-    if !Path::new(dir_path).is_dir() {
-        panic!("Test data is missing.")
-    }
-
     if let Some(filter) = filter.as_ref() {
         println!(
             "Test suite restricted to {} rules: {:?}",
@@ -58,72 +297,70 @@ pub fn test_helper<F: Fn(&str) -> Vec<(String, String)>>(
     let mut warning_problems = Vec::new();
     let mut info_problems = Vec::new();
 
-    for rule_dir in std::fs::read_dir(dir_path).unwrap() {
-        let rule_dir = rule_dir.unwrap();
-        let name = rule_dir.file_name();
-        let name = name.to_str().unwrap();
-        if !rule_dir.path().is_dir() {
-            println!("Skipping file {} (not a directory).", name);
-            continue;
-        }
+    // One line per issue the library reported, for every document that was read.
+    let mut issues = Vec::new();
 
+    // How many reported issues each known difference covered, so an entry that covers nothing can
+    // be reported at the end of the run.
+    let mut known_difference_matches = vec![0usize; known_differences.len()];
+
+    let corpus = corpus_documents(dir_path, all_versions);
+    for rule in &corpus {
+        let name = rule.name.as_str();
         tested.insert(name.to_string());
 
-        let mut test_cases = Vec::new();
-        for test_file in std::fs::read_dir(rule_dir.path()).unwrap() {
-            let test_file = test_file.unwrap();
-            let test_name = test_file.file_name();
-            let test_name = test_name.to_str().unwrap();
-            if !test_name.ends_with(".xml") {
-                continue;
-            }
-            if test_name.contains("l3v2") || (all_versions && test_name.contains("l3v1")) {
-                // Only save tests which are for Level 3 Version 2, or Version 1 if we want to
-                // also run older tests.
-                test_cases.push(test_name.to_string());
-            }
-        }
+        println!(
+            "Found {} test cases for rule {}.",
+            rule.documents.len(),
+            name
+        );
 
-        println!("Found {} test cases for rule {}.", test_cases.len(), name);
+        for document in &rule.documents {
+            let test_file: PathBuf = Path::new(dir_path).join(name).join(&document.file);
 
-        for test_case in test_cases {
-            let mut test_file = rule_dir.path();
-            test_file.push(test_case.clone());
-            let mut result_file = rule_dir.path();
-            result_file.push(test_case.replace(".xml", ".txt"));
-
-            if test_case.contains("l3v1") {
-                println!(" > Testing translated {:?}", test_file);
-                let test_content = std::fs::read_to_string(test_file).unwrap();
-                // "Lift" version one to version two.
-                let test_content = test_content.replace(
-                    "http://www.sbml.org/sbml/level3/version1/core",
-                    "http://www.sbml.org/sbml/level3/version2/core",
-                );
-                let issues = read_document(test_content.as_str());
-                println!(
-                    " >> Found {} issues in the translated document. Ignoring.",
-                    issues.len()
-                );
-            } else {
+            {
                 /*
                    Try to run the test and record all inconsistencies in output.
                 */
 
                 println!(" > Testing {:?}", test_file);
-                let mut expected = read_expected_issues(result_file.to_str().unwrap());
+                let mut expected = read_expected_issues(&document.expectation_path(dir_path));
 
                 for rule_id in expected.keys() {
                     tested.insert(rule_id.clone());
                 }
 
-                let test_content = std::fs::read_to_string(test_file).unwrap();
-                let issues = read_document(test_content.as_str());
+                let reported = read_document(document.content.as_str());
 
-                for (rule_id, severity) in issues {
-                    if filter_rule(rule_id.as_str()) {
-                        if let Some(entry) = expected.get_mut(&rule_id) {
-                            entry.1 -= 1;
+                for (rule_id, severity) in reported.iter() {
+                    if filter_rule(rule_id.as_str()) && is_spec_rule(rule_id.as_str()) {
+                        if let Some(entry) = expected.get_mut(rule_id) {
+                            // A report *beyond* what the suite expects is not a mismatch this
+                            // report can express (the expectation is satisfied), and subtracting
+                            // would underflow - in a release build it wrapped to a huge number and
+                            // turned into a fictitious "missed" line. The excess is printed so it
+                            // is visible in the run, and the issue dump records it in full.
+                            if entry.1 == 0 {
+                                println!(
+                                    " >> Reported {} more often than the expectation file lists \
+                                       it (the dump records the report).",
+                                    rule_id
+                                );
+                            } else {
+                                entry.1 -= 1;
+                            }
+                        } else if let Some(index) = known_differences
+                            .iter()
+                            .position(|known| known.covers(rule_id, &document.id()))
+                        {
+                            known_difference_matches[index] += 1;
+                            let known = &known_differences[index];
+                            println!(
+                                " >> Known difference: {} on {} - {}",
+                                rule_id,
+                                document.id(),
+                                known.reason
+                            );
                         } else {
                             println!(
                                 " >> Found issue {} that is not in the expected list.",
@@ -131,7 +368,7 @@ pub fn test_helper<F: Fn(&str) -> Vec<(String, String)>>(
                             );
                             let report = format!(
                                 "Test {}/{}: Found unexpected issue {} (severity {:?}).",
-                                name, test_case, rule_id, severity
+                                name, document.file, rule_id, severity
                             );
                             match severity.as_str() {
                                 "Error" => error_problems.push(report),
@@ -148,11 +385,25 @@ pub fn test_helper<F: Fn(&str) -> Vec<(String, String)>>(
                         // All issues of this type have been discovered.
                         continue;
                     }
-                    if filter_rule(id.as_str()) {
+                    if filter_rule(id.as_str()) && is_spec_rule(id.as_str()) {
+                        if let Some(index) = known_differences
+                            .iter()
+                            .position(|known| known.covers_missed(id.as_str(), &document.id()))
+                        {
+                            known_difference_matches[index] += 1;
+                            let known = &known_differences[index];
+                            println!(
+                                " >> Known difference (missed): {} on {} - {}",
+                                id,
+                                document.id(),
+                                known.reason
+                            );
+                            continue;
+                        }
                         println!(" >> Missed expected issue {}.", id);
                         let report = format!(
                             "Test {}/{}: Missed issue {} (severity {:?}).",
-                            name, test_case, id, sev,
+                            name, document.file, id, sev,
                         );
                         match sev.as_str() {
                             "Error" => error_problems.push(report),
@@ -162,11 +413,16 @@ pub fn test_helper<F: Fn(&str) -> Vec<(String, String)>>(
                         };
                     }
                 }
+
+                let id = document.id();
+                for (rule_id, severity) in reported {
+                    issues.push(format!("{id}|{rule_id}|{severity}"));
+                }
             }
         }
     }
 
-    if let Some(filter) = filter {
+    if let Some(filter) = filter.as_ref() {
         let missing = Vec::from_iter(filter.difference(&tested));
         println!(
             "WARNING: {} rules were requested but not found in the test suite: {:?}",
@@ -175,13 +431,31 @@ pub fn test_helper<F: Fn(&str) -> Vec<(String, String)>>(
         );
     }
 
+    // An entry whose rule the run does not compare cannot cover anything, and that is expected:
+    // the harness supports comparing a subset of the rules (`-- 10201 10202`), and a documented
+    // difference for a rule outside that subset is not stale, it is simply out of the run's scope.
+    // The staleness check therefore only applies to the entries the run was actually able to
+    // exercise, which for the whole-corpus run (no filter) is all of them.
+    let unused_known_differences = known_difference_matches
+        .iter()
+        .enumerate()
+        .filter(|(index, matches)| **matches == 0 && filter_rule(known_differences[*index].rule))
+        .map(|(index, _)| index)
+        .collect();
+
     TestResults {
         error: error_problems,
         warning: warning_problems,
         info: info_problems,
+        unused_known_differences,
+        issues,
     }
 }
 
+/// Read the expected issues of one test case from its `.txt` file.
+///
+/// The file lists the expected result as `Validation id: <id>` followed by `Severity: <severity>`
+/// pairs; the returned map counts how many issues of each rule the suite expects.
 fn read_expected_issues(result_file: &str) -> HashMap<String, (String, usize)> {
     let content = std::fs::read_to_string(result_file).unwrap();
     let mut last_rule = None;
@@ -215,4 +489,76 @@ fn read_expected_issues(result_file: &str) -> HashMap<String, (String, usize)> {
     }
 
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A corpus of one rule with one document, in a fresh directory.
+    ///
+    /// The harness compares a directory tree (`<rule>/<case>.xml` plus `<case>.txt`), so a test of
+    /// the harness itself needs a corpus of its own rather than the downloaded one.
+    fn corpus_with_one_document(case: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("sbml-test-suite-{case}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let rule_dir = dir.join("10101");
+        std::fs::create_dir_all(&rule_dir).expect("the temporary directory is writable");
+        std::fs::write(rule_dir.join(format!("{case}-l3v2.xml")), "<sbml/>").unwrap();
+        std::fs::write(
+            rule_dir.join(format!("{case}-l3v2.txt")),
+            "----------------\n\nValidation id : 10101\nSeverity : Error\n\n----------------\n",
+        )
+        .unwrap();
+        dir
+    }
+
+    /// An entry of the documented differences whose rule the run does not compare is out of the
+    /// run's scope, not stale: the harness supports comparing a subset of the rules, and a subset
+    /// run of an unrelated rule must not be turned into a failure by an entry it cannot exercise.
+    ///
+    /// The whole-corpus run (no filter) still reports every entry that covered nothing, which is
+    /// what keeps an entry from silently relaxing a comparison that no longer needs it.
+    #[test]
+    fn a_documented_difference_outside_the_rule_filter_is_not_stale() {
+        let dir = corpus_with_one_document("pass");
+        let entry = KnownDifference {
+            rule: "99999",
+            document: "10101/pass-l3v2.xml",
+            direction: DifferenceDirection::Reported,
+            reason: "a test entry",
+        };
+        let read = |_document: &str| vec![("10101".to_string(), "Error".to_string())];
+
+        // The filter compares `10101`, so the entry for `99999` cannot cover anything: expected.
+        let filtered = test_helper(
+            dir.to_str().unwrap(),
+            Some(HashSet::from(["10101".to_string()])),
+            true,
+            |_id| true,
+            std::slice::from_ref(&entry),
+            read,
+        );
+        assert!(
+            filtered.unused_known_differences.is_empty(),
+            "an entry outside the filter is out of scope, not stale"
+        );
+
+        // Without a filter the entry is in scope and covers nothing: that is a failure.
+        let whole_corpus = test_helper(
+            dir.to_str().unwrap(),
+            None,
+            true,
+            |_id| true,
+            std::slice::from_ref(&entry),
+            read,
+        );
+        assert_eq!(
+            whole_corpus.unused_known_differences,
+            vec![0],
+            "an entry that covers nothing in a whole-corpus run is stale"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

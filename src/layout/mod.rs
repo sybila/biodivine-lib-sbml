@@ -1,238 +1,368 @@
+//! The **Layout** package (`layout`): the diagram of a model, as the [`Layout`](crate::layout::Layout)s a model carries and
+//! the glyphs each one draws.
+//!
+//! A layout is a drawing surface with [`Dimensions`](crate::layout::Dimensions). Each object of the model gets a glyph on it - a
+//! [`CompartmentGlyph`](crate::layout::CompartmentGlyph), a [`SpeciesGlyph`](crate::layout::SpeciesGlyph) or a [`ReactionGlyph`](crate::layout::ReactionGlyph) - and a glyph has a [`BoundingBox`](crate::layout::BoundingBox)
+//! on the canvas. A [`SpeciesReferenceGlyph`](crate::layout::SpeciesReferenceGlyph) links a reaction glyph to the species it consumes or
+//! produces, through a [`Curve`](crate::layout::Curve) of [`LineSegment`](crate::layout::LineSegment)s or [`CubicBezier`](crate::layout::CubicBezier)s, and [`TextGlyph`](crate::layout::TextGlyph),
+//! [`GeneralGlyph`](crate::layout::GeneralGlyph) and [`ReferenceGlyph`](crate::layout::ReferenceGlyph) cover the rest of a diagram. The package is optional: a
+//! document declares it with `layout:required="false"`, because a diagram does not change what a model
+//! computes.
+//!
+//! This page adapts the *SBML Level 3 Package Specification: Layout (`layout')*, Version 1 Release 1,
+//! by Ralph Gauges, Ursula Rost, Sven Sahle, Katja Wengler and Frank T. Bergmann; the text is reused
+//! with the permission of the SBML Editors, whose full attribution is on the [crate root](crate).
+//!
+//! ## Example
+//!
+//! ```
+//! use biodivine_lib_sbml::layout::{Layout, SpeciesGlyph};
+//! use biodivine_lib_sbml::xml::{
+//!     OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, RequiredXmlProperty,
+//! };
+//! use biodivine_lib_sbml::Sbml;
+//!
+//! // A model whose diagram is stored beside its objects: one layout, its glyphs and their curves.
+//! let document = Sbml::read_path("test-inputs/test-layout/layout_example.xml")
+//!     .expect("The document is a readable document.");
+//! let model = document.model().get().expect("The document has a model");
+//! let layout: Layout = model.layouts().get().expect("The model has a layout").get(0);
+//!
+//! // The canvas, and one glyph of a species.
+//! assert!(layout.dimensions().get().width().get() > 0.0);
+//! let glyph: SpeciesGlyph = layout.species_glyphs().get().expect("glyphs").get(0);
+//! assert!(glyph.species().get().is_some());
+//! assert!(glyph.bounding_box().get().is_some());
+//! ```
+//!
+//! ## Rule coverage
+//!
+//! Which of the package's rules this crate reports, and which it does not, is [the package's row on
+//! the coverage page](crate::documentation::package_coverage#package-layout).
+//!
+//! ## Gaps
+//!
+//!  * **A rule about geometry is not checked.** The checks here are element-local: the attributes and
+//!    children each class permits, the required ones, and the `xsi:type` that decides whether a curve
+//!    segment is a line or a curve. A rule that compares positions - a glyph inside the compartment
+//!    glyph that contains it, a curve that connects the two glyphs it names - needs the diagram a
+//!    renderer would draw, and this crate does not draw one.
+//!  * **A `<curveSegment>` is one element with two shapes.** The crate types it as the shape its
+//!    `xsi:type` declares, so the children of the other shape are reported as elements the class does
+//!    not permit, rather than read.
+//!
+//! ## Where to read next
+//!
+//! Read [`Layout`](crate::layout::Layout) first: it is the entry point of every diagram, and its four glyph lists are the
+//! parts of the drawing. [`GraphicalObject`](crate::layout::GraphicalObject) is the supertype the glyphs share, [`Curve`](crate::layout::Curve) is how a
+//! connection is drawn, and [`Role`](crate::layout::Role) says what a species does in the reaction its glyph belongs to.
+//! The model the diagram belongs to is [`crate::core`], and a package written outside this crate is
+//! [`crate::extension`].
+//!
+//! ## Outside this crate
+//!
+//! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-versions-and-packages.md`, and
+//! what a validation report does and does not see is `biodivine-book/src/sbml/validation.md`.
+
 mod bounding_box;
 mod curve;
 mod dimensions;
 mod point;
-mod validation;
+pub(crate) mod validation;
 
 use crate::constants::namespaces::NS_LAYOUT;
 use crate::core::sbase::SbmlUtils;
 use crate::core::{MetaId, SId};
-use crate::layout::bounding_box::BoundingBox;
-use crate::layout::curve::Curve;
-use crate::layout::dimensions::Dimensions;
 use crate::xml::{
-    OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild, RequiredSbmlProperty,
-    RequiredXmlChild, RequiredXmlProperty, XmlDocument, XmlElement, XmlList, XmlNamedSubtype,
-    XmlPropertyType, XmlSupertype,
+    Document, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild, RequiredSbmlProperty,
+    RequiredXmlChild, RequiredXmlProperty, XmlElement, XmlList, XmlNamedSubtype, XmlPropertyType,
+    XmlSupertype,
 };
+pub use bounding_box::BoundingBox;
+pub use curve::{CubicBezier, Curve, LineSegment, XsiType};
+pub use dimensions::Dimensions;
+pub use point::Point;
 use sbml_macros::{SBase, XmlWrapper};
 use std::fmt::Display;
-
+/// The `<layout>` element of the Layout package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "layout", namespace = NS_LAYOUT)]
 pub struct Layout(XmlElement);
 
 impl Layout {
-    pub fn new(document: XmlDocument, id: SId, dimensions: Dimensions) -> Self {
-        let layout = Layout::new_empty(document, "layout");
+    /// Creates a new `<layout>` element with the given `id`, `dimensions`.
+    pub fn new(document: Document, id: SId, dimensions: Dimensions) -> Self {
+        let layout = Layout::new_empty(document);
         layout.id().set(&id);
         layout.dimensions().set(dimensions);
         layout
     }
 
-    pub fn id(&self) -> RequiredSbmlProperty<SId> {
+    /// The `id` attribute of this `<layout>` element.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn name(&self) -> OptionalSbmlProperty<String> {
+    /// The `name` attribute of this `<layout>` element.
+    pub fn name(&self) -> OptionalSbmlProperty<'_, String> {
         self.optional_package_property("name", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn dimensions(&self) -> RequiredSbmlChild<Dimensions> {
+    /// The `dimensions` child of this `<layout>` element.
+    pub fn dimensions(&self) -> RequiredSbmlChild<'_, Dimensions> {
         self.required_package_child("dimensions", NS_LAYOUT, false)
     }
-    pub fn additional_graph_obj(&self) -> OptionalSbmlChild<XmlList<GraphicalObject>> {
+    /// The `listOfAdditionalGraphicalObjects` child of this `<layout>` element, as a list of [`GraphicalObject`].
+    pub fn additional_graph_obj(&self) -> OptionalSbmlChild<'_, XmlList<GraphicalObject>> {
         self.optional_package_child("listOfAdditionalGraphicalObjects", NS_LAYOUT, false)
     }
-    pub fn compartment_glyphs(&self) -> OptionalSbmlChild<XmlList<CompartmentGlyph>> {
+    /// The `listOfCompartmentGlyphs` child of this `<layout>` element, as a list of [`CompartmentGlyph`].
+    pub fn compartment_glyphs(&self) -> OptionalSbmlChild<'_, XmlList<CompartmentGlyph>> {
         self.optional_package_child("listOfCompartmentGlyphs", NS_LAYOUT, false)
     }
-    pub fn species_glyphs(&self) -> OptionalSbmlChild<XmlList<SpeciesGlyph>> {
+    /// The `listOfSpeciesGlyphs` child of this `<layout>` element, as a list of [`SpeciesGlyph`].
+    pub fn species_glyphs(&self) -> OptionalSbmlChild<'_, XmlList<SpeciesGlyph>> {
         self.optional_package_child("listOfSpeciesGlyphs", NS_LAYOUT, false)
     }
-    pub fn reaction_glyphs(&self) -> OptionalSbmlChild<XmlList<ReactionGlyph>> {
+    /// The `listOfReactionGlyphs` child of this `<layout>` element, as a list of [`ReactionGlyph`].
+    pub fn reaction_glyphs(&self) -> OptionalSbmlChild<'_, XmlList<ReactionGlyph>> {
         self.optional_package_child("listOfReactionGlyphs", NS_LAYOUT, false)
     }
-    pub fn text_glyphs(&self) -> OptionalSbmlChild<XmlList<TextGlyph>> {
+    /// The `listOfTextGlyphs` child of this `<layout>` element, as a list of [`TextGlyph`].
+    pub fn text_glyphs(&self) -> OptionalSbmlChild<'_, XmlList<TextGlyph>> {
         self.optional_package_child("listOfTextGlyphs", NS_LAYOUT, false)
     }
 }
 
+/// The `<layout:graphicalObject>` element: the supertype of every glyph of the Layout package, a
+/// shape with an identifier, a bounding box and an optional reference to a model element.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(
+    names = [
+        "graphicalObject",
+        "compartmentGlyph",
+        "generalGlyph",
+        "reactionGlyph",
+        "referenceGlyph",
+        "speciesGlyph",
+        "speciesReferenceGlyph",
+        "textGlyph"
+    ],
+    namespace = NS_LAYOUT
+)]
 pub struct GraphicalObject(XmlElement);
 
 impl XmlSupertype for GraphicalObject {}
 
 impl GraphicalObject {
-    pub fn new(document: XmlDocument, id: SId, bounding_box: BoundingBox) -> Self {
-        let obj = GraphicalObject::new_empty(document, "graphObject");
+    /// Creates a new `<layout:graphicalObject>` element with the given identifier and bounding box.
+    pub fn new(document: Document, id: SId, bounding_box: BoundingBox) -> Self {
+        let obj = GraphicalObject::new_empty(document);
 
         obj.id().set(&id);
         obj.bounding_box().set(bounding_box);
         obj
     }
 
-    pub fn id(&self) -> RequiredSbmlProperty<SId> {
+    /// The `id` attribute every glyph of the Layout package carries.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<MetaId> {
+    /// The `metaidRef` attribute: the `metaid` of the model element this glyph draws.
+    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<'_, MetaId> {
         self.optional_package_property("metaidRef", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn bounding_box(&self) -> RequiredSbmlChild<BoundingBox> {
+    /// The `boundingBox` child: the rectangle the glyph occupies.
+    pub fn bounding_box(&self) -> RequiredSbmlChild<'_, BoundingBox> {
         self.required_package_child("boundingBox", NS_LAYOUT, false)
     }
 }
 
+/// The `<compartmentGlyph>` element of the Layout package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "compartmentGlyph", namespace = NS_LAYOUT)]
 pub struct CompartmentGlyph(XmlElement);
 
-impl XmlNamedSubtype<GraphicalObject> for CompartmentGlyph {
-    fn expected_tag_name() -> &'static str {
-        "compartmentGlyph"
-    }
-}
+impl XmlNamedSubtype<GraphicalObject> for CompartmentGlyph {}
 
 impl CompartmentGlyph {
-    pub fn new(document: XmlDocument, id: SId) -> Self {
-        let glyph = CompartmentGlyph::new_empty(document, "compartmentGlyph");
+    /// Creates a new `<compartmentGlyph>` element with the given `id`.
+    pub fn new(document: Document, id: SId) -> Self {
+        let glyph = CompartmentGlyph::new_empty(document);
         glyph.id().set(&id);
         glyph
     }
 
-    pub fn id(&self) -> RequiredSbmlProperty<SId> {
+    /// The `id` attribute of this `<compartmentGlyph>` element.
+    /// The `id` attribute every glyph of the Layout package carries.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<MetaId> {
+    /// The `metaidRef` attribute of this `<compartmentGlyph>` element.
+    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<'_, MetaId> {
         self.optional_package_property("metaidRef", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn bounding_box(&self) -> OptionalSbmlChild<BoundingBox> {
+    /// The `boundingBox` child of this `<compartmentGlyph>` element.
+    pub fn bounding_box(&self) -> OptionalSbmlChild<'_, BoundingBox> {
         self.optional_package_child("boundingBox", NS_LAYOUT, false)
     }
 
-    pub fn compartment(&self) -> OptionalSbmlProperty<SId> {
+    /// The `compartment` attribute of this `<compartmentGlyph>` element.
+    pub fn compartment(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("compartment", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn order(&self) -> OptionalSbmlProperty<f64> {
+    /// The `order` attribute of this `<compartmentGlyph>` element.
+    pub fn order(&self) -> OptionalSbmlProperty<'_, f64> {
         self.optional_package_property("order", NS_LAYOUT, NS_LAYOUT)
     }
 }
 
+/// The `<speciesGlyph>` element of the Layout package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "speciesGlyph", namespace = NS_LAYOUT)]
 pub struct SpeciesGlyph(XmlElement);
 
-impl XmlNamedSubtype<GraphicalObject> for SpeciesGlyph {
-    fn expected_tag_name() -> &'static str {
-        "speciesGlyph"
-    }
-}
+impl XmlNamedSubtype<GraphicalObject> for SpeciesGlyph {}
 
 impl SpeciesGlyph {
-    pub fn new(document: XmlDocument, id: SId) -> Self {
-        let glyph = SpeciesGlyph::new_empty(document, "speciesGlyph");
+    /// Creates a new `<speciesGlyph>` element with the given `id`.
+    pub fn new(document: Document, id: SId) -> Self {
+        let glyph = SpeciesGlyph::new_empty(document);
         glyph.id().set(&id);
         glyph
     }
 
-    pub fn id(&self) -> RequiredSbmlProperty<SId> {
+    /// The `id` attribute of this `<speciesGlyph>` element.
+    /// The `id` attribute every glyph of the Layout package carries.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<MetaId> {
+    /// The `metaidRef` attribute of this `<speciesGlyph>` element.
+    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<'_, MetaId> {
         self.optional_package_property("metaidRef", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn bounding_box(&self) -> OptionalSbmlChild<BoundingBox> {
+    /// The `boundingBox` child of this `<speciesGlyph>` element.
+    pub fn bounding_box(&self) -> OptionalSbmlChild<'_, BoundingBox> {
         self.optional_package_child("boundingBox", NS_LAYOUT, false)
     }
 
-    pub fn species(&self) -> OptionalSbmlProperty<SId> {
+    /// The `species` attribute of this `<speciesGlyph>` element.
+    pub fn species(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("species", NS_LAYOUT, NS_LAYOUT)
     }
 }
 
+/// The `<reactionGlyph>` element of the Layout package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "reactionGlyph", namespace = NS_LAYOUT)]
 pub struct ReactionGlyph(XmlElement);
 
-impl XmlNamedSubtype<GraphicalObject> for ReactionGlyph {
-    fn expected_tag_name() -> &'static str {
-        "reactionGlyph"
-    }
-}
+impl XmlNamedSubtype<GraphicalObject> for ReactionGlyph {}
 
 impl ReactionGlyph {
-    pub fn new(document: XmlDocument, id: SId, list: XmlList<SpeciesReferenceGlyph>) -> Self {
-        let glyph = ReactionGlyph::new_empty(document, "reactionGlyph");
+    /// Creates a new `<reactionGlyph>` element with the given `id`, `list`.
+    pub fn new(document: Document, id: SId, list: XmlList<SpeciesReferenceGlyph>) -> Self {
+        let glyph = ReactionGlyph::new_empty(document);
         glyph.id().set(&id);
         glyph.species_reference_glyphs().set(list);
         glyph
     }
 
-    pub fn id(&self) -> RequiredSbmlProperty<SId> {
+    /// The `id` attribute of this `<reactionGlyph>` element.
+    /// The `id` attribute every glyph of the Layout package carries.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<MetaId> {
+    /// The `metaidRef` attribute of this `<reactionGlyph>` element.
+    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<'_, MetaId> {
         self.optional_package_property("metaidRef", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn bounding_box(&self) -> OptionalSbmlChild<BoundingBox> {
+    /// The `boundingBox` child of this `<reactionGlyph>` element.
+    pub fn bounding_box(&self) -> OptionalSbmlChild<'_, BoundingBox> {
         self.optional_package_child("boundingBox", NS_LAYOUT, false)
     }
 
-    pub fn reaction(&self) -> OptionalSbmlProperty<SId> {
+    /// The `reaction` attribute of this `<reactionGlyph>` element.
+    pub fn reaction(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("reaction", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn species_reference_glyphs(&self) -> RequiredSbmlChild<XmlList<SpeciesReferenceGlyph>> {
+    /// The `listOfSpeciesReferenceGlyphs` child of this `<reactionGlyph>` element.
+    pub fn species_reference_glyphs(
+        &self,
+    ) -> RequiredSbmlChild<'_, XmlList<SpeciesReferenceGlyph>> {
         self.required_package_child("listOfSpeciesReferenceGlyphs", NS_LAYOUT, false)
     }
-    pub fn curve(&self) -> OptionalSbmlChild<Curve> {
+    /// The `curve` child of this `<reactionGlyph>` element.
+    pub fn curve(&self) -> OptionalSbmlChild<'_, Curve> {
         self.optional_package_child("curve", NS_LAYOUT, false)
     }
 }
 
+/// The `<speciesReferenceGlyph>` element of the Layout package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "speciesReferenceGlyph", namespace = NS_LAYOUT)]
 pub struct SpeciesReferenceGlyph(XmlElement);
 
-impl XmlNamedSubtype<GraphicalObject> for SpeciesReferenceGlyph {
-    fn expected_tag_name() -> &'static str {
-        "speciesReferenceGlyph"
-    }
-}
+impl XmlNamedSubtype<GraphicalObject> for SpeciesReferenceGlyph {}
 
 impl SpeciesReferenceGlyph {
-    pub fn new(document: XmlDocument, id: SId, glyph: SId) -> Self {
-        let srg = SpeciesReferenceGlyph::new_empty(document, "speciesRefGlyph");
+    /// Creates a new `<speciesReferenceGlyph>` element with the given `id`, `glyph`.
+    pub fn new(document: Document, id: SId, glyph: SId) -> Self {
+        let srg = SpeciesReferenceGlyph::new_empty(document);
         srg.species_glyph().set(&glyph);
         srg.id().set(&id);
         srg
     }
 
-    pub fn id(&self) -> RequiredSbmlProperty<SId> {
+    /// The `id` attribute of this `<speciesReferenceGlyph>` element.
+    /// The `id` attribute every glyph of the Layout package carries.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<MetaId> {
+    /// The `metaidRef` attribute of this `<speciesReferenceGlyph>` element.
+    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<'_, MetaId> {
         self.optional_package_property("metaidRef", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn bounding_box(&self) -> OptionalSbmlChild<BoundingBox> {
+    /// The `boundingBox` child of this `<speciesReferenceGlyph>` element.
+    pub fn bounding_box(&self) -> OptionalSbmlChild<'_, BoundingBox> {
         self.optional_package_child("boundingBox", NS_LAYOUT, false)
     }
 
-    pub fn species_glyph(&self) -> RequiredSbmlProperty<SId> {
+    /// The `speciesGlyph` attribute of this `<speciesReferenceGlyph>` element.
+    pub fn species_glyph(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("speciesGlyph", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn species_reference(&self) -> OptionalSbmlProperty<SId> {
+    /// The `speciesReference` attribute of this `<speciesReferenceGlyph>` element.
+    pub fn species_reference(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("speciesReference", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn curve(&self) -> OptionalSbmlChild<Curve> {
+    /// The `curve` child of this `<speciesReferenceGlyph>` element.
+    pub fn curve(&self) -> OptionalSbmlChild<'_, Curve> {
         self.optional_package_child("curve", NS_LAYOUT, false)
     }
-    pub fn role(&self) -> OptionalSbmlProperty<Role> {
+    /// The `role` attribute of this `<speciesReferenceGlyph>` element.
+    pub fn role(&self) -> OptionalSbmlProperty<'_, Role> {
         self.optional_package_property("role", NS_LAYOUT, NS_LAYOUT)
     }
 }
 
+/// The `layout:role` of a species reference glyph (Layout Package, Section 3.6): what the species
+/// does in the reaction the glyph belongs to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Role {
+    /// The species is a substrate of the reaction.
     Substrate,
+    /// The species is a product of the reaction.
     Product,
+    /// The species is a substrate that is not a main reactant of the reaction.
     Sidesubstrate,
+    /// The species is a product that is not a main product of the reaction.
     Sideproduct,
+    /// The species modifies the reaction without being consumed or produced.
     Modifier,
+    /// The species activates the reaction.
     Activator,
+    /// The species inhibits the reaction.
     Inhibitor,
+    /// The role of the species is not specified.
     Undefined,
 }
 
@@ -287,120 +417,140 @@ impl XmlPropertyType for Role {
     }
 }
 
+/// The `<generalGlyph>` element of the Layout package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "generalGlyph", namespace = NS_LAYOUT)]
 pub struct GeneralGlyph(XmlElement);
 
-impl XmlNamedSubtype<GraphicalObject> for GeneralGlyph {
-    fn expected_tag_name() -> &'static str {
-        "generalGlyph"
-    }
-}
+impl XmlNamedSubtype<GraphicalObject> for GeneralGlyph {}
 
 impl GeneralGlyph {
-    pub fn new(document: XmlDocument, id: SId) -> Self {
-        let gen = GeneralGlyph::new_empty(document, "generalGlyph");
+    /// Creates a new `<generalGlyph>` element with the given `id`.
+    pub fn new(document: Document, id: SId) -> Self {
+        let gen = GeneralGlyph::new_empty(document);
         gen.id().set(&id);
         gen
     }
 
-    pub fn id(&self) -> RequiredSbmlProperty<SId> {
+    /// The `id` attribute of this `<generalGlyph>` element.
+    /// The `id` attribute every glyph of the Layout package carries.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<MetaId> {
+    /// The `metaidRef` attribute of this `<generalGlyph>` element.
+    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<'_, MetaId> {
         self.optional_package_property("metaidRef", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn bounding_box(&self) -> OptionalSbmlChild<BoundingBox> {
+    /// The `boundingBox` child of this `<generalGlyph>` element.
+    pub fn bounding_box(&self) -> OptionalSbmlChild<'_, BoundingBox> {
         self.optional_package_child("boundingBox", NS_LAYOUT, false)
     }
 
-    pub fn reference(&self) -> OptionalSbmlProperty<SId> {
+    /// The `reference` attribute of this `<generalGlyph>` element.
+    pub fn reference(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("reference", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn sub_glyphs(&self) -> OptionalSbmlChild<XmlList<GraphicalObject>> {
+    /// The `listOfSubGlyphs` child of this `<generalGlyph>` element, as a list of [`GraphicalObject`].
+    pub fn sub_glyphs(&self) -> OptionalSbmlChild<'_, XmlList<GraphicalObject>> {
         self.optional_package_child("listOfSubGlyphs", NS_LAYOUT, false)
     }
-    pub fn reference_glyphs(&self) -> OptionalSbmlChild<XmlList<ReferenceGlyph>> {
+    /// The `listOfReferenceGlyphs` child of this `<generalGlyph>` element, as a list of [`ReferenceGlyph`].
+    pub fn reference_glyphs(&self) -> OptionalSbmlChild<'_, XmlList<ReferenceGlyph>> {
         self.optional_package_child("listOfReferenceGlyphs", NS_LAYOUT, false)
     }
-    pub fn curve(&self) -> OptionalSbmlChild<Curve> {
+    /// The `curve` child of this `<generalGlyph>` element.
+    pub fn curve(&self) -> OptionalSbmlChild<'_, Curve> {
         self.optional_package_child("curve", NS_LAYOUT, false)
     }
 }
 
+/// The `<referenceGlyph>` element of the Layout package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "referenceGlyph", namespace = NS_LAYOUT)]
 pub struct ReferenceGlyph(XmlElement);
 
-impl XmlNamedSubtype<GraphicalObject> for ReferenceGlyph {
-    fn expected_tag_name() -> &'static str {
-        "referenceGlyph"
-    }
-}
+impl XmlNamedSubtype<GraphicalObject> for ReferenceGlyph {}
 
 impl ReferenceGlyph {
-    pub fn new(document: XmlDocument, id: SId, glyph: SId) -> Self {
-        let ref_g = ReferenceGlyph::new_empty(document, "referenceGlyph");
+    /// Creates a new `<referenceGlyph>` element with the given `id`, `glyph`.
+    pub fn new(document: Document, id: SId, glyph: SId) -> Self {
+        let ref_g = ReferenceGlyph::new_empty(document);
         ref_g.id().set(&id);
         ref_g.glyph().set(&glyph);
         ref_g
     }
 
-    pub fn id(&self) -> RequiredSbmlProperty<SId> {
+    /// The `id` attribute of this `<referenceGlyph>` element.
+    /// The `id` attribute every glyph of the Layout package carries.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<MetaId> {
+    /// The `metaidRef` attribute of this `<referenceGlyph>` element.
+    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<'_, MetaId> {
         self.optional_package_property("metaidRef", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn bounding_box(&self) -> OptionalSbmlChild<BoundingBox> {
+    /// The `boundingBox` child of this `<referenceGlyph>` element.
+    pub fn bounding_box(&self) -> OptionalSbmlChild<'_, BoundingBox> {
         self.optional_package_child("boundingBox", NS_LAYOUT, false)
     }
 
-    pub fn glyph(&self) -> RequiredSbmlProperty<SId> {
+    /// The `glyph` attribute of this `<referenceGlyph>` element.
+    pub fn glyph(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("glyph", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn reference(&self) -> OptionalSbmlProperty<SId> {
+    /// The `reference` attribute of this `<referenceGlyph>` element.
+    pub fn reference(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("reference", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn role(&self) -> OptionalSbmlProperty<String> {
+    /// The `role` attribute of this `<referenceGlyph>` element.
+    pub fn role(&self) -> OptionalSbmlProperty<'_, String> {
         self.optional_package_property("role", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn curve(&self) -> OptionalSbmlChild<Curve> {
+    /// The `curve` child of this `<referenceGlyph>` element.
+    pub fn curve(&self) -> OptionalSbmlChild<'_, Curve> {
         self.optional_package_child("curve", NS_LAYOUT, false)
     }
 }
 
+/// The `<textGlyph>` element of the Layout package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "textGlyph", namespace = NS_LAYOUT)]
 pub struct TextGlyph(XmlElement);
 
-impl XmlNamedSubtype<GraphicalObject> for TextGlyph {
-    fn expected_tag_name() -> &'static str {
-        "textGlyph"
-    }
-}
+impl XmlNamedSubtype<GraphicalObject> for TextGlyph {}
 
 impl TextGlyph {
-    pub fn new(document: XmlDocument, id: SId) -> Self {
-        let txt = TextGlyph::new_empty(document, "textGlyph");
+    /// Creates a new `<textGlyph>` element with the given `id`.
+    pub fn new(document: Document, id: SId) -> Self {
+        let txt = TextGlyph::new_empty(document);
         txt.id().set(&id);
         txt
     }
 
-    pub fn id(&self) -> RequiredSbmlProperty<SId> {
+    /// The `id` attribute of this `<textGlyph>` element.
+    /// The `id` attribute every glyph of the Layout package carries.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<MetaId> {
+    /// The `metaidRef` attribute of this `<textGlyph>` element.
+    pub fn meta_id_ref(&self) -> OptionalSbmlProperty<'_, MetaId> {
         self.optional_package_property("metaidRef", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn bounding_box(&self) -> OptionalSbmlChild<BoundingBox> {
+    /// The `boundingBox` child of this `<textGlyph>` element.
+    pub fn bounding_box(&self) -> OptionalSbmlChild<'_, BoundingBox> {
         self.optional_package_child("boundingBox", NS_LAYOUT, false)
     }
 
-    pub fn graphical_object(&self) -> OptionalSbmlProperty<SId> {
+    /// The `graphicalObject` attribute of this `<textGlyph>` element.
+    pub fn graphical_object(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("graphicalObject", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn text(&self) -> OptionalSbmlProperty<String> {
+    /// The `text` attribute of this `<textGlyph>` element.
+    pub fn text(&self) -> OptionalSbmlProperty<'_, String> {
         self.optional_package_property("text", NS_LAYOUT, NS_LAYOUT)
     }
-    pub fn origin_of_text(&self) -> OptionalSbmlProperty<SId> {
+    /// The `originOfText` attribute of this `<textGlyph>` element.
+    pub fn origin_of_text(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("originOfText", NS_LAYOUT, NS_LAYOUT)
     }
 }
@@ -418,7 +568,7 @@ mod test {
     #[test]
     fn layout_example() {
         let doc = Sbml::read_path("test-inputs/test-layout/layout_example.xml").unwrap();
-        let issues = doc.validate();
+        let issues = doc.validate().unwrap();
         assert!(issues.is_empty());
 
         let model = doc.model().get().unwrap();
@@ -442,7 +592,7 @@ mod test {
     #[test]
     fn compartment_glyph() {
         let doc = Sbml::read_path("test-inputs/test-layout/layout_example.xml").unwrap();
-        assert!(doc.validate().is_empty());
+        assert!(doc.validate().unwrap().is_empty());
 
         let model = doc.model().get().unwrap();
         let layouts = model.layouts().get().unwrap();
@@ -466,7 +616,7 @@ mod test {
     #[test]
     fn reaction_glyphs() {
         let doc = Sbml::read_path("test-inputs/test-layout/layout_example.xml").unwrap();
-        assert!(doc.validate().is_empty());
+        assert!(doc.validate().unwrap().is_empty());
 
         let model = doc.model().get().unwrap();
         let layouts = model.layouts().get().unwrap();

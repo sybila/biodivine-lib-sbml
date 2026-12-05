@@ -1,0 +1,1862 @@
+//! The package rules that constrain the *value* of an attribute, one row per specification rule.
+//!
+//! A package states a data type (or a range, or an enumeration) for the attributes it defines, and
+//! this module is where those rules live as data: one row per rule, with the constraint the rule
+//! states and the specification's sentence for it, evaluated **once per element** by
+//! [`crate::validation::validate_package_rules`], which visits each element of the document once.
+//!
+//! ## Why the row carries the constraint instead of reading the attribute
+//!
+//! The element tables name a type for most of these attributes, and the type check reads each of
+//! them, so it is tempting to let that read be the detection. It cannot be, for two measured
+//! reasons:
+//!
+//!  * the read of an identifier type does not fail. `SId::try_get` and `MetaId::try_get` map a
+//!    value that does not parse to `Ok(None)`, the same answer as an absent attribute, so the typed
+//!    read of `fbc:id="1bad"`, `qual:id="1bad"` or `comp:modelRef="1bad"` reports nothing at all
+//!    (`src/core/sbase.rs`, `try_get` of `SId` and of `MetaId`);
+//!  * the type check does not reach every element. It walks the object model, and there is no
+//!    `CanTypeCheck` implementation under `src/comp/`, so a comp element is never type-checked: a
+//!    `<submodel comp:modelRef="1bad" comp:timeConversionFactor="2also">` reports `comp-20615`
+//!    (which reads the raw attribute) and no data-type report and no `SANITY_CHECK`.
+//!
+//! A row therefore states the syntax the rule requires, and the pass applies it to the value in the
+//! attribute, whether or not any accessor reads that attribute. Where a row fires, the type check
+//! stops reporting its own `SANITY_CHECK` for the attribute: one mistake, one report, under the
+//! specification's id (see `crate::core::validation::type_check`).
+//!
+//! Two rules can constrain the same attribute where the specification states the type and the range
+//! separately (`qual-20306` "must be of the data type integer" and `qual-20312` "must not be
+//! negative" on `qual:initialLevel`). They are two rows, and the constraint decides which one a value
+//! violates: a value that is not an integer violates the type row, a well-formed negative integer the
+//! range row, and a well-formed value neither.
+//!
+//! ## What a row does not cover
+//!
+//! A rule that constrains an attribute of *any* element (`comp-10304` is about `comp:id`, which four
+//! elements carry) is one row whose [`elements`](AttributeValueRule::elements) list names the
+//! elements the element tables describe; the rule is counted once, not once per element. The
+//! deprecated `sbaseRef` spelling of the comp element has no element-table rows and therefore no
+//! rows here either (see `crate::comp`).
+//!
+//! The rows apply to the namespace URL the crate writes with, which is the URL of the package
+//! version whose specification the row quotes. A document that binds another published version of
+//! the same package is that version's business, exactly as in the element tables.
+
+use crate::constants::namespaces::{
+    namespace_of_prefix, separate_prefix_name, Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN,
+    NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI, NS_QUAL, NS_REQ,
+};
+use crate::core::validation::{
+    matches_sid_pattern, matches_unit_sid_pattern, matches_xml_id_pattern,
+};
+use crate::xml::XmlElement;
+use crate::SbmlIssue;
+
+/// The constraint a rule states about an attribute's value.
+///
+/// [`satisfies`] answers "does the value stay inside what this rule allows", so the rows of one
+/// attribute partition the values between them: a value that is not an integer at all belongs to the
+/// type row and to no other.
+pub(crate) enum ValueConstraint {
+    /// The value must be an integer.
+    Integer,
+    /// The value must be an integer that is not negative: `0`, `1`, `2` and up.
+    ///
+    /// This is the constraint the two `multi:occur` rows need, and it is narrower than
+    /// [`ValueConstraint::Integer`] on purpose. XML Schema's `positiveInteger` starts at `1`, and the
+    /// bound of `1` stays unchecked because the package's own pass documents write `multi:occur="0"`
+    /// (nine of them, ten occurrences; the command is in the `multi` module documentation). The sign
+    /// is checked, because no document of the specification writes a negative one and a negative
+    /// occurrence count is not a state a model can have.
+    UnsignedInteger,
+    /// The value must be an integer and negative. This is how the specification's "must not be
+    /// negative" rule is expressed: the literal values the rule forbids are the negative integers.
+    NegativeInteger,
+    /// The value must be a floating point number.
+    Double,
+    /// The value must be a boolean: `true`, `false`, `1` or `0`.
+    ///
+    /// XML Schema's `boolean` admits the four literals, and this crate's reader accepts all four
+    /// ([`XmlPropertyType`](crate::xml::XmlPropertyType) for `bool`), so a checker that accepted only
+    /// the two spellings would report a document that the library itself reads without complaint.
+    /// `true` and `false` are what the crate writes.
+    Boolean,
+    /// The value must be `true`, and a value that is not a boolean at all is left to the rule that
+    /// states the data type.
+    ///
+    /// The partition is the one [`ValueConstraint::NegativeInteger`] makes and for the same reason:
+    /// a rule that says "must be set to `true`" is about a well-formed boolean, and a document that
+    /// writes `2` violates the type rule rather than this one. Reporting both would report one
+    /// mistake twice, which the specification's own validator does not do either.
+    BooleanTrue,
+    /// The value must be `false`, and a value that is not a boolean at all is left to the rule that
+    /// states the data type.
+    ///
+    /// The mirror image of [`ValueConstraint::BooleanTrue`], and the same partition: the rule of a
+    /// package's `required` attribute that says "must be set to `false`" is about a well-formed
+    /// boolean, and the data-type rule reports the values that are not booleans at all. The two
+    /// values that break this constraint are therefore `true` and `1`, and a document that writes
+    /// `groups:required="-3.4"` is reported under `groups-20102` only (the corpus's
+    /// `groups-20102-fail-01-01` and `groups-20103-fail-01-01` are the two cases).
+    BooleanFalse,
+    /// The value must be one of these literals, lower-cased before the comparison.
+    OneOf(&'static [&'static str]),
+    /// The value must be an SBML `SId`: a letter or underscore followed by letters, digits and
+    /// underscores (`matches_sid_pattern`).
+    ///
+    /// This is the constraint that a typed read cannot supply, which is why it is here: the read of
+    /// an [`SId`](crate::core::SId) answers `None` for a value that does not parse, so no accessor
+    /// can tell an invalid identifier from an absent one.
+    SId,
+    /// The value must be an SBML `UnitSId`, which Level 3 defines as derived from `SId` (core
+    /// specification, "Type `UnitSId`"), so the syntax is the one of [`ValueConstraint::SId`]:
+    /// `matches_unit_sid_pattern` is that check, and core rule 10311 applies the same one.
+    UnitSId,
+    /// The value must be the URL of an SBML Level 3 package namespace, or a URL that is not an SBML
+    /// URL at all.
+    ///
+    /// This is how rule `req-20204` is expressed: "The value of the `req:changedBy` attribute on a
+    /// ChangedMath object must reference the URI of an SBML Level 3 Version 1 package namespace, or the
+    /// URI of a custom annotation namespace." The second half admits any URL, because a custom
+    /// annotation namespace is by definition one no specification defines, so the checkable half is
+    /// the first: an SBML URL that is not shaped like a package namespace is a violation. The core
+    /// namespace is the case the rule exists for (it is an SBML namespace, and it is not a package),
+    /// and a package namespace of a package this crate does not model is accepted, because the shape
+    /// is what the rule states and the table is not the whole of the standard.
+    PackageNamespaceUrl,
+    /// The value must be an XML 1.0 `ID`, the type of a `metaid` (`matches_xml_id_pattern`).
+    ///
+    /// The read of a [`MetaId`](crate::core::MetaId) answers `None` for a value that does not parse,
+    /// so this too is a syntax the typed read cannot report.
+    MetaId,
+}
+
+/// One specification rule about the value of an attribute.
+pub(crate) struct AttributeValueRule {
+    /// The elements the rule is about, by tag name.
+    ///
+    /// A rule of the form "the value of a `comp:id` attribute must be an `SId`" is about every
+    /// element that carries the attribute, so it is one row that names them all: the rule is counted
+    /// once, and its sentence and its constraint are written once.
+    pub(crate) elements: &'static [&'static str],
+    /// The attribute, spelled with the package's conventional prefix (`qual:maxLevel`).
+    pub(crate) attribute: &'static str,
+    /// The package namespace the attribute lives in.
+    pub(crate) package: Namespace,
+    /// The specification rule.
+    pub(crate) rule: &'static str,
+    /// The specification's sentence for the rule, adopted as the head of the message.
+    pub(crate) requirement: &'static str,
+    /// What the rule requires of the value.
+    pub(crate) constraint: ValueConstraint,
+}
+
+/// Every attribute-value rule of the packages, one row per specification rule.
+pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
+    // comp, the data types of the attributes the package defines. The sentences are the ones of
+    // comp Version 1 (`sbml-level-3/version-1/comp/spec/apdx-validation.tex`), the version whose
+    // tables this crate describes. Four of them are about an attribute that several elements carry,
+    // so one row names all of them (`comp-10304` is about `comp:id`, which the four elements with an
+    // identifier carry) and the rule is counted once. The package's `comp:name` (`comp-10311`),
+    // `comp:source` (`comp-20307`) and `comp:md5` (`comp-20309`) rules have no row: the first two
+    // are `xs:string` and `xs:anyURI`, which no XML text violates, and the third is `xs:string`
+    // too; see `crate::comp` for that count.
+    AttributeValueRule {
+        elements: &["externalModelDefinition", "submodel", "port", "deletion"],
+        attribute: "comp:id",
+        package: NS_COMP,
+        rule: "comp-10304",
+        requirement: "The value of a 'comp:id' attribute must always conform to the syntax of the \
+                      SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["replacedElement", "replacedBy"],
+        attribute: "comp:submodelRef",
+        package: NS_COMP,
+        rule: "comp-10308",
+        requirement: "The value of a 'comp:submodelRef' attribute on ReplacedElement and \
+                      ReplacedBy objects must always conform to the syntax of the SBML data type \
+                      'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["replacedElement"],
+        attribute: "comp:deletion",
+        package: NS_COMP,
+        rule: "comp-10309",
+        requirement: "The value of a 'comp:deletion' attribute on a ReplacedElement object must \
+                      always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["replacedElement"],
+        attribute: "comp:conversionFactor",
+        package: NS_COMP,
+        rule: "comp-10310",
+        requirement: "The value of a 'comp:conversionFactor' attribute on a ReplacedElement \
+                      object must always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["externalModelDefinition"],
+        attribute: "comp:modelRef",
+        package: NS_COMP,
+        rule: "comp-20308",
+        requirement: "The value of a 'comp:modelRef' attribute on an ExternalModelDefinition \
+                      object must always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    // comp, rule comp-20202 (apdx-validation.tex, "General rules for the SBML container"): "The
+    // value of attribute 'comp:required' on the <sbml> object must be of the data type boolean."
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "comp:required",
+        package: NS_COMP,
+        rule: "comp-20202",
+        requirement: "The value of the attribute 'comp:required' on the <sbml> object must be of \
+                      the data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    // comp, rule comp-20212 (same section): "The value of attribute 'comp:required' on the <sbml>
+    // object must be set to true." The SBML Editors removed rules comp-20203 and comp-20204 because
+    // the interpretation of `required` changed, and kept this one, so the crate follows the released
+    // text: a document that declares the package with `required="false"` violates it.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "comp:required",
+        package: NS_COMP,
+        rule: "comp-20212",
+        requirement: "The value of the attribute 'comp:required' on the <sbml> object must be set \
+                      to true.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
+    AttributeValueRule {
+        elements: &["submodel"],
+        attribute: "comp:modelRef",
+        package: NS_COMP,
+        rule: "comp-20608",
+        requirement: "The value of a 'comp:modelRef' attribute on a Submodel object must always \
+                      conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["submodel"],
+        attribute: "comp:timeConversionFactor",
+        package: NS_COMP,
+        rule: "comp-20613",
+        requirement: "The value of a 'comp:timeConversionFactor' attribute on a Submodel object \
+                      must always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["submodel"],
+        attribute: "comp:extentConversionFactor",
+        package: NS_COMP,
+        rule: "comp-20614",
+        requirement: "The value of a 'comp:extentConversionFactor' attribute on a Submodel object \
+                      must always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    // The four reference attributes are the ones an `SBaseRef` defines, so the rules are about
+    // every class derived from it (`port`, `deletion`, `replacedElement`, `replacedBy`) as well.
+    AttributeValueRule {
+        elements: &["sBaseRef", "port", "deletion", "replacedElement", "replacedBy"],
+        attribute: "comp:portRef",
+        package: NS_COMP,
+        rule: "comp-20706",
+        requirement: "The value of a 'comp:portRef' attribute on an SBaseRef object must always \
+                      conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["sBaseRef", "port", "deletion", "replacedElement", "replacedBy"],
+        attribute: "comp:idRef",
+        package: NS_COMP,
+        rule: "comp-20707",
+        requirement: "The value of a 'comp:idRef' attribute on an SBaseRef object must always \
+                      conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["sBaseRef", "port", "deletion", "replacedElement", "replacedBy"],
+        attribute: "comp:unitRef",
+        package: NS_COMP,
+        rule: "comp-20708",
+        requirement: "The value of a 'comp:unitRef' attribute on an SBaseRef object must always \
+                      conform to the syntax of the SBML data type 'UnitSId'.",
+        constraint: ValueConstraint::UnitSId,
+    },
+    AttributeValueRule {
+        elements: &["sBaseRef", "port", "deletion", "replacedElement", "replacedBy"],
+        attribute: "comp:metaIdRef",
+        package: NS_COMP,
+        rule: "comp-20709",
+        requirement: "The value of a 'comp:metaIdRef' attribute on an SBaseRef object must always \
+                      conform to the syntax of the XML data type 'ID'.",
+        constraint: ValueConstraint::MetaId,
+    },
+    AttributeValueRule {
+        elements: &["model"],
+        attribute: "fbc:strict",
+        package: NS_FBC,
+        rule: "fbc-20210",
+        requirement: "The attribute 'fbc:strict' on the <model> object must have a value of data type Boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["objective"],
+        attribute: "fbc:type",
+        package: NS_FBC,
+        rule: "fbc-20505",
+        requirement: "The attribute 'fbc:type' on an <objective> object must be of the data type FbcType and thus its value must be one of 'minimize' or 'maximize'.",
+        constraint: ValueConstraint::OneOf(&["minimize", "maximize"]),
+    },
+    AttributeValueRule {
+        elements: &["fluxObjective"],
+        attribute: "fbc:coefficient",
+        package: NS_FBC,
+        rule: "fbc-20607",
+        requirement: "The value of the attribute 'fbc:coefficient' of a <fluxObjective> object must conform to the syntax of the SBML data type 'double'.",
+        constraint: ValueConstraint::Double,
+    },
+    // Layout: the rule names a `<point>` element, and the schema has five of them (`Point` is the
+    // abstract class of the three coordinate attributes). The rows named `point`, an element that
+    // does not exist, so no document could violate them: a `<layout:position layout:x="sarah">`
+    // reported nothing.
+    AttributeValueRule {
+        elements: &["position", "start", "end", "basePoint1", "basePoint2"],
+        attribute: "layout:x",
+        package: NS_LAYOUT,
+        rule: "layout-21204",
+        requirement: "The attributes 'layout:x', 'layout:y' and 'layout:z' of a <point> element must be of the data type 'double'.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["position", "start", "end", "basePoint1", "basePoint2"],
+        attribute: "layout:y",
+        package: NS_LAYOUT,
+        rule: "layout-21204",
+        requirement: "The attributes 'layout:x', 'layout:y' and 'layout:z' of a <point> element must be of the data type 'double'.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["position", "start", "end", "basePoint1", "basePoint2"],
+        attribute: "layout:z",
+        package: NS_LAYOUT,
+        rule: "layout-21204",
+        requirement: "The attributes 'layout:x', 'layout:y' and 'layout:z' of a <point> element must be of the data type 'double'.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["dimensions"],
+        attribute: "layout:width",
+        package: NS_LAYOUT,
+        rule: "layout-21704",
+        requirement: "The attributes 'layout:width', 'layout:height' and 'layout:depth' of a <dimensions> element must be of the data type 'double'.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["dimensions"],
+        attribute: "layout:height",
+        package: NS_LAYOUT,
+        rule: "layout-21704",
+        requirement: "The attributes 'layout:width', 'layout:height' and 'layout:depth' of a <dimensions> element must be of the data type 'double'.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["dimensions"],
+        attribute: "layout:depth",
+        package: NS_LAYOUT,
+        rule: "layout-21704",
+        requirement: "The attributes 'layout:width', 'layout:height' and 'layout:depth' of a <dimensions> element must be of the data type 'double'.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["qualitativeSpecies"],
+        attribute: "qual:constant",
+        package: NS_QUAL,
+        rule: "qual-20304",
+        requirement: "The attribute 'qual:constant' in <qualitativeSpecies> must be of the data type Boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["qualitativeSpecies"],
+        attribute: "qual:initialLevel",
+        package: NS_QUAL,
+        rule: "qual-20306",
+        requirement: "The attribute 'qual:initialLevel' in <qualitativeSpecies> must be of the data type integer.",
+        constraint: ValueConstraint::Integer,
+    },
+    AttributeValueRule {
+        elements: &["qualitativeSpecies"],
+        attribute: "qual:initialLevel",
+        package: NS_QUAL,
+        rule: "qual-20312",
+        requirement: "The attribute 'qual:initialLevel' in <qualitativeSpecies> must not be negative.",
+        constraint: ValueConstraint::NegativeInteger,
+    },
+    AttributeValueRule {
+        elements: &["qualitativeSpecies"],
+        attribute: "qual:maxLevel",
+        package: NS_QUAL,
+        rule: "qual-20307",
+        requirement: "The attribute 'qual:maxLevel' in <qualitativeSpecies> must be of the data type integer.",
+        constraint: ValueConstraint::Integer,
+    },
+    AttributeValueRule {
+        elements: &["qualitativeSpecies"],
+        attribute: "qual:maxLevel",
+        package: NS_QUAL,
+        rule: "qual-20313",
+        requirement: "The attribute 'qual:maxLevel' in <qualitativeSpecies> must not be negative.",
+        constraint: ValueConstraint::NegativeInteger,
+    },
+    // The three enumerations of the package. The crate's own `Sign`, `TransitionInputEffect` and
+    // `TransitionOutputEffect` types match the specification's value spaces exactly, and the type
+    // check could read them, but a value that does not parse has no rule to be reported under until
+    // the row below exists: the type check would report its own lint.
+    AttributeValueRule {
+        elements: &["input"],
+        attribute: "qual:sign",
+        package: NS_QUAL,
+        rule: "qual-20505",
+        requirement: "The value of the attribute 'qual:sign' of an Input object must conform to the \
+                      syntax of the SBML data type 'sign' and may only take on the allowed values of \
+                      'sign' defined in SBML; that is, the value must be one of the following: \
+                      'positive', 'negative', 'dual' or 'unknown'.",
+        constraint: ValueConstraint::OneOf(&["positive", "negative", "dual", "unknown"]),
+    },
+    AttributeValueRule {
+        elements: &["input"],
+        attribute: "qual:transitionEffect",
+        package: NS_QUAL,
+        rule: "qual-20506",
+        requirement: "The value of the attribute 'qual:transitionEffect' of an Input object must \
+                      conform to the syntax of the SBML data type 'transitionInputEffect' and may \
+                      only take on the allowed values of 'transitionInputEffect' defined in SBML; \
+                      that is, the value must be one of the following: 'none' or 'consumption'.",
+        constraint: ValueConstraint::OneOf(&["none", "consumption"]),
+    },
+    AttributeValueRule {
+        elements: &["output"],
+        attribute: "qual:transitionEffect",
+        package: NS_QUAL,
+        rule: "qual-20605",
+        requirement: "The value of the attribute 'qual:transitionEffect' of an Output object must \
+                      conform to the syntax of the SBML data type 'transitionOutputEffect' and may \
+                      only take on the allowed values of 'transitionOutputEffect' defined in SBML; \
+                      that is, the value must be one of the following: 'production' or \
+                      'assignmentLevel'.",
+        constraint: ValueConstraint::OneOf(&["production", "assignmentlevel"]),
+    },
+    AttributeValueRule {
+        elements: &["input"],
+        attribute: "qual:thresholdLevel",
+        package: NS_QUAL,
+        rule: "qual-20507",
+        requirement: "The attribute 'qual:thresholdLevel' in <input> must be of the data type integer.",
+        constraint: ValueConstraint::Integer,
+    },
+    AttributeValueRule {
+        elements: &["input"],
+        attribute: "qual:thresholdLevel",
+        package: NS_QUAL,
+        rule: "qual-20510",
+        requirement: "The attribute 'qual:thresholdLevel' in <input> must not be negative.",
+        constraint: ValueConstraint::NegativeInteger,
+    },
+    AttributeValueRule {
+        elements: &["output"],
+        attribute: "qual:outputLevel",
+        package: NS_QUAL,
+        rule: "qual-20606",
+        requirement: "The attribute 'qual:outputLevel' in <output> must be of the data type integer.",
+        constraint: ValueConstraint::Integer,
+    },
+    AttributeValueRule {
+        elements: &["output"],
+        attribute: "qual:outputLevel",
+        package: NS_QUAL,
+        rule: "qual-20610",
+        requirement: "The attribute 'qual:outputLevel' in <output> must not be negative.",
+        constraint: ValueConstraint::NegativeInteger,
+    },
+    AttributeValueRule {
+        elements: &["defaultTerm"],
+        attribute: "qual:resultLevel",
+        package: NS_QUAL,
+        rule: "qual-20704",
+        requirement: "The attribute 'qual:resultLevel' in <defaultTerm> must be of the data type integer.",
+        constraint: ValueConstraint::Integer,
+    },
+    AttributeValueRule {
+        elements: &["defaultTerm"],
+        attribute: "qual:resultLevel",
+        package: NS_QUAL,
+        rule: "qual-20705",
+        requirement: "The attribute 'qual:resultLevel' in <defaultTerm> must not be negative.",
+        constraint: ValueConstraint::NegativeInteger,
+    },
+    AttributeValueRule {
+        elements: &["functionTerm"],
+        attribute: "qual:resultLevel",
+        package: NS_QUAL,
+        rule: "qual-20805",
+        requirement: "The attribute 'qual:resultLevel' in <functionTerm> must be of the data type integer.",
+        constraint: ValueConstraint::Integer,
+    },
+    AttributeValueRule {
+        elements: &["functionTerm"],
+        attribute: "qual:resultLevel",
+        package: NS_QUAL,
+        rule: "qual-20806",
+        requirement: "The attribute 'qual:resultLevel' in <functionTerm> must not be negative.",
+        constraint: ValueConstraint::NegativeInteger,
+    },
+    // groups, rules about the attributes of the package. The sentences are the ones of the Groups
+    // Version 1 appendix (`sbml-level-3/version-1/groups/specification/apdx-validation.tex`).
+    // `groups-10302` is about `groups:id`, which three classes carry, so one row names all three
+    // and the rule is counted once.
+    AttributeValueRule {
+        elements: &["group", "listOfMembers", "member"],
+        attribute: "groups:id",
+        package: NS_GROUPS,
+        rule: "groups-10302",
+        requirement: "The value of a 'groups:id' must conform to the syntax of the SBML data type \
+                      'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    // groups, rule groups-20102 (apdx-validation.tex, "Rules for the extended SBML class"): "The
+    // value of attribute groups:required on the SBML object must be of data type boolean."
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "groups:required",
+        package: NS_GROUPS,
+        rule: "groups-20102",
+        requirement: "The value of attribute 'groups:required' on the <sbml> object must be of \
+                      data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    // groups, rule groups-20103: "The value of attribute groups:required on the SBML object must be
+    // set to false." The package cannot change the mathematics of a model, so a document that
+    // declares it as required is wrong about its own content.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "groups:required",
+        package: NS_GROUPS,
+        rule: "groups-20103",
+        requirement: "The value of attribute 'groups:required' on the <sbml> object must be set to \
+                      false.",
+        constraint: ValueConstraint::BooleanFalse,
+    },
+    // groups, rule groups-20305: "The value of the attribute groups:kind of a Group object must
+    // conform to the syntax of SBML data type groupKind and may only take on the allowed values of
+    // groupKind defined in SBML; that is, the value must be one of the following: 'classification',
+    // 'partonomy' or 'collection'."
+    AttributeValueRule {
+        elements: &["group"],
+        attribute: "groups:kind",
+        package: NS_GROUPS,
+        rule: "groups-20305",
+        requirement: "The value of the attribute 'groups:kind' of a <group> object must be one of \
+                      'classification', 'partonomy' and 'collection'.",
+        constraint: ValueConstraint::OneOf(&["classification", "partonomy", "collection"]),
+    },
+    // groups, rule groups-20407: "The value of a groups:idRef attribute on Member objects must
+    // conform to the syntax of the SBML data type SIdRef." The schema defines `SIdRef.simpleType`
+    // as a restriction of `SId` (`RelaxNG/sbml-groups/sbml-groups.rng`, which references
+    // `SIdRef.simpleType` of the core grammar), so the row uses the crate's `SId` matcher: the two
+    // types have the same lexical space, and a second matcher would be a second implementation of
+    // one syntax.
+    AttributeValueRule {
+        elements: &["member"],
+        attribute: "groups:idRef",
+        package: NS_GROUPS,
+        rule: "groups-20407",
+        requirement: "The value of the attribute 'groups:idRef' of a <member> object must conform \
+                      to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    // groups, rule groups-20408: "The value of a groups:metaIdRef attribute on Member objects must
+    // conform to the syntax of the SBML data type IDREF." The row uses the crate's XML `ID` matcher,
+    // whose pattern is the XML 1.0 `Name` production: `ID` and `IDREF` share the lexical space of
+    // `NCName`, which is `Name` without a colon, so the matcher accepts every value the type admits
+    // and one shape it does not (a value with a colon). It therefore cannot report a valid
+    // reference, which is the property a rule has to have; the under-check is a colon inside a
+    // value, which no corpus document contains.
+    AttributeValueRule {
+        elements: &["member"],
+        attribute: "groups:metaIdRef",
+        package: NS_GROUPS,
+        rule: "groups-20408",
+        requirement: "The value of the attribute 'groups:metaIdRef' of a <member> object must \
+                      conform to the syntax of the XML data type 'IDREF'.",
+        constraint: ValueConstraint::MetaId,
+    },
+    // req, rules about the attributes of the package. The sentences are the ones of the Required
+    // Elements appendix (`sbml-level-3/version-1/req/specification/apdx-validation.tex`), which is the
+    // draft "Version 1 Release 0.5"; see `crate::req` for what that means for this crate.
+    //
+    // req, rule req-10103 (apdx-validation.tex, "General rules about the Required Elements package"):
+    // "The value of attribute req:required on the SBML object must be set to false." The package
+    // cannot change a model's mathematics, so a document that declares it as required is wrong about
+    // its own content.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "req:required",
+        package: NS_REQ,
+        rule: "req-10103",
+        requirement: "The value of attribute 'req:required' on the <sbml> object must be set to \
+                      false.",
+        constraint: ValueConstraint::BooleanFalse,
+    },
+    // req, rule req-10202: "The value of a req:id attribute must always conform to the syntax of the
+    // SBML data type SId."
+    AttributeValueRule {
+        elements: &["changedMath"],
+        attribute: "req:id",
+        package: NS_REQ,
+        rule: "req-10202",
+        requirement: "The value of a 'req:id' attribute must always conform to the syntax of the \
+                      SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    // req, rule req-10205: "The value of a req:viableWithoutChange attribute must always conform to
+    // the syntax of type boolean."
+    AttributeValueRule {
+        elements: &["changedMath"],
+        attribute: "req:viableWithoutChange",
+        package: NS_REQ,
+        rule: "req-10205",
+        requirement: "The value of a 'req:viableWithoutChange' attribute must always conform to the \
+                      syntax of type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    // req, rule req-20204: "The value of the req:changedBy attribute on a ChangedMath object must
+    // reference the URI of an SBML Level 3 Version 1 package namespace, or the URI of a custom
+    // annotation namespace." The second half admits any URL, so the constraint is the first half; see
+    // multi package, the data types of the attributes the package defines. Every one of them is an
+    // `SIdRef` (a restriction of `SId`) or an enumeration, and the specification states one rule per
+    // attribute rather than one per type, so the rows are per rule: `multi-10311` to `multi-10329`
+    // are nineteen rows, and three of the ids name the same attribute on a different element Class
+    // (`multi:compartment` of a species type and of a compartment reference, `multi:component` of a
+    // component index, of a species feature and of an outward binding site).
+    AttributeValueRule {
+        elements: &[
+            "speciesType",
+            "bindingSiteSpeciesType",
+            "speciesFeatureType",
+            "possibleSpeciesFeatureValue",
+            "speciesTypeInstance",
+            "speciesTypeComponentIndex",
+            "inSpeciesTypeBond",
+            "outwardBindingSite",
+            "subListOfSpeciesFeatures",
+            "speciesFeature",
+            "compartmentReference",
+            "speciesTypeComponentMapInProduct",
+        ],
+        attribute: "multi:id",
+        package: NS_MULTI,
+        rule: "multi-10302",
+        requirement: "The value of a 'multi:id' attribute must always conform to the syntax of \
+                      the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesType"],
+        attribute: "multi:compartment",
+        package: NS_MULTI,
+        rule: "multi-10311",
+        requirement: "The value of a 'multi:compartment' attribute on SpeciesType objects must \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["possibleSpeciesFeatureValue"],
+        attribute: "multi:numericValue",
+        package: NS_MULTI,
+        rule: "multi-10312",
+        requirement: "The value of a 'multi:numericValue' attribute on PossibleSpeciesFeatureValue \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeInstance"],
+        attribute: "multi:speciesType",
+        package: NS_MULTI,
+        rule: "multi-10313",
+        requirement: "The value of a 'multi:speciesType' attribute on SpeciesTypeInstance objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeInstance"],
+        attribute: "multi:compartmentReference",
+        package: NS_MULTI,
+        rule: "multi-10314",
+        requirement: "The value of a 'multi:compartmentReference' attribute on SpeciesTypeInstance \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentIndex"],
+        attribute: "multi:component",
+        package: NS_MULTI,
+        rule: "multi-10315",
+        requirement: "The value of a 'multi:component' attribute on SpeciesTypeComponentIndex \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentIndex"],
+        attribute: "multi:identifyingParent",
+        package: NS_MULTI,
+        rule: "multi-10316",
+        requirement: "The value of a 'multi:identifyingParent' attribute on \
+                      SpeciesTypeComponentIndex objects must conform to the syntax of the SBML data \
+                      type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["inSpeciesTypeBond"],
+        attribute: "multi:bindingSite1",
+        package: NS_MULTI,
+        rule: "multi-10317",
+        requirement: "The value of a 'multi:bindingSite1' attribute on InSpeciesTypeBond objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["inSpeciesTypeBond"],
+        attribute: "multi:bindingSite2",
+        package: NS_MULTI,
+        rule: "multi-10318",
+        requirement: "The value of a 'multi:bindingSite2' attribute on InSpeciesTypeBond objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["species"],
+        attribute: "multi:speciesType",
+        package: NS_MULTI,
+        rule: "multi-10319",
+        requirement: "The value of a 'multi:speciesType' attribute on Species objects must conform \
+                      to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["outwardBindingSite"],
+        attribute: "multi:component",
+        package: NS_MULTI,
+        rule: "multi-10320",
+        requirement: "The value of a 'multi:component' attribute on OutwardBindingSite objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesFeature"],
+        attribute: "multi:speciesFeatureType",
+        package: NS_MULTI,
+        rule: "multi-10321",
+        requirement: "The value of a 'multi:speciesFeatureType' attribute on SpeciesFeature \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesFeature"],
+        attribute: "multi:component",
+        package: NS_MULTI,
+        rule: "multi-10322",
+        requirement: "The value of a 'multi:component' attribute on SpeciesFeature objects must \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesFeatureValue"],
+        attribute: "multi:value",
+        package: NS_MULTI,
+        rule: "multi-10323",
+        requirement: "The value of a 'multi:value' attribute on SpeciesFeatureValue objects must \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesReference", "modifierSpeciesReference"],
+        attribute: "multi:compartmentReference",
+        package: NS_MULTI,
+        rule: "multi-10324",
+        requirement: "The value of a 'multi:compartmentReference' attribute on species reference \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentMapInProduct"],
+        attribute: "multi:reactant",
+        package: NS_MULTI,
+        rule: "multi-10325",
+        requirement: "The value of a 'multi:reactant' attribute on SpeciesTypeComponentMapInProduct \
+                      objects must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentMapInProduct"],
+        attribute: "multi:reactantComponent",
+        package: NS_MULTI,
+        rule: "multi-10326",
+        requirement: "The value of a 'multi:reactantComponent' attribute on \\
+                      SpeciesTypeComponentMapInProduct objects must conform to the syntax of the \
+                      SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["speciesTypeComponentMapInProduct"],
+        attribute: "multi:productComponent",
+        package: NS_MULTI,
+        rule: "multi-10327",
+        requirement: "The value of a 'multi:productComponent' attribute on \\
+                      SpeciesTypeComponentMapInProduct objects must conform to the syntax of the \
+                      SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["compartment"],
+        attribute: "multi:compartmentType",
+        package: NS_MULTI,
+        rule: "multi-10328",
+        requirement: "The value of a 'multi:compartmentType' attribute on Compartment objects must \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["compartmentReference"],
+        attribute: "multi:compartment",
+        package: NS_MULTI,
+        rule: "multi-10329",
+        requirement: "The value of a 'multi:compartment' attribute on CompartmentReference objects \
+                      must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    // multi, the declaration of the package on the root and the data types of the enumerations.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "multi:required",
+        package: NS_MULTI,
+        rule: "multi-20102",
+        requirement: "The 'multi:required' attribute on the <sbml> element must be Boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "multi:required",
+        package: NS_MULTI,
+        rule: "multi-20103",
+        requirement: "The value of the 'multi:required' attribute on the <sbml> element must be \
+                      'true'.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
+    AttributeValueRule {
+        elements: &["compartment"],
+        attribute: "multi:isType",
+        package: NS_MULTI,
+        rule: "multi-20302",
+        requirement: "The value of a 'multi:isType' attribute on a Compartment object must always \
+                      conform to the syntax of the SBML data type 'boolean'.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["speciesFeatureType"],
+        attribute: "multi:occur",
+        package: NS_MULTI,
+        rule: "multi-20604",
+        requirement: "The value of the 'multi:occur' attribute on a given SpeciesFeatureType object \
+                      must conform to the syntax of the SBML data type 'positiveInteger'.",
+        // The lower bound stays unchecked because the package's own pass documents write
+        // `multi:occur="0"`: nine pass documents, ten occurrences, found with
+        // `grep -rl 'multi:occur="0"' --include='*-pass-*.xml' syntactic` (and five fail documents
+        // write it too). The suite's expectation files are empty for all of them, so a rule that
+        // rejected `0` would report documents the SBML test suite expects to pass. The syntax and the
+        // sign are checked, because the corpus does check the syntax (`multi-20604-fail-01-01` writes
+        // `one`) and no document writes a negative count. `crate::multi` states the bound as unchecked.
+        constraint: ValueConstraint::UnsignedInteger,
+    },
+    AttributeValueRule {
+        elements: &["subListOfSpeciesFeatures"],
+        attribute: "multi:relation",
+        package: NS_MULTI,
+        rule: "multi-21208",
+        requirement: "The value of the 'multi:relation' attribute, when present on a \
+                      SubListOfSpeciesFeatures object, must conform to the syntax of the multi data \
+                      type 'RelationPTWC'.",
+        constraint: ValueConstraint::OneOf(&["and", "or", "not"]),
+    },
+    AttributeValueRule {
+        elements: &["outwardBindingSite"],
+        attribute: "multi:bindingStatus",
+        package: NS_MULTI,
+        rule: "multi-21304",
+        requirement: "The value of the 'multi:bindingStatus' attribute on a given \
+                      OutwardBindingSite object must conform to the syntax of the multi data type \
+                      'BindingStatusPT'.",
+        constraint: ValueConstraint::OneOf(&["bound", "unbound", "either"]),
+    },
+    AttributeValueRule {
+        elements: &["speciesFeature"],
+        attribute: "multi:occur",
+        package: NS_MULTI,
+        rule: "multi-21405",
+        requirement: "The value of the 'multi:occur' attribute on a given SpeciesFeature object \
+                      must conform to the syntax of the SBML data type 'positiveInteger'.",
+        // The same constraint as `multi-20604`, and for the same measured reason (nine pass
+        // documents write a `0` occurrence; the command is on that row). The second half of the rule
+        // (the value may not exceed the `occur` of the feature type the feature names) needs the
+        // declaration the feature refers to, so it is checked by the package's document pass; see
+        // `crate::multi`.
+        constraint: ValueConstraint::UnsignedInteger,
+    },
+    AttributeValueRule {
+        elements: &["ci"],
+        attribute: "multi:representationType",
+        package: NS_MULTI,
+        rule: "multi-10203",
+        requirement: "The value of the 'multi:representationType' attribute on a given 'ci' \
+                      element must conform to the syntax of the multi data type \
+                      'RepresentationTypePTWC'.",
+        constraint: ValueConstraint::OneOf(&["sum", "numericValue"]),
+    },
+    // `ValueConstraint::PackageNamespaceUrl`.
+    AttributeValueRule {
+        elements: &["changedMath"],
+        attribute: "req:changedBy",
+        package: NS_REQ,
+        rule: "req-20204",
+        requirement: "The value of the 'req:changedBy' attribute on a <changedMath> object must \
+                      reference the URI of an SBML Level 3 package namespace, or the URI of a custom \
+                      annotation namespace.",
+        constraint: ValueConstraint::PackageNamespaceUrl,
+    },    // distrib, the data types and value spaces of the attributes the package defines. The sentences
+    // are the appendix's (`sbml-level-3/version-1/distrib/apdx-validation.tex`). The `distrib:name`
+    // rule (`distrib-10303`) and the `definitionURL` rule (`distrib-20309`) are `xs:string` and have
+    // no row: no XML text violates them, and the crate's only string matcher rejects characters
+    // `xs:string` admits (see `crate::distrib` for that count).
+    AttributeValueRule {
+        elements: &[
+            "uncertainty",
+            "uncertParameter",
+            "uncertSpan",
+            "listOfUncertParameters",
+        ],
+        attribute: "distrib:id",
+        package: NS_DISTRIB,
+        rule: "distrib-10302",
+        requirement: "The value of a 'distrib:id' must conform to the syntax of the SBML data type \
+                      'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "distrib:required",
+        package: NS_DISTRIB,
+        rule: "distrib-20102",
+        requirement: "The value of the attribute 'distrib:required' on the <sbml> object must be of \
+                      data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "distrib:required",
+        package: NS_DISTRIB,
+        rule: "distrib-20103",
+        requirement: "The value of the attribute 'distrib:required' on the <sbml> object must be set \
+                      to true.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
+    // The eleven kinds rule distrib-20305 lists, with both spellings of the coefficient of variation:
+    // the rule writes `coeffientOfVariation` and the normative list of `UncertKind` values writes
+    // `coefficientOfVariation`, and a report on either spelling would name a value the package
+    // itself documents. The cases are lower-cased before the comparison, so the list is lower case.
+    AttributeValueRule {
+        elements: &["uncertParameter"],
+        attribute: "distrib:type",
+        package: NS_DISTRIB,
+        rule: "distrib-20305",
+        requirement: "The value of the attribute 'distrib:type' of an UncertParameter object may only \
+                      be a subset of the values allowed in the SBML data type 'UncertType'.",
+        constraint: ValueConstraint::OneOf(&[
+            "distribution",
+            "externalparameter",
+            "coefficientofvariation",
+            "coeffientofvariation",
+            "kurtosis",
+            "mean",
+            "median",
+            "mode",
+            "samplesize",
+            "skewness",
+            "standarddeviation",
+            "standarderror",
+            "variance",
+        ]),
+    },
+    AttributeValueRule {
+        elements: &["uncertParameter"],
+        attribute: "distrib:value",
+        package: NS_DISTRIB,
+        rule: "distrib-20306",
+        requirement: "The attribute 'distrib:value' on an UncertParameter must have a value of data \
+                      type double.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["uncertSpan"],
+        attribute: "distrib:type",
+        package: NS_DISTRIB,
+        rule: "distrib-20552",
+        requirement: "The value of the attribute 'distrib:type' of an UncertSpan object must be a \
+                      subset of the allowed values of the SBML data type 'UncertType'.",
+        constraint: ValueConstraint::OneOf(&[
+            "externalparameter",
+            "confidenceinterval",
+            "credibleinterval",
+            "interquartilerange",
+            "range",
+        ]),
+    },
+    AttributeValueRule {
+        elements: &["uncertSpan"],
+        attribute: "distrib:valueLower",
+        package: NS_DISTRIB,
+        rule: "distrib-20505",
+        requirement: "The attribute 'distrib:valueLower' on an UncertSpan must have a value of data \
+                      type double.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["uncertSpan"],
+        attribute: "distrib:valueUpper",
+        package: NS_DISTRIB,
+        rule: "distrib-20507",
+        requirement: "The attribute 'distrib:valueUpper' on an UncertSpan must have a value of data \
+                      type double.",
+        constraint: ValueConstraint::Double,
+    },
+    // dyn, the data types and value spaces of the attributes the package defines. The sentences are
+    // the appendix's (`sbml-level-3/version-1/dyn/apdx-validation.tex`). The package's `dyn:cboTerm`
+    // rule (`dyn-20102`) is `xs:anyURI` and has no row: no XML text violates it, and the
+    // specification's own examples write full URIs there (`crate::dyn` has that count).
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "dyn:required",
+        package: NS_DYN,
+        rule: "dyn-10202",
+        requirement: "The value of attribute 'dyn:required' on the <sbml> object must be of the data \
+                      type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "dyn:required",
+        package: NS_DYN,
+        rule: "dyn-10203",
+        requirement: "The value of attribute 'dyn:required' on the <sbml> object must be set to \
+                      true.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
+    AttributeValueRule {
+        elements: &["event"],
+        attribute: "dyn:applyToAll",
+        package: NS_DYN,
+        rule: "dyn-20202",
+        requirement: "The value of a 'dyn:applyToAll' attribute on an Event object must be of the \
+                      data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["dynElement"],
+        attribute: "dyn:idRef",
+        package: NS_DYN,
+        rule: "dyn-20304",
+        requirement: "The value of a 'dyn:idRef' attribute on a DynElement object must always \
+                      conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["dynElement"],
+        attribute: "dyn:metaIdRef",
+        package: NS_DYN,
+        rule: "dyn-20305",
+        requirement: "The value of a 'dyn:metaIdRef' attribute on a DynElement object must always \
+                      conform to the syntax of the SBML data type 'IDREF'.",
+        constraint: ValueConstraint::MetaId,
+    },
+    // The nine values rule dyn-20504 lists. The appendix writes the underscores of the force values
+    // as `\textunderscore`, so the literals are `F_x`, `F_y` and `F_z`; the comparison lower-cases
+    // the document's value (see `satisfies`), which is why the list is lower case.
+    AttributeValueRule {
+        elements: &["spatialComponent"],
+        attribute: "dyn:spatialIndex",
+        package: NS_DYN,
+        rule: "dyn-20504",
+        requirement: "The value of a 'dyn:spatialIndex' attribute on a SpatialComponent object must \
+                      always conform to the syntax and allowed values of the SpatialKind data \
+                      type: cartesianX, cartesianY, cartesianZ, alpha, beta, gamma, F_x, F_y and \
+                      F_z.",
+        constraint: ValueConstraint::OneOf(&[
+            "cartesianx",
+            "cartesiany",
+            "cartesianz",
+            "alpha",
+            "beta",
+            "gamma",
+            "f_x",
+            "f_y",
+            "f_z",
+        ]),
+    },
+    AttributeValueRule {
+        elements: &["spatialComponent"],
+        attribute: "dyn:variable",
+        package: NS_DYN,
+        rule: "dyn-20506",
+        requirement: "The value of a 'dyn:variable' attribute on a SpatialComponent object must \
+                      always conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    // arrays, the data types and value spaces of the attributes the package defines. The sentences are
+    // the appendix's. The two rules about a `dimension`'s target (`arrays-20204`'s resolution and
+    // `arrays-20205`) are the document pass's, because they need the model; the syntax of the same
+    // attribute is the row below.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "arrays:required",
+        package: NS_ARRAYS,
+        rule: "arrays-10202",
+        requirement: "The value of attribute 'arrays:required' on the <sbml> object must be of the \
+                      data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "arrays:required",
+        package: NS_ARRAYS,
+        rule: "arrays-10203",
+        requirement: "The value of attribute 'arrays:required' on the <sbml> object must be set to \
+                      true.",
+        constraint: ValueConstraint::BooleanTrue,
+    },
+    AttributeValueRule {
+        elements: &["dimension"],
+        attribute: "arrays:arrayDimension",
+        package: NS_ARRAYS,
+        rule: "arrays-20203",
+        requirement: "The value of the 'arrays:arrayDimension' attribute on a given <dimension> \
+                      object must be a non-negative integer value.",
+        constraint: ValueConstraint::UnsignedInteger,
+    },
+    AttributeValueRule {
+        elements: &["dimension"],
+        attribute: "arrays:size",
+        package: NS_ARRAYS,
+        rule: "arrays-20204",
+        requirement: "The value of the 'arrays:size' attribute on a given <dimension> object must be \
+                      a valid SIdRef to an object of type Parameter.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["index"],
+        attribute: "arrays:arrayDimension",
+        package: NS_ARRAYS,
+        rule: "arrays-20304",
+        requirement: "The value of the 'arrays:arrayDimension' attribute on a given <index> object \
+                      must be a non-negative integer value.",
+        constraint: ValueConstraint::UnsignedInteger,
+    },
+];
+
+/// Whether `value` satisfies `constraint`.
+fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
+    match constraint {
+        ValueConstraint::Integer => value.parse::<i64>().is_ok(),
+        ValueConstraint::UnsignedInteger => value.parse::<i64>().is_ok_and(|it| it >= 0),
+        // "Must not be negative" is violated by the values that *are* integers and are negative;
+        // a value that is not an integer at all belongs to the type rule, which is why this is a
+        // negative test rather than a positive one.
+        ValueConstraint::NegativeInteger => !value.parse::<i64>().is_ok_and(|it| it < 0),
+        ValueConstraint::Double => value.parse::<f64>().is_ok() || spec_double(value),
+        ValueConstraint::Boolean => matches!(value, "true" | "false" | "1" | "0"),
+        // See the variants: a non-boolean belongs to the type rule, so each of these two is
+        // violated by exactly the well-formed booleans that are the wrong one.
+        ValueConstraint::BooleanTrue => !matches!(value, "false" | "0"),
+        ValueConstraint::BooleanFalse => !matches!(value, "true" | "1"),
+        ValueConstraint::OneOf(literals) => {
+            let value = value.to_lowercase();
+            literals.iter().any(|it| *it == value)
+        }
+        ValueConstraint::SId => matches_sid_pattern(&Some(value.to_string())),
+        ValueConstraint::UnitSId => matches_unit_sid_pattern(&Some(value.to_string())),
+        ValueConstraint::MetaId => matches_xml_id_pattern(&Some(value.to_string())),
+        ValueConstraint::PackageNamespaceUrl => {
+            !is_sbml_namespace_url(value) || is_package_namespace_url(value)
+        }
+    }
+}
+
+/// Whether `value` is a URL under the SBML namespace tree, at any level.
+fn is_sbml_namespace_url(value: &str) -> bool {
+    value.starts_with("http://www.sbml.org/sbml/")
+}
+
+/// Whether `value` is the URL of a package namespace: one of the shape
+/// `.../levelN/versionM/<package>/versionK`, including the packages this crate does not model.
+///
+/// The shape is what the rule states, so the answer is the shape: `is_well_formed_sbml_namespace` is
+/// the predicate the crate uses for "a namespace of the standard" (rules 10102 and 20204 need the
+/// same one), and a core namespace - the level's own, which is well formed as well - is not a
+/// package's.
+fn is_package_namespace_url(value: &str) -> bool {
+    crate::constants::namespaces::is_well_formed_sbml_namespace(value)
+        && !crate::constants::namespaces::is_core_namespace(value)
+}
+
+/// The `double` literals of the specification that Rust's parser does not take: the specification's
+/// data type is XML Schema's `double`, which also admits `INF`, `-INF` and `NaN`.
+fn spec_double(value: &str) -> bool {
+    matches!(value, "INF" | "-INF" | "NaN")
+}
+
+/// The message of `rule` for `element`, or `None` when the rule's attribute is absent from the
+/// element or its value satisfies the rule.
+///
+/// The attribute is the one `rule` names, in the namespace of the package the row belongs to, so a
+/// document that writes the attribute under another prefix but the same URL is still checked. No
+/// declaration of the package is required: the row is about a value that is in the package's
+/// namespace, and a document that writes such a value without declaring the package is that
+/// package's document as far as the value is concerned.
+fn row_violation(element: &XmlElement, rule: &AttributeValueRule) -> Option<String> {
+    let (prefix, name) = separate_prefix_name(rule.attribute);
+    if rule.package.0 != prefix {
+        return None;
+    }
+    let namespace = namespace_of_prefix(prefix);
+    let attributes = element.attributes();
+    let value = attributes.iter().find_map(|(attribute, value)| {
+        (attribute.local_name_str() == name
+            && attribute
+                .namespace()
+                .is_some_and(|it| it.uri() == namespace.1))
+        .then(|| value.as_str())
+    })?;
+    if satisfies(&rule.constraint, value) {
+        return None;
+    }
+    Some(format!(
+        "{requirement} The value is [{value}].",
+        requirement = rule.requirement
+    ))
+}
+
+/// Report every attribute of `element` whose value violates a rule of [`PACKAGE_VALUE_RULES`].
+///
+/// The caller is the document-wide pass of [`crate::validation::validate_package_rules`], which
+/// visits each element once, so a rule is reported once per element however many accessors read the
+/// attribute.
+pub(crate) fn value_violations(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let tag_name = element.tag_name();
+    for rule in PACKAGE_VALUE_RULES {
+        if !rule.elements.contains(&tag_name.as_str()) {
+            continue;
+        }
+        if let Some(message) = row_violation(element, rule) {
+            issues.push(SbmlIssue::new(rule.rule, element, message));
+        }
+    }
+}
+
+/// Whether a row of [`PACKAGE_VALUE_RULES`] states a rule for `attribute` of `element` and the value
+/// violates it.
+///
+/// This is the question the type check asks before it reports its own `SANITY_CHECK` for the same
+/// attribute: the document pass reports the specification's rule, so the type check reports the
+/// lint only where no rule exists (see `crate::core::validation::type_check`). The attribute is
+/// spelled the way the element tables spell it (`qual:maxLevel`, or `initialConcentration` for a
+/// core attribute without a prefix).
+pub(crate) fn violation_of(element: &XmlElement, attribute: &str) -> bool {
+    let tag_name = element.tag_name();
+    PACKAGE_VALUE_RULES
+        .iter()
+        .filter(|rule| rule.elements.contains(&tag_name.as_str()) && rule.attribute == attribute)
+        .any(|rule| row_violation(element, rule).is_some())
+}
+
+/// Report the rule of [`PACKAGE_VALUE_RULES`] that covers `attribute` of `element`, if its value
+/// violates it, and answer whether one did.
+///
+/// The caller is the walk guard, which needs the finding - under the specification's own rule id -
+/// to know that the typed view of the element is unusable.
+pub(crate) fn report_violation(
+    element: &XmlElement,
+    attribute: &str,
+    issues: &mut Vec<SbmlIssue>,
+) -> bool {
+    let tag_name = element.tag_name();
+    for rule in PACKAGE_VALUE_RULES {
+        if !rule.elements.contains(&tag_name.as_str()) || rule.attribute != attribute {
+            continue;
+        }
+        if let Some(message) = row_violation(element, rule) {
+            issues.push(SbmlIssue::new(rule.rule, element, message));
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::RuleSet;
+    use crate::Sbml;
+
+    #[test]
+    fn every_value_row_names_a_registered_rule_and_a_published_package_namespace() {
+        let set = &RuleSet::CORE;
+        for rule in PACKAGE_VALUE_RULES {
+            assert!(
+                set.get(rule.rule).is_some(),
+                "The rule `{}` has no descriptor in the rule table.",
+                rule.rule
+            );
+            let (prefix, name) = separate_prefix_name(rule.attribute);
+            assert!(!prefix.is_empty(), "`{}` names no package", rule.attribute);
+            assert!(!name.is_empty(), "`{}` names no attribute", rule.attribute);
+            assert_eq!(
+                rule.package.0, prefix,
+                "`{}` is not an attribute of the package it names",
+                rule.attribute
+            );
+        }
+    }
+
+    /// A data-type violation is reported under the package's own rule, on the element that carries
+    /// the bad value, exactly once - for each of the three packages whose attributes are typed.
+    ///
+    /// The three are the three ways a value can be wrong: a type the crate's own read rejects (fbc),
+    /// a type the value rules state themselves (qual), and an identifier, which no typed read can
+    /// reject because the read of an `SId` answers `None` for a value that does not parse (comp).
+    #[test]
+    fn a_data_type_violation_is_reported_under_the_rule_of_its_package() {
+        assert_one("fbc-20607", "fluxObjective", &fbc_document());
+        assert_one("qual-20307", "qualitativeSpecies", &qual_document());
+        assert_one("comp-20608", "submodel", &comp_document());
+    }
+
+    /// Every row of the identifier syntaxes fires on a document that breaks it.
+    ///
+    /// The rows are the ones a typed read cannot supply (see the module documentation), so a row
+    /// that nothing exercises would be a rule the crate claims to check and does not.
+    #[test]
+    fn every_identifier_rule_fires() {
+        let reported: std::collections::BTreeSet<&str> = IDENTIFIER_DOCUMENTS
+            .iter()
+            .flat_map(|document| rules_of(document))
+            .collect();
+        let identifier_rows = PACKAGE_VALUE_RULES.iter().filter(|rule| {
+            matches!(
+                rule.constraint,
+                ValueConstraint::SId | ValueConstraint::UnitSId | ValueConstraint::MetaId
+            )
+        });
+        for rule in identifier_rows {
+            assert!(
+                reported.contains(rule.rule),
+                "no document makes `{}` fire ({} on <{}>)",
+                rule.rule,
+                rule.attribute,
+                rule.elements.join(">, <")
+            );
+        }
+    }
+
+    /// The elements a value row is about that the element tables do not describe.
+    ///
+    /// `ci` is the one: it is a MathML element, not an object of the SBML class model, and the
+    /// element tables are the tables of that model (`MATHML_ALLOWED_CHILDREN` describes the MathML
+    /// subset's children, not its attributes). The multi package adds two attributes to it, which is
+    /// why its value rule exists although the element has no row.
+    const ELEMENTS_OUTSIDE_THE_OBJECT_MODEL: &[&str] = &["ci"];
+
+    /// Every row names an element and an attribute that the element tables permit, so a row cannot
+    /// describe an attribute of a class the package does not put it on.
+    #[test]
+    fn every_row_names_a_permitted_attribute() {
+        use crate::constants::deltas;
+        use crate::constants::version::LevelVersion;
+        for rule in PACKAGE_VALUE_RULES {
+            for element in rule.elements {
+                if ELEMENTS_OUTSIDE_THE_OBJECT_MODEL.contains(element) {
+                    continue;
+                }
+                let permitted = deltas::allowed_attributes(element, LevelVersion::L3V2)
+                    .unwrap_or_else(|| panic!("the element tables have no row for <{element}>"));
+                assert!(
+                    permitted.contains(&rule.attribute),
+                    "`{}` is not an attribute of <{element}> in the element tables",
+                    rule.attribute
+                );
+            }
+        }
+    }
+
+    /// `rule` is reported once for `document`, on `element`.
+    fn assert_one(rule: &str, element: &str, document: &str) {
+        let issues = Sbml::read_str(document)
+            .expect("well-formed XML")
+            .validate()
+            .expect("validation cannot be cancelled");
+        let reported: Vec<&crate::SbmlIssue> =
+            issues.iter().filter(|issue| issue.rule() == rule).collect();
+        assert_eq!(reported.len(), 1, "{rule} on {document}: {issues:?}");
+        assert_eq!(reported[0].element().local_name().as_str(), element);
+    }
+
+    /// The rule ids `document` reports.
+    fn rules_of(document: &str) -> std::collections::BTreeSet<&'static str> {
+        Sbml::read_str(document)
+            .expect("well-formed XML")
+            .validate()
+            .expect("validation cannot be cancelled")
+            .into_iter()
+            .map(|issue| issue.rule())
+            .collect()
+    }
+
+    /// A model with a flux objective whose `fbc:coefficient` is not a double.
+    fn fbc_document() -> String {
+        format!(
+            r#"<sbml xmlns="{core}" level="3" version="1"
+                     xmlns:fbc="{fbc}" fbc:required="false">
+                 <model id="m" fbc:strict="false">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <fbc:listOfObjectives fbc:activeObjective="o">
+                     <fbc:objective fbc:id="o" fbc:type="maximize">
+                       <fbc:listOfFluxObjectives>
+                         <fbc:fluxObjective fbc:reaction="r" fbc:coefficient="not a number"/>
+                       </fbc:listOfFluxObjectives>
+                     </fbc:objective>
+                   </fbc:listOfObjectives>
+                 </model>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+            fbc = crate::URL_PACKAGE_FBC,
+        )
+    }
+
+    /// A model with a qualitative species whose `qual:maxLevel` is not an integer.
+    fn qual_document() -> String {
+        format!(
+            r#"<sbml xmlns="{core}" level="3" version="1"
+                     xmlns:qual="{qual}" qual:required="false">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <qual:listOfQualitativeSpecies>
+                     <qual:qualitativeSpecies qual:id="s" qual:compartment="c"
+                                              qual:constant="false" qual:maxLevel="2.5"/>
+                   </qual:listOfQualitativeSpecies>
+                 </model>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+            qual = crate::URL_PACKAGE_QUAL,
+        )
+    }
+
+    /// A model with a submodel whose `comp:modelRef` is not an `SId`.
+    fn comp_document() -> String {
+        format!(
+            r#"<sbml xmlns="{core}" level="3" version="1"
+                     xmlns:comp="{comp}" comp:required="true">
+                 <comp:listOfModelDefinitions>
+                   <comp:modelDefinition id="d"/>
+                 </comp:listOfModelDefinitions>
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <comp:listOfSubmodels>
+                     <comp:submodel comp:id="s" comp:modelRef="1not an identifier"/>
+                   </comp:listOfSubmodels>
+                 </model>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+            comp = crate::URL_PACKAGE_COMP,
+        )
+    }
+
+    /// One document per element that carries an attribute whose syntax is an identifier.
+    ///
+    /// Between them they exercise every identifier row of the table; the documents are not valid
+    /// documents (a submodel refers to a definition that is not there, a port to an object that does
+    /// not exist, a group identifier that is no `SId`), and no rule other than the data types is
+    /// asserted about them.
+    const IDENTIFIER_DOCUMENTS: &[&str] = &[
+        // the multi package: one document that breaks every identifier row of the package at once.
+        // The package's own module has a firing document per rule (`crate::multi::tests`), and this
+        // one is here so that the table's own coverage test sees every row of it.
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1"
+                 multi:required="true">
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="c" constant="true" multi:isType="false" multi:compartmentType="1bad">
+                   <multi:listOfCompartmentReferences>
+                     <multi:compartmentReference multi:compartment="2bad"/>
+                   </multi:listOfCompartmentReferences>
+                 </compartment>
+               </listOfCompartments>
+               <listOfSpecies>
+                 <species id="s" compartment="c" constant="false"
+                          hasOnlySubstanceUnits="false" boundaryCondition="false"
+                          multi:speciesType="3bad">
+                   <multi:listOfOutwardBindingSites>
+                     <multi:outwardBindingSite multi:component="4bad" multi:bindingStatus="unbound"/>
+                   </multi:listOfOutwardBindingSites>
+                   <multi:listOfSpeciesFeatures>
+                     <multi:speciesFeature multi:speciesFeatureType="5bad" multi:occur="1"
+                                           multi:component="6bad">
+                       <multi:listOfSpeciesFeatureValues>
+                         <multi:speciesFeatureValue multi:value="7bad"/>
+                       </multi:listOfSpeciesFeatureValues>
+                     </multi:speciesFeature>
+                   </multi:listOfSpeciesFeatures>
+                 </species>
+               </listOfSpecies>
+               <listOfReactions>
+                 <reaction id="r" reversible="false" fast="false">
+                   <listOfReactants>
+                     <speciesReference species="s" constant="true" multi:compartmentReference="8bad"/>
+                   </listOfReactants>
+                   <listOfProducts>
+                     <speciesReference id="p" species="s" constant="true">
+                       <multi:listOfSpeciesTypeComponentMapsInProduct>
+                         <multi:speciesTypeComponentMapInProduct multi:reactant="9bad"
+                                                                multi:reactantComponent="10bad"
+                                                                multi:productComponent="11bad"/>
+                       </multi:listOfSpeciesTypeComponentMapsInProduct>
+                     </speciesReference>
+                   </listOfProducts>
+                 </reaction>
+               </listOfReactions>
+               <multi:listOfSpeciesTypes>
+                 <multi:speciesType multi:id="1bad" multi:compartment="12bad">
+                   <multi:listOfSpeciesFeatureTypes>
+                     <multi:speciesFeatureType multi:id="2bad" multi:occur="1">
+                       <multi:listOfPossibleSpeciesFeatureValues>
+                         <multi:possibleSpeciesFeatureValue multi:id="3bad" multi:numericValue="13bad"/>
+                       </multi:listOfPossibleSpeciesFeatureValues>
+                     </multi:speciesFeatureType>
+                   </multi:listOfSpeciesFeatureTypes>
+                   <multi:listOfSpeciesTypeInstances>
+                     <multi:speciesTypeInstance multi:id="4bad" multi:speciesType="14bad"
+                                                multi:compartmentReference="15bad"/>
+                   </multi:listOfSpeciesTypeInstances>
+                   <multi:listOfSpeciesTypeComponentIndexes>
+                     <multi:speciesTypeComponentIndex multi:id="5bad" multi:component="16bad"
+                                                     multi:identifyingParent="17bad"/>
+                   </multi:listOfSpeciesTypeComponentIndexes>
+                   <multi:listOfInSpeciesTypeBonds>
+                     <multi:inSpeciesTypeBond multi:bindingSite1="18bad" multi:bindingSite2="19bad"/>
+                   </multi:listOfInSpeciesTypeBonds>
+                 </multi:speciesType>
+               </multi:listOfSpeciesTypes>
+             </model>
+           </sbml>"#,
+        // a dimension whose arrays:size is no SIdRef (the package's one identifier row)
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:arrays="http://www.sbml.org/sbml/level3/version1/arrays/version1"
+                 arrays:required="true">
+             <model id="m">
+               <listOfSpecies>
+                 <species id="s" compartment="c" constant="false"
+                          hasOnlySubstanceUnits="false" boundaryCondition="false">
+                   <arrays:listOfDimensions>
+                     <arrays:dimension arrays:size="1bad" arrays:arrayDimension="0"/>
+                   </arrays:listOfDimensions>
+                 </species>
+               </listOfSpecies>
+             </model>
+           </sbml>"#,
+        // a changedMath whose req:id is no SId
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:req="http://www.sbml.org/sbml/level3/version1/req/version1"
+                 req:required="false">
+             <model>
+               <listOfSpecies>
+                 <species id="s" compartment="c" constant="false"
+                          hasOnlySubstanceUnits="false" boundaryCondition="false">
+                   <req:listOfChangedMaths>
+                     <req:changedMath req:id="1bad"
+                                      req:changedBy="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+                                      req:viableWithoutChange="true"/>
+                   </req:listOfChangedMaths>
+                 </species>
+               </listOfSpecies>
+             </model>
+           </sbml>"#,
+        // the two references of a dyn element and the variable of a spatial component
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:dyn="http://www.sbml.org/sbml/level3/version1/dyn/version1"
+                 dyn:required="true">
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="c" constant="true">
+                   <dyn:listOfSpatialComponents>
+                     <dyn:spatialComponent dyn:spatialIndex="cartesianX" dyn:variable="1bad"/>
+                   </dyn:listOfSpatialComponents>
+                 </compartment>
+               </listOfCompartments>
+               <listOfEvents>
+                 <event useValuesFromTriggerTime="true">
+                   <trigger initialValue="false" persistent="true">
+                     <math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <apply><lt/><ci> c </ci><cn> 2 </cn></apply>
+                     </math>
+                   </trigger>
+                   <dyn:listOfDynElements>
+                     <dyn:dynElement dyn:idRef="2bad"/>
+                     <dyn:dynElement dyn:metaIdRef="3 bad"/>
+                   </dyn:listOfDynElements>
+                 </event>
+               </listOfEvents>
+             </model>
+           </sbml>"#,
+        // the three groups classes that carry a groups:id, and both references of a member
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+                 groups:required="false">
+             <model>
+               <groups:listOfGroups>
+                 <groups:group groups:id="1bad" groups:kind="collection">
+                   <groups:listOfMembers groups:id="2bad">
+                     <groups:member groups:id="3bad" groups:idRef="4 bad" groups:metaIdRef="5 bad"/>
+                   </groups:listOfMembers>
+                 </groups:group>
+               </groups:listOfGroups>
+             </model>
+           </sbml>"#,
+        // an external model definition: comp:id, comp:modelRef
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <comp:listOfExternalModelDefinitions>
+               <comp:externalModelDefinition comp:id="1bad" comp:source="a.xml" comp:modelRef="2bad"/>
+             </comp:listOfExternalModelDefinitions>
+           </sbml>"#,
+        // a submodel: comp:id, comp:modelRef, comp:timeConversionFactor, comp:extentConversionFactor
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <comp:listOfSubmodels>
+                 <comp:submodel comp:id="1bad" comp:modelRef="2bad"
+                                comp:timeConversionFactor="3bad"
+                                comp:extentConversionFactor="4bad"/>
+               </comp:listOfSubmodels>
+             </model>
+           </sbml>"#,
+        // a port, which carries all four reference attributes
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <comp:listOfPorts>
+                 <comp:port comp:id="1bad" comp:idRef="2bad" comp:unitRef="3bad"
+                            comp:metaIdRef="4 bad"/>
+               </comp:listOfPorts>
+             </model>
+           </sbml>"#,
+        // a deletion, which carries comp:id and comp:portRef
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <comp:listOfSubmodels>
+                 <comp:submodel comp:id="s" comp:modelRef="m">
+                   <comp:listOfDeletions>
+                     <comp:deletion comp:id="1bad" comp:portRef="2bad"/>
+                   </comp:listOfDeletions>
+                 </comp:submodel>
+               </comp:listOfSubmodels>
+             </model>
+           </sbml>"#,
+        // a replaced element and a replaced by, which carry the replacement attributes
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfSpecies>
+                 <species id="sp" compartment="c">
+                   <comp:listOfReplacedElements>
+                     <comp:replacedElement comp:submodelRef="1bad" comp:deletion="2bad"
+                                           comp:conversionFactor="3bad" comp:portRef="4bad"/>
+                   </comp:listOfReplacedElements>
+                   <comp:replacedBy comp:submodelRef="5bad" comp:portRef="6bad"/>
+                 </species>
+               </listOfSpecies>
+             </model>
+           </sbml>"#,
+        // the recursive sBaseRef child
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 comp:required="true">
+             <model id="m">
+               <comp:listOfPorts>
+                 <comp:port comp:id="p" comp:idRef="sp">
+                   <comp:sBaseRef comp:portRef="1bad" comp:unitRef="2bad"
+                                  comp:metaIdRef="3 bad"/>
+                 </comp:port>
+               </comp:listOfPorts>
+             </model>
+           </sbml>"#,
+        // the four Distributions classes that carry a `distrib:id`, in one document: the rule is one
+        // row that names all four, so one document that breaks it on all four is what the coverage
+        // test of the table needs.
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:distrib="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+                 distrib:required="true">
+             <model id="m">
+               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfParameters><parameter id="p" value="1" constant="true">
+                 <distrib:listOfUncertainties distrib:id="1bad">
+                   <distrib:uncertainty distrib:id="2bad">
+                     <distrib:uncertParameter distrib:id="3bad" distrib:type="distribution">
+                       <distrib:listOfUncertParameters distrib:id="4bad">
+                         <distrib:uncertParameter distrib:type="externalParameter"
+                                                  distrib:value="1"/>
+                       </distrib:listOfUncertParameters>
+                     </distrib:uncertParameter>
+                     <distrib:uncertSpan distrib:id="5bad" distrib:type="range"
+                                         distrib:valueLower="1" distrib:valueUpper="2"/>
+                   </distrib:uncertainty>
+                 </distrib:listOfUncertainties>
+               </parameter></listOfParameters>
+             </model>
+           </sbml>"#,
+    ];
+
+    #[test]
+    fn the_type_row_and_the_range_row_part_the_values_between_them() {
+        // The same attribute carries two rules; the value decides which one is reported.
+        let rules = |value: &str| {
+            let document = Sbml::read_str(&document(value)).expect("well-formed XML");
+            let mut reported = document
+                .validate()
+                .expect("validation runs")
+                .into_iter()
+                .map(|issue| issue.rule().to_string())
+                .filter(|rule| rule.starts_with("qual-"))
+                .collect::<Vec<_>>();
+            reported.sort();
+            reported
+        };
+        // A value that is not an integer violates the type rule, and only it.
+        assert_eq!(rules("2.5"), vec!["qual-20307".to_string()]);
+        assert_eq!(rules("string"), vec!["qual-20307".to_string()]);
+        // A negative integer violates the range rule, and only it.
+        assert_eq!(rules("-1"), vec!["qual-20313".to_string()]);
+        // A well-formed value violates neither.
+        assert!(rules("2").is_empty());
+    }
+
+    /// The four lexical forms of XML Schema's `boolean` are accepted, because the crate's own
+    /// reader accepts them; anything else is reported.
+    ///
+    /// The regression this pins: before it, `fbc:strict="1"` (a valid document) was reported as a
+    /// violation of the boolean rule of the FBC package, and `comp:required="1"` as one of the comp
+    /// package's.
+    #[test]
+    fn the_boolean_rows_accept_the_four_lexical_forms() {
+        let rules = |attribute: &str, value: &str| {
+            let document =
+                Sbml::read_str(&boolean_document(attribute, value)).expect("well-formed XML");
+            document
+                .validate()
+                .expect("validation runs")
+                .into_iter()
+                .map(|issue| issue.rule().to_string())
+                // The two rules the two attributes belong to, by the package of the rule: a rule
+                // id is not spelled out here because the coverage matrix derives a rule's status
+                // from the ids the sources mention, and a test must not look like an implementation.
+                .filter(|rule| rule.starts_with("fbc-") || rule.starts_with("qual-"))
+                .collect::<Vec<_>>()
+        };
+        for value in ["true", "false", "1", "0"] {
+            assert!(rules("fbc:strict", value).is_empty(), "fbc:strict={value}");
+            assert!(
+                rules("qual:constant", value).is_empty(),
+                "qual:constant={value}"
+            );
+        }
+        for value in ["2", "yes", ""] {
+            assert_eq!(rules("fbc:strict", value).len(), 1, "fbc:strict={value}");
+            assert_eq!(
+                rules("qual:constant", value).len(),
+                1,
+                "qual:constant={value}"
+            );
+        }
+    }
+
+    /// A Level 3 Version 1 document with one `<model>` and one qualitative species, whose
+    /// `fbc:strict` (for `"fbc:strict"`) or `qual:constant` (for `"qual:constant"`) is `value` and
+    /// whose other boolean is the valid `"true"`/`"false"`.
+    fn boolean_document(attribute: &str, value: &str) -> String {
+        let (strict, constant) = if attribute == "fbc:strict" {
+            (value, "true")
+        } else {
+            ("false", value)
+        };
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                     xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                     xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
+                     level="3" version="1" fbc:required="false" qual:required="false">
+                 <model id="m" fbc:strict="{strict}">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <qual:listOfQualitativeSpecies>
+                     <qual:qualitativeSpecies qual:id="s" qual:compartment="c"
+                                              qual:constant="{constant}"/>
+                   </qual:listOfQualitativeSpecies>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    #[test]
+    fn a_value_is_reported_once_per_element() {
+        // The property read that detects the same problem runs once per accessor; the rule must be
+        // reported once per element or the comparison sees duplicates.
+        let document = Sbml::read_str(&document("2.5")).expect("well-formed XML");
+        let reported = document
+            .validate()
+            .expect("validation runs")
+            .into_iter()
+            .filter(|issue| issue.rule() == "qual-20307")
+            .count();
+        assert_eq!(reported, 1);
+    }
+
+    /// A document whose qualitative species carries `maxLevel="{value}"`.
+    fn document(value: &str) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+               <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1" xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" qual:required="false">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+                   <listOfQualitativeSpecies>
+                     <qualitativeSpecies qual:id="s" compartment="c" qual:maxLevel="{value}"/>
+                   </listOfQualitativeSpecies>
+                 </model>
+               </sbml>"#
+        )
+    }
+}

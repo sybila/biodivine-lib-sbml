@@ -1,10 +1,13 @@
 // TODO:
 //      Check that escaping rules are obeyed for a "generic" string type (see specification
-//      section 3.1.1). I believe these should be handled by `xml-doc` already, but we should
+//      section 3.1.1). I believe these should be handled by `biodivine-lib-xml-dom` already, but we should
 //      have a test case for this.
 use crate::xml::XmlPropertyType;
 
 /// A "trivial" conversion between an XML attribute and a `String`.
+///
+/// This is the SBML `string` type, which preserves whitespace, so a value is returned verbatim
+/// (see [XmlPropertyType::trims_whitespace]).
 ///
 /// ## Specification
 ///  - Section 3.1.1
@@ -15,6 +18,10 @@ impl XmlPropertyType for String {
 
     fn set(&self) -> Option<String> {
         Some(self.clone())
+    }
+
+    fn trims_whitespace() -> bool {
+        false
     }
 }
 

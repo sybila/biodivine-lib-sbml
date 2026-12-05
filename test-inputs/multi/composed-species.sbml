@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A composed species, written for the crate's tests and its worked example.
+
+     The document describes a receptor with two binding sites of the same species type, one of
+     which is phosphorylated in the species below. It is deliberately small: one compartment, one
+     species, two species types. Its shape follows the released multi specification, Version 1
+     Release 1.1.2, Section 3 (a binding site is a `bindingSiteSpeciesType`, a component of a
+     species type is a `speciesTypeInstance`, and the state of a component is a `speciesFeature`
+     with a `speciesFeatureValue`), and every identifier it writes resolves.
+
+     The specification ships no self-contained example of this shape: its own examples are
+     fragments of the specification text (`code_SpeciesFeatureExample.xml` contains "..."), and
+     the three complete documents of the RelaxNG test data are copied beside this one. -->
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+      xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1"
+      level="3" version="1" multi:required="true">
+  <model id="receptor_model">
+    <listOfCompartments>
+      <compartment id="cell" constant="true" multi:isType="false"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species id="receptor_U_P" name="Receptor, site 1 unphosphorylated, site 2 phosphorylated"
+               compartment="cell" hasOnlySubstanceUnits="false" boundaryCondition="false"
+               constant="false" multi:speciesType="receptor">
+        <multi:listOfOutwardBindingSites>
+          <multi:outwardBindingSite multi:component="site1" multi:bindingStatus="unbound"/>
+        </multi:listOfOutwardBindingSites>
+        <multi:listOfSpeciesFeatures>
+          <multi:speciesFeature multi:speciesFeatureType="phospho" multi:occur="1"
+                                multi:component="site1">
+            <multi:listOfSpeciesFeatureValues>
+              <multi:speciesFeatureValue multi:value="U"/>
+            </multi:listOfSpeciesFeatureValues>
+          </multi:speciesFeature>
+          <multi:speciesFeature multi:speciesFeatureType="phospho" multi:occur="1"
+                                multi:component="site2">
+            <multi:listOfSpeciesFeatureValues>
+              <multi:speciesFeatureValue multi:value="P"/>
+            </multi:listOfSpeciesFeatureValues>
+          </multi:speciesFeature>
+        </multi:listOfSpeciesFeatures>
+      </species>
+    </listOfSpecies>
+    <multi:listOfSpeciesTypes>
+      <multi:bindingSiteSpeciesType multi:id="site_type">
+        <multi:listOfSpeciesFeatureTypes>
+          <multi:speciesFeatureType multi:id="phospho" multi:occur="1">
+            <multi:listOfPossibleSpeciesFeatureValues>
+              <multi:possibleSpeciesFeatureValue multi:id="U" multi:name="unphosphorylated"/>
+              <multi:possibleSpeciesFeatureValue multi:id="P" multi:name="phosphorylated"/>
+            </multi:listOfPossibleSpeciesFeatureValues>
+          </multi:speciesFeatureType>
+        </multi:listOfSpeciesFeatureTypes>
+      </multi:bindingSiteSpeciesType>
+      <multi:speciesType multi:id="receptor">
+        <multi:listOfSpeciesTypeInstances>
+          <multi:speciesTypeInstance multi:id="site1" multi:speciesType="site_type"/>
+          <multi:speciesTypeInstance multi:id="site2" multi:speciesType="site_type"/>
+        </multi:listOfSpeciesTypeInstances>
+      </multi:speciesType>
+    </multi:listOfSpeciesTypes>
+  </model>
+</sbml>

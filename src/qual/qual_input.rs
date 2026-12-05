@@ -2,56 +2,71 @@ use crate::constants::namespaces::NS_QUAL;
 use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::xml::{
-    OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty, XmlDocument, XmlElement,
+    Document, OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty, XmlElement,
     XmlPropertyType,
 };
 use sbml_macros::{SBase, XmlWrapper};
 use std::fmt::Display;
 
+/// The `<input>` element of the Qual (Qualitative Models) package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "input", namespace = NS_QUAL)]
 pub struct QualInput(XmlElement);
 
 impl QualInput {
+    /// Creates a new `<input>` element with the given `qualitative_species`, `transition_effect`.
     pub fn new(
-        document: XmlDocument,
+        document: Document,
         qualitative_species: SId,
         transition_effect: TransitionInputEffect,
     ) -> QualInput {
-        let obj = QualInput::new_empty(document, "input");
+        let obj = QualInput::new_empty(document);
         obj.qualitative_species().set(&qualitative_species);
         obj.transition_effect().set(&transition_effect);
         obj
     }
-    pub fn id(&self) -> OptionalSbmlProperty<SId> {
+    /// The `id` attribute of this `<input>` element.
+    pub fn id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("id", NS_QUAL, NS_QUAL)
     }
 
-    pub fn name(&self) -> OptionalSbmlProperty<String> {
+    /// The `name` attribute of this `<input>` element.
+    pub fn name(&self) -> OptionalSbmlProperty<'_, String> {
         self.optional_package_property("name", NS_QUAL, NS_QUAL)
     }
 
-    pub fn sign(&self) -> OptionalSbmlProperty<Sign> {
+    /// The `sign` attribute of this `<input>` element.
+    pub fn sign(&self) -> OptionalSbmlProperty<'_, Sign> {
         self.optional_package_property("sign", NS_QUAL, NS_QUAL)
     }
 
-    pub fn qualitative_species(&self) -> RequiredSbmlProperty<SId> {
+    /// The `qualitativeSpecies` attribute of this `<input>` element.
+    pub fn qualitative_species(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("qualitativeSpecies", NS_QUAL, NS_QUAL)
     }
 
-    pub fn transition_effect(&self) -> RequiredSbmlProperty<TransitionInputEffect> {
+    /// The `transitionEffect` attribute of this `<input>` element.
+    pub fn transition_effect(&self) -> RequiredSbmlProperty<'_, TransitionInputEffect> {
         self.required_package_property("transitionEffect", NS_QUAL, NS_QUAL)
     }
 
-    pub fn threshold_level(&self) -> OptionalSbmlProperty<u32> {
+    /// The `thresholdLevel` attribute of this `<input>` element.
+    pub fn threshold_level(&self) -> OptionalSbmlProperty<'_, u32> {
         self.optional_package_property("thresholdLevel", NS_QUAL, NS_QUAL)
     }
 }
 
+/// The `qual:sign` of an input (Qual Package, Section 3.3): the direction in which the input
+/// influences its transition.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Sign {
+    /// The input increases the level of its qualitative species.
     Positive,
+    /// The input decreases the level of its qualitative species.
     Negative,
+    /// The input can both increase and decrease the level of its qualitative species.
     Dual,
+    /// The direction of the influence is unknown.
     Unknown,
 }
 
@@ -98,9 +113,13 @@ impl XmlPropertyType for Sign {
     }
 }
 
+/// The `qual:transitionEffect` of an input (Qual Package, Section 3.3): what the transition does
+/// to the species the input refers to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TransitionInputEffect {
+    /// The transition does not change the level of the species.
     None,
+    /// The transition consumes the species, i.e. lowers its level.
     Consumption,
 }
 

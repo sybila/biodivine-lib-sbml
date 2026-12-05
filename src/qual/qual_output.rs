@@ -2,50 +2,62 @@ use crate::constants::namespaces::NS_QUAL;
 use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::xml::{
-    OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty, XmlDocument, XmlElement,
+    Document, OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty, XmlElement,
     XmlPropertyType,
 };
 use sbml_macros::{SBase, XmlWrapper};
 use std::fmt::Display;
 
+/// The `<output>` element of the Qual (Qualitative Models) package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "output", namespace = NS_QUAL)]
 pub struct QualOutput(XmlElement);
 
 impl QualOutput {
+    /// Creates a new `<output>` element with the given `qualitative_species`, `transition_effect`.
     pub fn new(
-        document: XmlDocument,
+        document: Document,
         qualitative_species: SId,
         transition_effect: TransitionOutputEffect,
     ) -> QualOutput {
-        let obj = QualOutput::new_empty(document, "output");
+        let obj = QualOutput::new_empty(document);
         obj.qualitative_species().set(&qualitative_species);
         obj.transition_effect().set(&transition_effect);
         obj
     }
-    pub fn id(&self) -> OptionalSbmlProperty<SId> {
+    /// The `id` attribute of this `<output>` element.
+    pub fn id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("id", NS_QUAL, NS_QUAL)
     }
 
-    pub fn name(&self) -> OptionalSbmlProperty<String> {
+    /// The `name` attribute of this `<output>` element.
+    pub fn name(&self) -> OptionalSbmlProperty<'_, String> {
         self.optional_package_property("name", NS_QUAL, NS_QUAL)
     }
 
-    pub fn qualitative_species(&self) -> RequiredSbmlProperty<SId> {
+    /// The `qualitativeSpecies` attribute of this `<output>` element.
+    pub fn qualitative_species(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("qualitativeSpecies", NS_QUAL, NS_QUAL)
     }
 
-    pub fn transition_effect(&self) -> RequiredSbmlProperty<TransitionOutputEffect> {
+    /// The `transitionEffect` attribute of this `<output>` element.
+    pub fn transition_effect(&self) -> RequiredSbmlProperty<'_, TransitionOutputEffect> {
         self.required_package_property("transitionEffect", NS_QUAL, NS_QUAL)
     }
 
-    pub fn output_level(&self) -> OptionalSbmlProperty<u32> {
+    /// The `outputLevel` attribute of this `<output>` element.
+    pub fn output_level(&self) -> OptionalSbmlProperty<'_, u32> {
         self.optional_package_property("outputLevel", NS_QUAL, NS_QUAL)
     }
 }
 
+/// The `qual:transitionEffect` of an output (Qual Package, Section 3.3): what the transition does
+/// to the species the output refers to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TransitionOutputEffect {
+    /// The transition produces the species, i.e. raises its level.
     Production,
+    /// The transition sets the level of the species to the value the output gives.
     AssignmentLevel,
 }
 

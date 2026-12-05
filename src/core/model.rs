@@ -1,6 +1,6 @@
-use std::ops::Deref;
-
-use crate::constants::namespaces::{NS_FBC, NS_LAYOUT, NS_QUAL};
+use crate::comp::{Port, Submodel};
+use crate::constants::namespaces::NS_SBML_CORE;
+use crate::constants::namespaces::{NS_COMP, NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI, NS_QUAL};
 use crate::constraint::{GeneProduct, Objective};
 use crate::core::sbase::{SId, SbmlUtils};
 use crate::core::{
@@ -8,12 +8,13 @@ use crate::core::{
     FunctionDefinition, InitialAssignment, Parameter, Reaction, Rule, SBase, Species,
     UnitDefinition,
 };
+use crate::groups::Group;
 use crate::layout::Layout;
+use crate::multi::SpeciesType;
 use crate::qual::{get_outputs_from_transition, QualOutput, QualitativeSpecies, Transition};
 use crate::xml::{
-    OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, OptionalXmlProperty,
-    RequiredSbmlProperty, RequiredXmlProperty, XmlDefault, XmlDocument, XmlElement, XmlList,
-    XmlPropertyType, XmlSupertype, XmlWrapper,
+    Document, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, RequiredSbmlProperty,
+    XmlDefault, XmlElement, XmlList, XmlProperty, XmlSupertype, XmlWrapper,
 };
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
@@ -37,7 +38,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ![UML][sbml-model]
 ///
-/// Only one instance of a [`Model`] object is allowed per instance of an SBML Level 3 Version 2
+/// Only one instance of a [`Model`](crate::core::Model) object is allowed per instance of an SBML Level 3 Version 2
 /// Core document or data stream, and it must be located inside the `<sbml> ... </sbml>` element
 /// as described in Section 4.1.
 ///
@@ -97,9 +98,9 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ### 4.2.1 The `sboTerm` attribute
 ///
-/// [`Model`] inherits an optional `sboTerm` attribute of type `SBOTerm` from its parent class [`SBase`] (see Section 3.1.12
-/// and Section 5). When a value is given to this attribute in a [`Model`] instance, it should be
-/// an SBO identifier belonging to the branch for type [`Model`] indicated in Table 6 on p. 98.
+/// [`Model`](crate::core::Model) inherits an optional `sboTerm` attribute of type `SBOTerm` from its parent class [`SBase`] (see Section 3.1.12
+/// and Section 5). When a value is given to this attribute in a [`Model`](crate::core::Model) instance, it should be
+/// an SBO identifier belonging to the branch for type [`Model`](crate::core::Model) indicated in Table 6 on p. 98.
 /// The relationship is of the form “the model definition is-a X”, where X is the SBO term.
 /// The term chosen should be the most precise (narrow) one that captures the overall process or
 /// phenomenon represented by the overall SBML model. As discussed in Section 5 on p. 91, SBO
@@ -113,13 +114,13 @@ use sbml_macros::{SBase, XmlWrapper};
 /// attribute’s value must be of type `UnitSIdRef` (Section 3.1.10 on p. 13). A list of recommended
 /// units is given in Section 8.2.1 on p. 148. If a given [`Species`] object definition does not
 /// specify its unit of substance quantity via the `substanceUnits` attribute on [`Species`]
-/// (described in Section 4.6 on p. 49), then the species inherits the value of the [`Model`]
-/// `substanceUnits` attribute. If the [`Model`] does not define a value for this attribute, then
+/// (described in Section 4.6 on p. 49), then the species inherits the value of the [`Model`](crate::core::Model)
+/// `substanceUnits` attribute. If the [`Model`](crate::core::Model) does not define a value for this attribute, then
 /// there is no unit to inherit, and all species that do not specify individual `substanceUnits`
 /// attribute values then have no declared units for their quantities. Section 4.6.4 provides more
 /// information about the units of species quantities. Note that when the identifier of a species
 /// appears in a model’s mathematical expressions, the unit of measurement associated with that
-/// identifier is not solely determined by setting `substanceUnits` on [`Model`] or [`Species`].
+/// identifier is not solely determined by setting `substanceUnits` on [`Model`](crate::core::Model) or [`Species`].
 /// Section 4.6.5 and Section 4.6.8 explain this point in more detail.
 ///
 /// ### 4.2.3 The `timeUnits` attribute
@@ -128,11 +129,11 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The value of this attribute must be of type `UnitSIdRef` (Section 3.1.10 on p. 13). A list of
 /// recommended units is given in Section 8.2.1 on p. 148.
 ///
-/// This attribute on [`Model`] is the only way to specify a unit for time in a model. It is a
+/// This attribute on [`Model`](crate::core::Model) is the only way to specify a unit for time in a model. It is a
 /// global attribute; time is measured in the model everywhere in the same way. This is
 /// particularly relevant to [`Reaction`] and [`RateRule`] objects in a model: all [`Reaction`]
 /// and [`RateRule`] objects in SBML define per-time values, and the unit of time is given by
-/// the `timeUnits` attribute on the [`Model`] object instance. If the Model [`timeUnits`]
+/// the `timeUnits` attribute on the [`Model`](crate::core::Model) object instance. If the Model [`timeUnits`]
 /// attribute has no value, it means that the unit of time is not defined for the model’s
 /// reactions and rate rules. Leaving it unspecified in an SBML model does not result in an
 /// invalid model; however, as a matter of best practice, we strongly recommend that all
@@ -153,7 +154,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// If a given [`Compartment`] object instance does not provide a value for its `units` attribute,
 /// then the unit of measurement of that compartment’s size is inherited from the value specified
 /// by the Model `volumeUnits`, `areaUnits` or `lengthUnits` attribute, as appropriate based on
-/// the [`Compartment`] object’s `spatialDimensions` attribute value. If the [`Model`] object does
+/// the [`Compartment`] object’s `spatialDimensions` attribute value. If the [`Model`](crate::core::Model) object does
 /// not define the relevant attribute, then there are no units to inherit, and all compartments
 /// that do not set a value for their `units` attribute then have no units associated with their
 /// compartment sizes. Section 4.5.4 provides more information about units of compartment sizes.
@@ -193,8 +194,8 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// If a given [`Species`] object definition does not specify a conversion factor via the
 /// `conversionFactor` attribute on [`Species`] (described in Section 4.6 on p. 49), then the
-/// species inherits the conversion factor specified by the [`Model`] `conversionFactor` attribute.
-/// If the [`Model`] does not define a value for this attribute, then there is no conversion
+/// species inherits the conversion factor specified by the [`Model`](crate::core::Model) `conversionFactor` attribute.
+/// If the [`Model`](crate::core::Model) does not define a value for this attribute, then there is no conversion
 /// factor to inherit. Section 4.11.7 on p. 77 describes how to interpret the effects of
 /// reactions on species in that situation. More information about conversion factors in SBML
 /// is provided in Section 4.6 on p. 49 and Section 4.11 on p. 68.
@@ -224,108 +225,175 @@ use sbml_macros::{SBase, XmlWrapper};
 /// to be children of these lists, and for these child elements to be used without the
 /// requirement that at least one SBML Level 3 Core element always be present.
 ///
-#[embed_doc_image("sbml-model", "docs-images/uml-model.png")]
+#[embed_doc_image("sbml-model", "docs-images/uml-model.svg")]
 #[derive(Clone, Debug, XmlWrapper, SBase)]
+#[sbml_object(name = "model", namespace = NS_SBML_CORE)]
 pub struct Model(XmlElement);
 
+/// A model is the supertype of the comp package's `<modelDefinition>`
+/// ([`ModelDefinition`](crate::comp::ModelDefinition)), which has the content model of a model; the
+/// definition reaches the accessors of this type through `upcast`.
+impl XmlSupertype for Model {}
+
 impl XmlDefault for Model {
-    fn default(document: XmlDocument) -> Self {
-        Model::new_empty(document, "model")
+    fn default(document: Document) -> Self {
+        Model::new_empty(document)
     }
 }
 
 /// The SBML-defined components of the [`Model`] class.
 impl Model {
-    pub fn substance_units(&self) -> OptionalSbmlProperty<SId> {
+    /// The `substanceUnits` attribute of this `<model>` element.
+    pub fn substance_units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("substanceUnits")
     }
 
-    pub fn time_units(&self) -> OptionalSbmlProperty<SId> {
+    /// The `timeUnits` attribute of this `<model>` element.
+    pub fn time_units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("timeUnits")
     }
 
-    pub fn volume_units(&self) -> OptionalSbmlProperty<SId> {
+    /// The `volumeUnits` attribute of this `<model>` element.
+    pub fn volume_units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("volumeUnits")
     }
 
-    pub fn area_units(&self) -> OptionalSbmlProperty<SId> {
+    /// The `areaUnits` attribute of this `<model>` element.
+    pub fn area_units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("areaUnits")
     }
 
-    pub fn length_units(&self) -> OptionalSbmlProperty<SId> {
+    /// The `lengthUnits` attribute of this `<model>` element.
+    pub fn length_units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("lengthUnits")
     }
 
-    pub fn extent_units(&self) -> OptionalSbmlProperty<SId> {
+    /// The `extentUnits` attribute of this `<model>` element.
+    pub fn extent_units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("extentUnits")
     }
 
-    pub fn conversion_factor(&self) -> OptionalSbmlProperty<SId> {
+    /// The `conversionFactor` attribute of this `<model>` element.
+    pub fn conversion_factor(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("conversionFactor")
     }
 
-    pub fn strict(&self) -> RequiredSbmlProperty<bool> {
+    /// The `strict` attribute of this `<model>` element.
+    pub fn strict(&self) -> RequiredSbmlProperty<'_, bool> {
         self.required_package_property("strict", NS_FBC, NS_FBC)
     }
 
-    pub fn function_definitions(&self) -> OptionalSbmlChild<XmlList<FunctionDefinition>> {
+    /// The `listOfFunctionDefinitions` child of this `<model>` element, as a list of [`FunctionDefinition`].
+    pub fn function_definitions(&self) -> OptionalSbmlChild<'_, XmlList<FunctionDefinition>> {
         self.optional_sbml_child("listOfFunctionDefinitions")
     }
 
-    pub fn unit_definitions(&self) -> OptionalSbmlChild<XmlList<UnitDefinition>> {
+    /// The `listOfUnitDefinitions` child of this `<model>` element, as a list of [`UnitDefinition`].
+    pub fn unit_definitions(&self) -> OptionalSbmlChild<'_, XmlList<UnitDefinition>> {
         self.optional_sbml_child("listOfUnitDefinitions")
     }
 
-    pub fn compartments(&self) -> OptionalSbmlChild<XmlList<Compartment>> {
+    /// The `listOfCompartments` child of this `<model>` element, as a list of [`Compartment`].
+    pub fn compartments(&self) -> OptionalSbmlChild<'_, XmlList<Compartment>> {
         self.optional_sbml_child("listOfCompartments")
     }
 
-    pub fn species(&self) -> OptionalSbmlChild<XmlList<Species>> {
+    /// The `listOfSpecies` child of this `<model>` element, as a list of [`Species`].
+    pub fn species(&self) -> OptionalSbmlChild<'_, XmlList<Species>> {
         self.optional_sbml_child("listOfSpecies")
     }
 
-    pub fn parameters(&self) -> OptionalSbmlChild<XmlList<Parameter>> {
+    /// The `listOfParameters` child of this `<model>` element, as a list of [`Parameter`].
+    pub fn parameters(&self) -> OptionalSbmlChild<'_, XmlList<Parameter>> {
         self.optional_sbml_child("listOfParameters")
     }
 
-    pub fn initial_assignments(&self) -> OptionalSbmlChild<XmlList<InitialAssignment>> {
+    /// The `listOfInitialAssignments` child of this `<model>` element, as a list of [`InitialAssignment`].
+    pub fn initial_assignments(&self) -> OptionalSbmlChild<'_, XmlList<InitialAssignment>> {
         self.optional_sbml_child("listOfInitialAssignments")
     }
 
-    pub fn rules(&self) -> OptionalSbmlChild<XmlList<AbstractRule>> {
+    /// The `listOfRules` child of this `<model>` element, as a list of [`AbstractRule`].
+    pub fn rules(&self) -> OptionalSbmlChild<'_, XmlList<AbstractRule>> {
         self.optional_sbml_child("listOfRules")
     }
 
-    pub fn constraints(&self) -> OptionalSbmlChild<XmlList<Constraint>> {
+    /// The `listOfConstraints` child of this `<model>` element, as a list of [`Constraint`].
+    pub fn constraints(&self) -> OptionalSbmlChild<'_, XmlList<Constraint>> {
         self.optional_sbml_child("listOfConstraints")
     }
 
-    pub fn reactions(&self) -> OptionalSbmlChild<XmlList<Reaction>> {
+    /// The `listOfReactions` child of this `<model>` element, as a list of [`Reaction`].
+    pub fn reactions(&self) -> OptionalSbmlChild<'_, XmlList<Reaction>> {
         self.optional_sbml_child("listOfReactions")
     }
 
-    pub fn events(&self) -> OptionalSbmlChild<XmlList<Event>> {
+    /// The `listOfEvents` child of this `<model>` element, as a list of [`Event`].
+    pub fn events(&self) -> OptionalSbmlChild<'_, XmlList<Event>> {
         self.optional_sbml_child("listOfEvents")
     }
 
-    pub fn layouts(&self) -> OptionalSbmlChild<XmlList<Layout>> {
+    /// The `listOfLayouts` child of this `<model>` element, as a list of [`Layout`].
+    pub fn layouts(&self) -> OptionalSbmlChild<'_, XmlList<Layout>> {
         self.optional_package_child("listOfLayouts", NS_LAYOUT, false)
     }
 
-    pub fn gene_products(&self) -> OptionalSbmlChild<XmlList<GeneProduct>> {
+    /// The `listOfSpeciesTypes` child of this `<model>` element, as a list of
+    /// [`SpeciesType`]: the declarations of the species structures the
+    /// model uses.
+    ///
+    /// The list holds both element names of the species type hierarchy (`speciesType` and
+    /// `bindingSiteSpeciesType`); `try_downcast` says which one an item is.
+    pub fn species_types(&self) -> OptionalSbmlChild<'_, XmlList<SpeciesType>> {
+        self.optional_package_child("listOfSpeciesTypes", NS_MULTI, false)
+    }
+
+    /// The `listOfGeneProducts` child of this `<model>` element, as a list of [`GeneProduct`].
+    pub fn gene_products(&self) -> OptionalSbmlChild<'_, XmlList<GeneProduct>> {
         self.optional_package_child("listOfGeneProducts", NS_FBC, false)
     }
 
-    pub fn objectives(&self) -> OptionalSbmlChild<XmlList<Objective>> {
+    /// The `listOfObjectives` child of this `<model>` element, as a list of [`Objective`].
+    pub fn objectives(&self) -> OptionalSbmlChild<'_, XmlList<Objective>> {
         self.optional_package_child("listOfObjectives", NS_FBC, false)
     }
 
-    pub fn transitions(&self) -> OptionalSbmlChild<XmlList<Transition>> {
+    /// The `listOfTransitions` child of this `<model>` element, as a list of [`Transition`].
+    pub fn transitions(&self) -> OptionalSbmlChild<'_, XmlList<Transition>> {
         self.optional_package_child("listOfTransitions", NS_QUAL, true)
     }
 
-    pub fn qual_species(&self) -> OptionalSbmlChild<XmlList<QualitativeSpecies>> {
+    /// The `listOfSubmodels` child of this `<model>` element, as a list of [`Submodel`].
+    ///
+    /// A submodel is the use of a model definition inside this model. The definition it uses is
+    /// named by [`Submodel::model_ref`] and is not resolved here; the list to look it up in is
+    /// [`Sbml::model_definitions`](crate::Sbml::model_definitions).
+    pub fn submodels(&self) -> OptionalSbmlChild<'_, XmlList<Submodel>> {
+        self.optional_package_child("listOfSubmodels", NS_COMP, false)
+    }
+
+    /// The `listOfPorts` child of this `<model>` element, as a list of [`Port`].
+    ///
+    /// A port is the modeler's declaration of an interface to a component of this model, which the
+    /// models that instantiate it can refer to through `comp:portRef`.
+    pub fn ports(&self) -> OptionalSbmlChild<'_, XmlList<Port>> {
+        self.optional_package_child("listOfPorts", NS_COMP, false)
+    }
+
+    /// The `listOfQualitativeSpecies` child of this `<model>` element, as a list of [`QualitativeSpecies`].
+    pub fn qual_species(&self) -> OptionalSbmlChild<'_, XmlList<QualitativeSpecies>> {
         self.optional_package_child("listOfQualitativeSpecies", NS_QUAL, true)
+    }
+
+    /// The `listOfGroups` child of this `<model>` element, as a list of [`Group`].
+    ///
+    /// The Groups package puts the groups of a model in this one optional list, and a group says
+    /// nothing about the model except which objects belong to it and how (see
+    /// [`Group::kind`](crate::groups::Group::kind)). The members of a group are references, so
+    /// reading the membership of a group means reading its members and finding the objects they
+    /// name; [`crate::groups`] has a worked example.
+    pub fn groups(&self) -> OptionalSbmlChild<'_, XmlList<Group>> {
+        self.optional_package_child("listOfGroups", NS_GROUPS, false)
     }
 }
 
@@ -346,7 +414,7 @@ impl Model {
         if let Some(function_definitions) = self.function_definitions().get() {
             function_definitions
                 .iter()
-                .filter_map(|def| def.id().get())
+                .filter_map(|def| XmlProperty::get_checked(&def.id()).ok().flatten())
                 .collect()
         } else {
             Vec::new()
@@ -361,17 +429,22 @@ impl Model {
         // Check that the list of a function definitions is present.
         let definitions = self.function_definitions().get()?;
 
-        // And that we have found a function with the given id.
-        let expected = Some(id.to_string());
-        let function = definitions
-            .iter()
-            .find(|function| function.id().get().unwrap().set() == expected)?;
+        // And that we have found a function with the given id. A definition whose `id` is missing
+        // or malformed is skipped: the type check reports it, and no call can name it.
+        let function = definitions.iter().find(|function| {
+            XmlProperty::get_checked(&function.id())
+                .ok()
+                .flatten()
+                .is_some_and(|it| it.as_str() == id)
+        })?;
 
         // And this function has its `math` element with a `lambda` child element specified.
-        let doc = self.read_doc();
         let math = function.math().get()?;
-        let lambda = math.raw_element().find(doc.deref(), "lambda")?;
-        let lambda = XmlElement::new_raw(self.document(), lambda);
+        let lambda = math
+            .xml_element()
+            .recursive_child_elements()
+            .into_iter()
+            .find(|it| it.tag_name() == "lambda")?;
 
         // We then return the number of `bvar` child nodes in the lambda element.
         let count = lambda
@@ -387,14 +460,14 @@ impl Model {
         if let Some(unit_definitions) = self.unit_definitions().get() {
             unit_definitions
                 .iter()
-                .filter_map(|unit| unit.id().get())
+                .filter_map(|unit| XmlProperty::get_checked(&unit.id()).ok().flatten())
                 .collect()
         } else {
             Vec::new()
         }
     }
 
-    /// Returns a vector of [LocalParameter] identifiers (attribute **id**).
+    /// Returns a vector of [LocalParameter](crate::core::LocalParameter) identifiers (attribute **id**).
     pub(crate) fn local_parameter_identifiers(&self) -> Vec<SId> {
         let mut identifiers: Vec<SId> = Vec::new();
 
@@ -408,44 +481,65 @@ impl Model {
                 .get()
                 .and_then(|law| law.local_parameters().get());
             if let Some(local_parameters) = local_parameters {
-                identifiers.extend(local_parameters.iter().map(|param| param.id().get()));
+                identifiers.extend(
+                    local_parameters
+                        .iter()
+                        .filter_map(|param| XmlProperty::get_checked(&param.id()).ok().flatten()),
+                );
             }
         }
 
         identifiers
     }
 
-    /// Returns a vector of [Species] identifiers (attribute **id**).
+    // The identifier lists below are read by the math checks of *every* object of the model, so
+    // they must not panic on an object whose required `id` is missing or malformed: such an object
+    // is reported by the type check and skipped by the walk, and the math of the other objects is
+    // still checked. An object without a readable identifier cannot be named by a formula, so it is
+    // simply left out of the list.
+
+    /// Returns a vector of [Species] identifiers (attribute **id**). Species without a readable
+    /// identifier are not included in the output.
     pub(crate) fn species_identifiers(&self) -> Vec<SId> {
         if let Some(species) = self.species().get() {
-            species.iter().map(|species| species.id().get()).collect()
-        } else {
-            Vec::new()
-        }
-    }
-
-    /// Returns a vector of [Compartment] identifiers (attribute **id**).
-    pub(crate) fn compartment_identifiers(&self) -> Vec<SId> {
-        if let Some(compartment) = self.compartments().get() {
-            compartment
+            species
                 .iter()
-                .map(|compartment| compartment.id().get())
+                .filter_map(|species| XmlProperty::get_checked(&species.id()).ok().flatten())
                 .collect()
         } else {
             Vec::new()
         }
     }
 
-    /// Returns a vector of [Parameter] identifiers (attribute **id**).
+    /// Returns a vector of [Compartment] identifiers (attribute **id**). Compartments without a
+    /// readable identifier are not included in the output.
+    pub(crate) fn compartment_identifiers(&self) -> Vec<SId> {
+        if let Some(compartment) = self.compartments().get() {
+            compartment
+                .iter()
+                .filter_map(|compartment| {
+                    XmlProperty::get_checked(&compartment.id()).ok().flatten()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Returns a vector of [Parameter] identifiers (attribute **id**). Parameters without a
+    /// readable identifier are not included in the output.
     pub(crate) fn parameter_identifiers(&self) -> Vec<SId> {
         if let Some(parameters) = self.parameters().get() {
-            parameters.iter().map(|param| param.id().get()).collect()
+            parameters
+                .iter()
+                .filter_map(|param| XmlProperty::get_checked(&param.id()).ok().flatten())
+                .collect()
         } else {
             vec![]
         }
     }
 
-    /// Returns a vector of [SpeciesReference] identifiers (attribute **id**). Unit definitions
+    /// Returns a vector of [SpeciesReference](crate::core::SpeciesReference) identifiers (attribute **id**). Unit definitions
     /// without IDs are not included in the output.
     pub(crate) fn species_reference_identifiers(&self) -> Vec<SId> {
         let mut identifiers: Vec<SId> = vec![];
@@ -455,7 +549,10 @@ impl Model {
                 // ...we extract identifiers of reactants and products.
                 for list in &[reaction.reactants(), reaction.products()] {
                     if let Some(list) = list.get() {
-                        identifiers.extend(list.iter().filter_map(|it| it.id().get()));
+                        identifiers
+                            .extend(list.iter().filter_map(|it| {
+                                XmlProperty::get_checked(&it.id()).ok().flatten()
+                            }));
                     }
                 }
             }
@@ -468,7 +565,9 @@ impl Model {
         if let Some(reactions) = self.reactions().get() {
             reactions
                 .iter()
-                .map(|reaction| reaction.id().get())
+                // The `id` of a reaction is optional in the specification, so a reaction without
+                // one is skipped here (the attribute table of the element reports nothing for it).
+                .filter_map(|reaction| XmlProperty::get_checked(&reaction.id()).ok().flatten())
                 .collect::<Vec<SId>>()
         } else {
             Vec::new()
@@ -481,7 +580,7 @@ impl Model {
             rules
                 .iter()
                 .filter_map(|rule| rule.try_downcast::<AssignmentRule>())
-                .map(|assignment_rule| assignment_rule.variable().get())
+                .filter_map(|rule| XmlProperty::get_checked(&rule.variable()).ok().flatten())
                 .collect::<Vec<SId>>()
         } else {
             Vec::new()
@@ -501,7 +600,8 @@ impl Model {
                 .filter_map(|rule| rule.try_downcast::<AlgebraicRule>())
                 .filter_map(|algebraic_rule| algebraic_rule.math().get())
                 .flat_map(|math| {
-                    math.recursive_child_elements()
+                    math.xml_element()
+                        .recursive_child_elements()
                         .into_iter()
                         .filter(|child| {
                             if child.tag_name() == "ci" {
@@ -523,13 +623,12 @@ impl Model {
                                 false
                             }
                         })
-                        .map(|ci| ci.text_content())
-                        .map(|text| {
-                            // TODO: This should be a validation step (ci elements can only use SId compliant identifiers)
-                            // SBML Core Specification, Section 3.4.3
-                            SId::try_from(text)
-                                .expect("The contents of <ci> must be an SBML identifier.")
-                        })
+                        .map(|ci| ci.interpreted_text())
+                        // The content of a `<ci>` must be an SBML identifier (Section 3.4.3), but
+                        // this list is read by a math check of every object, so a `<ci>` that is
+                        // not one is left out instead of aborting the validation. (Whether every
+                        // `<ci>` holds a valid identifier is not checked as a rule of its own yet.)
+                        .filter_map(|text| SId::try_from(text).ok())
                         .collect::<Vec<SId>>()
                 })
                 .collect::<Vec<SId>>()
@@ -538,41 +637,64 @@ impl Model {
         }
     }
 
+    /// Decides whether the target of a `rateOf` csymbol is a constant quantity, that is whether
+    /// its `constant` attribute is `true`. The target is looked up among the compartments,
+    /// parameters and species of the model and the reactants and products of its reactions.
+    ///
+    /// An element whose `id` is missing or malformed is skipped. A target that is not found is
+    /// treated as constant, as is a target whose `constant` attribute is missing or malformed:
+    /// an algebraic rule can only determine a quantity that is known to be variable, and the
+    /// unreadable attribute is reported by the attribute checks of that element, so rule 10224
+    /// does not report a second issue on top of it.
     pub(crate) fn is_rateof_target_constant(&self, target: &str) -> bool {
-        fn find_target<T: SBase>(target: &str, object: &XmlList<T>) -> Option<T> {
-            for x in object.iter() {
-                if let Some(value) = object.id().get() {
-                    if value.as_str() == target {
-                        return Some(x);
-                    }
-                }
-            }
-            None
+        fn find_target<T: SBase>(target: &str, list: &XmlList<T>) -> Option<T> {
+            list.iter().find(|item| {
+                XmlProperty::get_checked(&item.id())
+                    .ok()
+                    .flatten()
+                    .is_some_and(|id| id.as_str() == target)
+            })
         }
 
-        let compartments = self.compartments().get();
-        let parameters = self.parameters().get();
-        let species = self.species().get();
+        // A missing or malformed `constant` counts as constant (see above).
+        fn is_constant(constant: RequiredSbmlProperty<'_, bool>) -> bool {
+            XmlProperty::get_checked(&constant)
+                .ok()
+                .flatten()
+                .unwrap_or(true)
+        }
 
-        if let Some(compartment) = compartments.and_then(|list| find_target(target, &list)) {
-            return compartment.constant().get();
+        if let Some(compartment) = self
+            .compartments()
+            .get()
+            .and_then(|list| find_target(target, &list))
+        {
+            return is_constant(compartment.constant());
         }
-        if let Some(parameter) = parameters.and_then(|list| find_target(target, &list)) {
-            return parameter.constant().get();
+        if let Some(parameter) = self
+            .parameters()
+            .get()
+            .and_then(|list| find_target(target, &list))
+        {
+            return is_constant(parameter.constant());
         }
-        if let Some(species) = species.and_then(|list| find_target(target, &list)) {
-            return species.constant().get();
+        if let Some(species) = self
+            .species()
+            .get()
+            .and_then(|list| find_target(target, &list))
+        {
+            return is_constant(species.constant());
         }
 
         if let Some(reactions) = self.reactions().get() {
             for reaction in reactions.iter() {
-                let species_ref = reaction.reactants().get();
+                let reactants = reaction.reactants().get();
                 let products = reaction.products().get();
-                if let Some(species_ref) = species_ref.and_then(|list| find_target(target, &list)) {
-                    return species_ref.constant().get();
+                if let Some(species_ref) = reactants.and_then(|list| find_target(target, &list)) {
+                    return is_constant(species_ref.constant());
                 }
                 if let Some(species_ref) = products.and_then(|list| find_target(target, &list)) {
-                    return species_ref.constant().get();
+                    return is_constant(species_ref.constant());
                 }
             }
         }
@@ -582,9 +704,12 @@ impl Model {
     /// Finds a species with the given *id*. If not found, returns `None`.
     pub(crate) fn find_species(&self, id: &str) -> Option<Species> {
         if let Some(species) = self.species().get() {
-            species
-                .iter()
-                .find(|species| species.id().get().as_str() == id)
+            species.iter().find(|species| {
+                XmlProperty::get_checked(&species.id())
+                    .ok()
+                    .flatten()
+                    .is_some_and(|it| it.as_str() == id)
+            })
         } else {
             None
         }
@@ -593,9 +718,12 @@ impl Model {
     /// Finds a compartment with the given *id*. If not found, returns `None`.
     pub(crate) fn find_compartment(&self, id: &str) -> Option<Compartment> {
         if let Some(compartments) = self.compartments().get() {
-            compartments
-                .iter()
-                .find(|compartment| compartment.id().get().as_str() == id)
+            compartments.iter().find(|compartment| {
+                XmlProperty::get_checked(&compartment.id())
+                    .ok()
+                    .flatten()
+                    .is_some_and(|it| it.as_str() == id)
+            })
         } else {
             None
         }

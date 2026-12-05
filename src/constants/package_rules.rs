@@ -1,0 +1,1107 @@
+//! The package rules that constrain the *attributes* of an element.
+//!
+//! An SBML package adds attributes to elements of the core (an `fbc:strict` on `<model>`) and
+//! defines elements of its own with attributes in its own namespace (a `layout:compartment` on a
+//! `<layout:compartmentGlyph>`). The specification states the permitted set per element, and the
+//! crate's element tables express most of it; what they cannot express is the *absence* of an
+//! attribute a package version defines but the element does not permit, because the tables are a
+//! whitelist consulted by name and the type check does not look at a package attribute that no
+//! accessor reads.
+//!
+//! This module is that missing half, as data: one row per rule, naming the element, the package
+//! namespace, the attributes the element permits *in that namespace*, and the sentence of the
+//! specification the report quotes. A row is the whole declaration of its rule:
+//!
+//!  * it is reported under its own rule id, and the id must be registered in the crate's rule table
+//!    ([`RuleSet::CORE`](crate::RuleSet)), which is what keeps a row from inventing a rule;
+//!  * its message is built from the specification sentence it carries, so the report reads as the
+//!    rule does rather than as a generic "unknown attribute";
+//!  * it is checked only for the elements it names, so a row cannot change the report of a document
+//!    that carries no such element - which is what makes a row's blast radius reviewable (the
+//!    corpus walk of the commit that adds it sees exactly that rule's documents).
+//!
+//! ## Why the constraint is a *whitelist per element* rather than a check on every package attribute
+//!
+//! The obvious implementation - report every attribute in a package namespace that the element's row
+//! of the attribute tables does not list - was built, measured and removed: the element tables are
+//! the *crate's* summary of several specifications, and their holes are not defects of the documents.
+//! The corpus shows legitimate attributes that no row names, so the wholesale form reported valid
+//! documents: Layout documents write `layout:originOfText` 827 times
+//! (`grep -rho layout:originOfText syntactic --include='*.xml' | wc -l`) while the `textGlyph` row
+//! spells `layout:originText`, and the `curveSegment` row lists `xsi:type` alone while the
+//! specification's schema declares `layout:metaidRef` on a curve segment
+//! (`RelaxNG/sbml-layout/sbml-layout.rng`). A per-rule row cannot do that: it names the element and
+//! the attributes it permits, and it is added only where the specification states the constraint and
+//! the corpus can check it.
+use crate::constants::namespaces::{Namespace, NS_ARRAYS, NS_DISTRIB, NS_DYN, NS_MULTI};
+use crate::xml::XmlElement;
+use crate::SbmlIssue;
+use std::collections::BTreeSet;
+
+/// The attributes one element of a package permits, and the rule that says so.
+///
+/// The `permitted` list holds *local* names in the namespace of the element's package (so a row for
+/// a Layout element lists `id`, not `layout:id`): the namespace is the row's `package` field, and
+/// keeping the local name alone means the row does not repeat the package in every entry.
+pub(crate) struct PackageAttributeRule {
+    /// The rule id, which has to be a descriptor of the crate's rule table.
+    pub(crate) id: &'static str,
+    /// The tag name of the element the rule is about.
+    pub(crate) element: &'static str,
+    /// The namespace of the package that owns the element.
+    pub(crate) package: Namespace,
+    /// The attributes the element permits in the package's namespace, by local name.
+    pub(crate) permitted: &'static [&'static str],
+    /// The requirement, adapted from the specification's own sentence.
+    pub(crate) message: &'static str,
+}
+
+/// Every package-attribute rule of this crate, one row per rule.
+///
+/// The list is ordered by rule id, and each row's documentation names the specification section the
+/// permitted set comes from.
+pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
+    // Layout, section 3.11: "A `<listOfSubGlyphs>` object may have the optional attributes `metaid`
+    // and `sboTerm` defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
+    // namespace or the Layout namespace are permitted" - so the Layout namespace permits *no*
+    // attribute here, and the two core ones are checked by the core rule for the element.
+    PackageAttributeRule {
+        id: "layout-20813",
+        element: "listOfSubGlyphs",
+        package: crate::constants::namespaces::NS_LAYOUT,
+        permitted: &[],
+        message: "A <listOfSubGlyphs> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace is \
+                  permitted on it.",
+    },
+    // FBC, section 3.8: "A `<listOfFluxObjectives>` object may have the optional 'metaid' and
+    // 'sboTerm' defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
+    // namespace or the Flux Balance Constraints namespace are permitted on a
+    // `<listOfFluxObjectives>` object."
+    PackageAttributeRule {
+        id: "fbc-20509",
+        element: "listOfFluxObjectives",
+        package: crate::constants::namespaces::NS_FBC,
+        permitted: &[],
+        message: "A <listOfFluxObjectives> object may have the optional 'metaid' and 'sboTerm' \
+                  defined by SBML Level 3 Core; no attribute of the Flux Balance Constraints \
+                  namespace is permitted on it.",
+    },
+    // FBC, section 3.4: "A SBML `<species>` object may have the optional attributes 'fbc:charge'
+    // and 'fbc:chemicalFormula'. No other attributes from the Flux Balance Constraints namespaces
+    // are permitted on a `<species>`."
+    PackageAttributeRule {
+        id: "fbc-20301",
+        element: "species",
+        package: crate::constants::namespaces::NS_FBC,
+        permitted: &["charge", "chemicalFormula"],
+        message: "A <species> object may carry the optional attributes 'fbc:charge' and \
+                  'fbc:chemicalFormula'; no other attribute of the Flux Balance Constraints \
+                  namespace is permitted on it.",
+    },
+    // FBC, section 3.11: "An SBML `<reaction>` object may have the optional attributes
+    // 'fbc:lowerFluxBound' and 'fbc:upperFluxBound'. No other attributes from the Flux Balance
+    // Constraints namespaces are permitted on a `<reaction>`."
+    PackageAttributeRule {
+        id: "fbc-20702",
+        element: "reaction",
+        package: crate::constants::namespaces::NS_FBC,
+        permitted: &["lowerFluxBound", "upperFluxBound"],
+        message: "A <reaction> object may carry the optional attributes 'fbc:lowerFluxBound' and \
+                  'fbc:upperFluxBound'; no other attribute of the Flux Balance Constraints \
+                  namespace is permitted on it.",
+    },
+    // FBC, section 3.6: "A `<geneProductAssociation>` object may have the optional attributes
+    // 'fbc:id' and 'fbc:name'. No other attributes from the SBML Level 3 Flux Balance Constraints
+    // namespace are permitted on a `<geneProductAssociation>` object."
+    PackageAttributeRule {
+        id: "fbc-20803",
+        element: "geneProductAssociation",
+        package: crate::constants::namespaces::NS_FBC,
+        permitted: &["id", "name"],
+        message: "A <geneProductAssociation> object may carry the optional attributes 'fbc:id' \
+                  and 'fbc:name'; no other attribute of the Flux Balance Constraints namespace is \
+                  permitted on it.",
+    },
+    // comp, section 3.6 (rule comp-20103): "A ListOfReplacedElements object may have the optional attributes metaid and sboTerm defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core namespace or the Hierarchical Model Composition namespace are permitted"
+    PackageAttributeRule {
+        id: "comp-20103",
+        element: "listOfReplacedElements",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfReplacedElements> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.3 (rule comp-20209): the same sentence for ListOfModelDefinitions
+    PackageAttributeRule {
+        id: "comp-20209",
+        element: "listOfModelDefinitions",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfModelDefinitions> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.3 (rule comp-20210): the same sentence for ListOfExternalModelDefinitions
+    PackageAttributeRule {
+        id: "comp-20210",
+        element: "listOfExternalModelDefinitions",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfExternalModelDefinitions> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.2 (rule comp-20505): the same sentence for ListOfSubmodels
+    PackageAttributeRule {
+        id: "comp-20505",
+        element: "listOfSubmodels",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfSubmodels> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.2 (rule comp-20506): the same sentence for ListOfPorts
+    PackageAttributeRule {
+        id: "comp-20506",
+        element: "listOfPorts",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfPorts> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.4 (rule comp-20606): the same sentence for ListOfDeletions
+    PackageAttributeRule {
+        id: "comp-20606",
+        element: "listOfDeletions",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &[],
+        message: "A <listOfDeletions> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.2 (rule comp-20607): "A Submodel object must have the attributes comp:id and comp:modelRef because they are required, and may also have the optional attributes comp:name, comp:timeConversionFactor, and/or comp:extentConversionFactor. No other attributes from the Hierarchical Model Composition namespace are permitted on a Submodel object."
+    PackageAttributeRule {
+        id: "comp-20607",
+        element: "submodel",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["id", "name", "modelRef", "timeConversionFactor", "extentConversionFactor"],
+        message: "A <submodel> object carries 'comp:id' and 'comp:modelRef' and may carry 'comp:name', 'comp:timeConversionFactor' and 'comp:extentConversionFactor'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.1 (rule comp-20303): "An ExternalModelDefinition object must have the attributes comp:id and comp:source because they are required, and may have the optional attributes comp:name, comp:modelRef, and comp:md5. No other attributes from the Hierarchical Model Composition namespace are permitted on an ExternalModelDefinition object."
+    PackageAttributeRule {
+        id: "comp-20303",
+        element: "externalModelDefinition",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["id", "name", "modelRef", "source", "md5"],
+        message: "An <externalModelDefinition> object carries 'comp:id' and 'comp:source' and may carry 'comp:name', 'comp:modelRef' and 'comp:md5'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.6 (rule comp-20713): "A given SBaseRef object can only have a value for one of the attributes comp:portRef, comp:idRef, comp:unitRef, or comp:metaIdRef. No other attributes from the Hierarchical Model Composition namespace are permitted on an SBaseRef object."
+    PackageAttributeRule {
+        id: "comp-20713",
+        element: "sBaseRef",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["portRef", "idRef", "unitRef", "metaIdRef"],
+        message: "An <sBaseRef> object points through one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.2 (rule comp-20803): "A Port object must have a value for the required attribute comp:id, and one, and only one, of the attributes comp:idRef, comp:unitRef, or comp:metaIdRef. It may also have the optional attribute comp:name. No other attributes from the Hierarchical Model Composition namespace are permitted on a Port object."
+    PackageAttributeRule {
+        id: "comp-20803",
+        element: "port",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["id", "name", "idRef", "unitRef", "metaIdRef"],
+        message: "A <port> object carries 'comp:id' and one of 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef', and may carry 'comp:name'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.4 (rule comp-20903): "A Deletion object must have a value for one, and only one, of the attributes comp:portRef, comp:idRef, comp:unitRef, or comp:metaIdRef. It may also have the optional attributes comp:id and comp:name. No other attributes from the Hierarchical Model Composition namespace are permitted on a Deletion object."
+    PackageAttributeRule {
+        id: "comp-20903",
+        element: "deletion",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["id", "name", "portRef", "idRef", "unitRef", "metaIdRef"],
+        message: "A <deletion> object points through one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef' and may carry 'comp:id' and 'comp:name'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.5 (rule comp-21003): "A ReplacedElement object must have a value for the required attribute comp:submodelRef, and a value for one, and only one, of the following attributes: comp:portRef, comp:idRef, comp:unitRef, comp:metaIdRef, or comp:deletion. It may also have a value for the optional attribute comp:conversionFactor. No other attributes from the Hierarchical Model Composition namespace are permitted on a ReplacedElement object."
+    PackageAttributeRule {
+        id: "comp-21003",
+        element: "replacedElement",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["submodelRef", "portRef", "idRef", "unitRef", "metaIdRef", "deletion", "conversionFactor"],
+        message: "A <replacedElement> object carries 'comp:submodelRef' and one of 'comp:portRef', 'comp:idRef', 'comp:unitRef', 'comp:metaIdRef' and 'comp:deletion', and may carry 'comp:conversionFactor'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // comp, section 3.5 (rule comp-21103): "A ReplacedBy object must have a value for the required attribute comp:submodelRef, and a value for one, and only one, of the following other attributes: comp:portRef, comp:idRef, comp:unitRef, or comp:metaIdRef. No other attributes from the Hierarchical Model Composition namespace are permitted on a ReplacedBy object."
+    PackageAttributeRule {
+        id: "comp-21103",
+        element: "replacedBy",
+        package: crate::constants::namespaces::NS_COMP,
+        permitted: &["submodelRef", "portRef", "idRef", "unitRef", "metaIdRef"],
+        message: "A <replacedBy> object carries 'comp:submodelRef' and one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef'; no other attribute of the comp namespace is permitted on it.",
+    },
+    // groups, section 3.2 (rule groups-20303): "A Group object must have the required attribute
+    // groups:kind, and may have the optional attributes groups:id and groups:name. No other
+    // attributes from the SBML Level 3 Groups namespaces are permitted on a Group object."
+    PackageAttributeRule {
+        id: "groups-20303",
+        element: "group",
+        package: crate::constants::namespaces::NS_GROUPS,
+        permitted: &["kind", "id", "name"],
+        message: "A <group> object carries 'groups:kind' and may carry 'groups:id' and \
+                  'groups:name'; no other attribute of the Groups namespace is permitted on it.",
+    },
+    // groups, section 3.3 (rule groups-20310): "A ListOfMembers object may have the optional
+    // attributes groups:id and groups:name. No other attributes from the SBML Level 3 Groups
+    // namespaces are permitted on a ListOfMembers object."
+    PackageAttributeRule {
+        id: "groups-20310",
+        element: "listOfMembers",
+        package: crate::constants::namespaces::NS_GROUPS,
+        permitted: &["id", "name"],
+        message: "A <listOfMembers> object may carry 'groups:id' and 'groups:name'; no other \
+                  attribute of the Groups namespace is permitted on it.",
+    },
+    // groups, section 3.4 (rule groups-20403): "A Member object may have the optional attributes
+    // groups:id and groups:name and must have a value for one (and exactly one) of the attributes
+    // groups:idRef and groups:metaIdRef. No other attributes from the SBML Level 3 Groups
+    // namespaces are permitted on a Member object." The "exactly one" half is not a permitted set,
+    // so `crate::groups::validation` checks it; this row is the permitted set.
+    PackageAttributeRule {
+        id: "groups-20403",
+        element: "member",
+        package: crate::constants::namespaces::NS_GROUPS,
+        permitted: &["id", "name", "idRef", "metaIdRef"],
+        message: "A <member> object may carry 'groups:id', 'groups:name', 'groups:idRef' and \
+                  'groups:metaIdRef', of which exactly one of the two references must be present; \
+                  no other attribute of the Groups namespace is permitted on it.",
+    },
+    // req, section 3.3 (rule req-20103): "A ListOfChangedMaths object may have the optional
+    // attributes metaid and sboTerm defined by SBML Level 3 Core. No other attributes from the SBML
+    // Level 3 Core namespace or the Required Elements namespace are permitted on a ListOfChangedMaths
+    // object." The package defines no attribute for the class, so the permitted set is empty.
+    PackageAttributeRule {
+        id: "req-20103",
+        element: "listOfChangedMaths",
+        package: crate::constants::namespaces::NS_REQ,
+        permitted: &[],
+        message: "A <listOfChangedMaths> object may carry the optional 'metaid' and 'sboTerm' of \
+                  SBML Level 3 Core; no attribute of the Required Elements namespace is permitted on \
+                  it.",
+    },
+    // req, section 3.4 (rule req-20203): "A ChangedMath object may have the optional attributes
+    // req:id and req:name, and must have the required attributes req:changedBy and
+    // req:viableWithoutChange. No other attributes from the Required Elements namespace are
+    // permitted on a ChangedMath object." The required half is the row of `REQUIRED_ATTRIBUTES`.
+    PackageAttributeRule {
+        id: "req-20203",
+        element: "changedMath",
+        package: crate::constants::namespaces::NS_REQ,
+        permitted: &["id", "name", "changedBy", "viableWithoutChange"],
+        message: "A <changedMath> object carries 'req:changedBy' and 'req:viableWithoutChange' and \
+                  may carry 'req:id' and 'req:name'; no other attribute of the Required Elements \
+                  namespace is permitted on it.",
+    },
+    // multi: the package half of each class's attribute set. Every row names the attributes the
+    // class permits *in the multi namespace*; the core half (the `metaid` and `sboTerm` a container
+    // permits, the two attributes a class with an identifier of its own permits) is the row of the
+    // element tables and the rule `tag_to_attribute_rule_id` maps the element to. The sentences are
+    // the ones of the released specification, Version 1 Release 1.1.2, Section A.
+    PackageAttributeRule {
+        id: "multi-10201",
+        element: "ci",
+        package: NS_MULTI,
+        permitted: &["speciesReference", "representationType"],
+        message: "A <ci> element in a Math object may carry 'multi:speciesReference' and \
+                  'multi:representationType'; no other attribute of the multi namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20203",
+        element: "listOfSpeciesTypes",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesTypes> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20301",
+        element: "compartment",
+        package: NS_MULTI,
+        permitted: &["isType", "compartmentType"],
+        message: "A <compartment> object carries 'multi:isType' and may carry \
+                  'multi:compartmentType'; no other attribute of the multi namespace is permitted \
+                  on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20308",
+        element: "listOfCompartmentReferences",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfCompartmentReferences> object may carry the core attributes 'metaid' \
+                  and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20403",
+        element: "speciesType",
+        package: NS_MULTI,
+        permitted: &["id", "name", "compartment"],
+        message: "A <speciesType> object carries 'multi:id' and may carry 'multi:name' and \
+                  'multi:compartment'; no other attribute of the multi namespace is permitted on \
+                  it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20408",
+        element: "listOfSpeciesFeatureTypes",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesFeatureTypes> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20411",
+        element: "listOfSpeciesTypeInstances",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesTypeInstances> object may carry the core attributes 'metaid' \
+                  and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20414",
+        element: "listOfSpeciesTypeComponentIndexes",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesTypeComponentIndexes> object may carry the core attributes \
+                  'metaid' and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20417",
+        element: "listOfInSpeciesTypeBonds",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfInSpeciesTypeBonds> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20603",
+        element: "speciesFeatureType",
+        package: NS_MULTI,
+        permitted: &["id", "name", "occur"],
+        message: "A <speciesFeatureType> object carries 'multi:id' and 'multi:occur' and may carry \
+                  'multi:name'; no other attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20606",
+        element: "listOfPossibleSpeciesFeatureValues",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfPossibleSpeciesFeatureValues> object may carry the core attributes \
+                  'metaid' and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20703",
+        element: "possibleSpeciesFeatureValue",
+        package: NS_MULTI,
+        permitted: &["id", "name", "numericValue"],
+        message: "A <possibleSpeciesFeatureValue> object carries 'multi:id' and may carry \
+                  'multi:name' and 'multi:numericValue'; no other attribute of the multi namespace \
+                  is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20803",
+        element: "speciesTypeInstance",
+        package: NS_MULTI,
+        permitted: &["id", "name", "speciesType", "compartmentReference"],
+        message: "A <speciesTypeInstance> object carries 'multi:id' and 'multi:speciesType' and \
+                  may carry 'multi:name' and 'multi:compartmentReference'; no other attribute of \
+                  the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-20903",
+        element: "speciesTypeComponentIndex",
+        package: NS_MULTI,
+        permitted: &["id", "name", "component", "identifyingParent"],
+        message: "A <speciesTypeComponentIndex> object carries 'multi:id' and 'multi:component' \
+                  and may carry 'multi:name' and 'multi:identifyingParent'; no other attribute of \
+                  the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21103",
+        element: "inSpeciesTypeBond",
+        package: NS_MULTI,
+        permitted: &["id", "name", "bindingSite1", "bindingSite2"],
+        message: "An <inSpeciesTypeBond> object carries 'multi:bindingSite1' and \
+                  'multi:bindingSite2' and may carry 'multi:id' and 'multi:name'; no other \
+                  attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21201",
+        element: "species",
+        package: NS_MULTI,
+        permitted: &["speciesType"],
+        message: "A <species> object may carry the optional attribute 'multi:speciesType'; no \
+                  other attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21204",
+        element: "listOfOutwardBindingSites",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfOutwardBindingSites> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21206",
+        element: "listOfSpeciesFeatures",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesFeatures> object may carry the core attributes 'metaid' and \
+                  'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21207",
+        element: "subListOfSpeciesFeatures",
+        package: NS_MULTI,
+        permitted: &["id", "name", "component", "relation"],
+        message: "A <subListOfSpeciesFeatures> object may carry 'multi:id', 'multi:name' and \
+                  'multi:component' and carries the required attribute 'multi:relation'; no other \
+                  attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21303",
+        element: "outwardBindingSite",
+        package: NS_MULTI,
+        permitted: &["id", "name", "bindingStatus", "component"],
+        message: "An <outwardBindingSite> object carries 'multi:bindingStatus' and \
+                  'multi:component' and may carry 'multi:id' and 'multi:name'; no other attribute \
+                  of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21403",
+        element: "speciesFeature",
+        package: NS_MULTI,
+        permitted: &["id", "name", "speciesFeatureType", "occur", "component"],
+        message: "A <speciesFeature> object carries 'multi:speciesFeatureType' and 'multi:occur' \
+                  and may carry 'multi:id', 'multi:name' and 'multi:component'; no other attribute \
+                  of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21409",
+        element: "listOfSpeciesFeatureValues",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesFeatureValues> object may carry the core attributes 'metaid' \
+                  and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21503",
+        element: "speciesFeatureValue",
+        package: NS_MULTI,
+        permitted: &["value"],
+        message: "A <speciesFeatureValue> object carries the required attribute 'multi:value'; no \
+                  other attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21601",
+        element: "intraSpeciesReaction",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "An <intraSpeciesReaction> object may carry the core attributes and subobjects \
+                  of a reaction; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21701",
+        element: "speciesReference",
+        package: NS_MULTI,
+        permitted: &["compartmentReference"],
+        message: "A <speciesReference> object may carry the optional attribute \
+                  'multi:compartmentReference'; no other attribute of the multi namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21701",
+        element: "modifierSpeciesReference",
+        package: NS_MULTI,
+        permitted: &["compartmentReference"],
+        message: "A <modifierSpeciesReference> object may carry the optional attribute \
+                  'multi:compartmentReference'; no other attribute of the multi namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21802",
+        element: "listOfSpeciesTypeComponentMapsInProduct",
+        package: NS_MULTI,
+        permitted: &[],
+        message: "A <listOfSpeciesTypeComponentMapsInProduct> object may carry the core attributes \
+                  'metaid' and 'sboTerm'; no attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-21903",
+        element: "speciesTypeComponentMapInProduct",
+        package: NS_MULTI,
+        permitted: &["id", "name", "reactant", "reactantComponent", "productComponent"],
+        message: "A <speciesTypeComponentMapInProduct> object carries 'multi:reactant', \
+                  'multi:reactantComponent' and 'multi:productComponent' and may carry 'multi:id' \
+                  and 'multi:name'; no other attribute of the multi namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "multi-22003",
+        element: "compartmentReference",
+        package: NS_MULTI,
+        permitted: &["id", "name", "compartment"],
+        message: "A <compartmentReference> object carries 'multi:compartment' and may carry \
+                  'multi:id' and 'multi:name'; no other attribute of the multi namespace is \
+                  permitted on it.",
+    },    //distrib package
+    //  The classes of the package state their permitted attribute set in the second half of a
+    //  sentence whose first half is the core set, and the rows below are those halves. The two rules
+    //  that also state a *required* attribute (`distrib-20303`, `distrib-20503`) are one row each,
+    //  because a row's `permitted` list is the whole of what the class allows. The two rules about a
+    //  container name the other class in their last sentence (`distrib-20312` says "on an UncertSpan
+    //  object" about a `listOfUncertParameters`, and `distrib-20404` says the same about an
+    //  Uncertainty); the rows state the element the rule opens with.
+    PackageAttributeRule {
+        id: "distrib-20203",
+        element: "listOfUncertainties",
+        package: NS_DISTRIB,
+        permitted: &[],
+        message: "A <listOfUncertainties> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Distributions \
+                  namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "distrib-20303",
+        element: "uncertParameter",
+        package: NS_DISTRIB,
+        permitted: &[
+            "id",
+            "name",
+            "type",
+            "value",
+            "var",
+            "units",
+            "definitionURL",
+        ],
+        message: "An <uncertParameter> object must carry the attribute 'distrib:type' and may \
+                  carry 'distrib:id', 'distrib:name', 'distrib:value', 'distrib:var', \
+                  'distrib:units' and 'distrib:definitionURL'; no other attribute of the \
+                  Distributions namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "distrib-20312",
+        element: "listOfUncertParameters",
+        package: NS_DISTRIB,
+        permitted: &["id", "name"],
+        message: "A <listOfUncertParameters> object may carry the optional attributes 'distrib:id' \
+                  and 'distrib:name'; no other attribute of the Distributions namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "distrib-20404",
+        element: "uncertainty",
+        package: NS_DISTRIB,
+        permitted: &["id", "name"],
+        message: "An <uncertainty> object may carry the optional attributes 'distrib:id' and \
+                  'distrib:name'; no other attribute of the Distributions namespace is permitted on \
+                  it.",
+    },
+    PackageAttributeRule {
+        id: "distrib-20503",
+        element: "uncertSpan",
+        package: NS_DISTRIB,
+        permitted: &[
+            "id",
+            "name",
+            "type",
+            "value",
+            "var",
+            "units",
+            "definitionURL",
+            "varLower",
+            "valueLower",
+            "varUpper",
+            "valueUpper",
+        ],
+        message: "An <uncertSpan> object must carry the attribute 'distrib:type' and may carry the \
+                  ten optional attributes the class defines; no other attribute of the Distributions \
+                  namespace is permitted on it.",
+    },    //dyn package
+    //  The attribute halves of the package's rules. Three of the five rules name the permitted set
+    //  and the required subset in one sentence (`dyn-20201`, `dyn-20302`, `dyn-20501`), so the row is
+    //  the permitted set and the required attributes are a `REQUIRED_ATTRIBUTES` row; the other two
+    //  (`dyn-20206`, `dyn-20404`) state that the two core attributes are the whole set, and their row
+    //  permits no attribute of the package. Every row permits `cboTerm`, because the extended `SBase`
+    //  class grants it on every object and rule `dyn-20201` says so explicitly for an event.
+    PackageAttributeRule {
+        id: "dyn-20201",
+        element: "event",
+        package: NS_DYN,
+        permitted: &["applyToAll", "cboTerm"],
+        message: "An <event> object may carry the optional attribute 'dyn:applyToAll', and with the \
+                  exception of 'dyn:cboTerm' no other attribute of the Dynamic Structures namespace \
+                  is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "dyn-20206",
+        element: "listOfDynElements",
+        package: NS_DYN,
+        permitted: &["cboTerm"],
+        message: "A <listOfDynElements> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Dynamic Structures \
+                  namespace is permitted on it, except 'dyn:cboTerm'.",
+    },
+    PackageAttributeRule {
+        id: "dyn-20302",
+        element: "dynElement",
+        package: NS_DYN,
+        permitted: &["id", "name", "idRef", "metaIdRef", "cboTerm"],
+        message: "A <dynElement> object must name its object with exactly one of 'dyn:idRef' and \
+                  'dyn:metaIdRef' and may carry 'dyn:id' and 'dyn:name'; no other attribute of the \
+                  Dynamic Structures namespace is permitted on it, except 'dyn:cboTerm'.",
+    },
+    PackageAttributeRule {
+        id: "dyn-20404",
+        element: "listOfSpatialComponents",
+        package: NS_DYN,
+        permitted: &["cboTerm"],
+        message: "A <listOfSpatialComponents> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3: no attribute of the Dynamic Structures namespace \
+                  is permitted on it, except 'dyn:cboTerm'.",
+    },
+    PackageAttributeRule {
+        id: "dyn-20501",
+        element: "spatialComponent",
+        package: NS_DYN,
+        permitted: &["id", "name", "spatialIndex", "variable", "cboTerm"],
+        message: "A <spatialComponent> object must carry the attributes 'dyn:spatialIndex' and \
+                  'dyn:variable' and may carry 'dyn:id' and 'dyn:name'; no other attribute of the \
+                  Dynamic Structures namespace is permitted on it, except 'dyn:cboTerm'.",
+    },
+    //arrays package
+    //  The attribute halves of the four classes. The two containers state that the two core attributes
+    //  are the whole set (`arrays-20105`, `arrays-20113`), so their rows permit no attribute of the
+    //  package; the two items state their package attributes in one sentence each (`arrays-20202`,
+    //  `arrays-20302`), so those rows are the permitted set and the required subset is a
+    //  `REQUIRED_ATTRIBUTES` row. The core half of each class is its element-table row.
+    PackageAttributeRule {
+        id: "arrays-20105",
+        element: "listOfDimensions",
+        package: NS_ARRAYS,
+        permitted: &[],
+        message: "A <listOfDimensions> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Arrays namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "arrays-20113",
+        element: "listOfIndices",
+        package: NS_ARRAYS,
+        permitted: &[],
+        message: "A <listOfIndices> object may have the optional attributes 'metaid' and 'sboTerm' \
+                  defined by SBML Level 3 Core: no attribute of the Arrays namespace is permitted on \
+                  it.",
+    },
+    PackageAttributeRule {
+        id: "arrays-20202",
+        element: "dimension",
+        package: NS_ARRAYS,
+        permitted: &["id", "name", "size", "arrayDimension"],
+        message: "A <dimension> object must carry the attributes 'arrays:size' and \
+                  'arrays:arrayDimension' and may carry 'arrays:id' and 'arrays:name'; no other \
+                  attribute of the Arrays namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "arrays-20302",
+        element: "index",
+        package: NS_ARRAYS,
+        permitted: &["id", "name", "arrayDimension", "referencedAttribute"],
+        message: "An <index> object must carry the attributes 'arrays:arrayDimension' and \
+                  'arrays:referencedAttribute' and may carry 'arrays:id' and 'arrays:name'; no other \
+                  attribute of the Arrays namespace is permitted on it.",
+    },
+];
+
+/// Reports the package attributes of `element` that its rules do not permit, and the
+/// `chemicalFormula` values that are not chemical formulas.
+///
+/// The check is one pass over the element's own attributes with no recursion, so it does not need a
+/// cancellation check of its own: the caller
+/// ([`validate_package_rules`](crate::validation::validate_package_rules)) runs inside the
+/// cancellable walk of [`Sbml::validate`](crate::Sbml::validate), which checks the trigger at every
+/// element it visits.
+///
+/// The attribute view lists a namespaced attribute once per spelling the document gives it, so both
+/// checks collapse the spellings first: what the specification constrains is the `(namespace, local
+/// name)` pair, and that pair is what the rule reports about.
+pub(crate) fn validate_package_attributes(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let tag_name = element.tag_name();
+    let raw = element.element();
+    let mut seen = BTreeSet::new();
+    for rule in PACKAGE_ATTRIBUTE_RULES {
+        if rule.element != tag_name.as_str() {
+            continue;
+        }
+        for (name, _value) in raw.attributes() {
+            let Some(namespace) = name.namespace() else {
+                continue;
+            };
+            // Any *published version* of the package the row names: a document that uses FBC
+            // Version 1 keeps the same attribute in the Version 1 URL, and the row states the
+            // attribute set of the element, not of one version of it.
+            if !crate::constants::namespaces::is_package_namespace_of(
+                namespace.uri(),
+                rule.package.0,
+            ) {
+                continue;
+            }
+            let local = name.local_name_str();
+            if rule.permitted.contains(&local)
+                || !seen.insert((namespace.uri().to_string(), local.to_string()))
+            {
+                continue;
+            }
+            let message = format!(
+                "The attribute [{}:{}] of the element <{tag_name}> is not permitted here. {}",
+                rule.package.0, local, rule.message
+            );
+            issues.push(SbmlIssue::new(rule.id, element, message));
+        }
+    }
+}
+
+/// Whether `element` carries a `fbc:chemicalFormula` whose value is not a chemical formula.
+///
+/// ### Rule `fbc-20303`
+/// "The attribute `fbc:chemicalFormula` on a `Species` must have a value of data type `string`", and
+/// the attribute's own section of the specification says what that string is: a formula "consists
+/// only of atomic names (as in the Periodic Table) ... and their occurrence", the generic components
+/// are the symbols `R` and `X`, and "the undefined parenthesised group index `(…)n` may also be
+/// used ... a parenthesized group may only be followed by the subscript `n`; integer values, for
+/// example `(…)2`, and expressions such as `(…)n-1` are considered invalid chemical formula".
+///
+/// The grammar that sentence describes is therefore
+///
+/// ```text
+/// formula := part+
+/// part    := symbol count? | '(' formula ')' 'n'
+/// symbol  := [A-Z][a-z]*
+/// count   := [0-9]+
+/// ```
+///
+/// and it is what this function implements, with the two lexical details the specification's
+/// examples settle: a symbol has to begin with a capital letter (`S2o1`, `a0` and `asC1` are
+/// invalid), and the only character a parenthesised group may be followed by is a lower-case `n`
+/// (`(N2)4` is invalid, `(CH2)n` - the specification's own example - is valid).
+///
+/// The check applies to the `chemicalFormula` attribute in *any* published FBC namespace, so it
+/// reaches the Version 1 and Version 3 documents too: the syntax of the attribute is the same in
+/// all three, which is why this rule is version-independent and sits on the declaration gate rather
+/// than behind the modelled version.
+fn chemical_formula_is_valid(formula: &str) -> bool {
+    let bytes = formula.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    let mut index = 0;
+    let mut parser = FormulaParser {
+        bytes,
+        index: &mut index,
+    };
+    parser.formula().is_some() && index == bytes.len()
+}
+
+/// The position of the parser in [`chemical_formula_is_valid`].
+///
+/// A tiny recursive-descent parser, so that the grammar above is the code rather than a comment
+/// about the code. `None` means "the input does not continue as a formula from here", which is the
+/// only failure the grammar has.
+struct FormulaParser<'a> {
+    bytes: &'a [u8],
+    index: &'a mut usize,
+}
+
+impl FormulaParser<'_> {
+    /// `formula := part+`.
+    fn formula(&mut self) -> Option<()> {
+        self.part()?;
+        while self
+            .peek()
+            .is_some_and(|it| it.is_ascii_uppercase() || it == b'(')
+        {
+            self.part()?;
+        }
+        Some(())
+    }
+
+    /// `part := symbol count? | '(' formula ')' 'n'`.
+    fn part(&mut self) -> Option<()> {
+        if self.peek() == Some(b'(') {
+            self.advance(1);
+            self.formula()?;
+            if self.peek() != Some(b')') {
+                return None;
+            }
+            self.advance(1);
+            // "a parenthesized group may only be followed by the subscript n": the whole token is
+            // `(…)n`, so a group that is not followed by the `n` is not a part.
+            if self.peek() != Some(b'n') {
+                return None;
+            }
+            self.advance(1);
+            return Some(());
+        }
+        let symbol = self.peek()?;
+        if !symbol.is_ascii_uppercase() {
+            return None;
+        }
+        self.advance(1);
+        while self.peek().is_some_and(|it| it.is_ascii_lowercase()) {
+            self.advance(1);
+        }
+        while self.peek().is_some_and(|it| it.is_ascii_digit()) {
+            self.advance(1);
+        }
+        Some(())
+    }
+
+    /// The byte at the current position, if the input has not ended.
+    fn peek(&self) -> Option<u8> {
+        self.bytes.get(*self.index).copied()
+    }
+
+    /// Moves the position forward by `count` bytes.
+    fn advance(&mut self, count: usize) {
+        *self.index += count;
+    }
+}
+
+/// Reports every `fbc:chemicalFormula` of `element` that is not a formula, under rule `fbc-20303`.
+///
+/// The attribute is looked up in every published FBC namespace, so the rule reaches a document that
+/// declares any of them; the check is one attribute read per element and needs no cancellation of
+/// its own (see [`validate_package_attributes`]).
+pub(crate) fn validate_chemical_formula(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    if element.tag_name() != "species" {
+        return;
+    }
+    let raw = element.element();
+    // The attribute view lists a namespaced attribute once per spelling the document gives it, so a
+    // check that reports per attribute has to collapse the spellings: the `(namespace, local name)`
+    // pair is what the specification constrains, and it is what the rule reports about.
+    let mut seen = BTreeSet::new();
+    for (name, value) in raw.attributes() {
+        let Some(namespace) = name.namespace() else {
+            continue;
+        };
+        if name.local_name_str() != "chemicalFormula"
+            || !crate::constants::namespaces::is_package_namespace_of(namespace.uri(), "fbc")
+            || !seen.insert((
+                namespace.uri().to_string(),
+                name.local_name_str().to_string(),
+            ))
+        {
+            continue;
+        }
+        if chemical_formula_is_valid(value.as_str()) {
+            continue;
+        }
+        let message = format!(
+            "The value '{}' of the attribute [fbc:chemicalFormula] of <species> is not a chemical \
+             formula. A formula consists of the atomic names of the periodic table (and the generic \
+             symbols R and X) followed by their occurrence, and a parenthesised group may only be \
+             followed by the subscript 'n'.",
+            value.as_str()
+        );
+        issues.push(SbmlIssue::new("fbc-20303", element, message));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::constants::namespaces::URL_PACKAGE_LAYOUT;
+    use crate::{RuleSet, Sbml};
+
+    /// The rule ids of a document's issues, for the tests that ask about a rule.
+    fn issues_of(document: &str) -> Vec<String> {
+        Sbml::read_str(document)
+            .expect("The test document is well formed.")
+            .validate()
+            .expect("The tests register no cancellation trigger.")
+            .into_iter()
+            .map(|issue| issue.rule().to_string())
+            .collect()
+    }
+
+    /// A document with one `<layout:listOfSubGlyphs>` carrying `attributes`.
+    fn document_with_sub_glyphs(attributes: &str) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                     xmlns:layout="{URL_PACKAGE_LAYOUT}" level="3" version="1"
+                     layout:required="false">
+                 <model id="m">
+                   <layout:listOfLayouts>
+                     <layout:layout layout:id="l">
+                       <layout:dimensions layout:width="1" layout:height="1"/>
+                       <layout:listOfAdditionalGraphicalObjects>
+                         <layout:generalGlyph layout:id="g">
+                           <layout:boundingBox>
+                             <layout:position layout:x="0" layout:y="0"/>
+                             <layout:dimensions layout:width="1" layout:height="1"/>
+                           </layout:boundingBox>
+                           <layout:listOfSubGlyphs {attributes}/>
+                         </layout:generalGlyph>
+                       </layout:listOfAdditionalGraphicalObjects>
+                     </layout:layout>
+                   </layout:listOfLayouts>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    #[test]
+    fn a_layout_attribute_the_element_does_not_permit_is_reported_under_its_rule() {
+        let issues = issues_of(&document_with_sub_glyphs(r#"layout:compartment="c""#));
+
+        assert!(
+            issues.contains(&"layout-20813".to_string()),
+            "The Layout attribute must be reported under its rule: {issues:?}"
+        );
+    }
+
+    #[test]
+    fn a_bad_chemical_formula_is_reported_under_fbc_20303_and_a_good_one_is_not() {
+        // The rule has to reach a document of *any* published FBC version, because the syntax of the
+        // attribute is the same in all of them; the corpus's 17 failing documents bind the Version 1
+        // URL and its 3 passing ones do too.
+        for formula in ["S2o1", "(N2)4", "H 2 O", "_H2O", "a0"] {
+            let issues = issues_of(&species_document(formula, 0));
+            assert!(
+                issues.contains(&"fbc-20303".to_string()),
+                "'{formula}' must be reported: {issues:?}"
+            );
+        }
+        for formula in ["AsC1", "C2H4O2(CH2)n", "H2O"] {
+            let issues = issues_of(&species_document(formula, 0));
+            assert!(
+                !issues.contains(&"fbc-20303".to_string()),
+                "'{formula}' must not be reported: {issues:?}"
+            );
+        }
+    }
+
+    /// Each rule is reported once per element.
+    ///
+    /// The attribute view lists a namespaced attribute once per spelling, and the walk of the type
+    /// check visits an element once per accessor that reaches it, so both halves of the pass have a
+    /// way to produce the same report twice. The comparison of the suite is per `(document, rule)`
+    /// *set*, so a duplicated report moves no census number - which is exactly why it needs its own
+    /// test rather than a metric.
+    #[test]
+    fn each_package_rule_is_reported_once_per_element() {
+        let formula = issues_of(&species_document("0", 0));
+        assert_eq!(
+            formula.iter().filter(|rule| *rule == "fbc-20303").count(),
+            1,
+            "The bad formula is reported once: {formula:?}"
+        );
+        let attribute = issues_of(&document_with_sub_glyphs("layout:compartment=\"c\""));
+        assert_eq!(
+            attribute
+                .iter()
+                .filter(|rule| *rule == "layout-20813")
+                .count(),
+            1,
+            "The unpermitted attribute is reported once: {attribute:?}"
+        );
+    }
+
+    /// A Level 3 Version 1 document with one species carrying `fbc:chemicalFormula="formula"`, in
+    /// the FBC version the corpus uses (`version` is the index into `FBC_NAMESPACE_URLS`).
+    fn species_document(formula: &str, version: usize) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                     xmlns:fbc="{}" fbc:required="false">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <listOfSpecies>
+                     <species id="s" compartment="c" constant="false"
+                              fbc:chemicalFormula="{formula}"/>
+                   </listOfSpecies>
+                 </model>
+               </sbml>"#,
+            crate::FBC_NAMESPACE_URLS[version]
+        )
+    }
+
+    #[test]
+    fn the_formula_rule_reaches_every_published_fbc_version() {
+        for version in 0..crate::FBC_NAMESPACE_URLS.len() {
+            let issues = issues_of(&species_document("S2o1", version));
+            assert!(
+                issues.contains(&"fbc-20303".to_string()),
+                "The rule must reach version {}: {issues:?}",
+                crate::FBC_NAMESPACE_URLS[version]
+            );
+        }
+    }
+
+    #[test]
+    fn the_core_attributes_the_element_permits_are_not_reported() {
+        let issues = issues_of(&document_with_sub_glyphs(
+            r#"metaid="m1" sboTerm="SBO:0000001""#,
+        ));
+
+        assert!(
+            !issues.contains(&"layout-20813".to_string()),
+            "The row permits the two core attributes: {issues:?}"
+        );
+    }
+
+    #[test]
+    fn the_formula_grammar_accepts_the_specifications_own_examples() {
+        // The specification's section on the attribute lists these as formulas (`C10H12N5O13P3`,
+        // `RCONH2` and `COX` are Hill-system and generic-symbol examples, `C2H4O2(CH2)n` is the
+        // parenthesised group), and the corpus's passing documents use `AsC1` and `S20`.
+        for formula in [
+            "C10H12N5O13P3",
+            "RCONH2",
+            "COX",
+            "C2H4O2(CH2)n",
+            "AsC1",
+            "S20",
+            "H2O",
+        ] {
+            assert!(
+                super::chemical_formula_is_valid(formula),
+                "'{formula}' is a chemical formula."
+            );
+        }
+    }
+
+    #[test]
+    fn the_formula_grammar_rejects_what_the_specification_calls_invalid() {
+        // "Integer values, for example (…)2, and expressions such as (…)n-1 are considered invalid
+        // chemical formula", and a symbol has to begin with a capital letter.
+        for formula in [
+            "(N2)4", "(N2)n-1", "H 2 O", "a0", "_H2O", "S2o1", "0", "asC1", "aS2o1", "", "()n",
+            "(H2O)",
+        ] {
+            assert!(
+                !super::chemical_formula_is_valid(formula),
+                "'{formula}' is not a chemical formula."
+            );
+        }
+    }
+
+    #[test]
+    fn every_row_names_a_registered_rule_and_an_element_of_its_package() {
+        // A row is data, so the two things it can get wrong are its id (an id the crate cannot
+        // report would panic at the first document that reaches it) and its element (a row for an
+        // element the package does not own would never fire).
+        for rule in super::PACKAGE_ATTRIBUTE_RULES {
+            assert!(
+                RuleSet::CORE.get(rule.id).is_some(),
+                "The row for {} is not in the rule table.",
+                rule.id
+            );
+            assert!(
+                rule.id.starts_with(rule.package.0),
+                "The row for {} does not belong to the package {} it names.",
+                rule.id,
+                rule.package.0
+            );
+            assert!(
+                !rule.message.is_empty(),
+                "The row for {} carries no message.",
+                rule.id
+            );
+        }
+    }
+}

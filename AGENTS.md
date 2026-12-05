@@ -1,0 +1,53 @@
+# Working in this repository
+
+## Context
+
+- This repository builds `biodivine-lib-sbml`, a Rust library for reading, editing and validating
+  SBML documents, plus `biodivine-lib-sbml-py-sys`, a crate of thin PyO3 wrappers that is never
+  published. `README.md` is the user-facing overview.
+- Three documents carry the design and the state of the implementation, and all three are included
+  into rustdoc, so a change to them cannot leave the API documentation behind:
+  `docs/design/specification.md` (what SBML consists of and which module implements which part),
+  `docs/design/decisions.md` (why the library is shaped the way it is) and
+  `docs/design/package-coverage.md` (every SBML package, the rules checked and not checked, and the
+  reason). `VALIDATION.md` describes how the implementation is validated and what the numbers mean.
+- The book (`../biodivine-book/src/sbml/`) documents this library by example. Its maintainer chapter
+  explains the workspace layout, the gates and the steps of adding a package, so a change that a
+  maintainer has to know about belongs there as well as here.
+
+## Instructions
+
+- `make verify` runs every gate (`scripts/verify.sh`); it needs the SBML specification checkout
+  (`SPEC=/path/to/sbml-specifications`, default `../../sbml-specifications`) and the unpacked
+  syntactic test suite in `./syntactic`, and reports a gate it cannot run as skipped. A full run
+  takes about 12 to 16 minutes, most of it the corpus; while iterating, use
+  `cargo test --all-features --release` (about 60 s) rather than the debug run (about 500 s).
+- Several artifacts are generated and each has a `--check` gate that fails when it is stale:
+  `biodivine-lib-sbml-py-sys/BINDINGS.md` and `biodivine-lib-sbml-py-sys/src/generated/` (from
+  `scripts/public_surface.py` and `scripts/gen_wrappers.py` after a `cargo doc` build),
+  `docs/design/rule-coverage.md` (`scripts/gen_rule_coverage_doc.py`), `spec-coverage/`
+  (`scripts/spec_coverage.py --spec ...`, that is `make coverage`) and, in `biodivine-py`,
+  `biodivine/src/biodivine/sbml/_generated.py` (`scripts/gen_sbml_module.py`). Never edit a
+  generated file by hand; regenerate it and commit the result with the source change.
+- A rule is only checked when its id is in the rule table (`src/validation/rules.rs`), the check
+  emits it, and `validated-rules.txt` enables it for the corpus comparison. `check_rule_ids.py` and
+  `check_emitted_ids.py` enforce the two directions. A rule the crate cannot check stays commented
+  out in `validated-rules.txt` with the reason, and the module documentation says why.
+- Every number that appears in the documentation is derived from an artifact (`spec-coverage/`,
+  `validated-rules.txt`, the rule table) and re-derived by a test. When a package or a rule changes,
+  `docs/design/package-coverage.md` and the module documentation change in the same commit.
+- Test documents for the crate come from `test-inputs/`, never from the specification checkout at
+  test time. A new fixture is copied in and its provenance recorded in `test-inputs/README.md`; the
+  corpus delta that a new or changed rule produces is audited by rule id and severity before the
+  snapshots are re-recorded.
+- The `examples/` directory holds two kinds of program: the runnable examples the documentation
+  sends a reader to, which the examples gate runs, and the `probe-*` diagnostic tools, which need a
+  document or a corpus directory as an argument and are therefore reported as skipped (they are
+  listed in `VALIDATION.md`). `test-suite-syntactic` is the corpus harness and the gate runs it in
+  release mode with the enabled rule list.
+- A new package starts from the worked example of an existing one (`src/comp`, `src/multi` and
+  `src/groups` are the most complete) and follows the steps in the book's maintainer chapter: the
+  module, the namespace row in `src/constants/packages.rs`, the element tables, the rule rows, the
+  `for_each_object_type!` entry, the generated artifacts, the probe documents and the coverage page.
+- The workspace conventions in `../AGENTS.md` apply here, including its module layout rules, its
+  documentation rules and its "never work on `main`" rule.
