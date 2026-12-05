@@ -21,10 +21,10 @@
 //! of the URL-set lookups. Adding a package meant editing all of them, and a missed entry dropped
 //! checks silently - the failure this table exists to prevent.
 //!
-//! The public per-package URL sets ([`FBC_NAMESPACE_URLS`](crate::FBC_NAMESPACE_URLS) and the three
-//! beside it) stay, because they are part of the crate's API and the Python bindings re-export them;
-//! they are the same URLs as the rows below, and the tests of this module fail when either side
-//! gains or loses an entry without the other. The *logic* reads only this table.
+//! The public per-package URL sets ([`FBC_NAMESPACE_URLS`](crate::FBC_NAMESPACE_URLS) and the
+//! nine beside it) stay, because they are part of the crate's API and the Python bindings re-export
+//! them; they are the same URLs as the rows below, and the tests of this module fail when either
+//! side gains or loses an entry without the other. The *logic* reads only this table.
 //!
 //! ## Where a row comes from
 //!
@@ -300,11 +300,16 @@ mod tests {
     }
 
     /// Every row's declared generation is the level and version its URL names.
+    ///
+    /// A URL that does not name a version - Level 1's set-shaped namespace - cannot declare a
+    /// generation either, so the test fails on such a URL rather than guessing one for it. No
+    /// package URL is Level 1 shaped today; one that appears would have to state its generation
+    /// some other way, which is a decision this test forces.
     #[test]
     fn every_row_declares_the_generation_its_url_names() {
         for row in PACKAGE_VERSIONS {
             let (level, version) = level_version_of_namespace(row.url);
-            let expected = LevelVersion::from_pair(level, version.unwrap_or(level));
+            let expected = version.and_then(|version| LevelVersion::from_pair(level, version));
             assert_eq!(
                 Some(row.generation),
                 expected,
