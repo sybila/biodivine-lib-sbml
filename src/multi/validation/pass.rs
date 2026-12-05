@@ -12,15 +12,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::constants::namespaces::NS_MULTI;
-use crate::core::{Compartment, Model, Parameter, Reaction, SBase, SId, SimpleSpeciesReference};
+use crate::core::{
+    Compartment, Model, Parameter, Reaction, SBase, SId, SimpleSpeciesReference, Species,
+};
 use crate::multi::{
     BindingSiteSpeciesType, CompartmentReference, MultiSpeciesType, OutwardBindingSite,
     SpeciesFeature, SpeciesType, SpeciesTypeComponentIndex, SpeciesTypeComponentMapInProduct,
     SpeciesTypeInstance, SubListOfSpeciesFeatures,
 };
 use crate::xml::{
-    OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlElement, XmlList, XmlSupertype,
-    XmlWrapper,
+    OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlElement, XmlList, XmlProperty,
+    XmlSupertype, XmlWrapper,
 };
 use crate::{CancellationCheck, SbmlIssue, SbmlResult};
 
@@ -109,15 +111,43 @@ fn check_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 
 /// The objects of the model this pass compares against each other.
 ///
-/// The vector of each class is read once and then searched linearly. A model of this package has
-/// tens of species types and hundreds of states, so a map per class would cost more than it saves,
-/// and the crate's other passes read the model the same way (`crate::groups::validation`).
+/// Every list is read from the document once, here, and the classes that the rules look up by
+/// identifier also get a map from the identifier to the position in their vector. The rules look
+/// objects up once per reference (a species of every component map, a compartment reference of
+/// every species reference), so searching the lists instead made the pass quadratic in the size of
+/// the model, which is exactly the size a composed model of this package reaches.
+///
+/// A map keeps the *first* object with a given identifier, which is what a search in document order
+/// finds; a duplicate identifier is reported by the identifier rules, not resolved here. An object
+/// whose identifier is missing or malformed is in its vector but not in the map: the type check
+/// reports it, and no reference can name it.
 struct ModelIndex {
     model: Model,
     species_types: Vec<SpeciesType>,
     compartments: Vec<Compartment>,
     parameters: Vec<Parameter>,
     reactions: Vec<Reaction>,
+    species: Vec<Species>,
+    /// Every compartment reference of the model, with the compartment that holds it.
+    compartment_references: Vec<(Compartment, CompartmentReference)>,
+    // The maps are keyed by the text of the identifier, because `SId` itself is not ordered.
+    species_type_by_id: BTreeMap<String, usize>,
+    compartment_by_id: BTreeMap<String, usize>,
+    parameter_by_id: BTreeMap<String, usize>,
+    species_by_id: BTreeMap<String, usize>,
+    compartment_reference_by_id: BTreeMap<String, usize>,
+}
+
+/// The position of the first item of `items` with each identifier, skipping the items that have no
+/// readable identifier.
+fn positions_by_id<T>(items: &[T], id_of: impl Fn(&T) -> Option<SId>) -> BTreeMap<String, usize> {
+    let mut result = BTreeMap::new();
+    for (position, item) in items.iter().enumerate() {
+        if let Some(id) = id_of(item) {
+            result.entry(id.as_str().to_string()).or_insert(position);
+        }
+    }
+    result
 }
 
 /// A component of a species type, by the three ways the package lets a rule name one.
@@ -196,44 +226,65 @@ impl ModelIndex {
         let compartments = as_vec(typed.compartments().get());
         let parameters = as_vec(typed.parameters().get());
         let reactions = as_vec(typed.reactions().get());
+        let species = as_vec(typed.species().get());
+        let mut compartment_references = Vec::new();
+        for compartment in &compartments {
+            for reference in as_vec(compartment.compartment_references().get()) {
+                compartment_references.push((compartment.clone(), reference));
+            }
+        }
         ModelIndex {
+            species_type_by_id: positions_by_id(&species_types, |it| {
+                it.id().get_checked().ok().flatten()
+            }),
+            compartment_by_id: positions_by_id(&compartments, |it| {
+                it.id().get_checked().ok().flatten()
+            }),
+            parameter_by_id: positions_by_id(&parameters, |it| {
+                it.id().get_checked().ok().flatten()
+            }),
+            species_by_id: positions_by_id(&species, |it| it.id().get_checked().ok().flatten()),
+            compartment_reference_by_id: positions_by_id(&compartment_references, |(_, it)| {
+                it.id().get_checked().ok().flatten()
+            }),
             model: typed,
             species_types,
             compartments,
             parameters,
             reactions,
+            species,
+            compartment_references,
         }
     }
 
     fn species_type(&self, id: &SId) -> Option<&SpeciesType> {
-        self.species_types.iter().find(|it| it.id().get() == *id)
+        self.species_type_by_id
+            .get(id.as_str())
+            .map(|position| &self.species_types[*position])
     }
 
     fn compartment(&self, id: &SId) -> Option<&Compartment> {
-        self.compartments.iter().find(|it| it.id().get() == *id)
+        self.compartment_by_id
+            .get(id.as_str())
+            .map(|position| &self.compartments[*position])
     }
 
     fn parameter(&self, id: &SId) -> Option<&Parameter> {
-        self.parameters.iter().find(|it| it.id().get() == *id)
+        self.parameter_by_id
+            .get(id.as_str())
+            .map(|position| &self.parameters[*position])
     }
 
-    /// Every compartment reference of the document, with the compartment that holds it.
-    fn compartment_references(&self) -> Vec<(Compartment, CompartmentReference)> {
-        let mut result = Vec::new();
-        for compartment in &self.compartments {
-            if let Some(list) = compartment.compartment_references().get() {
-                for reference in list.as_vec() {
-                    result.push((compartment.clone(), reference));
-                }
-            }
-        }
-        result
+    fn species(&self, id: &SId) -> Option<&Species> {
+        self.species_by_id
+            .get(id.as_str())
+            .map(|position| &self.species[*position])
     }
 
-    fn compartment_reference(&self, id: &SId) -> Option<(Compartment, CompartmentReference)> {
-        self.compartment_references()
-            .into_iter()
-            .find(|(_, it)| it.id().get().as_ref() == Some(id))
+    fn compartment_reference(&self, id: &SId) -> Option<&(Compartment, CompartmentReference)> {
+        self.compartment_reference_by_id
+            .get(id.as_str())
+            .map(|position| &self.compartment_references[*position])
     }
 
     /// The component a rule names, looked up in the species type that has to contain it.
@@ -420,13 +471,7 @@ fn element_local_checks(
             ));
         }
     }
-    for species in index
-        .model
-        .species()
-        .get()
-        .map(|it| it.as_vec())
-        .unwrap_or_default()
-    {
+    for species in &index.species {
         check.tick()?;
         let has_type = species.species_type().get().is_some();
         if !has_type && species.outward_binding_sites().get().is_some() {
@@ -500,13 +545,7 @@ fn identifier_checks(
             parameter.id().get().as_str(),
         );
     }
-    for species in index
-        .model
-        .species()
-        .get()
-        .map(|it| it.as_vec())
-        .unwrap_or_default()
-    {
+    for species in &index.species {
         check.tick()?;
         claim_core(&species.xml_element().clone(), species.id().get().as_str());
     }
@@ -602,13 +641,7 @@ fn identifier_checks(
     }
     //  multi-10308 and multi-10309: the states and the groups of one species share one namespace,
     //  and the rule that reports a collision is the rule of the class that declares the identifier.
-    for species in index
-        .model
-        .species()
-        .get()
-        .map(|it| it.as_vec())
-        .unwrap_or_default()
-    {
+    for species in &index.species {
         check.tick()?;
         let mut owned: Vec<(String, Owned)> = Vec::new();
         if let Some(list) = species.species_features().get() {
@@ -933,13 +966,7 @@ fn species_checks(
     issues: &mut Vec<SbmlIssue>,
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
-    for species in index
-        .model
-        .species()
-        .get()
-        .map(|it| it.as_vec())
-        .unwrap_or_default()
-    {
+    for species in &index.species {
         check.tick()?;
         let Some(type_id) = species.species_type().get() else {
             continue;
@@ -1210,8 +1237,8 @@ fn compartment_checks(
             ));
         }
     }
-    let references = index.compartment_references();
-    for (compartment, reference) in &references {
+    let references = &index.compartment_references;
+    for (compartment, reference) in references {
         check.tick()?;
         let element = reference.xml_element().clone();
         let Some(target) = attribute_id(&element, "compartment") else {
@@ -1247,7 +1274,7 @@ fn compartment_checks(
     }
     //  multi-22005: two references to one compartment need identifiers to be told apart.
     let mut by_target: BTreeMap<String, Vec<CompartmentReference>> = BTreeMap::new();
-    for (_, reference) in &references {
+    for (_, reference) in references {
         check.tick()?;
         if let Some(target) = attribute_id(&reference.xml_element().clone(), "compartment") {
             by_target
@@ -1281,7 +1308,7 @@ fn compartment_checks(
     }
     //  multi-22006: a compartment type cannot occur inside itself.
     let mut edges: BTreeMap<String, Vec<(String, XmlElement)>> = BTreeMap::new();
-    for (compartment, reference) in &references {
+    for (compartment, reference) in references {
         check.tick()?;
         if let Some(target) = attribute_id(&reference.xml_element().clone(), "compartment") {
             edges
@@ -1470,14 +1497,7 @@ fn check_component_map(
         ));
         return;
     };
-    let species = index
-        .model
-        .species()
-        .get()
-        .map(|it| it.as_vec())
-        .unwrap_or_default()
-        .into_iter()
-        .find(|it| it.id().get() == reference.species().get());
+    let species = index.species(&reference.species().get()).cloned();
     if let Some(species) = &species {
         if let Some(type_id) = species.species_type().get() {
             if let Some(species_type) = index.species_type(&type_id) {
@@ -1501,16 +1521,7 @@ fn check_component_map(
     }
     let product_type = species
         .as_ref()
-        .and_then(|_| {
-            index
-                .model
-                .species()
-                .get()
-                .map(|it| it.as_vec())
-                .unwrap_or_default()
-                .into_iter()
-                .find(|it| it.id().get() == product.species().get())
-        })
+        .and_then(|_| index.species(&product.species().get()).cloned())
         .and_then(|it| it.species_type().get())
         .and_then(|it| index.species_type(&it).cloned());
     if let Some(product_type) = product_type {
