@@ -35,7 +35,9 @@ use std::fmt::{Display, Formatter};
 ///
 /// The value is cheap to copy and compare, so it is what a caller matches on when it only needs to
 /// know *what* a node is (for a decision, a log message or a test) rather than to use it. It is kept
-/// in step with [`MathNode`] by its `From` implementation, so the two cannot drift apart.
+/// in step with [`MathNode`] by [`MathNode::kind`], whose match over the node variants is
+/// exhaustive: a new node kind has to be classified there, and the tests of this module pin the
+/// classification against the validation constants the rules read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MathNodeKind {
     /// The `math` formula root.
