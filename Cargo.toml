@@ -44,7 +44,7 @@ phf = { version = "0.11.2", features = ["macros"] }
 strum = "0.26"
 strum_macros = "0.26"
 regex = "1.10.3"
-biodivine-lib-xml-dom = { path = "../biodivine-lib-xml-dom" }
+biodivine-lib-xml-dom = "0.1.1"
 cancel-this = { version = "0.6", default-features = false }
 thiserror = "2"
 sbml-macros = { path = "sbml-macros" }
