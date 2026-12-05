@@ -663,6 +663,54 @@ fn an_out_of_subset_child_stays_reachable() {
     assert_eq!(foreign.parent().expect("a parent").tag_name(), "apply");
 }
 
+/// Clearing a formula detaches every child element, including one the subset does not contain.
+///
+/// The module documentation calls this the one destructive operation of the layer, and this pin
+/// holds both halves of the claim: the typed child and the foreign one leave the formula, and the
+/// elements themselves survive detached — no parent, rendering intact. Replacing the content
+/// through [`Math::set_expression`] detaches through the same path.
+#[test]
+fn clearing_a_formula_detaches_every_child_element() {
+    let source = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+         <math xmlns=\"{URL_MATHML}\"><ci>x</ci><gcd/></math>"
+    );
+
+    let document = Document::parse_string(&source).expect("A well-formed probe.");
+    let math = Math::from(XmlElement::new(document.root().expect("a root")));
+    let node = math.node();
+    assert_eq!(
+        node.raw_children().len(),
+        2,
+        "the typed child and the foreign one"
+    );
+    let foreign = node
+        .raw_children()
+        .into_iter()
+        .nth(1)
+        .expect("the foreign child");
+
+    math.clear();
+    assert!(node.raw_children().is_empty());
+    assert!(math.expression().is_none());
+    // Detached, not deleted: the element survives outside the formula, without a parent.
+    assert!(foreign.parent().is_none());
+    assert_eq!(foreign.tag_name(), "gcd");
+    assert_eq!(foreign.element().to_string(), "<gcd/>");
+
+    // Replacing the content removes a foreign child the same way.
+    let document = Document::parse_string(&source).expect("A well-formed probe.");
+    let math = Math::from(XmlElement::new(document.root().expect("a root")));
+    math.set_expression(MathNode::ci(math.xml_element().document(), "y"));
+    assert_eq!(math.node().raw_children().len(), 1);
+    assert_eq!(
+        math.expression()
+            .expect("the new expression")
+            .element_name(),
+        "ci"
+    );
+}
+
 /// The three representability cases of the review: a `ci` and a `csymbol` as the operator of an
 /// application, and an operator that is not a built-in name at all.
 #[test]
