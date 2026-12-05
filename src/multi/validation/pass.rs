@@ -28,8 +28,9 @@ use crate::{CancellationCheck, SbmlIssue, SbmlResult};
 pub(crate) fn validate_multi(
     root: &XmlElement,
     issues: &mut Vec<SbmlIssue>,
-    _check: &mut CancellationCheck,
+    check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
+    check.tick()?;
     check_package_declaration(root, issues);
     if !declares_package(root) {
         return Ok(());
@@ -39,12 +40,14 @@ pub(crate) fn validate_multi(
     };
     let index = ModelIndex::new(model);
 
-    element_local_checks(&index, issues);
-    identifier_checks(&index, issues)?;
-    species_type_checks(&index, issues);
-    species_checks(&index, issues);
-    compartment_checks(&index, issues);
-    reaction_checks(&index, issues)?;
+    // The pass grows with the model (and faster than linearly, since the index looks objects up by
+    // scanning its lists), so every helper accounts for each object it visits.
+    element_local_checks(&index, issues, check)?;
+    identifier_checks(&index, issues, check)?;
+    species_type_checks(&index, issues, check)?;
+    species_checks(&index, issues, check)?;
+    compartment_checks(&index, issues, check)?;
+    reaction_checks(&index, issues, check)?;
     Ok(())
 }
 
@@ -403,7 +406,11 @@ impl ModelIndex {
 /// (`multi-21213`, `multi-21214`), a group of states must name a component of its species type
 /// (`multi-21212`) and hold two of them (`multi-21216`), and a list of species types must hold at
 /// least one item whichever of its two names the items use (`multi-20202`).
-fn element_local_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
+fn element_local_checks(
+    index: &ModelIndex,
+    issues: &mut Vec<SbmlIssue>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
     if let Some(list) = index.model.species_types().get() {
         if list.as_vec().is_empty() {
             issues.push(SbmlIssue::new(
@@ -420,6 +427,7 @@ fn element_local_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
         .map(|it| it.as_vec())
         .unwrap_or_default()
     {
+        check.tick()?;
         let has_type = species.species_type().get().is_some();
         if !has_type && species.outward_binding_sites().get().is_some() {
             issues.push(SbmlIssue::new(
@@ -444,6 +452,7 @@ fn element_local_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
             ));
         }
     }
+    Ok(())
 }
 
 // ------------------------------------------------------------------------------------------
@@ -457,7 +466,11 @@ fn element_local_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
 /// the bond, `10307` the feature type, `10308` the group of states, `10309` the state and `10310`
 /// the compartment reference. Each of the seven is pinned by a firing row of its own in
 /// `src/multi/tests.rs` (`multi-10304` to `multi-10310`, one document per class).
-fn identifier_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) -> SbmlResult<()> {
+fn identifier_checks(
+    index: &ModelIndex,
+    issues: &mut Vec<SbmlIssue>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
     /// What a species-wide namespace holds, for the two rules that share it.
     enum Owned {
         Feature(XmlElement),
@@ -474,12 +487,14 @@ fn identifier_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) -> SbmlRes
         claim_core(&index.model.xml_element().clone(), model_id.as_str());
     }
     for compartment in &index.compartments {
+        check.tick()?;
         claim_core(
             &compartment.xml_element().clone(),
             compartment.id().get().as_str(),
         );
     }
     for parameter in &index.parameters {
+        check.tick()?;
         claim_core(
             &parameter.xml_element().clone(),
             parameter.id().get().as_str(),
@@ -492,9 +507,11 @@ fn identifier_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) -> SbmlRes
         .map(|it| it.as_vec())
         .unwrap_or_default()
     {
+        check.tick()?;
         claim_core(&species.xml_element().clone(), species.id().get().as_str());
     }
     for reaction in &index.reactions {
+        check.tick()?;
         claim_core(
             &reaction.xml_element().clone(),
             reaction.id().get().as_str(),
@@ -540,6 +557,7 @@ fn identifier_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) -> SbmlRes
         multi_seen.insert(id, element);
     };
     for species_type in &index.species_types {
+        check.tick()?;
         claim_multi(species_type.xml_element().clone(), issues);
         if let Some(list) = species_type.species_feature_types().get() {
             for feature_type in list.as_vec() {
@@ -554,6 +572,7 @@ fn identifier_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) -> SbmlRes
 
     //  multi-10304 to multi-10307: unique inside the species type that holds the objects.
     for species_type in &index.species_types {
+        check.tick()?;
         if species_type.is_instance::<MultiSpeciesType>() {
             unique_in_parent(
                 species_type.species_type_instances().get(),
@@ -590,6 +609,7 @@ fn identifier_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) -> SbmlRes
         .map(|it| it.as_vec())
         .unwrap_or_default()
     {
+        check.tick()?;
         let mut owned: Vec<(String, Owned)> = Vec::new();
         if let Some(list) = species.species_features().get() {
             for item in list.as_vec() {
@@ -642,6 +662,7 @@ fn identifier_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) -> SbmlRes
     }
     //  multi-10310: unique inside the compartment that holds the references.
     for compartment in &index.compartments {
+        check.tick()?;
         unique_in_parent(
             compartment.compartment_references().get(),
             "multi-10310",
@@ -693,8 +714,13 @@ fn unique_in_parent<T: XmlWrapper>(
 
 /// The rules about the references of a species type: the compartment it names, the instances and
 /// indexes it declares, the bonds between its binding sites, and the two attributes of a value.
-fn species_type_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
+fn species_type_checks(
+    index: &ModelIndex,
+    issues: &mut Vec<SbmlIssue>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
     for species_type in &index.species_types {
+        check.tick()?;
         let element = species_type.xml_element().clone();
         //  multi-20404: the compartment a species type names must exist.
         if let Some(compartment) = species_type.compartment().get() {
@@ -883,6 +909,7 @@ fn species_type_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
             }
         }
     }
+    Ok(())
 }
 
 /// Whether `name` names a component of `container` that stands for a binding site.
@@ -901,7 +928,11 @@ fn names_a_binding_site(index: &ModelIndex, container: &SpeciesType, name: &str)
 
 /// The rules about a species: the type it names, its states, and the outward binding sites a bond
 /// inside the species type forbids.
-fn species_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
+fn species_checks(
+    index: &ModelIndex,
+    issues: &mut Vec<SbmlIssue>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
     for species in index
         .model
         .species()
@@ -909,6 +940,7 @@ fn species_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
         .map(|it| it.as_vec())
         .unwrap_or_default()
     {
+        check.tick()?;
         let Some(type_id) = species.species_type().get() else {
             continue;
         };
@@ -976,6 +1008,7 @@ fn species_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
             }
         }
     }
+    Ok(())
 }
 
 /// The rules about one species feature: the component it belongs to and the states it is in.
@@ -1155,8 +1188,13 @@ fn check_outward_site(
 
 /// The rules about the compartment type/instance split: the type a reference names, the attribute a
 /// type may not have, and the graph the references form.
-fn compartment_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
+fn compartment_checks(
+    index: &ModelIndex,
+    issues: &mut Vec<SbmlIssue>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
     for compartment in &index.compartments {
+        check.tick()?;
         let element = compartment.xml_element().clone();
         if attribute_bool(&element, "isType") == Some(true)
             && compartment.compartment_type().get().is_some()
@@ -1174,6 +1212,7 @@ fn compartment_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     }
     let references = index.compartment_references();
     for (compartment, reference) in &references {
+        check.tick()?;
         let element = reference.xml_element().clone();
         let Some(target) = attribute_id(&element, "compartment") else {
             continue;
@@ -1209,6 +1248,7 @@ fn compartment_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     //  multi-22005: two references to one compartment need identifiers to be told apart.
     let mut by_target: BTreeMap<String, Vec<CompartmentReference>> = BTreeMap::new();
     for (_, reference) in &references {
+        check.tick()?;
         if let Some(target) = attribute_id(&reference.xml_element().clone(), "compartment") {
             by_target
                 .entry(target.to_string())
@@ -1217,6 +1257,7 @@ fn compartment_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
         }
     }
     for (target, list) in by_target {
+        check.tick()?;
         //  One report per compartment, on the first reference that has no identifier: the rule is
         //  about the set of references, and the corpus compares (document, rule) sets, so a report
         //  per reference would count the same mistake twice.
@@ -1241,6 +1282,7 @@ fn compartment_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     //  multi-22006: a compartment type cannot occur inside itself.
     let mut edges: BTreeMap<String, Vec<(String, XmlElement)>> = BTreeMap::new();
     for (compartment, reference) in &references {
+        check.tick()?;
         if let Some(target) = attribute_id(&reference.xml_element().clone(), "compartment") {
             edges
                 .entry(compartment.id().get().to_string())
@@ -1249,6 +1291,7 @@ fn compartment_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
         }
     }
     for start in edges.keys().cloned().collect::<Vec<_>>() {
+        check.tick()?;
         let mut stack = vec![start.clone()];
         let mut seen: BTreeSet<String> = BTreeSet::new();
         while let Some(node) = stack.pop() {
@@ -1271,6 +1314,7 @@ fn compartment_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
             }
         }
     }
+    Ok(())
 }
 
 // ------------------------------------------------------------------------------------------
@@ -1278,8 +1322,13 @@ fn compartment_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
 // ------------------------------------------------------------------------------------------
 
 /// The rules about the mathematics of a reaction, and about the species references of a reaction.
-fn reaction_checks(index: &ModelIndex, issues: &mut Vec<SbmlIssue>) -> SbmlResult<()> {
+fn reaction_checks(
+    index: &ModelIndex,
+    issues: &mut Vec<SbmlIssue>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
     for reaction in &index.reactions {
+        check.tick()?;
         let mut identifiers: BTreeSet<String> = BTreeSet::new();
         for reference in reaction
             .reactants()

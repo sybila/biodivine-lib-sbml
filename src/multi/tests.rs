@@ -2413,3 +2413,42 @@ fn pass_firing_table() -> Vec<(&'static str, String)> {
         ),
     ]
 }
+
+/// The document-wide pass of the package grows with the model, so it takes part in the
+/// cancellation countdown of the validation that runs it: a trigger that fires while the pass is
+/// running stops it, instead of being noticed only by a later phase.
+#[test]
+fn a_trigger_that_fires_during_the_document_pass_stops_it() {
+    use crate::cancellation::{CancellationCheck, CHECK_INTERVAL};
+    use crate::SbmlError;
+
+    // More species types than one countdown interval, so the pass has to consult the triggers on
+    // its own to see the trigger at all.
+    let count = usize::try_from(CHECK_INTERVAL).expect("the interval fits in usize") + 100;
+    let species_types: String = (0..count)
+        .map(|i| format!(r#"<multi:speciesType multi:id="st{i}"/>"#))
+        .collect();
+    let source = format!(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1"
+                 level="3" version="1" multi:required="true">
+             <model id="m">
+               <multi:listOfSpeciesTypes>{species_types}</multi:listOfSpeciesTypes>
+             </model>
+           </sbml>"#
+    );
+    let document = Sbml::read_str(&source).expect("the document is well formed");
+
+    // The first step of a new countdown consults the triggers immediately; it is taken before the
+    // trigger fires, so only a step of the pass itself can observe it.
+    let mut check = CancellationCheck::new();
+    check.tick().expect("no trigger has fired yet");
+
+    let trigger = cancel_this::CancelAtomic::new();
+    trigger.cancel();
+    let mut issues = Vec::new();
+    let result = cancel_this::on_atomic(trigger, || {
+        crate::multi::validation::validate_multi(&document.sbml_root, &mut issues, &mut check)
+    });
+    assert!(matches!(result, Err(SbmlError::Cancelled(_))), "{result:?}");
+}
