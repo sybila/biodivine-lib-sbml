@@ -46,18 +46,35 @@ impl<'a> SbmlUnits<'a> {
         SbmlUnits { element }
     }
 
-    /// The expanded name of the written attribute, declaring the `sbml` prefix on this element when
-    /// the document does not bind it.
+    /// The SBML core namespace under the conventional `sbml` prefix, i.e. the namespace the
+    /// written attribute belongs to.
+    fn written_namespace() -> Namespace {
+        Namespace::prefixed(URL_SBML_CORE, SBML_PREFIX)
+            .expect("The SBML core namespace is a valid XML namespace.")
+    }
+
+    /// The expanded `sbml:units` name in `namespace`, without touching the document.
+    ///
+    /// This is the answer a read-only caller of [`XmlProperty::qualified_name`] gets when no
+    /// spelling of the attribute is written at all. Declaring the prefix, in contrast, is the
+    /// write path's job ([`SbmlUnits::written_name`]): the trait's contract is that a caller which
+    /// passes `write_doc` as `false` must not see the document modified, so building the name
+    /// never does.
+    fn prefixed_name(namespace: &Namespace) -> QualifiedName {
+        QualifiedName::with_namespace("units", namespace)
+            .expect("The attribute name 'units' is a valid XML name.")
+    }
+
+    /// The expanded name of the written attribute, declaring the `sbml` prefix on this element
+    /// when the document does not bind it.
     ///
     /// The declaration is written on the element itself rather than on the document root, because
     /// this accessor is the only user of the prefix: an unprefixed MathML element does not need it,
     /// and declaring it document-wide would leave a declaration that most documents never use.
     fn written_name(&self) -> QualifiedName {
-        let namespace = Namespace::prefixed(URL_SBML_CORE, SBML_PREFIX)
-            .expect("The SBML core namespace is a valid XML namespace.");
+        let namespace = Self::written_namespace();
         self.element.ensure_namespace(&namespace);
-        QualifiedName::with_namespace("units", &namespace)
-            .expect("The attribute name 'units' is a valid XML name.")
+        Self::prefixed_name(&namespace)
     }
 
     /// The attribute exactly as the document writes it, whatever its namespace is.
@@ -83,11 +100,15 @@ impl XmlProperty<String> for SbmlUnits<'_> {
         // The `write_doc` flag is what the trait provides for exactly this asymmetry: a read-only
         // caller must not modify the document, so it gets the name written as it stands (and the
         // overridden readers below do not use the name at all), while a write resolves the prefixed
-        // spelling and declares it if necessary.
+        // spelling and declares it if necessary. When no spelling of the attribute is written, the
+        // read-only answer is the prefixed name *without* the declaration: the document is not
+        // modified to describe a name it does not hold.
         if write_doc {
             Ok(self.written_name())
         } else {
-            Ok(self.existing_name().unwrap_or_else(|| self.written_name()))
+            Ok(self
+                .existing_name()
+                .unwrap_or_else(|| Self::prefixed_name(&Self::written_namespace())))
         }
     }
 

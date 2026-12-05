@@ -1117,6 +1117,37 @@ fn reading_units_matches_the_local_name() {
     assert_eq!(ci.units(), None);
 }
 
+/// The read-only form of the `units` name does not touch the document.
+///
+/// The contract of [`XmlProperty::qualified_name`](crate::xml::XmlProperty::qualified_name) is that
+/// a read-only caller (the one that passes `write_doc` as `false`) must not modify the document. The
+/// units view used to violate it: on a `cn` without the attribute, asking for the read-only name
+/// declared the `sbml` prefix on the element. The pin compares the rendering before and after.
+#[test]
+fn a_read_only_units_name_leaves_the_document_alone() {
+    let document = probe();
+    let node = MathNode::integer(document, 2);
+    let before = node.to_string();
+    let name = match &node {
+        MathNode::Cn(cn) => cn.units().qualified_name(false).expect("the name resolves"),
+        other => panic!("a number is a `cn` node, found {}", other.element_name()),
+    };
+    assert_eq!(name.local_name_str(), "units");
+    assert_eq!(
+        node.to_string(),
+        before,
+        "a read-only name must not declare anything: {}",
+        node
+    );
+
+    // The write half is the one that declares, and it still does.
+    match &node {
+        MathNode::Cn(cn) => cn.units().set_some(&"mole".to_string()),
+        _ => unreachable!("checked above"),
+    }
+    assert!(node.to_string().contains("xmlns:sbml="));
+}
+
 // ---------------------------------------------------------------------------------------------
 // The formula sites of the object model
 // ---------------------------------------------------------------------------------------------
