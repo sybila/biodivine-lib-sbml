@@ -144,7 +144,7 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
     RuleDescriptor { id: "21150", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfSpeciesReferences object may have the optional attributes id, name, metaid and sboTerm" },
     RuleDescriptor { id: "21151", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfModifierSpeciesReferences object may have the optional attributes id, name, metaid and sboTerm" },
     RuleDescriptor { id: "21171", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The attribute value on a LocalParameter object must have a value of type double" },
-    RuleDescriptor { id: "21172", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A LocalParameter object must have the required attribute id and may have the optional attributes id, name, metaid, sboTerm, name …" },
+    RuleDescriptor { id: "21172", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A LocalParameter object must have the required attribute id and may have the optional attributes name, metaid, sboTerm, value, units …" },
     RuleDescriptor { id: "21201", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "An Event object may contain at most one Trigger object" },
     RuleDescriptor { id: "21208", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The attribute useValuesFromTriggerTime on an Event object must have a value of type boolean" },
     RuleDescriptor { id: "21209", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A Trigger object may contain at most one MathML math element" },
