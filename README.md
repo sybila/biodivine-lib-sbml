@@ -8,6 +8,9 @@
 
 # Biodivine/LibSBML
 
+> Notice: This project is being maintained with extensive use of large language models. However, all major features
+> and releases have been audited by a human contributor.
+
 This crate provides a Rust interface for reading, editing, and validating Systems Biology Markup Language (SBML) files. Main features:
 
  - [x] A typed object model of the SBML Level 3 Version 2 core specification, and of ten Level 3
