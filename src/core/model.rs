@@ -15,7 +15,7 @@ use crate::qual::{get_outputs_from_transition, QualOutput, QualitativeSpecies, T
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, OptionalXmlProperty,
     RequiredSbmlProperty, RequiredXmlProperty, XmlDefault, XmlElement, XmlList, XmlProperty,
-    XmlPropertyType, XmlSupertype, XmlWrapper,
+    XmlSupertype, XmlWrapper,
 };
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
@@ -415,7 +415,7 @@ impl Model {
         if let Some(function_definitions) = self.function_definitions().get() {
             function_definitions
                 .iter()
-                .filter_map(|def| def.id().get())
+                .filter_map(|def| XmlProperty::get_checked(&def.id()).ok().flatten())
                 .collect()
         } else {
             Vec::new()
@@ -430,11 +430,14 @@ impl Model {
         // Check that the list of a function definitions is present.
         let definitions = self.function_definitions().get()?;
 
-        // And that we have found a function with the given id.
-        let expected = Some(id.to_string());
-        let function = definitions
-            .iter()
-            .find(|function| function.id().get().unwrap().set() == expected)?;
+        // And that we have found a function with the given id. A definition whose `id` is missing
+        // or malformed is skipped: the type check reports it, and no call can name it.
+        let function = definitions.iter().find(|function| {
+            XmlProperty::get_checked(&function.id())
+                .ok()
+                .flatten()
+                .is_some_and(|it| it.as_str() == id)
+        })?;
 
         // And this function has its `math` element with a `lambda` child element specified.
         let math = function.math().get()?;
@@ -458,7 +461,7 @@ impl Model {
         if let Some(unit_definitions) = self.unit_definitions().get() {
             unit_definitions
                 .iter()
-                .filter_map(|unit| unit.id().get())
+                .filter_map(|unit| XmlProperty::get_checked(&unit.id()).ok().flatten())
                 .collect()
         } else {
             Vec::new()
@@ -490,31 +493,48 @@ impl Model {
         identifiers
     }
 
-    /// Returns a vector of [Species] identifiers (attribute **id**).
+    // The identifier lists below are read by the math checks of *every* object of the model, so
+    // they must not panic on an object whose required `id` is missing or malformed: such an object
+    // is reported by the type check and skipped by the walk, and the math of the other objects is
+    // still checked. An object without a readable identifier cannot be named by a formula, so it is
+    // simply left out of the list.
+
+    /// Returns a vector of [Species] identifiers (attribute **id**). Species without a readable
+    /// identifier are not included in the output.
     pub(crate) fn species_identifiers(&self) -> Vec<SId> {
         if let Some(species) = self.species().get() {
-            species.iter().map(|species| species.id().get()).collect()
-        } else {
-            Vec::new()
-        }
-    }
-
-    /// Returns a vector of [Compartment] identifiers (attribute **id**).
-    pub(crate) fn compartment_identifiers(&self) -> Vec<SId> {
-        if let Some(compartment) = self.compartments().get() {
-            compartment
+            species
                 .iter()
-                .map(|compartment| compartment.id().get())
+                .filter_map(|species| XmlProperty::get_checked(&species.id()).ok().flatten())
                 .collect()
         } else {
             Vec::new()
         }
     }
 
-    /// Returns a vector of [Parameter] identifiers (attribute **id**).
+    /// Returns a vector of [Compartment] identifiers (attribute **id**). Compartments without a
+    /// readable identifier are not included in the output.
+    pub(crate) fn compartment_identifiers(&self) -> Vec<SId> {
+        if let Some(compartment) = self.compartments().get() {
+            compartment
+                .iter()
+                .filter_map(|compartment| {
+                    XmlProperty::get_checked(&compartment.id()).ok().flatten()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Returns a vector of [Parameter] identifiers (attribute **id**). Parameters without a
+    /// readable identifier are not included in the output.
     pub(crate) fn parameter_identifiers(&self) -> Vec<SId> {
         if let Some(parameters) = self.parameters().get() {
-            parameters.iter().map(|param| param.id().get()).collect()
+            parameters
+                .iter()
+                .filter_map(|param| XmlProperty::get_checked(&param.id()).ok().flatten())
+                .collect()
         } else {
             vec![]
         }
@@ -530,7 +550,10 @@ impl Model {
                 // ...we extract identifiers of reactants and products.
                 for list in &[reaction.reactants(), reaction.products()] {
                     if let Some(list) = list.get() {
-                        identifiers.extend(list.iter().filter_map(|it| it.id().get()));
+                        identifiers
+                            .extend(list.iter().filter_map(|it| {
+                                XmlProperty::get_checked(&it.id()).ok().flatten()
+                            }));
                     }
                 }
             }
@@ -602,12 +625,11 @@ impl Model {
                             }
                         })
                         .map(|ci| ci.interpreted_text())
-                        .map(|text| {
-                            // TODO: This should be a validation step (ci elements can only use SId compliant identifiers)
-                            // SBML Core Specification, Section 3.4.3
-                            SId::try_from(text)
-                                .expect("The contents of <ci> must be an SBML identifier.")
-                        })
+                        // The content of a `<ci>` must be an SBML identifier (Section 3.4.3), but
+                        // this list is read by a math check of every object, so a `<ci>` that is
+                        // not one is left out instead of aborting the validation. (Whether every
+                        // `<ci>` holds a valid identifier is not checked as a rule of its own yet.)
+                        .filter_map(|text| SId::try_from(text).ok())
                         .collect::<Vec<SId>>()
                 })
                 .collect::<Vec<SId>>()
@@ -660,9 +682,12 @@ impl Model {
     /// Finds a species with the given *id*. If not found, returns `None`.
     pub(crate) fn find_species(&self, id: &str) -> Option<Species> {
         if let Some(species) = self.species().get() {
-            species
-                .iter()
-                .find(|species| species.id().get().as_str() == id)
+            species.iter().find(|species| {
+                XmlProperty::get_checked(&species.id())
+                    .ok()
+                    .flatten()
+                    .is_some_and(|it| it.as_str() == id)
+            })
         } else {
             None
         }
@@ -671,9 +696,12 @@ impl Model {
     /// Finds a compartment with the given *id*. If not found, returns `None`.
     pub(crate) fn find_compartment(&self, id: &str) -> Option<Compartment> {
         if let Some(compartments) = self.compartments().get() {
-            compartments
-                .iter()
-                .find(|compartment| compartment.id().get().as_str() == id)
+            compartments.iter().find(|compartment| {
+                XmlProperty::get_checked(&compartment.id())
+                    .ok()
+                    .flatten()
+                    .is_some_and(|it| it.as_str() == id)
+            })
         } else {
             None
         }

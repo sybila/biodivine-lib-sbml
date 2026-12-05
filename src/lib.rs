@@ -1901,6 +1901,85 @@ mod tests {
         assert_eq!(good.id().get_checked(), Ok(Some(sid("good"))));
     }
 
+    /// The math checks of every object read the identifier lists of the model, so one object whose
+    /// required `id` is missing or malformed must not stop them: the type check reports that
+    /// object, the walk skips it, and the formulas of the other objects are still checked. Each
+    /// document below has one such object next to a rule with a formula; a function definition
+    /// without an `id` sits next to the one a formula calls, and an algebraic rule names a `<ci>`
+    /// that is not an identifier. (The last one is not reported yet: no rule of the crate checks
+    /// the content of a `<ci>`, so the test only requires that the validation returns.)
+    #[test]
+    pub fn test_an_unreadable_identifier_does_not_stop_the_math_checks() {
+        let compartment =
+            r#"<listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>"#;
+        let rule = r#"<listOfRules><assignmentRule variable="p">
+            <math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>
+            </assignmentRule></listOfRules>"#;
+        let parameter =
+            r#"<listOfParameters><parameter id="p" constant="false"/></listOfParameters>"#;
+        let cases = [
+            (
+                "a species without an id",
+                format!(
+                    r#"{compartment}<listOfSpecies><species compartment="c"
+                    hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+                    </listOfSpecies>{parameter}{rule}"#
+                ),
+            ),
+            (
+                "a parameter without an id",
+                format!(
+                    r#"<listOfParameters><parameter constant="true"/><parameter id="p"
+                    constant="false"/></listOfParameters>{rule}"#
+                ),
+            ),
+            (
+                "a compartment without an id",
+                format!(
+                    r#"<listOfCompartments><compartment constant="true"/></listOfCompartments>
+                    {parameter}{rule}"#
+                ),
+            ),
+            (
+                "a function definition without an id",
+                format!(
+                    r#"<listOfFunctionDefinitions>
+                      <functionDefinition><math xmlns="http://www.w3.org/1998/Math/MathML">
+                        <lambda><bvar><ci>x</ci></bvar><ci>x</ci></lambda></math></functionDefinition>
+                      <functionDefinition id="f"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                        <lambda><bvar><ci>x</ci></bvar><ci>x</ci></lambda></math></functionDefinition>
+                    </listOfFunctionDefinitions>{parameter}
+                    <listOfRules><assignmentRule variable="p">
+                      <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><ci>f</ci><cn>1</cn></apply></math>
+                    </assignmentRule></listOfRules>"#
+                ),
+            ),
+            (
+                "an algebraic rule with a <ci> that is not an identifier",
+                format!(
+                    r#"{parameter}<listOfRules><algebraicRule>
+                      <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><ci>1 bad</ci><ci>p</ci></apply></math>
+                    </algebraicRule></listOfRules>"#
+                ),
+            ),
+        ];
+        for (case, body) in cases {
+            let source = format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+                <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                  <model id="m">{body}</model>
+                </sbml>"#
+            );
+            let document = Sbml::read_str(&source).expect("The test document is well formed.");
+            let issues = document
+                .validate()
+                .unwrap_or_else(|error| panic!("{case}: validation cannot be cancelled: {error}"));
+            if !case.starts_with("an algebraic rule") {
+                assert!(!issues.is_empty(), "{case}: the problem is reported");
+            }
+        }
+    }
+
     /// The other direction: a document with no type-check issue reports no `not-validated` note, so
     /// the note cannot be mistaken for a normal report.
     #[test]
