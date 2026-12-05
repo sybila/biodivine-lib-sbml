@@ -168,10 +168,13 @@ pub trait SbmlObject: XmlWrapper {
     /// The constructor that builds a new, empty element of this type, if the type has one.
     ///
     /// Every wrapper type whose declaration names an element of its own (that is, every type except
-    /// the three whose [`SbmlObject::ELEMENT_NAME`] is the name of a concrete sibling:
-    /// [`AbstractRule`](crate::core::AbstractRule),
-    /// [`AbstractTerm`](crate::qual::AbstractTerm) and
-    /// [`Association`](crate::constraint::Association)) gets an inherent
+    /// the six reading supertypes whose first recognized name is the element name of a concrete
+    /// sibling: [`AbstractRule`](crate::core::AbstractRule),
+    /// [`AbstractTerm`](crate::qual::AbstractTerm),
+    /// [`Association`](crate::constraint::Association),
+    /// [`AbstractSpeciesFeature`](crate::multi::AbstractSpeciesFeature),
+    /// [`SpeciesType`](crate::multi::SpeciesType) and
+    /// [`UncertStatistic`](crate::distrib::UncertStatistic)) gets an inherent
     /// `new_empty(document)` from its `#[sbml_object(..)]` declaration, and this constant is that
     /// same method as a function pointer. It is what makes the identity usable generically: a
     /// caller that only knows the type `T` can build an element of it, and the existence of the
@@ -280,6 +283,18 @@ fn xsi_type_of(element: &XmlElement) -> Option<String> {
 /// not bind yet. Without the declaration the attribute name cannot be resolved, and the element
 /// would neither serialize into a document a reader can classify nor satisfy
 /// [`SbmlObject::matches_element`] in memory.
+///
+/// ```
+/// use biodivine_lib_sbml::xml::{set_xsi_type, Document, XmlElement};
+///
+/// let document = Document::parse_string("<?xml version=\"1.0\"?><probe/>").unwrap();
+/// let segment = XmlElement::new_qualified(document, "curveSegment", biodivine_lib_sbml::NS_LAYOUT);
+/// set_xsi_type(&segment, "CubicBezier");
+///
+/// // The XML Schema instance namespace was declared on the element, so the written attribute
+/// // resolves through the same `xsi:type` path the reader uses.
+/// assert_eq!(segment.get_attribute("type").as_deref(), Some("CubicBezier"));
+/// ```
 ///
 /// # Panics
 ///
