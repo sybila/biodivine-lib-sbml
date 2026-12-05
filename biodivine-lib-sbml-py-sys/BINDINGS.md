@@ -59,8 +59,8 @@ fails when they do not add up to the inventory.
 | `view-struct` | a property/child view or list container | **not bound** | - (flattened into the owning class) | A borrowed view over one attribute, one child or a list of children. Its behaviour arrives in Python as the flattened accessor of the owning class (see the `property` and `child` rules) and as the `SbmlList` class for the list operations, so no view object is ever handed to Python. | 19 |
 | `xml-element` | `xml::XmlElement` | **not bound** | `biodivine_sys.xml_dom.Element` | This crate's element newtype wraps xml-dom's `Element` (which owns the namespace-aware operations); Python works with the `Element` directly, so it is one class rather than a wrapper around a wrapper. | 1 |
 | `type-alias` | a type alias | **not bound** | - | Python has no type aliases: `SbmlResult<T>` is expressed by exceptions, and `Namespace` (a pair of strings) appears as the namespace constants and as the `(prefix, url)` tuple of `ELEMENT_NAMESPACE`. | 2 |
-| `namespace-const` | a namespace constant | **bound** | module constant | The namespace prefixes and URLs are data an extension needs; they are module-level constants of the Python module, as `(prefix, url)` strings. | 24 |
-| `root-namespaces` | `SBML_ROOT_NAMESPACES` and the package namespace URL tables | **bound** | module constant | The published SBML root namespaces and the per-package URL tables, as frozen sets of strings (the identity matrix the model-resolution rules use). | 8 |
+| `namespace-const` | a namespace constant | **bound** | module constant | The namespace prefixes and URLs are data an extension needs; they are module-level constants of the Python module, as `(prefix, url)` strings. | 30 |
+| `root-namespaces` | `SBML_ROOT_NAMESPACES` and the package namespace URL tables | **bound** | module constant | The published SBML root namespaces and the per-package URL tables, as frozen sets of strings (the identity matrix the model-resolution rules use). | 11 |
 | `version-const` | `VERSION` | **bound** | `__version__` | The version of the library crate, so that a consumer reports the number the library declares instead of repeating it; the Python module exposes it as `__version__`. | 1 |
 | `free-fn` | a free function | **bound** | module function | A plain function over values the binding exposes (namespace URLs, elements), so it maps to a module-level Python function of the same name. | 6 |
 | `validation-issue` | `SbmlIssue` | **bound** | `SbmlIssue` | One finding of a validation pass: rule id, kind, severity, message and the element it was found on, with Python accessors and a readable `__repr__`. | 1 |
@@ -96,9 +96,9 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6700 items** in total, of which **3360 are bound** and **3340 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6709 items** in total, of which **3369 are bound** and **3340 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **6174** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **526** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6174 + 12 + 526 - 12 = 6700.
+The three parts add up to that total: **6183** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **526** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6183 + 12 + 526 - 12 = 6709.
 
 The second, independent measure is a scan of the crate sources, which finds 699 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 71 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
@@ -108,6 +108,7 @@ The second, independent measure is a scan of the crate sources, which finds 699 
 
 | item | kind | status | python | rule |
 | --- | --- | --- | --- | --- |
+| `ARRAYS_NAMESPACE_URLS` | constant | bound | ARRAYS_NAMESPACE_URLS | `root-namespaces` |
 | `COMP_NAMESPACE_URLS` | constant | bound | COMP_NAMESPACE_URLS | `root-namespaces` |
 | `CancellationCheck` | struct | not bound | - | `cancellation` |
 | `CancellationCheck::Error` | associatedtype (TryFrom) | not bound | - | `cancellation` |
@@ -119,11 +120,16 @@ The second, independent measure is a scan of the crate sources, which finds 699 
 | `CancellationCheck::try_from` | method (TryFrom) | not bound | - | `cancellation` |
 | `CancellationCheck::try_into` | method (TryInto) | not bound | - | `cancellation` |
 | `CancellationCheck::type_id` | method (Any) | not bound | - | `cancellation` |
+| `DISTRIB_NAMESPACE_URLS` | constant | bound | DISTRIB_NAMESPACE_URLS | `root-namespaces` |
+| `DYN_NAMESPACE_URLS` | constant | bound | DYN_NAMESPACE_URLS | `root-namespaces` |
 | `FBC_NAMESPACE_URLS` | constant | bound | FBC_NAMESPACE_URLS | `root-namespaces` |
 | `GROUPS_NAMESPACE_URLS` | constant | bound | GROUPS_NAMESPACE_URLS | `root-namespaces` |
 | `LAYOUT_NAMESPACE_URLS` | constant | bound | LAYOUT_NAMESPACE_URLS | `root-namespaces` |
 | `MULTI_NAMESPACE_URLS` | constant | bound | MULTI_NAMESPACE_URLS | `root-namespaces` |
+| `NS_ARRAYS` | constant | bound | NS_ARRAYS | `namespace-const` |
 | `NS_COMP` | constant | bound | NS_COMP | `namespace-const` |
+| `NS_DISTRIB` | constant | bound | NS_DISTRIB | `namespace-const` |
+| `NS_DYN` | constant | bound | NS_DYN | `namespace-const` |
 | `NS_EMPTY` | constant | bound | NS_EMPTY | `namespace-const` |
 | `NS_FBC` | constant | bound | NS_FBC | `namespace-const` |
 | `NS_GROUPS` | constant | bound | NS_GROUPS | `namespace-const` |
@@ -344,7 +350,10 @@ The second, independent measure is a scan of the crate sources, which finds 699 
 | `URL_EMPTY` | constant | bound | URL_EMPTY | `namespace-const` |
 | `URL_HTML` | constant | bound | URL_HTML | `namespace-const` |
 | `URL_MATHML` | constant | bound | URL_MATHML | `namespace-const` |
+| `URL_PACKAGE_ARRAYS` | constant | bound | URL_PACKAGE_ARRAYS | `namespace-const` |
 | `URL_PACKAGE_COMP` | constant | bound | URL_PACKAGE_COMP | `namespace-const` |
+| `URL_PACKAGE_DISTRIB` | constant | bound | URL_PACKAGE_DISTRIB | `namespace-const` |
+| `URL_PACKAGE_DYN` | constant | bound | URL_PACKAGE_DYN | `namespace-const` |
 | `URL_PACKAGE_FBC` | constant | bound | URL_PACKAGE_FBC | `namespace-const` |
 | `URL_PACKAGE_GROUPS` | constant | bound | URL_PACKAGE_GROUPS | `namespace-const` |
 | `URL_PACKAGE_LAYOUT` | constant | bound | URL_PACKAGE_LAYOUT | `namespace-const` |

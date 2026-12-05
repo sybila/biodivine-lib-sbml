@@ -985,7 +985,10 @@ RULES: list[Rule] = [
         lambda item: item.path
         in {
             "SBML_ROOT_NAMESPACES",
+            "ARRAYS_NAMESPACE_URLS",
             "COMP_NAMESPACE_URLS",
+            "DISTRIB_NAMESPACE_URLS",
+            "DYN_NAMESPACE_URLS",
             "FBC_NAMESPACE_URLS",
             "GROUPS_NAMESPACE_URLS",
             "LAYOUT_NAMESPACE_URLS",

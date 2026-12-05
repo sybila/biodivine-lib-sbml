@@ -323,3 +323,53 @@ fn an_unmodelled_level_is_reported_with_a_lint() {
         assert_eq!(rule, "unmodelled-level");
     });
 }
+
+#[test]
+fn every_package_can_be_declared_through_its_namespace_constant() {
+    // Every package `package_urls_of` knows, i.e. every package the library models. A Python
+    // caller can only pass a namespace the bindings recognize, so a package missing from that
+    // table could neither be declared nor asked about.
+    let packages = [
+        "arrays", "comp", "distrib", "dyn", "fbc", "groups", "layout", "multi", "qual", "req",
+    ];
+    Python::attach(|py| {
+        let module = module(py);
+        let source = r#"<?xml version="1.0" encoding="UTF-8"?>
+            <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+                <model/>
+            </sbml>"#;
+        let document = module
+            .getattr("Sbml")
+            .unwrap()
+            .call_method1("read_str", (source,))
+            .expect("the document parses");
+        for package in packages {
+            assert!(biodivine_lib_sbml::package_urls_of(package).is_some());
+            let constant = format!("NS_{}", package.to_uppercase());
+            let (prefix, url): (String, String) = module
+                .getattr(constant.as_str())
+                .unwrap_or_else(|_| panic!("the module publishes `{constant}`"))
+                .extract()
+                .expect("a namespace constant is a (prefix, url) pair");
+            assert_eq!(prefix, package);
+            document
+                .call_method1("activate_package", (&prefix, &url))
+                .unwrap_or_else(|error| panic!("`{package}` can be declared: {error}"));
+            let declared: Option<String> = document
+                .call_method1("declared_package_prefix", (&prefix, &url))
+                .unwrap()
+                .extract()
+                .unwrap();
+            assert_eq!(declared.as_deref(), Some(package));
+            let modelled: bool = document
+                .call_method1("declares_modelled_package", (&prefix, &url))
+                .unwrap()
+                .extract()
+                .unwrap();
+            assert!(
+                modelled,
+                "`{package}` is reported as a modelled package once declared"
+            );
+        }
+    });
+}
