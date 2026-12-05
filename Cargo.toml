@@ -10,7 +10,7 @@ readme = "README.md"
 keywords = ["sbml", "systems-biology", "xml", "validation", "bioinformatics"]
 categories = ["parser-implementations", "science"]
 license = "MIT"
-authors = ["Samuel Pastva <sam.pastva@gmail.com>", "Sybila Laboratory <sybila@fi.muni.cz>"]
+authors = ["Samuel Pastva <sam.pastva@gmail.com>", "Adam Valent", "Kateřina Bosáková", "Sybila Laboratory <sybila@fi.muni.cz>"]
 repository = "https://github.com/sybila/biodivine-lib-sbml"
 # Keep the published crate to the files the library needs: the Python wrappers, the development
 # tooling and the test-suite harness are part of the repository, not of the crate. The design
