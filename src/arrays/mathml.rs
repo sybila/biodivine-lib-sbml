@@ -57,6 +57,18 @@ fn is_selector_application(element: &XmlElement) -> bool {
     mathml_children(element).first().is_some_and(is_selector)
 }
 
+/// The parent element of `element`, when it has one.
+///
+/// The one helper both halves of the package's checks need: the MathML half reads the arguments of
+/// an operator out of its parent, and the document pass reads the object an `index` hangs under.
+pub(crate) fn parent_element(element: &XmlElement) -> Option<XmlElement> {
+    element
+        .element()
+        .parent()
+        .and_then(|it| it.as_element())
+        .map(XmlElement::new)
+}
+
 /// The arguments of the MathML operator `operator`: the MathML siblings that follow it.
 ///
 /// Both MathML 2.0 and the specification's example put the operator first in an `apply`, so the
@@ -64,12 +76,7 @@ fn is_selector_application(element: &XmlElement) -> bool {
 /// as far as this function is concerned, and rule `arrays-10206` reports that it has no first
 /// argument.
 fn operator_arguments(operator: &XmlElement) -> Vec<XmlElement> {
-    let Some(parent) = operator
-        .element()
-        .parent()
-        .and_then(|it| it.as_element())
-        .map(XmlElement::new)
-    else {
+    let Some(parent) = parent_element(operator) else {
         return Vec::new();
     };
     let children = mathml_children(&parent);

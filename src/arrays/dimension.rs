@@ -97,9 +97,11 @@ impl Dimension {
     /// are rules `arrays-20103` and `arrays-20104`.
     ///
     /// The value is a number rather than an enumeration: the rules above are about the *set* of numbers
-    /// an object uses, not about one number. The draft once restricted the value to `0`, `1` and `2`
-    /// (`apdx-validation.tex` and `syntax.tex` in its specification sources keep that sentence
-    /// commented out), so any non-negative integer is a value this crate accepts.
+    /// an object uses, not about one number. The draft once restricted objects to at most three
+    /// dimensions: `apdx-validation.tex` keeps a rule that allows only the values `0`, `1` and `2`
+    /// commented out, and `syntax.tex`'s sentence "Currently, SBML objects are restricted to at most
+    /// three dimensions" is commented out as well. The active text permits any non-negative integer,
+    /// and so does this crate.
     pub fn array_dimension(&self) -> OptionalSbmlProperty<'_, u32> {
         self.optional_package_property("arrayDimension", NS_ARRAYS, NS_ARRAYS)
     }

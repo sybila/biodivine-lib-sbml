@@ -205,11 +205,18 @@ impl ModelIndex {
             dimension_ids: BTreeSet::new(),
             constants: BTreeSet::new(),
         };
-        let Some(model) = root
-            .child_elements()
-            .into_iter()
-            .find(|it| it.tag_name() == "model")
-        else {
+        // The model is matched by namespace as well as by tag name. A stray child that spells its
+        // tag `model` in a namespace no specification defines is the type check's report (core
+        // rule 10102), and matching it here would index a document that has no objects, which
+        // turns every `arrays:size` of the real model into a false `arrays-20204`. The groups
+        // pass reads its model the same way, for the same reason.
+        let Some(model) = root.child_elements().into_iter().find(|it| {
+            it.tag_name() == "model"
+                && it
+                    .element()
+                    .namespace()
+                    .is_some_and(|namespace| is_core_namespace(namespace.uri()))
+        }) else {
             return result;
         };
 
@@ -366,25 +373,11 @@ fn walk_arrays(
     Ok(())
 }
 
-/// The parent element of `element`, when it has one.
-fn parent_element(element: &XmlElement) -> Option<XmlElement> {
-    element
-        .element()
-        .parent()
-        .and_then(|it| it.as_element())
-        .map(XmlElement::new)
-}
-
 /// Whether `math` is the formula of an `index` element, which is a value of its own and not an object's
 /// value (rule `arrays-10213` is about the value of an object).
 fn is_index_math(math: &XmlElement) -> bool {
-    math.element()
-        .parent()
-        .and_then(|it| it.as_element())
-        .is_some_and(|it| {
-            let parent = XmlElement::new(it);
-            parent.tag_name() == "index" && is_arrays_element(&parent)
-        })
+    mathml::parent_element(math)
+        .is_some_and(|parent| parent.tag_name() == "index" && is_arrays_element(&parent))
 }
 
 /// ### Rules arrays-20106, arrays-20107 and arrays-20108
@@ -606,8 +599,8 @@ fn check_index_list(list: &XmlElement, issues: &mut Vec<SbmlIssue>) {
             "arrays-20112",
             list,
             format!(
-                "The list indexes the same attribute along the same axis twice: {names:?} \
-                 ((arrays:referencedAttribute, arrays:arrayDimension))."
+                "The list indexes the same attribute along the same axis twice: {names:?}, in \
+                 (arrays:referencedAttribute, arrays:arrayDimension) pairs."
             ),
         ));
     }
@@ -724,10 +717,10 @@ fn check_arrays_index(index: &XmlElement, model: &ModelIndex, issues: &mut Vec<S
     // An index lives inside a `listOfIndices` of the object it selects for, so the object is two
     // parents up; the pass reads it from the element rather than from the model, because the object
     // need not have an identifier.
-    let Some(owner) = parent_element(index)
-        .and_then(|list| parent_element(&list))
+    let Some(owner) = mathml::parent_element(index)
+        .and_then(|list| mathml::parent_element(&list))
         .filter(|it| !is_arrays_element(it))
-        .or_else(|| parent_element(index).filter(|it| !is_arrays_element(it)))
+        .or_else(|| mathml::parent_element(index).filter(|it| !is_arrays_element(it)))
     else {
         return;
     };
