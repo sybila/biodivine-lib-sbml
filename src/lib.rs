@@ -288,7 +288,13 @@ pub enum SbmlError {
         /// The version the document declares.
         version: u32,
     },
-    /// An I/O error occurred while reading or writing a document.
+    /// An I/O error occurred while reading a document from a file or writing one to a file.
+    ///
+    /// The failure is of the file itself (it does not exist, it cannot be opened, the disk is
+    /// full), not of the document's XML: a document that reads but is not valid SBML is a
+    /// report, not an error. Reading reports the failure before the parser runs; writing
+    /// reports it through the XML layer's error, mapped onto this variant, so that both
+    /// directions of a file failure agree on one variant.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -304,11 +310,14 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Convert an error from the underlying XML layer into an [`SbmlError`].
 ///
-/// Cancellation is pulled out into its own variant so that a caller can distinguish "the
-/// operation was aborted on request" from "the document is not valid XML".
+/// Cancellation and file access are pulled out into their own variants so that a caller can
+/// distinguish "the operation was aborted on request" from "the document is not valid XML"
+/// from "the file could not be written": the reader reports the file failure before the XML
+/// layer runs, and the writer reports it through this mapping.
 fn sbml_error(error: biodivine_lib_xml_dom::XmlError) -> SbmlError {
     match error {
         biodivine_lib_xml_dom::XmlError::Cancelled(inner) => SbmlError::Cancelled(inner),
+        biodivine_lib_xml_dom::XmlError::Io(error) => SbmlError::Io(error),
         other => SbmlError::Xml(other),
     }
 }
@@ -489,8 +498,11 @@ impl Sbml {
     ///
     /// # Errors
     ///
-    /// Returns [`SbmlError::Xml`] if the document cannot be serialized, and [`SbmlError::Io`]
-    /// if the file cannot be written.
+    /// Returns [`SbmlError::Xml`] if the document cannot be serialized, [`SbmlError::Io`] if
+    /// the file cannot be written, and [`SbmlError::Cancelled`] if a cancellation trigger fires
+    /// while the document is being written. The write goes through the XML layer, which owns
+    /// the file access; its I/O failure is mapped onto [`SbmlError::Io`] so that the reader's
+    /// and the writer's file failures are the same variant.
     pub fn write_path(&self, path: &str) -> SbmlResult<()> {
         self.sbml_root
             .document()
@@ -1222,6 +1234,44 @@ mod tests {
         // because the XML layer orders namespace declarations deterministically.
         assert_eq!(xml, reread.to_xml_string().unwrap());
         assert_eq!(model.name().get().unwrap(), "round trip model");
+    }
+
+    /// The error paths of reading and writing report the variant that names the failure: a file
+    /// that cannot be read is an I/O error, and a string that is not a well-formed document is an
+    /// XML error.
+    ///
+    /// A string that is well-formed but has no root element is an XML error as well, because the
+    /// parser rejects it: [`SbmlError::NotSbmlDocument`] is a defensive variant that no read of this
+    /// crate returns today, which is what the second half of this test pins.
+    #[test]
+    fn the_error_paths_of_reading_and_writing_report_their_own_variants() {
+        assert!(
+            matches!(
+                Sbml::read_path("test-inputs/does_not_exist.sbml"),
+                Err(crate::SbmlError::Io(_))
+            ),
+            "a file that cannot be read is an I/O error"
+        );
+        for source in [
+            "",
+            "   ",
+            "<?xml version=\"1.0\"?><!-- a comment -->",
+            "<sbml",
+        ] {
+            assert!(
+                matches!(Sbml::read_str(source), Err(crate::SbmlError::Xml(_))),
+                "{source:?} must be rejected by the parser, not by the reader"
+            );
+        }
+
+        // A path that cannot be written is a file failure like a path that cannot be read: the
+        // writer reports it as an I/O error, mapped from the XML layer's own error type.
+        let document = Sbml::default();
+        let path = std::env::temp_dir().join("sbml/no/such/directory/document.sbml");
+        let error = document
+            .write_path(path.to_str().expect("a path"))
+            .expect_err("a path in a directory that does not exist cannot be written");
+        assert!(matches!(error, crate::SbmlError::Io(_)), "{error:?}");
     }
 
     /// Reading a document through the XML layer honours a `cancel-this` trigger: a trigger that
