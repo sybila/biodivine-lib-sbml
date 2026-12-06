@@ -63,7 +63,8 @@ pub(crate) struct ModelIndex {
     /// The value of the unprefixed `id` of every `<unitDefinition>` element.
     unit_definitions: BTreeSet<String>,
     /// The `constant` attribute of every core-namespace `<parameter>` of the model, by the
-    /// parameter's identifier (found through the local-name rule, in any namespace).
+    /// parameter's identifier: the unprefixed `id` when the element carries one, and the package
+    /// identifier otherwise (a parameter an extension package extends, in any namespace).
     ///
     /// `None` is a parameter without the attribute, which the core's own required-attribute rule
     /// reports; the package's rule `dyn-20508` is about a parameter "which cannot be constant", and a
@@ -95,14 +96,20 @@ impl ModelIndex {
             return result;
         };
         for element in model.recursive_child_elements() {
-            let mut any_id = None;
             let mut core_id = None;
+            let mut package_id = None;
             for (key, value) in element.attributes() {
                 match key.local_name_str() {
                     "id" => {
-                        any_id = Some(value.as_str().to_string());
+                        // Every attribute of that local name is an identifier of the object,
+                        // whatever namespace it is in, so an element that carries both a core
+                        // `id` and a package's identifier registers both in the SId set.
+                        let id = value.as_str().to_string();
+                        result.sids.insert(id.clone());
                         if key.namespace().is_none() {
-                            core_id = Some(value.as_str().to_string());
+                            core_id = Some(id);
+                        } else {
+                            package_id = Some(id);
                         }
                     }
                     "metaid" => {
@@ -118,9 +125,11 @@ impl ModelIndex {
             }
             // A `localParameter` is a parameter of a kinetic law, not of the model, and a parameter
             // an extension package defines is not a core parameter either: rule `dyn-20508` asks for
-            // an SBML parameter, so only a core-namespace `<parameter>` is recorded here.
+            // an SBML parameter, so only a core-namespace `<parameter>` is recorded here. Its
+            // identifier is the unprefixed `id` when the element carries one, and the package's
+            // identifier otherwise (a parameter the Groups package extends, for example).
             if element.tag_name() == "parameter" && is_core_namespace(&element.namespace_url()) {
-                if let Some(id) = any_id.clone() {
+                if let Some(id) = core_id.clone().or(package_id.clone()) {
                     let constant = element.attributes().into_iter().find_map(|(key, value)| {
                         (key.local_name_str() == "constant" && key.namespace().is_none())
                             .then(|| value.as_str().to_string())
@@ -131,9 +140,6 @@ impl ModelIndex {
             }
             if let Some(id) = core_id {
                 result.core_ids.insert(id);
-            }
-            if let Some(id) = any_id {
-                result.sids.insert(id);
             }
         }
         result
@@ -273,10 +279,10 @@ mod tests {
         );
     }
 
-    /// The parameter map is keyed by the identifier the local-name rule finds, in any namespace,
-    /// and `constant="1"` counts as true while an absent attribute is `None`. This is the precedence
-    /// `dyn-20508` protects: "a parameter which cannot be constant" is not "a parameter that does
-    /// not say it is constant".
+    /// The parameter map is keyed by the parameter's identifier - the unprefixed `id` when the
+    /// element carries one, the package identifier otherwise - and `constant="1"` counts as true
+    /// while an absent attribute is `None`. This is the precedence `dyn-20508` protects: "a
+    /// parameter which cannot be constant" is not "a parameter that does not say it is constant".
     #[test]
     fn the_parameter_map_records_the_constant_attribute() {
         let index = index_of(&document(
@@ -339,5 +345,27 @@ mod tests {
         ));
         assert!(index.contains_meta_id("deep_metaid"));
         assert!(index.contains_sid("deep_local"));
+    }
+
+    /// An element that carries both a core `id` and a package's identifier registers both in the
+    /// SId set - the set is "every attribute whose local name is `id`", not "the last one the
+    /// attribute walk saw" - while the core set keeps the unprefixed half only. The parameter map
+    /// of such an element is keyed by its core identifier, which is the one an SBML parameter
+    /// carries.
+    #[test]
+    fn an_element_with_two_identifiers_registers_both() {
+        let index = index_of(&document(
+            r#"<listOfParameters>
+                 <parameter id="plain" groups:id="by_package" constant="true"/>
+               </listOfParameters>"#,
+        ));
+        assert!(index.contains_sid("plain"));
+        assert!(index.contains_sid("by_package"));
+        assert!(index.contains_core_id("plain"));
+        assert!(
+            !index.contains_core_id("by_package"),
+            "a `groups:id` is not a core identifier"
+        );
+        assert_eq!(index.parameter_constant("plain"), Some(&Some(true)));
     }
 }

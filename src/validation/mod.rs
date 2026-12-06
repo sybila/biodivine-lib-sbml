@@ -59,6 +59,36 @@
 //! carry an unmodelled package, and a document of an unmodelled level carries nothing the crate
 //! can check at all. Without them, "no issues" would mean "not checked" for a whole class of
 //! documents. The rest of the report is a verdict on what *was* checked.
+//!
+//! # Examples
+//!
+//! A report is a list of issues, and the two kinds are visible on a document that has one of
+//! each: rule `20517` reports a `<compartment>` without its required `constant` attribute, and
+//! the walk answers with its `not-validated` note, because the element's typed view is unusable
+//! until the report is repaired.
+//!
+//! ```
+//! use biodivine_lib_sbml::{RuleKind, Sbml, SbmlIssueSeverity};
+//!
+//! let document = Sbml::read_str(
+//!     r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+//!            <model><listOfCompartments><compartment id="c"/></listOfCompartments></model>
+//!        </sbml>"#,
+//! )?;
+//! let issues = document.validate()?;
+//! assert_eq!(issues.len(), 2);
+//!
+//! let rule = issues.first().expect("the specification rule is reported first");
+//! assert_eq!(rule.rule(), "20517");
+//! assert_eq!(rule.kind(), RuleKind::SpecRule);
+//! assert_eq!(rule.severity(), SbmlIssueSeverity::Error);
+//!
+//! let lint = issues.last().expect("the lint follows the rule it explains");
+//! assert!(lint.is_not_validated());
+//! assert_eq!(lint.kind(), RuleKind::LibraryLint);
+//! assert_eq!(lint.severity(), SbmlIssueSeverity::Info);
+//! # Ok::<(), biodivine_lib_sbml::SbmlError>(())
+//! ```
 
 use std::borrow::Cow;
 
@@ -208,6 +238,27 @@ impl RuleSet {
     /// that this set does not already contain, in their order. A descriptor that both sets
     /// describe in the same way is not a conflict, so combining a set with itself is the set
     /// itself.
+    ///
+    /// # Examples
+    ///
+    /// The rules of an SBML extension are a rule set of their own; combining them with the core
+    /// ones is what a validation call that also checks the extension's rules reports through:
+    ///
+    /// ```
+    /// use biodivine_lib_sbml::{RuleDescriptor, RuleKind, RuleSet, SbmlIssueSeverity};
+    ///
+    /// let extension = RuleSet::new(vec![RuleDescriptor::new(
+    ///     "myext-empty-list",
+    ///     RuleKind::SpecRule,
+    ///     SbmlIssueSeverity::Error,
+    ///     "A <myext:list> element must not be empty.",
+    /// )]);
+    /// let combined = RuleSet::CORE.with(&extension);
+    ///
+    /// assert!(combined.is_spec_rule("myext-empty-list"));
+    /// assert_eq!(combined.len(), RuleSet::CORE.len() + 1);
+    /// assert!(RuleSet::CORE.get("myext-empty-list").is_none());
+    /// ```
     ///
     /// # Panics
     ///
