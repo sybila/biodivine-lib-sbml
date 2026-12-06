@@ -788,6 +788,87 @@ fn distrib_20554_reports_a_span_kind_with_a_nested_list() {
 }
 
 // ------------------------------------------------------------------------------------------
+// The schema draft's classes, which no rule of the release names
+// ------------------------------------------------------------------------------------------
+
+/// One function definition whose mathematics is replaced by a draw from a distribution; `content`
+/// is the child list of the `<distrib:drawFromDistribution>`.
+fn draw(content: &str) -> String {
+    format!(
+        r#"<listOfFunctionDefinitions><functionDefinition id="f">
+             <math xmlns="http://www.w3.org/1998/Math/MathML"><ci> x </ci></math>
+             <distrib:drawFromDistribution>{content}</distrib:drawFromDistribution>
+           </functionDefinition></listOfFunctionDefinitions>"#
+    )
+}
+
+/// The schema draft's classes are checked against the schema's own constraints, which no rule of
+/// the release's appendix states: the content model (an empty list of inputs, a second draw under
+/// one function definition) is reported under core rule `10102`, the same fallback a span's
+/// content model uses, and the schema-required `index` of a `distribInput` under the library's
+/// `SANITY_CHECK` lint. The draft's `distrib:id` is checked for uniqueness under `distrib-10301`
+/// although that rule names the release's classes.
+#[test]
+fn the_schema_generation_reports_its_constraints_under_the_fallbacks() {
+    // A `distribInput` without the `index` the schema requires: the library's lint, no rule.
+    let text = document(&draw(
+        r#"<distrib:listOfDistribInputs><distrib:distribInput distrib:id="i"/></distrib:listOfDistribInputs>"#,
+    ));
+    let issues = issues_of(&text);
+    assert_eq!(
+        issues
+            .iter()
+            .filter(|it| it.rule() == "SANITY_CHECK")
+            .count(),
+        1,
+        "the schema-required index is the library's lint: {:?}",
+        issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+    );
+    assert!(
+        distrib_rules_of(&text).is_empty(),
+        "no rule of the package names the draft's classes"
+    );
+
+    // An empty list of inputs: the schema wants one input or more, and the content-model half is
+    // core rule 10102, the crate's fallback where no rule states the constraint.
+    let text = document(&draw(r#"<distrib:listOfDistribInputs/>"#));
+    let issues = issues_of(&text);
+    assert_eq!(
+        issues.iter().filter(|it| it.rule() == "10102").count(),
+        1,
+        "the empty list violates the content model: {:?}",
+        issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+    );
+    assert!(distrib_rules_of(&text).is_empty());
+
+    // A second draw under the same function definition: the unique-child half, same fallback.
+    let text = document(
+        r#"<listOfFunctionDefinitions><functionDefinition id="f">
+             <math xmlns="http://www.w3.org/1998/Math/MathML"><ci> x </ci></math>
+             <distrib:drawFromDistribution/>
+             <distrib:drawFromDistribution/>
+           </functionDefinition></listOfFunctionDefinitions>"#,
+    );
+    let issues = issues_of(&text);
+    assert_eq!(
+        issues.iter().filter(|it| it.rule() == "10102").count(),
+        1,
+        "the second draw violates the content model: {:?}",
+        issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+    );
+    assert!(distrib_rules_of(&text).is_empty());
+
+    // The draft's `distrib:id` joins the identifier space: a collision with a core identifier is
+    // reported under `distrib-10301`, the rule the pass applies to the draft's classes as well.
+    let text = document(&draw(
+        r#"<distrib:listOfDistribInputs>
+             <distrib:distribInput distrib:id="sp" distrib:index="0"/>
+           </distrib:listOfDistribInputs>"#,
+    ));
+    assert_fires("distrib-10301", &text);
+}
+
+// ------------------------------------------------------------------------------------------
 // The shapes the rules permit
 // ------------------------------------------------------------------------------------------
 
