@@ -1905,7 +1905,7 @@ impl PyAssignmentRule {
     }
 }
 
-/// Individual compartment definition
+/// The `&#60;compartment&#62;` element of the SBML core specification.
 #[pyclass(name = "Compartment", module = "biodivine_sys.sbml", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyCompartment {
@@ -5294,7 +5294,7 @@ impl PyEventAssignment {
     }
 }
 
-/// Individual function definition
+/// The `&#60;functionDefinition&#62;` element of the SBML core specification.
 #[pyclass(
     name = "FunctionDefinition",
     module = "biodivine_sys.sbml",
@@ -9644,7 +9644,7 @@ impl PyModifierSpeciesReference {
     }
 }
 
-/// Individual parameter definition
+/// The `&#60;parameter&#62;` element of the SBML core specification.
 #[pyclass(name = "Parameter", module = "biodivine_sys.sbml", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyParameter {
@@ -12377,7 +12377,7 @@ impl PyReaction {
     }
 }
 
-/// Individual specie definition
+/// The `&#60;species&#62;` element of the SBML core specification.
 #[pyclass(name = "Species", module = "biodivine_sys.sbml", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PySpecies {
@@ -14561,7 +14561,7 @@ impl PyTrigger {
     }
 }
 
-/// Unit representation
+/// The `&#60;unit&#62;` element of the SBML core specification: one base unit raised to an exponent and scaled, the item of a `UnitDefinition` list.
 #[pyclass(name = "Unit", module = "biodivine_sys.sbml", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyUnit {
@@ -15235,7 +15235,7 @@ impl PyUnit {
     }
 }
 
-/// Individual unit definition
+/// The `&#60;unitDefinition&#62;` element of the SBML core specification.
 #[pyclass(name = "UnitDefinition", module = "biodivine_sys.sbml", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyUnitDefinition {

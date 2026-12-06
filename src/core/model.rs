@@ -22,7 +22,6 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The SBML model object
 /// (Section 4.2; [specification](https://raw.githubusercontent.com/combine-org/combine-specifications/main/specifications/files/sbml.level-3.version-2.core.release-2.pdf)).
 ///
-///
 /// ## 4.2 Model
 ///
 /// <!-- A minor hack to position the UML figure nicely in the page. -->
@@ -423,7 +422,7 @@ impl Model {
 
     /// Find a [FunctionDefinition] by its *id* and return a number of arguments this function expects.
     /// More precisely, find a number of **bvar** elements inside **lambda** inside **math** element of
-    /// [FunctionDefinition]. If [FunctionDefinition] cannot be found or the is missing the appropriate
+    /// [FunctionDefinition]. If [FunctionDefinition] cannot be found or it is missing the appropriate
     /// math element, returns `None`.
     pub(crate) fn function_definition_arguments(&self, id: &str) -> Option<usize> {
         // Check that the list of a function definitions is present.
@@ -539,8 +538,9 @@ impl Model {
         }
     }
 
-    /// Returns a vector of [SpeciesReference](crate::core::SpeciesReference) identifiers (attribute **id**). Unit definitions
-    /// without IDs are not included in the output.
+    /// Returns a vector of [SpeciesReference](crate::core::SpeciesReference) identifiers
+    /// (attribute `id`). Species references without a readable identifier are not included in
+    /// the output.
     pub(crate) fn species_reference_identifiers(&self) -> Vec<SId> {
         let mut identifiers: Vec<SId> = vec![];
         // If the list of reactions is present...
@@ -560,13 +560,14 @@ impl Model {
         identifiers
     }
 
-    /// Returns a vector of [FunctionDefinition] identifiers (attribute **id**).
+    /// Returns a vector of [Reaction] identifiers (attribute `id`). Reactions without a readable
+    /// identifier are not included in the output; the `id` of a reaction is optional in the
+    /// specification, so a reaction without one is skipped here (the attribute table of the
+    /// element reports nothing for it).
     pub(crate) fn reaction_identifiers(&self) -> Vec<SId> {
         if let Some(reactions) = self.reactions().get() {
             reactions
                 .iter()
-                // The `id` of a reaction is optional in the specification, so a reaction without
-                // one is skipped here (the attribute table of the element reports nothing for it).
                 .filter_map(|reaction| XmlProperty::get_checked(&reaction.id()).ok().flatten())
                 .collect::<Vec<SId>>()
         } else {
@@ -729,19 +730,20 @@ impl Model {
         }
     }
 
+    /// The outputs of every transition of the model, in the order the transitions are read.
+    ///
+    /// The list is what rule `qual-20310` compares a qualitative species against, and it is read
+    /// once for each species, so the transitions are walked through [`XmlList::iter`], which reads
+    /// the children of the list once. A position-by-position walk
+    /// (`for i in 0..len { list.get(i) }`) would re-read the whole list for every position and
+    /// make the rule quadratic in the number of transitions.
     pub(crate) fn get_all_transition_outputs(&self) -> Vec<QualOutput> {
-        let mut lst = Vec::new();
-
-        if !self.transitions().is_set() {
-            return lst;
-        }
-
-        for i in 0..self.transitions().get().unwrap().len() {
-            lst.extend(get_outputs_from_transition(
-                self.transitions().get().unwrap().get(i),
-            ))
-        }
-
-        lst
+        let Some(transitions) = self.transitions().get() else {
+            return Vec::new();
+        };
+        transitions
+            .iter()
+            .flat_map(get_outputs_from_transition)
+            .collect()
     }
 }

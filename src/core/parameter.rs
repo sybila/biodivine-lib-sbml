@@ -6,7 +6,7 @@ use crate::xml::{
 };
 use sbml_macros::{SBase, XmlWrapper};
 
-/// Individual parameter definition
+/// The `<parameter>` element of the SBML core specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "parameter", namespace = NS_SBML_CORE)]
 pub struct Parameter(XmlElement);

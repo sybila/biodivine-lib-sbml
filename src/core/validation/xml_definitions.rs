@@ -1,12 +1,11 @@
-/// See `Digit` expansion in the [XML 1.0 spec](https://www.w3.org/TR/xml/).
+/// The character ranges of the `Digit` production of XML 1.0 (Appendix B of the
+/// [specification](https://www.w3.org/TR/xml/)), as one character-class fragment.
 ///
-/// Note that this is a const function that expands a macro, hence any decent compiler
-/// should just evaluate it into a constant immediately with no extra runtime overhead
-/// compared to writing the literal down explicitly.
-///
-/// This is similar to the digit group as defined in the unicode standard, but unfortunately
-/// not quite the same.
-pub const fn build_digit_group() -> &'static str {
+/// The ranges are the specification's own, which predate today's Unicode general categories:
+/// they are close to, but not the same as, the characters a current Unicode standard calls
+/// digits. The one consumer of the four groups builds the lexical pattern of the XML `ID`
+/// data type from them and compiles it once, so the ranges are read once per process.
+pub(crate) const fn build_digit_group() -> &'static str {
     concat!(
         "\u{0030}-\u{0039}",
         "\u{0660}-\u{0669}",
@@ -26,15 +25,14 @@ pub const fn build_digit_group() -> &'static str {
     )
 }
 
-/// See `Extender` expansion in the [XML 1.0 spec](https://www.w3.org/TR/xml/).
+/// The character ranges of the `Extender` production of XML 1.0 (Appendix B of the
+/// [specification](https://www.w3.org/TR/xml/)), as one character-class fragment.
 ///
-/// Note that this is a const function that expands a macro, hence any decent compiler
-/// should just evaluate it into a constant immediately with no extra runtime overhead
-/// compared to writing the literal down explicitly.
-///
-/// This is similar to the extender group as defined in the unicode standard, but unfortunately
-/// not quite the same.
-pub const fn build_extender_group() -> &'static str {
+/// The ranges are the specification's own, which predate today's Unicode general categories:
+/// they are close to, but not the same as, the characters a current Unicode standard calls
+/// extenders. The one consumer of the four groups builds the lexical pattern of the XML `ID`
+/// data type from them and compiles it once, so the ranges are read once per process.
+pub(crate) const fn build_extender_group() -> &'static str {
     concat!(
         "\u{00B7}",
         "\u{02D0}",
@@ -50,15 +48,14 @@ pub const fn build_extender_group() -> &'static str {
     )
 }
 
-/// See `Letter` expansion in the [XML 1.0 spec](https://www.w3.org/TR/xml/).
+/// The character ranges of the `Letter` production of XML 1.0 (Appendix B of the
+/// [specification](https://www.w3.org/TR/xml/)), as one character-class fragment.
 ///
-/// Note that this is a const function that expands a macro, hence any decent compiler
-/// should just evaluate it into a constant immediately with no extra runtime overhead
-/// compared to writing the literal down explicitly.
-///
-/// This is similar to the letter group as defined in the unicode standard, but unfortunately
-/// not quite the same.
-pub const fn build_letter_group() -> &'static str {
+/// The ranges are the specification's own, which predate today's Unicode general categories:
+/// they are close to, but not the same as, the characters a current Unicode standard calls
+/// letters. The one consumer of the four groups builds the lexical pattern of the XML `ID`
+/// data type from them and compiles it once, so the ranges are read once per process.
+pub(crate) const fn build_letter_group() -> &'static str {
     concat!(
         "\u{0041}-\u{005A}",
         "\u{0061}-\u{007A}",
@@ -268,15 +265,14 @@ pub const fn build_letter_group() -> &'static str {
     )
 }
 
-/// See `CombiningChar` expansion in the [XML 1.0 spec](https://www.w3.org/TR/xml/).
+/// The character ranges of the `CombiningChar` production of XML 1.0 (Appendix B of the
+/// [specification](https://www.w3.org/TR/xml/)), as one character-class fragment.
 ///
-/// Note that this is a const function that expands a macro, hence any decent compiler
-/// should just evaluate it into a constant immediately with no extra runtime overhead
-/// compared to writing the literal down explicitly.
-///
-/// This is similar to the combining char group as defined in the unicode standard, but
-/// unfortunately not quite the same.
-pub const fn build_combining_char_group() -> &'static str {
+/// The ranges are the specification's own, which predate today's Unicode general categories:
+/// they are close to, but not the same as, the characters a current Unicode standard calls
+/// combining marks. The one consumer of the four groups builds the lexical pattern of the XML `ID`
+/// data type from them and compiles it once, so the ranges are read once per process.
+pub(crate) const fn build_combining_char_group() -> &'static str {
     concat!(
         "\u{0300}-\u{0345}",
         "\u{0360}-\u{0361}",

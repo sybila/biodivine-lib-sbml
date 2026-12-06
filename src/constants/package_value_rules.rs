@@ -1196,9 +1196,9 @@ fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
             let value = value.to_lowercase();
             literals.iter().any(|it| *it == value)
         }
-        ValueConstraint::SId => matches_sid_pattern(&Some(value.to_string())),
-        ValueConstraint::UnitSId => matches_unit_sid_pattern(&Some(value.to_string())),
-        ValueConstraint::MetaId => matches_xml_id_pattern(&Some(value.to_string())),
+        ValueConstraint::SId => matches_sid_pattern(Some(value)),
+        ValueConstraint::UnitSId => matches_unit_sid_pattern(Some(value)),
+        ValueConstraint::MetaId => matches_xml_id_pattern(Some(value)),
         ValueConstraint::PackageNamespaceUrl => {
             !is_sbml_namespace_url(value) || is_package_namespace_url(value)
         }

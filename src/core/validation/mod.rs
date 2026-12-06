@@ -213,40 +213,55 @@ fn check_identifier_uniqueness<ID: Eq + Hash + Display>(
 }
 
 /// Checks that a given value conforms to the syntax described in pattern.
-fn matches_pattern(value: &Option<String>, pattern: &Regex) -> bool {
-    if let Some(value) = value {
-        return pattern.is_match(value);
+///
+/// An absent value (`None`) satisfies every pattern: the checks this serves report a *present*
+/// value that is malformed, and the required-attribute checks report absence separately.
+fn matches_pattern(value: Option<&str>, pattern: &Regex) -> bool {
+    match value {
+        Some(value) => pattern.is_match(value),
+        None => true,
     }
-    true
 }
 
 /// Check that a given value conforms to the **SId** syntax.
-pub(crate) fn matches_sid_pattern(value: &Option<String>) -> bool {
-    let pattern = Regex::new(r"^[a-zA-Z_][a-zA-Z0-9_]*$").unwrap();
-    matches_pattern(value, &pattern)
+pub(crate) fn matches_sid_pattern(value: Option<&str>) -> bool {
+    // The pattern is a constant, so the compile cannot fail; it runs once per process
+    // (see the note on `matches_xml_id_pattern` for why that matters).
+    static PATTERN: std::sync::LazyLock<Regex> =
+        std::sync::LazyLock::new(|| Regex::new(r"^[a-zA-Z_][a-zA-Z0-9_]*$").unwrap());
+    matches_pattern(value, &PATTERN)
 }
 
 /// Checks that a given value conforms to the **SBOTerm** syntax.
-pub(crate) fn matches_sboterm_pattern(value: &Option<String>) -> bool {
-    let pattern = Regex::new(r"^SBO:\d{7}$").unwrap();
-    matches_pattern(value, &pattern)
+pub(crate) fn matches_sboterm_pattern(value: Option<&str>) -> bool {
+    // The pattern is a constant, so the compile cannot fail; it runs once per process.
+    static PATTERN: std::sync::LazyLock<Regex> =
+        std::sync::LazyLock::new(|| Regex::new(r"^SBO:\d{7}$").unwrap());
+    matches_pattern(value, &PATTERN)
 }
 
 /// Checks that a given value conforms to the **XML 1.0 ID** syntax.
-pub(crate) fn matches_xml_id_pattern(value: &Option<String>) -> bool {
-    let pattern = formatcp!(
-        "^[{0}_:][{0}{1}.\\-_:{2}{3}]*$",
-        xml_definitions::build_letter_group(),
-        xml_definitions::build_digit_group(),
-        xml_definitions::build_combining_char_group(),
-        xml_definitions::build_extender_group(),
-    );
-    let pattern = Regex::new(pattern).unwrap();
-    matches_pattern(value, &pattern)
+pub(crate) fn matches_xml_id_pattern(value: Option<&str>) -> bool {
+    static PATTERN: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        let pattern = formatcp!(
+            "^[{0}_:][{0}{1}.\\-_:{2}{3}]*$",
+            xml_definitions::build_letter_group(),
+            xml_definitions::build_digit_group(),
+            xml_definitions::build_combining_char_group(),
+            xml_definitions::build_extender_group(),
+        );
+        // The pattern is built from the constant ranges of `xml_definitions`, so the compile
+        // cannot fail. It runs once per process: this check runs for every `metaid` of every
+        // element, and compiling the ranges per call was the dominant cost of validating a
+        // corpus (measured at the time of the change: the corpus walk of the release suite
+        // took ~56 s with a per-call compile and ~3 s with this one).
+        Regex::new(pattern).unwrap()
+    });
+    matches_pattern(value, &PATTERN)
 }
 
 /// Checks that a given value conform to the **UnitSId** syntax, which is the same as **SId** syntax.
-pub(crate) fn matches_unit_sid_pattern(value: &Option<String>) -> bool {
+pub(crate) fn matches_unit_sid_pattern(value: Option<&str>) -> bool {
     matches_sid_pattern(value)
 }
 
@@ -266,7 +281,7 @@ pub(crate) fn apply_rule_10311(
     xml_element: &XmlElement,
     issues: &mut Vec<SbmlIssue>,
 ) {
-    if !matches_unit_sid_pattern(&unit_sid) {
+    if !matches_unit_sid_pattern(unit_sid.as_deref()) {
         let message = format!(
             "The [{attr_name}] attribute value ('{0}') does not conform to the syntax of UnitSId data type.",
             unit_sid.unwrap()
@@ -296,10 +311,15 @@ pub(crate) fn apply_rule_10313(
     let Some(unit_ref) = unit_ref else {
         return;
     };
-    // TODO: could be optimized - make efficient passing of the vector of unit definition identifiers or use global variable or something else
-    let unit_definition_ids = Model::for_child_element(xml_element)
-        .unwrap()
-        .unit_definition_identifiers();
+    // An element outside a `<model>` has no unit definitions its attribute could name, so the
+    // rule cannot be checked for it. The walk reaches every caller of this check from a model,
+    // but the check itself answers for any element it is given.
+    let Some(model) = Model::for_child_element(xml_element) else {
+        return;
+    };
+    // The identifiers are re-collected per call: models hold a handful of unit definitions, and
+    // the corpus walk shows no measurable cost in collecting them per attribute.
+    let unit_definition_ids = model.unit_definition_identifiers();
 
     if !unit_definition_ids.contains(&unit_ref) && BaseUnit::try_from(unit_ref.as_str()).is_err() {
         let message = format!(

@@ -8,7 +8,8 @@ use sbml_macros::{SBase, XmlWrapper};
 use std::str::FromStr;
 use strum_macros::{Display, EnumString};
 
-/// Unit representation
+/// The `<unit>` element of the SBML core specification: one base unit raised to an exponent
+/// and scaled, the item of a [`UnitDefinition`](crate::core::UnitDefinition) list.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "unit", namespace = NS_SBML_CORE)]
 pub struct Unit(XmlElement);
@@ -47,8 +48,14 @@ impl XmlDefault for Unit {
     }
 }
 
-/// Set of pre-defined base units that are allowed for unit definition
-#[derive(Debug, Display, EnumString, PartialEq)]
+/// The base units a `<unit>` element's `kind` attribute can name (Section 4.4.2): the units
+/// SBML pre-declares, from which every other unit is built by a
+/// [`UnitDefinition`](crate::core::UnitDefinition).
+///
+/// Every variant's name is its written form, so the type round-trips through `Display` and
+/// `FromStr`, and each name is a valid [`SId`], which is what a property that takes a unit
+/// (an `SId` naming a `UnitDefinition` or one of these names) is checked against.
+#[derive(Debug, Display, EnumString, PartialEq, Eq, Hash, Clone, Copy)]
 pub enum BaseUnit {
     /// The `ampere` value.
     #[strum(serialize = "ampere")]
@@ -152,9 +159,15 @@ pub enum BaseUnit {
 }
 
 impl From<BaseUnit> for SId {
+    /// Convert a base unit into the identifier that names it.
+    ///
+    /// # Panics
+    ///
+    /// The names of the [`BaseUnit`] variants are valid identifiers by construction (they are
+    /// lower-case ASCII words), so this conversion cannot fail; it panics if that invariant
+    /// is ever broken by a new variant.
     fn from(value: BaseUnit) -> Self {
-        // This should never fail because we know the strings used as units.
-        SId::try_from(value.to_string()).unwrap()
+        SId::try_from(value.to_string()).expect("The name of a BaseUnit variant is a valid SId.")
     }
 }
 

@@ -9,7 +9,7 @@ use crate::xml::{
 };
 use sbml_macros::{SBase, XmlWrapper};
 
-/// Individual compartment definition
+/// The `<compartment>` element of the SBML core specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "compartment", namespace = NS_SBML_CORE)]
 pub struct Compartment(XmlElement);
@@ -43,7 +43,11 @@ impl Compartment {
         self.optional_sbml_property("size")
     }
 
-    /// TODO: implement units lookup in model according to documentation
+    /// The `units` attribute of this `<compartment>` element: the unit of its `size`.
+    ///
+    /// A compartment without the attribute inherits the unit its `spatialDimensions` selects
+    /// from the `volumeUnits`, `areaUnits` and `lengthUnits` of the
+    /// [`Model`](crate::core::Model) (Section 4.2.4).
     pub fn units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_sbml_property("units")
     }
