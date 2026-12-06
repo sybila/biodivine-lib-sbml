@@ -695,6 +695,44 @@ fn a_dimension_size_must_be_scalar() {
     only("arrays-20205", &text);
 }
 
+/// ### Rule arrays-20204
+/// The pass reads the model by namespace, not by tag alone.
+///
+/// A stray child that spells its tag `model` in a namespace no specification defines is the type
+/// check's report (core rule 10102), and it must not replace the real model: the dimension names the
+/// parameter `n` of the real model, and a pass that indexes the stray instead would report it as
+/// naming no object of the model.
+#[test]
+fn a_stray_model_tag_does_not_replace_the_real_model() {
+    let text = format!(
+        r#"<sbml xmlns="{CORE}" level="3" version="1" xmlns:arrays="{ARRAYS}" arrays:required="true"
+                     xmlns:foo="http://example.com/foo">
+             <foo:model/>
+             <model id="m">
+               <listOfParameters><parameter id="n" value="3" constant="true"/></listOfParameters>
+               <listOfSpecies>
+                 <species id="A" compartment="c" hasOnlySubstanceUnits="false"
+                          boundaryCondition="false" constant="false">
+                   <arrays:listOfDimensions>
+                     <arrays:dimension arrays:id="i" arrays:size="n" arrays:arrayDimension="0"/>
+                   </arrays:listOfDimensions>
+                 </species>
+               </listOfSpecies>
+               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+             </model>
+           </sbml>"#
+    );
+    // The stray child is the only report: `10102` for it, and nothing of the package, because
+    // `n` is a real parameter of the real model.
+    assert_eq!(
+        issues_of(&text)
+            .into_iter()
+            .map(|it| it.rule().to_string())
+            .collect::<Vec<_>>(),
+        vec!["10102".to_string()]
+    );
+}
+
 // ---------------------------------------------------------------------------------------------
 // The Index class
 // ---------------------------------------------------------------------------------------------

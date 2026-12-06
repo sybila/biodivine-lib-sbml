@@ -63,7 +63,8 @@
 //!    so it is read and written as raw XML rather than implemented as a second specification.
 //!  * **Two requirements of the package have no rule id**, and the crate reports neither: a
 //!    `definitionUrl` is required on a statistic of kind `externalParameter`, and a span's lower end
-//!    must not exceed its upper end. A consumer compares the two values itself.
+//!    must not exceed its upper end at the initial conditions of the model. A consumer compares the
+//!    two values itself.
 //!
 //! ## Where to read next
 //!
@@ -96,12 +97,23 @@
 //! `https://co.mbine.org/specifications/sbml.level-3.version-1.distrib.version-1.release-1`.
 //!
 //! The schema beside it is older than the release and was never withdrawn from the repository: it
-//! defines four elements: two classes of its own (`drawFromDistribution` and `distribInput`) and two
-//! containers, beside an `uncertainty` whose content is an UncertML document instead of statistics. A
+//! defines four elements: two classes of its own (`drawFromDistribution` and `distribInput`), the
+//! list of the inputs (`listOfDistribInputs`), and an `uncertainty` whose content is an UncertML
+//! document instead of statistics. A
 //! document that uses that shape is still a document the repository ships
 //! (`RelaxNG/test-data/distrib/distrib-example1.xml` and `distrib-example2.xml`), so the draft's
 //! classes are typed as well (`DrawFromDistribution` and `DistribInput`, beside the shared
-//! `Uncertainty`), and every accessor says which of the two shapes it reads. No document of the compiled corpus binds the
+//! `Uncertainty`), and every accessor says which of the two shapes it reads. No rule of the
+//! release's appendix names the draft's classes, so the schema's own constraints are what the crate
+//! checks them against, and a violation is reported under the crate's fallbacks: the content model
+//! (an empty `<distrib:listOfDistribInputs>`, a second `<distrib:drawFromDistribution>` under one
+//! `<functionDefinition>`) under core rule `10102`, the same fallback a span's content model uses,
+//! and a `distribInput` without the `index` the schema requires under the library's `SANITY_CHECK`
+//! lint. The draft's `distribInput` also carries a `distrib:id`, which the document pass checks for
+//! uniqueness under `distrib-10301` although that rule names the release's classes, because the
+//! schema types the attribute as the same `SId` in the same identifier space; the syntax is not
+//! checked, because the `distrib-10302` row of the value-rule table lists the release's classes
+//! only. No document of the compiled corpus binds the
 //! package at all, so every rule here is checked against documents copied from the specification and
 //! against documents the tests build.
 //!
@@ -183,10 +195,12 @@
 //!  * a child of a `<distrib:listOfUncertParameters>` is reported under `distrib-20310`, one sentence
 //!    for both namespaces.
 //!
-//! One rule is checked on a class its text does not name, and it is the only such case: rule
-//! `distrib-20308` is about the `units` attribute "on an UncertParameter", and an `UncertSpan` carries
-//! the attribute by inheritance, so the crate checks the value on both classes and reports it under
-//! that id. The alternative was a second id nobody states. The unique-child half of `distrib-20304` is
+//! One rule is checked on a class its text does not name, and it is the only such case among the
+//! release's classes: rule `distrib-20308` is about the `units` attribute "on an UncertParameter",
+//! and an `UncertSpan` carries the attribute by inheritance, so the crate checks the value on both
+//! classes and reports it under that id. (The schema draft's `distribInput` extends the same
+//! treatment to its `distrib:id`, as the draft paragraph records.) The alternative was a second id
+//! nobody states. The unique-child half of `distrib-20304` is
 //! not applied to a span for the opposite reason (the rule names the parameter class and no other rule
 //! states the span's content model), which is the entry above.
 //!

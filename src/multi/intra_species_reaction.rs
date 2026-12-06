@@ -4,7 +4,7 @@
 //! package adds a second reading for a reaction that happens *inside* a single species: a bond
 //! forms or breaks between two components of one composed species, so the reactant and the product
 //! are components of the same species rather than species of the compartment (Multi Package,
-//! Version 1 Release 1.1.2, Section 3.21).
+//! Version 1 Release 2, Section 3.21).
 //!
 //! The element is written as a child of the model's `listOfReactions` with the package's own name:
 //! `<multi:intraSpeciesReaction>` instead of `<reaction>`. Its content model is the content model of
@@ -34,7 +34,9 @@ use sbml_macros::{SBase, XmlWrapper};
 pub struct IntraSpeciesReaction(XmlElement);
 
 impl IntraSpeciesReaction {
-    /// Creates a new `<multi:intraSpeciesReaction>` element with the given `id` in `compartment`.
+    /// Creates a new `<multi:intraSpeciesReaction>` element with the given `id` in `compartment`,
+    /// and `reversible` set to `false` (the attribute is required on the core element this one
+    /// shares its content model with, and a new reaction is not reversible).
     pub fn new(document: Document, id: &SId, compartment: &SId) -> Self {
         let reaction = IntraSpeciesReaction::new_empty(document);
         reaction.id().set_some(id);

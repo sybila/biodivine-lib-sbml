@@ -12,7 +12,7 @@
 //! that its semantics are required (rule `multi-20103`), so a document declares `multi:required="true"`.
 //!
 //! This page adapts the *SBML Level 3 Package Specification: Multistate, Multicomponent and
-//! Multicompartment Species*, Version 1 Release 1.1.2 (April 2020), by its listed contributors, among
+//! Multicompartment Species*, Version 1 Release 2 (17 April 2020), by its listed contributors, among
 //! them Bastian R. Angermann, Frank Bergmann, Michael L. Blinov and Andreas Dräger; the text is reused
 //! with the permission of the SBML Editors, whose attribution is on the [crate root](crate).
 //!
@@ -85,9 +85,13 @@
 //! Two rules are each half checked by a table and half by the document pass: `multi-21203` and
 //! `multi-21405`.
 //!
-//! describes none of them. `spec-coverage/coverage.md` prints 156 for this package because its
-//! generator does not strip comment lines and cannot see the `\st{}` wrapper the struck rules use;
-//! the module documentation and the rule-list test use the 151 the appendix states.
+//! One requirement of one rule is deliberately left unchecked: rule `multi-21303` makes
+//! `multi:bindingStatus` required on an outward binding site together with `multi:component`, but
+//! the row of the element tables that reports the rule enforces only `multi:component`, because the
+//! corpus's own pass documents state a site with a component and no status
+//! (`multi-21213-pass-00-01`, `multi-21305-pass-00-01`), and
+//! [`OutwardBindingSite::binding_status`](crate::multi::OutwardBindingSite::binding_status)
+//! therefore reads the attribute as optional.
 //!
 //! | what the rules are about | how they are checked |
 //! | --- | --- |
@@ -113,11 +117,15 @@
 //! `multi-21904` to `multi-21906`, `multi-22004`), the compartment type/instance split (`multi-20304`,
 //! `multi-20305`, `multi-22005`, `multi-22006`) and the content of the two composite containers
 //! (`multi-20202`, `multi-21212`, `multi-21213`, `multi-21214`, `multi-21216`).
+//!
 //! ### The ids the appendix no longer states
 //!
 //! These ids are struck out or commented out in the appendix of the released specification, so
 //! they are not rules of the package and this crate describes none of them. They are listed because
-//! the coverage matrix counts some of them, and a reader who compares the two lists should know why.
+//! the coverage matrix counts five of them: `spec-coverage/coverage.md` prints 156 rules for this
+//! package rather than the 151 the appendix states, because its generator does not strip the
+//! appendix's comment lines, and the extra five are the commented-out ids that still literally read
+//! `\validRule{multi-…}` (the other six are wrapped in `\st{}`, which the generator cannot see).
 //!
 //! | rule |
 //! | --- |

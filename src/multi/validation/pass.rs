@@ -11,7 +11,7 @@
 //! the relation between two objects, which is why each one names both sides.
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::constants::namespaces::NS_MULTI;
+use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of, NS_MULTI};
 use crate::core::{
     Compartment, Model, Parameter, Reaction, SBase, SId, SimpleSpeciesReference, Species,
 };
@@ -41,8 +41,9 @@ pub(crate) fn validate_multi(
     };
     let index = ModelIndex::new(model);
 
-    // The pass grows with the model (and faster than linearly, since the index looks objects up by
-    // scanning its lists), so every helper accounts for each object it visits.
+    // The pass grows with the model, and faster than linearly where a rule resolves a component:
+    // the resolution scans the lists of the container once per reference (the identifier lookups
+    // themselves are the index's maps), so every helper accounts for each object it visits.
     element_local_checks(&index, issues, check)?;
     identifier_checks(&index, issues, check)?;
     species_type_checks(&index, issues, check)?;
@@ -62,38 +63,34 @@ fn declares_package(root: &XmlElement) -> bool {
         .namespace_declarations()
         .into_values()
         .flatten()
-        .any(|binding| {
-            crate::constants::namespaces::is_package_namespace_of(binding.uri(), NS_MULTI.0)
-        })
+        .any(|binding| is_package_namespace_of(binding.uri(), NS_MULTI.0))
 }
 
 /// The `<model>` child of the document root, if it has one.
+///
+/// The element is matched by namespace as well as by tag name. A stray child that spells its tag
+/// `model` in a namespace no specification defines is the type check's report (core rule 10102), and
+/// matching it here would silently skip the real model, because this function answers one element.
+/// The groups and arrays passes read their model the same way, for the same reason.
 fn model_of(root: &XmlElement) -> Option<XmlElement> {
-    root.child_elements()
-        .into_iter()
-        .find(|it| it.tag_name().as_str() == "model")
+    root.child_elements().into_iter().find(|it| {
+        it.tag_name().as_str() == "model"
+            && it
+                .element()
+                .namespace()
+                .is_some_and(|namespace| is_core_namespace(namespace.uri()))
+    })
 }
 
 /// ### Rule multi-20101
 /// "In all SBML documents using the multi package, the `SBML` object must have the `multi:required`
 /// attribute."
 ///
-/// The crate decides whether a document uses the package from the presence of that attribute (the
-/// same shape as `groups-20101`), so the check reads the root and asks whether the namespace is
-/// declared without it.
+/// The crate decides whether a document uses the package from the declaration of one of the
+/// package's namespaces (the same shape as `groups-20101`), so the check reads the root and asks
+/// whether the namespace is declared without the attribute.
 fn check_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    let declared = root
-        .element()
-        .namespace_declarations()
-        .into_values()
-        .flatten()
-        .any(|binding| {
-            crate::constants::namespaces::is_package_namespace_of(binding.uri(), NS_MULTI.0)
-        });
-    if !declared {
-        return;
-    }
-    if multi_attribute(root, "required").is_some() {
+    if !declares_package(root) || multi_attribute(root, "required").is_some() {
         return;
     }
     issues.push(SbmlIssue::new(
@@ -211,9 +208,9 @@ fn multi_attribute(element: &XmlElement, name: &str) -> Option<String> {
         .into_iter()
         .find_map(|(attribute, value)| {
             (attribute.local_name_str() == name
-                && attribute.namespace().is_some_and(|it| {
-                    crate::constants::namespaces::is_package_namespace_of(it.uri(), NS_MULTI.0)
-                }))
+                && attribute
+                    .namespace()
+                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_MULTI.0)))
             .then(|| value.as_str().to_string())
         })
 }
@@ -305,12 +302,6 @@ impl ModelIndex {
 
     /// The component a rule names, looked up in the species type that has to contain it.
     ///
-    /// The package lets a component be named three ways: by the identifier of a species type
-    /// instance, by the identifier of a component index, or by the identifier of the species type
-    /// itself (for a component that occurs once). All three are looked up in the *same* species type,
-    /// which is what "contains" means in the rules.
-    /// The component a rule names, looked up in the species type that has to contain it.
-    ///
     /// The package lets a component be named four ways, and all four occur in the corpus:
     ///
     ///  * the identifier of a species type instance of the container;
@@ -319,6 +310,9 @@ impl ModelIndex {
     ///  * the identifier of a species type the container has an instance of, which names any
     ///    occurrence of that type. The pass documents of the specification use this spelling for a
     ///    group of states that belongs to a nested component.
+    ///
+    /// All four are looked up in the *same* species type, which is what "contains" means in the
+    /// rules.
     fn component(&self, container: &SpeciesType, name: &str) -> Option<Component> {
         if container.is_instance::<MultiSpeciesType>() {
             if let Some(it) = self

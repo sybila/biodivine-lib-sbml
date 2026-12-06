@@ -12,14 +12,18 @@
 //! with the compartment that holds it) are not in this module: each of them needs an index of the
 //! whole model, which no single element can build.
 //!
-//! ## What the walk does not reach
+//! ## How the walk reaches an [`IntraSpeciesReaction`]
 //!
-//! An [`IntraSpeciesReaction`] is a child of the model's `listOfReactions`, whose typed list is a
-//! list of core [`Reaction`](crate::core::Reaction) objects: the core walk skips an item that is not a core `reaction`
-//! (the element name and the namespace both differ), so the element is never type-checked as a
-//! reaction and never validated as an `SBase`. Its content model and its rules are checked by the
-//! package's document pass, which reaches it by name. A caller reads it by downcasting an item of
-//! `Model::reactions`: `try_downcast::<IntraSpeciesReaction>`.
+//! An [`IntraSpeciesReaction`] is a child of the model's `listOfReactions`, whose typed list hands
+//! out every item as a core [`Reaction`](crate::core::Reaction). The generic list walk skips the
+//! multi item (its two filters match core `reaction` elements only), but the model's own walk does
+//! not leave the element unvalidated: it casts each item of the list to the class and runs the two
+//! walks this module generates for it, so the element is validated as an `SBase` and type-checked
+//! under the row of its own name (its content-model rules are `multi-21601` and `multi-21602`)
+//! rather than under the `reaction` row. The rules of the document pass that read a reaction's
+//! species references (`multi-10202`, `multi-21702`, `multi-21904` to `multi-21906`) reach it
+//! through the same list, which the pass reads without the filter. A caller reads it by
+//! downcasting an item of `Model::reactions`: `try_downcast::<IntraSpeciesReaction>`.
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
@@ -43,10 +47,12 @@ use std::collections::HashSet;
 
 /// Validates the containers a package object owns, and the objects inside them.
 ///
-/// The macros exist because sixteen classes of the package share the shape "an `SBase` and its
-/// lists": writing the same `if let Some(list) = ... .get()` block sixteen times would be the
-/// duplication this crate's table mechanisms exist to avoid, and the accessors are the one thing
-/// that differs between the classes.
+/// The macros exist because the walks of this module differ only in their accessors: an object is
+/// validated as an `SBase` and each container it owns is handed to the same walk, so writing the
+/// `if let Some(list) = ... .get()` block by hand for every class would be the duplication this
+/// crate's table mechanisms exist to avoid. The three macros below generate the walks of the
+/// fourteen classes whose shape is one of theirs; the group of states and the supertype its items
+/// are read as, whose walks are written out by hand below, are the other two.
 macro_rules! validate_containers {
     ($object:expr, $issues:ident, $identifiers:ident, $meta_ids:ident, $check:ident, [$($child:ident),* $(,)?]) => {
         $(

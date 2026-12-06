@@ -18,7 +18,7 @@
 //! alpha, which the specification checkout leaves undated. It is a draft whose appendix prints its rule
 //! ids from a counter and whose author list names Leandro Watanabe; the text is reused with the
 //! permission of the SBML Editors, whose full attribution is on the [crate root](crate). Its "Syntax"
-//! chapter is the class model and its "Examples" chapter has six worked models.
+//! chapter is the class model and its "Examples" chapter has five worked models.
 //!
 //! ## Example
 //!

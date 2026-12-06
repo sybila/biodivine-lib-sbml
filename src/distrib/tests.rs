@@ -5,6 +5,7 @@
 //! `test-inputs/distrib/`; `test-inputs/README.md` records the source, the SHA-256 and the
 //! generation of the package each one belongs to. The documents that violate a rule are built in
 //! `validation::tests`, because a document that breaks exactly one rule is deliberately invalid.
+use crate::constants::namespaces::URL_UNCERTML;
 use crate::core::{SBase, Species};
 use crate::distrib::{
     DistribInput, DrawFromDistribution, UncertParameter, UncertSpan, UncertStatistic, Uncertainty,
@@ -351,7 +352,7 @@ fn the_schema_generation_reads_a_distribution_drawn_from_a_function() {
     let payload = draw.payload();
     assert_eq!(payload.len(), 1);
     assert_eq!(payload[0].tag_name(), "UncertML");
-    assert_eq!(payload[0].namespace_url(), "http://www.uncertml.org/3.0");
+    assert_eq!(payload[0].namespace_url(), URL_UNCERTML);
     assert!(
         !payload[0].child_elements().is_empty(),
         "The payload holds the distribution itself."
@@ -378,7 +379,7 @@ fn the_schema_generation_reads_an_uncertainty_of_an_sbase_object() {
     assert!(uncertainty.uncert_parameters().get().is_none());
     let payload = uncertainty
         .xml_element()
-        .child_elements_filtered(|it| it.namespace_url().as_str() == "http://www.uncertml.org/3.0");
+        .child_elements_filtered(|it| it.namespace_url().as_str() == URL_UNCERTML);
     assert_eq!(payload.len(), 1, "The UncertML payload is one element.");
 }
 

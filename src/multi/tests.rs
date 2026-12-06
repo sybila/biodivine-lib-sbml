@@ -1,7 +1,9 @@
 //! The tests of the `multi` module: the typed walk, the fixtures, and the negative case.
 //!
 //! The fixtures live in `test-inputs/multi/`; `test-inputs/README.md` says where each of them comes
-//! from. The rule-by-rule tests are in `validation/tests.rs`, next to the checks they exercise.
+//! from. The rule-by-rule tests are the firing tables further down in this file: one document per
+//! checked rule, with the table rules in one batch and the rules of the document pass
+//! (`crate::multi::validation`) in the other.
 use crate::core::{SId, Species};
 use crate::multi::{
     AbstractSpeciesFeature, BindingSiteSpeciesType, MultiSpeciesType, Relation, SpeciesFeature,
@@ -2500,4 +2502,43 @@ fn a_missing_or_malformed_attribute_does_not_stop_the_document_pass() {
             .unwrap_or_else(|error| panic!("{case}: validation cannot be cancelled here: {error}"));
         assert!(!issues.is_empty(), "{case}: the problem is reported");
     }
+}
+
+/// The document pass of the package reads the model by namespace, not by tag alone.
+///
+/// A stray child that spells its tag `model` in a namespace no specification defines is the type
+/// check's report (core rule 10102), and it must not replace the real model: the species names the
+/// species type `nope`, which the real model does not define, and a pass that found the stray child
+/// instead would silently skip that report. The groups and arrays passes read their model the same
+/// way, for the same reason.
+#[test]
+fn a_stray_model_tag_does_not_replace_the_real_model() {
+    let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1"
+                xmlns:foo="http://example.com/foo"
+                level="3" version="1" multi:required="true">
+             <foo:model/>
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="c" constant="true" multi:isType="false"/>
+               </listOfCompartments>
+               <listOfSpecies>
+                 <species id="s" compartment="c" hasOnlySubstanceUnits="false"
+                          boundaryCondition="false" constant="false" multi:speciesType="nope"/>
+               </listOfSpecies>
+             </model>
+           </sbml>"#;
+    let document = Sbml::read_str(source).expect("the document is well formed");
+    let issues = document
+        .validate()
+        .expect("This validation is not cancelled.");
+    let mut rules: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
+    rules.sort_unstable();
+    // The stray child is the type check's report, and the species type of the real model's species
+    // is the pass's: both are visible, neither silences the other.
+    assert_eq!(
+        rules,
+        vec!["10102", "multi-21202"],
+        "the pass must read the real model, not the stray child"
+    );
 }

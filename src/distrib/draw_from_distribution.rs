@@ -14,9 +14,9 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The released package specification replaces this mechanism with an uncertainty attached to any
 /// `SBase` object; see [`crate::distrib`] for the two generations.
 ///
-/// The content of the element is the distribution itself, in the vocabulary of UncertML
-/// (`http://www.uncertml.org/3.0`), plus the inputs the distribution is parameterised by. Neither is
-/// typed:
+/// The content of the element is the distribution itself, in the vocabulary of UncertML (the
+/// namespace the crate's `URL_UNCERTML` constant names), plus the inputs the distribution is
+/// parameterised by. Neither is typed:
 ///
 ///  * the inputs are [`DistribInput`] objects of the package, under the optional
 ///    [`distrib_inputs`](DrawFromDistribution::distrib_inputs) list;
