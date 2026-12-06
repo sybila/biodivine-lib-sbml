@@ -9,7 +9,7 @@
         <listOfInitialAssignments>
             <initialAssignment symbol="A">
             </initialAssignment>
-            <initialAssignment symbol="delta_M">
+            <initialAssignment symbol="the_reference">
             </initialAssignment>
         </listOfInitialAssignments>
         <listOfCompartments>
@@ -29,7 +29,7 @@
         <listOfReactions>
             <reaction id="R1" reversible="false" fbc:lowerFluxBound="LB_R1" fbc:upperFluxBound="UB_R1">
                 <listOfReactants>
-                    <speciesReference species="A" constant="true" stoichiometry="1"/>
+                    <speciesReference id="the_reference" species="A" constant="true" stoichiometry="1"/>
                 </listOfReactants>
                 <listOfProducts>
                     <speciesReference species="B" constant="true" stoichiometry="1"/>

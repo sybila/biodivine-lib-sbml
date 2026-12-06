@@ -51,8 +51,8 @@ impl QualOutput {
     }
 }
 
-/// The `qual:transitionEffect` of an output (Qual Package, Section 3.3): what the transition does
-/// to the species the output refers to.
+/// The `qual:transitionEffect` of an output (Qual Package, Section 3.6.2, "The `Output` class"):
+/// what the transition does to the species the output refers to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TransitionOutputEffect {
     /// The transition produces the species, i.e. raises its level.
@@ -68,25 +68,29 @@ impl TryFrom<String> for TransitionOutputEffect {
         match value.to_lowercase().as_str() {
             "production" => Ok(TransitionOutputEffect::Production),
             "assignmentlevel" => Ok(TransitionOutputEffect::AssignmentLevel),
-            _ => Err(format!("'{value}' is not valid TransitionInputEffect type")),
+            _ => Err(format!(
+                "'{value}' is not valid TransitionOutputEffect type"
+            )),
         }
     }
 }
 
 impl Display for TransitionOutputEffect {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        let str = match self {
+        f.write_str(match self {
             TransitionOutputEffect::Production => "production",
             TransitionOutputEffect::AssignmentLevel => "assignmentLevel",
-        };
-
-        write!(f, "{}", str)
+        })
     }
 }
 
 impl XmlPropertyType for TransitionOutputEffect {
     fn try_get(value: Option<&str>) -> Result<Option<Self>, String> {
         match value {
+            // An unparsable value is an error, not "no value": the attribute is present and the
+            // value-rule table reports it (`qual-20605`); swallowing the error would make the
+            // walk treat an output whose required effect is unreadable as if the effect were
+            // simply absent.
             Some(value) => match TransitionOutputEffect::try_from(value.to_string()) {
                 Ok(output_effect) => Ok(Some(output_effect)),
                 Err(message) => Err(message),
@@ -96,6 +100,6 @@ impl XmlPropertyType for TransitionOutputEffect {
     }
 
     fn set(&self) -> Option<String> {
-        Some(self.to_string().clone())
+        Some(self.to_string())
     }
 }

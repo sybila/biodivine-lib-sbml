@@ -1151,6 +1151,49 @@ fn allowed_child_rule_id(tag_name: &str, child_namespace: &str) -> Option<&'stat
             _ => {}
         }
     }
+    if crate::constants::namespaces::is_package_namespace_of(child_namespace, "qual") {
+        // The package halves of the Qual classes' content models. A transition states which
+        // children of its own namespace it takes as a matter of cardinality (`qual-20405`, the
+        // same rule the missing-list report uses - the choice the groups rows make for a
+        // group's package half), and a function term's own rule states its package half
+        // verbatim (`qual-20804`: "A FunctionTerm object may contain exactly one MathML
+        // qual:math element. No other elements from the SBML Level 3 Qualitative Models
+        // namespace are permitted on a FunctionTerm"). The four other leaf classes state no
+        // package half at all - no rule of the package's appendix says which elements of the
+        // Qual namespace a qualitativeSpecies, an input, an output or a defaultTerm may
+        // contain - so a stray Qual child of one of those keeps the generic report (core rule
+        // 10102) rather than a core-half rule whose text does not say it, the same choice the
+        // Dynamic Structures rows make for their two leaf classes.
+        match tag_name {
+            "transition" => return Some("qual-20405"),
+            "functionTerm" => return Some("qual-20804"),
+            "qualitativeSpecies" | "input" | "output" | "defaultTerm" => return None,
+            _ => {}
+        }
+    }
+    if crate::constants::namespaces::is_package_namespace_of(child_namespace, "fbc") {
+        // The package halves of the FBC classes' content models. An objective states which
+        // children of its own namespace it takes as a matter of cardinality (`fbc-20506`: "may
+        // contain one and only one instance of the ListOfFluxObjectives elements. No other
+        // elements from the SBML Level 3 Flux Balance Constraints namespaces are permitted on
+        // an Objective object"), and the two operator classes and the association state their
+        // whole content model the same way (`fbc-21003` and `fbc-21103` for the operators,
+        // `fbc-20805` for the association: "must have one and only one of the concrete
+        // Association objects"). The three leaf classes state no package half at all - no rule
+        // of the package's appendix says which elements of the FBC namespace a fluxObjective, a
+        // geneProductRef or a geneProduct may contain - so a stray FBC child of one of those
+        // keeps the generic report (core rule 10102) rather than a package rule whose text
+        // does not say it, the same choice the Qual and Dynamic Structures rows make for
+        // their leaf classes.
+        match tag_name {
+            "objective" => return Some("fbc-20506"),
+            "geneProductAssociation" => return Some("fbc-20805"),
+            "and" => return Some("fbc-21003"),
+            "or" => return Some("fbc-21103"),
+            "fluxObjective" | "geneProductRef" | "geneProduct" => return None,
+            _ => {}
+        }
+    }
     tag_to_allowed_child_rule_id(tag_name)
 }
 
@@ -1173,14 +1216,48 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfEventAssignments" => Some("21223"),
         "listOfLocalParameters" => Some("21128"),
         //fbc  package
+        //  The content rules of the package. The classes that state their content model in two
+        //  rules have their core half here ("may have the optional SBML Level 3 Core subobjects
+        //  for notes and annotations. No other elements from the SBML Level 3 Core namespaces
+        //  are permitted", `fbc-20502` for an objective, `fbc-20602` for a fluxObjective,
+        //  `fbc-20802` for a geneProductAssociation, `fbc-20902`, `fbc-21002`, `fbc-21102` and
+        //  `fbc-21202` for the rest), and `allowed_child_rule_id` above answers their package
+        //  half from the child's namespace. The containers state their whole content model in
+        //  one sentence ("may only contain X objects", `fbc-20204` for a listOfObjectives,
+        //  `fbc-20211` for a listOfGeneProducts, `fbc-20508` for a listOfFluxObjectives), so
+        //  one row answers a child of any namespace - the convention the `qual` and `fbc`
+        //  list rows follow.
         "listOfFluxObjectives" => Some("fbc-20508"),
-        "geneProductAssociation" => Some("fbc-20805"),
-        //qual package
-        "transition" => Some("20406"),
+        "listOfObjectives" => Some("fbc-20204"),
+        "listOfGeneProducts" => Some("fbc-20211"),
+        "objective" => Some("fbc-20502"),
+        "fluxObjective" => Some("fbc-20602"),
+        "geneProductAssociation" => Some("fbc-20802"),
+        "geneProductRef" => Some("fbc-20902"),
+        "and" => Some("fbc-21002"),
+        "or" => Some("fbc-21102"),
+        "geneProduct" => Some("fbc-21202"),
+        // qual: the content rules of the package. The classes that state their content model in
+        // two rules have their core half here ("may have the optional SBML Level 3 Core
+        // subobjects for notes and annotations. No other elements from the SBML Level 3 Core
+        // namespaces are permitted", `qual-20302` for a qualitativeSpecies, `qual-20402` for a
+        // transition, `qual-20502`, `qual-20602`, `qual-20702` and `qual-20802` for the rest),
+        // and `allowed_child_rule_id` above answers their package half from the child's
+        // namespace. The containers state their whole content model in one sentence ("may only
+        // contain X objects", `qual-20203` for a listOfTransitions, `qual-20204` for a
+        // listOfQualitativeSpecies, `qual-20407`/`qual-20408`/`qual-20409` for the three lists a
+        // transition holds), so one row answers a child of any namespace.
+        "listOfTransitions" => Some("qual-20203"),
+        "listOfQualitativeSpecies" => Some("qual-20204"),
+        "qualitativeSpecies" => Some("qual-20302"),
+        "transition" => Some("qual-20402"),
         "listOfInputs" => Some("qual-20407"),
         "listOfOutputs" => Some("qual-20408"),
         "listOfFunctionTerms" => Some("qual-20409"),
-        "functionTerm" => Some("qual-20804"),
+        "input" => Some("qual-20502"),
+        "output" => Some("qual-20602"),
+        "defaultTerm" => Some("qual-20702"),
+        "functionTerm" => Some("qual-20802"),
         //layout package
         //  The appendix states each class's content model in two rules: the core half ("may have
         //  the optional SBML Level 3 Core subobjects for notes and annotations. No other elements
@@ -1348,6 +1425,13 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "boundingBox" => Some("layout-21303"),
         "curve" => Some("layout-21403"),
         "listOfFunctionTerms" => Some("qual-20409"),
+        // qual: the requirement a transition's own rule states ("A Transition must have one and
+        // only one instance of the ListOfFunctionTerms objects", `qual-20405`), and the two
+        // emptiness rules of the package's containers (`qual-20202` for the two lists a model
+        // holds, `qual-20406` for the two lists a transition holds).
+        "transition" => Some("qual-20405"),
+        "listOfQualitativeSpecies" | "listOfTransitions" => Some("qual-20202"),
+        "listOfInputs" | "listOfOutputs" => Some("qual-20406"),
         // The required children of a curve segment are not in this table: the two variants require
         // different points, and only the discriminator says which variant an element is. The check
         // in `layout::validation::curve` owns them and reports the variant's rule id
@@ -1385,6 +1469,13 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         // exactly one MathML math element", and the same id reports the required half and the unique
         // half of that sentence.
         "index" => Some("arrays-20306"),
+        // fbc: the one required child of the package. Rule `fbc-20506` says an `Objective` "may
+        // contain one and only one instance of the ListOfFluxObjectives elements", which is the
+        // requirement the `REQUIRED_CHILDREN` row of an objective states, and the same id reports
+        // the required half and the unique half of that sentence. The two gene product containers
+        // state no numbered rule of their own (no `fbc-2XXXX` id says a `listOfObjectives` or a
+        // `listOfGeneProducts` must not be empty), so their missing item keeps the generic report.
+        "objective" => Some("fbc-20506"),
         _ => None,
     }
 }
@@ -1423,6 +1514,16 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         ("model", "listOfTransitions") | ("model", "listOfQualitativeSpecies") => {
             Some("qual-20201")
         }
+        // fbc: the one container an objective holds (`fbc-20506`, the same rule that reports the
+        // missing one), and the operands of an association (`fbc-20805`, the rule that says "one
+        // and only one of the concrete Association objects" and thereby states the cardinality
+        // of the whole content model). The operands of an `<and>` or an `<or>` are not unique
+        // children - the two classes take "two or more" of the three names - so their duplicates
+        // keep the cardinality rules of the package's own pass (`fbc-21003`, `fbc-21103`).
+        ("objective", "listOfFluxObjectives") => Some("fbc-20506"),
+        ("geneProductAssociation", "geneProductRef")
+        | ("geneProductAssociation", "and")
+        | ("geneProductAssociation", "or") => Some("fbc-20805"),
         // multi: the one list a model may hold once, and the four of a species type. The two lists a
         // species may hold, and the one a product species reference may hold, have no rule of their
         // own in the package: the schema wraps each in a single `optional` element and the appendix

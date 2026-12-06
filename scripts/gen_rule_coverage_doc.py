@@ -98,9 +98,12 @@ GAPS = {
     "corpus binds it, so `src/dyn` says which documents its rules are checked against.",
     ("3", "2", "dyn"): "See the Level 3 Version 1 note: the appendix is the same 50 ids at both "
     "levels, and the checkout has no Version 2 schema and no Version 2 namespace.",
-    ("3", "1", "fbc"): "The FBC package has a typed module and 20 of its rules are enabled, but the "
-    "remaining bar rules (the ones that unlock the most documents) are not implemented; the report "
-    "names the cut point of that work.",
+    ("3", "1", "fbc"): "The FBC package has a typed module and 32 of its rules are enabled. Of the "
+    "ones that are not, the largest group is the Version 3 rules this crate does not model (the "
+    "user-defined constraints), the second is the `..01` core-attribute halves of the classes, "
+    "which the crate reports under each class's own attribute rule as the closest available id, "
+    "and the rest are the value rules of the attribute sets and the identifier-union rule "
+    "`fbc-10301`, which needs a document pass the per-element walk cannot offer.",
     ("3", "1", "groups"): "The package has a typed module (`src/groups`), and the rules this crate "
     "checks are the ones a reader of one element can answer (the attributes each class permits and "
     "requires, the content model of each class, the value of `groups:kind` and the syntax of the two "
@@ -128,9 +131,13 @@ GAPS = {
     "the `\\st{...}` wrapper of six rules that are no rules of the release, so 156 = 147 + 4 + 5 and "
     "151 = 156 - 5. The corpus consequence is measured by `scripts/full_corpus_parity.sh` against "
     "`scripts/full-corpus-baseline/`.",
-    ("3", "1", "qual"): "The Qual package has a typed module and its transition/term structure is "
-    "checked; the rules about the *values* of a qualitative model (the level ranges and the term "
-    "semantics) are partly implemented.",
+    ("3", "1", "qual"): "The Qual package has a typed module (`src/qual`) and its structure is "
+    "checked: the element tables decide the attributes, children and containers each class permits "
+    "or requires, and the per-element rules decide the references (a compartment, a qualitative "
+    "species) and the level ranges. The rules that are not reported are the ones about the *values* "
+    "of a qualitative model (the term semantics and the levels a transition may assign) and the "
+    "identifier uniqueness the package extends (`qual-10301`), which needs a document-wide "
+    "collection the per-element walk cannot offer.",
     ("3", "1", "render"): "The Rendering package is modelled as a raw-DOM pass-through only: its "
     "elements are readable and editable and the general structural rules apply, but it has no typed "
     "wrappers and no package-specific validation (238 specification rules, zero corpus events).",

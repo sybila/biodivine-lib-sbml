@@ -56,12 +56,12 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [comp](#package-comp) | yes | 101 | 59 | 59 | 0 | 42 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
-| [fbc](#package-fbc) | yes | 109 | 37 | 4 | 0 | 72 | rule table |
+| [fbc](#package-fbc) | yes | 109 | 47 | 16 | 0 | 62 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
 | [layout](#package-layout) | yes | 145 | 125 | 58 | 0 | 20 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
-| [qual](#package-qual) | yes | 72 | 41 | 16 | 0 | 31 | rule table |
+| [qual](#package-qual) | yes | 72 | 51 | 28 | 0 | 21 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
 | [req](#package-req) | yes | 17 | 12 | 12 | 0 | 5 | module page |
 | [spatial](#package-spatial) | no, out of scope | 336 | 0 | 0 | 0 | 336 | lint |
@@ -168,11 +168,16 @@ not a design decision.
 ## Package: fbc
 
 Typed, with a ruled boundary: `src/constraint` types the Version 2 element set (gene products,
-objectives, flux bounds) and reports 37 of the 109 ids the appendix in this checkout uses, of which
-`validated-rules.txt` compares 4. The appendix belongs to the Version 3 sources, and the ids are shared
-across the three versions, so the number mixes versions in a way the module can only describe: the 72
-that are not reported are the Version 3 rules and the bar rules, which [rule
-coverage](crate::documentation::rule_coverage) lists by id. Version 1 is
+objectives, flux bounds) and reports 47 of the 109 ids the appendix in this checkout uses, of which
+`validated-rules.txt` compares 16. The appendix belongs to the Version 3 sources, and the ids are shared
+across the three versions, so the number mixes versions in a way the module can only describe: the 62
+that are not reported are, in decreasing size, the Version 3 rules this crate does not model (the
+user-defined constraints, plus the rules the Version 3 appendix itself retired), the `..01`
+core-attribute halves of the classes (each reported under the class's own attribute rule as the
+closest available id), the value rules of the attribute sets and the container emptiness rule
+`fbc-20507`, the `fbc-10101`/`fbc-10102` namespace rules, and the identifier-union rule `fbc-10301`,
+which needs a document pass the per-element walk cannot offer; [rule
+coverage](crate::documentation::rule_coverage) lists every id. Version 1 is
 partly typed (`listOfFluxBounds` has no type). Read [`crate::constraint`](crate::constraint) next.
 
 ## Package: fbc version 3
@@ -213,9 +218,11 @@ comment-out ids together, eleven of them). Read
 
 ## Package: qual
 
-Typed: `src/qual`, all 11 elements. 41 of its 72 rules are reported, 16 of them compared: the module
+Typed: `src/qual`, all 11 elements. 51 of its 72 rules are reported, 28 of them compared: the module
 checks the attribute sets, the content models, the value spaces of the enumerated attributes and the
-reference resolution, and the rest need the logical model the transitions define. Read
+reference resolution, and the rest need the logical model the transitions define or the document
+pass an identifier rule of the whole model takes (`qual-10301`, the shape `crate::multi`'s
+identifier check has and this package does not). Read
 [`crate::qual`](crate::qual) next.
 
 ## Package: render
