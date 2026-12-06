@@ -31,9 +31,11 @@ impl DistribInput {
     /// The `distrib:id` attribute: the identifier the UncertML payload of the enclosing
     /// `<distrib:drawFromDistribution>` refers to.
     ///
-    /// It is a `distrib:id`, so it lives in the package's identifier space and is added to the
-    /// identifiers of the model (rule `distrib-10301`); its syntax is an `SId` (rule
-    /// `distrib-10302`).
+    /// It is a `distrib:id`, so it lives in the package's identifier space: the document pass checks
+    /// it for uniqueness against the identifiers of the model, under rule `distrib-10301` — a rule
+    /// whose text names the release's classes, but the draft schema types this attribute as the same
+    /// `SId` in the same identifier space. The syntax is not checked: the `distrib-10302` row of the
+    /// value-rule table lists the release's classes only.
     pub fn id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("id", NS_DISTRIB, NS_DISTRIB)
     }
@@ -45,7 +47,9 @@ impl DistribInput {
     }
 
     /// The `distrib:index` attribute: the zero-based position of the function parameter this input
-    /// supplies. The attribute is required by the schema and its type is a non-negative integer.
+    /// supplies. The attribute is required by the schema and its type is a non-negative integer, so a
+    /// `distribInput` without it (or with a value no `u32` reads) is reported under the library's
+    /// `SANITY_CHECK` lint — no rule of the release's appendix names the draft's classes.
     pub fn index(&self) -> OptionalSbmlProperty<'_, u32> {
         self.optional_package_property("index", NS_DISTRIB, NS_DISTRIB)
     }
