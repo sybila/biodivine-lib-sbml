@@ -1912,16 +1912,21 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // add eight keys and their values (the two `SBase` children the macro carries grow every row of
     // three tables, which is where most of the 667 new names come from), and `drawFromDistribution`
     // joined the `functionDefinition` row of two tables.
+    //
+    // Re-measured when the Required Elements rows regained the distrib and arrays children of
+    // `SBase` that the child tables' header promises every hand-written row: the eight new
+    // allowed-child values and ten new unique-child values are the `listOfChangedMaths`/`changedMath`
+    // rows' four regained names and the `listOfUncertainties` row's arrays pair; no key count moved.
     assert_eq!(
-        checked, 3372,
-        "The element-name scan checked {checked} names instead of 3372."
+        checked, 3390,
+        "The element-name scan checked {checked} names instead of 3390."
     );
     assert_eq!(
         counts,
         BTreeMap::from([
             ("REQUIRED_CHILDREN", (46, 47)),
-            ("ALLOWED_CHILDREN", (149, 1546)),
-            ("UNIQUE_CHILDREN", (148, 1436)),
+            ("ALLOWED_CHILDREN", (149, 1554)),
+            ("UNIQUE_CHILDREN", (148, 1446)),
         ]),
         "The per-table key/value counts changed."
     );

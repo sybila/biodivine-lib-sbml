@@ -22,10 +22,11 @@
 //!    (`RelaxNG/sbml-core/sbml-core-v2.rng` includes the Level 3 Version 2 grammars).
 //!
 //! Six names the tables permit have no row, because no grammar in the checkout declares them:
-//! `bindingSiteSpeciesType`, `listOfUncertParameters`, `listOfUncertainties`, `uncertParameter` and
-//! `uncertSpan` (the spatial package, whose grammar in the checkout is a draft that predates the
-//! names the crate types), and `math`, which is deliberately absent: a `math` element outside the
-//! MathML namespace is reported by rule `10201` and the special case in
+//! `bindingSiteSpeciesType` (the `multi` grammar of the checkout is a draft that predates the
+//! name the crate types), the four release-shape uncertainty names `listOfUncertParameters`,
+//! `listOfUncertainties`, `uncertParameter` and `uncertSpan` (the `distrib` grammar of the
+//! checkout predates them), and `math`, which is deliberately absent: a `math` element outside
+//! the MathML namespace is reported by rule `10201` and the special case in
 //! [`crate::core::validation::type_check::validate_allowed_children`], so a row for it would make
 //! one child two reports.
 //!
@@ -56,7 +57,7 @@ pub(crate) struct ChildNamespace {
 
 /// Every element name the allowed-children tables permit, with the namespaces that define it.
 pub(crate) static CHILD_NAMESPACES: Map<&str, ChildNamespace> = phf_map! {
-"algebraicRule" => ChildNamespace { owners: &[""], core_in_level_2: false },
+    "algebraicRule" => ChildNamespace { owners: &[""], core_in_level_2: false },
     "annotation" => ChildNamespace { owners: &[""], core_in_level_2: false },
     "assignmentRule" => ChildNamespace { owners: &[""], core_in_level_2: false },
     "compartment" => ChildNamespace { owners: &[""], core_in_level_2: false },
@@ -205,7 +206,6 @@ pub(crate) static CHILD_NAMESPACES: Map<&str, ChildNamespace> = phf_map! {
     "transition" => ChildNamespace { owners: &["qual"], core_in_level_2: false },
     "changedMath" => ChildNamespace { owners: &["req"], core_in_level_2: false },
     "listOfChangedMaths" => ChildNamespace { owners: &["req"], core_in_level_2: false },
-
 };
 
 /// Whether `name` may be written in `namespace_url` in a document of `version`.
@@ -305,6 +305,46 @@ mod tests {
             shared,
             BTreeSet::from(["listOfSpeciesTypes", "speciesType"]),
             "the Level 2 core names that a Level 3 package also declares"
+        );
+    }
+
+    /// Every row of the table names a child some permitted-children row permits in some version.
+    ///
+    /// The test above is the forward direction (a permitted name has a row); this one is the
+    /// reverse (a row names a permitted name). A row whose name no table permits is dead weight
+    /// that misleads a reader into thinking the name appears somewhere, and one a package drops
+    /// from its content model should go with it.
+    #[test]
+    fn every_row_names_a_permitted_child() {
+        let mut permitted: BTreeSet<&str> = BTreeSet::new();
+        for version in [
+            LevelVersion::L2V1,
+            LevelVersion::L2V2,
+            LevelVersion::L2V3,
+            LevelVersion::L2V4,
+            LevelVersion::L2V5,
+            LevelVersion::L3V1,
+            LevelVersion::L3V2,
+        ] {
+            for element in ALLOWED_CHILDREN.keys() {
+                if let Some(children) = deltas::allowed_children(element, version) {
+                    permitted.extend(children.iter().copied());
+                }
+            }
+        }
+        for name in super::CHILD_NAMESPACES.keys() {
+            assert!(
+                permitted.contains(name),
+                "`{name}` has a namespace row but no permitted-children row names it in any \
+                 modelled version"
+            );
+        }
+        // The size of the table, pinned for the same reason the element tables' sizes are: the
+        // loops above iterate whatever the table contains, so a dropped row is invisible to them.
+        assert_eq!(
+            super::CHILD_NAMESPACES.len(),
+            149,
+            "the number of child-namespace rows"
         );
     }
 }

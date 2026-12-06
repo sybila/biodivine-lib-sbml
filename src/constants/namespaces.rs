@@ -1,5 +1,10 @@
-/// A "namespace" is just a pair of strings which specify the (1) default prefix
-/// and (2) namespace url.
+/// A namespace as this crate's tables name it: a `(prefix, url)` pair.
+///
+/// The prefix is the conventional prefix the crate *writes* a name of that namespace with, and it
+/// is empty for the namespaces a document binds as its default (the SBML core namespace and
+/// MathML). The URL is what a *read* compares, because a document may bind a namespace under any
+/// prefix it likes. The pairs this module defines as constants are the namespaces this crate writes
+/// with; the URLs a document may *use* are the URL sets, one per package.
 pub type Namespace = (&'static str, &'static str);
 
 /// The URL of the "core" SBML namespace.
@@ -144,8 +149,10 @@ pub(crate) fn document_package_namespace_for(
 ///
 /// # Panics
 ///
-/// Panics for a URL that is not a published core namespace. Callers test
-/// [`is_core_namespace`] first.
+/// Panics for a URL that is not shaped like an SBML namespace URL. Callers test
+/// [`is_core_namespace`] first. The package namespaces of Level 3
+/// (`.../levelN/versionM/<package>/versionK`) share the shape and parse as well; the generation
+/// check of the package table reads them through this function.
 pub(crate) fn level_version_of_namespace(url: &str) -> (u32, Option<u32>) {
     if url == "http://www.sbml.org/sbml/level1" {
         return (1, None);
@@ -503,12 +510,6 @@ pub(crate) fn uses_modelled_package_version(
     };
     document_package_namespace_for(xml_element.element(), (prefix, modelled)).1 == modelled
 }
-pub(crate) fn separate_prefix_name(name: &str) -> (&str, &str) {
-    match name.split_once(':') {
-        Some((prefix, local)) => (prefix, local),
-        None => ("", name),
-    }
-}
 
 /// The namespace of the **Groups** package, as the `(prefix, url)` pair this crate writes names
 /// with.
@@ -526,18 +527,21 @@ pub const NS_MULTI: Namespace = ("multi", URL_PACKAGE_MULTI);
 /// with.
 pub const NS_FBC: Namespace = ("fbc", URL_PACKAGE_FBC);
 
-/// The "core" HTML namespace. Default prefix for this namespace is empty.
+/// The HTML (XHTML) namespace, which an `annotation` or `notes` payload is written in. The crate
+/// writes it in the default (empty) prefix.
 pub const NS_HTML: Namespace = ("", URL_HTML);
 
-/// The MathML namespace. Default prefix for this namespace is empty.
-pub const NS_MATHML: (&str, &str) = ("", URL_MATHML);
+/// The MathML namespace, which a formula is written in. The crate writes it in the default (empty)
+/// prefix.
+pub const NS_MATHML: Namespace = ("", URL_MATHML);
 
 /// The XML Schema instance namespace, whose `xsi:type` attribute discriminates the variants of the
 /// layout `curveSegment` element.
 pub const NS_XSI: Namespace = ("xsi", URL_XSI);
 
-/// The "default" empty namespace. Default prefix for this namespace is empty.
-pub const NS_EMPTY: (&str, &str) = ("", URL_EMPTY);
+/// The empty namespace: the namespace of a name in a document that declares none. Its prefix and
+/// its URL are both empty.
+pub const NS_EMPTY: Namespace = ("", URL_EMPTY);
 
 /// Convert a `(prefix, url)` namespace pair into the `xml_dom` representation used by the
 /// underlying document.
@@ -576,6 +580,17 @@ pub(crate) fn qualified_name(
     .map_err(|it| it.to_string())
 }
 
+/// The `(prefix, local)` halves of a `prefix:local` name, with an empty prefix for a local name.
+///
+/// The rule tables name a package element or attribute as `prefix:local` (for example `fbc:strict`),
+/// and this is how such a name is taken apart before its halves are looked up.
+pub(crate) fn separate_prefix_name(name: &str) -> (&str, &str) {
+    match name.split_once(':') {
+        Some((prefix, local)) => (prefix, local),
+        None => ("", name),
+    }
+}
+
 /// Whether a namespace URL is a *well-formed* SBML namespace: the core namespace of a level and
 /// version, a package namespace of a Level 3 package (`.../level3/versionN/<package>/versionM`), or
 /// one of the published document roots.
@@ -583,9 +598,10 @@ pub(crate) fn qualified_name(
 /// The distinction matters for rule 10102, which is about an element or attribute "in an SBML
 /// namespace" that no specification defines: a URL under the SBML tree that is *not* shaped like a
 /// namespace of the standard (for example `http://www.sbml.org/sbml/version1`, which the corpus
-/// uses) is exactly that case, while a package namespace this crate does not model (spatial,
-/// multi, groups, fbc version 3, ...) is a namespace of the standard and its content is the
-/// package's business, not an error.
+/// uses) is exactly that case, while a package namespace whose content this crate holds no tables
+/// for (spatial, or a published version of a package it does model that is not the modelled one,
+/// such as FBC Version 3) is a namespace of the standard all the same, and what it may contain is
+/// that package's business, not an error.
 pub(crate) fn is_well_formed_sbml_namespace(url: &str) -> bool {
     if SBML_ROOT_NAMESPACES.contains(&url) || KNOWN_NAMESPACES.iter().any(|it| it.1 == url) {
         return true;
@@ -765,11 +781,12 @@ mod tests {
     /// name no namespace that is not registered.
     ///
     /// Registering a namespace is the first half of adding a package and the half no other gate
-    /// checks: a namespace added to [KNOWN_NAMESPACES] with nothing behind it passes all 21 gates of
-    /// `scripts/verify.sh` (measured in `reports/02-package-assessment.md` section 6.3), and what it
-    /// would break at run time is the typed view of a document, not a check. The test therefore
-    /// states the invariant in the direction that fails loudly: a namespace the crate says it knows
-    /// must have at least one element-table row or package-rule row that uses it.
+    /// checks: nothing in `scripts/verify.sh` compares the namespace table against the element
+    /// tables, so a namespace added to [KNOWN_NAMESPACES] with nothing behind it would pass every
+    /// gate, and what it would break at run time is the typed view of a document, not a check. The
+    /// test therefore states the invariant in the direction that fails loudly: a namespace the
+    /// crate says it knows must have at least one element-table row or package-rule row that uses
+    /// it.
     ///
     /// The other direction is here too, because it is the same invariant read backwards: a row of
     /// the tables that names a package prefix which is not a registered namespace describes an
@@ -970,8 +987,8 @@ mod tests {
             ("fbc", FBC_NAMESPACE_URLS[0])
         );
 
-        // A namespace that names no packaged the crate publishes a set for is returned unchanged:
-        // the function cannot lose a core, MathML or foreign namespace.
+        // A namespace that names no package the crate publishes a URL set for is returned
+        // unchanged: the function cannot lose a core, MathML or foreign namespace.
         for namespace in [NS_SBML_CORE, NS_MATHML, NS_XSI, NS_EMPTY] {
             assert_eq!(document_package_namespace_for(&root, namespace), namespace);
         }

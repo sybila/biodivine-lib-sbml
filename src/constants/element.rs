@@ -1,5 +1,30 @@
+//! The element tables: what each SBML element permits, requires and types.
+//!
+//! One row per element name, in five keyed tables: the attributes an element permits
+//! ([`ALLOWED_ATTRIBUTES`]), the ones it requires ([`REQUIRED_ATTRIBUTES`]), the children it
+//! permits ([`ALLOWED_CHILDREN`]) and requires ([`REQUIRED_CHILDREN`]), the children that may
+//! appear at most once ([`UNIQUE_CHILDREN`]), and the attributes whose values the type check
+//! reads ([`ATTRIBUTE_TYPES`]). The rows are the Level 3 Version 2 statement of the content
+//! models — the version this crate writes with — and every other modelled version is a delta
+//! against them ([`crate::constants::deltas`]).
+//!
+//! A permission these tables grant is a statement about a *name*, and a name is only half of an
+//! element: the namespaces that define an element of each permitted child name are the rows of
+//! [`crate::constants::child_namespaces`], and the check that reads both halves is
+//! [`crate::core::validation::type_check`]. The specification rules behind the rows are cited in
+//! the comments beside them, and the table tests at the end of this file pin the rows against
+//! each other so a hand-written row cannot drift from the ones the macros build.
 use phf::{phf_map, Map};
 
+/// The attributes every `SBase`-derived element permits, plus the ones a caller adds.
+///
+/// The first four names are the core half of every class's attribute set in Level 3 Version 2:
+/// `metaid` and `sboTerm` from the `SBase` class itself, and the core `id` and `name`, which
+/// Version 2 added to the classes that had neither (every `ListOf` container and `unit`). A row
+/// built from this macro therefore states "an `SBase` with these attributes"; the elements of the
+/// packages that give their classes no core `id` or `name` (groups, multi, distrib, dyn, arrays
+/// and the two rows of req) are written out by hand instead, so that the row does not claim a
+/// core attribute the specification does not grant.
 macro_rules! extended_sbase_attributes {
     ($($y:expr),*) => {
         &["id", "name", "sboTerm", "metaid", $($y),*]
@@ -101,9 +126,22 @@ macro_rules! model_children {
         )
     };
 }
+/// The attribute set of an `SBase` with nothing added: the base every row of [`ALLOWED_ATTRIBUTES`]
+/// starts from. See [`extended_sbase_attributes!`] for what the four names are.
 pub const ALLOWED_SBASE_ATTRIBUTES: &[&str] = extended_sbase_attributes!();
+/// The child set of an `SBase` with nothing added: the base every row of [`ALLOWED_CHILDREN`] starts
+/// from. See [`extended_sbase_children!`] for what the nine names are.
 pub const ALLOWED_SBASE_CHILDREN: &[&str] = extended_sbase_children!();
 
+/// The attributes each element permits, by local element name.
+///
+/// A row is the element's complete attribute set: the core names unprefixed, and a package's own
+/// names with the package prefix (`fbc:strict`, `qual:constant`). The whitelist half of rule 10102
+/// consults only the unprefixed names — an attribute a package adds lives in that package's
+/// namespace and is checked by the package's own rules — but a row still lists the prefixed ones,
+/// because the table is the crate's one statement of what an element permits. The required half of
+/// the same statement is [`REQUIRED_ATTRIBUTES`], and the names a version takes away are rows of
+/// [`crate::constants::deltas::ALLOWED_ATTRIBUTE_DELTAS`].
 pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  `comp:required` is comp's one attribute on a core element. It is listed and typed here, but
     //  not required: whether a document that declares the package must carry it is rule comp-20201
@@ -168,24 +206,33 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfEventAssignments" => ALLOWED_SBASE_ATTRIBUTES,
     "eventAssignment" => extended_sbase_attributes!("variable"),
     // layout package
-    "layout" => ALLOWED_SBASE_ATTRIBUTES,
+    "layout" => extended_sbase_attributes!("layout:id", "layout:name"),
     "listOfLayouts" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfCompartmentGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfSpeciesGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfReactionGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfAdditionalGraphicalObjects" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfTextGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "graphicalObject" => extended_sbase_attributes!("layout:metaidRef"),
-    "compartmentGlyph" => extended_sbase_attributes!("layout:metaidRef", "layout:compartment", "layout:order"),
-    "speciesGlyph" => extended_sbase_attributes!("layout:metaidRef", "layout:species"),
-    "reactionGlyph" => extended_sbase_attributes!("layout:metaidRef", "layout:reaction"),
+    //  Every glyph class of the package carries its identifier as `layout:id` — the required row
+    //  below says so, and the typed read of each class reads it — while an attribute with a
+    //  prefix is never checked against this table anyway (the whitelist half of rule 10102 only
+    //  consults the unprefixed names). The rows list the identifiers for the reason the req rows
+    //  below give: the table is the crate's statement of what an element permits, and a row that
+    //  omitted the one attribute every document writes would be read as a claim that it does not.
+    "graphicalObject" => extended_sbase_attributes!("layout:id", "layout:metaidRef"),
+    "compartmentGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:compartment", "layout:order"),
+    "speciesGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:species"),
+    "reactionGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:reaction"),
     "listOfSpeciesReferenceGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "generalGlyph" => extended_sbase_attributes!("layout:metaidRef", "layout:reference"),
+    "generalGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:reference"),
     "listOfReferenceGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
     "listOfSubGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "textGlyph" => extended_sbase_attributes!("layout:metaidRef", "layout:graphicalObject", "layout:text", "layout:originText"),
-    "speciesReferenceGlyph" => extended_sbase_attributes!("layout:speciesGlyph", "layout:metaidRef", "layout:speciesReference", "layout:role"),
-    "referenceGlyph" => extended_sbase_attributes!("layout:glyph", "layout:metaidRef", "layout:reference", "role"),
+    "textGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:graphicalObject", "layout:text", "layout:originText"),
+    "speciesReferenceGlyph" => extended_sbase_attributes!("layout:id", "layout:speciesGlyph", "layout:metaidRef", "layout:speciesReference", "layout:role"),
+    //  `role` is `layout:role` in the specification, like every attribute of the package: the
+    //  unprefixed spelling this row carried before could never appear in a legal document, and
+    //  as the one name the whitelist check actually consults it accepted the wrong one.
+    "referenceGlyph" => extended_sbase_attributes!("layout:id", "layout:glyph", "layout:metaidRef", "layout:reference", "layout:role"),
     "position" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
     "start" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
     "end" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
@@ -377,7 +424,8 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "index" => &["metaid", "sboTerm", "arrays:id", "arrays:name", "arrays:arrayDimension", "arrays:referencedAttribute"],
 };
 
-// <String> attributes are omitted as their value is always considered valid nevertheless the actual value
+// The value of a `<String>` attribute is whatever the document writes, so no type row states one;
+// the table types only the attributes whose values have a lexical space.
 pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     //distrib package
     //  The draft schema's `distrib:index` is a non-negative integer and no rule of the package
@@ -406,12 +454,12 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     "model" => &[("fbc:strict", "boolean")],
     "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
     "compartment" => &[("spatialDimensions", "double"), ("size", "double"), ("constant", "boolean"), ("multi:isType", "boolean")],
-        //  `charge` is not here: it is a Level 2 attribute (`species@charge`, deprecated in Level 2
+    //  `charge` is not here: it is a Level 2 attribute (`species@charge`, deprecated in Level 2
     //  Version 2 and absent from Level 3), so the type belongs to a version delta rather than to a
     //  base row. See `ATTRIBUTE_TYPE_DELTAS`.
     "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean")],
     "parameter" => &[("value", "double"), ("constant", "boolean")],
-        //  `lowerFluxBound` and `upperFluxBound` are attributes of the *Flux Balance Constraints*
+    //  `lowerFluxBound` and `upperFluxBound` are attributes of the *Flux Balance Constraints*
     //  package; the rows for them here spelled them without a prefix, so they could never match an
     //  attribute a document writes. The package's own value rules report a bad `fbc:lowerFluxBound`
     //  (`fbc-20703`).
@@ -488,6 +536,15 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     "speciesTypeComponentMapInProduct" => &[("multi:id", "sid")],
 };
 
+/// The attributes each element *must* carry, by local element name.
+///
+/// A row lists only the names the specification makes required — everything else in
+/// [`ALLOWED_ATTRIBUTES`] is optional. The check that reads this table is the presence half of the
+/// required-attribute rules, reported under the rule of the element (`20515` for a compartment);
+/// the requirement a version takes away (Level 2 makes most of them optional with a default) is a
+/// row of [`crate::constants::deltas::REQUIRED_ATTRIBUTE_DELTAS`], and a default the version gives
+/// to the attribute it makes optional is a row of
+/// [`crate::constants::deltas::ATTRIBUTE_DEFAULTS`].
 pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  `multi:required` is *not* a row here, for the reason comp's `comp:required` is not: whether a
     //  document that uses the package must carry the attribute is rule `multi-20101`, and a
@@ -647,6 +704,16 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "index" => &["arrays:arrayDimension", "arrays:referencedAttribute"],
 };
 
+/// The children each element *must* contain when it appears, by local element name.
+///
+/// The rows are the packages' statements: a container that must not be empty when present (the
+/// `listOf*` rows, each with the rule that says so in a comment), and the classes whose shape
+/// requires a child (a glyph's bounding box, a function term's `math`). The core states no row of
+/// its own: its "exactly one" requirements (a `unitDefinition`'s `listOfUnits`) are not modelled,
+/// and the requirements a *version* adds on top — Level 3 Version 1's `math` children and `model` —
+/// are rows of [`crate::constants::deltas::REQUIRED_CHILD_DELTAS`], which the validation layer
+/// keeps apart from this table (a row here stops the walk of the element; a version's row is a
+/// rule that does not).
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "layout" => &["dimensions"],
     "listOfLayouts" => &["layout"],
@@ -736,6 +803,16 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "index" => &["math"],
 };
 
+/// The children each element permits, by local element name.
+///
+/// A row is keyed by the child's *local* name alone, so a permission it grants is half of a
+/// statement: the namespaces that define an element of that name are the rows of
+/// [`crate::constants::child_namespaces`], and the check reads both halves (see
+/// [`validate_allowed_children`](crate::core::validation::type_check::validate_allowed_children)).
+/// Rows built from [`extended_sbase_children!`] carry the comp, req, distrib and arrays children of
+/// `SBase`; the rows written out by hand are the ones the macros cannot express, and each such row's
+/// comment says which of the `SBase` children it leaves out and why. The names a version adds to or
+/// takes from a row are [`crate::constants::deltas::ALLOWED_CHILD_DELTAS`].
 pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     // The SBML container is not derived from `SBase`, so it takes neither comp child; the model and
     // the package's two definition lists are its whole content model.
@@ -939,16 +1016,31 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     //  Written out rather than built from `extended_sbase_children!`, because that macro carries the
     //  `listOfChangedMaths` child of every `SBase`: the container may not hold itself, and a
     //  `changedMath` may hold no `listOfChangedMaths` at all (rule `req-20202`, and the specification
-    //  sentence the rule restates). The comp children stay, because comp extends `SBase` and states no
-    //  exception for these two elements.
+    //  sentence the rule restates). The comp, distrib and arrays children stay, because those
+    //  packages extend `SBase` and state no exception for these two elements (the arrays pair is
+    //  permitted here and reported by the package's own document pass when the element is one of the
+    //  classes rule `arrays-20106` names, which is how every macro-built row behaves).
     "listOfChangedMaths" => &[
         "notes",
         "annotation",
         "listOfReplacedElements",
         "replacedBy",
+        "listOfUncertainties",
+        "uncertainty",
+        "listOfDimensions",
+        "listOfIndices",
         "changedMath",
     ],
-    "changedMath" => &["notes", "annotation", "listOfReplacedElements", "replacedBy"],
+    "changedMath" => &[
+        "notes",
+        "annotation",
+        "listOfReplacedElements",
+        "replacedBy",
+        "listOfUncertainties",
+        "uncertainty",
+        "listOfDimensions",
+        "listOfIndices",
+    ],
     //multi package
     //  The item element of each container, and the children of the two classes that own a container.
     //  A `bindingSiteSpeciesType` is given the content model of a `speciesType` on purpose: rule
@@ -1064,7 +1156,10 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     //  The container of uncertainties is unique on any object (rule `distrib-20201`), and its row is
     //  written out for the reason the req rows give: the macro carries a single `uncertainty` child,
     //  and an item of *this* container must be allowed to repeat, so the item name may not be in the
-    //  row. The other four rows state the uniqueness of the two containers of a statistic (rule
+    //  row. The arrays pair is in the row like in every macro-built one, because the uniqueness of
+    //  the two containers (rules `arrays-20101` and `arrays-20109`) is this table's business; the
+    //  classes that may not carry them at all are the document pass's (rule `arrays-20106`). The
+    //  other four rows state the uniqueness of the two containers of a statistic (rule
     //  `distrib-20304`) and of the nested list of an uncertainty (rule `distrib-20403`).
     "listOfUncertainties" => &[
         "notes",
@@ -1073,6 +1168,8 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
         "replacedBy",
         "listOfChangedMaths",
         "listOfUncertainties",
+        "listOfDimensions",
+        "listOfIndices",
     ],
     "uncertainty" => extended_sbase_children!("listOfUncertParameters"),
     "uncertParameter" => extended_sbase_children!("math", "listOfUncertParameters"),
@@ -1187,9 +1284,29 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "member" => extended_sbase_children!(),
     //req package
     //  The items repeat, so neither row names an item; and neither names the `listOfChangedMaths`
-    //  child that the macro carries, for the reason the allowed-children rows give.
-    "listOfChangedMaths" => &["notes", "annotation", "listOfReplacedElements", "replacedBy"],
-    "changedMath" => &["notes", "annotation", "listOfReplacedElements", "replacedBy"],
+    //  child that the macro carries, for the reason the allowed-children rows give. The distrib
+    //  and arrays children are the ones the uniqueness check reads (rules `distrib-20201`,
+    //  `arrays-20101` and `arrays-20109`), so they are in both rows like in every macro-built one.
+    "listOfChangedMaths" => &[
+        "notes",
+        "annotation",
+        "listOfReplacedElements",
+        "replacedBy",
+        "listOfUncertainties",
+        "uncertainty",
+        "listOfDimensions",
+        "listOfIndices",
+    ],
+    "changedMath" => &[
+        "notes",
+        "annotation",
+        "listOfReplacedElements",
+        "replacedBy",
+        "listOfUncertainties",
+        "uncertainty",
+        "listOfDimensions",
+        "listOfIndices",
+    ],
     //multi package
     //  A container of the package holds repeated items, so its row lists no child; every class of
     //  the package that owns a container holds at most one of it, and the rows below are the ones
@@ -1239,8 +1356,13 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     ),
 };
 
-// There are no required children in SBML core level 3 version 1
-
+/// The MathML 2.0 elements that may appear inside a `math` element of an SBML document: the subset
+/// of core rule 10202. The one row is the whole table, because the rule compares every descendant
+/// of a `math` element against one flat set rather than a per-parent content model; the five
+/// elements Version 2 added (`implies`, `max`, `min`, `quotient`, `rem`) are absent from a Version 1
+/// document's set through [`crate::constants::deltas::MATHML_CHILD_DELTAS`], and the two elements
+/// the Arrays package adds are [`MATHML_PACKAGE_PERMITTED_ELEMENTS`], a widening that only a
+/// document declaring the package accepts.
 pub const MATHML_ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "math" => &["abs", "and", "annotation", "annotation-xml", "apply", "arccosh", "arccos", "arccoth",
                 "arccot", "arccsch", "arccsc", "arcsech", "arcsec", "arcsinh", "arcsin", "arctanh",
@@ -1252,6 +1374,11 @@ pub const MATHML_ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
                 "sep", "sinh", "sin", "tanh", "tan", "times", "true", "xor"]
 };
 
+/// The MathML elements that may carry each of the four SBML attributes of rule 10202's subset, by
+/// attribute name: the `encoding` of rule 10203, the `definitionURL` of rule 10204, the `type` of
+/// rule 10206 and the `units` of rule 10220. A child element an attribute does not permit is
+/// reported under the attribute's own rule by the math checks of
+/// [`crate::core::validation`].
 pub const MATHML_ALLOWED_CHILDREN_BY_ATTR: Map<&str, &[&str]> = phf_map! {
     "encoding" => &["csymbol", "annotation", "annotation-xml"],
     "definitionURL" => &["ci", "csymbol", "semantics"],
@@ -1259,6 +1386,9 @@ pub const MATHML_ALLOWED_CHILDREN_BY_ATTR: Map<&str, &[&str]> = phf_map! {
     "units" => &["cn"]
 };
 
+/// The `definitionURL` values a `csymbol` of the SBML core may carry: the four symbols of rule
+/// 10205. The values the packages add are [`MATHML_PACKAGE_DEFINITION_URLS`], and a `csymbol`
+/// carrying none of them is reported under the rule.
 pub const MATHML_ALLOWED_DEFINITION_URLS: &[&str] = &[
     "http://www.sbml.org/sbml/symbols/time",
     "http://www.sbml.org/sbml/symbols/delay",
@@ -1404,9 +1534,20 @@ pub(crate) const MATHEMATICAL_IDENTIFIER_EXTENSIONS: &[MathematicalIdentifierExt
         local_scope: Some(("transition", "listOfInputs", "input")),
     }];
 
+/// The values the `type` attribute of a `cn` element may carry: the four of rule 10207. A value
+/// outside the set is reported under the rule by the math checks of
+/// [`crate::core::validation`].
 pub const MATHML_ALLOWED_TYPES: &[&str] = &["e-notation", "real", "integer", "rational"];
 
-// source: https://www.w3.org/TR/MathML2/chapter4.html#contm.funopqual
+/// The operators of the MathML 2.0 subset that take one argument, per rule 10218.
+///
+/// The list is the specification's own table of unary operators
+/// (<https://www.w3.org/TR/MathML2/chapter4.html#contm.funopqual>), and `minus` is in it *and* in
+/// the binary one, because a minus is either a negation or a subtraction. The typed read of the
+/// subset answers an operator's argument count from the two lists
+/// ([`MathOperator::arity`](crate::math::MathOperator::arity)): an operator in neither is an
+/// N-ary one (`plus`, `and`, `max`, ...), whose argument count the rule does not constrain, so
+/// there is deliberately no third list of them.
 pub const MATHML_UNARY_OPERATORS: &[&str] = &[
     "factorial",
     "minus",
@@ -1459,7 +1600,11 @@ pub const MATHML_UNARY_OPERATORS: &[&str] = &[
     "card",
 ];
 
-// source: https://www.w3.org/TR/MathML2/chapter4.html#contm.funopqual
+/// The operators of the MathML 2.0 subset that take two arguments, per rule 10218; the source is
+/// the specification's own table
+/// (<https://www.w3.org/TR/MathML2/chapter4.html#contm.funopqual>). See
+/// [`MATHML_UNARY_OPERATORS`] for the two names the two lists share and for how an operator in
+/// neither list is classified.
 pub const MATHML_BINARY_OPERATORS: &[&str] = &[
     "quotient",
     "divide",
@@ -1476,118 +1621,147 @@ pub const MATHML_BINARY_OPERATORS: &[&str] = &[
     "outerproduct",
 ];
 
-/*
-
-   This is currently unused, but will become relevant once we start implementing
-   the MathML abstraction.
-
-   // source: https://www.w3.org/TR/MathML2/chapter4.html#contm.funopqual
-   pub const MATHML_NARY_OPERATORS: &[&str] = &[
-       "plus",
-       "times",
-       "max",
-       "min",
-       "gcd",
-       "lcm",
-       "mean",
-       "sdev",
-       "variance",
-       "median",
-       "mode",
-       "union",
-       "intersect",
-       "cartesianproduct",
-       "selector",
-       "and",
-       "or",
-       "xor",
-       "eq",
-       "neq",
-       "leq",
-       "lt",
-       "geq",
-       "gt",
-   ];
-
-*/
-
 #[cfg(test)]
 mod tests {
-    use super::{ALLOWED_CHILDREN, UNIQUE_CHILDREN};
+    use super::{
+        ALLOWED_ATTRIBUTES, ALLOWED_CHILDREN, ATTRIBUTE_TYPES, REQUIRED_ATTRIBUTES,
+        REQUIRED_CHILDREN, UNIQUE_CHILDREN,
+    };
 
-    /// The two children the Hierarchical Model Composition package adds to `SBase` are permitted on
+    /// The seven children the `SBase`-extending packages add to `SBase` itself are permitted on
     /// every `SBase`-derived element, so every row of the two child tables carries them.
     ///
     /// The rows are built from `extended_sbase_children!`, so a row that is written out by hand is
-    /// the way they can go missing - and a missing name reports a legal comp document as an unknown
-    /// child. The one exception is the `<sbml>` container, which is not derived from `SBase` and
-    /// therefore permits neither.
-    /// The three children the `SBase`-extending packages add to `SBase` are permitted on every
-    /// `SBase`-derived element, so every row of the two child tables carries them.
+    /// the way they can go missing - and a missing name reports a legal document as an unknown
+    /// child. The exceptions are decisions the rows state in place, each with the comment that says
+    /// why:
     ///
-    /// The rows are built from `extended_sbase_children!`, so a row that is written out by hand is
-    /// the way they can go missing - and a missing name reports a legal document as an unknown child.
-    /// There are five exceptions, and each is a decision the table states in place:
-    ///
-    ///  * `<sbml>` is not derived from `SBase` and permits none of the three;
-    ///  * `<listOfChangedMaths>` may not contain itself (a container holds statements);
-    ///  * `<changedMath>` may not carry a `listOfChangedMaths` at all: rule `req-20202` says so, and
+    ///  * `<sbml>` is not derived from `SBase` and permits none of the seven;
+    ///  * `<listOfChangedMaths>` may not contain itself (a container holds statements), and a
+    ///    `<changedMath>` may carry no `<listOfChangedMaths>` at all: rule `req-20202` says so, and
     ///    the specification's prose says why (the element has no mathematics of its own, so it may
-    ///    not itself have a `ChangedMath` child).
+    ///    not itself have a ChangedMath child);
+    ///  * `<listOfDimensions>` and `<listOfIndices>` name neither container: their content model is
+    ///    their item alone (rules `arrays-20102` and `arrays-20110`), while a container standing on
+    ///    *another* object is the macro's and the exceptions are the document pass's
+    ///    (`arrays-20106`);
+    ///  * the uniqueness row of `<listOfUncertainties>` may not name `uncertainty`, because the
+    ///    item of a list is the one child that repeats.
     #[test]
     fn every_sbase_element_permits_the_package_children() {
-        let package_children = ["listOfReplacedElements", "replacedBy", "listOfChangedMaths"];
-        for (element, children) in ALLOWED_CHILDREN.entries() {
-            match *element {
-                "sbml" => {
-                    for child in package_children {
-                        assert!(
-                            !children.contains(&child),
-                            "the <sbml> container is not derived from SBase and permits no <{child}>"
-                        );
-                    }
-                    continue;
-                }
-                "listOfChangedMaths" | "changedMath" => {
-                    // The two rows of the Required Elements package, written out above: they keep the
-                    // comp children and omit the req one, for the reason their row's comment gives.
-                    for child in ["listOfReplacedElements", "replacedBy"] {
-                        assert!(
-                            children.contains(&child),
-                            "<{element}> does not permit <{child}>"
-                        );
-                    }
-                    assert!(
-                        !children.contains(&"listOfChangedMaths"),
-                        "<{element}> must not permit a list of its own statements"
-                    );
-                    continue;
-                }
-                _ => {}
+        let package_children = [
+            "listOfReplacedElements",
+            "replacedBy",
+            "listOfChangedMaths",
+            "listOfUncertainties",
+            "uncertainty",
+            "listOfDimensions",
+            "listOfIndices",
+        ];
+        // Whether `element`'s hand-written rows leave `child` out on purpose. Only the rows named
+        // in the doc above are written out for this reason; every other row comes from the macro
+        // and carries all seven.
+        fn deliberately_absent(element: &str, child: &str) -> bool {
+            if element == "sbml" {
+                return true;
             }
+            if child == "listOfChangedMaths"
+                && matches!(element, "listOfChangedMaths" | "changedMath")
+            {
+                return true;
+            }
+            matches!(element, "listOfDimensions" | "listOfIndices")
+                && matches!(child, "listOfDimensions" | "listOfIndices")
+        }
+        for (element, children) in ALLOWED_CHILDREN.entries() {
             for child in package_children {
-                assert!(
+                assert_eq!(
                     children.contains(&child),
-                    "<{element}> does not permit <{child}>"
+                    !deliberately_absent(element, child),
+                    "the allowed-children row of <{element}> {} permit <{child}>",
+                    if deliberately_absent(element, child) {
+                        "must not"
+                    } else {
+                        "must"
+                    }
                 );
             }
         }
         for (element, children) in UNIQUE_CHILDREN.entries() {
-            if *element == "sbml" {
-                continue;
-            }
-            for child in ["listOfReplacedElements", "replacedBy"] {
-                assert!(
+            for child in package_children {
+                let absent = deliberately_absent(element, child)
+                    || (*element == "listOfUncertainties" && child == "uncertainty");
+                assert_eq!(
                     children.contains(&child),
-                    "<{element}> does not permit <{child}>"
-                );
-            }
-            if !matches!(*element, "listOfChangedMaths" | "changedMath") {
-                assert!(
-                    children.contains(&"listOfChangedMaths"),
-                    "<{element}> does not permit <listOfChangedMaths>"
+                    !absent,
+                    "the uniqueness row of <{element}> {} list <{child}>",
+                    if absent { "must not" } else { "must" }
                 );
             }
         }
+    }
+
+    /// The two halves of one statement must agree: a name the required table of an element lists is
+    /// a name the element's own permitted row carries. The layout rows once omitted the
+    /// `layout:id` their required row names, which is how the two halves drifted apart before this
+    /// test existed.
+    #[test]
+    fn every_required_name_is_permitted_by_the_same_row() {
+        for (element, required) in REQUIRED_ATTRIBUTES.entries() {
+            let allowed = ALLOWED_ATTRIBUTES
+                .get(*element)
+                .unwrap_or_else(|| panic!("no permitted-attribute row for <{element}>"));
+            for name in required.iter() {
+                assert!(
+                    allowed.contains(name),
+                    "<{element}> requires the attribute `{name}` its permitted row omits"
+                );
+            }
+        }
+        for (element, required) in REQUIRED_CHILDREN.entries() {
+            let allowed = ALLOWED_CHILDREN
+                .get(*element)
+                .unwrap_or_else(|| panic!("no permitted-children row for <{element}>"));
+            for name in required.iter() {
+                assert!(
+                    allowed.contains(name),
+                    "<{element}> requires the child <{name}> its permitted row omits"
+                );
+            }
+        }
+    }
+
+    /// The two child tables describe the same elements, with one deliberate exception: a
+    /// `curveSegment`'s points are the union of its two `xsi:type` variants, so no child of the
+    /// element is unique and the count is `layout::validation::curve`'s to check (see the comment
+    /// beside the curve segment rows above).
+    #[test]
+    fn the_two_child_tables_describe_the_same_elements() {
+        for element in ALLOWED_CHILDREN.keys() {
+            assert!(
+                *element == "curveSegment" || UNIQUE_CHILDREN.contains_key(element),
+                "<{element}> has a permitted-children row but no uniqueness row"
+            );
+        }
+        for element in UNIQUE_CHILDREN.keys() {
+            assert!(
+                ALLOWED_CHILDREN.contains_key(element),
+                "<{element}> has a uniqueness row but no permitted-children row"
+            );
+        }
+    }
+
+    /// The sizes of the six keyed tables, pinned. The consistency tests above iterate whatever the
+    /// tables happen to contain, so a row that is dropped entirely is invisible to them; the pin
+    /// turns a silent narrowing into a failure. When a row is added or removed on purpose, re-measure
+    /// and move the pin in the same change.
+    #[test]
+    fn the_table_sizes_are_the_measured_ones() {
+        assert_eq!(ALLOWED_ATTRIBUTES.len(), 150, "allowed-attribute rows");
+        assert_eq!(REQUIRED_ATTRIBUTES.len(), 93, "required-attribute rows");
+        assert_eq!(ATTRIBUTE_TYPES.len(), 49, "attribute-type rows");
+        assert_eq!(ALLOWED_CHILDREN.len(), 149, "allowed-children rows");
+        assert_eq!(REQUIRED_CHILDREN.len(), 46, "required-children rows");
+        assert_eq!(UNIQUE_CHILDREN.len(), 148, "unique-children rows");
     }
 }

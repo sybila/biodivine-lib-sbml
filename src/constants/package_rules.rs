@@ -33,7 +33,10 @@
 //! (`RelaxNG/sbml-layout/sbml-layout.rng`). A per-rule row cannot do that: it names the element and
 //! the attributes it permits, and it is added only where the specification states the constraint and
 //! the corpus can check it.
-use crate::constants::namespaces::{Namespace, NS_ARRAYS, NS_DISTRIB, NS_DYN, NS_MULTI};
+use crate::constants::namespaces::{
+    Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI,
+    NS_REQ,
+};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use std::collections::BTreeSet;
@@ -58,8 +61,9 @@ pub(crate) struct PackageAttributeRule {
 
 /// Every package-attribute rule of this crate, one row per rule.
 ///
-/// The list is ordered by rule id, and each row's documentation names the specification section the
-/// permitted set comes from.
+/// The list is grouped by package in the order the packages joined the crate (Layout, FBC, comp,
+/// Groups, Required Elements, multi, distrib, dyn, arrays), and each row - or the block comment
+/// that opens a package's rows - names the specification section the permitted set comes from.
 pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     // Layout, section 3.11: "A `<listOfSubGlyphs>` object may have the optional attributes `metaid`
     // and `sboTerm` defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
@@ -68,7 +72,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "layout-20813",
         element: "listOfSubGlyphs",
-        package: crate::constants::namespaces::NS_LAYOUT,
+        package: NS_LAYOUT,
         permitted: &[],
         message: "A <listOfSubGlyphs> object may have the optional attributes 'metaid' and \
                   'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace is \
@@ -81,7 +85,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "fbc-20509",
         element: "listOfFluxObjectives",
-        package: crate::constants::namespaces::NS_FBC,
+        package: NS_FBC,
         permitted: &[],
         message: "A <listOfFluxObjectives> object may have the optional 'metaid' and 'sboTerm' \
                   defined by SBML Level 3 Core; no attribute of the Flux Balance Constraints \
@@ -93,7 +97,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "fbc-20301",
         element: "species",
-        package: crate::constants::namespaces::NS_FBC,
+        package: NS_FBC,
         permitted: &["charge", "chemicalFormula"],
         message: "A <species> object may carry the optional attributes 'fbc:charge' and \
                   'fbc:chemicalFormula'; no other attribute of the Flux Balance Constraints \
@@ -105,7 +109,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "fbc-20702",
         element: "reaction",
-        package: crate::constants::namespaces::NS_FBC,
+        package: NS_FBC,
         permitted: &["lowerFluxBound", "upperFluxBound"],
         message: "A <reaction> object may carry the optional attributes 'fbc:lowerFluxBound' and \
                   'fbc:upperFluxBound'; no other attribute of the Flux Balance Constraints \
@@ -117,7 +121,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "fbc-20803",
         element: "geneProductAssociation",
-        package: crate::constants::namespaces::NS_FBC,
+        package: NS_FBC,
         permitted: &["id", "name"],
         message: "A <geneProductAssociation> object may carry the optional attributes 'fbc:id' \
                   and 'fbc:name'; no other attribute of the Flux Balance Constraints namespace is \
@@ -127,7 +131,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20103",
         element: "listOfReplacedElements",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &[],
         message: "A <listOfReplacedElements> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
     },
@@ -135,7 +139,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20209",
         element: "listOfModelDefinitions",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &[],
         message: "A <listOfModelDefinitions> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
     },
@@ -143,7 +147,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20210",
         element: "listOfExternalModelDefinitions",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &[],
         message: "A <listOfExternalModelDefinitions> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
     },
@@ -151,7 +155,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20505",
         element: "listOfSubmodels",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &[],
         message: "A <listOfSubmodels> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
     },
@@ -159,7 +163,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20506",
         element: "listOfPorts",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &[],
         message: "A <listOfPorts> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
     },
@@ -167,7 +171,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20606",
         element: "listOfDeletions",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &[],
         message: "A <listOfDeletions> object may carry the optional 'metaid' and 'sboTerm' of SBML Level 3 Core; no attribute of the comp namespace is permitted on it.",
     },
@@ -175,7 +179,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20607",
         element: "submodel",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &["id", "name", "modelRef", "timeConversionFactor", "extentConversionFactor"],
         message: "A <submodel> object carries 'comp:id' and 'comp:modelRef' and may carry 'comp:name', 'comp:timeConversionFactor' and 'comp:extentConversionFactor'; no other attribute of the comp namespace is permitted on it.",
     },
@@ -183,7 +187,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20303",
         element: "externalModelDefinition",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &["id", "name", "modelRef", "source", "md5"],
         message: "An <externalModelDefinition> object carries 'comp:id' and 'comp:source' and may carry 'comp:name', 'comp:modelRef' and 'comp:md5'; no other attribute of the comp namespace is permitted on it.",
     },
@@ -191,7 +195,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20713",
         element: "sBaseRef",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &["portRef", "idRef", "unitRef", "metaIdRef"],
         message: "An <sBaseRef> object points through one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef'; no other attribute of the comp namespace is permitted on it.",
     },
@@ -199,7 +203,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20803",
         element: "port",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &["id", "name", "idRef", "unitRef", "metaIdRef"],
         message: "A <port> object carries 'comp:id' and one of 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef', and may carry 'comp:name'; no other attribute of the comp namespace is permitted on it.",
     },
@@ -207,7 +211,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-20903",
         element: "deletion",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &["id", "name", "portRef", "idRef", "unitRef", "metaIdRef"],
         message: "A <deletion> object points through one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef' and may carry 'comp:id' and 'comp:name'; no other attribute of the comp namespace is permitted on it.",
     },
@@ -215,7 +219,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-21003",
         element: "replacedElement",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &["submodelRef", "portRef", "idRef", "unitRef", "metaIdRef", "deletion", "conversionFactor"],
         message: "A <replacedElement> object carries 'comp:submodelRef' and one of 'comp:portRef', 'comp:idRef', 'comp:unitRef', 'comp:metaIdRef' and 'comp:deletion', and may carry 'comp:conversionFactor'; no other attribute of the comp namespace is permitted on it.",
     },
@@ -223,7 +227,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "comp-21103",
         element: "replacedBy",
-        package: crate::constants::namespaces::NS_COMP,
+        package: NS_COMP,
         permitted: &["submodelRef", "portRef", "idRef", "unitRef", "metaIdRef"],
         message: "A <replacedBy> object carries 'comp:submodelRef' and one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef'; no other attribute of the comp namespace is permitted on it.",
     },
@@ -233,7 +237,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "groups-20303",
         element: "group",
-        package: crate::constants::namespaces::NS_GROUPS,
+        package: NS_GROUPS,
         permitted: &["kind", "id", "name"],
         message: "A <group> object carries 'groups:kind' and may carry 'groups:id' and \
                   'groups:name'; no other attribute of the Groups namespace is permitted on it.",
@@ -244,7 +248,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "groups-20310",
         element: "listOfMembers",
-        package: crate::constants::namespaces::NS_GROUPS,
+        package: NS_GROUPS,
         permitted: &["id", "name"],
         message: "A <listOfMembers> object may carry 'groups:id' and 'groups:name'; no other \
                   attribute of the Groups namespace is permitted on it.",
@@ -257,7 +261,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "groups-20403",
         element: "member",
-        package: crate::constants::namespaces::NS_GROUPS,
+        package: NS_GROUPS,
         permitted: &["id", "name", "idRef", "metaIdRef"],
         message: "A <member> object may carry 'groups:id', 'groups:name', 'groups:idRef' and \
                   'groups:metaIdRef', of which exactly one of the two references must be present; \
@@ -270,7 +274,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "req-20103",
         element: "listOfChangedMaths",
-        package: crate::constants::namespaces::NS_REQ,
+        package: NS_REQ,
         permitted: &[],
         message: "A <listOfChangedMaths> object may carry the optional 'metaid' and 'sboTerm' of \
                   SBML Level 3 Core; no attribute of the Required Elements namespace is permitted on \
@@ -283,7 +287,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     PackageAttributeRule {
         id: "req-20203",
         element: "changedMath",
-        package: crate::constants::namespaces::NS_REQ,
+        package: NS_REQ,
         permitted: &["id", "name", "changedBy", "viableWithoutChange"],
         message: "A <changedMath> object carries 'req:changedBy' and 'req:viableWithoutChange' and \
                   may carry 'req:id' and 'req:name'; no other attribute of the Required Elements \
@@ -539,7 +543,8 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         message: "A <compartmentReference> object carries 'multi:compartment' and may carry \
                   'multi:id' and 'multi:name'; no other attribute of the multi namespace is \
                   permitted on it.",
-    },    //distrib package
+    },
+    // distrib package
     //  The classes of the package state their permitted attribute set in the second half of a
     //  sentence whose first half is the core set, and the rows below are those halves. The two rules
     //  that also state a *required* attribute (`distrib-20303`, `distrib-20503`) are one row each,
@@ -612,7 +617,8 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         message: "An <uncertSpan> object must carry the attribute 'distrib:type' and may carry the \
                   ten optional attributes the class defines; no other attribute of the Distributions \
                   namespace is permitted on it.",
-    },    //dyn package
+    },
+    // dyn package
     //  The attribute halves of the package's rules. Three of the five rules name the permitted set
     //  and the required subset in one sentence (`dyn-20201`, `dyn-20302`, `dyn-20501`), so the row is
     //  the permitted set and the required attributes are a `REQUIRED_ATTRIBUTES` row; the other two
@@ -708,8 +714,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     },
 ];
 
-/// Reports the package attributes of `element` that its rules do not permit, and the
-/// `chemicalFormula` values that are not chemical formulas.
+/// Reports the package attributes of `element` that its rules do not permit.
 ///
 /// The check is one pass over the element's own attributes with no recursion, so it does not need a
 /// cancellation check of its own: the caller
@@ -717,8 +722,8 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
 /// cancellable walk of [`Sbml::validate`](crate::Sbml::validate), which checks the trigger at every
 /// element it visits.
 ///
-/// The attribute view lists a namespaced attribute once per spelling the document gives it, so both
-/// checks collapse the spellings first: what the specification constrains is the `(namespace, local
+/// The attribute view lists a namespaced attribute once per spelling the document gives it, so the
+/// check collapses the spellings first: what the specification constrains is the `(namespace, local
 /// name)` pair, and that pair is what the rule reports about.
 pub(crate) fn validate_package_attributes(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let tag_name = element.tag_name();
@@ -756,7 +761,7 @@ pub(crate) fn validate_package_attributes(element: &XmlElement, issues: &mut Vec
     }
 }
 
-/// Whether `element` carries a `fbc:chemicalFormula` whose value is not a chemical formula.
+/// Whether `formula` is a chemical formula as the FBC specification defines the attribute's value.
 ///
 /// ### Rule `fbc-20303`
 /// "The attribute `fbc:chemicalFormula` on a `Species` must have a value of data type `string`", and
@@ -958,8 +963,9 @@ mod tests {
     #[test]
     fn a_bad_chemical_formula_is_reported_under_fbc_20303_and_a_good_one_is_not() {
         // The rule has to reach a document of *any* published FBC version, because the syntax of the
-        // attribute is the same in all of them; the corpus's 17 failing documents bind the Version 1
-        // URL and its 3 passing ones do too.
+        // attribute is the same in all of them; the corpus's 17 failing documents are spread over the
+        // three published versions (eight bind Version 1, eight Version 2 and one Version 3) and its
+        // 3 passing ones are one per version.
         for formula in ["S2o1", "(N2)4", "H 2 O", "_H2O", "a0"] {
             let issues = issues_of(&species_document(formula, 0));
             assert!(
@@ -1081,10 +1087,10 @@ mod tests {
     }
 
     #[test]
-    fn every_row_names_a_registered_rule_and_an_element_of_its_package() {
+    fn every_row_names_a_registered_rule_of_its_package() {
         // A row is data, so the two things it can get wrong are its id (an id the crate cannot
-        // report would panic at the first document that reaches it) and its element (a row for an
-        // element the package does not own would never fire).
+        // report would panic at the first document that reaches it) and its package (a row whose id
+        // does not start with the package's name would misreport under another package's rule).
         for rule in super::PACKAGE_ATTRIBUTE_RULES {
             assert!(
                 RuleSet::CORE.get(rule.id).is_some(),
@@ -1104,4 +1110,149 @@ mod tests {
             );
         }
     }
+
+    /// Every row names an element the crate's element tables describe, so a mistyped element name -
+    /// the one mistake that would make a row dead, because the row only ever fires on the element
+    /// it names - fails here instead of silently checking nothing.
+    ///
+    /// `ci` is the exception the row for `multi-10201` needs: it is a MathML element, not an object
+    /// of the SBML class model, so the element tables have no row for it (the value-rule module
+    /// documents the same exception for its `multi:representationType` row).
+    #[test]
+    fn every_row_names_an_element_of_the_object_model() {
+        use crate::constants::deltas;
+        use crate::constants::version::LevelVersion;
+        for rule in super::PACKAGE_ATTRIBUTE_RULES {
+            if rule.element == "ci" {
+                continue;
+            }
+            assert!(
+                deltas::allowed_attributes(rule.element, LevelVersion::L3V2).is_some(),
+                "The element tables have no row for <{}>, so the row `{}` can never fire.",
+                rule.element,
+                rule.id
+            );
+        }
+    }
+
+    /// The table has the measured number of rows, so a row that is dropped fails a test instead of
+    /// silently narrowing what the crate checks.
+    ///
+    /// The count is 66 and not 65 rules: the two reference elements of the multi package
+    /// (`speciesReference` and `modifierSpeciesReference`) share the specification's one rule
+    /// `multi-21701`, so they are two rows of one rule.
+    #[test]
+    fn the_table_size_is_the_measured_one() {
+        assert_eq!(
+            super::PACKAGE_ATTRIBUTE_RULES.len(),
+            66,
+            "A row was added to or dropped from the attribute-rule table."
+        );
+    }
+
+    /// The comp and Required Elements rows fire on one document each: every element the rows name
+    /// carries an attribute its package does not permit.
+    ///
+    /// The rows of the other packages are pinned where their elements live - the `multi`, `arrays`,
+    /// `distrib` and `dyn` test modules keep a firing document per rule, and the corpus has a case
+    /// for every Layout, FBC and Groups row - but the comp module checks content models and
+    /// resolution rather than attribute sets, and `req` pins its two item rules elsewhere, so the
+    /// rows of the two packages that no other test exercises fire here.
+    #[test]
+    fn the_comp_and_req_rows_fire_on_a_planted_attribute() {
+        let reports_of = |document: &str| {
+            Sbml::read_str(document)
+                .expect("The test document is well formed.")
+                .validate()
+                .expect("The tests register no cancellation trigger.")
+                .into_iter()
+                .map(|issue| issue.rule())
+                .collect::<Vec<_>>()
+        };
+        for &(document, expected) in COMP_AND_REQ_FIRING_DOCUMENTS {
+            let reported = reports_of(document);
+            for rule in expected {
+                assert_eq!(
+                    reported.iter().filter(|it| *it == rule).count(),
+                    1,
+                    "`{rule}` on the document\n{document}"
+                );
+            }
+        }
+    }
+
+    /// One document per package for the firing test above: the rules each document's planted
+    /// attributes must fire, once each.
+    const COMP_AND_REQ_FIRING_DOCUMENTS: &[(&str, &[&str])] = &[
+        // The comp rows: one planted `comp:bogus` on every element the rows name.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 level="3" version="1" comp:required="true">
+               <comp:listOfModelDefinitions comp:bogus="x">
+                 <comp:modelDefinition id="d"/>
+               </comp:listOfModelDefinitions>
+               <comp:listOfExternalModelDefinitions comp:bogus="x">
+                 <comp:externalModelDefinition comp:id="e" comp:source="d.xml" comp:bogus="x"/>
+               </comp:listOfExternalModelDefinitions>
+               <model id="m">
+                 <comp:listOfSubmodels comp:bogus="x">
+                   <comp:submodel comp:id="s" comp:modelRef="d" comp:bogus="x">
+                     <comp:listOfDeletions comp:bogus="x">
+                       <comp:deletion comp:id="dd" comp:portRef="p" comp:bogus="x"/>
+                     </comp:listOfDeletions>
+                   </comp:submodel>
+                 </comp:listOfSubmodels>
+                 <comp:listOfPorts comp:bogus="x">
+                   <comp:port comp:id="p" comp:idRef="m" comp:bogus="x">
+                     <comp:sBaseRef comp:portRef="p" comp:bogus="x"/>
+                   </comp:port>
+                 </comp:listOfPorts>
+                 <listOfSpecies>
+                   <species id="sp" compartment="c" constant="false" hasOnlySubstanceUnits="false"
+                            boundaryCondition="false">
+                     <comp:listOfReplacedElements comp:bogus="x">
+                       <comp:replacedElement comp:submodelRef="s" comp:idRef="sp" comp:bogus="x"/>
+                     </comp:listOfReplacedElements>
+                     <comp:replacedBy comp:submodelRef="s" comp:idRef="sp" comp:bogus="x"/>
+                   </species>
+                 </listOfSpecies>
+               </model>
+             </sbml>"#,
+            &[
+                "comp-20103",
+                "comp-20209",
+                "comp-20210",
+                "comp-20303",
+                "comp-20505",
+                "comp-20506",
+                "comp-20606",
+                "comp-20607",
+                "comp-20713",
+                "comp-20803",
+                "comp-20903",
+                "comp-21003",
+                "comp-21103",
+            ],
+        ),
+        // The one Required Elements row: a planted `req:bogus` on the list the rule is about.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:req="http://www.sbml.org/sbml/level3/version1/req/version1"
+                 level="3" version="1" req:required="false">
+               <model id="m">
+                 <listOfSpecies>
+                   <species id="s" compartment="c" constant="false" hasOnlySubstanceUnits="false"
+                            boundaryCondition="false">
+                     <req:listOfChangedMaths req:bogus="x">
+                       <req:changedMath req:id="cm" req:viableWithoutChange="true"
+                                        req:changedBy="http://www.sbml.org/sbml/level3/version1/distrib/version1"/>
+                     </req:listOfChangedMaths>
+                   </species>
+                 </listOfSpecies>
+               </model>
+             </sbml>"#,
+            &["req-20103"],
+        ),
+    ];
 }

@@ -264,9 +264,20 @@ mod tests {
             level_version_of_namespace("http://www.sbml.org/sbml/level3/version2/core"),
             (3, Some(2))
         );
-        // Every published root has an entry (a root without one would panic in the resolution).
+        // Every published root resolves through the parser the resolution uses, and the version is
+        // optional only where one namespace covers two versions (Level 1's, the one set-shaped
+        // root): a root the parser rejects would panic there, and one that resolved no version
+        // although its level pins one would misreport rule 20103.
         for url in SBML_ROOT_NAMESPACES {
-            let _ = level_version_of_namespace(url);
+            let (level, version) = level_version_of_namespace(url);
+            assert!(
+                (1..=3).contains(&level),
+                "`{url}` names no published level."
+            );
+            assert!(
+                version.is_some() || level == 1,
+                "`{url}` resolves no version although its level pins one."
+            );
         }
     }
 
@@ -350,6 +361,94 @@ mod tests {
         assert_eq!(
             root_level_version(&root(r#"<sbml level="3" version="2"/>"#)),
             None
+        );
+    }
+
+    /// The versions each level of SBML has published, and the modelled pairs among them.
+    ///
+    /// Rule `20103` reads this table when a namespace does not name a version, and the modelled
+    /// pairs are the subset of it the crate has tables for: a pair in [`LevelVersion::ALL`] whose
+    /// version its level has not published is a contradiction, and so is a level the crate models
+    /// a pair of without listing the versions of that level.
+    #[test]
+    fn every_modelled_pair_is_a_published_one() {
+        assert_eq!(published_versions(1), &[1, 2]);
+        assert_eq!(published_versions(2), &[1, 2, 3, 4, 5]);
+        assert_eq!(published_versions(3), &[1, 2]);
+        assert!(
+            published_versions(4).is_empty(),
+            "no Level 4 of SBML exists."
+        );
+        for version in LevelVersion::ALL {
+            assert!(
+                published_versions(version.level()).contains(&version.version()),
+                "the modelled pair ({}, {}) is not a published one.",
+                version.level(),
+                version.version()
+            );
+        }
+    }
+
+    /// The document-level accessors apply the resolution rule through the element's document, and
+    /// a root that is not `<sbml>` resolves nothing.
+    ///
+    /// [`document_level_version`] and its base fallback [`document_level_version_or_base`] are what
+    /// the table lookups call, so this is the unit pin of the plumbing between them and
+    /// [`root_level_version`], whose rule the test above states. The pair of a document the crate
+    /// does not model stays invisible to both: nothing resolves, and only the base fallback has an
+    /// answer, which is the L3V2 pair the base tables describe.
+    #[test]
+    fn the_document_accessors_apply_the_rule_through_the_document() {
+        fn root_of(source: &str) -> XmlElement {
+            let document = Document::parse_string(source).expect("the document is well-formed");
+            XmlElement::new(document.root().expect("the document has a root"))
+        }
+
+        // A document of each modelled Level 3 version, resolved through its own root.
+        let level_three_one = root_of(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"/>"#,
+        );
+        assert_eq!(
+            document_level_version(&level_three_one),
+            Some(LevelVersion::L3V1)
+        );
+        assert_eq!(
+            document_level_version_or_base(&level_three_one),
+            LevelVersion::L3V1
+        );
+        assert!(is_level_3_version_1(&level_three_one));
+
+        let level_three_two = root_of(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"/>"#,
+        );
+        assert_eq!(
+            document_level_version_or_base(&level_three_two),
+            LevelVersion::L3V2
+        );
+        assert!(!is_level_3_version_1(&level_three_two));
+
+        // A root that is not `<sbml>` is not an SBML document: nothing resolves, and the root
+        // predicates answer for the name and the namespace separately.
+        let not_sbml = root_of(r#"<thing xmlns="http://www.sbml.org/sbml/level3/version2/core"/>"#);
+        assert_eq!(document_level_version(&not_sbml), None);
+        assert_eq!(
+            document_level_version_or_base(&not_sbml),
+            LevelVersion::L3V2
+        );
+        assert!(!is_level_3_version_1(&not_sbml));
+        assert!(!root_is_sbml_element(&not_sbml));
+        assert!(!root_is_published_sbml_root(&not_sbml));
+        assert!(root_is_sbml_element(&level_three_one));
+        assert!(root_is_published_sbml_root(&level_three_one));
+
+        // A published root of a level the crate does not model: the accessors are what make the
+        // unmodelled pair visible to the lookups, which then answer with the base tables only
+        // through the fallback.
+        let level_one = root_of(r#"<sbml xmlns="http://www.sbml.org/sbml/level1"/>"#);
+        assert_eq!(document_level_version(&level_one), None);
+        assert_eq!(
+            document_level_version_or_base(&level_one),
+            LevelVersion::L3V2
         );
     }
 }

@@ -63,7 +63,8 @@ pub(crate) enum ValueConstraint {
     Integer,
     /// The value must be an integer that is not negative: `0`, `1`, `2` and up.
     ///
-    /// This is the constraint the two `multi:occur` rows need, and it is narrower than
+    /// This is the constraint the four "non-negative integer" rows need (the two `multi:occur` rows
+    /// and the two `arrays:arrayDimension` ones), and it is narrower than
     /// [`ValueConstraint::Integer`] on purpose. XML Schema's `positiveInteger` starts at `1`, and the
     /// bound of `1` stays unchecked because the package's own pass documents write `multi:occur="0"`
     /// (nine of them, ten occurrences; the command is in the `multi` module documentation). The sign
@@ -637,6 +638,17 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // req, rule req-20204: "The value of the req:changedBy attribute on a ChangedMath object must
     // reference the URI of an SBML Level 3 Version 1 package namespace, or the URI of a custom
     // annotation namespace." The second half admits any URL, so the constraint is the first half; see
+    // [`ValueConstraint::PackageNamespaceUrl`].
+    AttributeValueRule {
+        elements: &["changedMath"],
+        attribute: "req:changedBy",
+        package: NS_REQ,
+        rule: "req-20204",
+        requirement: "The value of the 'req:changedBy' attribute on a <changedMath> object must \
+                      reference the URI of an SBML Level 3 package namespace, or the URI of a custom \
+                      annotation namespace.",
+        constraint: ValueConstraint::PackageNamespaceUrl,
+    },
     // multi package, the data types of the attributes the package defines. Every one of them is an
     // `SIdRef` (a restriction of `SId`) or an enumeration, and the specification states one rule per
     // attribute rather than one per type, so the rows are per rule: `multi-10311` to `multi-10329`
@@ -806,7 +818,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         attribute: "multi:reactantComponent",
         package: NS_MULTI,
         rule: "multi-10326",
-        requirement: "The value of a 'multi:reactantComponent' attribute on \\
+        requirement: "The value of a 'multi:reactantComponent' attribute on \
                       SpeciesTypeComponentMapInProduct objects must conform to the syntax of the \
                       SBML data type 'SIdRef'.",
         constraint: ValueConstraint::SId,
@@ -816,7 +828,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         attribute: "multi:productComponent",
         package: NS_MULTI,
         rule: "multi-10327",
-        requirement: "The value of a 'multi:productComponent' attribute on \\
+        requirement: "The value of a 'multi:productComponent' attribute on \
                       SpeciesTypeComponentMapInProduct objects must conform to the syntax of the \
                       SBML data type 'SIdRef'.",
         constraint: ValueConstraint::SId,
@@ -926,17 +938,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
                       'RepresentationTypePTWC'.",
         constraint: ValueConstraint::OneOf(&["sum", "numericValue"]),
     },
-    // `ValueConstraint::PackageNamespaceUrl`.
-    AttributeValueRule {
-        elements: &["changedMath"],
-        attribute: "req:changedBy",
-        package: NS_REQ,
-        rule: "req-20204",
-        requirement: "The value of the 'req:changedBy' attribute on a <changedMath> object must \
-                      reference the URI of an SBML Level 3 package namespace, or the URI of a custom \
-                      annotation namespace.",
-        constraint: ValueConstraint::PackageNamespaceUrl,
-    },    // distrib, the data types and value spaces of the attributes the package defines. The sentences
+    // distrib, the data types and value spaces of the attributes the package defines. The sentences
     // are the appendix's (`sbml-level-3/version-1/distrib/apdx-validation.tex`). The `distrib:name`
     // rule (`distrib-10303`) and the `definitionURL` rule (`distrib-20309`) are `xs:string` and have
     // no row: no XML text violates them, and the crate's only string matcher rejects characters
@@ -1375,6 +1377,267 @@ mod tests {
                 rule.rule,
                 rule.attribute,
                 rule.elements.join(">, <")
+            );
+        }
+    }
+
+    /// Every row that states a constraint no other test of the crate exercises fires on one of the
+    /// documents below, once per row it has.
+    ///
+    /// The `multi`, `arrays`, `distrib` and `dyn` rows are not here: the test module of each of
+    /// those packages keeps a firing document per rule of its own, so their rows are pinned there
+    /// and a second copy here would double the maintenance. The packages below have no such table -
+    /// `comp` checks content models and resolution, `qual` has no validation module at all, `fbc`,
+    /// `groups`, `layout` and `req` pin their own rules but not these value rows - so the firing
+    /// documents live with the rows they exercise, like the identifier documents above.
+    #[test]
+    fn every_row_without_a_firing_document_elsewhere_fires() {
+        // `rules_of` collects a set, which would collapse the three reports of one rule into one;
+        // this test is about how many rows of a rule fire, so it counts the reports.
+        let reports_of = |document: &str| {
+            Sbml::read_str(document)
+                .expect("well-formed XML")
+                .validate()
+                .expect("validation cannot be cancelled")
+                .into_iter()
+                .map(|issue| issue.rule())
+                .collect::<Vec<_>>()
+        };
+        for &(document, expected) in FIRING_DOCUMENTS {
+            let reported = reports_of(document);
+            for (rule, count) in expected {
+                assert_eq!(
+                    reported.iter().filter(|it| *it == rule).count(),
+                    *count,
+                    "`{rule}` on the document\n{document}"
+                );
+            }
+        }
+    }
+
+    /// One row per (rule, document) the test above asserts: the rule, how many times it is
+    /// reported (three for the `layout` rules, whose three rows are one per attribute), and the
+    /// document that breaks it.
+    const FIRING_DOCUMENTS: &[(&str, &[(&str, usize)])] = &[
+        // comp: the data type of the declaration, and the value the released rule demands.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 level="3" version="1" comp:required="yes">
+               <model id="m"/>
+             </sbml>"#,
+            &[("comp-20202", 1)],
+        ),
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                 level="3" version="1" comp:required="false">
+               <model id="m"/>
+             </sbml>"#,
+            &[("comp-20212", 1)],
+        ),
+        // fbc: the three value rules of the package in one document.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                 level="3" version="1" fbc:required="false">
+               <model id="m" fbc:strict="yes">
+                 <fbc:listOfObjectives fbc:activeObjective="o">
+                   <fbc:objective fbc:id="o" fbc:type="nope">
+                     <fbc:listOfFluxObjectives>
+                       <fbc:fluxObjective fbc:reaction="r" fbc:coefficient="x"/>
+                     </fbc:listOfFluxObjectives>
+                   </fbc:objective>
+                 </fbc:listOfObjectives>
+               </model>
+             </sbml>"#,
+            &[("fbc-20210", 1), ("fbc-20505", 1), ("fbc-20607", 1)],
+        ),
+        // groups: the data type of the declaration and the enumeration of a group's kind.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+                 level="3" version="1" groups:required="yes">
+               <model id="m">
+                 <groups:listOfGroups>
+                   <groups:group groups:id="g" groups:kind="clustering"/>
+                 </groups:listOfGroups>
+               </model>
+             </sbml>"#,
+            &[("groups-20102", 1), ("groups-20305", 1)],
+        ),
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+                 level="3" version="1" groups:required="true">
+               <model id="m"/>
+             </sbml>"#,
+            &[("groups-20103", 1)],
+        ),
+        // layout: the two double rules, each of them one row per attribute, so a position and a
+        // dimensions element that break all six values fire all six rows.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+                 level="3" version="1" layout:required="false">
+               <model id="m">
+                 <layout:listOfLayouts>
+                   <layout:layout layout:id="l">
+                     <layout:dimensions layout:width="1" layout:height="1"/>
+                     <layout:listOfCompartmentGlyphs>
+                       <layout:compartmentGlyph layout:id="cg">
+                         <layout:boundingBox>
+                           <layout:position layout:x="sarah" layout:y="sarah" layout:z="sarah"/>
+                           <layout:dimensions layout:width="w" layout:height="h" layout:depth="d"/>
+                         </layout:boundingBox>
+                       </layout:compartmentGlyph>
+                     </layout:listOfCompartmentGlyphs>
+                   </layout:layout>
+                 </layout:listOfLayouts>
+               </model>
+             </sbml>"#,
+            &[("layout-21204", 3), ("layout-21704", 3)],
+        ),
+        // qual: the type rows first - a boolean that is not one, two levels that are not
+        // integers, the three enumerations, and the level attributes of a transition's terms.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
+                 level="3" version="1" qual:required="false">
+               <model id="m">
+                 <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                 <qual:listOfQualitativeSpecies>
+                   <qual:qualitativeSpecies qual:id="s" qual:compartment="c" qual:constant="maybe"
+                                            qual:initialLevel="2.5" qual:maxLevel="2.5"/>
+                 </qual:listOfQualitativeSpecies>
+                 <qual:listOfTransitions>
+                   <qual:transition qual:id="t">
+                     <qual:listOfInputs>
+                       <qual:input qual:id="i" qual:qualitativeSpecies="s" qual:sign="plus"
+                                   qual:transitionEffect="production" qual:thresholdLevel="2.5"/>
+                     </qual:listOfInputs>
+                     <qual:listOfOutputs>
+                       <qual:output qual:id="o" qual:qualitativeSpecies="s"
+                                    qual:transitionEffect="consumption" qual:outputLevel="2.5"/>
+                     </qual:listOfOutputs>
+                     <qual:listOfFunctionTerms>
+                       <qual:defaultTerm qual:resultLevel="2.5"/>
+                       <qual:functionTerm qual:resultLevel="2.5">
+                         <math xmlns="http://www.w3.org/1998/Math/MathML"><true/></math>
+                       </qual:functionTerm>
+                     </qual:listOfFunctionTerms>
+                   </qual:transition>
+                 </qual:listOfTransitions>
+               </model>
+             </sbml>"#,
+            &[
+                ("qual-20304", 1),
+                ("qual-20306", 1),
+                ("qual-20307", 1),
+                ("qual-20505", 1),
+                ("qual-20506", 1),
+                ("qual-20507", 1),
+                ("qual-20605", 1),
+                ("qual-20606", 1),
+                ("qual-20704", 1),
+                ("qual-20805", 1),
+            ],
+        ),
+        // qual again: the six "must not be negative" rows, which a negative integer fires and a
+        // value that is not an integer at all leaves to the type rows above.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
+                 level="3" version="1" qual:required="false">
+               <model id="m">
+                 <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                 <qual:listOfQualitativeSpecies>
+                   <qual:qualitativeSpecies qual:id="s" qual:compartment="c" qual:constant="false"
+                                            qual:initialLevel="-1" qual:maxLevel="-1"/>
+                 </qual:listOfQualitativeSpecies>
+                 <qual:listOfTransitions>
+                   <qual:transition qual:id="t">
+                     <qual:listOfInputs>
+                       <qual:input qual:id="i" qual:qualitativeSpecies="s"
+                                   qual:transitionEffect="none" qual:thresholdLevel="-1"/>
+                     </qual:listOfInputs>
+                     <qual:listOfOutputs>
+                       <qual:output qual:id="o" qual:qualitativeSpecies="s"
+                                    qual:transitionEffect="production" qual:outputLevel="-1"/>
+                     </qual:listOfOutputs>
+                     <qual:listOfFunctionTerms>
+                       <qual:defaultTerm qual:resultLevel="-1"/>
+                       <qual:functionTerm qual:resultLevel="-1">
+                         <math xmlns="http://www.w3.org/1998/Math/MathML"><true/></math>
+                       </qual:functionTerm>
+                     </qual:listOfFunctionTerms>
+                   </qual:transition>
+                 </qual:listOfTransitions>
+               </model>
+             </sbml>"#,
+            &[
+                ("qual-20312", 1),
+                ("qual-20313", 1),
+                ("qual-20510", 1),
+                ("qual-20610", 1),
+                ("qual-20705", 1),
+                ("qual-20806", 1),
+            ],
+        ),
+        // req: the value the package's declaration must have, the data type of
+        // viableWithoutChange, and the namespace shape changedBy demands.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:req="http://www.sbml.org/sbml/level3/version1/req/version1"
+                 level="3" version="1" req:required="true">
+               <model id="m">
+                 <listOfSpecies>
+                   <species id="s" compartment="c" constant="false" hasOnlySubstanceUnits="false"
+                            boundaryCondition="false">
+                     <req:listOfChangedMaths>
+                       <req:changedMath req:id="cm" req:viableWithoutChange="maybe"
+                                        req:changedBy="http://www.sbml.org/sbml/level3/version1/core"/>
+                     </req:listOfChangedMaths>
+                   </species>
+                 </listOfSpecies>
+               </model>
+             </sbml>"#,
+            &[("req-10103", 1), ("req-10205", 1), ("req-20204", 1)],
+        ),
+    ];
+
+    /// The table has the measured number of rows, so a row that is dropped fails a test instead of
+    /// silently narrowing what the crate checks.
+    ///
+    /// The count is 97 and not 93 rules: the two `layout` double rules are one row per attribute
+    /// (`layout-21204` and `layout-21704` three times each, one row per `x`, `y` and `z` and per
+    /// `width`, `height` and `depth`).
+    #[test]
+    fn the_table_size_is_the_measured_one() {
+        assert_eq!(
+            PACKAGE_VALUE_RULES.len(),
+            97,
+            "A row was added to or dropped from the value-rule table."
+        );
+    }
+
+    /// Every requirement is one line of prose, because it becomes the head of the report's message.
+    ///
+    /// The regression this pins: the `multi-10326` and `multi-10327` rows carried a stray backslash
+    /// and a raw newline in their requirement (a doubled line-continuation backslash), which the
+    /// report printed verbatim between "attribute on" and the class name.
+    #[test]
+    fn every_requirement_is_one_line_of_prose() {
+        for rule in PACKAGE_VALUE_RULES {
+            assert!(
+                !rule.requirement.contains('\\'),
+                "The requirement of `{}` contains a backslash.",
+                rule.rule
+            );
+            assert!(
+                !rule.requirement.contains('\n'),
+                "The requirement of `{}` contains a line break.",
+                rule.rule
             );
         }
     }
