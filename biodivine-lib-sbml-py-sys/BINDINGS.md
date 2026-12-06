@@ -96,9 +96,9 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6719 items** in total, of which **3369 are bound** and **3350 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6722 items** in total, of which **3369 are bound** and **3353 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **6192** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **527** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6192 + 12 + 527 - 12 = 6719.
+The three parts add up to that total: **6192** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **530** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6192 + 12 + 530 - 12 = 6722.
 
 The second, independent measure is a scan of the crate sources, which finds 652 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 66 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
@@ -6774,6 +6774,8 @@ The second, independent measure is a scan of the crate sources, which finds 652 
 | `xml::XmlElement::xml_element` | method (XmlWrapper) | not bound | - | `xml-element` |
 | `xml::XmlList` | struct | not bound | - | `view-struct` |
 | `xml::XmlList::Error` | associatedtype (TryFrom) | not bound | - | `view-struct` |
+| `xml::XmlList::IntoIter` | associatedtype (IntoIterator) | not bound | - | `view-struct` |
+| `xml::XmlList::Item` | associatedtype (IntoIterator) | not bound | - | `view-struct` |
 | `xml::XmlList::Owned` | associatedtype (ToOwned) | not bound | - | `view-struct` |
 | `xml::XmlList::__clone_box` | method (DynClone) | not bound | - | `view-struct` |
 | `xml::XmlList::annotation` | method (SBase) | not bound | - | `view-struct` |
@@ -6797,6 +6799,7 @@ The second, independent measure is a scan of the crate sources, which finds 652 
 | `xml::XmlList::indices` | method (SBase) | not bound | - | `view-struct` |
 | `xml::XmlList::insert` | method | not bound | - | `view-struct` |
 | `xml::XmlList::into` | method (Into) | not bound | - | `view-struct` |
+| `xml::XmlList::into_iter` | method (IntoIterator) | not bound | - | `view-struct` |
 | `xml::XmlList::is_empty` | method | not bound | - | `view-struct` |
 | `xml::XmlList::iter` | method | not bound | - | `view-struct` |
 | `xml::XmlList::len` | method | not bound | - | `view-struct` |
