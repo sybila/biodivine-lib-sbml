@@ -127,6 +127,13 @@ impl XmlElement {
 
     /// The URL of the namespace of this element, or an empty string if the element is in no
     /// namespace.
+    ///
+    /// The empty answer is the URL of the empty namespace, [`URL_EMPTY`](crate::URL_EMPTY),
+    /// rather than a sentinel for "no answer": this crate models a name in no namespace as a
+    /// name of the empty namespace ([`NS_EMPTY`](crate::NS_EMPTY)), whose URL is empty, so the
+    /// return value compares directly with a namespace URL constant and cannot collide with
+    /// the URL of a real namespace. A caller that needs "has a namespace at all" as its own
+    /// question compares with [`URL_EMPTY`](crate::URL_EMPTY).
     pub fn namespace_url(&self) -> String {
         self.0
             .namespace()

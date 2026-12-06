@@ -459,6 +459,13 @@ impl Sbml {
     /// carries the namespace of another level (or a foreign one, or none) is still recognized, and
     /// what the root rules have to say about that namespace is a report of
     /// [`validate`](Self::validate), not a refusal to read.
+    ///
+    /// [`SbmlObject::try_from_element`] is the stricter sibling: it additionally requires the
+    /// root to carry a published SBML namespace, so an `<sbml>` root in a foreign or missing
+    /// namespace is reached by this constructor and rejected by that one. The difference is
+    /// deliberate — this constructor answers "is there a container to read and validate",
+    /// which a broken document still has, while the identity check answers "does the object
+    /// model recognize this root".
     pub fn try_for_child_element(child: &XmlElement) -> Option<Sbml> {
         let root = child.document_root()?;
         if root.tag_name().as_str() == "sbml" {
