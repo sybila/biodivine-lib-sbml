@@ -63,6 +63,36 @@ fn a_document_that_does_not_declare_the_package_is_not_checked() {
     assert!(groups_rules(document).is_empty());
 }
 
+/// The pass reads the model of the document, not a foreign element that spells its tag the same
+/// way: a stray `<foo:model>` before the real `<model>` is the type check's report (core rule
+/// 10102), and it does not shadow the model whose groups content the rules are about.
+#[test]
+fn a_foreign_element_spelled_like_a_model_does_not_shadow_the_model() {
+    let body = r#"<groups:listOfGroups>
+                    <groups:group groups:kind="collection">
+                      <groups:listOfMembers>
+                        <groups:member groups:idRef="dangling"/>
+                      </groups:listOfMembers>
+                    </groups:group>
+                  </groups:listOfGroups>"#;
+    let document = format!(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+                xmlns:foo="http://anything"
+                level="3" version="1" groups:required="false">
+             <foo:model/>
+             <model>
+               {body}
+             </model>
+           </sbml>"#
+    );
+    let rules = groups_rules(&document);
+    assert!(
+        rules.contains("groups-20405"),
+        "the real model's members are the pass's business, not the stray element's: {rules:?}"
+    );
+}
+
 /// The member of a group may name any object of the model, including one of a package this crate
 /// models: the rule says "an existing `SBase` object", not "an object of the core".
 #[test]

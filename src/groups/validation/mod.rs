@@ -71,7 +71,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{is_package_namespace_of, NS_GROUPS};
+use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of, NS_GROUPS};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -174,10 +174,19 @@ fn declares_package(root: &XmlElement) -> bool {
 }
 
 /// The `<model>` child of the document root, if it has one.
+///
+/// The element is matched by namespace as well as by tag name. A stray child that spells its tag
+/// `model` in a namespace no specification defines is the type check's report (core rule 10102),
+/// and matching it here would silently skip the real model, because this function answers one
+/// element.
 fn model_of(root: &XmlElement) -> Option<XmlElement> {
-    root.child_elements()
-        .into_iter()
-        .find(|it| it.tag_name().as_str() == "model")
+    root.child_elements().into_iter().find(|it| {
+        it.tag_name().as_str() == "model"
+            && it
+                .element()
+                .namespace()
+                .is_some_and(|namespace| is_core_namespace(namespace.uri()))
+    })
 }
 
 /// ### Rule groups-20101
