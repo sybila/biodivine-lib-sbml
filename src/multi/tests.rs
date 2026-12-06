@@ -2503,3 +2503,42 @@ fn a_missing_or_malformed_attribute_does_not_stop_the_document_pass() {
         assert!(!issues.is_empty(), "{case}: the problem is reported");
     }
 }
+
+/// The document pass of the package reads the model by namespace, not by tag alone.
+///
+/// A stray child that spells its tag `model` in a namespace no specification defines is the type
+/// check's report (core rule 10102), and it must not replace the real model: the species names the
+/// species type `nope`, which the real model does not define, and a pass that found the stray child
+/// instead would silently skip that report. The groups and arrays passes read their model the same
+/// way, for the same reason.
+#[test]
+fn a_stray_model_tag_does_not_replace_the_real_model() {
+    let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1"
+                xmlns:foo="http://example.com/foo"
+                level="3" version="1" multi:required="true">
+             <foo:model/>
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="c" constant="true" multi:isType="false"/>
+               </listOfCompartments>
+               <listOfSpecies>
+                 <species id="s" compartment="c" hasOnlySubstanceUnits="false"
+                          boundaryCondition="false" constant="false" multi:speciesType="nope"/>
+               </listOfSpecies>
+             </model>
+           </sbml>"#;
+    let document = Sbml::read_str(source).expect("the document is well formed");
+    let issues = document
+        .validate()
+        .expect("This validation is not cancelled.");
+    let mut rules: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
+    rules.sort_unstable();
+    // The stray child is the type check's report, and the species type of the real model's species
+    // is the pass's: both are visible, neither silences the other.
+    assert_eq!(
+        rules,
+        vec!["10102", "multi-21202"],
+        "the pass must read the real model, not the stray child"
+    );
+}
