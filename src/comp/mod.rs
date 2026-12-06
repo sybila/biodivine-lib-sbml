@@ -97,7 +97,6 @@
 //! | the declaration of the package on the `<sbml>` container | `comp-20201` (the attribute is present), `comp-20202` and `comp-20212` (its value is a boolean, and `true`) | the comp validation pass (the presence) and the value-rule table, applied by the same pass as the other packages' value rules |
 //! | the resolution of a submodel's `comp:modelRef` | `comp-20615` | the comp validation pass |
 //!
-//!
 //! ### The rules this crate does not check, per id
 //!
 //! The list below is the complement of the table above, one row per rule, with the reason and the
@@ -108,9 +107,12 @@
 //! Every rule is a rule of **comp Version 1**, the version whose tables this crate holds. The two
 //! appendices are `sbml-level-3/version-1/comp/spec/apdx-validation.tex` and
 //! `sbml-level-3/version-2/comp/spec/apdx-validation.tex` of the specification repository, and they
-//! are not the same list: Version 2 withdraws six rules (`comp-20203`, `comp-20204`, `comp-20401`,
-//! `comp-21007`, `comp-21008`, `comp-21009`) and adds three (`comp-20715`, `comp-20805`,
-//! `comp-20904`) that this module says nothing about.
+//! are not the same list. Version 2 marks six rules of Version 1 as removed (`comp-10304`,
+//! `comp-10311`, `comp-20104`, `comp-20206`, `comp-20502`, `comp-20604`, each "removed because it
+//! does not apply to this version of the specification"); it drops the six ids whose removal,
+//! commenting-out or duplication the Version 1 appendix already records (`comp-20203`,
+//! `comp-20204`, `comp-20401`, `comp-21007`, `comp-21008`, `comp-21009`, the rows below); and it
+//! adds three (`comp-20715`, `comp-20805`, `comp-20904`) that this module says nothing about.
 //!
 //! | reason | rules | what the check would need |
 //! | --- | --- | --- |
@@ -132,24 +134,29 @@
 //! group is the largest and the most expensive: it is 21 rules, half of them about whether a
 //! reference names an object of the submodel it points into, and the crate reads a document rather
 //! than a composition.
+//!
 //! The generated coverage page ([`crate::documentation::rule_coverage`]) is the maintained version
 //! of this count, per level and package.
 //!
 //! The measurement on the syntactic corpus (`scripts/full_corpus_parity.sh` against the recorded
 //! baseline) agrees rule by rule: for every one of the 59 ids the crate reports the rule on exactly
 //! the documents whose expectation file lists it (64 events over the corpus), and no document gains
-//! a report the suite does not expect - including the 463 documents whose name says `pass`, none of
+//! a report the suite does not expect - including the 3668 documents whose name says `pass`, none of
 //! which reports anything it did not report before. Twenty-one of the 59 are exercised by no corpus
 //! document and are pinned by a test that breaks exactly one rule per document, in
 //! `comp::validation` for the rules of this package and in `constants::package_value_rules` for the
-//! data types, so no enabled id is "wired on paper only". A rule can appear in two rows of the table above (`comp-20713`, `comp-20903`, `comp-21003`
-//! and `comp-21103` state both the permitted set and the single target of their class), so the cells
-//! add up to more than 59; the table counts rules, not cells.
+//! data types, so no enabled id is "wired on paper only".
+//!
+//! Four of the rules in the table above (`comp-20713`, `comp-20903`, `comp-21003` and
+//! `comp-21103`) state both the permitted set and the single target of their class, so each of
+//! them would fit into two of its rows; the table lists every rule once - `comp-20713` in the row
+//! of the pointing check (an unpermitted comp attribute of an `<sBaseRef>` is reported under that
+//! id by the package-rule tables as well), the other three in the row of the attribute checks - and
+//! its cells add up to the 59.
 //!
 //! Registering the package also changes what the rest of the crate says about a comp document: the
 //! `unmodelled-package` lint stops naming it, and `comp:required` on `<sbml>` is type-checked for
 //! every document, because the root is the one element the type check always reaches.
-//!
 //!
 //! ### The `sBaseRef` spelling
 //!
@@ -160,7 +167,6 @@
 //! the name a document actually uses, so the deprecated spelling has no *attribute* or *child* row
 //! of its own; that residual under-check is the price of not duplicating every row, and the rules
 //! unit is where it is closed.
-//!
 //!
 
 mod deletion;
