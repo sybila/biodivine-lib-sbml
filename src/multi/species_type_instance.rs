@@ -57,8 +57,11 @@ impl SpeciesTypeInstance {
     /// The `compartmentReference` attribute of this `<speciesTypeInstance>` element: the identifier of the
     /// [`CompartmentReference`](crate::multi::CompartmentReference) that locates this component.
     ///
-    /// It is optional, and it is required only where the component is in a compartment other than
-    /// the one of the species type (rule `multi-22005` is the constraint on the reference side).
+    /// It is optional: the specification says it "can be used to indicate which sub-compartment in
+    /// a composite compartment the speciesTypeInstance is located in" (Section 3.11.3), and rule
+    /// `multi-20806` requires the value, when present, to name a
+    /// [`CompartmentReference`](crate::multi::CompartmentReference) of the same model, which this
+    /// accessor does not resolve.
     pub fn compartment_reference(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("compartmentReference", NS_MULTI, NS_MULTI)
     }

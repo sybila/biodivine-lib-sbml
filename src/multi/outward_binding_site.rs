@@ -102,7 +102,8 @@ impl OutwardBindingSite {
         site
     }
 
-    /// The `id` attribute of this `<outwardBindingSite>` element, unique within the species (rule `multi-10310`).
+    /// The `id` attribute of this `<outwardBindingSite>` element, which the package permits and does
+    /// not require (rule `multi-21303`).
     pub fn id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("id", NS_MULTI, NS_MULTI)
     }
@@ -115,11 +116,12 @@ impl OutwardBindingSite {
     /// The `bindingStatus` attribute of this `<outwardBindingSite>` element, when the document
     /// writes one: whether the site is bound.
     ///
-    /// Rule `multi-21303` makes the attribute required, and the accessor is optional anyway: the
-    /// corpus's own pass documents state an outward binding site with a component and no status
-    /// (`multi-21213-pass-00-01`, `multi-21305-pass-00-01`), so a required read would panic on a
-    /// document the crate accepts and does not report. The absence is one of the two requirements
-    /// the package's typed layer does not check, and [`crate::multi`] says so.
+    /// Rule `multi-21303` makes the attribute required together with `component`, and the accessor
+    /// is optional anyway: the corpus's own pass documents state an outward binding site with a
+    /// component and no status (`multi-21213-pass-00-01`, `multi-21305-pass-00-01`), so a required
+    /// read would panic on a document the crate accepts and does not report. The requirement is the
+    /// one the crate's rule tables leave unchecked on purpose, and [`crate::multi`] names the
+    /// omission beside the rules this crate does not report.
     pub fn binding_status(&self) -> OptionalSbmlProperty<'_, BindingStatus> {
         self.optional_package_property("bindingStatus", NS_MULTI, NS_MULTI)
     }

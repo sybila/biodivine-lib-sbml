@@ -8,9 +8,12 @@
 //!  * [`reactant`](SpeciesTypeComponentMapInProduct::reactant) names the reactant species reference
 //!    the component comes from (rule `multi-21904`);
 //!  * [`reactant_component`](SpeciesTypeComponentMapInProduct::reactant_component) and
-//!    [`product_component`](SpeciesTypeComponentMapInProduct::product_component) name the components
-//!    of the two species types, which rule `multi-21905` and `multi-21906` constrain to objects of the
-//!    species types involved.
+//!    [`product_component`](SpeciesTypeComponentMapInProduct::product_component) name the two
+//!    components: rules `multi-21905` and `multi-21906` require each identifier to name a
+//!    component object (a [`SpeciesTypeInstance`](crate::multi::SpeciesTypeInstance), a
+//!    [`SpeciesTypeComponentIndex`](crate::multi::SpeciesTypeComponentIndex) or the
+//!    [`SpeciesType`](crate::multi::SpeciesType) itself), and Section 3.24 of the specification says
+//!    the first names a component of the *reactant* species and the second of the *product*.
 //!
 //! The list lives on the *product* species reference
 //! ([`SpeciesReference::species_type_component_maps`](crate::core::SpeciesReference::species_type_component_maps)),

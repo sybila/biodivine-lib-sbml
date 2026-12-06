@@ -1,7 +1,9 @@
 //! The tests of the `multi` module: the typed walk, the fixtures, and the negative case.
 //!
 //! The fixtures live in `test-inputs/multi/`; `test-inputs/README.md` says where each of them comes
-//! from. The rule-by-rule tests are in `validation/tests.rs`, next to the checks they exercise.
+//! from. The rule-by-rule tests are the firing tables further down in this file: one document per
+//! checked rule, with the table rules in one batch and the rules of the document pass
+//! (`crate::multi::validation`) in the other.
 use crate::core::{SId, Species};
 use crate::multi::{
     AbstractSpeciesFeature, BindingSiteSpeciesType, MultiSpeciesType, Relation, SpeciesFeature,

@@ -24,10 +24,10 @@ use std::fmt::Display;
 /// The `relation` attribute of a [`SubListOfSpeciesFeatures`]: how its features combine.
 ///
 /// The three values are the three Boolean connectives the package permits (rule `multi-21208` states
-/// the type, and rule `multi-21215` restricts `and` to a sublist whose features occur more than
-/// once), and they are an enumeration rather than a string for the reason every value type of this
-/// crate is one: the three values are the whole of the type, so a caller that matches on it cannot
-/// invent a fourth.
+/// the type, and rule `multi-21215` permits `and` only when one of the involved features references
+/// a feature type whose `occur` is greater than one), and they are an enumeration rather than a
+/// string for the reason every value type of this crate is one: the three values are the whole of
+/// the type, so a caller that matches on it cannot invent a fourth.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Relation {
     /// All of the features hold.
@@ -85,7 +85,7 @@ impl XmlPropertyType for Relation {
 ///
 /// The specification defines no common superclass for the two: its own text says that a child of a
 /// `listOfSpeciesFeatures` "can be a `SpeciesFeature`, or a `SubListOfSpeciesFeatures` object" (Multi
-/// Package, Version 1 Release 1.1.2, Section 3.15). This type is the crate's reading type for that
+/// Package, Version 1 Release 2, Section 3.15). This type is the crate's reading type for that
 /// sentence, the same way [`AbstractRule`](crate::core::AbstractRule) is the reading type for the
 /// three rule elements: it accepts both element names, and `try_downcast` says which one an element
 /// is.

@@ -11,7 +11,7 @@
 //!
 //! The two classes are two *element names* of one class in the specification's object model:
 //! `<multi:speciesType>` and `<multi:bindingSiteSpeciesType>`. That is how the released
-//! specification writes them (Multi Package, Version 1 Release 1.1.2, Section 3.8 and the examples
+//! specification writes them (Multi Package, Version 1 Release 2, Section 3.8 and the examples
 //! it ships), and it is how every document of the SBML syntactic corpus that binds the package
 //! writes them (`grep -rl --include='*.xml' -F
 //! 'http://www.sbml.org/sbml/level3/version1/multi/version1' syntactic | wc -l` answers 146, the
@@ -159,8 +159,8 @@ impl XmlNamedSubtype<SpeciesType> for MultiSpeciesType {}
 /// [`InSpeciesTypeBond`] or
 /// [`OutwardBindingSite`](crate::multi::OutwardBindingSite).
 ///
-/// The element name is the released specification's own (Multi Package, Version 1 Release 1.1.2,
-/// Section 3.8.5, and every example that uses a binding site); the RelaxNG schema in this repository
+/// The element name is the released specification's own (Multi Package, Version 1 Release 2,
+/// Section 3.8.7, and every example that uses a binding site); the RelaxNG schema in this repository
 /// predates it and defines the class only in prose, which is why the crate reads the shape from the
 /// released specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
