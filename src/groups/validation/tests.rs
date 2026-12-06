@@ -97,25 +97,19 @@ fn a_foreign_element_spelled_like_a_model_does_not_shadow_the_model() {
 /// models: the rule says "an existing `SBase` object", not "an object of the core".
 #[test]
 fn a_member_may_name_an_object_of_another_modelled_package() {
+    // The interesting case is a package object whose identifier is in the SId namespace of the
+    // model, which is what an FBC gene product carries.
     let body = format!(
-        r#"<groups:listOfGeneProducts>
-           </groups:listOfGeneProducts>
+        r#"<listOfGeneProducts><geneProduct fbc:id="gp" fbc:label="gp"/></listOfGeneProducts>
            {}"#,
-        one_member(r#"groups:idRef="c""#)
+        one_member(r#"groups:idRef="gp""#)
     );
-    // A compartment is a core object; the interesting case is a package object whose identifier is
-    // in the SId namespace of the model, which is what an FBC gene product carries.
-    let document = document(&body).replace(
-        "<groups:listOfGeneProducts>\n           </groups:listOfGeneProducts>",
-        r#"<listOfGeneProducts><geneProduct fbc:id="gp" fbc:label="gp"/></listOfGeneProducts>"#,
-    );
-    let document = document.replace(
-        r#"xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1""#,
-        r#"xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+    let document = document(&body)
+        .replace(
+            r#"xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1""#,
+            r#"xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
                 xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2" fbc:required="false""#,
-    );
-    let document = document
-        .replace(r#"groups:idRef="c""#, r#"groups:idRef="gp""#)
+        )
         .replace(r#"<model>"#, r#"<model fbc:strict="true">"#);
     let rules = groups_rules(&document);
     assert!(
@@ -126,25 +120,29 @@ fn a_member_may_name_an_object_of_another_modelled_package() {
 
 /// A member may name an object of a package this crate does not model: the rule says "an existing
 /// `SBase` object", and an object of another package is one. Reading only the modelled namespaces
-/// would report this document, which the rule permits.
+/// would report this document, which the rule permits. The object named here is a spatial
+/// coordinate component, an element of a package the crate leaves to the reader; the Spatial
+/// specification puts its identifier in a namespace of the package's own rather than in the model's
+/// `SId` namespace, and the rule does not ask which namespace the identifier of the named object
+/// falls in.
 #[test]
 fn a_member_may_name_an_object_of_an_unmodelled_package() {
     let body = format!(
-        r#"<multi:listOfSpeciesTypes>
-             <multi:speciesType multi:id="st"/>
-           </multi:listOfSpeciesTypes>
+        r#"<spatial:listOfCoordinateComponents>
+             <spatial:coordinateComponent spatial:id="cc"/>
+           </spatial:listOfCoordinateComponents>
            {}"#,
-        one_member(r#"groups:idRef="st""#)
+        one_member(r#"groups:idRef="cc""#)
     );
     let document = document(&body)
         .replace(
             r#"xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1""#,
             r#"xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
-                 xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1""#,
+                 xmlns:spatial="http://www.sbml.org/sbml/level3/version1/spatial/version1""#,
         )
         .replace(
             r#"groups:required="false">"#,
-            r#"groups:required="false" multi:required="false">"#,
+            r#"groups:required="false" spatial:required="true">"#,
         );
     let rules = groups_rules(&document);
     assert!(
@@ -152,7 +150,7 @@ fn a_member_may_name_an_object_of_an_unmodelled_package() {
         "an object of a package the crate does not model is an SBase object: {rules:?}"
     );
     // The reverse direction is unchanged: a reference no object of the document defines is reported.
-    let missing = document.replace(r#"groups:idRef="st""#, r#"groups:idRef="nothing""#);
+    let missing = document.replace(r#"groups:idRef="cc""#, r#"groups:idRef="nothing""#);
     assert!(groups_rules(&missing).contains("groups-20405"));
 }
 
