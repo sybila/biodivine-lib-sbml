@@ -9,7 +9,9 @@ use super::xml_property::OptionalXmlProperty;
 /// individual properties, but it is useful if the attribute name is dynamic or otherwise
 /// not known at compile time.
 ///
-/// **This property is always in the default namespace.**
+/// **This property is always in no namespace** (an unprefixed attribute): an extension that
+/// reads arbitrary attributes uses it, and an attribute of an SBML package needs the
+/// package-aware [crate::xml::SbmlProperty] instead.
 pub struct DynamicProperty<'a, T: XmlPropertyType> {
     element: &'a XmlElement,
     name: String,
@@ -19,7 +21,9 @@ pub struct DynamicProperty<'a, T: XmlPropertyType> {
 /// [Property] is an implementation of [XmlProperty] that uses an attribute name known
 /// at compile time. As such, it is faster than [DynamicProperty], but less flexible.
 ///
-/// **This property is always in the default namespace.**
+/// **This property is always in no namespace** (an unprefixed attribute): the SBML core
+/// attributes are unprefixed, and an attribute of an SBML package needs the package-aware
+/// [crate::xml::SbmlProperty] instead.
 pub struct Property<'a, T: XmlPropertyType> {
     element: &'a XmlElement,
     name: &'static str,

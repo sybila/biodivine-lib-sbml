@@ -70,6 +70,26 @@ impl ExtensionOf<Model> for KnownPackageModel {
     }
 }
 
+/// A view of a package whose namespace URL cannot be declared, to pin the third failure mode of
+/// the cast: the empty namespace is not a namespace declaration, because a namespace is
+/// identified by its URL and this one has none, so the editing cast cannot write the declaration
+/// it needs.
+struct EmptyNamespaceModel {
+    model: Model,
+}
+
+impl ExtensionOf<Model> for EmptyNamespaceModel {
+    const PACKAGE: (&'static str, &'static str) = ("myext", "");
+
+    fn from_object(model: Model) -> Self {
+        EmptyNamespaceModel { model }
+    }
+
+    fn object(&self) -> &Model {
+        &self.model
+    }
+}
+
 /// The rules of the test package: one rule of its own specification and one library lint.
 struct MyExtensionRules {
     rules: RuleSet,
@@ -292,6 +312,35 @@ fn an_object_outside_an_sbml_document_cannot_be_cast() {
 }
 
 #[test]
+fn a_package_whose_namespace_cannot_be_declared_fails_the_activation() {
+    // The empty namespace URL is the one namespace a document cannot declare, so the editing cast
+    // cannot complete the declaration: its write half fails, and the error says so.
+    let document = plain_document();
+    let model = model_of(&document);
+
+    let error = model
+        .cast::<EmptyNamespaceModel>()
+        .err()
+        .expect("The document declares no package, empty URL or not.");
+    assert_eq!(
+        error,
+        ExtensionError::NotDeclared { package: "" },
+        "the read cast reports the missing declaration as usual"
+    );
+
+    let error = model
+        .cast_or_activate::<EmptyNamespaceModel>()
+        .err()
+        .expect("The empty namespace cannot be declared on any document.");
+    assert!(matches!(error, ExtensionError::ActivationFailed { .. }));
+    assert_eq!(error.package(), "");
+    assert!(
+        error.to_string().contains("could not be declared"),
+        "the error names the failed write: {error}"
+    );
+}
+
+#[test]
 fn the_view_reads_and_writes_the_package_data() {
     let document = plain_document();
     let model = model_of(&document);
@@ -379,6 +428,24 @@ fn validate_alone_does_not_run_the_rules_of_an_extension() {
     .expect("The test document is well formed.");
     let issues = document.validate().expect("Not cancelled.");
     assert!(issues.iter().all(|it| !it.rule().starts_with("myext-")));
+}
+
+#[test]
+fn an_extension_check_is_silent_about_a_document_that_does_not_declare_it() {
+    // The check of a package is called for every document, and whether the package is relevant is
+    // the package's own question: this one casts to its view, and a document that does not declare
+    // the package gets no report from it. This is the branch of `MyExtensionRules::validate` that
+    // the cast refusal takes, which no other test in this module reaches with the extension
+    // actually injected into the validation.
+    let document = plain_document();
+    let extension = MyExtensionRules::new();
+    let issues = document
+        .validate_with(&[&extension])
+        .expect("No cancellation trigger is registered.");
+    assert!(
+        issues.iter().all(|it| !it.rule().starts_with("myext-")),
+        "the extension reports nothing about a document that does not declare it: {issues:#?}"
+    );
 }
 
 #[test]

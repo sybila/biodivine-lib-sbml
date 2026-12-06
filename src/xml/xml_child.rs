@@ -22,6 +22,24 @@ pub(crate) fn find_child_with_name(
 /// There are two variants of [XmlChild]: [OptionalXmlChild] and [RequiredXmlChild]. These
 /// implement the two typical types of child elements.
 ///
+/// ## Example
+///
+/// The accessors of the object model are [XmlChild] instances: the `model` accessor of a
+/// document is an optional child, which is absent when the document has no `<model>` element.
+///
+/// ```
+/// use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlWrapper};
+/// use biodivine_lib_sbml::Sbml;
+///
+/// let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
+/// let model = document.model();
+/// assert!(model.is_set());
+/// assert_eq!(model.get().expect("the model exists").xml_element().tag_name(), "model");
+///
+/// let empty = Sbml::default();
+/// assert!(!empty.model().is_set());
+/// ```
+///
 /// ### Treatment of namespaces
 ///
 /// Each `XmlChild` can belong to a namespace identified by a unique URL (use the empty
@@ -31,7 +49,8 @@ pub(crate) fn find_child_with_name(
 /// ### On singleton validation
 ///
 /// *Warning:* At the moment, [XmlChild] implementations do not check that the child element
-/// is truly a singleton. Undefined behavior can occur if this is not the case. Ideally,
+/// is truly a singleton. If the parent carries several such elements, the accessors read the
+/// first one of them, and the extra elements are the validation layer's to report. Ideally,
 /// this condition should be checked by additional document-wide validation steps.
 pub trait XmlChild<T: XmlWrapper> {
     /// Returns a reference to the underlying parent [XmlElement].
@@ -195,14 +214,27 @@ pub trait XmlChildDefault<T: XmlWrapper>: OptionalXmlChild<T> {
     /// The same as [OptionalXmlChild::get], but if the child does not exist, it is created.
     ///
     /// *Warning:* If a new element is created, it is inserted as the *last* child.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the child cannot be created, for the reasons [XmlChildDefault::ensure]
+    /// documents.
     fn get_or_create(&self) -> T {
         self.ensure();
-        self.get().unwrap()
+        self.get()
+            .expect("The child element was just created by `ensure`.")
     }
 
     /// If the underlying XML child element does not exist, it is created.
     ///
     /// *Warning:* If a new element is created, it is inserted as the *last* child.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the expanded name of the child cannot be made usable in the document, which
+    /// happens when the namespace of the child cannot be declared. The constant namespaces of
+    /// the SBML packages can always be declared, so this panic is out of reach for an accessor
+    /// of this crate.
     fn ensure(&self);
 }
 

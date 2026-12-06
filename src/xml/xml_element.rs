@@ -135,13 +135,33 @@ impl XmlElement {
     }
 
     /// The attributes of this element, keyed by their expanded name.
+    ///
+    /// The map is a copy of the element's attribute list; use [`XmlElement::get_attribute`] to
+    /// read a single attribute, which does not copy the list.
     pub fn attributes(&self) -> BTreeMap<QualifiedName, Text> {
         self.0.attributes()
     }
 
     /// Returns `true` if this element has an attribute with the given local name, ignoring
     /// the namespace of the attribute.
+    ///
+    /// The lookup is a single attribute read in the common case (an attribute in no namespace),
+    /// and a walk of the attribute list only in the case of an attribute that a package
+    /// namespace qualifies.
     pub fn has_attribute(&self, name: &str) -> bool {
+        // The attributes of the document's elements order by namespace first (the attribute in no
+        // namespace sorts before the ones a namespace qualifies), so an unprefixed match - if
+        // there is one - is the first attribute of this local name. Look it up directly, and
+        // walk the attribute list only when no such attribute exists.
+        if let Ok(unqualified) = QualifiedName::without_namespace(name) {
+            if self
+                .0
+                .attribute_without_namespace(unqualified.local_name())
+                .is_some()
+            {
+                return true;
+            }
+        }
         self.attributes()
             .keys()
             .any(|it| it.local_name_str() == name)
@@ -149,7 +169,19 @@ impl XmlElement {
 
     /// Returns the value of the attribute with the given local name, ignoring the namespace
     /// of the attribute.
+    ///
+    /// The lookup is a single attribute read in the common case (an attribute in no namespace),
+    /// and a walk of the attribute list only in the case of an attribute that a package
+    /// namespace qualifies.
     pub fn get_attribute(&self, name: &str) -> Option<String> {
+        // See [XmlElement::has_attribute]: an unprefixed match is the first attribute of this
+        // local name, so the direct lookup answers the common case, and the walk below covers
+        // the namespaced ones.
+        if let Ok(unqualified) = QualifiedName::without_namespace(name) {
+            if let Some(value) = self.0.attribute_without_namespace(unqualified.local_name()) {
+                return Some(value.as_str().to_string());
+            }
+        }
         self.attributes()
             .iter()
             .find(|(key, _value)| key.local_name_str() == name)

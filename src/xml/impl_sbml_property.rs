@@ -39,9 +39,12 @@ pub struct OptionalSbmlProperty<'a, T: XmlPropertyType>(SbmlProperty<'a, T>);
 pub struct RequiredSbmlProperty<'a, T: XmlPropertyType>(SbmlProperty<'a, T>);
 
 impl<'a, T: XmlPropertyType> SbmlProperty<'a, T> {
-    /// Create a new instance of a [SbmlProperty] for the given `element`, `name`,
-    /// `property_namespace` and `element_namespace`.
     /// Creates a package-aware accessor for the attribute `name` of `element`.
+    ///
+    /// The `property_namespace` is the namespace the specification declares the attribute in, and
+    /// the `element_namespace` is the namespace of the element that carries it; whether the two
+    /// are the same package decides the unprefixed fallback of the name resolution (see the
+    /// struct documentation).
     pub fn new(
         element: &'a XmlElement,
         name: &'static str,

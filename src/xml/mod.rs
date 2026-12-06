@@ -4,10 +4,11 @@
 //! The object model is a set of thin wrappers around the elements of an XML document, and this module is
 //! what makes such a wrapper convenient: an element handle with explicit accessors, one accessor surface
 //! for an attribute and for a child, a typed list for a container, and a checked conversion between a
-//! supertype and the subtype an element turns out to be. Nothing here knows about SBML: the classes of
-//! the specification are in [`crate::core`] and in the package modules, and the document model itself
-//! (parsing, serialization, node editing, namespace handling) lives in [biodivine_lib_xml_dom] and is
-//! not duplicated here.
+//! supertype and the subtype an element turns out to be. The *classes* of the specification are not
+//! described here (they are in [`crate::core`] and in the package modules), but the SBML package
+//! machinery is: the package-aware accessors of this module are the ones the object model builds its
+//! accessors from, and the document model itself (parsing, serialization, node editing, namespace
+//! handling) lives in [biodivine_lib_xml_dom] and is not duplicated here.
 //!
 //! ## Example
 //!
@@ -121,8 +122,7 @@ pub use crate::xml::xml_list::XmlList;
 pub use crate::xml::xml_object::{set_xsi_type, SbmlObject};
 pub use crate::xml::xml_property::{OptionalXmlProperty, RequiredXmlProperty, XmlProperty};
 pub use crate::xml::xml_property_type::XmlPropertyType;
-pub use crate::xml::xml_wrapper::XmlDefault;
-pub use crate::xml::xml_wrapper::XmlWrapper;
+pub use crate::xml::xml_wrapper::{XmlDefault, XmlWrapper};
 
 /// A namespace as this crate names it: the conventional prefix a new declaration is written with,
 /// and the URL that identifies the namespace itself.

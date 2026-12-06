@@ -22,20 +22,62 @@ fn library() -> proc_macro2::TokenStream {
     quote! { ::biodivine_lib_sbml }
 }
 
-/// Assert that the input is a struct with a single anonymous field.
-fn check_single_field(ast: &syn::DeriveInput) {
+/// Checks that the input is a struct with a single anonymous field of type `XmlElement`, which is
+/// the only shape an `XmlWrapper` type can have: the generated conversions move that field, so a
+/// field of any other type (or a second field) cannot implement them.
+///
+/// The check reports the offending part of the declaration rather than letting the compiler fail
+/// inside the generated code, where the error would point at an expansion the caller cannot see.
+///
+/// # Errors
+///
+/// Returns an error for an input that is not a struct, a struct whose field count is not one, a
+/// named field, or a field whose type is not (a path ending in) `XmlElement`.
+fn check_single_field(ast: &syn::DeriveInput) -> syn::Result<()> {
     let fields = if let syn::Data::Struct(x) = &ast.data {
         &x.fields
     } else {
-        panic!("This derive macro only works on struct types.")
+        return Err(syn::Error::new_spanned(
+            ast,
+            "the `XmlWrapper` derive macro only works on struct types",
+        ));
     };
     if fields.len() != 1 {
-        panic!("This derive macro only supports types with a single field.");
+        return Err(syn::Error::new_spanned(
+            ast,
+            format!(
+                "the `XmlWrapper` derive macro requires a struct with a single field, found {}",
+                fields.len()
+            ),
+        ));
     }
-    let field = fields.into_iter().next().unwrap();
+    let field = fields.iter().next().expect("The field count was checked.");
     if let Some(ident) = field.ident.as_ref() {
-        panic!("Unexpected field `{ident}` found.");
+        return Err(syn::Error::new_spanned(
+            ident,
+            "the field of an `XmlWrapper` type is unnamed; write the declaration as \
+             `struct MyType(XmlElement)`",
+        ));
     }
+    if !is_xml_element(&field.ty) {
+        return Err(syn::Error::new_spanned(
+            &field.ty,
+            "the field of an `XmlWrapper` type must be a `XmlElement`, because the generated \
+             conversions move it",
+        ));
+    }
+    Ok(())
+}
+
+/// Whether `ty` is (a path that ends in) `XmlElement`.
+///
+/// The declaration of every type of this crate spells the field as the plain `XmlElement`, but a
+/// path that ends in the same name (`xml::XmlElement`) is accepted as well: what the check rejects
+/// is a type that is not the element handle at all.
+fn is_xml_element(ty: &syn::Type) -> bool {
+    matches!(ty, syn::Type::Path(path)
+        if path.qself.is_none()
+            && path.path.segments.last().is_some_and(|it| it.ident == "XmlElement"))
 }
 
 /// The parsed contents of a `#[sbml_object(..)]` attribute.
@@ -61,10 +103,22 @@ struct SbmlObjectArgs {
 impl Parse for SbmlObjectArgs {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut args = SbmlObjectArgs::default();
+        // A repeated key is refused rather than silently last-wins, because the two values of a
+        // repeated `name = "…"` (say) mean two different elements and the type can only stand for
+        // one of them.
+        let mut seen: Vec<String> = Vec::new();
         while !input.is_empty() {
             let key: syn::Ident = input.parse()?;
             input.parse::<Token![=]>()?;
-            match key.to_string().as_str() {
+            let name = key.to_string();
+            if seen.contains(&name) {
+                return Err(syn::Error::new(
+                    key.span(),
+                    format!("the `sbml_object` argument `{name}` is given more than once"),
+                ));
+            }
+            seen.push(name.clone());
+            match name.as_str() {
                 "name" => args.name = Some(input.parse()?),
                 "names" => {
                     let content;
@@ -239,7 +293,7 @@ fn sbml_object_impl(
 ///  - `SbmlObject for T`, when the declaration carries a `#[sbml_object(..)]` attribute
 ///
 /// The only requirement is that the type must have a single anonymous field whose type is
-/// `XmlElement`.
+/// `XmlElement`; a declaration of any other shape is reported at the declaration itself.
 ///
 /// The optional `#[sbml_object(name = "…", namespace = …)]` attribute declares which element of
 /// which namespace the type stands for; see the documentation of `SbmlObject` for what the
@@ -253,9 +307,17 @@ fn sbml_object_impl(
 /// does not opt out, so that an object is always created as the declaration says it should be.
 #[proc_macro_derive(XmlWrapper, attributes(sbml_object))]
 pub fn derive_xml_wrapper(item: TokenStream) -> TokenStream {
-    let ast: syn::DeriveInput = syn::parse(item).unwrap();
+    let ast: syn::DeriveInput = match syn::parse(item) {
+        Ok(ast) => ast,
+        Err(error) => return error.to_compile_error().into(),
+    };
     let wrapper_type = &ast.ident;
-    check_single_field(&ast);
+    // The shape is checked before anything is generated: the conversions of a declaration that is
+    // not an `XmlElement` wrapper cannot be generated at all, and an error about the shape is
+    // clearer on its own than next to the errors of half-generated code.
+    if let Err(error) = check_single_field(&ast) {
+        return error.to_compile_error().into();
+    }
 
     let library = library();
     let mut result = quote! {
@@ -290,14 +352,24 @@ pub fn derive_xml_wrapper(item: TokenStream) -> TokenStream {
     result.into()
 }
 
-/// Adds a "default" implementation for SBase which simply inherits all methods.
+/// Implements `SBase` (the common base class of the SBML object model, in the `core` module of
+/// `biodivine-lib-sbml`) for the annotated type as an empty implementation.
+///
+/// Every method of `SBase` has a default that reaches the document through the `XmlWrapper`
+/// implementation of the type, so the implementation of a wrapper type is empty: this derive is
+/// how a declaration says "this type is an `SBase`" in one line, the same way the types of the
+/// library itself do. The generated implementation uses the absolute path of the library, so it
+/// compiles for a type declared outside the library as well, exactly like `XmlWrapper`.
 #[proc_macro_derive(SBase)]
 pub fn derive_sbase(item: TokenStream) -> TokenStream {
-    let ast: syn::DeriveInput = syn::parse(item).unwrap();
-    let ttype = &ast.ident;
+    let ast: syn::DeriveInput = match syn::parse(item) {
+        Ok(ast) => ast,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let wrapper_type = &ast.ident;
     let library = library();
     let result = quote! {
-        impl #library::core::SBase for #ttype {}
+        impl #library::core::SBase for #wrapper_type {}
     };
     result.into()
 }

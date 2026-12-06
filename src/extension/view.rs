@@ -103,10 +103,13 @@ use crate::xml::{
 /// `xmlns:appear="http://anything"` makes `<appear:listOfShapes>` a 10102 report.
 ///
 /// Deciding the URL is therefore part of writing the package, and a package that is registered with
-/// the SBML project has one of the shape above. `tests/extension_object.rs` of this crate uses
-/// `http://example.org/myext` for an element that lives in a *probe* document rather than in an
-/// SBML one, which is why no rule sees it; a package that adds content to an SBML document uses a
-/// spec-shaped URL - `examples/extension-example.rs` shows where.
+/// the SBML project has one of the shape above. The two halves are pinned by the tests of this
+/// repository: `tests/extension-example.rs` declares a view whose URL is *not* shaped like a
+/// namespace of the standard and shows that the cast of that view still succeeds - a cast asks
+/// whether the document *declares* the package, not what its URL is shaped like - while the type
+/// check reports the content of the namespace; `tests/extension_object.rs` builds elements of a
+/// spec-shaped URL inside a *probe* document, which no rule of this crate sees, because a probe
+/// document is not an SBML document.
 pub trait ExtensionOf<Base: SbmlObject + Clone>: Sized {
     /// The namespace of the package, as the `(prefix, url)` pair this crate writes names with.
     ///

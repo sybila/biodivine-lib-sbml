@@ -2,19 +2,20 @@
 //!
 //! Five kinds of check live here, and they are complementary:
 //!
-//!  * the **82-row identity table** is exercised row by row — every type must accept its own
+//!  * the **108-row identity table** is exercised row by row — every type must accept its own
 //!    element name(s) in its own namespace, and must reject a foreign local name and a foreign
 //!    namespace, and a namespace that is the same URI under another prefix must still be accepted;
 //!  * the **constructor table** constructs every type that has an identity-derived constructor and
 //!    checks the result with the same function the negative probes use: the constructor must write
 //!    the element the declaration describes, in the declared namespace, and a planted wrong name or
-//!    wrong namespace must be rejected. The row arithmetic (constructed + omitted = 82, and the
+//!    wrong namespace must be rejected. The row arithmetic (constructed + omitted = 108, and the
 //!    omitted rows are exactly the declared, derived set) is asserted, so the table cannot cover
 //!    fewer types by accident;
 //!  * the **special cases** get their own tests: the `xsi:type` discrimination of the curve segment
 //!    variants (through the crate's own typed property, not through the identity), the thirteen
-//!    types with a `default(document)` constructor, and the package types whose element is a core
-//!    element (`FbcSpecies`, `FbcReaction`);
+//!    types with a `default(document)` constructor, the package types whose element is a core
+//!    element (`FbcSpecies`, `FbcReaction`), and the two rules a whole *document* adds to a core
+//!    identity (the Level 2 namespace family and the unmodelled Level 1);
 //!  * the **source cross-check** reads this crate's own `src/` and fails when the crate *reads* a
 //!    type from an element name its declaration does not recognize, when a non-test source creates
 //!    an element through a name/namespace pair of its own instead of the declared identity, or when
@@ -76,9 +77,9 @@ use crate::Sbml;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-/// The names of all 98 wrapper types of this crate, in one place, so that the checks below cannot
-/// cover 94 of them by accident. Every macro that is applied to this list fails to compile when a
-/// type is added to it without an implementation of the trait it exercises.
+/// The names of all 108 wrapper types of this crate, in one place, so that the checks below cannot
+/// cover only some of them by accident. Every macro that is applied to this list fails to compile
+/// when a type is added to it without an implementation of the trait it exercises.
 macro_rules! for_each_object_type {
     ($action:ident) => {
         $action!(
@@ -748,41 +749,6 @@ fn every_constructor_builds_the_element_of_its_declared_identity() {
     }
 }
 
-/// The negative probe, spelled out with its output.
-///
-/// The table above probes every row; this test records what a rejection looks like. The
-/// identity-derived constructor of `CubicBezier` and a deliberately wrong construction of the same
-/// type are fed to the same check function, which accepts the first and rejects the second.
-#[test]
-fn the_constructor_check_rejects_planted_elements() {
-    check_constructed_element::<CubicBezier>(CubicBezier::new_empty)
-        .expect("The generated constructor of CubicBezier builds its own element.");
-
-    let planted: fn(Document) -> CubicBezier = |document| {
-        CubicBezier::from(XmlElement::new_qualified(
-            document,
-            "cubicBezier",
-            NS_LAYOUT,
-        ))
-    };
-    let error = check_constructed_element::<CubicBezier>(planted)
-        .expect_err("A planted wrong local name must be rejected.");
-    println!("planted wrong local name -> {error}");
-    assert!(error.contains("not recognized"));
-
-    let planted: fn(Document) -> CubicBezier = |document| {
-        CubicBezier::from(XmlElement::new_qualified(
-            document,
-            "curveSegment",
-            NS_SBML_CORE,
-        ))
-    };
-    let error = check_constructed_element::<CubicBezier>(planted)
-        .expect_err("A planted foreign namespace must be rejected.");
-    println!("planted foreign namespace -> {error}");
-    assert!(error.contains("declaration"));
-}
-
 /// The `xsi:type` half of a constructor, in both of its parts: the value that is written and the
 /// declaration that makes the written name resolvable.
 ///
@@ -980,6 +946,49 @@ fn math_is_in_the_mathml_namespace() {
     let math = element("math", crate::constants::namespaces::NS_MATHML, None);
     assert!(Math::matches_element(&math));
     assert!(!Math::matches_element(&element("math", NS_SBML_CORE, None)));
+}
+
+/// A core element matches the core namespace of the document's own level, and only a level this
+/// crate models.
+///
+/// The identity rows above are exercised on detached elements of the Level 3 core URL, which is
+/// what the declarations name. A whole *document* adds two rules on top of that: the content of a
+/// Level 1 or Level 2 document lives in the namespace of its root, which is a published core
+/// namespace the family rule has to accept, and a document of a level the crate does not model
+/// resolves no typed view at all. `every_published_root_is_read_and_the_unmodelled_ones_are_named`
+/// in the crate-root tests covers the same contract through the whole reader; this is its unit
+/// pin on the type test itself.
+#[test]
+fn a_core_element_matches_only_the_levels_the_crate_models() {
+    // Level 2: the `<species>` element inherits the root's namespace, the crate models the pair,
+    // and the family rule accepts the URL even though the declaration names the Level 3 one.
+    let level_two = Document::parse_string(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level2" level="2" version="1">
+           <model><species id="s"/></model></sbml>"#,
+    )
+    .expect("The Level 2 document is well formed.");
+    let species = XmlElement::new(level_two.root().expect("The document has a root."))
+        .recursive_child_elements_filtered(|it| it.tag_name().as_str() == "species")
+        .pop()
+        .expect("The document contains a species.");
+    assert_eq!(species.namespace_url(), "http://www.sbml.org/sbml/level2");
+    assert!(Species::matches_element(&species));
+    assert!(Species::try_from_element(species).is_some());
+
+    // Level 1: a published core namespace, but a level this crate does not model, so no core type
+    // accepts an element of such a document.
+    let level_one = Document::parse_string(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level1" level="1" version="1">
+           <model><species id="s"/></model></sbml>"#,
+    )
+    .expect("The Level 1 document is well formed.");
+    let species = XmlElement::new(level_one.root().expect("The document has a root."))
+        .recursive_child_elements_filtered(|it| it.tag_name().as_str() == "species")
+        .pop()
+        .expect("The document contains a species.");
+    assert_eq!(species.namespace_url(), "http://www.sbml.org/sbml/level1");
+    assert!(!Species::matches_element(&species));
+    assert!(Species::try_from_element(species).is_none());
 }
 
 // ---------------------------------------------------------------------------------------------
