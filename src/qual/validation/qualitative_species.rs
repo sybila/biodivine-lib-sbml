@@ -34,20 +34,25 @@ impl SbmlValidable for QualitativeSpecies {
 
 impl CanTypeCheck for QualitativeSpecies {}
 
-pub fn apply_rule_qual_20308(
+fn apply_rule_qual_20308(
     element: &QualitativeSpecies,
     issues: &mut Vec<SbmlIssue>,
     compartment: SId,
 ) {
-    let comp = element.find_by_sid::<Compartment>(&compartment);
-
-    if comp.is_none() || comp.unwrap().xml_element().tag_name() != "compartment" {
+    // The tag-name test is the same one `find_by_sid`'s unchecked cast needs: the identifier may
+    // belong to an object of another class, and the rule asks for a Compartment specifically.
+    let Some(comp) = element.find_by_sid::<Compartment>(&compartment) else {
+        let message = "Attribute [compartment] does not refer to an existing Compartment element!";
+        issues.push(SbmlIssue::new("qual-20308", element, message));
+        return;
+    };
+    if comp.xml_element().tag_name() != "compartment" {
         let message = "Attribute [compartment] does not refer to an existing Compartment element!";
         issues.push(SbmlIssue::new("qual-20308", element, message));
     }
 }
 
-pub fn apply_rule_qual_20309(element: &QualitativeSpecies, issues: &mut Vec<SbmlIssue>) {
+fn apply_rule_qual_20309(element: &QualitativeSpecies, issues: &mut Vec<SbmlIssue>) {
     let initial = XmlProperty::get_checked(&element.initial_level())
         .ok()
         .flatten();
@@ -55,33 +60,39 @@ pub fn apply_rule_qual_20309(element: &QualitativeSpecies, issues: &mut Vec<Sbml
         .ok()
         .flatten();
 
-    if initial.is_some() && max_level.is_some() && initial.unwrap() > max_level.unwrap() {
-        let message = "Value of attribute [initialLevel] can not be greater than value of attribute [maximumLevel]!";
+    if initial.is_some_and(|initial| max_level.is_some_and(|max| initial > max)) {
+        let message =
+            "Value of attribute [initialLevel] can not be greater than value of attribute [maxLevel]!";
         issues.push(SbmlIssue::new("qual-20309", element, message));
     }
 }
 
-pub fn apply_rule_qual_20310(element: &QualitativeSpecies, issues: &mut Vec<SbmlIssue>) {
-    let model = Model::for_child_element(element.xml_element());
-    let outputs = model.unwrap().get_all_transition_outputs();
-
+fn apply_rule_qual_20310(element: &QualitativeSpecies, issues: &mut Vec<SbmlIssue>) {
+    // The outputs are collected only for a species the rule is about: a species that is not
+    // constant, or whose id is not readable, has nothing the walk below could report.
+    let Some(id) = XmlProperty::get_checked(&element.id()).ok().flatten() else {
+        return;
+    };
     let is_constant = XmlProperty::get_checked(&element.constant())
         .ok()
         .flatten()
         .unwrap_or(false);
-    let Some(id) = XmlProperty::get_checked(&element.id()).ok().flatten() else {
-        return;
-    };
     if !is_constant {
         return;
     }
 
-    for output in outputs {
+    let Some(model) = Model::for_child_element(element.xml_element()) else {
+        // The rule asks about the outputs of the enclosing model's transitions; a species the
+        // model does not contain has none. (The walk only reaches a species inside a model, so
+        // this is the not-validated report's object, not a live path.)
+        return;
+    };
+    for output in model.get_all_transition_outputs() {
         let target = XmlProperty::get_checked(&output.qualitative_species())
             .ok()
             .flatten();
         if target.as_ref() == Some(&id) {
-            let message = "When the [constant] element is set to true, qualitativeSpecies element can not be referenced by output!".to_string();
+            let message = "The [constant] attribute of this qualitativeSpecies is set to true, so it can not be the subject of an output of a transition!".to_string();
             issues.push(SbmlIssue::new("qual-20310", element.xml_element(), message));
         }
     }

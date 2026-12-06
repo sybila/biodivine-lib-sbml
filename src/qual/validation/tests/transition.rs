@@ -2,14 +2,14 @@ use crate::core::SBase;
 use crate::xml::{OptionalXmlChild, OptionalXmlProperty};
 use crate::Sbml;
 
+/// The phage lambda example adapted from the specification validates cleanly: the fixture is a
+/// whole document of the package, and the object model reports nothing about it.
 #[test]
 fn check_valid() {
     let doc = Sbml::read_path("test-inputs/test-qual/basic_example.xml").unwrap();
 
     let issues = doc.validate().unwrap();
-    println!("{:#?}", issues);
-
-    assert_eq!(issues.len(), 0);
+    assert_eq!(issues.len(), 0, "{issues:#?}");
 }
 
 /// ### Rule 10215 applies to the formula of a function term

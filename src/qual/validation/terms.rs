@@ -63,11 +63,15 @@ impl SbmlValidable for FunctionTerm {
     fn validate_object(
         &self,
         issues: &mut Vec<SbmlIssue>,
-        _identifiers: &mut HashSet<SId>,
-        _meta_ids: &mut HashSet<MetaId>,
+        identifiers: &mut HashSet<SId>,
+        meta_ids: &mut HashSet<MetaId>,
         check: &mut CancellationCheck,
     ) -> SbmlResult<()> {
         check.tick()?;
+        // The `SBase` checks a `DefaultTerm` runs, for the other kind of term: the specification
+        // permits a `metaid` and an `sboTerm` on a function term (`qual-20801`), so their format
+        // and uniqueness rules apply to it exactly as they do to every other object.
+        validate_sbase(self, issues, identifiers, meta_ids);
         if self.math().get_raw().is_some() {
             self.math().get().validate(issues, check)?;
         }

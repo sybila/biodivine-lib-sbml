@@ -50,11 +50,15 @@ fn apply_rule_qual_20607_and_20608(
     issues: &mut Vec<SbmlIssue>,
     qualitative_species: SId,
 ) {
-    let qual_species = element.find_by_sid::<QualitativeSpecies>(&qualitative_species);
-
-    if qual_species.is_none()
-        || qual_species.clone().unwrap().xml_element().tag_name() != "qualitativeSpecies"
-    {
+    // The tag-name test is the same one `find_by_sid`'s unchecked cast needs: the identifier may
+    // belong to an object of another class, and the rule asks for a QualitativeSpecies
+    // specifically.
+    let Some(species) = element.find_by_sid::<QualitativeSpecies>(&qualitative_species) else {
+        let message = "Attribute [qualitativeSpecies] does not refer to an existing QualitativeSpecies element!";
+        issues.push(SbmlIssue::new("qual-20607", element, message));
+        return;
+    };
+    if species.xml_element().tag_name() != "qualitativeSpecies" {
         let message = "Attribute [qualitativeSpecies] does not refer to an existing QualitativeSpecies element!";
         issues.push(SbmlIssue::new("qual-20607", element, message));
         return;
@@ -62,14 +66,15 @@ fn apply_rule_qual_20607_and_20608(
 
     // `qual:constant` is required by the rule of a qualitative species, and a species without a
     // readable one is reported by the type check of that element.
-    let is_constant = XmlProperty::get_checked(&qual_species.unwrap().constant())
+    let is_constant = XmlProperty::get_checked(&species.constant())
         .ok()
         .flatten()
         .unwrap_or(false);
 
     if is_constant {
-        let message = "The value of [constant] attribute of the [qualitativeSpecies] element has to be se to false!"
-            .to_string();
+        let message =
+            "The [constant] attribute of the referenced qualitativeSpecies has to be set to false!"
+                .to_string();
         issues.push(SbmlIssue::new("qual-20608", element, message));
     }
 }
