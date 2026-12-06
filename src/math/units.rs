@@ -35,7 +35,11 @@ const SBML_PREFIX: &str = "sbml";
 ///  * reading matches the attribute by local name, so it also finds an unprefixed or differently
 ///    prefixed `units` (which is what the validation rules do);
 ///  * writing produces the prefixed spelling `sbml:units` and declares the prefix on the element if
-///    the document does not bind it yet. An existing declaration is reused, never rewritten.
+///    the document does not bind it yet. An existing declaration is reused, never rewritten, but
+///    another *spelling* of the attribute is not: a document that carries several (an unprefixed
+///    `units` next to the prefixed one — an invalid document) is canonicalized by the write and
+///    clear halves, which account for every spelling they find, so that what a write writes is
+///    what a read reads back.
 pub struct SbmlUnits<'a> {
     element: &'a XmlElement,
 }
@@ -46,27 +50,52 @@ impl<'a> SbmlUnits<'a> {
         SbmlUnits { element }
     }
 
-    /// The expanded name of the written attribute, declaring the `sbml` prefix on this element when
-    /// the document does not bind it.
+    /// The SBML core namespace under the conventional `sbml` prefix, i.e. the namespace the
+    /// written attribute belongs to.
+    fn written_namespace() -> Namespace {
+        Namespace::prefixed(URL_SBML_CORE, SBML_PREFIX)
+            .expect("The SBML core namespace is a valid XML namespace.")
+    }
+
+    /// The expanded `sbml:units` name in `namespace`, without touching the document.
+    ///
+    /// This is the answer a read-only caller of [`XmlProperty::qualified_name`] gets when no
+    /// spelling of the attribute is written at all. Declaring the prefix, in contrast, is the
+    /// write path's job ([`SbmlUnits::written_name`]): the trait's contract is that a caller which
+    /// passes `write_doc` as `false` must not see the document modified, so building the name
+    /// never does.
+    fn prefixed_name(namespace: &Namespace) -> QualifiedName {
+        QualifiedName::with_namespace("units", namespace)
+            .expect("The attribute name 'units' is a valid XML name.")
+    }
+
+    /// The expanded name of the written attribute, declaring the `sbml` prefix on this element
+    /// when the document does not bind it.
     ///
     /// The declaration is written on the element itself rather than on the document root, because
     /// this accessor is the only user of the prefix: an unprefixed MathML element does not need it,
     /// and declaring it document-wide would leave a declaration that most documents never use.
     fn written_name(&self) -> QualifiedName {
-        let namespace = Namespace::prefixed(URL_SBML_CORE, SBML_PREFIX)
-            .expect("The SBML core namespace is a valid XML namespace.");
+        let namespace = Self::written_namespace();
         self.element.ensure_namespace(&namespace);
-        QualifiedName::with_namespace("units", &namespace)
-            .expect("The attribute name 'units' is a valid XML name.")
+        Self::prefixed_name(&namespace)
     }
 
-    /// The attribute exactly as the document writes it, whatever its namespace is.
-    fn existing_name(&self) -> Option<QualifiedName> {
+    /// Every spelling of the `units` attribute that the document writes on this element, whatever
+    /// its namespace is, in the order the element holds them.
+    ///
+    /// A document that breaks the specification can carry more than one spelling — an unprefixed
+    /// `units` next to the `sbml:units` the specification requires. Reading answers with the first
+    /// of them; writing and clearing have to see all of them, or a value that was overwritten or
+    /// cleared would stay readable (the write half would add `sbml:units` while the read half kept
+    /// answering with the spelling the document already had).
+    fn existing_names(&self) -> Vec<QualifiedName> {
         self.element
             .attributes()
             .keys()
-            .find(|it| it.local_name_str() == "units")
+            .filter(|it| it.local_name_str() == "units")
             .cloned()
+            .collect()
     }
 }
 
@@ -83,20 +112,26 @@ impl XmlProperty<String> for SbmlUnits<'_> {
         // The `write_doc` flag is what the trait provides for exactly this asymmetry: a read-only
         // caller must not modify the document, so it gets the name written as it stands (and the
         // overridden readers below do not use the name at all), while a write resolves the prefixed
-        // spelling and declares it if necessary.
+        // spelling and declares it if necessary. When no spelling of the attribute is written, the
+        // read-only answer is the prefixed name *without* the declaration: the document is not
+        // modified to describe a name it does not hold.
         if write_doc {
             Ok(self.written_name())
         } else {
-            Ok(self.existing_name().unwrap_or_else(|| self.written_name()))
+            Ok(self
+                .existing_names()
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| Self::prefixed_name(&Self::written_namespace())))
         }
     }
 
     fn is_set(&self) -> bool {
-        self.existing_name().is_some()
+        !self.existing_names().is_empty()
     }
 
     fn get_raw(&self) -> Option<String> {
-        let name = self.existing_name()?;
+        let name = self.existing_names().into_iter().next()?;
         self.element
             .element()
             .attribute(&name)
@@ -107,14 +142,20 @@ impl XmlProperty<String> for SbmlUnits<'_> {
         Ok(self.get_raw())
     }
 
+    /// Removes every spelling of the attribute, so that a document which carries more than one is
+    /// cleared completely rather than left with the spelling the first lookup found.
     fn clear(&self) -> Result<(), String> {
-        if let Some(name) = self.existing_name() {
+        for name in self.existing_names() {
             self.element.element().remove_attribute(&name);
         }
         Ok(())
     }
 
+    /// Writes the prefixed spelling after removing every other one, so that what this method
+    /// writes is what [`SbmlUnits::get_raw`] reads back even on a document that carried another
+    /// spelling (an unprefixed `units`, for example).
     fn set_raw(&self, value: String) -> Result<(), String> {
+        self.clear()?;
         let name = self.written_name();
         self.element
             .element()

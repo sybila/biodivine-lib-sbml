@@ -279,6 +279,12 @@ impl Cn {
     }
 
     /// The type of the number, with the default of a missing `type` attribute applied.
+    ///
+    /// # Panics
+    ///
+    /// A `type` attribute whose value is not one of the four the specification permits (a rule
+    /// 10207 document error) makes this method panic, like every property accessor of this crate;
+    /// `type_().get_checked()` is the non-panicking form.
     pub fn number_type(&self) -> CnType {
         self.type_().get().unwrap_or_default()
     }

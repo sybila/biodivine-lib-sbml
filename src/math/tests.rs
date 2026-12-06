@@ -663,6 +663,54 @@ fn an_out_of_subset_child_stays_reachable() {
     assert_eq!(foreign.parent().expect("a parent").tag_name(), "apply");
 }
 
+/// Clearing a formula detaches every child element, including one the subset does not contain.
+///
+/// The module documentation calls this the one destructive operation of the layer, and this pin
+/// holds both halves of the claim: the typed child and the foreign one leave the formula, and the
+/// elements themselves survive detached — no parent, rendering intact. Replacing the content
+/// through [`Math::set_expression`] detaches through the same path.
+#[test]
+fn clearing_a_formula_detaches_every_child_element() {
+    let source = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+         <math xmlns=\"{URL_MATHML}\"><ci>x</ci><gcd/></math>"
+    );
+
+    let document = Document::parse_string(&source).expect("A well-formed probe.");
+    let math = Math::from(XmlElement::new(document.root().expect("a root")));
+    let node = math.node();
+    assert_eq!(
+        node.raw_children().len(),
+        2,
+        "the typed child and the foreign one"
+    );
+    let foreign = node
+        .raw_children()
+        .into_iter()
+        .nth(1)
+        .expect("the foreign child");
+
+    math.clear();
+    assert!(node.raw_children().is_empty());
+    assert!(math.expression().is_none());
+    // Detached, not deleted: the element survives outside the formula, without a parent.
+    assert!(foreign.parent().is_none());
+    assert_eq!(foreign.tag_name(), "gcd");
+    assert_eq!(foreign.element().to_string(), "<gcd/>");
+
+    // Replacing the content removes a foreign child the same way.
+    let document = Document::parse_string(&source).expect("A well-formed probe.");
+    let math = Math::from(XmlElement::new(document.root().expect("a root")));
+    math.set_expression(MathNode::ci(math.xml_element().document(), "y"));
+    assert_eq!(math.node().raw_children().len(), 1);
+    assert_eq!(
+        math.expression()
+            .expect("the new expression")
+            .element_name(),
+        "ci"
+    );
+}
+
 /// The three representability cases of the review: a `ci` and a `csymbol` as the operator of an
 /// application, and an operator that is not a built-in name at all.
 #[test]
@@ -1115,6 +1163,87 @@ fn reading_units_matches_the_local_name() {
     };
     assert_eq!(ci.symbol(), "x");
     assert_eq!(ci.units(), None);
+}
+
+/// The read-only form of the `units` name does not touch the document.
+///
+/// The contract of [`XmlProperty::qualified_name`](crate::xml::XmlProperty::qualified_name) is that
+/// a read-only caller (the one that passes `write_doc` as `false`) must not modify the document. The
+/// units view used to violate it: on a `cn` without the attribute, asking for the read-only name
+/// declared the `sbml` prefix on the element. The pin compares the rendering before and after.
+#[test]
+fn a_read_only_units_name_leaves_the_document_alone() {
+    let document = probe();
+    let node = MathNode::integer(document, 2);
+    let before = node.to_string();
+    let name = match &node {
+        MathNode::Cn(cn) => cn.units().qualified_name(false).expect("the name resolves"),
+        other => panic!("a number is a `cn` node, found {}", other.element_name()),
+    };
+    assert_eq!(name.local_name_str(), "units");
+    assert_eq!(
+        node.to_string(),
+        before,
+        "a read-only name must not declare anything: {}",
+        node
+    );
+
+    // The write half is the one that declares, and it still does.
+    match &node {
+        MathNode::Cn(cn) => cn.units().set_some(&"mole".to_string()),
+        _ => unreachable!("checked above"),
+    }
+    assert!(node.to_string().contains("xmlns:sbml="));
+}
+
+/// Writing and clearing account for every spelling of the `units` attribute.
+///
+/// A document that breaks the specification can carry more than one spelling of it (an unprefixed
+/// `units` next to the required `sbml:units`). The read half answers with the first spelling, so
+/// the write and clear halves have to see all of them: otherwise a written value stays unreadable
+/// behind the spelling the document already had, and a cleared attribute stays set.
+#[test]
+fn writing_and_clearing_see_every_spelling_of_units() {
+    // One nonstandard spelling: writing makes the prefixed form the only one, and the read half
+    // agrees with what was written.
+    let source = format!("<cn xmlns=\"{URL_MATHML}\" units=\"mM\">1</cn>");
+    let probe = Document::parse_string(&source).expect("The probe is well-formed XML.");
+    let element = XmlElement::new(probe.root().expect("a root"));
+    let cn = match MathNode::try_from_element(element).expect("a `cn` node") {
+        MathNode::Cn(cn) => cn,
+        other => panic!("the probe is a `cn`, found {}", other.element_name()),
+    };
+    assert_eq!(cn.units().get(), Some("mM".to_string()));
+    cn.units().set_some(&"mole".to_string());
+    assert_eq!(
+        cn.units().get(),
+        Some("mole".to_string()),
+        "what a write writes is what a read reads back"
+    );
+    let written = cn.xml_element().element().to_string();
+    assert_eq!(
+        written.matches("units").count(),
+        1,
+        "one spelling: {written}"
+    );
+    assert!(written.contains("sbml:units=\"mole\""), "{written}");
+
+    // Two spellings: clearing removes both, not just the first one the lookup finds.
+    let source = format!(
+        "<cn xmlns=\"{URL_MATHML}\" xmlns:sbml=\"{URL_SBML_CORE}\" units=\"mM\" \
+         sbml:units=\"mole\">1</cn>"
+    );
+    let probe = Document::parse_string(&source).expect("The probe is well-formed XML.");
+    let element = XmlElement::new(probe.root().expect("a root"));
+    let cn = match MathNode::try_from_element(element).expect("a `cn` node") {
+        MathNode::Cn(cn) => cn,
+        other => panic!("the probe is a `cn`, found {}", other.element_name()),
+    };
+    assert!(cn.units().is_set());
+    cn.units().clear().expect("clearing cannot fail");
+    assert!(!cn.units().is_set(), "clear clears every spelling");
+    let cleared = cn.xml_element().element().to_string();
+    assert!(!cleared.contains("units"), "no spelling remains: {cleared}");
 }
 
 // ---------------------------------------------------------------------------------------------
