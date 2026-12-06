@@ -28,7 +28,7 @@ impl Curve {
 }
 
 /// The value of the `xsi:type` attribute of a `<layout:curveSegment>` element (Layout Package,
-/// Section 3.4): which of the two shapes of a segment the element is.
+/// Section 3.3.2, "Type `xsi:type`"): which of the two shapes of a segment the element is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum XsiType {
     /// A cubic Bézier segment: a `<curveSegment>` with two base points.
@@ -78,7 +78,7 @@ impl XmlPropertyType for XsiType {
     }
 
     fn set(&self) -> Option<String> {
-        Some(self.to_string().clone())
+        Some(self.to_string())
     }
 }
 

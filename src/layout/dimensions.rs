@@ -21,6 +21,12 @@ impl Dimensions {
     }
 
     /// The `id` attribute of this `<dimensions>` element.
+    ///
+    /// Kept although no other item of the crate reads it: the specification gives every
+    /// Dimensions an optional `layout:id` (rule `layout-21703`: "A Dimensions object must have the
+    /// required attributes `layout:width` and `layout:height` and may have the optional
+    /// attributes `layout:id` and `layout:depth`"), so the typed view of the class would be
+    /// incomplete without it.
     pub fn id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }

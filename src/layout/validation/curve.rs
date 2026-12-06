@@ -291,11 +291,10 @@ impl SbmlValidable for CubicBezier {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
 
-        // The two points of the segment, which a cubic bezier carries as well: the walk of a bezier
-        // reaches this method through `LineSegment` (the wrappers are a subtype chain over one
-        // element) and the line-segment half of it is skipped for a bezier, so the points are
-        // validated here. A point the document does not have is reported by the element check of the
-        // segment, which is why the walk only descends into the ones it has.
+        // The points of the segment: a point the document does not have is reported by the
+        // element check of the segment (rule `layout-21603`, which the type-check pass runs
+        // through `check_cubic_bezier_children`), so the walk only descends into the ones it has
+        // instead of reading a required child that is not there.
         if self.start().get_raw().is_some() {
             self.start()
                 .get()
@@ -306,19 +305,13 @@ impl SbmlValidable for CubicBezier {
                 .get()
                 .validate(issues, identifiers, meta_ids, check)?;
         }
-
-        if !self.base_point1().is_set() {
-            let message =
-                "Sanity check failed: missing required child element [basePoint1] on <curveSegment>";
-            issues.push(SbmlIssue::new("layout-10402", self, message));
-        } else if !self.base_point2().is_set() {
-            let message = "Sanity check failed: missing required child element [basePoint2] on <curveSegment>";
-            issues.push(SbmlIssue::new("layout-10402", self, message));
-        } else {
+        if self.base_point1().is_set() {
             self.base_point1()
                 .get()
                 .unwrap()
                 .validate(issues, identifiers, meta_ids, check)?;
+        }
+        if self.base_point2().is_set() {
             self.base_point2()
                 .get()
                 .unwrap()

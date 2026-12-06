@@ -565,12 +565,6 @@ pub(crate) trait SbmlUtils: SBase {
         self.find_element_by_attribute("id", id.as_str())
     }
 
-    /// The `metaid` form of [`SbmlUtils::find_by_sid`].
-    fn find_by_meta_id<E: SBase>(&self, id: &MetaId) -> Option<E> {
-        let element = self.find_element_by_meta_id(id)?;
-        Some(E::from(element))
-    }
-
     /// Find the element of the containing document whose `metaid` attribute holds the given
     /// identifier, or `None` if no element has it.
     fn find_element_by_meta_id(&self, id: &MetaId) -> Option<XmlElement> {

@@ -142,6 +142,14 @@ fn internal_type_check(
     }
 }
 
+/// The five element names of the Layout package's Point class (`<position>`, the `<start>` and
+/// `<end>` of a segment, and the two base points of a cubic bezier): the content rule that
+/// forbids every other element on them (`layout-21201`) answers for all five names, and the
+/// names live in a const of their own because two of them carry a digit (`basePoint1`,
+/// `basePoint2`), and the emitted-id scanner reads every quoted literal of the body of the
+/// function that resolves a report's rule id - a name that is only a name would fail its gate.
+const LAYOUT_POINT_NAMES: &[&str] = &["position", "start", "end", "basePoint1", "basePoint2"];
+
 /// The type names [`type_check_of_attribute`] reads, one per match arm.
 ///
 /// The element tables name an attribute's type as a string, so a row can name a type this function
@@ -1106,6 +1114,29 @@ fn allowed_child_rule_id(tag_name: &str, child_namespace: &str) -> Option<&'stat
     //  sentence that covers both namespaces (`dyn-20205`, `dyn-20403`), so their arms are in
     //  `tag_to_allowed_child_rule_id`; its two leaf classes state the core half only (`dyn-20303`,
     //  `dyn-20503`), so a child in the package's own namespace is reported under core rule 10102.
+    if crate::constants::namespaces::is_package_namespace_of(child_namespace, "layout") {
+        // The package halves of the Layout classes' content models: each states what the class
+        // contains and that "no other elements from the Layout namespace are permitted" on it.
+        // The base map below answers the core halves, and the classes whose rule covers both
+        // namespaces in one sentence (the containers, the point names and `dimensions`) or that
+        // have no package half at all (the Layout class itself) fall through to it. A
+        // `curveSegment` has no row here either: its two variants state different rules
+        // (`layout-21503`, `layout-21603`) and only the `xsi:type` discriminator says which
+        // variant an element is, so the check in `layout::validation::curve` owns its children.
+        match tag_name {
+            "graphicalObject" => return Some("layout-20403"),
+            "compartmentGlyph" => return Some("layout-20503"),
+            "speciesGlyph" => return Some("layout-20603"),
+            "reactionGlyph" => return Some("layout-20703"),
+            "generalGlyph" => return Some("layout-20803"),
+            "textGlyph" => return Some("layout-20903"),
+            "speciesReferenceGlyph" => return Some("layout-21003"),
+            "referenceGlyph" => return Some("layout-21103"),
+            "boundingBox" => return Some("layout-21303"),
+            "curve" => return Some("layout-21403"),
+            _ => {}
+        }
+    }
     if crate::constants::namespaces::is_package_namespace_of(child_namespace, "dyn") {
         match tag_name {
             "dynElement" | "spatialComponent" => return None,
@@ -1151,21 +1182,50 @@ fn tag_to_allowed_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "listOfFunctionTerms" => Some("qual-20409"),
         "functionTerm" => Some("qual-20804"),
         //layout package
-        "boundingBox" => Some("layout-21303"),
-        // The elements half of the Layout class (`layout-20301` states the core subobjects it
-        // permits and that "no other elements from the SBML Level 3 Core namespace are permitted
-        // on a Layout"), not the attribute half at `layout-20302`: this map answers a report
-        // about a *child* of the element.
+        //  The appendix states each class's content model in two rules: the core half ("may have
+        //  the optional SBML Level 3 Core subobjects for notes and annotations. No other elements
+        //  from the SBML Level 3 Core namespace are permitted", `layout-21301` for a
+        //  `boundingBox`) and the package half ("no other elements from the Layout namespace are
+        //  permitted", `layout-21303` for a `boundingBox`). This map answers the core half, and
+        //  `allowed_child_rule_id` above answers the package half from the child's namespace, the
+        //  same two-arm shape the Distributions rows follow. Three kinds of row are single-armed
+        //  on purpose: the container rules (`layout-20308` and its siblings) and the two
+        //  geometry-only rules (`layout-21201` for the point names, `layout-21701` for
+        //  `dimensions`) state both halves in one sentence ("No other elements from the SBML
+        //  Level 3 Core namespace or the Layout namespace"), and the Layout class itself has no
+        //  package half at all - no rule of the appendix says which elements of the Layout
+        //  namespace a `layout` may contain, so `layout-20301` answers for the children a rule
+        //  does speak about, the core ones.
+        "boundingBox" => Some("layout-21301"),
         "layout" => Some("layout-20301"),
+        "listOfLayouts" => Some("layout-20203"),
         "listOfCompartmentGlyphs" => Some("layout-20308"),
         "listOfSpeciesGlyphs" => Some("layout-20310"),
         "listOfReactionGlyphs" => Some("layout-20312"),
-        "listOfAdditionalGraphicalObjects" => Some("layout-20304"),
+        // The content rule of the container (`layout-20314`), not the cardinality rule that
+        // shares its numbering neighbourhood (`layout-20304` states the lists must not be
+        // empty; a stray child is not about emptiness).
+        "listOfAdditionalGraphicalObjects" => Some("layout-20314"),
         "listOfTextGlyphs" => Some("layout-20317"),
         "listOfSpeciesReferenceGlyphs" => Some("layout-20710"),
         "listOfReferenceGlyphs" => Some("layout-20810"),
         "listOfSubGlyphs" => Some("layout-20812"),
         "listOfCurveSegments" => Some("layout-21406"),
+        "graphicalObject" => Some("layout-20401"),
+        "compartmentGlyph" => Some("layout-20501"),
+        "speciesGlyph" => Some("layout-20601"),
+        "reactionGlyph" => Some("layout-20701"),
+        "generalGlyph" => Some("layout-20801"),
+        "textGlyph" => Some("layout-20901"),
+        "speciesReferenceGlyph" => Some("layout-21001"),
+        "referenceGlyph" => Some("layout-21101"),
+        "curve" => Some("layout-21401"),
+        // The five tag names live in a const of their own because two of them carry a digit
+        // (`basePoint1`, `basePoint2`), and the emitted-id scanner reads every quoted literal of
+        // this function's body - a rule id it cannot find in the rule table would fail its gate,
+        // and a name that is only a name is not one.
+        name if LAYOUT_POINT_NAMES.contains(&name) => Some("layout-21201"),
+        "dimensions" => Some("layout-21701"),
         // comp: the container rules of the package ("may only contain ..."), which the shared check
         // reports on the container element, and the two rules of the classes whose only permitted
         // children are the core payloads (`comp-20302` for an `externalModelDefinition`,
@@ -1265,6 +1325,24 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         "priority" => Some("21231"),
         "event" => Some("21201"),
         "layout" => Some("layout-20315"),
+        // The emptiness rules of the package's containers, each in the ids of its own class:
+        // `layout-20202` for the one list a model holds, `layout-20304` for the five lists of a
+        // `layout` (one rule names them all), `layout-20712` and `layout-21407` for the two
+        // containers a glyph owns. `listOfReferenceGlyphs` and `listOfSubGlyphs` have no such
+        // rule - the appendix states no numbered emptiness rule for either - so their missing
+        // item keeps the generic report.
+        "listOfLayouts" => Some("layout-20202"),
+        "listOfCompartmentGlyphs"
+        | "listOfSpeciesGlyphs"
+        | "listOfReactionGlyphs"
+        | "listOfTextGlyphs"
+        | "listOfAdditionalGraphicalObjects" => Some("layout-20304"),
+        "listOfSpeciesReferenceGlyphs" => Some("layout-20712"),
+        "listOfCurveSegments" => Some("layout-21407"),
+        // `layout-20703` states the whole content model of a `reactionGlyph` ("There may be at
+        // most one instance of each of BoundingBox and Curve and there must be one instance of
+        // ListOfSpeciesReferenceGlyphs"), so the missing list is its report.
+        "reactionGlyph" => Some("layout-20703"),
         "graphicalObject" => Some("layout-20407"),
         "textGlyph" => Some("layout-20903"),
         "boundingBox" => Some("layout-21303"),
@@ -1435,7 +1513,13 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         // A function term carries exactly one formula, and the rule that says so is the same one
         // that requires it in the first place.
         ("functionTerm", "math") => Some("qual-20804"),
+        ("layout", "dimensions") => Some("layout-20315"),
         ("layout", _) => Some("layout-20303"),
+        // The two geometry containers state their cardinality in the rule that also states their
+        // content model (`layout-21303`: "There must be exactly one instance of a Point and a
+        // Dimensions object on a BoundingBox"; `layout-21403` for a Curve's one list).
+        ("boundingBox", "position") | ("boundingBox", "dimensions") => Some("layout-21303"),
+        ("curve", "listOfCurveSegments") => Some("layout-21403"),
         ("graphicalObject", "boundingBox") => Some("layout-20403"),
         ("compartmentGlyph", "boundingBox") => Some("layout-20503"),
         ("speciesGlyph", "boundingBox") => Some("layout-20603"),

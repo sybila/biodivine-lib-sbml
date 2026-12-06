@@ -58,10 +58,10 @@ suite present):
 
 | number | value | command |
 | --- | --- | --- |
-| enabled rules in the comparison set | **517** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
+| enabled rules in the comparison set | **561** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
 | documented-disabled rules | **49** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10312`, `20107`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`, `layout-21203`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
-| `KnownDifference` entries | **120** (97 `Reported`, 23 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
-| unfiltered census | **2729 documents over 7409 events** (error side 1019 documents / 1120 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2729, because 300 documents appear on both sides) | `python3 scripts/corpus_census.py --baseline` |
+| `KnownDifference` entries | **108** (86 `Reported`, 22 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
+| unfiltered census | **2708 documents over 7328 events** (error side 976 documents / 1039 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2708, because 278 documents appear on both sides) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
 | library lints no expectation can cover | **980** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` (the line that begins with `## Library lints`) |
 | `unmodelled-package` documents | **813** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
@@ -74,7 +74,7 @@ four informational events are the `spatial-23254` documents; the pinned census i
 every tool prints which of the two it is reporting. `scripts/full_corpus_parity.sh` fails when the
 first three rows of the snapshot change, so the census, the duplicate count and the lint count are
 *gated*; the `xsi:type` count is documentation only. The *filtered* CI gate reports 0 mismatches over
-those 517 rules. A stage that adjudicates a rule moves the denominator of the
+those 561 rules. A stage that adjudicates a rule moves the denominator of the
 filtered gate, which is why the filtered metric is always reported together with the size of the
 list that produced it. A rule that moves to *disabled* leaves both: it is no longer requested from
 the harness and no longer appears in the hollow list, so the two numbers that move in that commit are
