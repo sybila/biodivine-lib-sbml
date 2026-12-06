@@ -15,8 +15,8 @@
 //! The summaries are adapted from the SBML specification; see the crate documentation for the
 //! attribution. They are the first sentence of the rule text, so they are a pointer to the
 //! rule, not a replacement for it. A rule whose first sentence is longer than one line is cut
-//! short and ends with `…` (136 of the 314 specification rules of the table); the summary of such a rule is
-//! a pointer to the specification, and the full text is the place to read the requirement.
+//! short and ends with `…`; the summary of such a rule is a pointer to the specification, and the
+//! full text is the place to read the requirement.
 
 use crate::validation::{RuleDescriptor, RuleKind};
 use crate::SbmlIssueSeverity;
@@ -445,7 +445,7 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
 
     // Dynamic Structures (dyn). One row per rule this crate reports; the rule texts are those of
     // `sbml-level-3/version-1/dyn/apdx-validation.tex`, and `src/dyn` says which of the package's 50
-    // rules are not checked and why. Two of the rows summarize a rule whose first sentence is the
+    // rules are not checked and why. Three of the rows summarize a rule whose first sentence is the
     // permissive half (`dyn-20201`, `dyn-20302`, `dyn-20501`), so the summary states the requirement
     // the row reports.
     RuleDescriptor { id: "dyn-10201", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "In all SBML documents using the Dynamic Structures package, the SBML object must include a value for the attribute dyn:required." },
@@ -549,7 +549,7 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
     RuleDescriptor { id: "multi-10201", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ci element in a Math object may have the optional attributes multi:speciesReference and multi:representationType" },
     RuleDescriptor { id: "multi-10202", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the multi:speciesReference attribute on a given ci element must be the identifier of a SpeciesReference object within the same reaction." },
     RuleDescriptor { id: "multi-10203", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the multi:representationType attribute on a given ci element must conform to the syntax of the multi data type RepresentationTypePTWC" },
-    RuleDescriptor { id: "multi-10301", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "Within a Model object, the values of the attributes id and multi:id on every instance of the following clas" },
+    RuleDescriptor { id: "multi-10301", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "Within a Model object, the values of the attributes id and multi:id on every instance of the following classes of objects must be unique across the set of all id …" },
     RuleDescriptor { id: "multi-10302", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a multi:id attribute must always conform to the syntax of the SBML data type SId" },
     RuleDescriptor { id: "multi-10304", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a multi:id attribute on SpeciesTypeInstance objects must be unique across the set of all multi:id attribute values of all the SpeciesTypeInstance objects under the…" },
     RuleDescriptor { id: "multi-10305", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of a multi:id attribute on SpeciesTypeComponentIndex objects must be unique across the set of all multi:id attribute values of all the SpeciesTypeComponentIndex objects…" },

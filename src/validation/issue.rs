@@ -1,5 +1,7 @@
 //! The issue a failed check reports.
 
+use std::fmt::Display;
+
 use biodivine_lib_xml_dom::Element;
 
 use crate::validation::{RuleKind, RuleSet};
@@ -39,7 +41,7 @@ impl SbmlIssue {
     /// the panic names the id so that the missing entry is easy to add. The rule table is checked
     /// to contain every id the crate emits; see the module documentation of the crate's rule
     /// registry.
-    pub fn new<E: XmlWrapper, S: ToString>(id: &str, element: &E, message: S) -> SbmlIssue {
+    pub fn new<E: XmlWrapper, S: Display>(id: &str, element: &E, message: S) -> SbmlIssue {
         Self::new_in(RuleSet::CORE, id, element, message)
     }
 
@@ -52,7 +54,7 @@ impl SbmlIssue {
     /// # Panics
     ///
     /// Panics if `rules` has no rule `id`, for the same reason as [`SbmlIssue::new`].
-    pub fn new_in<E: XmlWrapper, S: ToString>(
+    pub fn new_in<E: XmlWrapper, S: Display>(
         rules: &RuleSet,
         id: &str,
         element: &E,
