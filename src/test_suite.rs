@@ -1,15 +1,21 @@
 use crate::{RuleSet, Sbml, SbmlError, SbmlIssueSeverity};
 use sbml_test_suite::test_helper;
 
-/// Allows us to run a "simplified" version of the test when using `cargo test --all-features`.
-/// This is useful when computing code coverage, but otherwise will always pass. The test
-/// that can actually fail is implemented as one of the examples.
+/// Walks every document of the SBML syntactic test suite as part of `cargo test --all-features`
+/// (the run of `scripts/verify.sh` and the usual local loop).
 ///
-/// It is recommended to run this with the `--release` flag, because the text replacement when
-/// updating SBML versions can take a long time.
+/// The walk needs the corpus unpacked in `./syntactic`; without the `sbml_test_suite` feature the
+/// test is ignored, and CI runs the corpus through the `test-suite-syntactic` example instead. It
+/// is a silent walk: every document is read and validated — which fails on a panic anywhere in
+/// the walk and exercises the code for coverage — but the report is not compared against the
+/// expectation files of the suite, so a mismatch cannot fail it. The example is the run that can
+/// fail.
+///
+/// It is recommended to run this with the `--release` flag, because the walk is several times
+/// slower in a debug build.
 #[test]
 #[cfg_attr(not(feature = "sbml_test_suite"), ignore)]
-fn sbml_test_suite_syntactic() {
+fn the_syntactic_corpus_is_walked_silently() {
     test_helper(
         "./syntactic",
         None,
@@ -24,10 +30,15 @@ fn sbml_test_suite_syntactic() {
 
 /// The message the harness prints when a document cannot be validated because a cancellation
 /// trigger fired; see [`test_document`].
-pub(crate) const NO_CANCELLATION_TRIGGER: &str =
+///
+/// The example that runs the corpus (`examples/test-suite-syntactic.rs`) cannot import this module
+/// — an example target builds the library without `#[cfg(test)]` — so it carries a copy of this
+/// guard and of [`test_document`]. The two copies must stay in step, or the silent walk of the
+/// unit tests and the gate of the example measure different things.
+const NO_CANCELLATION_TRIGGER: &str =
     "the SBML test-suite harness registers no cancellation trigger";
 
-/// A method that can be passed to `test_helper` to validate a document.
+/// A function that can be passed to `test_helper` to validate a document.
 ///
 /// The harness is a gate, not an interactive operation: it compares the library's report against
 /// the expectation files of the SBML test suite, which only makes sense if the report was actually
@@ -40,7 +51,7 @@ pub(crate) const NO_CANCELLATION_TRIGGER: &str =
 /// # Panics
 ///
 /// Panics if the read or the validation of a document is cancelled.
-pub fn test_document(document: &str) -> Vec<(String, String)> {
+fn test_document(document: &str) -> Vec<(String, String)> {
     let doc = match Sbml::read_str(document) {
         Ok(doc) => doc,
         Err(SbmlError::Cancelled(_)) => panic!("{NO_CANCELLATION_TRIGGER}"),

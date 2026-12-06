@@ -100,7 +100,7 @@ The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-
 
 The three parts add up to that total: **6192** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **527** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6192 + 12 + 527 - 12 = 6719.
 
-The second, independent measure is a scan of the crate sources, which finds 655 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 66 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The second, independent measure is a scan of the crate sources, which finds 654 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 66 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 

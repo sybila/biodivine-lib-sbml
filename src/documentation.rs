@@ -3,10 +3,12 @@
 //!
 //! This module is documentation rather than API. It exists so that the reasoning behind the library and
 //! the state of its specification coverage are reachable from the same place as the API reference,
-//! instead of living only in files that a reader of the documentation would never find. The pages are
-//! the repository's design documents, included verbatim with [`include_str!`], so a change to a document
-//! cannot leave the API documentation behind, and the documents stay readable in a plain editor or on a
-//! code host.
+//! instead of living only in files that a reader of the documentation would never find. Four of the
+//! pages are the repository's design documents, included verbatim with [`include_str!`], so a change
+//! to a document cannot leave the API documentation behind, and the documents stay readable in a
+//! plain editor or on a code host. The fifth, [validation](crate::documentation::validation), is
+//! written here rather than included: it is the reading guide of a report rather than a design
+//! decision of the repository, so it has no document of its own to stay in step with.
 //!
 //! This module has no doctest that reads module data, and the exception is deliberate: it publishes
 //! prose pages, not data. The reading order below is what its example would otherwise be.
