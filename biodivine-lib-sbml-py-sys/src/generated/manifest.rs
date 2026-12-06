@@ -326,7 +326,6 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
-                "and",
                 "changed_maths",
                 "dimensions",
                 "indices",
@@ -4391,7 +4390,6 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 "changed_maths",
                 "dimensions",
                 "indices",
-                "or",
                 "replaced_elements",
                 "uncertainties",
             ]

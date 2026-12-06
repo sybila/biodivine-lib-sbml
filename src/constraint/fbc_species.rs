@@ -5,7 +5,14 @@ use crate::core::Species;
 use crate::xml::{OptionalSbmlProperty, XmlElement, XmlNamedSubtype};
 use sbml_macros::{SBase, XmlWrapper};
 
-/// The `<species>` element of the SBML core specification.
+/// The Flux Balance Constraints view of a core `<species>` element: the `fbc:charge` and
+/// `fbc:chemicalFormula` attributes the package adds to it (rule `fbc-20301`, which states the
+/// whole attribute set).
+///
+/// The element is a core species in every other respect - the wrapper exists because the package
+/// attributes live in the FBC namespace, which the core [`Species`](crate::core::Species)
+/// accessors do not read - and a species of any document that declares the package is one of
+/// these, reached through a cast from the core type.
 #[derive(Clone, Debug, SBase, XmlWrapper)]
 #[sbml_object(name = "species", namespace = NS_SBML_CORE)]
 pub struct FbcSpecies(XmlElement);

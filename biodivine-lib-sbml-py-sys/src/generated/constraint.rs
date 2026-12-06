@@ -65,37 +65,6 @@ impl PyAnd {
         ))
     }
 
-    /// The `and` child, as a list of [`Association`](biodivine_lib_sbml::Association) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn and(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&self.inner.and())
-            .map(|list| PySbmlList::new::<PyAssociation>(XmlList::from(list)))
-    }
-
-    /// Creates the `and` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_and(&self) -> PyResult<PySbmlList> {
-        let view = self.inner.and();
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyAssociation>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyAssociation>(XmlList::from(created)))
-            }
-        }
-    }
-
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
@@ -1168,7 +1137,7 @@ impl PyAssociation {
     }
 }
 
-/// The `&#60;reaction&#62;` element of the SBML core specification.
+/// The Flux Balance Constraints view of a core `&#60;reaction&#62;` element: the `fbc:lowerFluxBound` and `fbc:upperFluxBound` attributes and the `geneProductAssociation` child the package adds to it (rules `fbc-20701` and `fbc-20702`).
 #[pyclass(name = "FbcReaction", module = "biodivine_sys.sbml", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyFbcReaction {
@@ -1791,7 +1760,7 @@ impl PyFbcReaction {
     }
 }
 
-/// The `&#60;species&#62;` element of the SBML core specification.
+/// The Flux Balance Constraints view of a core `&#60;species&#62;` element: the `fbc:charge` and `fbc:chemicalFormula` attributes the package adds to it (rule `fbc-20301`, which states the whole attribute set).
 #[pyclass(name = "FbcSpecies", module = "biodivine_sys.sbml", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyFbcSpecies {
@@ -5255,37 +5224,6 @@ impl PyOr {
         PyOr::from(biodivine_lib_sbml::constraint::Or::new_empty(
             document.rust_document().clone(),
         ))
-    }
-
-    /// The `or` child, as a list of [`Association`](biodivine_lib_sbml::Association) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn or(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&self.inner.or())
-            .map(|list| PySbmlList::new::<PyAssociation>(XmlList::from(list)))
-    }
-
-    /// Creates the `or` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_or(&self) -> PyResult<PySbmlList> {
-        let view = self.inner.or();
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyAssociation>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyAssociation>(XmlList::from(created)))
-            }
-        }
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.

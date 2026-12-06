@@ -6,7 +6,14 @@ use crate::core::{Reaction, SId};
 use crate::xml::{OptionalSbmlChild, OptionalSbmlProperty, XmlElement, XmlNamedSubtype};
 use sbml_macros::{SBase, XmlWrapper};
 
-/// The `<reaction>` element of the SBML core specification.
+/// The Flux Balance Constraints view of a core `<reaction>` element: the `fbc:lowerFluxBound` and
+/// `fbc:upperFluxBound` attributes and the `geneProductAssociation` child the package adds to it
+/// (rules `fbc-20701` and `fbc-20702`).
+///
+/// The element is a core reaction in every other respect - the wrapper exists because the
+/// package attributes live in the FBC namespace, which the core
+/// [`Reaction`](crate::core::Reaction) accessors do not read - and a reaction of any document
+/// that declares the package is one of these, reached through a cast from the core type.
 #[derive(Clone, Debug, SBase, XmlWrapper)]
 #[sbml_object(name = "reaction", namespace = NS_SBML_CORE)]
 pub struct FbcReaction(XmlElement);

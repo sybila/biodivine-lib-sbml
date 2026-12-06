@@ -32,6 +32,91 @@ fn check_fbc_20908() {
     assert_eq!(violated_spec_rules(&doc), vec!["fbc-20908".to_string()]);
 }
 
+/// A hand-written association tree of more than two levels, the shape the corpus does not hold
+/// (every corpus association is an operator over `geneProductRef` leaves): an `<or>` whose first
+/// operand is an `<and>`, whose second operand is another `<or>`.
+const DEEP_ASSOCIATION: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+      xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+      level="3" version="1" fbc:required="false">
+  <model id="m" fbc:strict="false">
+    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+    <listOfReactions>
+      <reaction id="r" reversible="false" fast="false">
+        <fbc:geneProductAssociation>
+          <fbc:or>
+            <fbc:and>
+              <fbc:geneProductRef fbc:geneProduct="g1"/>
+              <fbc:or>
+                <fbc:geneProductRef fbc:geneProduct="g2"/>
+                <fbc:geneProductRef fbc:geneProduct="g3"/>
+              </fbc:or>
+            </fbc:and>
+            <fbc:geneProductRef fbc:geneProduct="g4"/>
+          </fbc:or>
+        </fbc:geneProductAssociation>
+      </reaction>
+    </listOfReactions>
+    <fbc:listOfGeneProducts>
+      <fbc:geneProduct fbc:id="g1" fbc:label="b1"/>
+      <fbc:geneProduct fbc:id="g2" fbc:label="b2"/>
+      <fbc:geneProduct fbc:id="g3" fbc:label="b3"/>
+      <fbc:geneProduct fbc:id="g4" fbc:label="b4"/>
+    </fbc:listOfGeneProducts>
+  </model>
+</sbml>"#;
+
+/// The operands of an `<and>` or an `<or>` are the element's own children, whatever their kind, so
+/// a tree of any depth is readable through the typed accessors: each level hands out its operand
+/// list, and a cast says which kind an operand is. The corpus holds no tree deeper than two levels,
+/// which is why this shape needs a fixture of its own.
+#[test]
+fn a_nested_association_tree_is_readable_through_the_operands() {
+    use crate::constraint::association::{And, GeneProductRef, Or};
+    use crate::constraint::FbcReaction;
+    use crate::xml::{OptionalXmlChild, RequiredXmlProperty, XmlSubtype, XmlSupertype};
+
+    let document = Sbml::read_str(DEEP_ASSOCIATION).expect("the document is well formed");
+    let model = document.model().get().expect("the document has a model");
+    let reaction: FbcReaction = model
+        .reactions()
+        .get()
+        .expect("reactions")
+        .get(0)
+        .try_downcast()
+        .expect("a reaction of a document that declares FBC");
+    let association = reaction
+        .gene_product_association()
+        .get()
+        .expect("the reaction has an association");
+
+    // The top-level operand is an `<or>` of two operands.
+    let top = association.or().get().expect("the association is an or");
+    assert_eq!(top.len(), 2, "the top-level or has two operands");
+
+    // Its first operand is an `<and>` whose operands are of *two different kinds* - the case a
+    // same-named child accessor cannot read.
+    let nested_and = And::try_cast_from_super(&top.get(0)).expect("the first operand is an and");
+    let operands = nested_and.associations();
+    assert_eq!(operands.len(), 2, "the nested and has two operands");
+    assert!(GeneProductRef::try_cast_from_super(&operands.get(0)).is_some());
+    let nested_or = Or::try_cast_from_super(&operands.get(1)).expect("the second operand is an or");
+
+    // The deepest level is reached the same way.
+    let deepest = nested_or.associations();
+    assert_eq!(deepest.len(), 2);
+    for (operand, expected) in deepest.iter().zip(["g2", "g3"]) {
+        let reference = GeneProductRef::try_cast_from_super(&operand)
+            .expect("the operands of the deepest or are gene product references");
+        assert_eq!(reference.gene_product().get().as_str(), expected);
+    }
+
+    // The second operand of the top-level `or` is a reference, and the supertype cast tells the
+    // three kinds apart on one element.
+    assert!(GeneProductRef::try_cast_from_super(&top.get(1)).is_some());
+    assert!(And::try_cast_from_super(&top.get(1)).is_none());
+}
+
 /// An association with no operand at all is reported under its own content rule (`fbc-20805`,
 /// "must have one and only one of the concrete Association objects"), which is the same rule that
 /// answers a document that writes two of them.
