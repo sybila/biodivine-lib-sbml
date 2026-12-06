@@ -75,5 +75,13 @@ sbml-test-suite = { path = "sbml-test-suite" }
 # patch makes the whole workspace use the tagged checkout, which is the same release. It does not
 # affect the published crate (a `[patch]` is never published), and the tag has to follow the
 # version above.
+#
+# TEMPORARY: while this crate uses XML DOM methods that are not released yet (`has_name`,
+# `attributes_with_local_name`, `parent_element`, `child_element_count`, `child_element_at`,
+# `descendant_elements`, `text_content`, `set_text_content`), both patches point at the checkout
+# next to this repository. Restore the tag (and bump the version above) once that release exists.
 [patch.crates-io]
-biodivine-lib-xml-dom = { git = "https://github.com/sybila/biodivine-lib-xml-dom", tag = "v0.1.1" }
+biodivine-lib-xml-dom = { path = "../biodivine-lib-xml-dom" }
+
+[patch."https://github.com/sybila/biodivine-lib-xml-dom"]
+biodivine-lib-xml-dom-py-sys = { path = "../biodivine-lib-xml-dom/biodivine-lib-xml-dom-py-sys" }
