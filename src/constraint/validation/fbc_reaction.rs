@@ -39,7 +39,7 @@ impl SbmlValidable for FbcReaction {
             .sbml_root()
             .model()
             .get()
-            .map(|model| model.strict().get())
+            .and_then(|model| XmlProperty::get_checked(&model.strict()).ok().flatten())
             .unwrap_or(false);
         if strict {
             let mut initial_assignments_sid: HashSet<SId> = HashSet::new();
