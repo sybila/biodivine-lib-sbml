@@ -29,6 +29,11 @@ impl Point {
     }
 
     /// The `id` attribute of this point element.
+    ///
+    /// Kept although no other item of the crate reads it: the specification gives every Point an
+    /// optional `layout:id` (rule `layout-21203`: "A Point object must have the required
+    /// attributes `layout:x` and `layout:y` and may have the optional attributes `layout:id` and
+    /// `layout:z`"), so the typed view of the class would be incomplete without it.
     pub fn id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }

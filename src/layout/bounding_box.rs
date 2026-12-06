@@ -21,6 +21,12 @@ impl BoundingBox {
     }
 
     /// The `id` attribute of this `<boundingBox>` element.
+    ///
+    /// Kept although no other item of the crate reads it: the specification gives every
+    /// BoundingBox an optional `layout:id` (rule `layout-21304`: "A BoundingBox object may have
+    /// the optional attribute `layout:id`. No other attributes from the SBML Level 3 Layout
+    /// namespace are permitted on a BoundingBox object"), so the typed view of the class would be
+    /// incomplete without it.
     pub fn id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("id", NS_LAYOUT, NS_LAYOUT)
     }

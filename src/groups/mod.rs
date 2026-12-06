@@ -19,7 +19,6 @@
 //! ## Example
 //!
 //! ```
-//! use biodivine_lib_sbml::core::SBase;
 //! use biodivine_lib_sbml::groups::{GroupKind, Member};
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
@@ -110,13 +109,14 @@
 //! ### What the declaration has to be for the package's own rules to run
 //!
 //! Rules `groups-20101`, `groups-20102` and `groups-20103` are about the declaration on the `<sbml>`
-//! container, and the type check reads a package attribute only for a document that declares the
-//! package the way the specification requires: a document whose root binds the namespace without a
-//! `groups:required` attribute is reported by `groups-20101`, and the required attributes and typed
-//! values of the package's own elements are checked once that attribute is there. The rule rows that
-//! are applied to every element of the document regardless (the permitted attribute sets, the
-//! content model, the value rules) need no declaration, because an attribute in the package's
-//! namespace is evidence of the package on its own.
+//! container. The declaration gates one check: the type check reads a package attribute only for a
+//! document that declares the package the way the specification requires, so a `<group>` that
+//! states no `groups:kind` is reported (by `groups-20303`) only once the root carries
+//! `groups:required`, while a document whose root binds the namespace without the attribute is
+//! reported by `groups-20101` and its groups elements are still held to every row below. The rule
+//! rows that are applied to every element of the document regardless (the permitted
+//! attribute sets, the content model, the value rules) need no declaration, because an attribute in
+//! the package's namespace is evidence of the package on its own.
 //!
 //! ### Which rule reports an attribute or a child a class does not permit
 //!
@@ -444,9 +444,11 @@ mod tests {
     #[test]
     fn a_document_without_the_package_has_no_groups_content() {
         let document = Sbml::read_path("test-inputs/model.sbml").expect("A readable document.");
-        if let Some(model) = document.model().get() {
-            assert!(model.groups().get().is_none());
-        }
+        let model = document.model().get().expect("The fixture has a model.");
+        assert!(
+            model.groups().get().is_none(),
+            "the accessor answers `None` and creates nothing"
+        );
     }
 
     /// Every fixture reads, is edited through the typed accessors and is written back with the edit

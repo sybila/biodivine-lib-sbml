@@ -7,7 +7,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The `<member>` element of the Groups package specification: one reference that makes an object a
 /// member of the enclosing `Group`.
 ///
-/// A member names what it refers to in exactly one of two ways (Groups Package, Section 3.4, "The
+/// A member names what it refers to in exactly one of two ways (Groups Package, Section 3.5, "The
 /// `Member` class"):
 ///
 ///  * [`id_ref`](Member::id_ref), an `SId` of the model: the `id` of the component, of another

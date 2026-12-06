@@ -11,8 +11,9 @@ use std::fmt::Display;
 
 /// The `groups:kind` of a [`Group`]: what the grouping of its members means.
 ///
-/// The package defines the value space rather than a structure (Groups Package, Section 3.2, "The
-/// `kind` attribute"), and the three values are the three relationships a modeller can state without
+/// The package defines the value space rather than a structure: the type is Section 3.2, "Type
+/// `GroupKind`", of the Groups Package, and what the values mean is Section 3.3.2, "The `kind`
+/// attribute". The three values are the three relationships a modeller can state without
 /// saying anything else about the model:
 ///
 ///  * [`Classification`](GroupKind::Classification): the members have an *is-a* relation to the
@@ -145,7 +146,7 @@ impl Group {
     /// The container carries an optional identifier and name of its own, which is the shorthand the
     /// package provides for "all the members of this group at once": a `Member` of another group can
     /// name the container instead of naming each member, and the members of the list then belong to
-    /// both groups (Groups Package, Section 3.3, "The `ListOfMembers` class"). Read them with
+    /// both groups (Groups Package, Section 3.4, "The `ListOfMembers` class"). Read them with
     /// [`Group::member_list_id`] and [`Group::member_list_name`].
     pub fn members(&self) -> OptionalSbmlChild<'_, XmlList<Member>> {
         self.optional_package_child("listOfMembers", NS_GROUPS, false)

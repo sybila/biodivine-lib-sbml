@@ -548,59 +548,29 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
     },
     KnownDifference {
         rule: "10102",
-        document: "layout-20703/layout-20703-fail-01-04-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports the child under the core rule 10102, the rule for an element no table \
-                 of the document's namespace permits; the suite's file lists the Layout package's own \
-                 rule for the same element instead.",
-    },
-    KnownDifference {
-        rule: "10102",
-        document: "layout-21303/layout-21303-fail-01-01-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports the child under the core rule 10102, the rule for an element no table \
-                 of the document's namespace permits; the suite's file lists the Layout package's own \
-                 rule for the same element instead.",
-    },
-    KnownDifference {
-        rule: "10102",
-        document: "layout-21303/layout-21303-fail-01-04-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports the child under the core rule 10102, the rule for an element no table \
-                 of the document's namespace permits; the suite's file lists the Layout package's own \
-                 rule for the same element instead.",
-    },
-    KnownDifference {
-        rule: "10102",
-        document: "layout-21403/layout-21403-fail-01-01-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports the child under the core rule 10102, the rule for an element no table \
-                 of the document's namespace permits; the suite's file lists the Layout package's own \
-                 rule for the same element instead.",
-    },
-    KnownDifference {
-        rule: "10102",
         document: "layout-21502/layout-21502-fail-01-01-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The crate reports the child under the core rule 10102, the rule for an element no table \
-                 of the document's namespace permits; the suite's file lists the Layout package's own \
-                 rule for the same element instead.",
+        reason: "The crate reports the attribute under the core rule 10102, the rule for an element no table \
+                 of the document's namespace permits; the suite's file lists the LineSegment's own rule \
+                 for the same attribute instead (the variant's rule, which only the `xsi:type` \
+                 discriminator names and the map keyed on the element alone cannot).",
     },
     KnownDifference {
         rule: "10102",
         document: "layout-21602/layout-21602-fail-01-01-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The crate reports the child under the core rule 10102, the rule for an element no table \
-                 of the document's namespace permits; the suite's file lists the Layout package's own \
-                 rule for the same element instead.",
+        reason: "The crate reports the attribute under the core rule 10102, the rule for an element no table \
+                 of the document's namespace permits; the suite's file lists the CubicBezier's own rule \
+                 for the same attribute instead (the variant's rule, which only the `xsi:type` \
+                 discriminator names and the map keyed on the element alone cannot).",
     },
     KnownDifference {
         rule: "10102",
         document: "qual-20405/qual-20405-fail-01-01-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
         reason: "The crate reports the child under the core rule 10102, the rule for an element no table \
-                 of the document's namespace permits; the suite's file lists the Layout package's own \
-                 rule for the same element instead.",
+                 of the document's namespace permits; the suite's file lists the Qualitative Models \
+                 package's own rule for the same element instead.",
     },
     KnownDifference {
         rule: "10102",
@@ -737,62 +707,6 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
         reason: "The document's content is in a package this crate does not model (its namespaces are \
                  namespaces of the standard, and what they may contain is that package's business), so \
                  the crate does not report the unknown child the suite lists under 10102.",
-    },
-    KnownDifference {
-        rule: "10310",
-        document: "layout-20507/layout-20507-fail-01-01-layout-20508-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports rule 10310 for an `id` that does not conform to SId syntax (these \
-                 documents carry Layout glyph ids that begin with a digit); the suite's file lists only \
-                 the rule the document is about.",
-    },
-    KnownDifference {
-        rule: "10310",
-        document: "layout-20607/layout-20607-fail-01-01-layout-20608-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports rule 10310 for an `id` that does not conform to SId syntax (these \
-                 documents carry Layout glyph ids that begin with a digit); the suite's file lists only \
-                 the rule the document is about.",
-    },
-    KnownDifference {
-        rule: "10310",
-        document: "layout-20707/layout-20707-fail-01-01-layout-20708-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports rule 10310 for an `id` that does not conform to SId syntax (these \
-                 documents carry Layout glyph ids that begin with a digit); the suite's file lists only \
-                 the rule the document is about.",
-    },
-    KnownDifference {
-        rule: "10310",
-        document: "layout-20807/layout-20807-fail-01-01-layout-20808-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports rule 10310 for an `id` that does not conform to SId syntax (these \
-                 documents carry Layout glyph ids that begin with a digit); the suite's file lists only \
-                 the rule the document is about.",
-    },
-    KnownDifference {
-        rule: "10310",
-        document: "layout-20907/layout-20907-fail-01-01-layout-20908-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports rule 10310 for an `id` that does not conform to SId syntax (these \
-                 documents carry Layout glyph ids that begin with a digit); the suite's file lists only \
-                 the rule the document is about.",
-    },
-    KnownDifference {
-        rule: "10310",
-        document: "layout-21007/layout-21007-fail-01-01-layout-21008-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports rule 10310 for an `id` that does not conform to SId syntax (these \
-                 documents carry Layout glyph ids that begin with a digit); the suite's file lists only \
-                 the rule the document is about.",
-    },
-    KnownDifference {
-        rule: "10310",
-        document: "layout-21107/layout-21107-fail-01-01-layout-21108-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports rule 10310 for an `id` that does not conform to SId syntax (these \
-                 documents carry Layout glyph ids that begin with a digit); the suite's file lists only \
-                 the rule the document is about.",
     },
     KnownDifference {
         rule: "10215",
@@ -1152,22 +1066,16 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
                  rather than under the specification's type rule 21226.",
     },
     KnownDifference {
-        rule: "layout-21007",
-        document: "layout-21007/layout-21007-fail-01-01-layout-21008-sev2-l3v1.xml",
+        rule: "layout-20703",
+        document: "layout-20703/layout-20703-fail-01-03-sev2-l3v1.xml",
         direction: DifferenceDirection::Missed,
-        reason: "The document's `layout:speciesReference` value is `1SpeciesReference_Glucose`, which \
-                 is not a readable SId, so the two rules of that attribute - its syntax (21007) and \
-                 the reference it has to name (21008) - cannot be evaluated on it; the crate reports \
-                 10310 for the identifier's syntax instead.",
-    },
-    KnownDifference {
-        rule: "layout-21008",
-        document: "layout-21007/layout-21007-fail-01-01-layout-21008-sev2-l3v1.xml",
-        direction: DifferenceDirection::Missed,
-        reason: "Same document and same value as the entry above: the reference rule cannot be \
-                 evaluated on a value that is not an identifier, and the crate's `layout-21008` \
-                 reports are the documents whose value is one - `layout-21008-fail-01-01-sev2-l3v1` \
-                 is the one that keeps reporting the rule after the modifier-referent fix.",
+        reason: "The document's reactionGlyph has one ListOfSpeciesReferenceGlyphs and neither a \
+                 BoundingBox nor a Curve, and the crate reads rule layout-20703 as the cardinality \
+                 rule its text states ('there may be at most one instance of each of BoundingBox \
+                 and Curve and there must be one instance of ListOfSpeciesReferenceGlyphs'), so it \
+                 finds no violation. The reference implementation reports the rule for the geometry \
+                 the schema asks a reaction glyph to choose (a BoundingBox or a Curve), a \
+                 requirement no rule of the appendix states and this crate does not model.",
     },
     KnownDifference {
         rule: "groups-10301",

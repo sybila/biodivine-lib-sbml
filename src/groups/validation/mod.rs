@@ -55,15 +55,18 @@
 //!  * an unqualified `id` or `metaid`, which every core object and every package object may carry, or
 //!  * a `<prefix>:id` in a namespace [`is_well_formed_sbml_namespace`](crate::constants::namespaces::is_well_formed_sbml_namespace)
 //!    accepts, which covers the packages this crate models and the packages it does not (`fbc`,
-//!    `qual` and `comp` on one side, `multi`, `spatial` and `dyn` on the other).
+//!    `qual` and `comp` on one side, `spatial` on the other).
 //!
 //! The alternative - reading only the namespaces this crate models - would report `groups-20405` for
 //! a member that names an object of a package whose content the crate leaves to the reader, which is
 //! a false positive on a document the rule permits. The cost of the generous reading is the other
-//! direction: a member that names an object the document does not define, in a namespace *no*
-//! specification defines (`http://anything`), is accepted rather than reported. Both directions are
-//! deliberate, and the identifier rule below is not affected by either, because `groups-10301` names
-//! the classes whose identifiers it keeps apart and the pass collects exactly those.
+//! direction: a member that names an object in a namespace *shaped* like a package's, which no
+//! specification defines, is accepted rather than reported, because the shape is all the pass asks
+//! of the namespace (a namespace that is not even shaped like one, `http://anything`, is refused,
+//! and a member that names an identifier defined only there is reported). Both directions are
+//! deliberate, and the identifier rule below is not affected by either: it keeps apart the
+//! identifiers of the classes its rule names, and the `package:id` of other packages joins that set
+//! through each package's own `10301` rule rather than through this pass.
 //!
 //! A reference that names an object of a package this crate does not model is therefore resolved;
 //! `tests::a_member_may_name_an_object_of_an_unmodelled_package` pins it.
@@ -71,7 +74,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{is_package_namespace_of, NS_GROUPS};
+use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of, NS_GROUPS};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -174,10 +177,19 @@ fn declares_package(root: &XmlElement) -> bool {
 }
 
 /// The `<model>` child of the document root, if it has one.
+///
+/// The element is matched by namespace as well as by tag name. A stray child that spells its tag
+/// `model` in a namespace no specification defines is the type check's report (core rule 10102),
+/// and matching it here would silently skip the real model, because this function answers one
+/// element.
 fn model_of(root: &XmlElement) -> Option<XmlElement> {
-    root.child_elements()
-        .into_iter()
-        .find(|it| it.tag_name().as_str() == "model")
+    root.child_elements().into_iter().find(|it| {
+        it.tag_name().as_str() == "model"
+            && it
+                .element()
+                .namespace()
+                .is_some_and(|namespace| is_core_namespace(namespace.uri()))
+    })
 }
 
 /// ### Rule groups-20101
@@ -341,12 +353,16 @@ fn groups_attribute(element: &XmlElement, name: &str) -> Option<String> {
 /// attribute values of all such objects in a model: the `Model` itself, plus all contained
 /// `FunctionDefinition`, `Compartment`, `Species`, `Reaction`, `SpeciesReference`,
 /// `ModifierSpeciesReference`, `Event`, and `Parameter` objects, plus the `Group`, `ListOfMembers`,
-/// and `Member` objects defined by the Groups package."
+/// and `Member` objects defined by the Groups package, plus any objects defined by any other
+/// package with `package:id` attributes defined as falling in the `SId` namespace."
 ///
 /// The core rule 10301 collects the first half of that set as the walk visits the objects; this half
 /// is the package's, and it is reported only where a `groups:id` takes part, because a collision of
 /// two core identifiers is the core rule's report and reporting it twice would name the wrong rule
-/// for the object that carries no `groups:id`.
+/// for the object that carries no `groups:id`. The last clause is the specifications' own to answer:
+/// each package's `10301` rule (`fbc-10301`, `qual-10301`, `multi-10301`) extends the uniqueness to
+/// the identifiers its appendix puts in the `SId` namespace, which is why this pass collects no
+/// identifiers of other packages.
 ///
 /// One report per conflicting value: the document `groups-10301-fail-02-01` of the corpus has two
 /// (`c` collides with a compartment and `p` with a parameter) and its expectation file lists the rule

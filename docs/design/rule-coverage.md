@@ -19,10 +19,10 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 
 | status | rules |
 | --- | --- |
-| `implemented` | 848 |
-| `partial` | 146 |
+| `implemented` | 892 |
+| `partial` | 151 |
 | `disabled` | 105 |
-| `missing` | 1487 |
+| `missing` | 1438 |
 | `harness-only` | 15 |
 | `not-machine-readable` | 3 |
 | **all** | **2604** |
@@ -38,7 +38,7 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | 2 | 3 | 31 | 4 | 6 | 118 | 2 | 0 | 161 |
 | 2 | 4 | 32 | 4 | 6 | 119 | 2 | 0 | 163 |
 | 2 | 5 | 33 | 4 | 6 | 120 | 3 | 0 | 166 |
-| 3 | 1 | 511 | 124 | 48 | 904 | 3 | 0 | 1590 |
+| 3 | 1 | 555 | 129 | 48 | 855 | 3 | 0 | 1590 |
 | 3 | 2 | 212 | 6 | 34 | 139 | 3 | 0 | 394 |
 
 ## Per package, with the gap named
@@ -52,7 +52,7 @@ A status is a pointer to where to look, not an estimate of effort: `partial` mea
 | `dyn` | 100 | 50 | 0 | 0 | Level 3 Version 1: The package has a typed module (`src/dyn`) and 24 of its 50 rules are reported: the attribute sets, the content models, the value spaces of `dyn:spatialIndex` and `dyn:variable`, the two references of a `dynElement` and the parameter a spatial component names. The 26 that no id reports are the two namespace rules, the 19 consistency rules (the 18 CBO recommendations and the order of a compartment's `spatialIndex` values), the `xs:anyURI` rule about the term's syntax, two rules whose sentences grant a permission no document can violate, one rule that states a meaning rather than a constraint, and the borrowed `comp-20101`. That id is the one the two rows of this table count as `implemented` at both versions: the appendix reuses it for the rule about `dyn:cboTerm`, and the crate reports it for the comp rule, not for the dyn one, so the count is an artefact of a shared id in a draft text. The package itself is a draft (Version 1 Release 0.1 XX Oct 2014) and no document of the corpus binds it, so `src/dyn` says which documents its rules are checked against. Level 3 Version 2: See the Level 3 Version 1 note: the appendix is the same 50 ids at both levels, and the checkout has no Version 2 schema and no Version 2 namespace. |
 | `fbc` | 109 | 4 | 32 | 72 | Level 3 Version 1: The FBC package has a typed module and 20 of its rules are enabled, but the remaining bar rules (the ones that unlock the most documents) are not implemented; the report names the cut point of that work. |
 | `groups` | 32 | 26 | 0 | 6 | Level 3 Version 1: The package has a typed module (`src/groups`), and the rules this crate checks are the ones a reader of one element can answer (the attributes each class permits and requires, the content model of each class, the value of `groups:kind` and the syntax of the two references) plus the four that need a view of the document: the declaration of the package on the root, the identifier uniqueness the package extends, circular membership, and whether a member's reference names an object of the model. The six that are not checked are the two rules about the namespace declaration itself, the three whose value is `xs:string` (the crate's only string matcher is the known false positive of core rule 10312) and the one consistency rule. The corpus agrees rule by rule: the 43 events it expects on the enabled ids are reported, none of its documents gains a report, and the five `groups-20312` events of the consistency rule stay missed. |
-| `layout` | 145 | 14 | 61 | 69 | Level 3 Version 1: The Layout package has a typed module (the glyphs, the curve segments, the bounding boxes) and its structural rules are checked, but many of its layout-geometry rules are not implemented. |
+| `layout` | 145 | 58 | 66 | 20 | Level 3 Version 1: The Layout package has a typed module (the glyphs, the curve segments, the bounding boxes) and its structural rules are checked, but many of its layout-geometry rules are not implemented. |
 | `multi` | 156 | 147 | 0 | 9 | Level 3 Version 1: The package has a typed module (`src/multi`) and **147 of its rules are reported**: the element tables decide the attributes, children and containers each class permits or requires, and a document pass (`src/multi/validation`) decides the rules that need a second element (identifier uniqueness, reference resolution, the compartment type/instance split and the composite containers). Four are not reported, and `src/multi/mod.rs` names each with its reason: `multi-10101` and `multi-10102` (the declaration of the namespace itself), `multi-10303` (an `xs:string` value, which no XML text violates) and `multi-21215` (the appendix and the suite's document state different conditions; the crate follows the appendix). **The 156 rows counted here are not the appendix's 151**: the LaTeX reader counts the five rules the source comments out (`multi-20911`, `multi-21001` to `multi-21004`) and does not see the `\st{...}` wrapper of six rules that are no rules of the release, so 156 = 147 + 4 + 5 and 151 = 156 - 5. The corpus consequence is measured by `scripts/full_corpus_parity.sh` against `scripts/full-corpus-baseline/`. |
 | `qual` | 72 | 16 | 25 | 31 | Level 3 Version 1: The Qual package has a typed module and its transition/term structure is checked; the rules about the *values* of a qualitative model (the level ranges and the term semantics) are partly implemented. |
 | `render` | 238 | 0 | 0 | 238 | Level 3 Version 1: The Rendering package is modelled as a raw-DOM pass-through only: its elements are readable and editable and the general structural rules apply, but it has no typed wrappers and no package-specific validation (238 specification rules, zero corpus events). |

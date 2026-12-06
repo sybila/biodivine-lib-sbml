@@ -911,32 +911,22 @@ mod tests {
     /// module calls them for it (see `check_content_model`).
     #[test]
     fn every_content_model_rule_fires() {
-        // The element each rule is reported on.
+        // The element each rule is reported on. The empty-container and wrong-member rules name the
+        // container the rule is about; the duplicate-list rules name the element that carries the
+        // lists, and the stray-child rules name the class itself.
         let element_of = |rule: &str| match rule {
-            "comp-20102" | "comp-20104" | "comp-20206" | "comp-20604" => {
-                // A container the rule is about: the empty-container and member rules name the
-                // container, the duplicate-list rule names the element that carries the lists.
-                match rule {
-                    "comp-20102" | "comp-20104" => "listOfReplacedElements".to_string(),
-                    "comp-20206" => "listOfModelDefinitions".to_string(),
-                    _ => "listOfDeletions".to_string(),
-                }
-            }
-            "comp-20101" | "comp-20105" => "compartment".to_string(),
-            "comp-20205" | "comp-20211" => "sbml".to_string(),
-            "comp-20207" => "listOfModelDefinitions".to_string(),
-            "comp-20208" => "listOfExternalModelDefinitions".to_string(),
-            "comp-20302" => "externalModelDefinition".to_string(),
-            "comp-20501" => "model".to_string(),
-            "comp-20502" => "listOfSubmodels".to_string(),
-            "comp-20503" => "listOfSubmodels".to_string(),
-            "comp-20504" => "listOfPorts".to_string(),
-            "comp-20602" => "submodel".to_string(),
-            "comp-20603" | "comp-20605" => match rule {
-                "comp-20603" => "submodel".to_string(),
-                _ => "listOfDeletions".to_string(),
-            },
-            other => other.to_string(),
+            "comp-20101" | "comp-20105" => "compartment",
+            "comp-20102" | "comp-20104" => "listOfReplacedElements",
+            "comp-20205" | "comp-20211" => "sbml",
+            "comp-20206" | "comp-20207" => "listOfModelDefinitions",
+            "comp-20208" => "listOfExternalModelDefinitions",
+            "comp-20302" => "externalModelDefinition",
+            "comp-20501" => "model",
+            "comp-20502" | "comp-20503" => "listOfSubmodels",
+            "comp-20504" => "listOfPorts",
+            "comp-20602" | "comp-20603" => "submodel",
+            "comp-20604" | "comp-20605" => "listOfDeletions",
+            other => panic!("the rule {other} names no element of its document"),
         };
         for rule in CONTENT_MODEL_RULES {
             if *rule == "comp-20710" {

@@ -344,8 +344,8 @@ impl SpeciesReferenceGlyph {
     }
 }
 
-/// The `layout:role` of a species reference glyph (Layout Package, Section 3.6): what the species
-/// does in the reaction the glyph belongs to.
+/// The `layout:role` of a species reference glyph (Layout Package, Section 3.3.1, "Type
+/// SpeciesReferenceRole"): what the species does in the reaction the glyph belongs to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Role {
     /// The species is a substrate of the reaction.
@@ -370,11 +370,11 @@ impl TryFrom<String> for Role {
     type Error = String;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
-        match value.to_lowercase().as_str() {
+        match value.as_str() {
             "substrate" => Ok(Role::Substrate),
             "product" => Ok(Role::Product),
             "sidesubstrate" => Ok(Role::Sidesubstrate),
-            "sideproduct" => Ok(Role::Sidesubstrate),
+            "sideproduct" => Ok(Role::Sideproduct),
             "modifier" => Ok(Role::Modifier),
             "activator" => Ok(Role::Activator),
             "inhibitor" => Ok(Role::Inhibitor),
@@ -386,15 +386,18 @@ impl TryFrom<String> for Role {
 
 impl Display for Role {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        // The eight tokens of the specification's table (Section 3.3.1), spelled exactly as the
+        // table spells them, so that a value this type writes is a value it - and the
+        // specification - can read back.
         let str = match self {
-            Role::Substrate => "Substrate",
-            Role::Product => "Product",
-            Role::Sidesubstrate => "Sidesubstrate",
-            Role::Sideproduct => "Sideproduct",
-            Role::Modifier => "Modifier",
-            Role::Activator => "Activator",
-            Role::Inhibitor => "Inhibitor",
-            Role::Undefined => "Undefined",
+            Role::Substrate => "substrate",
+            Role::Product => "product",
+            Role::Sidesubstrate => "sidesubstrate",
+            Role::Sideproduct => "sideproduct",
+            Role::Modifier => "modifier",
+            Role::Activator => "activator",
+            Role::Inhibitor => "inhibitor",
+            Role::Undefined => "undefined",
         };
 
         write!(f, "{}", str)
@@ -404,16 +407,21 @@ impl Display for Role {
 impl XmlPropertyType for Role {
     fn try_get(value: Option<&str>) -> Result<Option<Self>, String> {
         match value {
+            // An unparsable value is an error, not "no value": a document that carries one
+            // violates the rule that types the attribute (`layout-21012`), and swallowing the
+            // error here would make the value read as absent instead. (The value-rule tables
+            // have no row for `layout:role` yet, so the error is the caller's to report; this
+            // type's part is not to hide it.)
             Some(value) => match Role::try_from(value.to_string()) {
                 Ok(role) => Ok(Some(role)),
-                Err(_) => Ok(None),
+                Err(message) => Err(message),
             },
             None => Ok(None),
         }
     }
 
     fn set(&self) -> Option<String> {
-        Some(self.to_string().clone())
+        Some(self.to_string())
     }
 }
 
@@ -561,7 +569,7 @@ mod test {
     use crate::layout::Role;
     use crate::tests::sid;
     use crate::xml::{
-        OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, RequiredXmlProperty,
+        OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, RequiredXmlProperty, XmlWrapper,
     };
     use crate::Sbml;
 
@@ -639,6 +647,51 @@ mod test {
         assert_eq!(
             curve2.curve_segments().get().get(0).xsi_type().get(),
             XsiType::CubicBezier
+        );
+    }
+
+    #[test]
+    fn the_role_tokens_round_trip() {
+        // The eight tokens of the specification's table (Section 3.3.1) are read exactly and written
+        // exactly: `sideproduct` used to read as `Sidesubstrate`, and `Display` used to write the
+        // capitalized variant name, which no rule of the package accepts.
+        assert_eq!(
+            Role::try_from("sideproduct".to_string()),
+            Ok(Role::Sideproduct)
+        );
+        assert_eq!(
+            Role::try_from("sidesubstrate".to_string()),
+            Ok(Role::Sidesubstrate)
+        );
+        assert!(Role::try_from("Sideproduct".to_string()).is_err());
+
+        assert_eq!(Role::Sideproduct.to_string(), "sideproduct");
+        assert_eq!(Role::Undefined.to_string(), "undefined");
+    }
+
+    #[test]
+    fn a_role_is_written_as_the_specification_spells_it() {
+        let doc = Sbml::read_path("test-inputs/test-layout/layout_example.xml").unwrap();
+        let model = doc.model().get().unwrap();
+        let layout = model.layouts().get().unwrap().get(0);
+
+        // The example's species reference glyphs carry the lowercase tokens; a role this type writes
+        // back must be a token the specification - and therefore the document - can carry again.
+        let srg = layout
+            .reaction_glyphs()
+            .get()
+            .unwrap()
+            .get(0)
+            .species_reference_glyphs()
+            .get()
+            .get(0);
+        let role = srg.role().get().expect("the example carries a role");
+        assert_eq!(role, Role::Substrate);
+
+        srg.role().set(Some(&Role::Activator));
+        assert_eq!(
+            srg.xml_element().get_attribute("role"),
+            Some("activator".to_string())
         );
     }
 }

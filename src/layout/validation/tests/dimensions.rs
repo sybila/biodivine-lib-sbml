@@ -1,3 +1,4 @@
+use super::rules_of;
 use crate::Sbml;
 
 #[test]
@@ -6,8 +7,8 @@ fn check_layout_21703() {
     let issues = doc.unwrap().validate().unwrap();
 
     assert!(
-        issues.iter().any(|issue| issue.rule() == "layout-21703"),
+        rules_of(&issues).contains("layout-21703"),
         "expected layout-21703 in {:?}",
-        issues.iter().map(|issue| issue.rule()).collect::<Vec<_>>()
+        rules_of(&issues)
     );
 }

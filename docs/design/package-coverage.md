@@ -59,7 +59,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [fbc](#package-fbc) | yes | 109 | 37 | 4 | 0 | 72 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
-| [layout](#package-layout) | yes | 145 | 76 | 14 | 0 | 69 | rule table |
+| [layout](#package-layout) | yes | 145 | 125 | 58 | 0 | 20 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
 | [qual](#package-qual) | yes | 72 | 41 | 16 | 0 | 31 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
@@ -193,10 +193,12 @@ not report consistency rules at all). Read [`crate::groups`](crate::groups) next
 
 ## Package: layout
 
-Typed: `src/layout`, all 28 elements. 76 of its 145 rules are reported and 14 are compared, which is the
-widest gap between the two numbers in this table: the module's checks are element-local (the attribute
-sets, the content models, the `xsi:type` discrimination of the curve segments), and the geometric rules
-that make up most of the appendix need the rendered diagram rather than the document. The one id the
+Typed: `src/layout`, all 28 elements. 125 of its 145 rules are reported and 58 are compared, which is the
+widest gap between the two numbers in this table: the module's checks cover the reference attributes of
+every glyph (the `metaidRef` pair, the class's SId reference and the element it has to name, the
+same-element rule that pairs them), the content models, and the `xsi:type` discrimination of the curve
+segments, while the geometric rules that make up most of the rest of the appendix need the rendered
+diagram rather than the document. The one id the
 crate reports but does not compare is `layout-21203`: its third corpus document writes the violation as
 a `layout:depth` attribute, and an attribute in a live package namespace is invisible to the attribute
 whitelist (see the coverage page's `10102` note). Read [`crate::layout`](crate::layout) next.
