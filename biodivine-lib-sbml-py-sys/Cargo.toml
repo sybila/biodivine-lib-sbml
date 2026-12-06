@@ -23,7 +23,7 @@ biodivine-lib-sbml = { path = ".." }
 # extension uses; the workspace manifest patches the crates.io XML DOM library to the same tag, so
 # both sides share one copy of it. Inside the `biodivine` workspace, a `[patch]` on the command line
 # replaces this source with the checkout next to this repository (see the book's `python-env`).
-biodivine-lib-xml-dom-py-sys = { git = "https://github.com/sybila/biodivine-lib-xml-dom", tag = "v0.1.1" }
+biodivine-lib-xml-dom-py-sys = { git = "https://github.com/sybila/biodivine-lib-xml-dom", tag = "v0.2.0" }
 pyo3 = { version = "0.29", features = ["macros"] }
 # The same cancellation crate the library uses; the bindings register a trigger around a long
 # operation, exactly as the XML DOM wrappers do.
