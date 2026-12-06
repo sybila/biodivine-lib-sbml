@@ -88,11 +88,18 @@ impl ModelIndex {
             unit_definitions: BTreeSet::new(),
             parameters: BTreeMap::new(),
         };
-        let Some(model) = root
-            .child_elements()
-            .into_iter()
-            .find(|it| it.tag_name() == "model")
-        else {
+        // The element is matched by namespace as well as by tag name: a stray child that spells its
+        // tag `model` in a namespace no specification defines is the type check's report (core rule
+        // 10102), and matching it here would silently skip the real model, because this lookup
+        // answers one element. The groups, multi and arrays passes read their model the same way,
+        // for the same reason.
+        let Some(model) = root.child_elements().into_iter().find(|it| {
+            it.tag_name() == "model"
+                && it
+                    .element()
+                    .namespace()
+                    .is_some_and(|namespace| is_core_namespace(namespace.uri()))
+        }) else {
             return result;
         };
         for element in model.recursive_child_elements() {
@@ -177,6 +184,12 @@ impl ModelIndex {
     /// parameter of that name.
     ///
     /// The inner `Option` is the absent attribute, which is a different answer from "not constant".
+    /// A value that is not a boolean at all ("weird", say) reads as *not constant* here, because the
+    /// reader matches the two spellings of `true` and nothing else: the parameter's own type check
+    /// owns that value (core rule `20704` reports it, and the walk of a document that carries one
+    /// reports the parameter as `not-validated`), so a rule that asks this index about the constant
+    /// of such a parameter gets an answer that is one of its two legal meanings and never a
+    /// half-parsed one.
     pub(crate) fn parameter_constant(&self, name: &str) -> Option<&Option<bool>> {
         self.parameters.get(name)
     }
@@ -367,5 +380,34 @@ mod tests {
             "a `groups:id` is not a core identifier"
         );
         assert_eq!(index.parameter_constant("plain"), Some(&Some(true)));
+    }
+
+    /// The index reads the model of the document, not a foreign element that spells its tag the
+    /// same way: a stray `<foo:model>` before the real `<model>` is the type check's report (core
+    /// rule 10102), and it does not shadow the model whose content the index is about. The
+    /// groups, multi and arrays passes read their model the same way, for the same reason.
+    #[test]
+    fn a_foreign_element_spelled_like_a_model_does_not_shadow_the_model() {
+        let index = index_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+               <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                     xmlns:foo="http://anything"
+                     level="3" version="1">
+                 <foo:model/>
+                 <model id="the_model">
+                   <listOfParameters>
+                     <parameter id="shadowed" constant="true"/>
+                   </listOfParameters>
+                 </model>
+               </sbml>"#,
+        );
+        assert!(
+            index.contains_sid("shadowed"),
+            "the real model's identifiers are the index's business, not the stray element's"
+        );
+        assert!(
+            !index.contains_core_id("the_model"),
+            "the model's own id names the model, not an object of it, stray element or not"
+        );
     }
 }
