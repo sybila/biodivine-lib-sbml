@@ -3,8 +3,8 @@
 [![Continuous integration](https://img.shields.io/github/actions/workflow/status/sybila/biodivine-lib-sbml/build.yml?branch=main&style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/actions?query=workflow%3Abuild)
 [![Codecov](https://img.shields.io/codecov/c/github/sybila/biodivine-lib-sbml?style=flat-square)](https://codecov.io/gh/sybila/biodivine-lib-sbml)
 [![GitHub issues](https://img.shields.io/github/issues/sybila/biodivine-lib-sbml?style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/issues)
-[![GitHub last commit](https://img.shields.io/github/last-commit/sybila/biodivine-lib-sbml?style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/commits/master)
-[![Crates.io](https://img.shields.io/crates/l/biodivine-lib-sbml?style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/blob/master/LICENSE)
+[![GitHub last commit](https://img.shields.io/github/last-commit/sybila/biodivine-lib-sbml?style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/commits/main)
+[![Crates.io](https://img.shields.io/crates/l/biodivine-lib-sbml?style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/blob/main/LICENSE)
 
 # Biodivine/LibSBML
 
@@ -18,8 +18,8 @@ This crate provides a Rust interface for reading, editing, and validating System
    `req`. [`docs/design/package-coverage.md`](docs/design/package-coverage.md) states what is typed,
    what is not, and why.
  - [x] Validation of the conformance rules this crate implements, reported under the specification's
-   own rule ids: for Level 3 Version 2, 125 of the 189 core rules of kind `validation` carry the
-   status `implemented` in `spec-coverage/rules.csv` and 64 do not, and
+   own rule ids: 128 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented`
+   in `spec-coverage/rules.csv` and 61 are not, and
    [`docs/design/rule-coverage.md`](docs/design/rule-coverage.md) lists every rule with the gap
    named. Only rules of that kind are checked: the `consistency` and `modeling` rules of the
    standard are not, and neither is a rule the page lists as missing.
@@ -42,7 +42,7 @@ You can import `lib-sbml` as any other Rust dependency:
 
 ```
 [dependencies]
-biodivine-lib-sbml = "0.0.1" 
+biodivine-lib-sbml = "0.1.0"
 # Or use git directly to include any unreleased changes:
 biodivine-lib-sbml = { git = "https://github.com/sybila/biodivine-lib-sbml" }
 ```
@@ -128,7 +128,7 @@ fn main() {
 
 The code above is also available in `examples/basic_example.rs`. Hence, you can run it using `cargo run --example basic_example`. 
 
-You can learn more about the library API in the official documentation.
+You can learn more about the library API in [the official documentation](https://docs.rs/biodivine-lib-sbml).
 
 ## The SBML specification and its authors
 
@@ -172,7 +172,8 @@ Future roadmap, including estimated development priorities:
    and the `extension` module: the cast and the injected rule set).
  - [ ] Support for SBML packages. A checked item has typed objects for every element the package
    adds; the package's *validation* rules are a separate matter, and each checked item says how many
-   of them are checked in full (`documentation::rule_coverage` has the per-rule detail).
+   of them are checked (`documentation::rule_coverage` has the per-rule detail, including which
+   checks are partial).
    * [x] **[low]** Arrays (`arrays`: 37 of its 44 rules, plus `arrays-10204`, which is core rule 10201
      word for word and is reported under the core id. The package is a draft, "Version 0.3 alpha XX
      September 2015", and its appendix prints its rule ids from a counter, so the ids are positions;
@@ -184,9 +185,9 @@ Future roadmap, including estimated development priorities:
      both, and `src/distrib` says which accessor belongs to which shape)
    * [x] **[low]** Dynamic structures (`dyn`: 24 of its 50 rules. The package is a draft, "Version 1
      Release 0.1 XX Oct 2014", and `src/dyn` says so)
-   * [x] **[medium]** Flux balance constraints (`constraint`: 4 of its 109 rules, 32 more partly)
+   * [x] **[medium]** Flux balance constraints (`constraint`: 47 of its 109 rules)
    * [x] **[medium]** Groups (`groups`: 26 of its 32 rules)
-   * [x] **[high]** Layout (`layout`: 3 of its 145 rules, 61 more partly)
+   * [x] **[high]** Layout (`layout`: 125 of its 145 rules)
    * [ ] **[high]** Rendering
    * [x] **[medium]** Required Elements (`req`: 12 of its 17 rules; the package has no released
      specification document, so the crate implements the draft Release 0.5)
@@ -194,5 +195,5 @@ Future roadmap, including estimated development priorities:
    * [x] **[high]** Multi-state species (`multi`: 147 of its 151 rules; the coverage page counts
      156 because it does not strip the appendix's comment lines, 156 = 147 + 4 not reported + 5
      commented out)
-   * [x] **[high]** Qualitative models (`qual`: 16 of its 72 rules, 25 more partly)
+   * [x] **[high]** Qualitative models (`qual`: 51 of its 72 rules)
    * [ ] **[low]** Spatial processes
