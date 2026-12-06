@@ -32,9 +32,9 @@ impl ChangedMath {
     /// Creates a new `<changedMath>` element that names `changed_by` as the package or annotation
     /// that changes the interpretation.
     ///
-    /// The second required attribute, `req:viableWithoutChange`, has no safe default - `true` claims
-    /// the object is usable without the change and `false` claims the opposite - so the caller sets
-    /// it through [`ChangedMath::viable_without_change`].
+    /// The second required attribute, `req:viableWithoutChange`, has no safe default — `true`
+    /// claims the object is usable without the change and `false` claims the opposite — so the
+    /// caller sets it through [`ChangedMath::viable_without_change`].
     pub fn new(document: Document, changed_by: String) -> ChangedMath {
         let changed_math = ChangedMath::new_empty(document);
         changed_math.changed_by().set(&changed_by);
@@ -60,9 +60,12 @@ impl ChangedMath {
     /// The value is a URL rather than an identifier, because the thing that changes the meaning is a
     /// *namespace*: the specification's examples name
     /// `http://www.sbml.org/sbml/level3/version1/distrib/version1` for a function definition whose
-    /// mathematics the Distributions package replaces with a draw from a distribution. The attribute
-    /// is required, so the typed read of a document that omits it panics; a document like that is
-    /// reported by rule `req-20203` and its element is not walked.
+    /// mathematics the Distributions package replaces with a draw from a distribution.
+    ///
+    /// # Panics
+    ///
+    /// The attribute is required, so the typed read of a document that omits it panics. A document
+    /// like that is reported by rule `req-20203`, and its element is not walked.
     pub fn changed_by(&self) -> RequiredSbmlProperty<'_, String> {
         self.required_package_property("changedBy", NS_REQ, NS_REQ)
     }
@@ -75,6 +78,13 @@ impl ChangedMath {
     /// whose mathematics is incomplete is not viable, and one whose mathematics is complete is viable
     /// if the modeler judges that the alternative version still makes sense. The attribute is
     /// required (rule `req-20203`), and it is a boolean (rule `req-10205`).
+    ///
+    /// # Panics
+    ///
+    /// The attribute is required, so the typed read of a document that omits it panics, exactly as
+    /// [`changed_by`](ChangedMath::changed_by) does. A value that is not a boolean panics as well;
+    /// a document like that is reported by rule `req-10205`, the value rule the document pass
+    /// applies to every element.
     pub fn viable_without_change(&self) -> RequiredSbmlProperty<'_, bool> {
         self.required_package_property("viableWithoutChange", NS_REQ, NS_REQ)
     }

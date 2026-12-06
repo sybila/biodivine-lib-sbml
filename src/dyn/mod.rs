@@ -43,8 +43,9 @@
 //! Which of the package's rules this crate reports, and which it does not, is [the package's row on
 //! the coverage page](crate::documentation::package_coverage#package-dyn). One rule of the appendix
 //! is another package's: the extension of `SBase` with `dyn:cboTerm` is stated as `comp-20101`, whose
-//! crate descriptor is comp's rule about `comp:required`, so a document is never reported under it,
-//! and the permission it grants is honoured by the attribute tables instead.
+//! crate descriptor is comp's rule that an object derived from `SBase` carries at most one
+//! `listOfReplacedElements`, so a document is never reported under it, and the permission it grants
+//! is honoured by the attribute tables instead.
 //!
 //! ## Gaps
 //!
@@ -115,8 +116,9 @@
 //! The appendix states the extension of `SBase` with `\validRule{comp-20101}`: "Any object derived
 //! from the extended `SBase` class (defined in the Dynamic Structures package) may contain a
 //! `dyn:cboTerm` attribute." That id is the Hierarchical Model Composition package's, and the crate's
-//! descriptor for `comp-20101` is comp's rule about `comp:required`, so a dyn document is never
-//! reported under it. The rule is permission-shaped as well: no document can violate "may contain".
+//! descriptor for `comp-20101` is comp's rule that an object derived from `SBase` carries at most
+//! one `listOfReplacedElements`, so a dyn document is never reported under it. The rule is
+//! permission-shaped as well: no document can violate "may contain".
 //! It is the one id of the 50 whose `validated-rules.txt` line belongs to another package, which is
 //! why the file has no `dyn` line for it and why the unchecked count below includes it.
 //!
