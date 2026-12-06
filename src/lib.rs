@@ -877,8 +877,10 @@ mod tests {
         RequiredDynamicProperty, RequiredXmlChild, RequiredXmlProperty, SbmlObject, XmlChild,
         XmlChildDefault, XmlDefault, XmlElement, XmlProperty, XmlSubtype, XmlSupertype, XmlWrapper,
     };
-    use crate::RuleSet;
-    use crate::{Sbml, SbmlIssueSeverity};
+    use crate::{
+        CancellationCheck, ExtensionValidation, RuleDescriptor, RuleSet, Sbml, SbmlIssue,
+        SbmlIssueSeverity, SbmlResult,
+    };
     use std::path::Path;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
@@ -907,206 +909,136 @@ mod tests {
         }
     }
 
-    /// Utility method to create [SId] objects used during testing (we assume the ID is valid).
+    /// A [`SId`] built from a value the test assumes is a valid identifier.
+    ///
+    /// The helper is `pub` on purpose: the test module of a package can reach for it across the
+    /// crate (`crate::tests::sid`, as the layout module does), because a module private to the
+    /// crate root is still visible to every module below it.
     pub fn sid(value: &str) -> SId {
         SId::try_from(value).unwrap()
     }
 
-    pub fn mid(value: &str) -> MetaId {
+    /// A [`MetaId`] built from a value the test assumes is a valid identifier.
+    fn mid(value: &str) -> MetaId {
         MetaId::try_from(value).unwrap()
     }
 
-    /// Checks `SbmlDocument`'s properties such as `version` and `level`.
-    /// Additionally, checks if `Model` retrieval returns correct child.
+    /// The document reads its own `level`, `version` and `model`: the attributes of the `<sbml>`
+    /// element and the child it contains.
     #[test]
-    pub fn test_document() {
+    fn the_level_the_version_and_the_model_of_a_document_are_readable() {
         let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
 
-        let level = doc.level().get();
-        let version = doc.version().get();
-
-        assert_eq!(
-            level, 3,
-            "Wrong level of SBML.\nActual: {}\nExpected: {}",
-            level, 3
-        );
-        assert_eq!(
-            version, 2,
-            "Wrong version of SBML.\nActual: {}\nExpected: {}",
-            version, 2
-        );
+        assert_eq!(doc.level().get(), 3, "the level of the document");
+        assert_eq!(doc.version().get(), 2, "the version of the document");
 
         let model = doc.model().get().unwrap();
-        let model_id = model.id().get().unwrap();
-        assert_eq!(model_id.as_str(), "model_id", "Wrong model.");
+        assert_eq!(
+            model.id().get().unwrap().as_str(),
+            "model_id",
+            "the id of the model"
+        );
     }
 
-    /// Tests read/write operations on `OptionalProperty<>`.
-    /// Attempts to remove and create a new custom `OptionalProperty<>`.
+    /// An optional property reads, clears and rewrites the attribute behind it: `is_set`, `get`,
+    /// `get_raw`, `set_some` and `set_raw` on one attribute of a real model.
     #[test]
-    pub fn test_optional_property() {
+    fn an_optional_property_reads_clears_and_rewrites_its_attribute() {
         let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
         let model = doc.model().get().unwrap();
         let property = model.id();
 
-        assert!(property.is_set(), "Id is not set but it should be.");
-        assert_eq!(
-            property.simple_name(),
-            "id",
-            "Wrong name of the <id> property."
-        );
+        assert!(property.is_set(), "the id of the model is set");
+        assert_eq!(property.simple_name(), "id", "the name of the attribute");
         assert_eq!(
             property.element().xml_element().element(),
             model.xml_element().element(),
-            "Wrong underlying element of the <id> property."
+            "the attribute lives on the model element"
         );
-        // try reading the <id> property
-        let property_val = property.get();
-        assert!(
-            property_val.is_some(),
-            "The <id> property is not set but it should be."
-        );
-        assert_eq!(
-            property_val.unwrap().as_str(),
-            "model_id",
-            "Wrong value of the <id> property."
-        );
-        // try clearing the <id> property
+        assert_eq!(property.get().unwrap().as_str(), "model_id");
+
+        // Clearing the attribute removes it, and both readers agree that it is gone.
         property.clear().unwrap();
-        assert!(
-            !property.is_set(),
-            "The <id> property should be unset (cleared)."
-        );
-        assert!(property.get().is_none());
-        let property_val = property.get();
-        assert!(
-            property_val.is_none(),
-            "The <id> property should be unset and therefore shouldn't contain any value."
-        );
-        let property_val = property.get_raw();
-        assert!(
-            property_val.is_none(),
-            "The <id> property should be unset and therefore shouldn't contain any value."
-        );
+        assert!(!property.is_set());
+        assert_eq!(property.get(), None);
+        assert_eq!(property.get_raw(), None);
 
-        // try overwriting the <id> property
-        let opt_model_id = sid("optional_model_id");
-        property.set_some(&opt_model_id);
-        let property_val = property.get();
-        assert_eq!(
-            property_val,
-            Some(opt_model_id),
-            "Wrong value of the <id> property."
-        );
-
-        let raw_model_id = sid("raw_model_id");
+        // Writing the typed value and writing the raw text both put the attribute back.
+        property.set_some(&sid("optional_model_id"));
+        assert_eq!(property.get().unwrap().as_str(), "optional_model_id");
         property.set_raw("raw_model_id".to_string()).unwrap();
-        let property_val = property.get();
-        assert_eq!(
-            property_val,
-            Some(raw_model_id),
-            "Wrong value of the <id> property."
-        );
+        assert_eq!(property.get().unwrap().as_str(), "raw_model_id");
     }
 
-    /// Tests read/write operations on `RequiredProperty<>`.
-    /// Attempts to remove and create a new custom `RequiredProperty<>`.
+    /// A required property of a name decided at run time writes, reads and clears its attribute:
+    /// the dynamic form of [`RequiredProperty`](crate::xml::RequiredProperty), which a caller
+    /// outside the object model needs when the attribute is not one the object model types.
     #[test]
-    pub fn test_required_property() {
+    fn a_required_dynamic_property_writes_clears_and_reads_its_attribute() {
         let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
         let model = doc.model().get().unwrap();
 
-        // create a new required property
         let property: RequiredDynamicProperty<'_, String> =
             RequiredDynamicProperty::new(model.xml_element(), "required_property");
         assert!(
             !property.is_set(),
-            "Required property shouldn't be set at this point."
+            "the attribute is not in the document yet"
         );
-        assert_eq!(
-            property.simple_name(),
-            "required_property",
-            "Wrong name of the required property."
-        );
+        assert_eq!(property.simple_name(), "required_property");
         assert_eq!(
             property.element().xml_element().element(),
             model.xml_element().element(),
-            "Wrong underlying element of the required property."
+            "the attribute lives on the model element"
         );
-        // try to write and read to/from property
+
         property.set(&"REQ_12345".to_string());
-        let property_val = property.get();
-        assert_eq!(
-            property_val, "REQ_12345",
-            "Wrong value of required property."
-        );
-        let property_val = property.get_raw();
-        assert!(property_val.is_some());
-        assert_eq!(
-            property_val,
-            Some("REQ_12345".to_string()),
-            "Wrong value of the required property."
-        );
-        // try to clear the property
+        assert_eq!(property.get(), "REQ_12345");
+        assert_eq!(property.get_raw(), Some("REQ_12345".to_string()));
+
+        // Clearing removes the attribute, and writing the raw text puts it back.
         property.clear().unwrap();
-        assert!(
-            !property.is_set(),
-            "Property shouldn't be set at this point."
-        );
-        // and write a new value to the property
+        assert!(!property.is_set());
         property.set_raw("new_req_value".to_string()).unwrap();
-        let property_val = property.get();
-        assert_eq!(
-            property_val, "new_req_value",
-            "Wrong value of the required property."
-        );
+        assert_eq!(property.get(), "new_req_value");
     }
 
-    /// Tests get/set operations on `OptionalChild<>`.
-    /// Attempts to remove and create a new custom `OptionalChild<>`.
+    /// An optional child reads, clears and replaces the element behind it: `is_set`, `get`,
+    /// `clear` and `set` on the `notes` of a real model, including the old child a replacement
+    /// returns.
     #[test]
-    pub fn test_optional_child() {
+    fn an_optional_child_reads_clears_and_replaces_its_element() {
         let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
         let model = doc.model().get().unwrap();
 
-        // get child
         let notes = model.notes();
-        assert!(notes.is_set(), "Notes in Model is not set.");
-        assert_eq!(notes.simple_name(), "notes", "Wrong name of Notes child.");
+        assert!(notes.is_set(), "the notes of the model are set");
+        assert_eq!(notes.simple_name(), "notes");
         assert_eq!(
             notes.parent().xml_element().element(),
             model.xml_element().element(),
-            "Wrong parent of Notes child."
+            "the child is looked up on the model element"
         );
-        // get child value
-        let notes_elem = notes.get();
-        assert!(notes_elem.is_some(), "Notes does not contain any element.");
-        assert_eq!(
-            notes_elem.unwrap().tag_name(),
-            "notes",
-            "Wrong name of Notes child."
-        );
-        // clear child
-        let notes_elem = notes.clear();
-        assert!(notes_elem.is_some(), "Old notes child is missing");
-        assert!(!notes.is_set(), "Notes are still present after clear.");
+        assert_eq!(notes.get().unwrap().tag_name(), "notes");
 
-        // set child
-        let xml_element =
+        // Clearing the child removes it and returns what was there.
+        assert!(notes.clear().is_some(), "the old notes child is returned");
+        assert!(!notes.is_set());
+
+        // Setting a child where none is returns nothing, and the child is there again.
+        let replacement =
             XmlElement::new_qualified(model.xml_element().document(), "notes", NS_SBML_CORE);
-        let notes_elem = notes.set(xml_element);
-        assert!(notes_elem.is_none(), "Old Notes should be empty.");
-        assert!(notes.is_set(), "Notes should be set.");
+        assert!(notes.set(replacement).is_none());
+        assert!(notes.is_set());
     }
 
-    /// Tests get/set operations on `RequiredChild<>`.
-    /// Attempts to remove and create a new custom `RequiredChild<>`.
+    /// A required child of a name decided at run time writes, replaces and clears its element:
+    /// the dynamic form of [`RequiredChild`](crate::xml::RequiredChild), which a caller outside
+    /// the object model needs when the child is not one the object model types.
     #[test]
-    pub fn test_required_child() {
+    fn a_required_dynamic_child_writes_replaces_and_clears_its_element() {
         let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
         let model = doc.model().get().unwrap();
 
-        // get child
         let req_child: RequiredDynamicChild<'_, XmlElement> =
             RequiredDynamicChild::new(model.xml_element(), "required");
         assert!(req_child.get_raw().is_none());
@@ -1115,27 +1047,28 @@ mod tests {
             req_child.parent().xml_element().element(),
             model.xml_element().element()
         );
-        let xml_element =
+
+        let element =
             XmlElement::new_qualified(model.xml_element().document(), "required", NS_EMPTY);
-        let inner_element = xml_element.element().clone();
-        // set child
-        req_child.set_raw(xml_element.clone());
+        let first_element = element.element().clone();
+        req_child.set_raw(element.clone());
         assert!(req_child.get_raw().is_some());
-        xml_element.set_text_content("Some additional content");
-        let old_child = req_child.set(xml_element.clone());
-        assert_eq!(old_child.element(), &inner_element);
-        assert!(req_child.get_raw().is_some());
+
+        // Replacing a child returns the one it displaced, and the new one is readable in its place.
+        element.set_text_content("Some additional content");
+        let old_child = req_child.set(element);
+        assert_eq!(old_child.element(), &first_element);
         assert_eq!(req_child.get().text_content(), "Some additional content");
+
         req_child.clear_raw();
         assert!(req_child.get_raw().is_none());
     }
 
-    /// Tests get/set operations on special case of children `OptionalChild<XmlList>` and
-    /// `RequiredChild<XmlList>`. Checks if addition/removal/get/set methods work correctly
-    /// on lists. Attempts to remove and create a new custom `OptionalChild<XmlList>` and
-    /// `RequiredChild<XmlList>`.
+    /// A list of children inserts, removes, pushes and pops its items, and the items keep their
+    /// identity across the operations: the `listOfCompartments` of a real model, with a second
+    /// compartment built in the same document.
     #[test]
-    pub fn test_lists() {
+    fn a_list_of_children_inserts_removes_pushes_and_pops_its_items() {
         let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
         let model = doc.model().get().unwrap();
         let list = model.compartments();
@@ -1146,14 +1079,13 @@ mod tests {
             list.parent().xml_element().element(),
             model.xml_element().element()
         );
-        let content = list.get();
-        assert!(content.is_some());
-        let content = content.unwrap();
-        assert!(!content.is_empty());
+        let content = list.get().unwrap();
         assert_eq!(content.len(), 1);
         let compartment1 = content.get(0);
         assert!(compartment1.constant().get());
         assert_eq!(compartment1.id().get().as_str(), "comp1");
+
+        // A second compartment, built in the same document, joins the list in the middle.
         let compartment2: Compartment = Compartment::default(compartment1.xml_element().document());
         compartment2
             .constant()
@@ -1170,6 +1102,8 @@ mod tests {
             content.get(1).xml_element().element(),
             compartment2.xml_element().element()
         );
+
+        // Removing an item shifts the rest, and pushing puts one back at the end.
         content.remove(0);
         assert_eq!(content.len(), 1);
         assert_eq!(
@@ -1186,6 +1120,8 @@ mod tests {
             content.get(1).xml_element().element(),
             compartment1.xml_element().element()
         );
+
+        // Popping removes the last item.
         content.pop();
         assert_eq!(content.len(), 1);
         assert_eq!(
@@ -1194,8 +1130,11 @@ mod tests {
         );
     }
 
+    /// A document built object by object - a model with one of every core list, filled through
+    /// the typed accessors - validates, writes to a file, and reads back into a document with the
+    /// same report and the same serialization.
     #[test]
-    pub fn test_build_doc() {
+    fn a_document_built_object_by_object_validates_and_round_trips() {
         let sbml_doc = Sbml::default();
         let new_model = Model::default(sbml_doc.xml_element().document());
 
@@ -1238,7 +1177,19 @@ mod tests {
         build_reactions(&model);
         build_events(&model);
 
-        let _ = sbml_doc.write_path("test-inputs/sbml_build_test.sbml");
+        // Writing the document to a file and reading it back is the file form of the same round
+        // trip: the path is outside the repository, so the test leaves nothing behind.
+        let path = std::env::temp_dir().join("sbml_build_test.sbml");
+        sbml_doc
+            .write_path(path.to_str().expect("a writable temporary directory"))
+            .expect("The built document is written to the file.");
+        let from_file = Sbml::read_path(path.to_str().expect("a readable temporary directory"))
+            .expect("The written file is read back.");
+        assert_eq!(
+            from_file.to_xml_string().unwrap(),
+            sbml_doc.to_xml_string().unwrap()
+        );
+        std::fs::remove_file(&path).expect("The temporary file is removed.");
 
         // The built document must serialize into XML that parses back into a document with the
         // same validation outcome, and serializing it again must be byte-identical.
@@ -1249,9 +1200,6 @@ mod tests {
             sorted_issues(&reread.validate().unwrap())
         );
         assert_eq!(xml, reread.to_xml_string().unwrap());
-
-        // Clean up the test file.
-        std::fs::remove_file("test-inputs/sbml_build_test.sbml").unwrap();
     }
 
     /// A helper that turns a validation report into a comparable, order-independent summary.
@@ -1268,7 +1216,7 @@ mod tests {
     /// parses back into a document with the same validation outcome, and serializing it a second
     /// time must be byte-identical.
     #[test]
-    pub fn test_write_round_trip() {
+    fn an_edited_document_survives_a_write_and_read_round_trip() {
         let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
         let model = doc.model().get().unwrap();
         model.name().set_some(&"round trip model".to_string());
@@ -1298,7 +1246,7 @@ mod tests {
     /// Reading a document through the XML layer honours a `cancel-this` trigger: a trigger that
     /// has already fired aborts the read with `SbmlError::Cancelled`.
     #[test]
-    pub fn test_read_cancellation() {
+    fn a_fired_trigger_aborts_the_read() {
         let document = r#"<?xml version="1.0" encoding="UTF-8"?>
 <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
   <model/>
@@ -1327,6 +1275,7 @@ mod tests {
     }
 
     impl FireOnConsultation {
+        /// A trigger that fires on the `fire_at`-th consultation of it.
         fn new(fire_at: usize) -> Self {
             FireOnConsultation {
                 consultations: Arc::new(AtomicUsize::new(0)),
@@ -1373,7 +1322,7 @@ mod tests {
     /// view usable (the child accessor reads the first match), so the walk of the glyph and of the
     /// rest of the document runs, which is what makes the report carry `layout-21103`.
     #[test]
-    pub fn test_a_content_model_finding_does_not_stop_the_walk() {
+    fn a_content_model_finding_does_not_stop_the_walk() {
         let Some(source) = corpus_document("layout-21103/layout-21103-fail-01-01-sev2-l3v1.xml")
         else {
             return;
@@ -1411,7 +1360,7 @@ mod tests {
     /// namespace (one with no namespace at all, one in a foreign namespace), which is the condition
     /// of rule 20101.
     #[test]
-    pub fn test_a_type_check_issue_on_the_root_leaves_the_walk_intact() {
+    fn a_type_check_issue_on_the_root_leaves_the_walk_intact() {
         for name in [
             "20101/20101-fail-01-08-sev2-l3v2.xml",
             "20101/20101-fail-01-09-sev2-l3v2.xml",
@@ -1853,7 +1802,7 @@ mod tests {
     /// second compartment that is fine, and two compartments that share an id - the last pair is a
     /// rule of the *walk*, so its report is the proof that the walk ran.
     #[test]
-    pub fn test_the_walk_reports_what_it_skipped_and_keeps_going() {
+    fn the_walk_reports_what_it_skipped_and_keeps_going() {
         let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
             <model>
                 <listOfCompartments>
@@ -1919,7 +1868,7 @@ mod tests {
     /// that is not an identifier. (The last one is not reported yet: no rule of the crate checks
     /// the content of a `<ci>`, so the test only requires that the validation returns.)
     #[test]
-    pub fn test_an_unreadable_identifier_does_not_stop_the_math_checks() {
+    fn an_unreadable_identifier_does_not_stop_the_math_checks() {
         let compartment =
             r#"<listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>"#;
         let rule = r#"<listOfRules><assignmentRule variable="p">
@@ -1993,7 +1942,7 @@ mod tests {
     /// The other direction: a document with no type-check issue reports no `not-validated` note, so
     /// the note cannot be mistaken for a normal report.
     #[test]
-    pub fn test_a_clean_document_reports_no_not_validated_note() {
+    fn a_clean_document_reports_no_not_validated_note() {
         let document = Sbml::read_path("test-inputs/model.sbml").expect("readable");
         let issues = document.validate().expect("not cancelled");
         assert!(
@@ -2003,10 +1952,108 @@ mod tests {
         );
     }
 
+    /// A package check whose report is one marker issue, for the ordering of the extensions in a
+    /// [`Sbml::validate_with`] call: the id is the marker, and the check reports nothing else.
+    struct MarkerRules {
+        marker: &'static str,
+        rules: RuleSet,
+    }
+
+    impl MarkerRules {
+        /// The marker rules of one marker id.
+        fn new(marker: &'static str) -> MarkerRules {
+            MarkerRules {
+                marker,
+                rules: RuleSet::new(vec![RuleDescriptor::new(
+                    marker,
+                    RuleKind::LibraryLint,
+                    SbmlIssueSeverity::Info,
+                    "The marker rule of the ordering test.",
+                )]),
+            }
+        }
+    }
+
+    impl ExtensionValidation for MarkerRules {
+        fn rules(&self) -> &RuleSet {
+            &self.rules
+        }
+
+        fn validate(
+            &self,
+            document: &Sbml,
+            issues: &mut Vec<SbmlIssue>,
+            check: &mut CancellationCheck,
+        ) -> SbmlResult<()> {
+            check.tick()?;
+            issues.push(SbmlIssue::new_in(
+                &self.rules,
+                self.marker,
+                document,
+                format!("The marker rule {} reported.", self.marker),
+            ));
+            Ok(())
+        }
+    }
+
+    /// [`Sbml::validate_with`] runs the extensions in the order they are given in, after the checks
+    /// of this crate: the two markers of the test report in the order they were passed, and both
+    /// of them come after the core rules of the same document.
+    #[test]
+    fn validate_with_runs_the_extensions_in_order_after_the_core_rules() {
+        // The document breaks one core rule (two compartments share an id, rule 10301), so the
+        // report has a core issue to compare the position of the markers against.
+        let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+            <model>
+                <listOfCompartments>
+                    <compartment id="twin" constant="true"/>
+                    <compartment id="twin" constant="true"/>
+                </listOfCompartments>
+            </model>
+        </sbml>"#;
+        let document = Sbml::read_str(source).expect("The test document is well formed.");
+        let first = MarkerRules::new("marker-first");
+        let second = MarkerRules::new("marker-second");
+
+        let issues = document
+            .validate_with(&[&second, &first])
+            .expect("validation cannot be cancelled");
+        let markers: Vec<&str> = issues
+            .iter()
+            .map(|it| it.rule())
+            .filter(|it| it.starts_with("marker-"))
+            .collect();
+        assert_eq!(
+            markers,
+            vec!["marker-second", "marker-first"],
+            "the extensions report in the order they are given in"
+        );
+
+        // Both markers come after the core issues of the same report.
+        let last_core = issues
+            .iter()
+            .rposition(|it| !it.rule().starts_with("marker-"))
+            .expect("the document has a core issue to compare against");
+        assert!(
+            issues.iter().any(|it| it.rule() == "10301"),
+            "the document breaks a core rule: {:?}",
+            issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+        );
+        assert!(
+            last_core
+                < issues
+                    .iter()
+                    .position(|it| it.rule() == "marker-second")
+                    .expect("the first marker reported"),
+            "the core rules come first: {:?}",
+            issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+        );
+    }
+
     /// Validation honours the same `cancel-this` triggers as reading: a trigger that has already
     /// fired aborts the whole call with `SbmlError::Cancelled` instead of producing a report.
     #[test]
-    pub fn test_validate_cancellation() {
+    fn a_fired_trigger_aborts_the_validation() {
         let document = r#"<?xml version="1.0" encoding="UTF-8"?>
 <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
   <model/>
@@ -2042,7 +2089,7 @@ mod tests {
     /// count ever shrink below the interval, the test fails loudly on the assertion below rather
     /// than passing vacuously.
     #[test]
-    pub fn test_validate_cancellation_during_the_walk() {
+    fn a_trigger_that_fires_during_the_walk_aborts_the_validation() {
         let document = document_with_parameters(800);
         let doc = Sbml::read_str(document.as_str()).expect("The test document is well formed.");
 
@@ -2081,7 +2128,7 @@ mod tests {
     /// payload is still there after reading, and after serializing and reading the document
     /// again.
     #[test]
-    pub fn test_read_preserves_text() {
+    fn reading_preserves_the_text_of_the_document() {
         let source = r#"<?xml version="1.0" encoding="UTF-8"?>
 <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
   <model id="m">
@@ -2145,7 +2192,7 @@ mod tests {
     /// A value that SBML *interprets* is read without its surrounding whitespace: identifiers,
     /// numbers, booleans and enumerated values may all be padded in the document.
     #[test]
-    pub fn test_padded_values_are_interpreted() {
+    fn padded_values_are_interpreted() {
         let source = r#"<?xml version="1.0" encoding="UTF-8"?>
 <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level=" 3 " version="	2	">
   <model id="m">
@@ -2205,7 +2252,7 @@ mod tests {
     /// a `<ci>` element whose text cannot be parsed as an `SId` is skipped silently by the
     /// formula layer, so a version that did not remove the padding would report one issue fewer.
     #[test]
-    pub fn test_padded_math_identifier_is_interpreted() {
+    fn a_padded_math_identifier_is_interpreted() {
         let source = r#"<?xml version="1.0" encoding="UTF-8"?>
 <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
   <model id="m">
@@ -2240,6 +2287,11 @@ mod tests {
         );
     }
 
+    /// Fills the model with one function definition without a body and two with one.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_function_defs(model: &Model) {
         let function_defs = model.function_definitions();
         function_defs.ensure();
@@ -2268,6 +2320,11 @@ mod tests {
             .set(Math::default(model.xml_element().document()));
     }
 
+    /// Fills the model with one unit definition with one unit of length.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_unit_defs(model: &Model) {
         let unit_defs = model.unit_definitions();
         unit_defs.ensure();
@@ -2296,6 +2353,11 @@ mod tests {
         unit.kind().set(&BaseUnit::Metre);
     }
 
+    /// Fills the model with three compartments, two of them minimal and one with every attribute.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_compartments(model: &Model) {
         let compartments = model.compartments();
         compartments.ensure();
@@ -2320,6 +2382,11 @@ mod tests {
         comp_top.constant().set(&true);
     }
 
+    /// Fills the model with three species in the three compartments, the last one with every attribute.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_species(model: &Model) {
         let species = model.species();
         species.ensure();
@@ -2355,6 +2422,11 @@ mod tests {
         species_top.conversion_factor().set_some(&sid("linear"));
     }
 
+    /// Fills the model with two parameters with an id, the last one with a value and units.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_parameters(model: &Model) {
         let parameters = model.parameters();
         parameters.ensure();
@@ -2378,6 +2450,11 @@ mod tests {
         param_top.units().set_some(&BaseUnit::Ampere.into());
     }
 
+    /// Fills the model with two assignments of the same symbol, each with an empty formula.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_initial_assignments(model: &Model) {
         let assignments = model.initial_assignments();
         assignments.ensure();
@@ -2400,6 +2477,11 @@ mod tests {
         assignments.get(1).math().ensure();
     }
 
+    /// Fills the model with one rule of each of the three kinds, each with an id and a name.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_rules(model: &Model) {
         let rules = model.rules();
         rules.ensure();
@@ -2424,6 +2506,11 @@ mod tests {
         rate.name().set_some(&"rate".to_string());
     }
 
+    /// Fills the model with two constraints, one with an empty formula and an HTML message.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_constraints(model: &Model) {
         let constraints = model.constraints();
         constraints.ensure();
@@ -2448,6 +2535,11 @@ mod tests {
         constraint_top.math().ensure();
     }
 
+    /// Fills the model with one reaction with a reactant, a product, a modifier and a kinetic law that has a local parameter.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_reactions(model: &Model) {
         let reactions = model.reactions();
         reactions.ensure();
@@ -2513,6 +2605,11 @@ mod tests {
         param.units().set_some(&sid("meter"));
     }
 
+    /// Fills the model with two events with the two values of `useValuesFromTriggerTime`, the last one with a trigger, a priority, a delay and an assignment.
+    ///
+    /// One of the ten halves of the built document of
+    /// `a_document_built_object_by_object_validates_and_round_trips`, which is the only
+    /// caller of this helper.
     fn build_events(model: &Model) {
         let events = model.events();
         events.ensure();
@@ -2561,8 +2658,11 @@ mod tests {
         assignment.math().ensure();
     }
 
+    /// The `SBase` attributes of a real object are readable and writable through the accessors the
+    /// trait gives every SBML object: `id`, `name`, `metaid`, `sboTerm`, `notes` and `annotation`
+    /// on the model of a fixture.
     #[test]
-    pub fn test_sbase() {
+    fn the_sbase_attributes_of_an_object_are_readable_and_writable() {
         let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
         let model: Model = doc.model().get().unwrap();
 
@@ -2638,8 +2738,10 @@ mod tests {
         assert!(annotation.get().is_some());
     }
 
+    /// The function definitions of a real model are readable: the list, its length, and the
+    /// annotation and formula of one item.
     #[test]
-    pub fn test_function_definitions() {
+    fn the_function_definitions_of_a_model_are_readable() {
         let doc =
             Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml").unwrap();
         let model = doc.model().get().unwrap();
@@ -2656,8 +2758,10 @@ mod tests {
         assert!(f_definition.math().is_set());
     }
 
+    /// The unit definitions of a real model are readable: the list, and the kind, exponent,
+    /// multiplier and scale of one unit of one definition.
     #[test]
-    pub fn test_unit_definitions() {
+    fn the_unit_definitions_of_a_model_are_readable() {
         let doc =
             Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml").unwrap();
         let model = doc.model().get().unwrap();
@@ -2684,8 +2788,10 @@ mod tests {
         assert_eq!(unit.scale().get(), 0);
     }
 
+    /// The compartments of a real model are readable: the list, and the id, units, constant, size
+    /// and spatial dimensions of one compartment.
     #[test]
-    pub fn test_compartments() {
+    fn the_compartments_of_a_model_are_readable() {
         let doc =
             Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml").unwrap();
         let model = doc.model().get().unwrap();
@@ -2708,8 +2814,10 @@ mod tests {
         assert!(!compartment.units().is_set());
     }
 
+    /// The species of a real model are readable, including the attributes the specification
+    /// makes optional: the first species and the last one of the list, before and after a `pop`.
     #[test]
-    pub fn test_species() {
+    fn the_species_of_a_model_are_readable() {
         let doc =
             Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml").unwrap();
         let model = doc.model().get().unwrap();
@@ -2754,8 +2862,10 @@ mod tests {
         assert!(!specie_empty.annotation().is_set());
     }
 
+    /// The parameters of a real model are readable: the list, and the id, name, value, units and
+    /// annotation of the first and the last parameter.
     #[test]
-    pub fn test_parameters() {
+    fn the_parameters_of_a_model_are_readable() {
         let doc =
             Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml").unwrap();
         let model = doc.model().get().unwrap();
@@ -2784,8 +2894,10 @@ mod tests {
         assert!(!parameter.annotation().is_set());
     }
 
+    /// The rules of a real model are readable and castable: the list, and the `cast` of one rule
+    /// to the assignment-rule variant it is (and not to the two it is not).
     #[test]
-    pub fn test_rules() {
+    fn the_rules_of_a_model_are_readable_and_castable() {
         let doc =
             Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml").unwrap();
         let model = doc.model().get().unwrap();
@@ -2818,8 +2930,11 @@ mod tests {
         }
     }
 
+    /// The reactions of a real model are readable, with the three lists a reaction holds (reactants,
+    /// products, modifiers), the kinetic law, its local parameters, and the attributes the
+    /// specification makes optional.
     #[test]
-    pub fn test_reactions() {
+    fn the_reactions_of_a_model_are_readable() {
         let doc =
             Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml").unwrap();
         let model = doc.model().get().unwrap();
@@ -2887,8 +3002,10 @@ mod tests {
         assert!(!param.units().is_set());
     }
 
+    /// The initial assignments of a real model are readable: the list, the symbol one names, and
+    /// the formula it assigns.
     #[test]
-    pub fn test_initial_assignments() {
+    fn the_initial_assignments_of_a_model_are_readable() {
         let doc = Sbml::read_path("test-inputs/Mukandavire2020.xml").unwrap();
         let model = doc.model().get().unwrap();
 
@@ -2904,8 +3021,10 @@ mod tests {
         assert!(single_assignment.math().is_set());
     }
 
+    /// The events of a real model are readable: the list, the trigger, its two boolean attributes,
+    /// the optional priority and delay, and the assignments the event makes.
     #[test]
-    pub fn test_events() {
+    fn the_events_of_a_model_are_readable() {
         let doc = Sbml::read_path("test-inputs/Mukandavire2020.xml").unwrap();
         let model = doc.model().get().unwrap();
 
@@ -2944,8 +3063,11 @@ mod tests {
         assert!(evt_assignment.math().is_set());
     }
 
+    /// A model with no constraints gets its list created by `ensure`, and a constraint pushed into
+    /// it accepts a formula and a message: the write direction of the list, on a document read
+    /// from disk.
     #[test]
-    pub fn test_constraints() {
+    fn the_constraints_of_a_model_are_created_and_filled() {
         let doc = Sbml::read_path("test-inputs/Mukandavire2020.xml").unwrap();
         let model = doc.model().get().unwrap();
 
@@ -3003,7 +3125,7 @@ mod tests {
     /// not, and cannot, enumerate the URLs a later level might define: what makes that a data change
     /// is that the implementation reads the constant instead of listing URLs itself.
     #[test]
-    pub fn test_sbml_root_identity_is_a_membership_test_over_the_constant() {
+    fn the_sbml_root_identity_is_a_membership_test_over_the_constant() {
         let document = || {
             Document::parse_string(r#"<?xml version="1.0" encoding="UTF-8"?><probe/>"#)
                 .expect("The probe document is well formed.")
@@ -3054,7 +3176,7 @@ mod tests {
     /// document (and its issues are then reported as usual). Level dispatch is a separate concern;
     /// what this test pins is that adding the root identity did not tighten the reader.
     #[test]
-    pub fn test_the_reader_still_accepts_other_sbml_levels() {
+    fn the_reader_still_accepts_other_sbml_levels() {
         for namespace in [
             "http://www.sbml.org/sbml/level1",
             "http://www.sbml.org/sbml/level2/version4",
@@ -3072,28 +3194,35 @@ mod tests {
         }
     }
 
+    /// The objects of a package are readable, and one of them is validatable on its own: the layout
+    /// of a real document is read through the package's view, its dimensions and its glyphs are
+    /// asserted, the object is validated directly (the same walk [`Sbml::validate`] would run, on
+    /// one object), and a glyph casts to the typed view of its own class.
     #[test]
-    pub fn test_package_manipulation() {
+    fn the_layout_objects_of_a_document_are_readable_and_validatable() {
         let doc = Sbml::read_path("test-inputs/apoptosis_stable.sbml").unwrap();
         let model = doc.model().get().unwrap();
         let layouts = model.layouts().get().unwrap();
-        assert_eq!(layouts.len(), 1);
-        println!("Read {} layouts", layouts.len());
+        assert_eq!(layouts.len(), 1, "the document has one layout");
+
+        let layout = layouts.get(0);
+        assert_eq!(layout.id().get().as_str(), "layout1");
+        assert!(!layout.name().is_set(), "the layout has no name");
+        let dimensions = layout.dimensions().get();
+        assert_eq!(dimensions.width().get(), 1350.0);
+        assert_eq!(dimensions.height().get(), 1200.0);
+
+        // The graphical objects of the layout are readable, and the first one is a general glyph.
+        let objects = layout.additional_graph_obj().get().unwrap();
+        assert!(!objects.is_empty(), "the layout has graphical objects");
+        let glyph = GeneralGlyph::try_cast_from_super(&objects.get(0)).unwrap();
+        assert_eq!(glyph.id().get().as_str(), "csa2_glyph");
+        assert_eq!(glyph.reference().get().unwrap().as_str(), "csa2");
+
+        // The object validates on its own: the walk of one layout object of a document that
+        // reports nothing reports nothing either.
         let mut issues = Vec::new();
-        println!("{}", layouts.get(0).id().get());
-        println!(
-            "{}",
-            layouts
-                .get(0)
-                .additional_graph_obj()
-                .get()
-                .unwrap()
-                .get(0)
-                .id()
-                .get()
-        );
-        layouts
-            .get(0)
+        layout
             .validate(
                 &mut issues,
                 &mut Default::default(),
@@ -3101,23 +3230,14 @@ mod tests {
                 &mut crate::cancellation::CancellationCheck::new(),
             )
             .unwrap();
-        println!("Issues: {:?}", issues);
-        let layout = layouts.get(0);
-        println!("{} {:?}", layout.id().get(), layout.name().get());
-        let dimensions = layout.dimensions().get();
-        println!("{} {}", dimensions.width().get(), dimensions.height().get());
-        let additional_objects = layout.additional_graph_obj().get().unwrap();
-        println!("Inside layout: {}", additional_objects.len());
-        let obj = additional_objects.get(0);
-        let obj = GeneralGlyph::try_cast_from_super(&obj).unwrap();
-        assert_eq!(obj.reference().get().unwrap().as_str(), "csa2");
+        assert!(issues.is_empty(), "{issues:?}");
     }
 
     /// Creating a package element in a document that does not declare the package declares it:
     /// the conventional prefix of the package appears on the `<sbml>` element itself, together
     /// with the `<prefix>:required` attribute that the library writes as `false`.
     #[test]
-    pub fn test_package_created() {
+    fn creating_a_package_element_declares_the_package() {
         let doc = Sbml::default();
         let model = doc.model().get_or_create();
         let _ = model.layouts().get_or_create();
@@ -3153,7 +3273,7 @@ mod tests {
     /// check that the type check uses. A package counts as declared only when its namespace URL is
     /// bound on the `<sbml>` element *and* the corresponding `required` attribute is present.
     #[test]
-    pub fn test_package_declaration_predicates() {
+    fn a_package_counts_as_declared_only_with_its_url_and_its_required_attribute() {
         let core = URL_SBML_CORE;
         let fbc = URL_PACKAGE_FBC;
 
@@ -3195,7 +3315,7 @@ mod tests {
     /// declares the conventional one - so a later change that makes the writer reuse the prefix found
     /// in the document fails here by design.
     #[test]
-    pub fn test_package_read_path_is_prefix_agnostic() {
+    fn the_package_reader_is_prefix_agnostic_and_the_writer_is_not() {
         let core = URL_SBML_CORE;
         let fbc = URL_PACKAGE_FBC;
 
@@ -3321,8 +3441,10 @@ mod tests {
         );
     }
 
+    /// An object of a document is found by its identifier, both through the search of the whole
+    /// subtree and through the typed search that casts what it finds.
     #[test]
-    pub fn test_element_search() {
+    fn an_object_is_found_by_its_identifier() {
         let doc = Sbml::read_path("test-inputs/apoptosis_stable.sbml").unwrap();
 
         let model = doc.model().get().unwrap();
