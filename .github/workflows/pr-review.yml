@@ -30,3 +30,4 @@ jobs:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       SYBILA_API_KEY: ${{ secrets.SYBILA_API_KEY }}
       EINFRA_API_KEY: ${{ secrets.EINFRA_API_KEY }}
+      OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
