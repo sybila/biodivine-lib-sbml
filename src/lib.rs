@@ -189,7 +189,7 @@ pub mod xml;
 /// The rules this crate reports: their ids, kinds, severities and summaries, and the
 /// [`SbmlIssue`] a failed check produces.
 mod validation;
-pub use validation::{RuleDescriptor, RuleKind, RuleSet, SbmlIssue};
+pub use validation::{RuleDescriptor, RuleKind, RuleSet, SbmlIssue, SbmlIssueSeverity};
 
 /// The cast of a core SBML object to the view an SBML package adds to it.
 pub use crate::extension::ExtensionCast;
@@ -248,7 +248,7 @@ pub(crate) mod constants;
 /// **(test)** A helper module for executing the syntactic SBML test suite as part of the
 /// standard unit tests.
 #[cfg(test)]
-pub mod test_suite;
+mod test_suite;
 
 /// The error type produced by the fallible operations of this crate.
 ///
@@ -831,25 +831,6 @@ impl SbmlObject for Sbml {
         element.tag_name() == Self::ELEMENT_NAME
             && SBML_ROOT_NAMESPACES.contains(&element.namespace_url().as_str())
     }
-}
-
-/// The severity a [rule](crate::RuleDescriptor) assigns to the issues it produces.
-///
-/// The severity is a property of the rule rather than of the report: an issue inherits it from its
-/// [`RuleDescriptor`], so one rule cannot be an error in one place and a note
-/// in another.
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SbmlIssueSeverity {
-    /// An issue that makes the document impossible to read correctly (e.g. a function is
-    /// used but not declared).
-    Error,
-    /// An issue that suggests a possible error but does not necessarily make the document
-    /// invalid (e.g. a variable is declared but never used).
-    Warning,
-    /// A suggestion that would improve the document but does not represent a significant
-    /// issue (e.g. a property is included when it does not have to be, or unknown tags
-    /// or attributes are present in the document, e.g. due to the use of unofficial extensions).
-    Info,
 }
 
 #[cfg(test)]

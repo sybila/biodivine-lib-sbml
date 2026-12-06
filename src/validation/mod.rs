@@ -92,8 +92,6 @@
 
 use std::borrow::Cow;
 
-use crate::SbmlIssueSeverity;
-
 mod issue;
 mod model_index;
 mod package_rules;
@@ -102,7 +100,7 @@ mod unmodelled_level;
 mod unmodelled_package;
 mod unused_namespace;
 
-pub use issue::SbmlIssue;
+pub use issue::{SbmlIssue, SbmlIssueSeverity};
 
 pub(crate) use model_index::ModelIndex;
 pub(crate) use package_rules::validate_package_rules;

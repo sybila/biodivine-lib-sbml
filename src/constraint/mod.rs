@@ -100,7 +100,7 @@ mod tests {
     use crate::Sbml;
 
     #[test]
-    pub fn basic_test() {
+    fn basic_test() {
         let doc = Sbml::read_path("test-inputs/test-fbc/example_fbc.xml");
         // The example also binds the Hierarchical Model Composition package, which this crate does
         // not type, so it reports the `unmodelled-package` library lint. This test is about the FBC
