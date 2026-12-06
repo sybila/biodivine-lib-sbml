@@ -144,59 +144,37 @@ impl XmlElement {
 
     /// Returns `true` if this element has an attribute with the given local name, ignoring
     /// the namespace of the attribute.
-    ///
-    /// The lookup is a single attribute read in the common case (an attribute in no namespace),
-    /// and a walk of the attribute list only in the case of an attribute that a package
-    /// namespace qualifies.
     pub fn has_attribute(&self, name: &str) -> bool {
-        // The attributes of the document's elements order by namespace first (the attribute in no
-        // namespace sorts before the ones a namespace qualifies), so an unprefixed match - if
-        // there is one - is the first attribute of this local name. Look it up directly, and
-        // walk the attribute list only when no such attribute exists.
-        if let Ok(unqualified) = QualifiedName::without_namespace(name) {
-            if self
-                .0
-                .attribute_without_namespace(unqualified.local_name())
-                .is_some()
-            {
-                return true;
-            }
-        }
-        self.attributes()
-            .keys()
-            .any(|it| it.local_name_str() == name)
+        !self.0.attributes_with_local_name(name).is_empty()
     }
 
     /// Returns the value of the attribute with the given local name, ignoring the namespace
     /// of the attribute.
     ///
-    /// The lookup is a single attribute read in the common case (an attribute in no namespace),
-    /// and a walk of the attribute list only in the case of an attribute that a package
-    /// namespace qualifies.
+    /// When the element carries several attributes of that local name, the one in no namespace
+    /// wins, and among namespaced ones the first by namespace URI (the order of
+    /// [`XmlElement::attributes`]).
     pub fn get_attribute(&self, name: &str) -> Option<String> {
-        // See [XmlElement::has_attribute]: an unprefixed match is the first attribute of this
-        // local name, so the direct lookup answers the common case, and the walk below covers
-        // the namespaced ones.
-        if let Ok(unqualified) = QualifiedName::without_namespace(name) {
-            if let Some(value) = self.0.attribute_without_namespace(unqualified.local_name()) {
-                return Some(value.as_str().to_string());
-            }
-        }
-        self.attributes()
-            .iter()
-            .find(|(key, _value)| key.local_name_str() == name)
-            .map(|(_key, value)| value.as_str().to_string())
+        self.0
+            .attributes_with_local_name(name)
+            .into_iter()
+            .next()
+            .map(|(_name, value)| value.as_str().to_string())
     }
 
-    /// The concatenated text content of this element and all its descendants.
+    /// The names of every attribute of this element with the given local name, in the order of
+    /// [`XmlElement::attributes`] (the attribute in no namespace first).
+    pub(crate) fn attribute_names_with_local_name(&self, name: &str) -> Vec<QualifiedName> {
+        self.0
+            .attributes_with_local_name(name)
+            .into_iter()
+            .map(|(name, _value)| name)
+            .collect()
+    }
+
+    /// The concatenated character data (text and CDATA) of this element and all its descendants.
     pub fn text_content(&self) -> String {
-        let mut result = String::new();
-        for node in self.0.descendants() {
-            if let Some(text) = node.text() {
-                result.push_str(text.as_str());
-            }
-        }
-        result
+        self.0.text_content()
     }
 
     /// The text content of this element with the surrounding whitespace removed.
@@ -222,24 +200,37 @@ impl XmlElement {
     /// Panics if `text` contains characters that cannot appear in an XML document.
     #[track_caller]
     pub fn set_text_content(&self, text: &str) {
-        for child in self.0.children() {
-            child.detach();
-        }
-        if !text.is_empty() {
-            let text = self
-                .0
-                .document()
-                .create_text(text)
-                .expect("The provided text content is not valid XML.");
-            self.0.append_child(text);
-        }
+        self.0
+            .set_text_content(text)
+            .expect("The provided text content is not valid XML.");
     }
 
     /// The parent element of this element, if it has one.
     pub fn parent(&self) -> Option<XmlElement> {
+        self.0.parent_element().map(XmlElement)
+    }
+
+    /// Whether this element is `local_name` in the namespace `namespace_url` (the prefix it is
+    /// written with does not matter).
+    pub(crate) fn has_name(&self, local_name: &str, namespace_url: &str) -> bool {
+        self.0.has_name(local_name, Some(namespace_url))
+    }
+
+    /// The first child element named `local_name` in one of the SBML core namespaces.
+    ///
+    /// A child that spells its tag the same way in another namespace is not an SBML core element:
+    /// it is the type check's report (core rule 10102), and a lookup that matched it would read
+    /// the wrong element. This is how the validation passes find the document's `<model>`.
+    pub(crate) fn core_child(&self, local_name: &str) -> Option<XmlElement> {
         self.0
-            .parent()
-            .and_then(|it| it.as_element())
+            .child_elements()
+            .into_iter()
+            .find(|it| {
+                it.local_name().as_str() == local_name
+                    && it.namespace().is_some_and(|namespace| {
+                        crate::constants::namespaces::is_core_namespace(namespace.uri())
+                    })
+            })
             .map(XmlElement)
     }
 
@@ -299,19 +290,19 @@ impl XmlElement {
 
     /// The `index`-th child element of this element, ignoring text and comments.
     pub fn get_child_at(&self, index: usize) -> Option<XmlElement> {
-        self.0
-            .child_elements()
-            .into_iter()
-            .nth(index)
-            .map(XmlElement)
+        self.0.child_element_at(index).map(XmlElement)
+    }
+
+    /// The number of child elements of this element, ignoring text and comments.
+    pub(crate) fn child_element_count(&self) -> usize {
+        self.0.child_element_count()
     }
 
     /// All descendant elements of this element, in document order.
     pub fn recursive_child_elements(&self) -> Vec<XmlElement> {
         self.0
-            .descendants()
+            .descendant_elements()
             .into_iter()
-            .filter_map(|it| it.as_element())
             .map(XmlElement)
             .collect()
     }
@@ -342,16 +333,9 @@ impl XmlElement {
     /// Returns `true` if the effective in-scope binding for the prefix of `namespace` binds
     /// that prefix to the URI of `namespace`.
     fn is_namespace_in_scope(&self, namespace: &Namespace) -> bool {
-        let wanted_prefix = namespace.prefix().cloned();
-        match self
-            .0
-            .namespaces_in_scope()
-            .into_iter()
-            .find(|(prefix, _binding)| *prefix == wanted_prefix)
-        {
-            Some((_prefix, Some(binding))) => binding.has_same_uri(namespace),
-            _ => false,
-        }
+        self.0
+            .lookup_namespace(namespace.prefix())
+            .is_some_and(|binding| binding.has_same_uri(namespace))
     }
 }
 

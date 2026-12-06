@@ -90,12 +90,7 @@ impl<'a> SbmlUnits<'a> {
     /// cleared would stay readable (the write half would add `sbml:units` while the read half kept
     /// answering with the spelling the document already had).
     fn existing_names(&self) -> Vec<QualifiedName> {
-        self.element
-            .attributes()
-            .keys()
-            .filter(|it| it.local_name_str() == "units")
-            .cloned()
-            .collect()
+        self.element.attribute_names_with_local_name("units")
     }
 }
 

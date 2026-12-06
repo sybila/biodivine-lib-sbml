@@ -205,18 +205,9 @@ impl ModelIndex {
             dimension_ids: BTreeSet::new(),
             constants: BTreeSet::new(),
         };
-        // The model is matched by namespace as well as by tag name. A stray child that spells its
-        // tag `model` in a namespace no specification defines is the type check's report (core
-        // rule 10102), and matching it here would index a document that has no objects, which
-        // turns every `arrays:size` of the real model into a false `arrays-20204`. The groups
-        // pass reads its model the same way, for the same reason.
-        let Some(model) = root.child_elements().into_iter().find(|it| {
-            it.tag_name() == "model"
-                && it
-                    .element()
-                    .namespace()
-                    .is_some_and(|namespace| is_core_namespace(namespace.uri()))
-        }) else {
+        // `core_child` skips a stray `model` of another namespace: indexing that one would turn
+        // every `arrays:size` of the real model into a false `arrays-20204`.
+        let Some(model) = root.core_child("model") else {
             return result;
         };
 
@@ -360,7 +351,7 @@ fn walk_arrays(
     // object's formula gives that object.
     if mathml::is_selector(element) {
         mathml::check_selector(element, model, issues);
-    } else if element.namespace_url() == URL_MATHML && element.tag_name() == "math" {
+    } else if element.has_name("math", URL_MATHML) {
         mathml::check_operations(element, model, issues);
         if !is_index_math(element) {
             mathml::check_math_value(element, model, issues);
@@ -376,7 +367,7 @@ fn walk_arrays(
 /// Whether `math` is the formula of an `index` element, which is a value of its own and not an object's
 /// value (rule `arrays-10213` is about the value of an object).
 fn is_index_math(math: &XmlElement) -> bool {
-    mathml::parent_element(math)
+    math.parent()
         .is_some_and(|parent| parent.tag_name() == "index" && is_arrays_element(&parent))
 }
 
@@ -717,10 +708,11 @@ fn check_arrays_index(index: &XmlElement, model: &ModelIndex, issues: &mut Vec<S
     // An index lives inside a `listOfIndices` of the object it selects for, so the object is two
     // parents up; the pass reads it from the element rather than from the model, because the object
     // need not have an identifier.
-    let Some(owner) = mathml::parent_element(index)
-        .and_then(|list| mathml::parent_element(&list))
+    let Some(owner) = index
+        .parent()
+        .and_then(|list| list.parent())
         .filter(|it| !is_arrays_element(it))
-        .or_else(|| mathml::parent_element(index).filter(|it| !is_arrays_element(it)))
+        .or_else(|| index.parent().filter(|it| !is_arrays_element(it)))
     else {
         return;
     };
@@ -814,7 +806,7 @@ fn check_index_formula(
     let Some(math) = index
         .child_elements()
         .into_iter()
-        .find(|it| it.tag_name() == "math" && it.namespace_url() == URL_MATHML)
+        .find(|it| it.has_name("math", URL_MATHML))
     else {
         // A missing `math` is rule `arrays-20306`'s report, from the required-child table.
         return;

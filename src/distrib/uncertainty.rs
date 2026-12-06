@@ -65,8 +65,8 @@ impl Uncertainty {
             .child_elements()
             .into_iter()
             .filter(|child| {
-                matches!(child.tag_name().as_str(), "uncertParameter" | "uncertSpan")
-                    && child.namespace_url().as_str() == NS_DISTRIB.1
+                child.has_name("uncertParameter", NS_DISTRIB.1)
+                    || child.has_name("uncertSpan", NS_DISTRIB.1)
             })
             .map(UncertStatistic::from)
             .collect()
