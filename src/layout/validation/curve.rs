@@ -137,9 +137,7 @@ impl CanTypeCheck for LineSegment {
 /// the guard of the object walk: they are the same two rules, and the walk reads the very
 /// discriminator they describe, so a use of one without the other would be a hole.
 pub(crate) fn check_curve_segment_element(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    if xml_element.tag_name() == "curveSegment"
-        && xml_element.namespace_url().as_str() == URL_PACKAGE_LAYOUT
-    {
+    if xml_element.has_name("curveSegment", URL_PACKAGE_LAYOUT) {
         check_curve_segment_discriminator(xml_element, issues);
     }
 }

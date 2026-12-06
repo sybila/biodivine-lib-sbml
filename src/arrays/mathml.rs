@@ -44,29 +44,17 @@ fn mathml_children(element: &XmlElement) -> Vec<XmlElement> {
 
 /// Whether `element` is the MathML `vector` the package adds.
 fn is_vector(element: &XmlElement) -> bool {
-    is_mathml(element) && element.tag_name() == "vector"
+    element.has_name("vector", URL_MATHML)
 }
 
 /// Whether `element` is the MathML `selector` the package adds.
 pub(crate) fn is_selector(element: &XmlElement) -> bool {
-    is_mathml(element) && element.tag_name() == "selector"
+    element.has_name("selector", URL_MATHML)
 }
 
 /// Whether `element` is a `apply` whose operator is a `selector`.
 fn is_selector_application(element: &XmlElement) -> bool {
     mathml_children(element).first().is_some_and(is_selector)
-}
-
-/// The parent element of `element`, when it has one.
-///
-/// The one helper both halves of the package's checks need: the MathML half reads the arguments of
-/// an operator out of its parent, and the document pass reads the object an `index` hangs under.
-pub(crate) fn parent_element(element: &XmlElement) -> Option<XmlElement> {
-    element
-        .element()
-        .parent()
-        .and_then(|it| it.as_element())
-        .map(XmlElement::new)
 }
 
 /// The arguments of the MathML operator `operator`: the MathML siblings that follow it.
@@ -76,7 +64,7 @@ pub(crate) fn parent_element(element: &XmlElement) -> Option<XmlElement> {
 /// as far as this function is concerned, and rule `arrays-10206` reports that it has no first
 /// argument.
 fn operator_arguments(operator: &XmlElement) -> Vec<XmlElement> {
-    let Some(parent) = parent_element(operator) else {
+    let Some(parent) = operator.parent() else {
         return Vec::new();
     };
     let children = mathml_children(&parent);

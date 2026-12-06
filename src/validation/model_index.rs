@@ -88,18 +88,8 @@ impl ModelIndex {
             unit_definitions: BTreeSet::new(),
             parameters: BTreeMap::new(),
         };
-        // The element is matched by namespace as well as by tag name: a stray child that spells its
-        // tag `model` in a namespace no specification defines is the type check's report (core rule
-        // 10102), and matching it here would silently skip the real model, because this lookup
-        // answers one element. The groups, multi and arrays passes read their model the same way,
-        // for the same reason.
-        let Some(model) = root.child_elements().into_iter().find(|it| {
-            it.tag_name() == "model"
-                && it
-                    .element()
-                    .namespace()
-                    .is_some_and(|namespace| is_core_namespace(namespace.uri()))
-        }) else {
+        // `core_child` skips a stray `model` of another namespace, which would hide the real one.
+        let Some(model) = root.core_child("model") else {
             return result;
         };
         for element in model.recursive_child_elements() {
@@ -385,7 +375,7 @@ mod tests {
     /// The index reads the model of the document, not a foreign element that spells its tag the
     /// same way: a stray `<foo:model>` before the real `<model>` is the type check's report (core
     /// rule 10102), and it does not shadow the model whose content the index is about. The
-    /// groups, multi and arrays passes read their model the same way, for the same reason.
+    /// groups, multi and arrays passes read their model through the same `core_child` lookup.
     #[test]
     fn a_foreign_element_spelled_like_a_model_does_not_shadow_the_model() {
         let index = index_of(

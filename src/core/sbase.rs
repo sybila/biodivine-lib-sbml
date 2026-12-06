@@ -580,18 +580,15 @@ pub(crate) trait SbmlUtils: SBase {
     fn find_element_by_attribute(&self, attribute: &str, value: &str) -> Option<XmlElement> {
         let root = self.xml_element().document().root()?;
 
-        for child in root.descendants() {
-            let Some(child) = child.as_element() else {
-                continue;
-            };
-            for (name, attr) in child.attributes() {
-                if name.local_name_str() == attribute && value == attr.as_str() {
-                    return Some(XmlElement::new(child));
-                }
-            }
-        }
-
-        None
+        root.descendant_elements()
+            .into_iter()
+            .find(|child| {
+                child
+                    .attributes_with_local_name(attribute)
+                    .iter()
+                    .any(|(_name, attr)| attr.as_str() == value)
+            })
+            .map(XmlElement::new)
     }
 }
 

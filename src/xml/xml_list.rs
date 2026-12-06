@@ -167,7 +167,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// proportional to the length of the list; a caller that needs the items as well reads them
     /// through [`XmlList::iter`] or [`XmlList::as_vec`], which walk the children only once.
     pub fn len(&self) -> usize {
-        self.element.child_elements().len()
+        self.element.child_element_count()
     }
 
     /// Check if the list is empty.

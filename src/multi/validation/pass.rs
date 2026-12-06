@@ -11,7 +11,7 @@
 //! the relation between two objects, which is why each one names both sides.
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of, NS_MULTI};
+use crate::constants::namespaces::{is_package_namespace_of, NS_MULTI};
 use crate::core::{
     Compartment, Model, Parameter, Reaction, SBase, SId, SimpleSpeciesReference, Species,
 };
@@ -36,7 +36,7 @@ pub(crate) fn validate_multi(
     if !declares_package(root) {
         return Ok(());
     }
-    let Some(model) = model_of(root) else {
+    let Some(model) = root.core_child("model") else {
         return Ok(());
     };
     let index = ModelIndex::new(model);
@@ -64,22 +64,6 @@ fn declares_package(root: &XmlElement) -> bool {
         .into_values()
         .flatten()
         .any(|binding| is_package_namespace_of(binding.uri(), NS_MULTI.0))
-}
-
-/// The `<model>` child of the document root, if it has one.
-///
-/// The element is matched by namespace as well as by tag name. A stray child that spells its tag
-/// `model` in a namespace no specification defines is the type check's report (core rule 10102), and
-/// matching it here would silently skip the real model, because this function answers one element.
-/// The groups and arrays passes read their model the same way, for the same reason.
-fn model_of(root: &XmlElement) -> Option<XmlElement> {
-    root.child_elements().into_iter().find(|it| {
-        it.tag_name().as_str() == "model"
-            && it
-                .element()
-                .namespace()
-                .is_some_and(|namespace| is_core_namespace(namespace.uri()))
-    })
 }
 
 /// ### Rule multi-20101
