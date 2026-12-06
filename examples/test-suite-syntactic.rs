@@ -439,6 +439,57 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
                  file lists 21172 only.",
     },
     KnownDifference {
+        rule: "fbc-20506",
+        document: "fbc-20506/fbc-20506-fail-01-01-sev2-l3v1.xml",
+        direction: DifferenceDirection::Missed,
+        reason: "The document declares the Flux Balance Constraints *version 1* namespace, which \
+                 this crate does not model (it models version 2), so the package's checks are not run \
+                 on it at all; the suite's file lists the rule the version 1 document breaks.",
+    },
+    KnownDifference {
+        rule: "fbc-20506",
+        document: "fbc-20506/fbc-20506-fail-01-02-sev2-l3v1.xml",
+        direction: DifferenceDirection::Missed,
+        reason: "The document declares the Flux Balance Constraints *version 1* namespace, which \
+                 this crate does not model (it models version 2), so the package's checks are not run \
+                 on it at all; the suite's file lists the rule the version 1 document breaks.",
+    },
+    KnownDifference {
+        rule: "fbc-20506",
+        document: "fbc-20506/fbc-20506-fail-01-05-sev2-l3v1.xml",
+        direction: DifferenceDirection::Missed,
+        reason: "The document declares the Flux Balance Constraints *version 3* namespace, which \
+                 this crate does not model (it models version 2), so the package's checks are not run \
+                 on it at all; the suite's file lists the rule the version 3 document breaks.",
+    },
+    KnownDifference {
+        rule: "fbc-20716",
+        document: "fbc-20716/fbc-20716-fail-01-02-sev2-l3v1.xml",
+        direction: DifferenceDirection::Missed,
+        reason: "The document declares the Flux Balance Constraints *version 3* namespace, which \
+                 this crate does not model (it models version 2), so the package's checks are not run \
+                 on it at all; the suite's file lists the rule the version 3 document breaks.",
+    },
+    KnownDifference {
+        rule: "fbc-20805",
+        document: "fbc-20805/fbc-20805-fail-01-05-sev2-l3v1.xml",
+        direction: DifferenceDirection::Missed,
+        reason: "The document declares the Flux Balance Constraints *version 3* namespace, which \
+                 this crate does not model (it models version 2), so the package's checks are not run \
+                 on it at all; the suite's file lists the rule the version 3 document breaks.",
+    },
+    KnownDifference {
+        rule: "fbc-20803",
+        document: "fbc-20801/fbc-20801-fail-01-01-sev2-l3v1.xml",
+        direction: DifferenceDirection::Reported,
+        reason: "The document writes a stray core attribute (`species`) on a gene product association \
+                 whose operand is an `<or>`, which the crate reports under the class's package-attribute \
+                 rule (`fbc-20803`) because it does not implement the class's core-attribute rule \
+                 (`fbc-20801`, one of the `..01` rules the whole crate answers with the closest \
+                 available id); the suite's file lists `fbc-20801`. The same adjudication covers the \
+                 `geneProductRef` and `geneProduct` classes on their own documents.",
+    },
+    KnownDifference {
         rule: "10102",
         document: "fbc-10301/fbc-10301-fail-01-08-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
@@ -448,103 +499,103 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
                  report of the unknown child is right for the namespace the document declares.",
     },
     KnownDifference {
-        rule: "10102",
+        rule: "fbc-20506",
         document: "fbc-20103/fbc-20103-fail-01-02-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document's objectives use the element names of the package's *version 3* while \
+                 declaring the version 2 namespace (`listOfFluxes` where \
+                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate \
+                 reports the objective's own content rule (`fbc-20506`, twice: once per the element \
+                 the V2 namespace does not define, once per the `listOfFluxObjectives` the objective \
+                 then has none of) where the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
-        rule: "10102",
+        rule: "fbc-20506",
         document: "fbc-20103/fbc-20103-pass-00-02-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document's objectives use the element names of the package's *version 3* while \
+                 declaring the version 2 namespace (`listOfFluxes` where \
+                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate \
+                 reports the objective's own content rule (`fbc-20506`, twice: once per the element \
+                 the V2 namespace does not define, once per the `listOfFluxObjectives` the objective \
+                 then has none of) where the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
-        rule: "10102",
+        rule: "fbc-20506",
         document: "fbc-20201/fbc-20201-fail-01-03-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document's objectives use the element names of the package's *version 3* while \
+                 declaring the version 2 namespace (`listOfFluxes` where \
+                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate \
+                 reports the objective's own content rule (`fbc-20506`, twice: once per the element \
+                 the V2 namespace does not define, once per the `listOfFluxObjectives` the objective \
+                 then has none of) where the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
-        rule: "10102",
+        rule: "fbc-20506",
         document: "fbc-20205/fbc-20205-pass-00-02-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document's objectives use the element names of the package's *version 3* while \
+                 declaring the version 2 namespace (`listOfFluxes` where \
+                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate \
+                 reports the objective's own content rule (`fbc-20506`, twice: once per the element \
+                 the V2 namespace does not define, once per the `listOfFluxObjectives` the objective \
+                 then has none of) where the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
-        rule: "10102",
+        rule: "fbc-20506",
         document: "fbc-20207/fbc-20207-fail-01-02-fbc-20208-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document's objectives use the element names of the package's *version 3* while \
+                 declaring the version 2 namespace (`listOfFluxes` where \
+                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate \
+                 reports the objective's own content rule (`fbc-20506`, twice: once per the element \
+                 the V2 namespace does not define, once per the `listOfFluxObjectives` the objective \
+                 then has none of) where the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
-        rule: "10102",
+        rule: "fbc-20506",
         document: "fbc-20209/fbc-20209-fail-01-01-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document's objectives use the element names of the package's *version 3* while \
+                 declaring the version 2 namespace (`listOfFluxes` where \
+                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate \
+                 reports the objective's own content rule (`fbc-20506`, twice: once per the element \
+                 the V2 namespace does not define, once per the `listOfFluxObjectives` the objective \
+                 then has none of) where the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
-        rule: "10102",
+        rule: "fbc-20506",
         document: "fbc-20210/fbc-20210-fail-01-01-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document's objectives use the element names of the package's *version 3* while \
+                 declaring the version 2 namespace (`listOfFluxes` where \
+                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate \
+                 reports the objective's own content rule (`fbc-20506`, twice: once per the element \
+                 the V2 namespace does not define, once per the `listOfFluxObjectives` the objective \
+                 then has none of) where the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
-        rule: "10102",
+        rule: "fbc-20506",
         document: "fbc-20301/fbc-20301-fail-01-02-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document's objectives use the element names of the package's *version 3* while \
+                 declaring the version 2 namespace (`listOfFluxes` where \
+                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate \
+                 reports the objective's own content rule (`fbc-20506`, twice: once per the element \
+                 the V2 namespace does not define, once per the `listOfFluxObjectives` the objective \
+                 then has none of) where the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
-        rule: "10102",
-        document: "fbc-20506/fbc-20506-fail-01-03-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
-    },
-    KnownDifference {
-        rule: "10102",
-        document: "fbc-20506/fbc-20506-fail-01-04-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
-    },
-    KnownDifference {
-        rule: "10102",
+        rule: "fbc-20506",
         document: "fbc-20608/fbc-20608-fail-01-03-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document's objectives use the element names of the package's *version 3* while \
+                 declaring the version 2 namespace (`listOfFluxes` where \
+                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate \
+                 reports the objective's own content rule (`fbc-20506`, twice: once per the element \
+                 the V2 namespace does not define, once per the `listOfFluxObjectives` the objective \
+                 then has none of) where the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
         rule: "10102",
@@ -563,14 +614,6 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
                  of the document's namespace permits; the suite's file lists the CubicBezier's own rule \
                  for the same attribute instead (the variant's rule, which only the `xsi:type` \
                  discriminator names and the map keyed on the element alone cannot).",
-    },
-    KnownDifference {
-        rule: "10102",
-        document: "qual-20405/qual-20405-fail-01-01-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports the child under the core rule 10102, the rule for an element no table \
-                 of the document's namespace permits; the suite's file lists the Qualitative Models \
-                 package's own rule for the same element instead.",
     },
     KnownDifference {
         rule: "10102",

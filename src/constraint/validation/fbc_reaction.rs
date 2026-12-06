@@ -3,7 +3,7 @@ use crate::constraint::fbc_reaction::FbcReaction;
 use crate::core::sbase::SbmlUtils;
 use crate::core::validation::type_check::{type_check_problems, CanTypeCheck};
 use crate::core::validation::SbmlValidable;
-use crate::core::{MetaId, Parameter, SBase, SId, SimpleSpeciesReference, SpeciesReference};
+use crate::core::{MetaId, Parameter, SBase, SId, SpeciesReference};
 use crate::xml::{
     OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlProperty, XmlSubtype, XmlWrapper,
 };
@@ -31,23 +31,61 @@ impl SbmlValidable for FbcReaction {
             apply_rule_fbc_flux_bound(self, issues, upper_bound, "fbc-20706", "fbc:upperFluxBound");
         }
 
-        if self.sbml_root().model().get().unwrap().strict().get() {
+        // The read is the safe one the flux objective's own check uses (there in
+        // `crate::constraint::validation::flux_objective`): the walk reaches a reaction only
+        // inside a model, but this is a value pass that reads the model of the document, and a
+        // read that panics would turn a missing model into a crash of the whole report.
+        let strict = self
+            .sbml_root()
+            .model()
+            .get()
+            .and_then(|model| XmlProperty::get_checked(&model.strict()).ok().flatten())
+            .unwrap_or(false);
+        if strict {
             let mut initial_assignments_sid: HashSet<SId> = HashSet::new();
+            // The symbols of every initial assignment of the model, collected once and before any
+            // question is asked about them: rule fbc-20710 asks whether one of them names a bound
+            // parameter, rule fbc-20716 whether one of them names a species reference, and a scan
+            // that collected them while it was answering one of the two questions would lose the
+            // symbols that follow its first answer. The read is the checked one because a reaction
+            // collects the symbols of *other* objects: an initial assignment without its `symbol`
+            // attribute is reported and skipped by its own guard, and that must not turn this
+            // reaction's report into a crash.
+            if let Some(model) = self.sbml_root().model().get() {
+                if let Some(initial_assignments) = model.initial_assignments().get() {
+                    initial_assignments_sid = initial_assignments
+                        .iter()
+                        .filter_map(|it| XmlProperty::get_checked(&it.symbol()).ok().flatten())
+                        .collect();
+                }
+            }
+
             if !self.lower_flux_bound().is_set() || !self.upper_flux_bound().is_set() {
-                let message = "When attribute [strict] is se to true [lowerFluxBound] and [upperFluxBound] has to be set".to_string();
+                let message = "When attribute [strict] is set to true the attributes [lowerFluxBound] and [upperFluxBound] have to be set".to_string();
                 issues.push(SbmlIssue::new("fbc-20707", self, message))
             } else {
-                let lower_bound_parameter = self
-                    .find_by_sid::<Parameter>(&self.lower_flux_bound().get().unwrap())
-                    .unwrap();
-                let upper_bound_parameter = self
-                    .find_by_sid::<Parameter>(&self.upper_flux_bound().get().unwrap())
-                    .unwrap();
+                let Some(lower_bound_parameter) = self
+                    .lower_flux_bound()
+                    .get()
+                    .and_then(|it| self.find_by_sid::<Parameter>(&it))
+                else {
+                    // An unresolved bound is rule fbc-20705's or fbc-20706's report, which
+                    // `apply_rule_fbc_flux_bound` has already made above; the rules about the
+                    // *parameter* a bound names have no parameter to speak about.
+                    return validate_strict_references(self, &initial_assignments_sid, issues);
+                };
+                let Some(upper_bound_parameter) = self
+                    .upper_flux_bound()
+                    .get()
+                    .and_then(|it| self.find_by_sid::<Parameter>(&it))
+                else {
+                    return validate_strict_references(self, &initial_assignments_sid, issues);
+                };
 
                 if !lower_bound_parameter.constant().get()
                     || !upper_bound_parameter.constant().get()
                 {
-                    let message = "When attribute [strict] is se to true bounds parameters have to be constant".to_string();
+                    let message = "When attribute [strict] is set to true the bounds parameters have to be constant".to_string();
                     issues.push(SbmlIssue::new("fbc-20708", self, message))
                 }
 
@@ -56,7 +94,7 @@ impl SbmlValidable for FbcReaction {
                     || (lower_bound_parameter.value().get().unwrap().is_nan()
                         || upper_bound_parameter.value().get().unwrap().is_nan())
                 {
-                    let message = "When attribute [strict] is se to true <Parameter> elements referenced by bounds have to be set and can not be NaN".to_string();
+                    let message = "When attribute [strict] is set to true the <parameter> elements referenced by the bounds have to have a value, which can not be NaN".to_string();
                     issues.push(SbmlIssue::new("fbc-20709", self, message))
                 } else if lower_bound_parameter.value().get().unwrap().is_infinite()
                     && !lower_bound_parameter
@@ -70,7 +108,7 @@ impl SbmlValidable for FbcReaction {
                     // has a pass document that sets it (`fbc-20711-pass-00-01-sev1-l3v1.xml`). The
                     // sibling rule fbc-20712 is about `-INF` on the upper bound, and the sign test
                     // below is the same one this rule needs.
-                    let message = "When attribute [strict] is se to true [lowerFluxBound] value can not be INF".to_string();
+                    let message = "When attribute [strict] is set to true the [lowerFluxBound] value can not be INF".to_string();
                     issues.push(SbmlIssue::new("fbc-20711", self, message))
                 } else if upper_bound_parameter.value().get().unwrap().is_infinite()
                     && upper_bound_parameter
@@ -79,82 +117,78 @@ impl SbmlValidable for FbcReaction {
                         .unwrap()
                         .is_sign_negative()
                 {
-                    let message = "When attribute [strict] is se to true [upperFluxBound] value can not be -INF]".to_string();
+                    let message = "When attribute [strict] is set to true the [upperFluxBound] value can not be -INF".to_string();
                     issues.push(SbmlIssue::new("fbc-20712", self, message))
                 } else if lower_bound_parameter.value().get().unwrap()
                     > upper_bound_parameter.value().get().unwrap()
                 {
-                    let message = "When attribute [strict] is se to true [lowerFluxBound] parameter value must be less or equal to [upperFluxBound] parameter value].".to_string();
+                    let message = "When attribute [strict] is set to true the [lowerFluxBound] parameter value must be less than or equal to the [upperFluxBound] parameter value".to_string();
                     issues.push(SbmlIssue::new("fbc-20713", self, message))
-                } else {
-                    let model = self.sbml_root().model().get().unwrap();
-                    let initial_assignments = model.initial_assignments().get();
-                    if let Some(initial_assignments) = initial_assignments {
-                        let is_initial = initial_assignments.iter().any(|ia| {
-                            let symbol = ia.symbol();
-                            initial_assignments_sid.insert(ia.symbol().get());
-                            symbol.get() == lower_bound_parameter.id().get()
-                                || symbol.get() == upper_bound_parameter.id().get()
-                        });
-
-                        if is_initial {
-                            let message = "When attribute [strict] is se to true [Parameter] elements referenced by flux bounds can not be referenced by initial assignment.".to_string();
-                            issues.push(SbmlIssue::new("fbc-20710", self, message))
-                        }
-                    }
+                } else if initial_assignments_sid.contains(&lower_bound_parameter.id().get())
+                    || initial_assignments_sid.contains(&upper_bound_parameter.id().get())
+                {
+                    let message = "When attribute [strict] is set to true the <parameter> elements referenced by the flux bounds can not be referenced by an <initialAssignment>".to_string();
+                    issues.push(SbmlIssue::new("fbc-20710", self, message))
                 }
             }
 
-            let reaction = self.upcast();
-
-            // The three rules about the species references of a reaction are distinct rules of the
-            // specification, so they are reported separately:
-            //
-            //  * fbc-20714: "the `constant` attribute of `SpeciesReference` elements of a `Reaction`
-            //    must be set to `true`";
-            //  * fbc-20715: "the value of a `SpeciesReference`'s `stoichiometry` attribute must not
-            //    be set to `NaN`, `-INF` or `INF`";
-            //  * fbc-20716: "the `SpeciesReference` elements of a `Reaction` may not be targeted by
-            //    an `InitialAssignment`".
-            //
-            // They used to share one report (under fbc-20714) and one short-circuiting iteration,
-            // which reported the *first* rule and hid the others: the corpus has a document per rule
-            // (`fbc-20714-fail-01-01` has a non-constant reference, `fbc-20715-fail-01-0*` have a
-            // non-finite stoichiometry) and each expects its own id. The references are walked once
-            // and the two list-level conditions are reported at most once per list, which is the
-            // granularity the suite's expectation files use.
-            for references in [reaction.reactants().get(), reaction.products().get()]
-                .into_iter()
-                .flatten()
-            {
-                let mut has_non_constant = false;
-                let mut has_non_finite_stoichiometry = false;
-                for reference in references.iter() {
-                    apply_rule_fbc_20716(&reference, &initial_assignments_sid, issues);
-                    has_non_constant |= !reference.constant().get();
-                    has_non_finite_stoichiometry |= reference
-                        .stoichiometry()
-                        .get()
-                        .is_some_and(|it| it.is_nan() || it.is_infinite());
-                }
-
-                if has_non_constant {
-                    let message = "When attribute [strict] is se to true the [constant] attribute \
-                                   of <speciesReference> elements have to be set to true."
-                        .to_string();
-                    issues.push(SbmlIssue::new("fbc-20714", self, message))
-                }
-
-                if has_non_finite_stoichiometry {
-                    let message = "When attribute [strict] is se to true the [stoichiometry] of \
-                                   <speciesReference> elements can not be non-finite."
-                        .to_string();
-                    issues.push(SbmlIssue::new("fbc-20715", self, message))
-                }
-            }
+            validate_strict_references(self, &initial_assignments_sid, issues)?;
         }
         Ok(())
     }
+}
+
+/// The three rules about the species references of a strict reaction: the `constant` attribute
+/// (fbc-20714), the finiteness of the `stoichiometry` (fbc-20715) and the initial-assignment
+/// target (fbc-20716).
+///
+/// They are a separate step of the strict block because each is a rule of its own in the
+/// specification: they are about the references of the reaction rather than about its flux
+/// bounds, so they are reported whatever the state of the bounds is (the bound rules above
+/// report their own findings, and an unresolved or non-constant bound does not silence them).
+///
+/// They used to share one report (under fbc-20714) and one short-circuiting iteration, which
+/// reported the *first* rule and hid the others: the corpus has a document per rule
+/// (`fbc-20714-fail-01-01` has a non-constant reference, `fbc-20715-fail-01-0*` have a
+/// non-finite stoichiometry) and each expects its own id. The references are walked once and
+/// the two list-level conditions are reported at most once per list, which is the granularity
+/// the suite's expectation files use.
+fn validate_strict_references(
+    reaction: &FbcReaction,
+    initial_assignments_sid: &HashSet<SId>,
+    issues: &mut Vec<SbmlIssue>,
+) -> SbmlResult<()> {
+    let reaction = reaction.upcast();
+    for references in [reaction.reactants().get(), reaction.products().get()]
+        .into_iter()
+        .flatten()
+    {
+        let mut has_non_constant = false;
+        let mut has_non_finite_stoichiometry = false;
+        for reference in references.iter() {
+            apply_rule_fbc_20716(&reference, initial_assignments_sid, issues);
+            has_non_constant |= !reference.constant().get();
+            has_non_finite_stoichiometry |= reference
+                .stoichiometry()
+                .get()
+                .is_some_and(|it| it.is_nan() || it.is_infinite());
+        }
+
+        if has_non_constant {
+            let message = "When attribute [strict] is set to true the [constant] attribute \
+                           of <speciesReference> elements have to be set to true."
+                .to_string();
+            issues.push(SbmlIssue::new("fbc-20714", &reaction, message))
+        }
+
+        if has_non_finite_stoichiometry {
+            let message = "When attribute [strict] is set to true the [stoichiometry] of \
+                           <speciesReference> elements can not be non-finite."
+                .to_string();
+            issues.push(SbmlIssue::new("fbc-20715", &reaction, message))
+        }
+    }
+    Ok(())
 }
 
 impl CanTypeCheck for FbcReaction {
@@ -196,9 +230,11 @@ pub fn apply_rule_fbc_flux_bound(
     rule: &'static str,
     attribute: &str,
 ) {
-    let found = element.find_by_sid::<Parameter>(&sid_ref);
+    let resolves = element
+        .find_by_sid::<Parameter>(&sid_ref)
+        .is_some_and(|found| found.xml_element().tag_name() == "parameter");
 
-    if found.is_none() || found.unwrap().xml_element().tag_name() != "parameter" {
+    if !resolves {
         let message = format!(
             "The value of the attribute [{attribute}] of a <reaction> object must be the \
              identifier of an existing <parameter> object defined in the enclosing <model>."
@@ -207,13 +243,29 @@ pub fn apply_rule_fbc_flux_bound(
     }
 }
 
+/// ### Rule fbc-20716
+///
+/// "When the value of the Model's `fbc:strict` attribute is `true`, the SpeciesReference elements
+/// of a Reaction may not be targeted by an InitialAssignment."
+///
+/// An initial assignment targets an object by its identifier: the rule fires when the `symbol` of
+/// one of the model's initial assignments is the `id` of the reference, which is what the
+/// specification's own fail documents pin (`fbc-20716-fail-01-01` and `-01-02` both write an
+/// `<initialAssignment symbol="a1">` against `<speciesReference id="a1">`). The reference's
+/// `species` attribute - the object the reference points *at* - is not the question: an initial
+/// assignment that targets a species is legal under the core, and a rule about it would fire on
+/// documents the suite expects to pass.
 fn apply_rule_fbc_20716(
     element: &SpeciesReference,
     initial_sid: &HashSet<SId>,
     issues: &mut Vec<SbmlIssue>,
 ) {
-    if initial_sid.contains(&element.species().get()) {
-        let message = "When attribute [strict] is se to true [SpeciesReference] can not be referenced by initial assignment.".to_string();
+    if element
+        .id()
+        .get()
+        .is_some_and(|id| initial_sid.contains(&id))
+    {
+        let message = "When attribute [strict] is set to true the <speciesReference> can not be targeted by an <initialAssignment>.".to_string();
         issues.push(SbmlIssue::new("fbc-20716", element.xml_element(), message))
     }
 }

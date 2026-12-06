@@ -19,8 +19,6 @@ pub struct AbstractTerm(XmlElement);
 
 impl XmlSupertype for AbstractTerm {}
 
-impl AbstractTerm {}
-
 /// The `<defaultTerm>` element of the Qual (Qualitative Models) package specification.
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "defaultTerm", namespace = NS_QUAL)]
@@ -67,20 +65,16 @@ impl FunctionTerm {
     /// A `functionTerm` is the one formula site whose accessor is *not* optional. Two things are
     /// worth knowing about that:
     ///
-    ///  * **What the validation layer checks** is how *many* `math` children the element has: a
-    ///    second one is a uniqueness violation of the type check
-    ///    (`UNIQUE_CHILDREN["functionTerm"]`), which is the cardinality rule `qual-20804`
-    ///    describes.
-    ///  * **No rule of this crate reports a term that has none.** The table row that would have to
-    ///    do it (`REQUIRED_CHILDREN`) is keyed `functionTerms`, a name no element carries, and is one
-    ///    of the known table exceptions owned by the validation work; whether a `functionTerm` must
-    ///    carry a formula at all is a specification question (rule `qual-20804` says the element
-    ///    "may contain exactly one" `math` element) which the typed layer does not decide.
+    ///  * **What the validation layer checks** is the cardinality rule `qual-20804` states ("may
+    ///    contain exactly one MathML `qual:math` element"): a second `math` child is a uniqueness
+    ///    violation of the type check, and a missing one is reported by the required-children
+    ///    check under the same rule - which also makes the term's typed view unusable, so the
+    ///    walk names the term in its `not-validated` report instead of reading its formula.
     ///
-    /// The non-optional accessor is therefore a design choice of this crate — it keeps the content
-    /// models' asymmetry visible — and the panic below is its own contract, not something a document
-    /// check protects the caller from. Use [`FunctionTerm::math_node`] for the typed form, which has
-    /// the same contract.
+    /// The non-optional accessor is a design choice of this crate — it keeps the content models'
+    /// asymmetry visible — and the panic below is its own contract, not something a document check
+    /// protects the caller from. Use [`FunctionTerm::math_node`] for the typed form, which has the
+    /// same contract.
     ///
     /// # Panics
     ///

@@ -80,8 +80,9 @@ const UNCHECKED_RULES: &[&str] = &[
 ///
 /// The appendix states the extension of `SBase` with `\validRule{comp-20101}` ("Any object derived
 /// from the extended `SBase` class ... may contain a `dyn:cboTerm` attribute"), and the crate's
-/// descriptor for that id is the Hierarchical Model Composition package's rule about
-/// `comp:required`. A dyn document is therefore never reported under it, and its `validated-rules.txt`
+/// descriptor for that id is the Hierarchical Model Composition package's rule that an object
+/// derived from `SBase` carries at most one `listOfReplacedElements`. A dyn document is therefore
+/// never reported under it, and its `validated-rules.txt`
 /// line is comp's enabled line, not this package's: the file has no `dyn` line for it.
 const BORROWED_RULES: &[&str] = &["comp-20101"];
 

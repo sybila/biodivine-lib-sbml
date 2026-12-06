@@ -13,9 +13,10 @@
 //! The package is not itself required, and cannot be: it states a fact about the model rather than
 //! changing it, so a document declares it with `req:required="false"` (rule `req-10103`).
 //!
-//! This page adapts the draft *Required Elements*, Version 1 Release 0.5 (30 May 2013), by Lucian P.
-//! Smith and Michael Hucka; there is no released specification document in the checkout, and the text
-//! is reused with the permission of the SBML Editors, whose attribution is on the [crate root](crate).
+//! This page adapts the draft *SBML Level 3 Package Specification for Required Elements, Version 1*,
+//! Version 1 Release 0.5 (30 May 2013), by Lucian P. Smith and Michael Hucka; the checkout carries
+//! the draft's sources and no released specification of the package, and the text is reused with the
+//! permission of the SBML Editors, whose attribution is on the [crate root](crate).
 //!
 //! ## Example
 //!
@@ -103,7 +104,7 @@
 //! | reason | rules | what a later batch would need |
 //! | --- | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `req-10101`, `req-10102` | nothing to add: the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer, and `Sbml::declared_package_prefix` resolves the declaration |
-//! | the value is `xs:string`, so no XML text violates it | `req-10203` (`req:name`), `req-10204` (`req:changedBy`'s type) | nothing: each states that the value "must have a value of data type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; both ids are documented as disabled in `validated-rules.txt` for that reason |
+//! | the value is `xs:string`, so no XML text violates it | `req-10203` (`req:name`), `req-10204` (`req:changedBy`'s type) | nothing: each states that the value "must always conform to the syntax of type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; neither id is in `validated-rules.txt`, whose req lines are the checked rules of this table (the module's tests pin that an unchecked id stays out of the file) |
 //! | identifier uniqueness across the model | `req-10201` | a second identifier rule in the package's pass over the index `src/groups/validation` already builds for `groups-10301`. The mechanism exists; what it needs is the same batch that would generalize that index, not a design change. It is not wired here because the package has no corpus document to pin it and the crate's identifier rules are counted per rule id, so an untested addition would be a claim rather than a check |
 //!
 //! The count (12 checked, 5 not, 17 defined) and the two lists are pinned by
@@ -149,13 +150,14 @@
 //!
 //! ### The document this crate implements
 //!
-//! The package has no released specification document in the specification checkout this crate was
-//! written against. The document there is `sbml-level-3/version-1/req/specification/
-//! sbml-req-draft-2013-05-30.pdf`, "Required Elements, Version 1 Release 0.5 (Draft)", dated 30 May
-//! 2013, and the header of the RelaxNG schema says the same ("current schema reflects Req
-//! Specification Version 1 Release 0.5 XX May 2013"). The crate implements the draft: its namespace,
-//! its two elements and the 17 rules of its appendix. A later release may change them, and this
-//! paragraph is where that would be recorded.
+//! The specification checkout this crate was written against carries the draft's sources — the
+//! `.tex` files this page quotes, whose built document is
+//! `sbml-level-3/version-1/req/specification/sbml-req-draft-2013-05-30.pdf`, "Required Elements,
+//! Version 1 Release 0.5 (Draft)", dated 30 May 2013 — and no released specification of the
+//! package. The header of the RelaxNG schema says the same ("current schema reflects Req
+//! Specification Version 1 Release 0.5 XX May 2013"). The crate implements the draft: its
+//! namespace, its two elements and the 17 rules of its appendix. A later release may change them,
+//! and this paragraph is where that would be recorded.
 //!
 //!
 
@@ -251,9 +253,15 @@ mod tests {
             "validated-rules.txt and the checked list differ"
         );
         // An unwired id is not in the comparison set either: an id in `validated-rules.txt` is one
-        // the corpus gate compares, and there is no req document to compare against.
+        // the corpus gate compares, and there is no req document to compare against. The ids are
+        // absent rather than commented out: a `#` line would state the crate documents-but-not-
+        // compares them, which is how the `dyn` package records the same situation, not this one.
         for rule in UNCHECKED_RULES {
             assert!(!enabled.contains(rule));
+            assert!(
+                !enabled_rules.contains(&format!("#{rule}")),
+                "the unchecked rule {rule} is marked as documented-but-not-compared"
+            );
         }
     }
 

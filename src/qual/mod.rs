@@ -56,11 +56,13 @@
 //!
 //! ## Gaps
 //!
-//!  * **The `metaid` of a function term is not checked for uniqueness.** `DefaultTerm` runs the `SBase`
-//!    checks when it is validated and `FunctionTerm` does not, so its `metaid` is never looked at.
-//!  * **A transition's `qual:id` and `qual:name` have no accessor.** The other classes the
-//!    specification gives those attributes (a qualitative species, an input, an output) have one, so
-//!    read these two from the transition's [`XmlElement`]: the core [`SBase::id`] cannot see them.
+//!  * **A `qual:id` that collides with another identifier of the model is not reported.** The
+//!    specification's own rule for that (`qual-10301`, "General rules about identifiers") has no
+//!    implementation: a qualitative species whose `qual:id` is the `id` of a compartment is
+//!    reported by no rule of the crate. The core rule 10301 keeps the core identifiers apart;
+//!    the package's extension has to compare the `qual:id` of every Qual object against the
+//!    identifiers of the whole model at once, which is a document pass of its own (the shape
+//!    [`crate::multi`]'s identifier rule takes) rather than a check one element can run.
 //!
 //! The measurements behind the two facts of the rule coverage section are recorded in
 //! `agents/S15/work/census-r8/`, in the workspace this crate is developed in.

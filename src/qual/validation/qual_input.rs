@@ -39,11 +39,15 @@ fn apply_rule_qual_20509_and_20508(element: &QualInput, issues: &mut Vec<SbmlIss
     else {
         return;
     };
-    let qual_species = element.find_by_sid::<QualitativeSpecies>(&species_id);
-
-    if qual_species.is_none()
-        || qual_species.clone().unwrap().xml_element().tag_name() != "qualitativeSpecies"
-    {
+    // The tag-name test is the same one `find_by_sid`'s unchecked cast needs: the identifier may
+    // belong to an object of another class, and the rule asks for a QualitativeSpecies
+    // specifically.
+    let Some(species) = element.find_by_sid::<QualitativeSpecies>(&species_id) else {
+        let message = "Attribute [qualitativeSpecies] does not refer to an existing QualitativeSpecies element!";
+        issues.push(SbmlIssue::new("qual-20508", element, message));
+        return;
+    };
+    if species.xml_element().tag_name() != "qualitativeSpecies" {
         let message = "Attribute [qualitativeSpecies] does not refer to an existing QualitativeSpecies element!";
         issues.push(SbmlIssue::new("qual-20508", element, message));
         return;
@@ -51,7 +55,7 @@ fn apply_rule_qual_20509_and_20508(element: &QualInput, issues: &mut Vec<SbmlIss
 
     // `qual:constant` is required by the rule of a qualitative species, and a species without it
     // is reported by the type check of that element, so the check below only uses a readable value.
-    let is_constant = XmlProperty::get_checked(&qual_species.unwrap().constant())
+    let is_constant = XmlProperty::get_checked(&species.constant())
         .ok()
         .flatten()
         .unwrap_or(false);
@@ -60,7 +64,7 @@ fn apply_rule_qual_20509_and_20508(element: &QualInput, issues: &mut Vec<SbmlIss
         .ok()
         .flatten();
     if is_constant && effect == Some(TransitionInputEffect::Consumption) {
-        let message = "When qualitativeSpecies attribute const is set to true the transitionEffect attribute can not be set to consumption!".to_string();
+        let message = "When the [constant] attribute of the referenced qualitativeSpecies is set to true, the [transitionEffect] attribute of this input can not be set to consumption!".to_string();
         issues.push(SbmlIssue::new("qual-20509", element, message));
     }
 }

@@ -34,7 +34,7 @@ fails when they do not add up to the inventory.
 | `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 18 |
 | `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 108 |
 | `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 261 |
-| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 104 |
+| `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 102 |
 | `math-accessor` | a MathML accessor | **bound** | `<Owner>.<name>` | Returns `MathNode` (a typed formula node) or a unit conversion; both have Python classes. | 48 |
 | `supertype-constructor` | the omitted constructor of a supertype | **not bound** | - (the concrete classes have constructors) | `AbstractRule`, `AbstractTerm`, `Association`, `SpeciesType` and `AbstractSpeciesFeature` are supertypes whose first declared name is that of a concrete sibling, so the crate deliberately omits their generated identity constructor: a bare element of such a type is not what a caller wants. The concrete classes (`AlgebraicRule`, `DefaultTerm`, `GeneProductRef`, `MultiSpeciesType`, `SpeciesFeature`, ...) have their constructors, and the declared form of the omitted one is still reachable through those. | 1 |
 | `constructor` | a constructor | **bound** | `<Owner>.<name>` | Creates a wrapper for a document; the arguments are primitives, identifiers and other wrapper handles, all of which the binding accepts. | 184 |
@@ -52,7 +52,7 @@ fails when they do not add up to the inventory.
 | `subtype-cast` | a non-generic subtype cast | **bound** | `<Sub>.try_cast_from_super()` / `<Sub>.cast_from_super()` / `<Sub>.upcast()` / `<Sub>.expected_tag_name()` | A cast between related object types where the target is the class itself, so Python can use it directly: it is the checked way to ask "is this `SBase` really a `Species`?" | 118 |
 | `blanket-listing` | a member of the blanket `XmlSubtype` implementation on a supertype | **not bound** | - (the cast belongs to the subtypes) | Rustdoc lists the blanket `XmlSubtype` implementation on every wrapper type page, but it applies only to the *subtypes*: this type is a supertype (`impl XmlSupertype for it`), so the cast has no target. The same operations are bound on each subtype class (rule `subtype-cast`), which is where Python calls them. | 17 |
 | `supertype-cast` | a generic subtype lookup | **not bound** | - (the subtype class carries the same cast) | `try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and `is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of the subtype class (rule `subtype-cast`), so no capability is lost. | 48 |
-| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 31 |
+| `wrapper-accessor` | any other inherent member of a wrapper type | **bound** | <Owner>.<name> | An inherent method or associated function of an SBML object type that is not an attribute or child view (a MathML accessor, a count, a decoded value): the binding calls it and converts the result, so it appears under its own name. | 33 |
 | `bound-type-member` | an inherent member of a bound non-wrapper type | **bound** | <Owner>.<name> | An inherent method of a type the binding exposes as a class (`MathNode`, `MathNodeKind`, `MathOperator`, `MathConstant`, `MathSymbol`, `SbmlUnits`, `RuleSet`, `RuleDescriptor`, `SbmlIssue`, `ExtensionError`): it becomes a method or a classmethod of that class. | 42 |
 | `foreign-member` | a member of an item re-exported from another crate | **not bound** | - (the other crate binds it) | The type belongs to `biodivine-lib-xml-dom`, and its operations are bound by that crate's `_sys` crate: Python calls them on the `xml_dom` class of the same object. | 57 |
 | `trait` | a trait | **not bound** | - (its capabilities arrive as class members) | A Rust trait is not a Python object: a Python class cannot implement it, and its methods are reached through the classes that implement it (see the rule that binds them). | 20 |
@@ -100,7 +100,7 @@ The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-
 
 The three parts add up to that total: **6192** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **527** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6192 + 12 + 527 - 12 = 6719.
 
-The second, independent measure is a scan of the crate sources, which finds 696 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 66 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The second, independent measure is a scan of the crate sources, which finds 693 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 66 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 
@@ -870,8 +870,8 @@ The second, independent measure is a scan of the crate sources, which finds 696 
 | `constraint::And::Owned` | associatedtype (ToOwned) | not bound | - | `standard` |
 | `constraint::And::XSI_TYPE` | associatedconstant (SbmlObject) | bound | And.XSI_TYPE | `sbml-object-identity` |
 | `constraint::And::__clone_box` | method (DynClone) | not bound | - | `standard` |
-| `constraint::And::and` | method | bound | And.and; And.create_and | `child` |
 | `constraint::And::annotation` | method (SBase) | bound | And.annotation | `trait-accessor` |
+| `constraint::And::associations` | method | bound | And.associations | `wrapper-accessor` |
 | `constraint::And::borrow` | method (Borrow) | not bound | - | `standard` |
 | `constraint::And::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `constraint::And::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
@@ -1332,6 +1332,7 @@ The second, independent measure is a scan of the crate sources, which finds 696 
 | `constraint::Or::XSI_TYPE` | associatedconstant (SbmlObject) | bound | Or.XSI_TYPE | `sbml-object-identity` |
 | `constraint::Or::__clone_box` | method (DynClone) | not bound | - | `standard` |
 | `constraint::Or::annotation` | method (SBase) | bound | Or.annotation | `trait-accessor` |
+| `constraint::Or::associations` | method | bound | Or.associations | `wrapper-accessor` |
 | `constraint::Or::borrow` | method (Borrow) | not bound | - | `standard` |
 | `constraint::Or::borrow_mut` | method (BorrowMut) | not bound | - | `standard` |
 | `constraint::Or::cast` | method (ExtensionCast) | not bound | - | `blanket-cast` |
@@ -1357,7 +1358,6 @@ The second, independent measure is a scan of the crate sources, which finds 696 
 | `constraint::Or::name` | method (SBase) | bound | Or.name | `trait-accessor` |
 | `constraint::Or::new_empty` | method | bound | Or.new_empty | `constructor` |
 | `constraint::Or::notes` | method (SBase) | bound | Or.notes | `trait-accessor` |
-| `constraint::Or::or` | method | bound | Or.or; Or.create_or | `child` |
 | `constraint::Or::replaced_by` | method (SBase) | bound | Or.replaced_by | `trait-accessor` |
 | `constraint::Or::replaced_elements` | method (SBase) | bound | Or.replaced_elements | `trait-accessor` |
 | `constraint::Or::sbml_root` | method (SBase) | bound | Or.sbml_root | `sbase` |

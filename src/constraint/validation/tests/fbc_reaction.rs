@@ -10,15 +10,96 @@ fn check_fbc_20716() {
     assert_eq!(issues.first().unwrap().rule(), "fbc-20716")
 }
 
+/// Rule fbc-20716 is about an initial assignment that *targets* a species reference, which an
+/// initial assignment does by the reference's `id` (`symbol` attribute) and not by the species the
+/// reference points at. The fixture's reactant carries `id="the_reference"` and one initial
+/// assignment names exactly that; the other targets the species `A`, which the core permits and
+/// this rule is not about. The test above pins that the targeting one is reported; this one pins
+/// that the species-targeting one is not what the rule asks about.
+#[test]
+fn a_reference_is_targeted_by_its_id_and_not_by_the_species_it_points_at() {
+    // The species of the reactant is `A`, the same name the *other* initial assignment targets: a
+    // check that compared the assignment's symbol with the reference's `species` would report this
+    // document, which is the reading the rule's own suite documents reject.
+    let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"
+                           version="1"
+                           xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                           fbc:required="false">
+                       <model id="m" fbc:strict="true">
+                         <listOfCompartments>
+                           <compartment id="c" constant="true"/>
+                         </listOfCompartments>
+                         <listOfSpecies>
+                           <species id="A" compartment="c" hasOnlySubstanceUnits="false"
+                                    boundaryCondition="false" constant="false"/>
+                         </listOfSpecies>
+                         <listOfParameters>
+                           <parameter id="low" value="0" constant="true"/>
+                           <parameter id="up" value="10" constant="true"/>
+                         </listOfParameters>
+                         <listOfInitialAssignments>
+                           <initialAssignment symbol="A"/>
+                         </listOfInitialAssignments>
+                         <listOfReactions>
+                           <reaction id="r" reversible="false" fbc:lowerFluxBound="low"
+                                     fbc:upperFluxBound="up">
+                             <listOfReactants>
+                               <speciesReference species="A" constant="true" stoichiometry="1"/>
+                             </listOfReactants>
+                           </reaction>
+                         </listOfReactions>
+                       </model>
+                     </sbml>"#;
+    let issues = Sbml::read_str(document).unwrap().validate().unwrap();
+    assert!(
+        !issues.iter().any(|it| it.rule() == "fbc-20716"),
+        "an assignment to the species is not an assignment to the reference: {issues:?}"
+    );
+}
+
+/// A strict reaction whose flux bound names no parameter is reported by the bound's own reference
+/// rule (fbc-20705, fbc-20706) and by nothing else: the rules about the *parameter* a bound names
+/// have no parameter to speak about.
+///
+/// The regression this pins: the strict block used to resolve the bound with `find_by_sid` and
+/// unwrap the result, so the report of the reference rule was followed by a panic of the whole
+/// validation instead of a report a caller could read.
+#[test]
+fn an_unresolved_flux_bound_of_a_strict_reaction_is_reported_and_does_not_panic() {
+    let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"
+                           version="1"
+                           xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                           fbc:required="false">
+                       <model id="m" fbc:strict="true">
+                         <listOfCompartments>
+                           <compartment id="c" constant="true"/>
+                         </listOfCompartments>
+                         <listOfParameters>
+                           <parameter id="up" value="10" constant="true"/>
+                         </listOfParameters>
+                         <listOfReactions>
+                           <reaction id="r" reversible="false" fast="false" fbc:lowerFluxBound="missing"
+                                     fbc:upperFluxBound="up"/>
+                         </listOfReactions>
+                       </model>
+                     </sbml>"#;
+    let document = Sbml::read_str(document).unwrap();
+    let issues = document.validate().unwrap();
+    let reported: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
+    assert_eq!(reported, vec!["fbc-20705"], "{issues:#?}");
+}
+
 #[test]
 fn check_fbc_20705() {
     let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20705.xml").unwrap();
 
     let issues = doc.validate().unwrap();
 
-    println!("{:?}", issues);
-
-    assert_eq!(issues.first().unwrap().rule(), "fbc-20705")
+    assert_eq!(
+        issues.first().expect("the report is not empty").rule(),
+        "fbc-20705",
+        "{issues:#?}"
+    )
 }
 
 #[test]

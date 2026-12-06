@@ -56,8 +56,8 @@ impl QualInput {
     }
 }
 
-/// The `qual:sign` of an input (Qual Package, Section 3.3): the direction in which the input
-/// influences its transition.
+/// The `qual:sign` of an input (Qual Package, Section 3.2.1, "Type `sign`"): the direction in
+/// which the input influences its transition.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Sign {
     /// The input increases the level of its qualitative species.
@@ -86,35 +86,37 @@ impl TryFrom<String> for Sign {
 
 impl Display for Sign {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        let str = match self {
+        f.write_str(match self {
             Sign::Positive => "positive",
             Sign::Negative => "negative",
             Sign::Dual => "dual",
             Sign::Unknown => "unknown",
-        };
-
-        write!(f, "{}", str)
+        })
     }
 }
 
 impl XmlPropertyType for Sign {
     fn try_get(value: Option<&str>) -> Result<Option<Self>, String> {
         match value {
+            // An unparsable value is an error, not "no value": the attribute is present and the
+            // value-rule table reports it (`qual-20505`), and swallowing the error here would
+            // make [`OptionalXmlProperty::get`] return `None` for an attribute the document does
+            // carry - the same contract every other value type of the crate keeps.
             Some(value) => match Sign::try_from(value.to_string()) {
                 Ok(sign) => Ok(Some(sign)),
-                Err(_) => Ok(None),
+                Err(message) => Err(message),
             },
             None => Ok(None),
         }
     }
 
     fn set(&self) -> Option<String> {
-        Some(self.to_string().clone())
+        Some(self.to_string())
     }
 }
 
-/// The `qual:transitionEffect` of an input (Qual Package, Section 3.3): what the transition does
-/// to the species the input refers to.
+/// The `qual:transitionEffect` of an input (Qual Package, Section 3.6.1, "The `Input` class"):
+/// what the transition does to the species the input refers to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TransitionInputEffect {
     /// The transition does not change the level of the species.
@@ -137,27 +139,29 @@ impl TryFrom<String> for TransitionInputEffect {
 
 impl Display for TransitionInputEffect {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        let str = match self {
+        f.write_str(match self {
             TransitionInputEffect::None => "none",
             TransitionInputEffect::Consumption => "consumption",
-        };
-
-        write!(f, "{}", str)
+        })
     }
 }
 
 impl XmlPropertyType for TransitionInputEffect {
     fn try_get(value: Option<&str>) -> Result<Option<Self>, String> {
         match value {
+            // An unparsable value is an error, not "no value": the attribute is present and the
+            // value-rule table reports it (`qual-20506`), and swallowing the error here would make
+            // the walk treat an input whose required effect is unreadable as if the effect were
+            // simply absent - the failure mode [`TransitionOutputEffect`] already refuses.
             Some(value) => match TransitionInputEffect::try_from(value.to_string()) {
                 Ok(input_effect) => Ok(Some(input_effect)),
-                Err(_) => Ok(None),
+                Err(message) => Err(message),
             },
             None => Ok(None),
         }
     }
 
     fn set(&self) -> Option<String> {
-        Some(self.to_string().clone())
+        Some(self.to_string())
     }
 }

@@ -58,15 +58,15 @@ suite present):
 
 | number | value | command |
 | --- | --- | --- |
-| enabled rules in the comparison set | **561** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
+| enabled rules in the comparison set | **585** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
 | documented-disabled rules | **49** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10312`, `20107`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`, `layout-21203`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
-| `KnownDifference` entries | **108** (86 `Reported`, 22 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
-| unfiltered census | **2708 documents over 7328 events** (error side 976 documents / 1039 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2708, because 278 documents appear on both sides) | `python3 scripts/corpus_census.py --baseline` |
+| `KnownDifference` entries | **111** (84 `Reported`, 27 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` |
+| unfiltered census | **2705 documents over 7317 events** (error side 965 documents / 1028 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2705, because 270 documents appear on both sides) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
-| library lints no expectation can cover | **980** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` (the line that begins with `## Library lints`) |
+| library lints no expectation can cover | **982** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` (the line that begins with `## Library lints`) |
 | `unmodelled-package` documents | **813** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `unused-namespace` documents | **6** | `awk -F'\|' '$2=="unused-namespace"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
-| `not-validated` notes / documents | **161 / 161** | `awk -F'\|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted` (the count-prefixed line's first field is the multiplicity; `wc -l` on the same filter gives the documents half of the cell) |
+| `not-validated` notes / documents | **163 / 163** | `awk -F'\|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted` (the count-prefixed line's first field is the multiplicity; `wc -l` on the same filter gives the documents half of the cell) |
 | `xsi:type` values in the compared halves | **1132** | `grep -rho 'xsi:type="[^"]*"' syntactic --include="*-l3v1.xml" --include="*-l3v2.xml" \| wc -l` |
 
 The census counts an *event* per mismatch line and a *document* once, so the two columns differ. The
@@ -74,7 +74,7 @@ four informational events are the `spatial-23254` documents; the pinned census i
 every tool prints which of the two it is reporting. `scripts/full_corpus_parity.sh` fails when the
 first three rows of the snapshot change, so the census, the duplicate count and the lint count are
 *gated*; the `xsi:type` count is documentation only. The *filtered* CI gate reports 0 mismatches over
-those 561 rules. A stage that adjudicates a rule moves the denominator of the
+those 585 rules. A stage that adjudicates a rule moves the denominator of the
 filtered gate, which is why the filtered metric is always reported together with the size of the
 list that produced it. A rule that moves to *disabled* leaves both: it is no longer requested from
 the harness and no longer appears in the hollow list, so the two numbers that move in that commit are
@@ -240,8 +240,9 @@ file simply does not list it. Such a case is recorded as a `KnownDifference` (th
 the specification citation - and an issue an entry covers is not counted in the mismatch reports.
 The rule stays implemented and enabled, and the unfiltered issue dump still contains the reported
 issue, so the disagreement stays visible in the recorded data; the alternative would be to weaken a
-correct check or to disable its rule id, and neither is acceptable. Three entries exist today, all
-for rule `10215` (`20212-fail-01-02`, `20229-fail-01-02`, `21172-fail-01-03`).
+correct check or to disable its rule id, and neither is acceptable. The entries are listed in
+the example's `KNOWN_DIFFERENCES` array, one row per rule and document; the `10215` family
+(`20212-fail-01-02`, `20229-fail-01-02`, `21172-fail-01-03`) is the oldest of them.
 
 The `not-validated` lint is how a caller detects that a part of a document was not validated.
 `Sbml::validate` runs the type check, then the document-level lints (`unused-namespace`, the

@@ -44,11 +44,11 @@ impl CanTypeCheck for FluxObjective {
             .unwrap_or(false);
         let coefficient = XmlProperty::get_checked(&self.coefficient()).ok().flatten();
         if let (true, Some(coefficient)) = (strict, coefficient) {
-            if coefficient.is_nan()
-                || coefficient.is_infinite()
-                || (coefficient.is_infinite() && coefficient.is_sign_negative())
-            {
-                let message = "When attribute [strict] on the element of <model> is se to true [coefficient] can not be non-finite".to_string();
+            // Rule fbc-20608 names the three values the coefficient may not have ("NaN, -INF or
+            // INF"), which is the NaN test and the infinity test and nothing more: the sign of an
+            // infinity is already covered by the infinity test, on both bounds alike.
+            if coefficient.is_nan() || coefficient.is_infinite() {
+                let message = "When attribute [strict] on the element of <model> is set to true the [coefficient] can not be NaN, -INF or INF".to_string();
                 issues.push(SbmlIssue::new("fbc-20608", self, message))
             }
         }

@@ -9,8 +9,9 @@ use crate::xml::{
 };
 use sbml_macros::{SBase, XmlWrapper};
 use std::fmt::Display;
-/// The `fbc:type` of an objective (FBC Package, Section 3.3): the direction in which the
-/// objective is optimized.
+/// The `fbc:type` of an objective: the direction in which the objective is optimized, one of the
+/// two values of the package's `FbcType` primitive (FBC Package, Section 3.2.1, "Type FbcType";
+/// the attribute itself is the Objective class's required `type` attribute, Section 3.6).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FbcType {
     /// The objective is maximized.
@@ -60,7 +61,7 @@ impl XmlPropertyType for FbcType {
     }
 
     fn set(&self) -> Option<String> {
-        Some(self.to_string().clone())
+        Some(self.to_string())
     }
 }
 /// The `<objective>` element of the FBC (Flux Balance Constraints) package specification.
