@@ -1916,7 +1916,7 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // Re-measured when the Required Elements rows regained the distrib and arrays children of
     // `SBase` that the child tables' header promises every hand-written row: the eight new
     // allowed-child values and ten new unique-child values are the `listOfChangedMaths`/`changedMath`
-    // rows' five regained names and the `listOfUncertainties` row's arrays pair; no key count moved.
+    // rows' four regained names and the `listOfUncertainties` row's arrays pair; no key count moved.
     assert_eq!(
         checked, 3390,
         "The element-name scan checked {checked} names instead of 3390."
