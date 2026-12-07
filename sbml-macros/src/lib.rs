@@ -8,7 +8,6 @@ extern crate proc_macro;
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::parse::{Parse, ParseStream};
-use syn::punctuated::Punctuated;
 use syn::{bracketed, LitStr, Token};
 
 /// The absolute path of the library crate these macros generate code for.
@@ -82,9 +81,11 @@ fn is_xml_element(ty: &syn::Type) -> bool {
 
 /// The parsed contents of a `#[sbml_object(..)]` attribute.
 ///
-/// The attribute cannot be parsed with `syn::meta`, because a value that is not a literal — the
-/// conventional `namespace = NS_SBML_CORE` — is not a `syn::MetaNameValue`, so the arguments are
-/// read with a small hand-written parser instead.
+/// The values are arbitrary expressions (the conventional `namespace = NS_SBML_CORE`), which
+/// `syn::meta`'s structured parsing of `key = value` pairs leaves to the caller, so the
+/// arguments are read with a small hand-written parser: the whole declaration grammar — keys,
+/// separators and values — sits in one place, and every malformed declaration is reported at
+/// the offending key with the accepted syntax in the message.
 #[derive(Default)]
 struct SbmlObjectArgs {
     /// The `name = "…"` argument.
@@ -125,9 +126,9 @@ impl Parse for SbmlObjectArgs {
                     bracketed!(content in input);
                     // `LitStr::parse` is the inherent method of `LitStr`, which returns the
                     // literal itself and shadows the `Parse` implementation; the trait method is
-                    // named explicitly here.
-                    let names: Punctuated<LitStr, Token![,]> =
-                        content.parse_terminated(<LitStr as Parse>::parse)?;
+                    // named explicitly here. The second argument names the punctuation between
+                    // the literals and allows a trailing one.
+                    let names = content.parse_terminated(<LitStr as Parse>::parse, Token![,])?;
                     args.names = Some(names.into_iter().collect());
                 }
                 "namespace" => args.namespace = Some(input.parse()?),
@@ -157,7 +158,7 @@ impl Parse for SbmlObjectArgs {
 fn read_sbml_object_attribute(ast: &syn::DeriveInput) -> syn::Result<Option<SbmlObjectArgs>> {
     let mut found: Option<SbmlObjectArgs> = None;
     for attribute in ast.attrs.iter() {
-        if !attribute.path.is_ident("sbml_object") {
+        if !attribute.path().is_ident("sbml_object") {
             continue;
         }
         if found.is_some() {

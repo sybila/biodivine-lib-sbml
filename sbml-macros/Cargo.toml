@@ -12,6 +12,6 @@ repository = "https://github.com/sybila/biodivine-lib-sbml"
 proc-macro = true
 
 [dependencies]
-syn = { version = "1.0.107", features = ["full"] }
+syn = { version = "3.0.10", features = ["full"] }
 proc-macro2 = "1.0"
-quote = "1.0.32"
+quote = "1.0.35"
