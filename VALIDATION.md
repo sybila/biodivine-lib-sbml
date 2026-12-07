@@ -26,8 +26,8 @@ it is present twice in the codebase.
  > is downloaded and extracted in the `./syntactic` folder (you can get 
  > the zip file in the release section of the repository linked above).
 
-First, it is present as a "silent" test in `core::validation::test_suite`
-module that is enabled by the `sbml_test_suite` feature. To run it, execute
+First, it is present as a "silent" test in the crate's `test_suite` module
+(`src/test_suite.rs`), enabled by the `sbml_test_suite` feature. To run it, execute
 `cargo test --all-features`. Here, we execute all the test cases in the suite, 
 but we don't check if the result is correct. This is mainly to (a) measure code
 coverage, and (b) detect if the library outright fails on some of the examples.
@@ -603,7 +603,7 @@ the schema line that declares it:
 
 ```rust
 use biodivine_lib_sbml::core::Species;
-use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty, XmlChild};
+use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty};
 use biodivine_lib_sbml::Sbml;
 
 // A Level 2 document that leaves `constant` out is valid, and the read answers `false`

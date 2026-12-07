@@ -2,10 +2,10 @@
 //!
 //! The Hierarchical Model Composition package (`comp`) lets a document hold several models: some are
 //! *definitions* that exist for later use, and a model *instantiates* them as **submodels**. This
-//! example reads the specification's own example, `test-inputs/comp/comp-example1.xml`, and walks it
-//! the way a user of the library would: it lists the definitions beside the model, resolves each
-//! submodel's `modelRef` to the definition it names, reads the ports of a model, and follows a
-//! replacement from the object that replaces to the submodel component it replaces.
+//! example reads the specification's own `eg-ports` document, `test-inputs/comp/eg-ports.xml`, and
+//! walks it the way a user of the library would: it lists the definitions beside the model, resolves
+//! each submodel's `modelRef` to the definition it names, reads the ports of a model, and follows a
+//! replacement from the object that is replaced to the submodel component that replaces it.
 //!
 //! The point it makes is the one a reader of `Model::submodels()` alone would miss: **the content of
 //! a composed model is not all inside `<model>`**. Every `<comp:modelDefinition>` is a whole model,

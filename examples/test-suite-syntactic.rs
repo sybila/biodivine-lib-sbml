@@ -18,7 +18,7 @@ use std::collections::HashSet;
 /// a report of all violations that is printed at the end of the test.
 ///
 /// If you only want to test a specific subset of rules, you can provide these as command line
-/// arguments. Two optional flags change what the example writes:
+/// arguments. Three optional flags change what the example writes or prints:
 ///
 ///  - `--dump-issues` writes `test_suite_issues.txt`, one `document|rule|severity` line for
 ///    every issue the library reports for every document of the corpus. Unlike the mismatch
@@ -31,8 +31,10 @@ use std::collections::HashSet;
 ///  - `--check-roundtrip` writes `test_suite_roundtrip.txt`, which lists every corpus document
 ///    whose text does not survive a read -> write -> read cycle unchanged.
 ///
-/// The flags are removed from the rule filter, so `--dump-issues` on its own still runs the whole
-/// corpus. A run without either flag leaves neither file behind.
+/// The three mismatch reports (`test_suite_{error,warning,info}.txt`) are written by every run,
+/// flags or not. The flags are removed from the rule filter, so `--dump-issues` on its own still
+/// runs the whole corpus. A run without `--dump-issues` and `--check-roundtrip` leaves neither of
+/// the two files behind that only they write.
 ///
 /// The three mismatch reports cover specification rules only: a reported issue whose rule id the
 /// crate's rule table calls a library lint is not compared against the suite's expectations, which
@@ -58,16 +60,16 @@ fn main() {
         Some(HashSet::from_iter(rules))
     };
 
-    // `--report-panics` is a diagnostic mode: it turns a panic inside the validation of one
-    // document into one `PANICKED|<message>` line on standard output (attributed to the document by
-    // the ` > Testing` line before it) and keeps the walk going, so that the whole corpus can be
-    // measured instead of stopping at the first broken document.
     // Say which levels the run does not read, so a reader of a parity report cannot mistake the
     // corpus coverage for the whole syntactic suite.
     for (level, reason) in unread_levels() {
         println!("Not reading {level} documents: {reason}.");
     }
 
+    // `--report-panics` is a diagnostic mode: it turns a panic inside the validation of one
+    // document into one `PANICKED|<message>` line on standard output (attributed to the document by
+    // the ` > Testing` line before it) and keeps the walk going, so that the whole corpus can be
+    // measured instead of stopping at the first broken document.
     let result = test_helper(
         "./syntactic",
         filter,

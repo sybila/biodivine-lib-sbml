@@ -62,8 +62,7 @@ pub struct MyOperand(XmlElement);
 
 #[test]
 fn an_out_of_crate_type_builds_the_element_of_its_declaration() {
-    let document = Document::parse_string(r#"<?xml version="1.0"?><probe/>"#)
-        .expect("The probe document is well formed.");
+    let document = probe_document();
 
     let product = MyGeneProduct::new_empty(document.clone());
     assert_eq!(MyGeneProduct::ELEMENT_NAME, "geneProduct");
@@ -100,8 +99,7 @@ fn an_out_of_crate_type_can_extend_the_behaviour_of_a_core_type() {
     // A package attribute is reachable through the dynamic property API with the extension's own
     // namespace, which is how an extension adds data to a core element without the core library
     // knowing about it.
-    let document = Document::parse_string(r#"<?xml version="1.0"?><probe/>"#)
-        .expect("The probe document is well formed.");
+    let document = probe_document();
     let species = Species::new_empty(document);
     let id = SId::try_from("s1").expect("`s1` is a valid SBML identifier.");
     species.id().set(&id);
