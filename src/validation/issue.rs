@@ -6,7 +6,25 @@ use biodivine_lib_xml_dom::Element;
 
 use crate::validation::{RuleKind, RuleSet};
 use crate::xml::XmlWrapper;
-use crate::SbmlIssueSeverity;
+
+/// The severity a [rule](crate::RuleDescriptor) assigns to the issues it produces.
+///
+/// The severity is a property of the rule rather than of the report: an issue inherits it from its
+/// [`RuleDescriptor`](crate::RuleDescriptor), so one rule cannot be an error in one place and a
+/// note in another.
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum SbmlIssueSeverity {
+    /// An issue that makes the document impossible to read correctly (e.g. a function is
+    /// used but not declared).
+    Error,
+    /// An issue that suggests a possible error but does not necessarily make the document
+    /// invalid (e.g. a variable is declared but never used).
+    Warning,
+    /// A suggestion that would improve the document but does not represent a significant
+    /// issue (e.g. a property is included when it does not have to be, or unknown tags
+    /// or attributes are present in the document, e.g. due to the use of unofficial extensions).
+    Info,
+}
 
 /// A single problem found in a document, together with the rule that found it.
 ///

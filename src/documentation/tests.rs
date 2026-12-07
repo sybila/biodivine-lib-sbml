@@ -4,7 +4,8 @@
 //! have. This module is the exception: it reads the page that makes numeric claims about *coverage*
 //! (the package coverage page) and re-derives every number from the three files that own it, so a
 //! package that is typed, a rule that is reported, or a namespace that is registered without the page
-//! moving fails `cargo test`.
+//! moving fails `cargo test`. The sentence about core coverage that the crate root and `README.md`
+//! state is held to the matrix the same way.
 //!
 //! The page's own shape is part of the check: the table has one row per package, and a row that does
 //! not have the columns this module expects is a failure rather than a row the check skips.
@@ -15,10 +16,10 @@ const PAGE: &str = include_str!("../../docs/design/package-coverage.md");
 
 /// The packages whose module page states the ids it reports itself.
 ///
-/// Those are the modules with a rule inventory: `src/{comp,groups,multi,req,distrib}`, each of which
-/// lists its ids and pins them with a test that compares the list with the rule table and with
-/// `validated-rules.txt`. A package that gains such an inventory joins this list, which is what makes a
-/// row's `module page` token mean something.
+/// Those are the modules with a rule inventory: `src/{arrays,comp,distrib,dyn,groups,multi,req}`,
+/// each of which lists its ids and pins them with a test that compares the list with the rule table
+/// and with `validated-rules.txt`. A package that gains such an inventory joins this list, which is
+/// what makes a row's `module page` token mean something.
 const MODULE_PAGES: &[&str] = &["arrays", "comp", "distrib", "dyn", "groups", "multi", "req"];
 
 /// The rules the crate checks under the id of a rule that belongs to another package, per package.
@@ -162,13 +163,15 @@ const PUBLISHED_PACKAGES: &[&str] = &[
     "req", "spatial",
 ];
 
-/// The rows of the coverage matrix for one package, as `(rule id, status)`.
+/// The rows of the coverage matrix for one package, as `(rule id, kind, status)`.
 ///
 /// The matrix is the file every coverage number in this crate derives from
 /// (`scripts/spec_coverage.py` writes it from the specification's LaTeX and the page
 /// [`crate::documentation::rule_coverage`] renders it), so the rule counts of the package page are
-/// read from it rather than restated here. An empty `version` means every version.
-fn matrix_rows(level: &str, version: &str, package: &str) -> Vec<(String, String)> {
+/// read from it rather than restated here. The `kind` is the class the standard gives the rule —
+/// `validation`, `consistency` or `modeling` — and the checks below that care about it say so.
+/// An empty `version` means every version.
+fn matrix_rows(level: &str, version: &str, package: &str) -> Vec<(String, String, String)> {
     let matrix = include_str!("../../spec-coverage/rules.csv");
     let mut lines = matrix.lines();
     let header = lines.next().expect("The matrix has a header row");
@@ -182,11 +185,12 @@ fn matrix_rows(level: &str, version: &str, package: &str) -> Vec<(String, String
             .position(|it| *it == name)
             .unwrap_or_else(|| panic!("The matrix has a `{name}` column"))
     };
-    let (level_column, version_column, package_column, id_column, status_column) = (
+    let (level_column, version_column, package_column, id_column, kind_column, status_column) = (
         index("level"),
         index("version"),
         index("package"),
         index("rule_id"),
+        index("kind"),
         index("status"),
     );
     lines
@@ -202,6 +206,7 @@ fn matrix_rows(level: &str, version: &str, package: &str) -> Vec<(String, String
                 .then(|| {
                     (
                         cells[id_column].to_string(),
+                        cells[kind_column].to_string(),
                         cells[status_column].to_string(),
                     )
                 })
@@ -222,12 +227,29 @@ fn modelled_packages() -> Vec<&'static str> {
     crate::constants::namespaces::modelled_package_prefixes()
 }
 
-/// The page with its line breaks folded away, so a phrase can be searched for across them.
+/// A text with its line breaks folded away, so a phrase can be searched for across them.
 ///
-/// The page wraps at about a hundred columns, so a sentence that matters is usually two lines of the
-/// file; the checks below compare sentences rather than lines.
+/// The files this module reads wrap at about a hundred columns, so a sentence that matters is
+/// usually two lines of the file; the checks below compare sentences rather than lines.
+fn folded(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The crate root with its `//!` markers stripped, so its crate doc reads as the prose it renders
+/// to and [`folded`] can search it across the wrapped lines.
+fn crate_doc(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            let trimmed = line.trim_start();
+            trimmed.strip_prefix("//!").unwrap_or(trimmed)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The page with its line breaks folded away; see [`folded`].
 fn page_text() -> String {
-    PAGE.split_whitespace().collect::<Vec<_>>().join(" ")
+    folded(PAGE)
 }
 
 /// A list of names as a sentence spells it: `a`, `a and b`, `a, b and c`.
@@ -396,7 +418,7 @@ fn the_page_numbers_are_the_crate_numbers() {
     for level in ["1", "2"] {
         let mut dyn_implemented = matrix_rows("3", level, "dyn")
             .into_iter()
-            .filter(|it| it.1 == "implemented")
+            .filter(|it| it.2 == "implemented")
             .map(|it| it.0)
             .collect::<Vec<_>>();
         dyn_implemented.sort_unstable();
@@ -458,6 +480,44 @@ fn the_page_numbers_are_the_crate_numbers() {
             modelled.contains(package)
         );
         // The row's source was parsed and held to its numbers above; a row without one fails there.
+    }
+}
+
+/// The core rule counts the crate root and `README.md` state are the matrix's counts.
+///
+/// Both surfaces open with the same sentence — how many of the Level 3 Version 2 core rules of
+/// kind `validation` the matrix calls `implemented`, and how many it does not — and the sentence
+/// has drifted before: a rule that changed status in `spec-coverage/rules.csv` without the
+/// sentence moving is exactly the failure this test catches. Both numbers are re-derived here
+/// (the `not` of the sentence is every status but `implemented`), and the two files have to state
+/// them in the wording they share.
+#[test]
+fn the_root_rule_counts_are_the_matrix_counts() {
+    let rows = matrix_rows("3", "2", "core");
+    let validation = rows
+        .iter()
+        .filter(|it| it.1 == "validation")
+        .collect::<Vec<_>>();
+    assert!(
+        !validation.is_empty(),
+        "The matrix has no Level 3 Version 2 core rules of kind `validation`."
+    );
+    let implemented = validation.iter().filter(|it| it.2 == "implemented").count();
+    let total = validation.len();
+    let sentence = format!(
+        "{implemented} of the {total} Level 3 Version 2 core rules of kind `validation` are \
+         `implemented` in `spec-coverage/rules.csv` and {} are not",
+        total - implemented,
+    );
+    for (file, text) in [
+        ("src/lib.rs", crate_doc(include_str!("../lib.rs"))),
+        ("README.md", include_str!("../../README.md").to_string()),
+    ] {
+        assert!(
+            folded(&text).contains(&sentence),
+            "{file} does not state the matrix's core rule counts: expected the sentence \
+             `{sentence}`."
+        );
     }
 }
 

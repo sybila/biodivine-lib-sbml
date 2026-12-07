@@ -6,7 +6,7 @@ use crate::Sbml;
 /// the rule that states the enumeration (`fbc-20505`), on the objective that carries it, and not of
 /// the library's own `SANITY_CHECK`.
 #[test]
-pub fn property_type() {
+fn property_type() {
     let doc = Sbml::read_path("test-inputs/test-fbc/property_type_test.xml");
     let issues = doc.unwrap().validate().unwrap();
 

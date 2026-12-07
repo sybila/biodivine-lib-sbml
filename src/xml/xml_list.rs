@@ -25,7 +25,7 @@ use std::marker::PhantomData;
 /// let compartments = model.compartments().get().expect("a list of compartments");
 ///
 /// assert_eq!(compartments.len(), 1);
-/// for compartment in compartments.iter() {
+/// for compartment in &compartments {
 ///     // Every item is the typed wrapper of one child element.
 ///     assert_eq!(compartment.xml_element().tag_name(), "compartment");
 /// }
@@ -189,7 +189,8 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// The child elements are read once, when the iterator is created, and every item is then
     /// the typed wrapper of one of them; the iterator is therefore linear in the length of the
     /// list, unlike a loop over [`XmlList::get`] positions, which reads the children for every
-    /// position.
+    /// position. A `for item in &list` loop is this iterator: a shared reference to a list
+    /// implements [`IntoIterator`](std::iter::IntoIterator).
     pub fn iter(&self) -> XmlListIterator<'_, Type> {
         XmlListIterator {
             elements: self.element.child_elements().into_iter(),
@@ -232,5 +233,18 @@ impl<T: XmlWrapper> Iterator for XmlListIterator<'_, T> {
 impl<T: XmlWrapper> ExactSizeIterator for XmlListIterator<'_, T> {
     fn len(&self) -> usize {
         self.elements.len()
+    }
+}
+
+// Iterating a list by reference is the `iter()` above, so that `for item in &list` reads the list
+// the same way an explicit `list.iter()` loop does (and no other iteration protocol exists: an
+// owned `XmlList` does not implement `IntoIterator`, because the list is a shared handle to the
+// document's elements and consuming it would suggest ownership it does not have).
+impl<'a, Type: XmlWrapper> IntoIterator for &'a XmlList<Type> {
+    type Item = Type;
+    type IntoIter = XmlListIterator<'a, Type>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
     }
 }

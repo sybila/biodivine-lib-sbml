@@ -15,7 +15,11 @@ repository = "https://github.com/sybila/biodivine-lib-sbml"
 # Keep the published crate to the files the library needs: the Python wrappers, the development
 # tooling and the test-suite harness are part of the repository, not of the crate. The design
 # documents under `docs/design/` and the figures under `docs-images/` stay, because rustdoc
-# includes them (`include_str!`, `embed_doc_image`).
+# includes them (`include_str!`, `embed_doc_image`). The examples and the integration tests are
+# development tooling as well: the examples read the fixtures of `test-inputs/` and the corpus of
+# `syntactic/`, and the corpus harness and its integration test need the `sbml-test-suite`
+# dev-dependency, which cannot be published (`publish = false`), so they could not even compile
+# in the package.
 exclude = [
     ".github",
     ".pr_agent.toml",
@@ -25,11 +29,13 @@ exclude = [
     "Makefile",
     "VALIDATION.md",
     "biodivine-lib-sbml-py-sys",
+    "examples",
     "syntactic",
     "scripts",
     "sbml-test-suite",
     "spec-coverage",
     "test-inputs",
+    "tests",
     "venv",
     "test_suite_*.txt",
     "validated-rules.txt",
@@ -37,9 +43,9 @@ exclude = [
 
 # The Python wrappers of this library live in a crate of their own so that the library itself
 # contains no PyO3 code. The member is a development-only crate: it does not change this package's
-# dependencies or features, and the two helper crates of the repository (`sbml-macros`,
-# `sbml-test-suite`) become members with it, because a path dependency inside the workspace
-# directory cannot be excluded. `cargo test` in the repository root still tests this package alone;
+# dependencies or features. The two helper crates of the repository (`sbml-macros`,
+# `sbml-test-suite`) are members as well, because a path dependency inside the workspace directory
+# cannot be excluded. `cargo test` in the repository root still tests this package alone;
 # `scripts/verify.sh` runs the members' gates separately.
 [workspace]
 members = ["biodivine-lib-sbml-py-sys"]
@@ -47,8 +53,12 @@ members = ["biodivine-lib-sbml-py-sys"]
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [features]
-# When enabled, run the SBML syntactic test suite as part of unit tests.
-# This is mainly used for the purpose of code coverage computation.
+# When enabled, run the SBML syntactic test suite as part of the unit tests (`src/test_suite.rs`):
+# the walk needs the corpus unpacked in `./syntactic` and is ignored without the feature. This is
+# what `cargo test --all-features` — the run of `scripts/verify.sh` and the usual local loop —
+# does; CI does not enable the feature (its `validate` job tests the default configuration and
+# computes coverage there, and the dedicated `sbml-test-suite` job runs the corpus through the
+# `test-suite-syntactic` example instead).
 sbml_test_suite = []
 
 [dependencies]
