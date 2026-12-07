@@ -83,7 +83,7 @@ the enabled count above and the worklist's hollow total.
 Two properties of that list are worth stating because they are easy to mistake for progress. An
 **enabled rule the corpus never exercises** moves no event at all, so its row cannot be counted into
 a pass-rate claim. Twenty-eight *core* ids of the file are in that position, and
-`python3 scripts/corpus_worklist.py` counts **252** across every package. The reason is different per
+`python3 scripts/corpus_worklist.py` counts **271** across every package. The reason is different per
 group:
 
   * `10104` has no rule directory at all: the suite ships no document for it. It is this one that the
@@ -105,7 +105,7 @@ group:
     (checked one id at a time with `awk -F'|' '$2=="<id>"{s+=$1} END{print s+0}'` over the dump).
     The worklist's own definition calls an id in this position one "which the library reports for no
     document", which is not what the script tests: it reads the expectation files, so it cannot see a
-    report the comparison suppresses. The 252 is therefore an upper bound on the unexercised set, and
+    report the comparison suppresses. The 271 is therefore an upper bound on the unexercised set, and
     the two `01016` ids are the measured difference.
 
 The criterion `scripts/corpus_worklist.py` applies is the one that matters and it is data, not

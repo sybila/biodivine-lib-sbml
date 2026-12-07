@@ -213,6 +213,21 @@ def scope_label(rule: str) -> str:
 
 
 
+def half_of(document: str) -> str:
+    """The corpus half a document belongs to: `l3v1`, `l3v2` or `other`.
+
+    The harness reads the corpus's two Level 3 halves, each **as it is** and against its own
+    expectation file: the Version 2 half (compared since the beginning) and the Version 1 half
+    (only compared since the object model learned to resolve a Version 1 document). A package
+    document of the corpus is a Version 1 core document with a package namespace on top, so
+    package events live in `l3v1`.
+    """
+    for half in ("l3v1", "l3v2"):
+        if half in document:
+            return half
+    return "other"
+
+
 def read_report(path: str) -> list[tuple[str, str, str]]:
     """Read one report file into `(document, kind, rule_id)` triples, one per line.
 

@@ -38,8 +38,8 @@ Usage::
 
     python3 scripts/corpus_worklist.py                    # rank from the recorded snapshots
     python3 scripts/corpus_worklist.py --dir /tmp/run      # rank from the report files of a run
-    python3 scripts/corpus_worklist.py --events           # rank by events instead of documents
     python3 scripts/corpus_worklist.py --box fbc,qual      # rank only these packages
+    python3 scripts/corpus_worklist.py --box none          # no per-package sections at all
 
 `./syntactic` is git-ignored, so the tool skips (exit 0) when the corpus is absent; it never
 invents a ranking. The provenance tables need `spec-coverage/rules.csv`; without it the tool ranks
@@ -58,6 +58,7 @@ from corpus_lib import (
     NO_OWNING_SPECIFICATION,
     corpus_documents,
     family_of,
+    half_of,
     has_spec_provenance,
     parse_expectation,
     provenance_available,
@@ -80,9 +81,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--corpus", default=None, help="the unpacked `syntactic` directory")
     parser.add_argument("--dir", default=None, help="directory holding the report files")
     parser.add_argument(
-        "--events", action="store_true", help="rank by events instead of documents unlocked"
-    )
-    parser.add_argument(
         "--all-rules",
         action="store_true",
         help="print every in-scope rule instead of the top 25 of each ranking",
@@ -92,20 +90,27 @@ def parse_args() -> argparse.Namespace:
         default=",".join(DEFAULT_BOX),
         help="comma-separated packages that own the rules of the unit's box (default: "
         + ",".join(DEFAULT_BOX)
-        + "); `core` is always in scope, `none` disables the box section",
+        + "); `core` is always in scope, `none` (alone) disables the box sections",
     )
     parser.add_argument(
         "--top", type=int, default=25, help="rows per ranking unless --all-rules is given"
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    parts = [part for part in args.box.split(",") if part]
+    if "none" in parts:
+        if parts != ["none"]:
+            parser.error(
+                "--box none disables the box sections and cannot be combined with package names"
+            )
+        args.box = ""
+    return args
 
 
 class Report:
-    """The mismatch index of one run, plus the expectation index of the corpus."""
+    """The mismatch index of one run: which `(kind, rule)` pair each document mismatches on."""
 
-    def __init__(self, mismatches: dict[str, set[tuple[str, str]]], expected):
+    def __init__(self, mismatches: dict[str, set[tuple[str, str]]]):
         self.mismatches = mismatches
-        self.expected = expected
         self.by_rule: dict[str, set[str]] = collections.defaultdict(set)
         for document, entries in mismatches.items():
             for _kind, rule in entries:
@@ -120,6 +125,11 @@ def read_mismatches(root: str, directory: str | None) -> Report:
                  for name in ("error", "warning", "info")]
         sorted_snapshots = True
     else:
+        # A report file may legitimately be absent (a run in progress, the same tolerance
+        # `read_report` gives the census), but a directory that does not exist is a typo, not an
+        # empty run: ranking it would silently produce the all-zero table.
+        if not os.path.isdir(directory):
+            raise SystemExit(f"FAIL: the report directory {directory} does not exist.")
         paths = [os.path.join(directory, f"test_suite_{name}.txt")
                  for name in ("error", "warning", "info")]
         sorted_snapshots = False
@@ -128,13 +138,15 @@ def read_mismatches(root: str, directory: str | None) -> Report:
         if sorted_snapshots:
             for line in read_snapshot(path):
                 match = MISMATCH.match(line)
+                if match is None:
+                    raise SystemExit(f"unparsable snapshot line in {path}: {line}")
                 mismatches[match.group("doc")].add(
                     (match.group("kind") or "Missed", match.group("rule"))
                 )
         else:
             for document, kind, rule in read_report(path):
                 mismatches[document].add((kind, rule))
-    return Report(dict(mismatches), None)
+    return Report(dict(mismatches))
 
 
 def read_expectations(corpus: str):
@@ -283,10 +295,12 @@ def main() -> None:
 
     # Every ranking is total: the primary key is the metric, and the rule id breaks ties, so two
     # runs of the tool print the same table (and a table quoted in a report stays reproducible).
-    in_scope = sorted((row for row in rows if row["in_scope"]), key=lambda row: row["rule"])
+    # (The name is `in_scope_rows`, not `in_scope`: a list of that name would shadow the
+    # `in_scope` predicate above, which is exactly the defect that used to break this script.)
+    in_scope_rows = sorted((row for row in rows if row["in_scope"]), key=lambda row: row["rule"])
     out_of_scope = [row for row in rows if not row["in_scope"]]
     ranked_by_unlock = sorted(
-        in_scope,
+        in_scope_rows,
         key=lambda row: (-row["unlock_strict"], -row["unlock_spurious"], -row["missed"], row["rule"]),
     )
     limit = None if args.all_rules else args.top
@@ -294,8 +308,8 @@ def main() -> None:
     print("# corpus scope: every document the harness compares (the l3v2 and the l3v1 half)")
     print(
         f"# documents with a mismatch: {len(report.mismatches)} - this count is over all three "
-        f"mismatch reports; the pinned census a report quotes excludes the informational ones and "
-        f"is 2869 of the current corpus (see `scripts/corpus_census.py`, which prints both)"
+        f"mismatch reports; the pinned census a report quotes excludes the informational ones "
+        f"(see `scripts/corpus_census.py`, which prints both)"
     )
     print(
         "# an event is counted with multiplicity; `unlock` counts documents that become clean "
@@ -359,7 +373,7 @@ def main() -> None:
         ("status", 14),
     ]
     print(" ".join(f"{name:>{width}}" for name, width in columns))
-    for row in sorted(in_scope, key=lambda row: (-row["missed"], row["rule"]))[:limit]:
+    for row in sorted(in_scope_rows, key=lambda row: (-row["missed"], row["rule"]))[:limit]:
         print(
             f"{row['rule']:<12} {row['owner']:<8} {row['missed']:>7} {row['missed_docs']:>6} "
             f"{row['unlock_strict']:>7} {row['marginal']:>9} {row['expected']:>9} "
@@ -412,7 +426,7 @@ def main() -> None:
     print("## In-scope (specification-defined) spurious reports, ranked by unexpected events")
     columns = [("rule", 12), ("unexpected", 11), ("unlock", 7), ("status", 9)]
     print(" ".join(f"{name:>{width}}" for name, width in columns))
-    for row in sorted(in_scope, key=lambda row: (-row["unexpected"], row["rule"]))[:10]:
+    for row in sorted(in_scope_rows, key=lambda row: (-row["unexpected"], row["rule"]))[:10]:
         if row["unexpected"] == 0:
             continue
         print(
@@ -436,10 +450,12 @@ def main() -> None:
         versions = box_version_counts(corpus, box, strict_documents)
         print(f"{'package':<12} {'version (URL suffix)':<28} {'documents':>10}")
         for package in sorted(box):
-            rows = versions.get(package)
-            if not rows:
+            package_versions = versions.get(package)
+            if not package_versions:
                 continue
-            for version, count in sorted(rows.items(), key=lambda item: -item[1]):
+            for version, count in sorted(
+                package_versions.items(), key=lambda item: (-item[1], item[0])
+            ):
                 print(f"{package:<12} {version:<28} {count:>10}")
 
     print()
@@ -471,13 +487,17 @@ def main() -> None:
         row for row in rows if not row["in_scope"] and row["scope"] == NO_OWNING_SPECIFICATION
     ]
     print(f"{'rule':<14} {'numeric family':<20} {'missed':>7} {'unexpected':>11} {'docs':>7}")
-    for row in sorted(disagreements, key=lambda row: -row["missed"] - row["unexpected"])[:limit]:
+    # The rule id breaks the ties, like every other table this tool prints: the input `rows` come
+    # from a set, so without it two runs could print the same table in a different order.
+    for row in sorted(
+        disagreements, key=lambda row: (-row["missed"] - row["unexpected"], row["rule"])
+    )[:limit]:
         documents = len(missed_docs[row["rule"]] | report.by_rule[row["rule"]])
         print(
             f"{row['rule']:<14} {row['family']:<20} {row['missed']:>7} "
             f"{row['unexpected']:>11} {documents:>7}"
         )
-    converse = [row for row in in_scope if row["family"].startswith("libsbml-")]
+    converse = [row for row in in_scope_rows if row["family"].startswith("libsbml-")]
     print(
         f"# converse check: {len(converse)} specification-defined ids sit in the 8xxxx/9xxxx "
         f"numeric ranges (expected 0), so the numeric family and the provenance partition agree "
@@ -494,13 +514,13 @@ def main() -> None:
         buckets[key][0] += row["missed"]
         buckets[key][1] += row["unexpected"]
     print(f"{'scope':<40} {'missed':>8} {'unexpected':>11}")
-    for key, (missed, unexpected) in sorted(buckets.items(), key=lambda kv: -kv[1][0]):
+    for key, (missed, unexpected) in sorted(buckets.items(), key=lambda kv: (-kv[1][0], kv[0])):
         print(f"{key:<40} {missed:>8} {unexpected:>11}")
 
     print()
     print("## The marginal column, and how much of it is reachable")
-    total_marginal = sum(row["marginal"] for row in in_scope)
-    total_in_scope = sum(row["marginal_in_scope"] for row in in_scope)
+    total_marginal = sum(row["marginal"] for row in in_scope_rows)
+    total_in_scope = sum(row["marginal_in_scope"] for row in in_scope_rows)
     print(
         f"# of the {total_marginal} (rule, document) marginal counts of the in-scope rules, "
         f"{total_in_scope} are documents whose entire mismatch set is on specification-defined ids "
@@ -508,7 +528,7 @@ def main() -> None:
         f"the first kind can become clean."
     )
     print(f"{'rule':<12} {'docs by k=1..5+':<24} {'marginal':>9} {'m-in-scope':>11}")
-    for row in sorted(in_scope, key=lambda row: (-row["marginal"], row["rule"]))[:12]:
+    for row in sorted(in_scope_rows, key=lambda row: (-row["marginal"], row["rule"]))[:12]:
         distribution = row["marginal_docs"]
         cells = [distribution.get(k, 0) for k in range(1, 5)]
         cells.append(sum(count for k, count in distribution.items() if k >= 5))
@@ -575,14 +595,6 @@ def box_version_counts(
             segments = url.split("/")
             counts[package][f"{segments[-2]}/{segments[-1]}"] += 1
     return counts
-
-
-def half_of(document: str) -> str:
-    """The corpus half a document belongs to: `l3v1`, `l3v2` or `other`."""
-    for half in ("l3v1", "l3v2"):
-        if half in document:
-            return half
-    return "other"
 
 
 if __name__ == "__main__":
