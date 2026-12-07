@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Shared helpers for the corpus measurement tools of this crate.
 
-The three tools that use this module are the ones that measure the syntactic test suite
-from outside the Rust code:
+The tools that use this module measure the syntactic test suite from outside the Rust code:
+the *measurement* tools turn its report files into numbers a change is reviewed against
 
   * `scripts/corpus_census.py` turns the report files of the `test-suite-syntactic` example
     into the pinned pass-rate metric (mismatch documents and mismatch events, by rule and by
@@ -10,7 +10,11 @@ from outside the Rust code:
   * `scripts/corpus_worklist.py` ranks the rules of the corpus by how much of the metric each
     of them accounts for;
   * `scripts/snapshot_diff.py` attributes a change of the recorded whole-corpus snapshots to a
-    rule and a kind of change.
+    rule and a kind of change;
+
+and the *gates* that need the same readers and taxonomy take them from here as well
+(`scripts/corpus_duplicates.py`, which reads the issue dump and the expectation files, and
+`scripts/corpus_panic_inventory.py`, which reads the log of a `--report-panics` run).
 
 Everything here is plain text handling of two file formats:
 
@@ -188,8 +192,6 @@ def family_of(rule: str) -> str:
         first = rule[0]
         if first in "89":
             return f"libsbml-{first}xxxx"
-        if first in "12":
-            return f"core-{first}xxxx"
         return f"core-{first}xxxx"
     return "library-lint"
 
@@ -304,9 +306,10 @@ def parse_expectation(path: str) -> collections.Counter | None:
 def corpus_documents(corpus: str, versions=("l3v2", "l3v1")):
     """Yield `(document, rule_directory, expectation_path)` for every document the harness reads.
 
-    The harness reads a document whose file name contains `l3v2` as it is, and one that
-    contains `l3v1` after replacing the Level 3 Version 1 core namespace with the Version 2
-    one; every other file name is skipped. This function mirrors that selection.
+    The harness reads a document whose file name contains `l3v2` and one that contains `l3v1`
+    **as they are** - each is validated as the level and version it declares, and compared against
+    its own expectation file - and skips every other file name. This function mirrors that
+    selection.
     """
     for rule_directory in sorted(os.listdir(corpus)):
         directory = os.path.join(corpus, rule_directory)

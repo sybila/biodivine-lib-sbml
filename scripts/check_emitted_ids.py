@@ -93,8 +93,13 @@ def drop_test_code(text: str) -> str:
         brace = out.find("{", start)
         semicolon = out.find(";", start)
         if brace < 0 or (0 <= semicolon < brace):
-            # A declaration without a body (`#[cfg(test)] mod test_suite;`).
-            out = out[: match.start()] + out[semicolon + 1 :] if semicolon >= 0 else out[: match.start()]
+            # A declaration without a body (`#[cfg(test)] mod test_suite;`). When neither a body
+            # nor a declaration follows (the attribute is the last thing in the file), there is
+            # nothing more to remove: drop the attribute and let the next iteration find nothing.
+            if semicolon >= 0:
+                out = out[: match.start()] + out[semicolon + 1 :]
+            else:
+                out = out[: match.start()]
             continue
         depth = 0
         end = brace
@@ -363,7 +368,6 @@ def resolve_argument(
                     depth + 1,
                 )
                 found |= nested
-                problems.extend(problems if not problems else problems)
                 if problems:
                     return found, problems
 

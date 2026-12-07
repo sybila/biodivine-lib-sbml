@@ -239,10 +239,11 @@ def main() -> None:
 
     # The expectation cross-check: every *added* dump line, against the expectation file of the
     # document it belongs to. Only the added direction needs it - a removed line is the one a
-    # change is expected to justify by itself.
-    cross_check = not args.quiet and os.path.isdir(args.corpus)
+    # change is expected to justify by itself. Like the corpus gates, it is skipped when the
+    # corpus directory is absent; `--quiet` skips it as well, since that flag exists to keep a
+    # green re-run terse.
     verdicts_per_line: list[tuple[str, str, str]] = []
-    if os.path.isdir(args.corpus):
+    if not args.quiet and os.path.isdir(args.corpus):
         for rule, entries in lines_per_rule.items():
             for label, line, _before, _after in entries:
                 if not label.startswith("walk-only-added"):
@@ -262,7 +263,7 @@ def main() -> None:
     print()
     print("## Moved lines per rule")
     print(f"{'rule':<12} {'family':<12} {'shapes':<52} {'doc->clean':>10}  verdict")
-    for rule in sorted(shapes_per_rule, key=lambda rule: (rule,)):
+    for rule in sorted(shapes_per_rule):
         shapes = ", ".join(
             f"{label} x{count}" for label, count in sorted(shapes_per_rule[rule].items())
         )
@@ -290,10 +291,14 @@ def main() -> None:
     info_after: set[str] = set()
     for name in ("error", "warning", "info"):
         before_docs = {
-            MISMATCH.match(line).group("doc") for line in before[name] if MISMATCH.match(line)
+            match.group("doc")
+            for line in before[name]
+            if (match := MISMATCH.match(line)) is not None
         }
         after_docs = {
-            MISMATCH.match(line).group("doc") for line in after[name] if MISMATCH.match(line)
+            match.group("doc")
+            for line in after[name]
+            if (match := MISMATCH.match(line)) is not None
         }
         if name == "info":
             info_before, info_after = before_docs, after_docs

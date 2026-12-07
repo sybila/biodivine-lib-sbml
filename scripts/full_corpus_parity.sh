@@ -55,7 +55,7 @@ REPORTS=(test_suite_error.txt test_suite_warning.txt test_suite_info.txt test_su
 record=0
 case "${1:-}" in
     --record) record=1 ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     "") ;;
     *) echo "Unknown option: $1 (expected --record)"; exit 2 ;;
 esac

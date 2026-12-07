@@ -110,10 +110,6 @@ def main() -> int:
 
     reported = read_dump(dump_path)
     expected = expectation_counts(args.corpus)
-    known_documents = {document for (document, _rule) in expected} | {
-        document for (document, _rule) in reported if expected[document, _rule]
-    }
-    known_documents = {document for (document, _rule) in reported if (document, "") in expected}
     # Only a specification rule can be *duplicated* in the sense this tool is about: the library's
     # own diagnostics are never expected by the corpus, so every one of them "exceeds" its
     # expectation by construction and they are counted rather than listed. The ids are collected
@@ -173,8 +169,9 @@ def main() -> int:
         )
     if args.expect is not None and len(duplicates) != args.expect:
         print(
-            f"FAIL: {len(duplicates)} duplicated pair(s), but {args.expect} are recorded; a new duplicate is a "
-            "report the corpus cannot accounting for. Re-record it deliberately if it is intended."
+            f"FAIL: {len(duplicates)} duplicated pair(s), but {args.expect} are recorded; a new "
+            "duplicate is a report the corpus cannot account for. Re-record it deliberately if "
+            "it is intended."
         )
         return 1
     return 0
