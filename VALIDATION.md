@@ -515,11 +515,6 @@ of a run in progress or against the recorded snapshots.
   * `scripts/corpus_lib.py` holds the shared parsing and the rule taxonomy that the tools above
     use: rule ids of a core specification, of an extension package, of libSBML (the
     `8xxxx`/`9xxxx` ranges, which no SBML specification defines), and the library's own lints.
-  * `scripts/corpus_type_check_denominator.py` counts the documents for which `validate` returns
-    before the object walk, from the output of a harness run that carries a one-line temporary
-    instrumentation of `Sbml::validate` (the script's documentation shows the line and the run).
-    It is the denominator of the guard discussed in `Sbml::validate`'s documentation, and it also
-    reports which of the mismatching documents of the recorded snapshots the walk cannot reach.
   * `scripts/corpus_panic_inventory.py` counts the documents whose validation *panics*, from the
     output of a harness run in its `--report-panics` mode (which turns a panic inside the
     validation of one document into one `PANICKED|<message>` line and keeps the run going, so the
