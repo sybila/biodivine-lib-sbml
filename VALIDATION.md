@@ -650,8 +650,6 @@ input and are run by hand.
 | `verify-doc-example.rs` | the program behind the "reading a value" block above: it checks that the documented read of every defaulted attribute holds on a document of every modelled level |
 | `test-suite-syntactic.rs` | the corpus harness: it compares the library's report against the expectations of the SBML test suite for the rules of `validated-rules.txt` (`scripts/verify.sh` runs it that way) |
 | `probe-issues.rs` | prints every issue of one document, or of a corpus directory, one line per issue |
-| `probe-c24.rs` | a per-document census of the corpus by level, version and rule |
-| `probe-c24-messages.rs` | the same census with the message of each rule, for reading the *wording* of a report |
 
 The same applies to `compartment@constant` and `parameter@constant` (default `true`),
 `reaction@reversible` (`true`), `unit@exponent`/`@scale`/`@multiplier` (`1`/`0`/`1`) and the other
