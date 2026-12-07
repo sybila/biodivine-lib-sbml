@@ -1,3 +1,4 @@
+use biodivine_lib_sbml::{Sbml, SbmlError, SbmlIssueSeverity};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -233,6 +234,68 @@ pub fn corpus_documents(dir_path: &str, all_versions: bool) -> Vec<CorpusRule> {
         });
     }
     result
+}
+
+/// The message the harness prints when a document cannot be validated because a cancellation
+/// trigger fired; see [`test_document`].
+pub const NO_CANCELLATION_TRIGGER: &str =
+    "the SBML test-suite harness registers no cancellation trigger";
+
+/// A function that can be passed to [`test_helper`] to validate a document.
+///
+/// The harness is a gate, not an interactive operation: it compares the library's report against
+/// the expectation files of the SBML test suite, which only makes sense if the report was actually
+/// produced. A cancellation request that reaches the harness would therefore silently replace the
+/// report of the affected documents — the read would be reported as the "document could not be
+/// read" rule `10101`, and the validation would report nothing at all — and the gate would compare
+/// something that is not a validation result. Both are turned into a hard failure instead, so that
+/// a stray trigger can never hollow out the gate.
+///
+/// This is the callback of both corpus runs of the repository — the silent walk of the library's
+/// unit tests (`src/test_suite.rs`) and the gate of the `test-suite-syntactic` example — so the two
+/// measure the same thing. A caller with rules of its own to inject (an SBML extension, for
+/// instance) passes a callback that validates with them instead; the library's
+/// `tests/extension-example.rs` shows that variant.
+///
+/// # Panics
+///
+/// Panics if the read or the validation of a document is cancelled.
+///
+/// # Examples
+///
+/// A minimal Level 3 Version 2 document is valid, so the callback reports nothing for it:
+///
+/// ```
+/// let issues = sbml_test_suite::test_document(
+///     r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+///   <model/>
+/// </sbml>"#,
+/// );
+/// assert!(issues.is_empty());
+/// ```
+pub fn test_document(document: &str) -> Vec<(String, String)> {
+    let doc = match Sbml::read_str(document) {
+        Ok(doc) => doc,
+        Err(SbmlError::Cancelled(_)) => panic!("{NO_CANCELLATION_TRIGGER}"),
+        Err(_e) => {
+            // This process *can* fail if the document is not encoded correctly.
+            // In that case, rule 10101 should appear in the expected results. If it does
+            // not appear in this list, it is an error.
+            return vec![("10101".to_string(), "Error".to_string())];
+        }
+    };
+    doc.validate()
+        .expect(NO_CANCELLATION_TRIGGER)
+        .into_iter()
+        .map(|issue| {
+            let severity = match issue.severity() {
+                SbmlIssueSeverity::Error => "Error",
+                SbmlIssueSeverity::Warning => "Warning",
+                SbmlIssueSeverity::Info => "Informational",
+            };
+            (issue.rule().to_string(), severity.to_string())
+        })
+        .collect()
 }
 
 /// A helper function that actually runs the test.

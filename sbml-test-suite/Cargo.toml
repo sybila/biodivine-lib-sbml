@@ -2,9 +2,14 @@
 name = "sbml-test-suite"
 version = "0.1.0"
 edition = "2021"
-# The harness of the SBML syntactic test suite is a development dependency of the library only.
+# The harness of the SBML syntactic test suite: a development dependency of the library (its
+# corpus walk, its corpus gate and its extension test run through it), and itself a path
+# dependency of that library, which `test_document` needs to read and validate a document. Since
+# the library is unpublished, neither crate can be published, which is what `publish = false`
+# states.
 publish = false
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
+biodivine-lib-sbml = { path = ".." }
