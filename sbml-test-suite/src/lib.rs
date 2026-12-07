@@ -65,7 +65,9 @@ impl KnownDifference {
 pub struct TestResults {
     /// Mismatches where the library reported an issue the suite does not expect, by severity.
     pub error: Vec<String>,
+    /// The mismatches of severity `Warning`.
     pub warning: Vec<String>,
+    /// The mismatches of severity `Informational`.
     pub info: Vec<String>,
     /// The known differences that did **not** cover any reported issue in this run, by index.
     ///
@@ -118,73 +120,54 @@ impl CorpusDocument {
     /// The path of the file that lists the expected issues (the same file name with a `.txt`
     /// suffix).
     pub fn expectation_path(&self, dir_path: &str) -> String {
-        let stem = self.file.replace(".xml", ".txt");
-        format!("{dir_path}/{}/{}", self.rule, stem)
+        let stem = self.file.strip_suffix(".xml").unwrap_or(self.file.as_str());
+        format!("{dir_path}/{}/{}.txt", self.rule, stem)
     }
 }
 
-/// Enumerate the documents of the syntactic test suite that the harness reads.
+/// The SBML levels the harness does not read, each with the reason it is left out.
 ///
-/// The corpus is a directory per rule, each containing one XML document per test case. Only the
-/// `l3v2` documents are read as they are; with `all_versions`, the `l3v1` documents are read as
-/// well, after substituting the Level 3 Version 1 Core namespace with the Level 3 Version 2 Core
-/// one ("lifting" the document). The remaining documents (other SBML levels and versions) are
-/// skipped.
-///
-/// The enumeration is silent: it reports the non-directory entries of `dir_path` (which are not
-/// documents) and otherwise returns the documents for the caller to process. It is the single
-/// place where the selection rules of the corpus live, so every tool that walks the corpus sees
-/// exactly the same documents.
-///
-/// Which levels the harness reads, and why the others are left out.
-///
-/// The suite names every document with the level and version it is for, and the harness reads the
-/// ones whose level this crate models: Level 3 Version 2 always, and Level 3 Version 1 when
-/// `all_versions` is set. The documents are read **as they are** - the version a document declares
-/// is the version it is validated as, and it is compared against its own expectation file, which is
-/// what makes the suite's `l3v1` half part of the gate rather than a dump.
-///
-/// The levels the crate does not model yet are not read at all, because a document of such a level
-/// resolves no object model (see the crate's `VALIDATION.md`), so reading it would only produce the
-/// root-level rules and report every other expectation of its file as missed. [`unread_levels`]
-/// names them for the run's output.
+/// The suite names every document with the level and version it is for, and the harness reads
+/// Level 3 Version 2 always and Level 3 Version 1 with `all_versions`; every other level appears
+/// here, with the reason. A run prints these entries, so a reader of its report cannot mistake the
+/// corpus coverage for the whole syntactic suite.
 pub fn unread_levels() -> Vec<(&'static str, &'static str)> {
     vec![
         (
             "Level 1 Version 1",
-            "this crate does not model that level yet, so a document of it resolves no object model \
+            "the library does not model that level yet, so a document of it resolves no object model \
              and its expectation file would be reported as missed",
         ),
         (
             "Level 1 Version 2",
-            "this crate does not model that level yet (see the row above)",
+            "the library does not model that level yet (see the row above)",
         ),
         (
             "Level 2 Version 1",
-            "the crate models that level, but the comparison of its half and the dispositions of \
+            "the library models that level, but the comparison of its half and the dispositions of \
              the classes it reports are the next step; reading it without them would turn the \
              filtered gate red",
         ),
         (
             "Level 2 Version 2",
-            "the crate models that level (see the row above)",
+            "the library models that level (see the row above)",
         ),
         (
             "Level 2 Version 3",
-            "the crate models that level (see the row above)",
+            "the library models that level (see the row above)",
         ),
         (
             "Level 2 Version 4",
-            "the crate models that level (see the row above)",
+            "the library models that level (see the row above)",
         ),
         (
             "Level 2 Version 5",
-            "the crate models that level (see the row above)",
+            "the library models that level (see the row above)",
         ),
     ]
 }
 
-/// Whether the harness reads a document whose file name ends with `test_name`.
+/// Whether the harness reads a document whose file name contains `test_name`.
 fn is_read_level(test_name: &str, all_versions: bool) -> bool {
     if test_name.contains("l3v2") {
         return true;
@@ -192,12 +175,27 @@ fn is_read_level(test_name: &str, all_versions: bool) -> bool {
     all_versions && test_name.contains("l3v1")
 }
 
+/// Enumerate the documents of the syntactic test suite that the harness reads.
+///
+/// The corpus is a directory per rule, each containing one XML document per test case. The `l3v2`
+/// documents are read always, and the `l3v1` documents with `all_versions`. The documents are read
+/// **as they are** - the version a document declares is the version it is validated as, and it is
+/// compared against its own expectation file, which is what makes the suite's `l3v1` half part of
+/// the gate rather than a dump. The remaining documents (other SBML levels and versions) are
+/// skipped; [`unread_levels`] names those levels, with the reason each one is left out.
+///
+/// The enumeration is silent: it reports the non-directory entries of `dir_path` (which are not
+/// documents) and otherwise returns the documents for the caller to process. It is the single
+/// place where the selection rules of the corpus live, so every tool that walks the corpus sees
+/// exactly the same documents.
+///
 /// # Panics
 ///
-/// Panics if `dir_path` is not a directory.
+/// Panics if `dir_path` is not a directory or cannot be read, if one of its rule directories
+/// cannot be read, or if the name or the content of a document is not valid UTF-8.
 pub fn corpus_documents(dir_path: &str, all_versions: bool) -> Vec<CorpusRule> {
     if !Path::new(dir_path).is_dir() {
-        panic!("Test data is missing.")
+        panic!("The corpus directory `{dir_path}` is missing.")
     }
 
     let mut result = Vec::new();
@@ -305,21 +303,19 @@ pub fn test_document(document: &str) -> Vec<(String, String)> {
 ///     - An optional set of rules that should be reported in the output (all input files are
 ///       always executed, but only issues related to the given rules are reported; if `None`,
 ///       all issues are reported).
-///     - If `all_versions` is set to true, the code will try to also run some of the tests for
-///       older SBML versions. However, issues from these are never reported, as they are likely
-///       incompatible, this is mostly to improve coverage of various edge cases and issues.
-///
-/// Finally, since we don't have access to the `Sbml` structure in this sub-project, we require
-/// a `read_document` function that will actually validate the document for us. The function
-/// should return a vector of pairs `(rule_id, severity)` indicating all issues that were found
-/// in the document.
-///
-/// The mismatch reports compare against the specification rule ids of the suite's expectation
-/// files, so they must not contain an issue that no rule of the standard requires. The caller
-/// therefore supplies `is_spec_rule`, which classifies a reported rule id; only issues the
-/// predicate accepts take part in the comparison. The complete issue list of
-/// [`TestResults::issues`] is *not* filtered, because it is the only coverage that diagnostics
-/// outside the specification have.
+///     - `all_versions` also reads the `l3v1` documents of the corpus, not just the `l3v2`
+///       ones: both halves are compared against their own expectation files, which is what
+///       makes the Version 1 half part of the gate rather than extra coverage.
+///     - `is_spec_rule` classifies a reported rule id, because the mismatch reports compare
+///       against the specification rule ids of the suite's expectation files, so they must not
+///       contain an issue that no rule of the standard requires. Only issues the predicate
+///       accepts take part in the comparison. The complete issue list of
+///       [`TestResults::issues`] is *not* filtered, because it is the only coverage that
+///       diagnostics outside the specification have.
+///     - `read_document` reads and validates one document, returning a vector of pairs
+///       `(rule_id, severity)` indicating all issues that were found in it. [`test_document`]
+///       is the default — the plain read-and-validate of the library; a caller with rules of
+///       its own to inject passes its own callback instead.
 ///
 /// Besides the mismatch reports, the result carries a line for every reported issue of every
 /// document (see [`TestResults::issues`]).
