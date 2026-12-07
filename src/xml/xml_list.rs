@@ -190,7 +190,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// the typed wrapper of one of them; the iterator is therefore linear in the length of the
     /// list, unlike a loop over [`XmlList::get`] positions, which reads the children for every
     /// position. A `for item in &list` loop is this iterator: a shared reference to a list
-    /// implements [`IntoIterator`](std::iter::IntoIterator).
+    /// implements [`IntoIterator`].
     pub fn iter(&self) -> XmlListIterator<'_, Type> {
         XmlListIterator {
             elements: self.element.child_elements().into_iter(),
