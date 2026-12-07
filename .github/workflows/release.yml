@@ -1,3 +1,11 @@
+# Publishes the crate to crates.io and drafts the release notes, through the shared workflow of
+# the Biodivine repositories. That workflow publishes exactly ONE package: the root package of
+# the checkout (`cargo publish` without `-p`). This repository has a second publishable crate,
+# `sbml-macros` (published as `biodivine-lib-sbml-macros`), which the root crate depends on, so
+# before a tag is pushed, `sbml-macros` has to be published first at the version the root crate
+# declares (from the `sbml-macros` directory: `cargo publish`), or the publish job of the shared
+# workflow cannot resolve the dependency. A release that changes only the root crate can reuse
+# the already-published macros version.
 on:
   push:
     tags:
@@ -10,6 +18,13 @@ jobs:
     uses: sybila/github-workflows/.github/workflows/rust-release-and-publish.yml@2026-10-14
     with:
       min-rust-version: "1.95.0"
+      # The release workflow's own minimum-version and publish jobs run `cargo check`/`cargo test`
+      # with these features, and `--all-features` (its default) enables `sbml_test_suite`, whose
+      # corpus walk needs the unpacked `./syntactic` directory: a tag checkout has no corpus, so
+      # the run would fail before publishing anything. The default configuration is what a
+      # downstream user of the published crate gets, which is also what the `validate` job of
+      # `build.yml` tests.
+      features: "--no-default-features"
     secrets:
       LLM_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       CRATES_IO_API_TOKEN: ${{ secrets.CRATES_IO_API_TOKEN }}

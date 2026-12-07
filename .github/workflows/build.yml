@@ -36,6 +36,38 @@ jobs:
       # Lets the shared workflow push `cargo fmt` fixes to pull request branches (optional).
       FORMAT_PUSH_TOKEN: ${{ secrets.FORMAT_PUSH_TOKEN }}
 
+  # The repository's own verification gates that need no Rust toolchain: the rule-table checks and
+  # the rendered coverage page read the committed sources and the committed coverage matrix, so
+  # they run wherever `python3` does. `scripts/verify.sh` runs the same commands (they are the
+  # `make rules` target without its corpus part); without this job they would be local-only,
+  # because the `validate` job above only builds and tests the Rust code.
+  tooling:
+    name: Repository tooling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/check_rule_ids.py
+      - run: python3 scripts/check_emitted_ids.py
+      - run: python3 scripts/gen_rule_coverage_doc.py --check
+      # The coverage generator's own self-test: the counter-derived rule ids of the Arrays draft,
+      # on a synthetic appendix, without the specification checkout.
+      - run: python3 scripts/spec_coverage.py --self-test
+
+  # The Python bindings of this repository are generated artifacts (`BINDINGS.md` and the wrapper
+  # sources under `biodivine-lib-sbml-py-sys/src/generated/`), and `make bindings` checks both
+  # against the public surface of the library - the same gate `scripts/verify.sh` runs locally.
+  # The wrapper crate is never published and its own tests need an embedded interpreter, so this
+  # job runs only the regeneration check, which needs rustdoc and `python3` and nothing else.
+  bindings:
+    name: Python bindings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - run: make bindings
+
   # Runs the SBML syntactic test suite with the rules this crate checks (`validated-rules.txt`):
   # the run fails when an enabled rule disagrees with the expectations of the suite. The reports
   # are uploaded as an artifact either way.
@@ -56,6 +88,16 @@ jobs:
       - run: |
           cargo run --release --example test-suite-syntactic -- \
             $(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt | tr '\n' ' ')
+      # The whole-corpus gates of `scripts/verify.sh`, which need the corpus this job already
+      # downloads: the parity check runs the harness without a rule filter and compares every
+      # report against the recorded baseline (the release pinned above is the corpus that
+      # baseline was recorded from - its fingerprint decides), and the duplicate check pins the
+      # one `(document, rule)` pair the recorded dump holds. `make tools` then smoke-runs the
+      # measurement tools that derive the numbers of `VALIDATION.md`, so a tool that crashes is
+      # caught here instead of sitting broken (the worklist once did, for weeks).
+      - run: scripts/full_corpus_parity.sh
+      - run: python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline --expect 1
+      - run: make tools
       - run: zip test-results.zip ./test_suite_*.txt
         if: always()
       - uses: actions/upload-artifact@v7
