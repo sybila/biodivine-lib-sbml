@@ -1,0 +1,7 @@
+error: the `XmlWrapper` derive macro only works on struct types
+ --> tests/ui/union_input.rs:4:1
+  |
+4 | / union BadUnion {
+5 | |     a: u8,
+6 | | }
+  | |_^

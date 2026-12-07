@@ -1,0 +1,5 @@
+error: the `sbml_object` argument `name` is given more than once
+ --> tests/ui/duplicate_key.rs:7:43
+  |
+7 | #[sbml_object(name = "a", namespace = NS, name = "b")]
+  |                                           ^^^^

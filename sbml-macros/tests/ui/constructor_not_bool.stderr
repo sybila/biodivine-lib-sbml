@@ -1,0 +1,5 @@
+error: expected boolean literal
+ --> tests/ui/constructor_not_bool.rs:7:57
+  |
+7 | #[sbml_object(name = "a", namespace = NS, constructor = 3)]
+  |                                                         ^

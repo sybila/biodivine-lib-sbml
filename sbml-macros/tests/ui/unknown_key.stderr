@@ -1,0 +1,5 @@
+error: unknown `sbml_object` argument `nme`; expected `name`, `names`, `namespace`, `xsi_type` or `constructor`
+ --> tests/ui/unknown_key.rs:7:15
+  |
+7 | #[sbml_object(nme = "a", namespace = NS)]
+  |               ^^^

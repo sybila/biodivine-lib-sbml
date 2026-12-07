@@ -1,0 +1,5 @@
+error: `#[sbml_object(names = [..])]` requires at least one element name
+ --> tests/ui/empty_names.rs:8:8
+  |
+8 | struct EmptyNames(XmlElement);
+  |        ^^^^^^^^^^

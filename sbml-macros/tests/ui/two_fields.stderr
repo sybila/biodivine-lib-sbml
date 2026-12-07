@@ -1,0 +1,5 @@
+error: the `XmlWrapper` derive macro requires a struct with a single field, found 2
+ --> tests/ui/two_fields.rs:5:1
+  |
+5 | struct TwoFields(XmlElement, XmlElement);
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

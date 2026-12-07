@@ -1,0 +1,5 @@
+error: `#[sbml_object(..)]` requires `name = "…"` or `names = ["…", …]`
+ --> tests/ui/no_name.rs:8:8
+  |
+8 | struct NoName(XmlElement);
+  |        ^^^^^^

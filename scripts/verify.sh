@@ -59,6 +59,10 @@ run cargo clippy --all-targets --all-features -- -D warnings
 run cargo clippy --all-targets --all-features --release -- -D warnings
 run cargo test --all-features
 run cargo test --all-features --release
+# The macro crate is an implicit workspace member the root-scoped commands above do not test.
+# Its compile-fail suite pins every diagnostic its derives can emit; the crate's README says how
+# to re-record the snapshots after a toolchain change.
+run cargo test -p biodivine-lib-sbml-macros
 
 # --- Python wrappers --------------------------------------------------------------------------
 # The wrapper crate's tests embed an interpreter, so they link `libpython`. A machine without the

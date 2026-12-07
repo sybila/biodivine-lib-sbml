@@ -1,0 +1,5 @@
+error: the field of an `XmlWrapper` type must be a `XmlElement`, because the generated conversions move it
+ --> tests/ui/wrong_field_type.rs:4:18
+  |
+4 | struct WrongType(String);
+  |                  ^^^^^^

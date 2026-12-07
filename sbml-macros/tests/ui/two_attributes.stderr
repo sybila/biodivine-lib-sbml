@@ -1,0 +1,5 @@
+error: a type can only carry one `#[sbml_object(..)]` attribute
+ --> tests/ui/two_attributes.rs:8:1
+  |
+8 | #[sbml_object(name = "b", namespace = NS)]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,7 @@
+error: the `XmlWrapper` derive macro only works on struct types
+ --> tests/ui/enum_input.rs:4:1
+  |
+4 | / enum BadEnum {
+5 | |     A,
+6 | | }
+  | |_^
