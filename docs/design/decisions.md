@@ -459,6 +459,59 @@ implemented per item type, is the same trade with more machinery. The type there
 the impl stays blanket, and the cost is written down here rather than carried as a TODO in the code
 (register #7).
 
+## D13 - The crate root is an index, and the container is a module of its own
+
+A library's crate root is the map of the crate: the crate documentation, one `mod` declaration per
+module beside the sentence that says what the module is for, the re-exports that give the names a
+caller meets first their public path, and the values that belong to no module. Nothing is implemented
+there, so that a maintainer looking for the module map does not have to scroll through an
+implementation, and a maintainer changing an implementation does not edit the map.
+
+`Sbml` was the exception. The container, its error type and their implementations were written in the
+crate root, which made the root the one file to open to change the readers, the writers, the type
+check or a validation entry point. The type now lives in a module of its own and the root re-exports
+it, so `biodivine_lib_sbml::Sbml`, `SbmlError` and `SbmlResult` are still the paths a caller writes
+and the module is private. Keeping those paths is what made the split safe to take at all: no caller,
+no example and no binding changes, and the review that produced the split could check that as a
+property of the rendered surface rather than as a promise. What the split buys is that the container's
+implementation is one subject in one file and the crate root another; what it costs is one private
+module and one re-export line, and a maintainer who wants the container has to go one level down -
+which is where a crate of this size puts it anyway, because every other subject of the library
+(one per package, the object model, the XML layer) is already a module.
+
+Two constants stay in the crate root rather than following the container. `VERSION` and
+`MAX_DOCUMENT_DEPTH` are values a caller reads without naming a type, their documentation is about the
+crate rather than about the document, and moving them would have meant a second re-export for no gain.
+
+What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
+reader discovers to be false on opening the file. The root `#[cfg(test)] mod tests` is the largest
+block of it: the crate's end-to-end tests, which read, edit, validate and re-read whole documents, and
+which therefore belong to the container and to the crate rather than to any module below it. Moving
+that module into a file of its own, or into `tests/`, is audit reject R1 and stays rejected: it would
+rewrite the test file set without changing an assertion, and the shape of the source tree's tests is
+already a decision (D10). What does not belong there is a test of something else, and the module was
+trimmed of exactly that: the tests of the dynamic property, child and list accessors belong beside the
+accessor machinery they exercise, and the identifier helper the rest of the crate reached for belongs
+to the module whose concept it is rather than to a module about the container (#80, #82). A reader who
+opens the crate root therefore sees an index followed by the container's own tests, and a reader who
+wants a test of a package's accessor finds it in that package's layer.
+
+**The extension traits are not sealed.** `ExtensionOf`, `ExtensionCast` and `ExtensionValidation` are
+the crate's extension surface: they exist so that an SBML package this crate does not model can
+declare its own view of a core object, its own cast and its own rules, in another crate. The usual
+remedy against a trait a library wants to grow is to seal it (C-SEALED), and sealing these would make
+the one thing they are for impossible, because a sealed trait can only be implemented where it is
+declared. The trade is therefore taken in the direction the library's purpose requires, and its cost
+is stated: a new *required* method on one of them is a breaking change, so those traits carry the
+operations a package needs rather than the operations it might one day want, and a capability added
+later arrives as a provided method with a default implementation. Sealing is the right answer where a
+trait exists to describe the library's own types; here it would buy the freedom to grow a trait at the
+price of the one thing the trait is for. What the crate's own evolution needs is the tool for the other
+question - `SbmlError` is `#[non_exhaustive]`, so a new failure mode is a new variant without a
+breaking change, and a caller who matches it must write a catch-all arm instead of enumerating the
+variants of the day. The two answer different questions, who may implement a trait and who may add a
+variant to an enum, and each is answered without weakening the item's purpose.
+
 ## Keeping the lint gate closed
 
 `cargo clippy --all-targets --all-features -- -D warnings` and
