@@ -39,9 +39,29 @@
 //! deprecated `sbaseRef` spelling of the comp element has no element-table rows and therefore no
 //! rows here either (see `crate::comp`).
 //!
-//! The rows apply to the namespace URL the crate writes with, which is the URL of the package
-//! version whose specification the row quotes. A document that binds another published version of
-//! the same package is that version's business, exactly as in the element tables.
+//! ## Which versions of a package a row reaches
+//!
+//! A package states the same rules in every version of itself, and its appendix says so where it
+//! does not: a version that drops a rule heads the rule with a sentence saying it does not apply to
+//! that version. This table therefore states each rule **once** and lets the *document's own*
+//! version decide whether it applies:
+//!
+//!  * a row reaches every published version of its package, whatever namespace URL the document
+//!    writes the attribute in (a document that binds FBC Version 1 keeps `fbc:type` in the Version 1
+//!    URL and is still bound by the rule);
+//!  * except a rule the document's own version leaves out. comp Version 2 removes six rules and
+//!    Flux Balance Constraints Version 3 retires four, and
+//!    [`crate::constants::packages::is_withdrawn`] is that table: reporting a withdrawn rule would
+//!    name a rule the document's own specification does not state.
+//!
+//! [`AttributeValueRule::package`] names the version whose text the row quotes, and that matters in
+//! one case: a rule only a *later* version states reaches that version alone, because the earlier
+//! versions state the same constraint in a rule of their own. `fbc-20304` ("the attribute
+//! `fbc:charge` on a Species must have a value of data type double") is Flux Balance Constraints
+//! **Version 3**'s sentence, and Version 1 and Version 2 state the constraint as data type
+//! *integer* (`fbc-20302`, which Version 3 retires). The crate checks the Version 3 sentence only,
+//! so `fbc-20302` has no row and a Version 1 or Version 2 document gets no report for a `fbc:charge`
+//! that is not an integer.
 
 use crate::constants::namespaces::{
     separate_prefix_name, Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS,
@@ -1441,6 +1461,89 @@ mod tests {
         assert_one("comp-20608", "submodel", &comp_document());
     }
 
+    /// A rule reaches every published version of its package except the ones whose appendix
+    /// withdraws it, and the comp package is the case the corpus cannot show.
+    ///
+    /// No comp Version 2 document exists in the corpus (zero of them bind the `comp/version2` URL),
+    /// so comp Version 2's six withdrawals are pinned here instead: the same document reports
+    /// `comp-10304` when it binds Version 1 and nothing when it binds Version 2, while a rule
+    /// Version 2 keeps is reported on both - so the silence is the withdrawal and not a package the
+    /// checks never reach.
+    #[test]
+    fn a_withdrawn_rule_does_not_reach_the_version_that_removed_it() {
+        let comp_v1 = "http://www.sbml.org/sbml/level3/version1/comp/version1";
+        let comp_v2 = "http://www.sbml.org/sbml/level3/version2/comp/version2";
+        // A submodel whose `comp:id` is no `SId` (rule `comp-10304` in Version 1, removed in
+        // Version 2) and whose `comp:modelRef` is no `SId` either (`comp-20608`, which both versions
+        // state).
+        let document = |version: &str| {
+            format!(
+                r#"<sbml xmlns="{core}" level="3" version="1"
+                         xmlns:comp="{version}" comp:required="true">
+                     <model id="m">
+                       <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                       <comp:listOfSubmodels>
+                         <comp:submodel comp:id="1not an identifier"
+                                        comp:modelRef="also not an identifier"/>
+                       </comp:listOfSubmodels>
+                     </model>
+                   </sbml>"#,
+                core = crate::URL_SBML_CORE,
+            )
+        };
+        for (version, withdrawn) in [(comp_v1, false), (comp_v2, true)] {
+            let reported = rules_of(&document(version));
+            assert_eq!(
+                reported.contains("comp-10304"),
+                !withdrawn,
+                "`comp-10304` of a document that binds {version}: {reported:?}"
+            );
+            assert!(
+                reported.contains("comp-20608"),
+                "the rule Version 2 keeps must be reported in both versions ({version}):                  {reported:?}"
+            );
+        }
+    }
+
+    /// `fbc-20304` is stated by Flux Balance Constraints **Version 3**, so its row applies to the
+    /// documents that bind Version 3 and to no other.
+    ///
+    /// The same attribute is an *integer* in Version 1 and Version 2 (`fbc-20302`, which the Version
+    /// 3 appendix retires), and the crate does not check that rule, so a Version 1 or Version 2
+    /// document gets no `fbc-20304` report - reporting one would name a rule its own version of the
+    /// package does not state, which is the boundary `crate::constants::package_value_rules` states
+    /// in its module documentation.
+    #[test]
+    fn fbc_20304_applies_to_the_version_of_the_package_that_states_it() {
+        assert_one(
+            "fbc-20304",
+            "species",
+            &fbc_charge_document(crate::constants::namespaces::URL_PACKAGE_FBC_V3, "abc"),
+        );
+        for version in crate::constants::namespaces::FBC_NAMESPACE_URLS
+            .iter()
+            .filter(|it| **it != crate::constants::namespaces::URL_PACKAGE_FBC_V3)
+        {
+            let reported = rules_of(&fbc_charge_document(version, "abc"));
+            assert!(
+                !reported.contains("fbc-20304"),
+                "a document that binds {version} must not report the Version 3 rule: {reported:?}"
+            );
+        }
+        // Every value the rule admits - a fraction, a whole number and a negative one - is clean in
+        // the version that states the rule.
+        for value in ["2.5", "2", "-3.25"] {
+            let reported = rules_of(&fbc_charge_document(
+                crate::constants::namespaces::URL_PACKAGE_FBC_V3,
+                value,
+            ));
+            assert!(
+                reported.is_empty(),
+                "`fbc:charge=\"{value}\"` is a double and must not be reported: {reported:?}"
+            );
+        }
+    }
+
     /// Every row of the identifier syntaxes fires on a document that breaks it.
     ///
     /// The rows are the ones a typed read cannot supply (see the module documentation), so a row
@@ -1858,44 +1961,6 @@ mod tests {
         )
     }
 
-    /// `fbc-20304` is stated by Flux Balance Constraints **Version 3**, so its row applies to the
-    /// documents that bind Version 3 and to no other.
-    ///
-    /// The same attribute is an *integer* in Version 1 and Version 2 (`fbc-20302`, which the Version
-    /// 3 appendix retires), and the crate does not check that rule, so a Version 1 or Version 2
-    /// document gets no `fbc-20304` report - reporting one would name a rule its own version of the
-    /// package does not state, which is the boundary `crate::constants::package_value_rules` states
-    /// in its module documentation.
-    #[test]
-    fn fbc_20304_applies_to_the_version_of_the_package_that_states_it() {
-        assert_one(
-            "fbc-20304",
-            "species",
-            &fbc_charge_document(crate::constants::namespaces::URL_PACKAGE_FBC_V3, "abc"),
-        );
-        for version in crate::constants::namespaces::FBC_NAMESPACE_URLS
-            .iter()
-            .filter(|it| **it != crate::constants::namespaces::URL_PACKAGE_FBC_V3)
-        {
-            let reported = rules_of(&fbc_charge_document(version, "abc"));
-            assert!(
-                !reported.contains("fbc-20304"),
-                "a document that binds {version} must not report the Version 3 rule: {reported:?}"
-            );
-        }
-        // Every value the rule admits - a fraction, a whole number and a negative one - is clean in
-        // the version that states the rule.
-        for value in ["2.5", "2", "-3.25"] {
-            let reported = rules_of(&fbc_charge_document(
-                crate::constants::namespaces::URL_PACKAGE_FBC_V3,
-                value,
-            ));
-            assert!(
-                reported.is_empty(),
-                "`fbc:charge=\"{value}\"` is a double and must not be reported: {reported:?}"
-            );
-        }
-    }
     /// A model with one species whose `fbc:charge` is `value`, in the FBC version `version` (an URL
     /// of [`FBC_NAMESPACE_URLS`]).
     fn fbc_charge_document(version: &str, value: &str) -> String {

@@ -286,6 +286,15 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfGeneProducts" => ALLOWED_SBASE_ATTRIBUTES,
     "objective" => extended_sbase_attributes!("fbc:id", "fbc:type", "fbc:name"),
     "listOfFluxObjectives" => ALLOWED_SBASE_ATTRIBUTES,
+    //  Rule `fbc-20205`: a `<listOfFluxBounds>` "may have the optional attributes 'metaid' and
+    //  'sboTerm' defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
+    //  namespace or the Flux Balance Constraints namespace are permitted", so the row is written out
+    //  by hand rather than built from `extended_sbase_attributes!`, whose four names include the
+    //  core `id` and `name` the sentence refuses. Version 1 and Version 2 documents write the
+    //  element; Version 3 retired both it and the rule. The element has no typed class, so the type
+    //  check never reaches it and `crate::constraint::validation` is what calls
+    //  [`validate_allowed_attributes`](crate::core::validation::type_check) on it.
+    "listOfFluxBounds" => &["metaid", "sboTerm"],
     "fluxObjective" => extended_sbase_attributes!("fbc:reaction", "fbc:coefficient"),
     "geneProductAssociation" => extended_sbase_attributes!("fbc:id", "fbc:name"),
     "geneProductRef" => extended_sbase_attributes!("fbc:id", "fbc:geneProduct"),
@@ -1909,10 +1918,11 @@ mod tests {
     /// The sizes of the six keyed tables, pinned. The consistency tests above iterate whatever the
     /// tables happen to contain, so a row that is dropped entirely is invisible to them; the pin
     /// turns a silent narrowing into a failure. When a row is added or removed on purpose, re-measure
-    /// and move the pin in the same change.
+    /// and move the pin in the same change. (The last move of the attribute count was the
+    /// `listOfFluxBounds` row, which `fbc-20205` had no way to report the core half of without.)
     #[test]
     fn the_table_sizes_are_the_measured_ones() {
-        assert_eq!(ALLOWED_ATTRIBUTES.len(), 151, "allowed-attribute rows");
+        assert_eq!(ALLOWED_ATTRIBUTES.len(), 152, "allowed-attribute rows");
         assert_eq!(REQUIRED_ATTRIBUTES.len(), 93, "required-attribute rows");
         assert_eq!(ATTRIBUTE_TYPES.len(), 49, "attribute-type rows");
         assert_eq!(ALLOWED_CHILDREN.len(), 149, "allowed-children rows");

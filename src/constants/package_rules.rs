@@ -71,6 +71,11 @@ pub(crate) struct PackageAttributeRule {
 /// The list is grouped by package in the order the packages joined the crate (Layout, FBC, comp,
 /// Groups, Required Elements, multi, distrib, dyn, arrays), and each row - or the block comment
 /// that opens a package's rows - names the specification section the permitted set comes from.
+///
+/// A row reaches the documents of every published version of its package, except the ones whose
+/// version's appendix withdraws the row's rule
+/// ([`crate::constants::packages::is_withdrawn_for_element`]): `fbc-20205` is the one row where that
+/// applies today, because Flux Balance Constraints Version 3 retired both the rule and the element.
 pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     // Layout, section 3.11: "A `<listOfSubGlyphs>` object may have the optional attributes `metaid`
     // and `sboTerm` defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
@@ -84,6 +89,27 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         message: "A <listOfSubGlyphs> object may have the optional attributes 'metaid' and \
                   'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace is \
                   permitted on it.",
+    },
+    // FBC, section 3.3, rule `fbc-20205`: "A `<listOfFluxBounds>` object may have the optional
+    // attributes 'metaid' and 'sboTerm' defined by SBML Level 3 Core. No other attributes from the
+    // SBML Level 3 Core namespace or the Flux Balance Constraints namespace are permitted on a
+    // `<listOfFluxBounds>` object." The element exists in Version 1 and Version 2 only - Version 3
+    // retired the rule and the construct with it - and the row is version-independent, because a
+    // rule reaches every published version of its package except the ones whose appendix withdraws
+    // it (`crate::constants::packages::is_withdrawn`).
+    //
+    // The element has no typed class in this crate, so the *core* half of the same sentence is
+    // reported from somewhere else: `crate::constraint::validation` calls
+    // `validate_allowed_attributes` on the element, which is the check every typed element gets
+    // from the type check (see `ALLOWED_ATTRIBUTES`'s `listOfFluxBounds` row).
+    PackageAttributeRule {
+        id: "fbc-20205",
+        element: "listOfFluxBounds",
+        package: NS_FBC,
+        permitted: &[],
+        message: "A <listOfFluxBounds> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core; no attribute of the Flux Balance \
+                  Constraints namespace is permitted on it.",
     },
     // FBC, section 3.8: "A `<listOfFluxObjectives>` object may have the optional 'metaid' and
     // 'sboTerm' defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
@@ -749,6 +775,13 @@ pub(crate) fn validate_package_attributes(element: &XmlElement, issues: &mut Vec
         if rule.element != tag_name.as_str() {
             continue;
         }
+        // A rule the document's own version of the package leaves out is not one the document has
+        // to satisfy: the appendix of that version says so, and the withdrawal table is where that
+        // is recorded (Flux Balance Constraints Version 3 retires `fbc-20205`, which is the one row
+        // of this table that is version-dependent today).
+        if crate::constants::packages::is_withdrawn_for_element(element, rule.package, rule.id) {
+            continue;
+        }
         for (name, _value) in raw.attributes() {
             let Some(namespace) = name.namespace() else {
                 continue;
@@ -1161,7 +1194,7 @@ mod tests {
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             super::PACKAGE_ATTRIBUTE_RULES.len(),
-            66,
+            67,
             "A row was added to or dropped from the attribute-rule table."
         );
     }

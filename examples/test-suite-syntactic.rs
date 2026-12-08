@@ -466,14 +466,6 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
                  on it at all; the suite's file lists the rule the version 3 document breaks.",
     },
     KnownDifference {
-        rule: "fbc-20716",
-        document: "fbc-20716/fbc-20716-fail-01-02-sev2-l3v1.xml",
-        direction: DifferenceDirection::Missed,
-        reason: "The document declares the Flux Balance Constraints *version 3* namespace, which \
-                 this crate does not model (it models version 2), so the package's checks are not run \
-                 on it at all; the suite's file lists the rule the version 3 document breaks.",
-    },
-    KnownDifference {
         rule: "fbc-20805",
         document: "fbc-20805/fbc-20805-fail-01-05-sev2-l3v1.xml",
         direction: DifferenceDirection::Missed,

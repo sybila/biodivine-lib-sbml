@@ -3,13 +3,26 @@
 //! The rules themselves are rows in [`crate::constants::package_rules`] (the attributes an element
 //! permits, and the syntax of `fbc:chemicalFormula`) and in
 //! [`crate::constants::package_value_rules`] (the values a package's data types allow); this module
-//! is the walk that applies all three.
+//! is the walk that applies all three. Both tables reach the documents of every published version of
+//! their package, and the walk leaves out a rule the document's own version's appendix withdraws
+//! ([`crate::constants::packages::is_withdrawn`]) - so the pass asks the same question of the same
+//! table wherever a rule's reach depends on a version.
 //!
 //! It is a pass over every element of the document rather than a step of the type check, because a
 //! type check of one element runs once per accessor that reaches it (twice for a `species` of the
 //! corpus and six times for a `qualitativeSpecies`, both measured) - which is invisible while the
 //! report is the library's own lint and a duplicate-report problem the moment it is a specification
 //! rule. A document has one of each element, so a pass over the document reports each rule once.
+//!
+//! # What the walk does not read
+//!
+//! The content of an `annotation` and of a `notes` is free-form XML - an `Annotation` holds XML of
+//! any vocabulary, a `Notes` holds XHTML - so nothing inside one is an object of the model. The walk
+//! validates the payload element itself (a package attribute on the `annotation` element is reported
+//! like any other misplaced attribute) and does not descend into it
+//! ([`XmlElement::is_free_form_payload`]); the document-wide passes of the packages make the same
+//! call, which is what keeps a `comp:submodel` or a `distrib:uncertainty` written inside an
+//! annotation from being validated as an object of the document.
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::package_rules::{validate_chemical_formula, validate_package_attributes};

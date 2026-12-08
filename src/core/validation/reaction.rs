@@ -39,7 +39,14 @@ impl SbmlValidable for Reaction {
         if let Some(kinetic_law) = self.kinetic_law().get() {
             kinetic_law.validate(issues, identifiers, meta_ids, check)?;
         }
-        if self.sbml_root().declares_modelled_package(NS_FBC) {
+        // The *object walk* asks whether the document declares the package, not whether it declares
+        // the version whose tables this crate holds: the rules of `FbcReaction` are statements about
+        // the document (a bound names a parameter, a bound names a constant parameter, a strict
+        // model's coefficient is finite), and each of them is the same sentence in every published
+        // version of the package. The tables stay behind the narrower question, which is what the
+        // type check below still asks (`Sbml::declares_modelled_package` states the difference and
+        // the reason for it).
+        if self.sbml_root().declares_package(NS_FBC) {
             if let Some(fbc_reaction) = FbcReaction::try_cast_from_super(self) {
                 fbc_reaction.validate(issues, identifiers, meta_ids, check)?;
             }

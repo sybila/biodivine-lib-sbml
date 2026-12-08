@@ -160,6 +160,22 @@ impl Sbml {
     /// directions are pinned by `a_document_that_binds_another_package_version_is_not_checked_against_these_tables`
     /// in `src/constraint/validation/tests/package_version.rs`.
     ///
+    /// The gate is about the *content model and the requirements*, and deliberately not about which
+    /// rules a document is bound by: a package's value rules reach every published version of the
+    /// package except the rules the document's own version's appendix leaves out, and that is
+    /// `crate::constants::packages::is_withdrawn`, not this method. So a document that declares FBC
+    /// Version 1 has `fbc:strict` neither required nor typed here - and is still reported under
+    /// `fbc-20210` if the attribute it does carry is not a boolean.
+    ///
+    /// The one caller that does not use this method is the *object walk* of a package class: a rule
+    /// that reads an attribute of one object and of another object of the document (FBC's `fbc:strict`
+    /// rules, `fbc-20705` and its siblings) states a requirement of the document rather than a content
+    /// model, so it follows the document like the value rules do and asks
+    /// [`declares_package`](Self::declares_package) instead. The two questions are kept apart
+    /// deliberately: applying the *tables* to another version's document would report that version's
+    /// legal content as unknown, while keeping the cross-element rules away from it reports a document
+    /// the suite expects to be reported as clean.
+    ///
     /// # Example
     ///
     /// ```
@@ -178,12 +194,47 @@ impl Sbml {
     /// assert!(!document.declares_modelled_package(NS_FBC));
     /// ```
     pub fn declares_modelled_package(&self, package: Namespace) -> bool {
-        self.declared_package_prefix(package) == Ok(package.0.to_string())
+        self.declares_package(package)
             && crate::constants::namespaces::document_package_namespace_for(
                 self.xml_element().element(),
                 package,
             )
             .1 == package.1
+    }
+
+    /// Whether this document declares `package` under the package's conventional prefix, in *any*
+    /// published version of it.
+    ///
+    /// This is the question a check that reaches the documents of every version of the package asks:
+    /// the package's value rules, and the object walk of the classes whose rules are statements about
+    /// the document as a whole ([`declares_modelled_package`](Self::declares_modelled_package) states
+    /// which those are, and why the two questions differ). The prefix half is the same one the
+    /// modelled question asks - this crate validates a package under its conventional prefix only,
+    /// which is why a document that binds the package URL under another prefix is not validated
+    /// against it either way - so the two answers differ in the version and in nothing else.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use biodivine_lib_sbml::{FBC_NAMESPACE_URLS, Sbml, NS_FBC, NS_QUAL, URL_SBML_CORE};
+    ///
+    /// let document = Sbml::read_str(&format!(
+    ///     r#"<?xml version="1.0" encoding="UTF-8"?>
+    ///        <sbml xmlns="{URL_SBML_CORE}" xmlns:fbc="{}" fbc:required="false"
+    ///              level="3" version="1"/>"#,
+    ///     FBC_NAMESPACE_URLS[2]
+    /// ))
+    /// .expect("The document is well formed.");
+    ///
+    /// // The FBC package is declared, in Version 3 ...
+    /// assert!(document.declares_package(NS_FBC));
+    /// // ... though not in the version whose tables this crate holds.
+    /// assert!(!document.declares_modelled_package(NS_FBC));
+    /// // A package the document does not declare is declared in no version.
+    /// assert!(!document.declares_package(NS_QUAL));
+    /// ```
+    pub fn declares_package(&self, package: Namespace) -> bool {
+        self.declared_package_prefix(package) == Ok(package.0.to_string())
     }
 
     /// Make sure that the given SBML package is declared on the `<sbml>` element of this document.

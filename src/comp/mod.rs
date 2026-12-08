@@ -109,7 +109,10 @@
 //! `sbml-level-3/version-2/comp/spec/apdx-validation.tex` of the specification repository, and they
 //! are not the same list. Version 2 marks six rules of Version 1 as removed (`comp-10304`,
 //! `comp-10311`, `comp-20104`, `comp-20206`, `comp-20502`, `comp-20604`, each "removed because it
-//! does not apply to this version of the specification"); it drops the six ids whose removal,
+//! does not apply to this version of the specification"), and the crate records those six pairs in
+//! the withdrawal table of `crate::constants::packages`, so a Version 2 document is not reported for
+//! them while every other rule of this package reaches it (see `crate::comp::validation`); it drops
+//! the six ids whose removal,
 //! commenting-out or duplication the Version 1 appendix already records (`comp-20203`,
 //! `comp-20204`, `comp-20401`, `comp-21007`, `comp-21008`, `comp-21009`, the rows below); and it
 //! adds three (`comp-20715`, `comp-20805`, `comp-20904`) that this module says nothing about.

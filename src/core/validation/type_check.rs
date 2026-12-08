@@ -430,10 +430,24 @@ fn is_package_of_the_modelled_version(url: &str) -> bool {
 /// version, so the core namespace is always live.
 ///
 /// A package versions its own attributes: `model@fbc:strict` is required by FBC Version 2, does not
-/// exist in Version 1, and was removed in Version 3. The tables are the tables of the version this
-/// crate models, so they are applied only to a document that *uses* that version; a document that
-/// declares another published version of the same package is bound by that version's rules, which
-/// these tables do not describe (see `uses_modelled_package_version`).
+/// exist in Version 1, and was removed in Version 3. The second question is therefore about the
+/// *typed view* and not about the rules: an attribute this crate requires of a class
+/// (`REQUIRED_ATTRIBUTES`) or types ([`crate::constants::element::ATTRIBUTE_TYPES`]) is one of the
+/// modelled version's attributes, so applying the requirement or the type to a document of another
+/// published version would state a requirement or a data type that version's appendix does not have.
+/// The answer here is what keeps the requirement report (and the `not-validated` short-circuit it
+/// triggers) off such a document - the pair the FBC documentation calls out, because the required
+/// *read* of an absent attribute panics and the short-circuit is what keeps it away from the
+/// element.
+///
+/// *Rule applicability* is a different question with a different answer, and it is decided
+/// elsewhere: a package's value rules reach every published version of the package except the rules
+/// the document's own version leaves out, which is the withdrawal table
+/// ([`crate::constants::packages::is_withdrawn`]) and not this function. So a document that binds
+/// FBC Version 1 is reported for `fbc-20505` even though this gate says "not live" for its typed
+/// view: the value rule reads the raw attribute, and its reach is the table's business. The
+/// premises of both halves are stated with the comp module's argument
+/// (`src/comp/validation/mod.rs`).
 fn namespace_is_live(xml_element: &XmlElement, namespace: crate::xml::Namespace) -> bool {
     if namespace == NS_SBML_CORE {
         return true;
@@ -491,13 +505,7 @@ fn apply_rule_10102_and_derivatives(
     issues: &mut Vec<SbmlIssue>,
     blocking: &mut Vec<SbmlIssue>,
 ) {
-    let attributes = xml_element
-        .attributes()
-        .keys()
-        .map(|key| key.to_string())
-        .collect::<Vec<String>>();
-
-    validate_allowed_attributes(xml_element, &attributes, issues);
+    validate_allowed_attributes_of(xml_element, issues);
     validate_allowed_children(xml_element, issues);
     // A missing *required* child is the one content-model finding that blocks the walk: the typed
     // view reads such a child through `RequiredXmlChild`, whose `get` panics when it is absent. An
@@ -724,6 +732,30 @@ pub(crate) fn validate_version_required_children(
     let version = document_level_version_or_base(xml_element);
     let added = deltas::added_required_children(element_name.as_str(), version);
     report_missing_children(xml_element, element_name.as_str(), added, issues);
+}
+
+/// Whether the required-children rule of `element` is one the document's own version of the package
+/// leaves out.
+///
+/// [`validate_required_children`] looks for a child *by name* and reports under the element's single
+/// rule id ([`tag_to_required_child_rule_id`]), so this question is asked per element and not per
+/// child. The required-children check is the one content-model check whose answer depends on the
+/// *version* of the package a document binds: hierarchical model composition's Version 2 removes the
+/// four "container must not be empty" rules (`comp-20104`, `comp-20206`, `comp-20502` and
+/// `comp-20604`), and its appendix says so. The allowed-children and unique-children checks need no
+/// such question, because they count only a child whose namespace is one of the modelled versions'
+/// ([`is_package_of_the_modelled_version`]).
+///
+/// The version is read from the element's *own* namespace rather than from the document's binding
+/// (`crate::constants::packages::is_withdrawn_for_element`), and that is the answer here rather than a
+/// second spelling of the same question: this check is asked only about a package's own container, so
+/// the element *is* the package object and its namespace is the version it was written in. The two
+/// agree on every document that declares the package where its content is used, which is the case the
+/// answer exists for.
+pub(crate) fn required_children_are_withdrawn(xml_element: &XmlElement) -> bool {
+    tag_to_required_child_rule_id(xml_element.tag_name().as_str()).is_some_and(|rule| {
+        crate::constants::packages::is_withdrawn(xml_element.namespace_url().as_str(), rule)
+    })
 }
 
 /// One report per missing child of `required`, under the rule the element's tag maps to.

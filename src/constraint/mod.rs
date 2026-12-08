@@ -54,7 +54,11 @@
 //!
 //!  * **Version 1's flux bounds are not typed.** A Version 1 document states `fbc:fluxBound` objects in
 //!    a `listOfFluxBounds`; this module has no type for them, so they are read as raw
-//!    [`XmlElement`]s while the rest of a Version 1 document is read as it is.
+//!    [`XmlElement`]s while the rest of a Version 1 document is read as it is. The rules of the
+//!    construct are still checked: the attribute set of the container (`fbc-20205`) is reported by
+//!    the package's document pass (`src/constraint/validation`), which is also what reaches a
+//!    container the type check cannot, and the identifier-union rule `fbc-10301` collects a flux
+//!    bound's `fbc:id` (`src/constraint/validation/document.rs` states why).
 //!  * **Version 3 is not typed at all.** Its user-defined constraints are described in prose only, and
 //!    the specification checkout has no schema for them, so a document that uses them is readable
 //!    through the XML layer and has no typed objects here.
