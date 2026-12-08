@@ -761,7 +761,13 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     //fbc package
     "listOfObjectives" => &["objective"],
     "listOfGeneProducts" => &["geneProduct"],
+    //  The two halves of the objective's content model, in two rules: `fbc-20506` says the object
+    //  "may contain one and only one instance of the ListOfFluxObjectives elements" (the row below,
+    //  and the uniqueness row of an objective), and `fbc-20507` says the list "within an Objective
+    //  object must not be empty" (the row of the list itself). A list that is present but empty
+    //  therefore reports `fbc-20507` on the list, not `fbc-20506` on the objective.
     "objective" => &["listOfFluxObjectives"],
+    "listOfFluxObjectives" => &["fluxObjective"],
     //qual package
     "listOfTransitions" => &["transition"],
     "listOfQualitativeSpecies" => &["qualitativeSpecies"],
@@ -1803,7 +1809,7 @@ mod tests {
         assert_eq!(REQUIRED_ATTRIBUTES.len(), 93, "required-attribute rows");
         assert_eq!(ATTRIBUTE_TYPES.len(), 49, "attribute-type rows");
         assert_eq!(ALLOWED_CHILDREN.len(), 149, "allowed-children rows");
-        assert_eq!(REQUIRED_CHILDREN.len(), 46, "required-children rows");
+        assert_eq!(REQUIRED_CHILDREN.len(), 47, "required-children rows");
         assert_eq!(UNIQUE_CHILDREN.len(), 148, "unique-children rows");
     }
 }

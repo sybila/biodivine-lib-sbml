@@ -990,7 +990,7 @@ level,version,package,rule_id,kind,status,source,in_validated_rules,in_source,no
 3,1,fbc,fbc-20504,validation,missing,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,no,no,
 3,1,fbc,fbc-20505,validation,partial,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,no,yes,
 3,1,fbc,fbc-20506,validation,implemented,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,yes,yes,
-3,1,fbc,fbc-20507,validation,missing,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,no,no,
+3,1,fbc,fbc-20507,validation,implemented,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,yes,yes,
 3,1,fbc,fbc-20508,validation,implemented,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,yes,yes,
 3,1,fbc,fbc-20509,validation,disabled,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,disabled,yes,
 3,1,fbc,fbc-20601,validation,missing,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,no,no,

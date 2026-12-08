@@ -1673,16 +1673,13 @@ struct NameFinding {
 /// `listOfCurveSegments` (a container does not constrain its items) and the `listOfObjectives`
 /// self-entry of `listOfObjectives`. Each of those fixes was applied only after
 /// `scripts/full_corpus_parity.sh` reported the whole corpus byte-identical with it in place.
-const ELEMENT_NAME_EXCEPTIONS: &[NameFinding] = &[NameFinding {
-    table: "REQUIRED_CHILDREN",
-    key: "objective",
-    name: "listOfFluxObjectives",
-    reason: "a real list container (a key of ALLOWED_CHILDREN and UNIQUE_CHILDREN) that is not a \
-                 key of *this* table; the scan deliberately accepts a container value only when it \
-                 is a key of the same table, so the strict rule measures it instead of assuming it \
-                 (239 corpus elements are `<objective>` children of it)",
-    owner: "scan rule, not a defect of the table",
-}];
+///
+/// The set is **empty** and that is the state to keep it in. Its last member was
+/// `REQUIRED_CHILDREN`/`objective`/`listOfFluxObjectives`: the value was a real list container, but
+/// not a key of *that* table, so the scan could not accept it. The row that states the container's
+/// own requirement (`fbc-20507`, the list must not be empty) made the name a key of the table as
+/// well, which is what the scan asks for; the exception went with it.
+const ELEMENT_NAME_EXCEPTIONS: &[NameFinding] = &[];
 
 /// The names a wrapper type of this crate recognizes, plus the name of the document root.
 fn element_name_universe() -> BTreeSet<&'static str> {
@@ -1913,18 +1910,22 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // three tables, which is where most of the 667 new names come from), and `drawFromDistribution`
     // joined the `functionDefinition` row of two tables.
     //
+    // Re-measured when the emptiness rule of a flux-objective list (`fbc-20507`) gained its
+    // `REQUIRED_CHILDREN` row: the key `listOfFluxObjectives` and the item name `fluxObjective` are
+    // the two names the scan checks, and the row is the 47th of the table.
+    //
     // Re-measured when the Required Elements rows regained the distrib and arrays children of
     // `SBase` that the child tables' header promises every hand-written row: the eight new
     // allowed-child values and ten new unique-child values are the `listOfChangedMaths`/`changedMath`
     // rows' four regained names and the `listOfUncertainties` row's arrays pair; no key count moved.
     assert_eq!(
-        checked, 3390,
-        "The element-name scan checked {checked} names instead of 3390."
+        checked, 3392,
+        "The element-name scan checked {checked} names instead of 3392."
     );
     assert_eq!(
         counts,
         BTreeMap::from([
-            ("REQUIRED_CHILDREN", (46, 47)),
+            ("REQUIRED_CHILDREN", (47, 48)),
             ("ALLOWED_CHILDREN", (149, 1554)),
             ("UNIQUE_CHILDREN", (148, 1446)),
         ]),
@@ -1964,9 +1965,13 @@ fn the_element_name_tables_only_use_names_the_crate_knows() {
     // 148 since the Distributions package joined: its three containers in two or three tables
     // (`listOfUncertainties` in three, `listOfUncertParameters` in four, `listOfDistribInputs` in
     // three) and the `listOfUncertainties` child the `SBase` macro carries in all three tables.
+    //
+    // 158 since the emptiness rule of a flux-objective list joined `REQUIRED_CHILDREN`: the
+    // `listOfFluxObjectives` row of that table is one more key, and its item name is the one the
+    // universe knows.
     assert_eq!(
-        containers, 157,
-        "The container rule saw {containers} `listOf*` keys instead of 157."
+        containers, 158,
+        "The container rule saw {containers} `listOf*` keys instead of 158."
     );
 
     let found = findings

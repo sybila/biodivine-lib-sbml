@@ -416,10 +416,11 @@ fn is_package_of_the_modelled_version(url: &str) -> bool {
     crate::constants::packages::is_modelled_namespace(url)
 }
 
-/// Whether the attributes of `namespace` are relevant to the type check of `xml_element`.
+/// Whether the attributes of `namespace` may be read through the tables of this crate for
+/// `xml_element`.
 ///
 /// Two questions, both about the document rather than about the attribute: does the document
-/// declare the namespace, and are the tables of this crate the tables of the version it declares?
+/// declare the namespace, and are these tables the tables of the version it declares?
 ///
 /// The core namespace is the case the two used to get wrong. A package is declared by a `required`
 /// attribute on the `<sbml>` element, and [`Sbml::declared_package_prefix`] reads exactly that, so
@@ -1543,13 +1544,17 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         // exactly one MathML math element", and the same id reports the required half and the unique
         // half of that sentence.
         "index" => Some("arrays-20306"),
-        // fbc: the one required child of the package. Rule `fbc-20506` says an `Objective` "may
+        // fbc: the required children of the package. Rule `fbc-20506` says an `Objective` "may
         // contain one and only one instance of the ListOfFluxObjectives elements", which is the
         // requirement the `REQUIRED_CHILDREN` row of an objective states, and the same id reports
-        // the required half and the unique half of that sentence. The two gene product containers
-        // state no numbered rule of their own (no `fbc-2XXXX` id says a `listOfObjectives` or a
-        // `listOfGeneProducts` must not be empty), so their missing item keeps the generic report.
+        // the required half and the unique half of that sentence. Rule `fbc-20507` then says that
+        // the list "within an Objective object must not be empty", which is the row of the list
+        // itself: a list that is present but carries no fluxObjective is reported under it. The two
+        // gene product containers state no numbered rule of their own (no `fbc-2XXXX` id says a
+        // `listOfObjectives` or a `listOfGeneProducts` must not be empty), so their missing item
+        // keeps the generic report.
         "objective" => Some("fbc-20506"),
+        "listOfFluxObjectives" => Some("fbc-20507"),
         _ => None,
     }
 }
