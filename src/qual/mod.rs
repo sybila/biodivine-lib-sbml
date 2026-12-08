@@ -54,18 +54,42 @@
 //! Input class says "The `id` of the `Input` represents this value and can be used in the `math`
 //! element of a `FunctionTerm`".
 //!
-//! ## Gaps
+//! The identifiers of the package are one namespace with the core identifiers of the model: rule
+//! `qual-10301` extends the core rule 10301 to the `qual:id` of a qualitative species, a
+//! transition, an input and an output. The crate reports a collision from a document pass
+//! (`src/qual/validation`), which walks the model's elements in document order and compares every
+//! identifier against every other at once - a check one element cannot run, because the object a
+//! `qual:id` collides with is never the element the check stands on. The pass reports the later
+//! element of the pair, the same choice the core walk makes, and reports nothing for a collision
+//! of two core identifiers, which the core walk already owns.
 //!
-//!  * **A `qual:id` that collides with another identifier of the model is not reported.** The
-//!    specification's own rule for that (`qual-10301`, "General rules about identifiers") has no
-//!    implementation: a qualitative species whose `qual:id` is the `id` of a compartment is
-//!    reported by no rule of the crate. The core rule 10301 keeps the core identifiers apart;
-//!    the package's extension has to compare the `qual:id` of every Qual object against the
-//!    identifiers of the whole model at once, which is a document pass of its own (the shape
-//!    [`crate::multi`]'s identifier rule takes) rather than a check one element can run.
+//! Every container of the package states its attribute set in one sentence that names both the Core
+//! and the Qualitative Models namespaces (`qual-20205` and `qual-20206` for the two lists of a
+//! model, `qual-20410` to `qual-20412` for the three of a transition): each "may have the optional
+//! attributes `metaid` and `sboTerm`" and permits nothing else from either namespace. The element
+//! tables state the Core half — the containers' rows permit those two core attributes alone, so a
+//! stray core `id` or `name` is reported under the container's own rule — and the package half is
+//! stated by one row of the package-attribute table per container and per class: no attribute of
+//! the package at all on a container, and the class's own list (`qual:id`, `qual:name`, …) on a
+//! `<qualitativeSpecies>`, a `<transition>`, an `<input>`, an `<output>`, a `<defaultTerm>` and a
+//! `<functionTerm>` (`qual-20303`, `-20403`, `-20503`, `-20603`, `-20703`, `-20803`).
 //!
-//! The measurements behind the two facts of the rule coverage section are recorded in
-//! `agents/S15/work/census-r8/`, in the workspace this crate is developed in.
+//! A *class* states its set in two rules rather than one - "A `QualitativeSpecies` object may have
+//! the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other attributes from the
+//! SBML Level 3 Core namespaces are permitted on a `QualitativeSpecies`" (`qual-20301`) and the
+//! Qualitative Models half above (`qual-20303`) - and both are reported, for all six classes. The
+//! Core half is the class's `ALLOWED_ATTRIBUTES` row, which names `metaid` and `sboTerm` and
+//! nothing else of the Core: a class of this package carries a `qual:id` and no Core `id`, so the
+//! row is written out by hand rather than built from `extended_sbase_attributes!` (whose four names
+//! include the Core `id` and `name`), and the whitelist check is what reports those two under the
+//! Core-half rule. The package half is the class's row of the package-attribute table, under the
+//! package-half rule. Every container rule and all twelve class rules are compared, which is what
+//! `type_check::tag_to_attribute_rule_id` answering per (element, attribute) - the way the Layout and
+//! Multi rows do - bought: a stray Core attribute was answered under the package-half id before.
+//!
+//! The measurements behind the facts of the rule coverage section are the corpus parity
+//! snapshots of `scripts/full-corpus-baseline/`, which `scripts/full_corpus_parity.sh` re-derives,
+//! and the per-rule table of `scripts/corpus_census.py --baseline --by-rule` summarizes.
 //!
 //! ## Where to read next
 //!
@@ -86,7 +110,7 @@ mod qual_output;
 mod qualitative_species;
 mod terms;
 mod transition;
-mod validation;
+pub(crate) mod validation;
 
 pub use qual_input::{QualInput, Sign, TransitionInputEffect};
 pub use qual_output::{QualOutput, TransitionOutputEffect};

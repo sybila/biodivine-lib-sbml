@@ -1,4 +1,5 @@
 mod association;
+mod document;
 mod fbc_reaction;
 mod gene_product;
 mod objective;

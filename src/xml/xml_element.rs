@@ -241,6 +241,70 @@ impl XmlElement {
             .map(XmlElement)
     }
 
+    /// Whether this element is one of the two **free-form payload** subobjects of SBML: the
+    /// `annotation` and the `notes` element of the core namespace.
+    ///
+    /// The content of those two is not described by the SBML schema at all - an `Annotation` holds
+    /// XML of any vocabulary, a `Notes` holds XHTML - so nothing inside them is an object of the
+    /// model: an element that *spells* itself like a `parameter`, a `comp:submodel` or a `model` is
+    /// payload, not a model object. A pass that treats child elements as model objects therefore
+    /// still validates the payload element itself - its attributes, and the namespaces its content
+    /// declares, are what rules `10401`, `10402` and the package attribute tables speak about - and
+    /// does not descend into it; [`XmlElement::recursive_child_elements_outside_payload`] is the
+    /// flat-descendant form of the same contract.
+    ///
+    /// Three parts of the test are deliberate:
+    ///
+    ///  * the test is on the **expanded** name, so the MathML `annotation` and `annotation-xml` of
+    ///    a formula ([`crate::constants::namespaces::URL_MATHML`]) are *not* free-form payload:
+    ///    they are part of the formula, the rules `10202` and `10203` police their content, and a
+    ///    MathML `annotation` inside an SBML `annotation` stays content of the outer one;
+    ///  * the namespace test accepts **every** published core namespace
+    ///    ([`crate::constants::namespaces::is_core_namespace`]) and not just
+    ///    [`URL_SBML_CORE`](crate::URL_SBML_CORE), because a Level 2 document and a Level 3
+    ///    Version 1 document spell the same element in their own core namespace;
+    ///  * an element in *no* namespace counts as payload as well: a document that declares no core
+    ///    namespace is reported by rule `20101`, and its `annotation`/`notes` is still the payload
+    ///    of that document. Only elements of some *other* namespace that happen to be called
+    ///    `annotation` or `notes` are left alone.
+    pub(crate) fn is_free_form_payload(&self) -> bool {
+        let name = self.0.local_name();
+        if name.as_str() != "annotation" && name.as_str() != "notes" {
+            return false;
+        }
+        self.0.namespace().is_none_or(|namespace| {
+            crate::constants::namespaces::is_core_namespace(namespace.uri())
+        })
+    }
+
+    /// Every descendant element of this element in document order, leaving out the free-form
+    /// payload subobjects and everything inside them.
+    ///
+    /// This is [`XmlElement::recursive_child_elements`] for a caller that treats the elements it
+    /// receives as objects of the SBML model: the content of an `annotation` or a `notes` is XML of
+    /// some other vocabulary ([`XmlElement::is_free_form_payload`]), so a `parameter` or a
+    /// `unitDefinition` written there is not an object of the model and must neither be collected
+    /// nor counted. Filtering the result of [`XmlElement::recursive_child_elements`] instead would
+    /// remove the payload element and keep its content, which is exactly what has to go.
+    ///
+    /// The order is the document order of the retained elements, so a caller that lets a later
+    /// element win over an earlier one keeps the reading it had.
+    pub(crate) fn recursive_child_elements_outside_payload(&self) -> Vec<XmlElement> {
+        let mut result = Vec::new();
+        // A work stack rather than a filtered flat list: the children of a payload element are
+        // never pushed, so the excluded part of the subtree costs nothing. Children are pushed in
+        // reverse so that the stack pops them in document order.
+        let mut pending: Vec<XmlElement> = self.child_elements().into_iter().rev().collect();
+        while let Some(element) = pending.pop() {
+            if element.is_free_form_payload() {
+                continue;
+            }
+            pending.extend(element.child_elements().into_iter().rev());
+            result.push(element);
+        }
+        result
+    }
+
     /// The nearest element at or above this one that has the given local name in an accepted
     /// namespace.
     ///

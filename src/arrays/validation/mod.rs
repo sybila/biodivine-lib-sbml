@@ -214,7 +214,10 @@ impl ModelIndex {
         // The parameters first: a dimension's size is the value of the parameter it names, so the
         // sizes cannot be resolved in the same pass that reads them.
         let mut parameters: BTreeMap<String, (Option<bool>, Option<String>)> = BTreeMap::new();
-        for element in model.recursive_child_elements() {
+        // The walks leave out the content of an `annotation` or a `notes`: a `parameter` written
+        // there is payload, not a parameter of the model, and registering it would satisfy (or
+        // shadow) an `arrays:size` of the model proper (rules `arrays-20204`, `arrays-20205`).
+        for element in model.recursive_child_elements_outside_payload() {
             if element.tag_name() != "parameter" || !is_core_namespace(&element.namespace_url()) {
                 continue;
             }
@@ -227,7 +230,7 @@ impl ModelIndex {
             parameters.insert(id, (constant, element.get_attribute("value")));
         }
 
-        for element in model.recursive_child_elements() {
+        for element in model.recursive_child_elements_outside_payload() {
             // The *local* name only, and any namespace: the `SId` namespace of a model holds the
             // values of the `id` attributes of every package the document uses (the convention the
             // Dynamic Structures and Groups packages state for their own `id` attributes).

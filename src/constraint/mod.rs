@@ -79,7 +79,7 @@ mod flux_objective;
 mod gene_product;
 mod gene_product_association;
 mod objective;
-mod validation;
+pub(crate) mod validation;
 
 pub use association::{And, Association, GeneProductRef, Or};
 pub use fbc_reaction::FbcReaction;

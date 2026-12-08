@@ -31,10 +31,12 @@ pub(crate) fn validate_package_rules(
     // that a per-element table cannot express.
     crate::arrays::validation::validate_arrays(root, issues, check)?;
     crate::comp::validation::validate_comp(root, issues, check)?;
+    crate::constraint::validation::validate_fbc(root, issues, check)?;
     crate::distrib::validation::validate_distrib(root, issues, check)?;
     crate::r#dyn::validation::validate_dyn(root, issues, check)?;
     crate::groups::validation::validate_groups(root, issues, check)?;
     crate::multi::validation::validate_multi(root, issues, check)?;
+    crate::qual::validation::validate_qual(root, issues, check)?;
     crate::req::validation::validate_req(root, issues, check)?;
     Ok(())
 }

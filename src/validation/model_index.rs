@@ -92,7 +92,10 @@ impl ModelIndex {
         let Some(model) = root.core_child("model") else {
             return result;
         };
-        for element in model.recursive_child_elements() {
+        // The walk leaves out the content of an `annotation` or a `notes`: a `parameter` written
+        // there is payload, not a parameter of the model, and registering it would let it satisfy
+        // (or shadow) a reference in the model proper.
+        for element in model.recursive_child_elements_outside_payload() {
             let mut core_id = None;
             let mut package_id = None;
             for (key, value) in element.attributes() {

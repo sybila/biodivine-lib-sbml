@@ -509,6 +509,24 @@ fn apply_rule_10102_and_derivatives(
     validate_unique_children(xml_element, issues);
 }
 
+/// [`validate_allowed_attributes`] for one element, with the attribute names of the element.
+///
+/// The callers are the 10102 pass, which asks the question of every typed element, and the two
+/// package passes that have to ask it of an element the type check cannot reach
+/// (`crate::constraint::validation`'s flux-bounds check and `crate::req::validation`'s walk);
+/// collecting the names here keeps the three from spelling the idiom differently.
+pub(crate) fn validate_allowed_attributes_of(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+) {
+    let attributes = xml_element
+        .attributes()
+        .keys()
+        .map(|key| key.to_string())
+        .collect::<Vec<String>>();
+    validate_allowed_attributes(xml_element, &attributes, issues);
+}
+
 /// Validates for a given element that its attributes (keys) are only from predefined set of
 /// attributes (keys). If not, an error is logged in the vector of issues.
 ///
@@ -775,6 +793,62 @@ pub(crate) fn validate_unique_children(xml_element: &XmlElement, issues: &mut Ve
                 issues.push(SbmlIssue::new(rule_id, xml_element, message));
             }
         }
+    }
+}
+
+/// Report the package attributes
+/// [`REQUIRED_ATTRIBUTES`](crate::constants::element::REQUIRED_ATTRIBUTES) requires of
+/// `xml_element` that are absent, for an element the typed walk of this crate does not reach.
+///
+/// The required-attribute half of [`internal_type_check`] asks this question for every element it
+/// type-checks, and it is the report of a missing `fbc:type` on an `<objective>`. Its answer is
+/// gated by [`namespace_is_live`]: the tables state the requirements of the *modelled* version of a
+/// package, so a document that binds another published version is not held to them, and the
+/// question is never asked of its classes.
+///
+/// A class of a package whose attribute-set rules are the *same sentence* in every published
+/// version needs the answer anyway: "an `<objective>` must have the required attributes `fbc:id`
+/// and `fbc:type`" (`fbc-20503`) is what Flux Balance Constraints Version 1, 2 and 3 all say, and
+/// the corpus's `fbc-20503-fail-01-01` and `fbc-20603-fail-01-01`/`-01-02` are Version 1 documents
+/// whose expectation files list those rules. The package pass that walks the elements instead of
+/// the object model ([`crate::constraint::validation`]) is where such a class is checked; this
+/// function is the half of the check the type check cannot supply.
+///
+/// Only a row whose attribute is spelled with a package prefix takes part, because the core rows
+/// are the ones the type check reports for every version: a core requirement is a requirement of
+/// the *core* version the document declares, which the type check resolves, and asking it here as
+/// well would report every core class twice.
+///
+/// The loop is [`internal_type_check`]'s, with the liveness test as the only difference: that one
+/// asks whether the tables apply to the document's version, this one is called only for the
+/// documents where they do not (see `crate::constraint::validation::document`). The message string
+/// and the rule-id resolution are the same on purpose - a reader comparing the two reports of one
+/// mistake should see one shape - so an edit to either belongs in both.
+pub(crate) fn report_missing_required_package_attributes(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+) {
+    let element_name = xml_element.tag_name();
+    let version = document_level_version_or_base(xml_element);
+    let Some(required) = deltas::required_attributes(element_name.as_str(), version) else {
+        return;
+    };
+    for req_attr in required.iter() {
+        let (prefix, name) = separate_prefix_name(req_attr);
+        if prefix.is_empty() {
+            continue;
+        }
+        let namespace = namespace_of_prefix(prefix);
+        let property = SbmlProperty::<String>::new(xml_element, name, namespace, namespace);
+        if property.is_set() {
+            continue;
+        }
+        let message = format!(
+            "Sanity check failed: missing required attribute [{req_attr}] on <{element_name}>."
+        );
+        let rule_id =
+            tag_to_attribute_rule_id(element_name.as_str(), req_attr).unwrap_or("SANITY_CHECK");
+        issues.push(SbmlIssue::new(rule_id, xml_element, message));
     }
 }
 
