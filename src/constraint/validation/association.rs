@@ -68,20 +68,16 @@ impl SbmlValidable for GeneProductRef {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
 
-        // Rule fbc-20908 resolves the reference, so it needs a *value* to resolve. The typed read of
-        // `fbc:geneProduct` is a required property, and this crate's property types report an
-        // unconvertible value as "no value", which makes that read panic when the attribute is
-        // present but is not a valid `SId` (`syntactic/fbc-20904/fbc-20904-fail-01-01-...` is such a
-        // document: the value is `64`). The raw value is therefore converted here, and the reference
-        // rule runs only for a value that is an identifier: the syntax of the value is rule
-        // fbc-20904, which this crate does not implement, and the *absence* of the attribute is rule
-        // fbc-20903, which the type check reports.
-        if let Some(sid) = self
-            .gene_product()
-            .get_raw()
-            .and_then(|it| SId::try_from(it).ok())
-        {
-            apply_rule_fbc_20908(self, issues, sid);
+        // Rule fbc-20908 resolves the reference, so it needs the attribute's value rather than a
+        // converted one: the typed read reports an unconvertible value as "no value" (the property
+        // types of this crate do), which would make the rule silent for exactly the documents that
+        // break it (`syntactic/fbc-20904/fbc-20904-fail-01-01-fbc-20908-...` writes
+        // `fbc:geneProduct="64"`). A value that is not an identifier names no gene product either,
+        // so the raw value is what the rule resolves. The *absence* of the attribute is rule
+        // fbc-20903, which the type check reports, and the syntax of the value is rule fbc-20904,
+        // which this crate does not implement; the suite's document for that rule expects both.
+        if let Some(gene_product) = self.gene_product().get_raw() {
+            apply_rule_fbc_20908(self, issues, &gene_product);
         }
         Ok(())
     }
@@ -121,10 +117,13 @@ impl SbmlValidable for Or {
 
 impl CanTypeCheck for Or {}
 
-pub fn apply_rule_fbc_20908(element: &GeneProductRef, issues: &mut Vec<SbmlIssue>, sid_ref: SId) {
-    let found = element.find_by_sid::<GeneProduct>(&sid_ref);
+pub fn apply_rule_fbc_20908(element: &GeneProductRef, issues: &mut Vec<SbmlIssue>, sid_ref: &str) {
+    let resolves = SId::try_from(sid_ref)
+        .ok()
+        .and_then(|sid| element.find_by_sid::<GeneProduct>(&sid))
+        .is_some_and(|found| found.xml_element().tag_name() == "geneProduct");
 
-    if found.is_none() || found.unwrap().xml_element().tag_name() != "geneProduct" {
+    if !resolves {
         let message = "Attribute [geneProduct] does not refer to an existing GeneProduct element!"
             .to_string();
         issues.push(SbmlIssue::new("fbc-20908", element, message))

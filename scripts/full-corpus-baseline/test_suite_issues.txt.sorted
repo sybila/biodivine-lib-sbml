@@ -846,6 +846,10 @@
       1 fbc-20701/fbc-20701-fail-01-01-sev2-l3v1.xml|fbc-20701|Error
       1 fbc-20702/fbc-20702-fail-01-01-sev2-l3v1.xml|fbc-20702|Error
       1 fbc-20702/fbc-20702-fail-01-02-sev2-l3v1.xml|fbc-20702|Error
+      1 fbc-20703/fbc-20703-fail-01-01-fbc-20705-sev2-l3v1.xml|fbc-20705|Error
+      1 fbc-20703/fbc-20703-fail-01-02-fbc-20705-sev2-l3v1.xml|fbc-20705|Error
+      1 fbc-20704/fbc-20704-fail-01-01-fbc-20706-sev2-l3v1.xml|fbc-20706|Error
+      1 fbc-20704/fbc-20704-fail-01-02-fbc-20706-sev2-l3v1.xml|fbc-20706|Error
       1 fbc-20705/fbc-20705-fail-01-01-sev2-l3v1.xml|fbc-20705|Error
       1 fbc-20705/fbc-20705-fail-01-02-sev2-l3v1.xml|fbc-20705|Error
       1 fbc-20706/fbc-20706-fail-01-01-sev2-l3v1.xml|fbc-20706|Error
@@ -878,6 +882,8 @@
       1 fbc-20715/fbc-20715-fail-01-01-sev2-l3v1.xml|fbc-20715|Error
       1 fbc-20715/fbc-20715-fail-01-02-sev2-l3v1.xml|fbc-20715|Error
       1 fbc-20715/fbc-20715-fail-01-03-sev2-l3v1.xml|fbc-20715|Error
+      1 fbc-20715/fbc-20715-fail-01-04-sev2-l3v1.xml|fbc-20715|Error
+      1 fbc-20715/fbc-20715-fail-01-05-sev2-l3v1.xml|fbc-20715|Error
       1 fbc-20716/fbc-20716-fail-01-01-sev2-l3v1.xml|fbc-20716|Error
       1 fbc-20716/fbc-20716-fail-01-02-sev2-l3v1.xml|fbc-20716|Error
       1 fbc-20801/fbc-20801-fail-01-01-sev2-l3v1.xml|fbc-20803|Error
@@ -893,6 +899,7 @@
       1 fbc-20903/fbc-20903-fail-01-01-sev2-l3v1.xml|not-validated|Informational
       1 fbc-20903/fbc-20903-fail-01-02-sev2-l3v1.xml|fbc-20903|Error
       1 fbc-20903/fbc-20903-fail-01-03-sev2-l3v1.xml|fbc-20903|Error
+      1 fbc-20904/fbc-20904-fail-01-01-fbc-20908-sev2-l3v1.xml|fbc-20908|Error
       1 fbc-20908/fbc-20908-fail-01-01-sev2-l3v1.xml|fbc-20908|Error
       1 fbc-21003/fbc-21003-fail-01-01-sev2-l3v1.xml|fbc-21003|Error
       1 fbc-21003/fbc-21003-fail-01-02-sev2-l3v1.xml|fbc-21003|Error
