@@ -57,12 +57,12 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [comp](#package-comp) | yes | 101 | 59 | 59 | 0 | 42 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
-| [fbc](#package-fbc) | yes | 109 | 47 | 16 | 0 | 62 | rule table |
+| [fbc](#package-fbc) | yes | 109 | 47 | 20 | 0 | 62 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
-| [layout](#package-layout) | yes | 145 | 125 | 58 | 0 | 20 | rule table |
+| [layout](#package-layout) | yes | 145 | 125 | 96 | 0 | 20 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
-| [qual](#package-qual) | yes | 72 | 51 | 28 | 0 | 21 | rule table |
+| [qual](#package-qual) | yes | 72 | 51 | 37 | 0 | 21 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
 | [req](#package-req) | yes | 17 | 12 | 12 | 0 | 5 | module page |
 | [spatial](#package-spatial) | no, out of scope | 336 | 0 | 0 | 0 | 336 | lint |
@@ -170,7 +170,7 @@ not a design decision.
 
 Typed, with a ruled boundary: `src/constraint` types the Version 2 element set (gene products,
 objectives, flux bounds) and reports 47 of the 109 ids the appendix in this checkout uses, of which
-`validated-rules.txt` compares 16. The appendix belongs to the Version 3 sources, and the ids are shared
+`validated-rules.txt` compares 20. The appendix belongs to the Version 3 sources, and the ids are shared
 across the three versions, so the number mixes versions in a way the module can only describe: the 62
 that are not reported are, in decreasing size, the Version 3 rules this crate does not model (the
 user-defined constraints, plus the rules the Version 3 appendix itself retired), the `..01`
@@ -199,7 +199,7 @@ not report consistency rules at all). Read [`crate::groups`](crate::groups) next
 
 ## Package: layout
 
-Typed: `src/layout`, all 28 elements. 125 of its 145 rules are reported and 58 are compared, which is the
+Typed: `src/layout`, all 28 elements. 125 of its 145 rules are reported and 96 are compared, which is the
 widest gap between the two numbers in this table: the module's checks cover the reference attributes of
 every glyph (the `metaidRef` pair, the class's SId reference and the element it has to name, the
 same-element rule that pairs them), the content models, and the `xsi:type` discrimination of the curve
@@ -219,7 +219,7 @@ comment-out ids together, eleven of them). Read
 
 ## Package: qual
 
-Typed: `src/qual`, all 11 elements. 51 of its 72 rules are reported, 28 of them compared: the module
+Typed: `src/qual`, all 11 elements. 51 of its 72 rules are reported, 37 of them compared: the module
 checks the attribute sets, the content models, the value spaces of the enumerated attributes and the
 reference resolution, and the rest need the logical model the transitions define or the document
 pass an identifier rule of the whole model takes (`qual-10301`, the shape `crate::multi`'s
@@ -230,7 +230,7 @@ identifier check has and this package does not). Read
 
 Deliberately out of scope. The package is the instruction set of a renderer: 22 elements and 58
 attributes, more attributes than any other package, and it extends Layout classes whose rules this crate
-does not check (3 of Layout's 145 are compared). No document of the compiled corpus exercises it and
+does not check (96 of Layout's 145 are compared). No document of the compiled corpus exercises it and
 the specification ships seven XML files of which six are usable, so a module would be checked against
 six hand-written examples and would tie this library's release cycle to a drawing standard. That is a
 product decision rather than a budget one, and it belongs to whoever wants rendering here.
