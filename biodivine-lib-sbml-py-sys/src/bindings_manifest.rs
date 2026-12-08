@@ -33,6 +33,7 @@ const IMPLEMENTED_RULES: &[&str] = &[
     "bound-type-member",
     "child",
     "constructor",
+    "depth-limit",
     "document",
     "enum-variant",
     "error-enum",

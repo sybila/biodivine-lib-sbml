@@ -1,3 +1,4 @@
+use crate::cancellation::CancellationCheck;
 use crate::xml::XmlWrapper;
 use biodivine_lib_xml_dom::xml_spec::Text;
 use biodivine_lib_xml_dom::{Document, Element, Namespace, QualifiedName};
@@ -277,34 +278,6 @@ impl XmlElement {
         })
     }
 
-    /// Every descendant element of this element in document order, leaving out the free-form
-    /// payload subobjects and everything inside them.
-    ///
-    /// This is [`XmlElement::recursive_child_elements`] for a caller that treats the elements it
-    /// receives as objects of the SBML model: the content of an `annotation` or a `notes` is XML of
-    /// some other vocabulary ([`XmlElement::is_free_form_payload`]), so a `parameter` or a
-    /// `unitDefinition` written there is not an object of the model and must neither be collected
-    /// nor counted. Filtering the result of [`XmlElement::recursive_child_elements`] instead would
-    /// remove the payload element and keep its content, which is exactly what has to go.
-    ///
-    /// The order is the document order of the retained elements, so a caller that lets a later
-    /// element win over an earlier one keeps the reading it had.
-    pub(crate) fn recursive_child_elements_outside_payload(&self) -> Vec<XmlElement> {
-        let mut result = Vec::new();
-        // A work stack rather than a filtered flat list: the children of a payload element are
-        // never pushed, so the excluded part of the subtree costs nothing. Children are pushed in
-        // reverse so that the stack pops them in document order.
-        let mut pending: Vec<XmlElement> = self.child_elements().into_iter().rev().collect();
-        while let Some(element) = pending.pop() {
-            if element.is_free_form_payload() {
-                continue;
-            }
-            pending.extend(element.child_elements().into_iter().rev());
-            result.push(element);
-        }
-        result
-    }
-
     /// The nearest element at or above this one that has the given local name in an accepted
     /// namespace.
     ///
@@ -387,6 +360,66 @@ impl XmlElement {
             .into_iter()
             .filter(|it| predicate(it))
             .collect()
+    }
+
+    /// Every descendant element of this element in document order, leaving out the free-form
+    /// payload subobjects and everything inside them.
+    ///
+    /// This is [`XmlElement::recursive_child_elements`] for a caller that treats the elements it
+    /// receives as objects of the SBML model: the content of an `annotation` or a `notes` is XML of
+    /// some other vocabulary ([`XmlElement::is_free_form_payload`]), so a `parameter` or a
+    /// `unitDefinition` written there is not an object of the model and must neither be collected
+    /// nor counted. Filtering the result of [`XmlElement::recursive_child_elements`] instead would
+    /// remove the payload element and keep its content, which is exactly what has to go.
+    ///
+    /// The order is the document order of the retained elements, so a caller that lets a later
+    /// element win over an earlier one keeps the reading it had.
+    pub(crate) fn recursive_child_elements_outside_payload(&self) -> Vec<XmlElement> {
+        let mut result = Vec::new();
+        // A work stack rather than a filtered flat list: the children of a payload element are
+        // never pushed, so the excluded part of the subtree costs nothing. Children are pushed in
+        // reverse so that the stack pops them in document order.
+        let mut pending: Vec<XmlElement> = self.child_elements().into_iter().rev().collect();
+        while let Some(element) = pending.pop() {
+            if element.is_free_form_payload() {
+                continue;
+            }
+            pending.extend(element.child_elements().into_iter().rev());
+            result.push(element);
+        }
+        result
+    }
+
+    /// The number of elements on the longest path from this element down to a leaf, this element
+    /// included.
+    ///
+    /// The traversal is iterative (an explicit work stack, not recursion), so measuring a deeply
+    /// nested document cannot overflow the stack. That is what makes the answer usable as a guard:
+    /// the validation passes of this crate walk a document recursively, one stack frame per nesting
+    /// level, so they ask this question first (see
+    /// [`Sbml::validate`](crate::Sbml::validate)'s limit) instead of aborting the process on a
+    /// document that nests deeper than the stack allows.
+    ///
+    /// The walk is a phase of the call that makes it, so it accounts for every element it visits
+    /// through `check` and can be stopped like any other phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of
+    /// the current thread has fired.
+    pub(crate) fn nesting_depth(&self, check: &mut CancellationCheck) -> crate::SbmlResult<usize> {
+        let mut pending: Vec<(XmlElement, usize)> = vec![(self.clone(), 1)];
+        let mut deepest = 0;
+        while let Some((element, depth)) = pending.pop() {
+            check.tick()?;
+            deepest = deepest.max(depth);
+            // Children are pushed as they are: the answer is the deepest path, and a depth-first
+            // order does not matter for a maximum.
+            for child in element.child_elements() {
+                pending.push((child, depth + 1));
+            }
+        }
+        Ok(deepest)
     }
 
     /// Make sure that `namespace` is in scope for this element, declaring it on the element

@@ -249,6 +249,45 @@ removed); what *is* reproducible is the gate the guard exists for: the corpus pa
 (`scripts/corpus_panic_inventory.py`) reports no document, and a document that made the walk panic
 again would be a failing test rather than a silent "no issues".
 
+## A document nested deeper than the walks can go
+
+Every pass of a validation walks the document recursively: the object walk descends object by object,
+each package's document pass has its own recursive walk, and the type check descends through the typed
+view. That is one stack frame per nesting level, and Rust turns a stack overflow into a **`SIGABRT` of
+the process**: a document a caller did not write could kill it, with no report and no error to handle.
+Measured on the release build before the guard existed, the deepest pass overflows at a nesting depth of
+about 13,400 on the 8 MB stack of a Linux main thread, about 1,700 on a 1 MB thread one and about 400 on a
+256 kB one - roughly 1.2 kB of stack per level, with the Distributions uncertainty chain (the shape with
+the most work per level) the first to go at every size.
+
+`Sbml::validate` therefore measures the depth of the document **iteratively**, before the first pass
+runs, and refuses a document deeper than [`MAX_DOCUMENT_DEPTH`](crate::MAX_DOCUMENT_DEPTH) (256
+elements) with [`SbmlError::NestingTooDeep`](crate::SbmlError::NestingTooDeep). The measurement cannot
+overflow the stack itself, and at the limit every document shape measured - the Distributions chain
+included - validates on a thread stack of about 170 kB, which is an eighth of the 2 MB a spawned thread
+gets by default; the depth headroom is about 1.5 times, since the same walks survive to a depth of
+about 400 on a 256 kB stack. The figures are one machine's release build and the constant's own
+documentation carries the table. The deepest document of the SBML syntactic corpus is 12 elements deep,
+so the guard costs no real document anything.
+
+The alternatives were considered and rejected for this release:
+
+* **Rewriting the walks iteratively.** The eleven document-wide passes could each take an explicit work
+  stack, but the *per-object* walk (`SbmlValidable::validate_object`) and the type check are trait
+  methods that recurse through the typed model, and there is one implementation per class in the crate.
+  Making those iterative is a redesign of the validation layer, not a fix; a partial rewrite would leave
+  the deepest shape (a nested package document) exactly as unsafe as before.
+* **Growing the stack on demand** (a `stacker`-style crate at the recursion sites). It works, and it is
+  probably where this crate should end up, but it is a new dependency on the hot path of every
+  validation, and the decision to take it belongs with the rest of the dependency policy.
+* **Letting the process abort** and documenting the depth as a limitation. A library that aborts on
+  hostile input has a denial of service, not a documented limit.
+
+When the walks become iterative or stack-growing, the guard goes away and `NestingTooDeep` joins
+[`SbmlError::UnsupportedLevel`](crate::SbmlError::UnsupportedLevel) as a variant that is no longer
+returned; because `SbmlError` is `#[non_exhaustive]`, a caller already matches it with a wildcard arm, so
+withdrawing the variant later does not break one.
+
 ## The level/version delta mechanism
 
 A version difference is written down once, in `src/constants/deltas.rs`, as a row of one of the delta

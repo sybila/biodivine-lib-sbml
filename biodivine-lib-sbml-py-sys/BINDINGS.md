@@ -31,7 +31,7 @@ fails when they do not add up to the inventory.
 | rule | matches | status | python surface | reason | items |
 | --- | --- | --- | --- | --- | --- |
 | `foreign` | an item re-exported from another crate | **bound** | {n/a: the other crate binds it} | The item is not this crate's type: `biodivine-lib-xml-dom` declares it, and its own `_sys` crate binds it. Python sees the one class of that crate (`biodivine_sys.xml_dom`), which is what makes the two libraries share document types instead of duplicating them. | 1 |
-| `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 18 |
+| `document` | `Sbml` and its members | **bound** | `Sbml` / `Sbml.<member>` | The document handle: reading, writing, level/version, the model child and validation. | 19 |
 | `wrapper-type` | a `#[sbml_object]` wrapper type | **bound** | `<Name>` | A thin wrapper over one XML element; Python gets one class per wrapper, holding the same element, with the accessors of the Rust type. | 108 |
 | `property` | a typed attribute accessor (returns a property view) | **bound** | `<Owner>.<name>` (get/set) | A property view is a *borrowed* Rust handle (a lifetime into the element it reads), which cannot cross into Python. The binding therefore flattens the accessor into a getter and a setter that call the same `get_checked`/`set` (or `get`/`set_some`) pair, so the Rust signature and the Python name differ but the behaviour does not. | 261 |
 | `child` | a typed child accessor (returns a child view) | **bound** | `<Owner>.<name>` (get) + `<Owner>.create_<name>` (get-or-create) | Like a property: a child view borrows the parent element, so the binding flattens it into a getter that returns the typed child class (or `None`) and a `create_<name>` method that is the `get_or_create` call of the Rust view. | 102 |
@@ -62,11 +62,12 @@ fails when they do not add up to the inventory.
 | `namespace-const` | a namespace constant | **bound** | module constant | The namespace prefixes and URLs are data an extension needs; they are module-level constants of the Python module, as `(prefix, url)` strings. | 30 |
 | `root-namespaces` | `SBML_ROOT_NAMESPACES` and the package namespace URL tables | **bound** | module constant | The published SBML root namespaces and the per-package URL tables, as frozen sets of strings (the identity matrix the model-resolution rules use). | 11 |
 | `version-const` | `VERSION` | **bound** | `__version__` | The version of the library crate, so that a consumer reports the number the library declares instead of repeating it; the Python module exposes it as `__version__`. | 1 |
+| `depth-limit` | `MAX_DOCUMENT_DEPTH` | **bound** | module constant | The deepest element nesting the validation accepts. A caller that has to report why a document was refused reads the number from here instead of repeating it; the error itself (`SbmlNestingDepthError`) carries both the depth it met and the limit. | 1 |
 | `free-fn` | a free function | **bound** | module function | A plain function over values the binding exposes (namespace URLs, elements), so it maps to a module-level Python function of the same name. | 6 |
 | `validation-issue` | `SbmlIssue` | **bound** | `SbmlIssue` | One finding of a validation pass: rule id, kind, severity, message and the element it was found on, with Python accessors and a readable `__repr__`. | 1 |
 | `rule-set` | `RuleSet` / `RuleDescriptor` | **bound** | `RuleSet` / `RuleDescriptor` | The rule table as data: an extension (or a curious user) can read the id, kind, severity and summary of every rule this crate reports. `RuleSet::CORE` is a class attribute. | 2 |
 | `value-enum` | a value enumeration | **bound** | Python class with the variants as attributes | The variants are values that appear in attributes (`BaseUnit::Metre`, `FbcType::Linear`), so Python gets the variant names as attributes and converts to and from the strings the document uses. | 19 |
-| `error-enum` | the error type | **bound** | exception hierarchy | `SbmlError` is how a failed read or write is reported; each variant becomes an exception class (with the XML and I/O causes as their own exceptions), because Python reports failures by raising. | 6 |
+| `error-enum` | the error type | **bound** | exception hierarchy | `SbmlError` is how a failed read or write is reported; each variant becomes an exception class (with the XML and I/O causes as their own exceptions), because Python reports failures by raising. | 7 |
 | `error-variant` | a variant of the extension error | **not bound** | - (the class exposes the questions, not the variants) | The variants carry data and are built by the library when a cast fails; a Python caller asks `ExtensionError.package` and `ExtensionError.is_not_declared` instead of comparing variants. | 3 |
 | `enum-variant` | a variant of a bound enumeration | **bound** | class attribute of the enumeration | One value of an enumeration that Python exposes; see the enumeration's own rule. | 175 |
 | `units-plumbing` | a property-view plumbing member of `SbmlUnits` | **not bound** | - (`SbmlUnits` performs the same call) | How the Rust view resolves its attribute (`qualified_name`, `simple_name`, `get_raw`, `set_raw`). The Python class offers `get`, `set`, `set_raw`, `get_raw`, `is_set`, `clear` and `element` instead, so nothing is lost and no namespace machinery leaks into Python. | 2 |
@@ -96,11 +97,11 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6722 items** in total, of which **3369 are bound** and **3353 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6725 items** in total, of which **3372 are bound** and **3353 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **6192** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **530** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6192 + 12 + 530 - 12 = 6722.
+The three parts add up to that total: **6195** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **530** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6195 + 12 + 530 - 12 = 6725.
 
-The second, independent measure is a scan of the crate sources, which finds 652 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 66 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
+The second, independent measure is a scan of the crate sources, which finds 653 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 68 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
 ### Items
 
@@ -125,6 +126,7 @@ The second, independent measure is a scan of the crate sources, which finds 652 
 | `FBC_NAMESPACE_URLS` | constant | bound | FBC_NAMESPACE_URLS | `root-namespaces` |
 | `GROUPS_NAMESPACE_URLS` | constant | bound | GROUPS_NAMESPACE_URLS | `root-namespaces` |
 | `LAYOUT_NAMESPACE_URLS` | constant | bound | LAYOUT_NAMESPACE_URLS | `root-namespaces` |
+| `MAX_DOCUMENT_DEPTH` | constant | bound | MAX_DOCUMENT_DEPTH | `depth-limit` |
 | `MULTI_NAMESPACE_URLS` | constant | bound | MULTI_NAMESPACE_URLS | `root-namespaces` |
 | `NS_ARRAYS` | constant | bound | NS_ARRAYS | `namespace-const` |
 | `NS_COMP` | constant | bound | NS_COMP | `namespace-const` |
@@ -236,6 +238,7 @@ The second, independent measure is a scan of the crate sources, which finds 652 
 | `Sbml::clone_to_uninit` | method (CloneToUninit) | not bound | - | `standard` |
 | `Sbml::declared_package_prefix` | method | bound | Sbml.declared_package_prefix | `document` |
 | `Sbml::declares_modelled_package` | method | bound | Sbml.declares_modelled_package | `document` |
+| `Sbml::declares_package` | method | bound | Sbml.declares_package | `document` |
 | `Sbml::default` | method (Default) | not bound | - | `standard` |
 | `Sbml::dimensions` | method (SBase) | bound | Sbml.dimensions | `trait-accessor` |
 | `Sbml::element_names` | method (SbmlObject) | bound | Sbml.element_names | `sbml-object-identity` |
@@ -279,6 +282,7 @@ The second, independent measure is a scan of the crate sources, which finds 652 
 | `SbmlError::Cancelled` | variant | bound | SbmlCancelledError | `error-enum` |
 | `SbmlError::Error` | associatedtype (TryFrom) | not bound | - | `standard` |
 | `SbmlError::Io` | variant | bound | SbmlIoError | `error-enum` |
+| `SbmlError::NestingTooDeep` | variant | bound | SbmlNestingDepthError | `error-enum` |
 | `SbmlError::NotSbmlDocument` | variant | bound | SbmlDocumentError | `error-enum` |
 | `SbmlError::UnsupportedLevel` | variant | bound | SbmlUnsupportedLevelError | `error-enum` |
 | `SbmlError::Xml` | variant | bound | SbmlXmlError | `error-enum` |

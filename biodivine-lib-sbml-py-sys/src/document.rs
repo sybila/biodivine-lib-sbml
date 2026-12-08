@@ -621,6 +621,8 @@ impl PySbml {
     ///
     /// Raises:
     ///     SbmlCancelledError: if a cancellation trigger fires.
+    ///     SbmlNestingDepthError: if the document nests deeper than the library validates, which is
+    ///         refused because the recursive validation passes would overflow the stack.
     ///     BaseException: whatever a Python signal handler raises to interrupt the walk.
     fn validate(&self, py: Python<'_>) -> PyResult<Vec<PySbmlIssue>> {
         let document = self.inner.clone();

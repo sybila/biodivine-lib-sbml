@@ -288,6 +288,30 @@ pub enum SbmlError {
         /// The version the document declares.
         version: u32,
     },
+    /// The document nests deeper than [`Sbml::validate`] accepts.
+    ///
+    /// The validation passes of this crate walk a document recursively - the object walk, the
+    /// document-wide passes of the packages and the type check all descend one stack frame per
+    /// nesting level - so a document nested deeper than the thread's stack allows would overflow it,
+    /// and a Rust stack overflow **aborts the process** instead of returning. Rather than abort on
+    /// input a caller did not write, the crate measures the nesting depth iteratively before the
+    /// first pass runs ([`XmlElement`]) and refuses a document
+    /// that is deeper than the limit [`MAX_DOCUMENT_DEPTH`] states.
+    ///
+    /// The document itself is not broken: it reads, it serializes, and its typed accessors work. A
+    /// caller that has to process such a document can read it and walk the parts it needs instead of
+    /// validating the whole of it. The variant carries both numbers, so a caller can report the
+    /// limit it met without repeating the constant.
+    #[error(
+        "The document nests {depth} elements deep, which exceeds the {limit} element depth this \
+         library validates."
+    )]
+    NestingTooDeep {
+        /// The nesting depth of the document, in elements (its `<sbml>` root included).
+        depth: usize,
+        /// The deepest nesting the crate validates, in elements.
+        limit: usize,
+    },
     /// An I/O error occurred while reading a document from a file or writing one to a file.
     ///
     /// The failure is of the file itself (it does not exist, it cannot be opened, the disk is
@@ -307,6 +331,72 @@ pub type SbmlResult<T> = Result<T, SbmlError>;
 /// It is exposed so that a consumer which reports it (the Python bindings report it as
 /// `biodivine.sbml.__version__`) reads the number from the crate itself instead of repeating it.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The deepest element nesting [`Sbml::validate`] accepts; a deeper document is refused with
+/// [`SbmlError::NestingTooDeep`] instead of being validated.
+///
+/// # Why a limit exists
+///
+/// Every pass of the validation walks the document recursively: the object walk descends object by
+/// object, each package's document pass descends through its own recursive walk, and the type check
+/// descends through the typed view ([the design page](crate::documentation::design) describes the
+/// phases). One
+/// stack frame per nesting level is used, and Rust turns a stack overflow into a `SIGABRT` of the
+/// whole process rather than into an error a caller can handle, so a document a caller did not write
+/// must not be able to reach the recursive passes at an arbitrary depth. The depth is therefore
+/// measured iteratively before the first pass runs, and a document that is deeper than this limit is
+/// reported as [`SbmlError::NestingTooDeep`].
+///
+/// # Why this number
+///
+/// The limit has to hold for the smallest stack the crate can meet, because a library cannot see how
+/// much stack its caller left. Measured on this crate's release build (one machine; the depth at
+/// which a stack overflow happens varies with the platform and the frame size by roughly ten to
+/// twenty percent), where the deepest pass of the validation overflows and the process `SIGABRT`s:
+///
+/// | thread stack | nesting depth that overflows |
+/// | --- | --- |
+/// | 256 kB | about 400 (the Distributions uncertainty chain; about 430 for a payload chain) |
+/// | 512 kB | about 840 |
+/// | 1 MB | about 1,700 |
+/// | 8 MB (a Linux main thread) | about 13,400 |
+///
+/// That is roughly 1.2 kB of stack per nesting level. The limit is stated from the other end: a
+/// document **at** the limit of 256 levels validates, for every document shape measured, on a thread
+/// stack of about 170 kB (it fails at 165 kB), which is an eighth of the 2 MB a spawned thread gets by
+/// default. The depth headroom is smaller and worth naming: on a 256 kB stack the same walks survive
+/// to a depth of about 400, so the limit sits at about two thirds of what the smallest stack measured
+/// can take, and a caller that hands the library a stack of 128 kB or less should not expect a
+/// document at the limit to fit.
+///
+/// The number is not a statement about real documents: the deepest document of the SBML syntactic
+/// test suite (7,825 documents) nests 12 elements deep, so the limit is more than twenty times the
+/// deepest document measured there. A document deeper than 256 elements is either produced by a
+/// runaway writer or made to attack the process, and for both an error is more useful than an abort.
+///
+/// # Example
+///
+/// ```
+/// use biodivine_lib_sbml::{Sbml, SbmlError, MAX_DOCUMENT_DEPTH};
+///
+/// // A document nested deeper than the limit: a chain of XHTML `div` elements inside a `notes`
+/// // object. It is well-formed XML and reads like any other document.
+/// let mut document = String::from(
+///     r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+///          <model id="m"><notes><body xmlns="http://www.w3.org/1999/xhtml">"#,
+/// );
+/// let depth = MAX_DOCUMENT_DEPTH + 1;
+/// document.push_str(&"<div>".repeat(depth));
+/// document.push_str(&"</div>".repeat(depth));
+/// document.push_str("</body></notes></model></sbml>");
+///
+/// let sbml = Sbml::read_str(&document).expect("the document is well-formed XML");
+/// let error = sbml.validate().expect_err("the document is too deep to validate");
+/// // The report names both numbers, so a caller does not have to repeat the constant.
+/// assert!(matches!(error, SbmlError::NestingTooDeep { .. }));
+/// println!("{error}");
+/// ```
+pub const MAX_DOCUMENT_DEPTH: usize = 256;
 
 /// Convert an error from the underlying XML layer into an [`SbmlError`].
 ///
@@ -688,11 +778,21 @@ impl Sbml {
     /// trigger registered for a long-running operation is expected to cover every step of it; every
     /// phase of the call shares one countdown (see [the design page](crate::documentation::design)).
     ///
+    /// ## Depth
+    ///
+    /// The passes of this call walk the document recursively, so a document nested deeper than the
+    /// stack allows cannot be validated: the walks would overflow it, and a Rust stack overflow
+    /// aborts the process. A document deeper than [`MAX_DOCUMENT_DEPTH`] elements is therefore
+    /// refused with [`SbmlError::NestingTooDeep`] before the first pass runs, which is reported
+    /// instead of the process dying. See [`MAX_DOCUMENT_DEPTH`] for the measurements behind the
+    /// number.
+    ///
     /// # Errors
     ///
     /// Returns [`SbmlError::Cancelled`] if a cancellation trigger registered on the current thread
-    /// has fired. A document that violates rules of the specification is *not* an error: it is
-    /// reported through the returned issues.
+    /// has fired, and [`SbmlError::NestingTooDeep`] if the document nests deeper than
+    /// [`MAX_DOCUMENT_DEPTH`]. A document that violates rules of the specification is *not* an
+    /// error: it is reported through the returned issues.
     pub fn validate(&self) -> SbmlResult<Vec<SbmlIssue>> {
         self.validate_with(&[])
     }
@@ -730,10 +830,17 @@ impl Sbml {
     /// rule, so that a library lint cannot turn a document the suite expects to pass into a
     /// mismatch - builds that union itself and asks it, in the same way the built-in run does.
     ///
+    /// ## Depth
+    ///
+    /// As [`Sbml::validate`], the depth of the document is measured before the first pass and a
+    /// document deeper than [`MAX_DOCUMENT_DEPTH`] is refused: an extension check receives a report
+    /// of the built-in phases, and those phases are the recursive ones.
+    ///
     /// # Errors
     ///
     /// Returns [`SbmlError::Cancelled`] if a cancellation trigger registered on the current thread
-    /// has fired, including one that fires inside a package's check.
+    /// has fired, including one that fires inside a package's check, and
+    /// [`SbmlError::NestingTooDeep`] if the document nests deeper than [`MAX_DOCUMENT_DEPTH`].
     pub fn validate_with(
         &self,
         extensions: &[&dyn ExtensionValidation],
@@ -744,6 +851,18 @@ impl Sbml {
         // The first step of the call consults the triggers, before any phase does any work: a
         // trigger that has already fired aborts the call instead of producing a report.
         check.tick()?;
+
+        // The passes below are recursive (one stack frame per nesting level), so the nesting depth
+        // is measured first - iteratively, so that the measurement itself cannot overflow - and a
+        // document that is too deep for them is refused instead of aborting the process
+        // (`MAX_DOCUMENT_DEPTH` carries the measurements and the reasoning).
+        let depth = self.sbml_root.nesting_depth(&mut check)?;
+        if depth > MAX_DOCUMENT_DEPTH {
+            return Err(SbmlError::NestingTooDeep {
+                depth,
+                limit: MAX_DOCUMENT_DEPTH,
+            });
+        }
 
         self.type_check(&mut issues, &mut check)?;
 
@@ -879,7 +998,7 @@ mod tests {
     };
     use crate::{
         CancellationCheck, ExtensionValidation, RuleDescriptor, RuleSet, Sbml, SbmlIssue,
-        SbmlIssueSeverity, SbmlResult,
+        SbmlIssueSeverity, SbmlResult, MAX_DOCUMENT_DEPTH,
     };
     use std::path::Path;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1279,6 +1398,63 @@ mod tests {
             .write_path(path.to_str().expect("a path"))
             .expect_err("a path in a directory that does not exist cannot be written");
         assert!(matches!(error, crate::SbmlError::Io(_)), "{error:?}");
+    }
+
+    /// A document of the given nesting depth, made of a chain of XHTML `div` elements inside a
+    /// `notes` object: the shape a payload can have, and the cheapest one to build to a depth.
+    fn nested_document(depth: usize) -> String {
+        // The `<sbml>` root, the `<model>`, the `<notes>` and its `<body>` are the four elements
+        // above the chain, so the document is `depth` deep when the chain has `depth - 4` elements.
+        let chain = depth - 4;
+        let mut document = String::from(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m"><notes><body xmlns="http://www.w3.org/1999/xhtml">"#,
+        );
+        document.push_str(&"<div>".repeat(chain));
+        document.push_str(&"</div>".repeat(chain));
+        document.push_str("</body></notes></model></sbml>");
+        document
+    }
+
+    /// The depth guard is a limit, not an estimate: a document at the limit is validated, one
+    /// element deeper is refused.
+    ///
+    /// The validation passes walk a document recursively, so before this guard a deep document
+    /// overflowed the stack and the process aborted with `SIGABRT` instead of returning a report.
+    /// The guard measures the depth iteratively first, which is why the error names the measured
+    /// depth rather than the limit alone.
+    #[test]
+    fn a_document_at_the_depth_limit_is_validated_and_a_deeper_one_is_refused() {
+        let sbml = Sbml::read_str(&nested_document(MAX_DOCUMENT_DEPTH))
+            .expect("the document is well-formed XML");
+        assert!(
+            sbml.validate().is_ok(),
+            "a document at the limit is validated, which is what makes the limit safe"
+        );
+
+        let too_deep = MAX_DOCUMENT_DEPTH + 1;
+        let sbml =
+            Sbml::read_str(&nested_document(too_deep)).expect("the document is well-formed XML");
+        let error = sbml.validate().expect_err("one element deeper is refused");
+        assert!(
+            matches!(
+                error,
+                crate::SbmlError::NestingTooDeep { depth, limit }
+                    if depth == too_deep && limit == MAX_DOCUMENT_DEPTH
+            ),
+            "the error carries the measured depth and the limit: {error:?}"
+        );
+
+        // The document is not broken: it reads and it serializes (the serializer is iterative), so
+        // a caller that only has to walk it can still do so.
+        let text = sbml
+            .to_xml_string()
+            .expect("a deeply nested document still serializes");
+        assert_eq!(
+            text.matches("<div").count(),
+            too_deep - 4,
+            "the serializer writes every element of the document"
+        );
     }
 
     /// Reading a document through the XML layer honours a `cancel-this` trigger: a trigger that
@@ -2113,11 +2289,12 @@ mod tests {
     /// fires on a *later* consultation aborts the call after the walk has already accounted for
     /// more than a thousand steps.
     ///
-    /// The document has 800 `<parameter>` elements, so the call accounts for about 3200 steps —
-    /// one per element in the type check, one per element in each of the two document-level lint
-    /// walks and one per object in the rule-by-rule walk — and therefore consults the triggers at
-    /// the first step of the call and then about every 1024 steps. A trigger that fires on the
-    /// second consultation can therefore only be seen by a tick *inside* a walk.
+    /// The document has 800 `<parameter>` elements, so the call accounts for about 4000 steps —
+    /// one for the depth measurement, one per element in the type check, one per element in each of
+    /// the two document-level lint walks and one per object in the rule-by-rule walk — and therefore
+    /// consults the triggers at the first step of the call and then about every 1024 steps. A
+    /// trigger that fires on the second consultation can therefore only be seen by a tick *inside*
+    /// a walk.
     ///
     /// Only the error is asserted, not the step at which it was produced: the countdown is shared
     /// by all phases, so the exact step (and therefore the phase that supplies it) is an
