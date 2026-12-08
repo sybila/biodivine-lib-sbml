@@ -55,6 +55,14 @@ impl XmlDefault for Unit {
 /// Every variant's name is its written form, so the type round-trips through `Display` and
 /// `FromStr`, and each name is a valid [`SId`], which is what a property that takes a unit
 /// (an `SId` naming a `UnitDefinition` or one of these names) is checked against.
+///
+/// The variants are the units of SBML Level 3, which is the version this crate writes. A published
+/// version of Level 2 differs in two places, and the validation layer states both as a version delta
+/// rather than as a second enumeration
+/// (`crate::constants::deltas::ATTRIBUTE_VALUE_DELTAS`): `avogadro` is a base unit from Level 3 on,
+/// and Level 2 Version 1 lists `Celsius`, which Version 2 removed. A reader that has to accept a
+/// Level 2 document's `kind` reads it through that delta (the `base_unit` arm of the type check),
+/// not through this type alone; the spellings `litre` and `metre` are the ones every level uses.
 #[derive(Debug, Display, EnumString, PartialEq, Eq, Hash, Clone, Copy)]
 pub enum BaseUnit {
     /// The `ampere` value.

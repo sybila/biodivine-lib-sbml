@@ -8,7 +8,7 @@ use crate::constants::namespaces::{
 use crate::constants::package_value_rules;
 use crate::constants::version::document_level_version_or_base;
 use crate::constraint::FbcType;
-use crate::core::SId;
+use crate::core::{BaseUnit, SId};
 use crate::groups::GroupKind;
 use crate::multi::{BindingStatus, Relation};
 use crate::qual::{Sign, TransitionInputEffect, TransitionOutputEffect};
@@ -19,6 +19,7 @@ use crate::xml::{
 use crate::SbmlResult;
 use crate::{Sbml, SbmlIssue};
 use std::collections::{HashMap, HashSet};
+use std::str::FromStr;
 
 /// Denotes an element that possesses a way to self-test against the most critical checks: the
 /// element-local type check of [`type_check_problems`], together with the objects it contains.
@@ -162,6 +163,7 @@ pub(crate) const ATTRIBUTE_TYPE_NAMES: &[&str] = &[
     "int",
     "double",
     "boolean",
+    "base_unit",
     "sid",
     "fbc_type",
     "group_kind",
@@ -195,6 +197,7 @@ fn type_check_of_attribute(
         "int" => read_attribute::<i32>(xml_element, attribute),
         "double" => read_attribute::<f64>(xml_element, attribute),
         "boolean" => read_attribute::<bool>(xml_element, attribute),
+        "base_unit" => read_base_unit(xml_element, attribute),
         "sid" => read_attribute::<SId>(xml_element, attribute),
         "fbc_type" => read_attribute::<FbcType>(xml_element, attribute),
         "group_kind" => read_attribute::<GroupKind>(xml_element, attribute),
@@ -489,6 +492,72 @@ fn read_attribute<T: XmlPropertyType>(
     OptionalSbmlProperty::<T>::new(xml_element, name, namespace, namespace)
         .get_checked()
         .err()
+}
+
+/// The error of the typed read of a *closed-token-set* attribute of `xml_element`, if it is not one
+/// of the tokens the document's level and version admit.
+///
+/// One attribute is read this way: `unit@kind`, whose type `base_unit` is the enumeration of rule
+/// `20410` rather than a lexical space (`crate::constants::element::ATTRIBUTE_TYPES`). The read is
+/// the typed one of [`read_attribute`] - the same namespace gate, and the same `BaseUnit` parse for
+/// every token the enumeration of this crate lists - and the version's
+/// [`crate::constants::deltas::ATTRIBUTE_VALUE_DELTAS`] row is what a published version adds to that
+/// enumeration or takes back out of it: Level 2 Version 1 admits `Celsius`, and no version of
+/// Level 2 admits `avogadro`.
+///
+/// # Case
+///
+/// A Level 3 document's token is compared exactly: rule `20410` requires the syntax of `UnitSId`,
+/// which "is case-sensitive" (Section 3.1.1). A Level 2 document's token is compared without regard
+/// to case, because `UnitKind` is an XML enumeration there rather than a `UnitSId`, and the one
+/// corpus document that exercises the level's capitalised entry spells it in lowercase
+/// (`syntactic/20412/20412-pass-00-02-sev1-l2v1.xml` writes `kind="celsius"` and the suite expects
+/// no report about it). The crate reads a closed package token set the same lenient way
+/// (`crate::distrib`'s `UncertKind`).
+fn read_base_unit(xml_element: &XmlElement, attribute: &'static str) -> Option<String> {
+    let (prefix, name) = separate_prefix_name(attribute);
+    let namespace = namespace_of_prefix(prefix);
+    if !namespace_is_live(xml_element, namespace) {
+        return None;
+    }
+    // The value is read as text, because the question is not only whether the `BaseUnit` parse
+    // succeeds but also whether the document's version is one that lists the token at all.
+    let value = OptionalSbmlProperty::<String>::new(xml_element, name, namespace, namespace)
+        .get_checked()
+        .ok()
+        .flatten()?;
+    let version = document_level_version_or_base(xml_element);
+    let folded = version.level() == 2;
+    // The token the comparison works on, and the test for one of the delta row's names. In Level 2
+    // both sides are folded, so the schema's `Celsius` matches the document's `celsius`.
+    let token = if folded {
+        value.to_ascii_lowercase()
+    } else {
+        value.clone()
+    };
+    let named = |it: &str| {
+        if folded {
+            it.to_ascii_lowercase() == token
+        } else {
+            it == token
+        }
+    };
+    let delta = deltas::attribute_value_delta(xml_element.tag_name().as_str(), version);
+    if delta.is_some_and(|row| row.removed.iter().any(|it| named(it))) {
+        return Some(format!(
+            "Value `{value}` is not a base unit of SBML Level {} Version {}",
+            version.level(),
+            version.version()
+        ));
+    }
+    if BaseUnit::from_str(&token).is_ok()
+        || delta.is_some_and(|row| row.added.iter().any(|it| named(it)))
+    {
+        return None;
+    }
+    Some(format!(
+        "Value `{value}` does not represent a valid base unit"
+    ))
 }
 
 /// ### Rule 10102
@@ -1889,6 +1958,93 @@ mod tests {
         );
         assert!(l3v2.contains("21110"), "Version 2 forbids `fast`: {l3v2:?}");
         assert!(!l3v2.contains("21109"), "Version 2 has no 21109: {l3v2:?}");
+    }
+
+    /// A `<unit>` whose `kind` is not a base unit reports rule `20410`, and the set of base units is
+    /// the *document's* set: the row that types the attribute is one row of the element table, but
+    /// the tokens it admits are a version delta
+    /// ([`crate::constants::deltas::ATTRIBUTE_VALUE_DELTAS`]).
+    ///
+    /// Both directions are pinned for each version, because a check that reports a legal document is
+    /// worse than the missing rule it replaces: `litre` and `metre` are the spellings of Level 2 *and*
+    /// of Level 3, `Celsius` is a Level 2 Version 1 value only, and `avogadro` enters in Level 3. The
+    /// corpus states the same table (`syntactic/20410`): `20410-fail-01-03` writes `meter` under
+    /// Level 2 Version 1, `-01-04` writes `liter` under Level 2 Version 2, `-01-20` and `-01-24` write
+    /// `avogadro` under Level 2 Versions 4 and 5, and `20410-pass-00-02`/`-00-03` write `liter` and
+    /// `meter` under Level 1, which the crate does not model.
+    #[test]
+    fn a_unit_kind_is_reported_under_the_base_units_of_its_own_version() {
+        // `kind` is the only part of the fixture that varies: the rest is a unit definition that
+        // satisfies every other rule of its version.
+        let document = |namespace: &str, level: u32, version: u32, kind: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="{namespace}" level="{level}" version="{version}">
+  <model>
+    <listOfUnitDefinitions>
+      <unitDefinition id="u">
+        <listOfUnits>
+          <unit kind="{kind}" exponent="1" scale="0" multiplier="1"/>
+        </listOfUnits>
+      </unitDefinition>
+    </listOfUnitDefinitions>
+  </model>
+</sbml>"#
+            )
+        };
+        const L2V1: &str = "http://www.sbml.org/sbml/level2";
+        const L2V2: &str = "http://www.sbml.org/sbml/level2/version2";
+        const L2V4: &str = "http://www.sbml.org/sbml/level2/version4";
+        const L3V1: &str = "http://www.sbml.org/sbml/level3/version1/core";
+        const L3V2: &str = "http://www.sbml.org/sbml/level3/version2/core";
+
+        // The value that is a base unit of no version, and the one that is a base unit of every
+        // version of Level 3: the report and its control.
+        let reported = rules_of(&document(L3V2, 3, 2, "gg"));
+        assert!(
+            reported.contains("20410"),
+            "`gg` is no base unit: {reported:?}"
+        );
+        assert!(
+            !reported.contains("SANITY_CHECK"),
+            "the specification states the rule, so the lint is not the report: {reported:?}"
+        );
+        for kind in ["mole", "litre", "metre", "avogadro", "dimensionless"] {
+            let rules = rules_of(&document(L3V2, 3, 2, kind));
+            assert!(
+                rules.is_empty(),
+                "`{kind}` is a base unit of Level 3 Version 2: {rules:?}"
+            );
+        }
+        assert!(
+            rules_of(&document(L3V1, 3, 1, "avogadro")).is_empty(),
+            "Level 3 Version 1 has the same 33 base units as Version 2"
+        );
+
+        // Level 2 spells the two spellings of the corpus the same way Level 3 does, and adds the one
+        // the crate cannot take from its `BaseUnit` type.
+        for (namespace, level, version, kind, is_legal) in [
+            (L2V1, 2, 1, "metre", true),
+            (L2V1, 2, 1, "litre", true),
+            (L2V1, 2, 1, "Celsius", true),
+            (L2V4, 2, 4, "metre", true),
+            (L2V1, 2, 1, "Celsius", true),
+            (L2V1, 2, 1, "meter", false),
+            (L2V1, 2, 1, "liter", false),
+            (L2V1, 2, 1, "avogadro", false),
+            (L2V2, 2, 2, "avogadro", false),
+            (L2V2, 2, 2, "Celsius", false),
+            (L2V4, 2, 4, "liter", false),
+            (L3V2, 3, 2, "liter", false),
+            (L3V2, 3, 2, "meter", false),
+        ] {
+            let rules = rules_of(&document(namespace, level, version, kind));
+            assert_eq!(
+                rules.contains("20410"),
+                !is_legal,
+                "`{kind}` in Level {level} Version {version}: {rules:?}"
+            );
+        }
     }
 
     /// The Level 2 `species@charge` is still typed, by the delta row, and it reports the library's

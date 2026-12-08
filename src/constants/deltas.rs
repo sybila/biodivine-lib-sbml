@@ -342,6 +342,41 @@ pub(crate) static ATTRIBUTE_TYPE_DELTAS: Map<&str, &[TypeDelta]> = phf_map! {
     "unit" => &[TypeDelta { versions: L2_V1, added: &[("offset", "double")], removed: &[] }],
 };
 
+/// The per-element deltas of the *closed value set* of an enum-typed attribute.
+///
+/// The two tables above state which attributes an element has and what type each one has. Where
+/// that type is a closed set of tokens the specification enumerates (`BaseUnit` is the set of base
+/// units a `unit`'s `kind` names, rule `20410`), a published version can add a token to the set or
+/// take one back out, and this table states those differences. The shape is [`NameDelta`] because
+/// the statement is the same statement - `added` is what the version has and the type does not,
+/// `removed` is what the type has and the version does not - even though the names here are the
+/// *values* of an attribute rather than element, attribute or child names.
+///
+/// The rows of one element must be disjoint in versions: the accessor answers with the single row
+/// that applies to the document's level and version, and a test pins that no version is claimed
+/// twice. A version no row mentions takes the type's set unchanged, which is the Level 3 case:
+/// rule `20410` enumerates the same 33 units in Version 1 and Version 2.
+pub(crate) static ATTRIBUTE_VALUE_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
+    "unit" => &[
+        // Level 2 Version 1 lists `Celsius` among the values of `kind`
+        // (`sbml-level-2/version-1/final/sbml-level-2.tex`, Table `tab:unitkind`), and Level 2
+        // Version 2 removed it: the value is in no later table, and its departure is the change
+        // `sbml-level-2/version-2/final/sbml-level-2-version-2.tex` (the changes appendix) records
+        // for the enumeration.
+        // `Celsius` is not a `BaseUnit` variant (the crate writes Level 3), so the row is what
+        // admits the value for a Version 1 document.
+        NameDelta { versions: L2_V1, added: &["Celsius"], removed: &["avogadro"] },
+        // Level 2 Versions 2 to 5 list the 32 units of Level 2 (`sbml-level-2/version-5/spec/
+        // components.tex`, Table `tab:unitkind`): the same set as Level 3 without `avogadro`,
+        // which enters the enumeration in Level 3 and which the corpus's two Level 2 documents
+        // that write it expect to be reported. The two spellings that differ between the levels
+        // are *not* a delta: `litre` and `metre` are the Level 2 spellings, and they are also the
+        // Level 3 ones, so `liter` and `meter` are invalid in both (the corpus states it for
+        // Level 2 as well: `20410-fail-01-03-sev2-l2v1` writes `meter`).
+        NameDelta { versions: L2_V2_TO_V5, added: &[], removed: &["avogadro"] },
+    ],
+};
+
 /// The per-element deltas of the allowed-children table.
 ///
 /// The two versions of the Level 3 core permit the same child elements, so no row of this table
@@ -573,6 +608,20 @@ pub(crate) fn attribute_types(
         names.retain(|it| !row.removed.contains(&it.0));
     }
     Some(Cow::Owned(names))
+}
+
+/// The value delta a version states for the closed set of an enum-typed attribute of `element`.
+///
+/// `None` means no row of [`ATTRIBUTE_VALUE_DELTAS`] applies, which is the Level 3 answer: the
+/// document's version admits exactly the tokens its type states.
+pub(crate) fn attribute_value_delta(
+    element: &str,
+    version: LevelVersion,
+) -> Option<&'static NameDelta> {
+    ATTRIBUTE_VALUE_DELTAS
+        .get(element)?
+        .iter()
+        .find(|it| it.versions.contains(&version))
 }
 
 /// The children the given version *adds* to the requirements of the given element.
@@ -1115,5 +1164,58 @@ mod tests {
                 .all(|issue| !issue.message().contains("listOfSpeciesTypes")),
             "The package's list is a permitted child: {issues:?}"
         );
+    }
+
+    /// The closed value set of `unit@kind` is a version delta, and the pinned difference is the one
+    /// the two Level 2 texts state: Version 1 lists `Celsius` and Version 2 to 5 do not, and no
+    /// version of Level 2 lists `avogadro`, which enters the enumeration in Level 3.
+    ///
+    /// The rows have to be *disjoint* in versions, because the accessor answers with the one row
+    /// that applies: two rows claiming one version would silently shadow each other, and the
+    /// version the second row is about would take the first row's value set.
+    #[test]
+    fn the_base_unit_value_delta_is_the_level_2_difference_and_is_disjoint() {
+        let mut claimed: Vec<LevelVersion> = Vec::new();
+        for row in ATTRIBUTE_VALUE_DELTAS["unit"] {
+            for version in row.versions {
+                assert!(
+                    !claimed.contains(version),
+                    "two value-delta rows of `unit` claim {version:?}"
+                );
+                claimed.push(*version);
+            }
+        }
+        // Level 3 takes the type's set unchanged: rule 20410 enumerates the same 33 units in both
+        // versions of the level.
+        assert!(!claimed.contains(&LevelVersion::L3V1));
+        assert!(!claimed.contains(&LevelVersion::L3V2));
+        assert!(
+            attribute_value_delta("unit", LevelVersion::L3V2).is_none(),
+            "Level 3 takes the type's set unchanged"
+        );
+
+        let v1 = attribute_value_delta("unit", LevelVersion::L2V1).expect("Version 1 has a row");
+        assert!(v1.added.contains(&"Celsius"), "Version 1 lists Celsius");
+        assert!(
+            v1.removed.contains(&"avogadro"),
+            "Version 1 has no avogadro"
+        );
+        for version in [
+            LevelVersion::L2V2,
+            LevelVersion::L2V3,
+            LevelVersion::L2V4,
+            LevelVersion::L2V5,
+        ] {
+            let row = attribute_value_delta("unit", version).expect("the version has a row");
+            assert!(row.added.is_empty(), "{version:?} adds no token");
+            assert!(
+                row.removed.contains(&"avogadro"),
+                "{version:?} has no avogadro"
+            );
+        }
+        // An element with no closed-set attribute has no row, and neither has one this table does
+        // not describe.
+        assert!(attribute_value_delta("species", LevelVersion::L2V1).is_none());
+        assert!(attribute_value_delta("bogus", LevelVersion::L2V1).is_none());
     }
 }

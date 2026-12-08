@@ -18,8 +18,8 @@ This crate provides a Rust interface for reading, editing, and validating System
    `req`. [`docs/design/package-coverage.md`](docs/design/package-coverage.md) states what is typed,
    what is not, and why.
  - [x] Validation of the conformance rules this crate implements, reported under the specification's
-   own rule ids: 134 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented`
-   in `spec-coverage/rules.csv` and 55 are not, and
+   own rule ids: 135 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented`
+   in `spec-coverage/rules.csv` and 54 are not, and
    [`docs/design/rule-coverage.md`](docs/design/rule-coverage.md) lists every rule with the gap
    named. Only rules of that kind are checked: the `consistency` and `modeling` rules of the
    standard are not, and neither is a rule the page lists as missing.

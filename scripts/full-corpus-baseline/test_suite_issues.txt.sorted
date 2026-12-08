@@ -371,6 +371,18 @@
       1 20401/20401-fail-01-08-sev2-l3v1.xml|20401|Error
       1 20401/20401-fail-01-10-sev2-l3v2.xml|20401|Error
       1 20401/20401-fail-01-11-sev2-l3v2.xml|20401|Error
+      1 20410/20410-fail-01-17-sev2-l3v1.xml|20410|Error
+      1 20410/20410-fail-01-17-sev2-l3v1.xml|not-validated|Informational
+      1 20410/20410-fail-01-18-sev2-l3v1.xml|20410|Error
+      1 20410/20410-fail-01-18-sev2-l3v1.xml|not-validated|Informational
+      1 20410/20410-fail-01-19-sev2-l3v1.xml|20410|Error
+      1 20410/20410-fail-01-19-sev2-l3v1.xml|not-validated|Informational
+      1 20410/20410-fail-01-25-sev2-l3v2.xml|20410|Error
+      1 20410/20410-fail-01-25-sev2-l3v2.xml|not-validated|Informational
+      1 20410/20410-fail-01-26-sev2-l3v2.xml|20410|Error
+      1 20410/20410-fail-01-26-sev2-l3v2.xml|not-validated|Informational
+      1 20410/20410-fail-01-27-sev2-l3v2.xml|20410|Error
+      1 20410/20410-fail-01-27-sev2-l3v2.xml|not-validated|Informational
       1 20413/20413-fail-01-01-sev2-l3v1.xml|20413|Error
       1 20414/20414-fail-01-01-sev2-l3v1.xml|20414|Error
       1 20414/20414-fail-01-02-sev2-l3v2.xml|20414|Error

@@ -111,12 +111,18 @@ MathML side is typed only as far as the rules go: `vector` and `selector` are ac
 
 ## Package: comp
 
-Typed: `src/comp`, the 15 elements and 13 attributes, in Version 1 (the version the checkout's schema
-holds). 59 of its 101 rules are reported: the attribute sets, the data types, the content models, the
-single target of each pointing class and the resolution of a submodel's `comp:modelRef`. The 42 that are
-not need either a rule text no XML document can violate (three are `xs:string` or `xs:anyURI`), a rule
-the appendix withdraws, or the flattened model the package describes rather than a document. Version 2
-(98 further rules in the matrix) has no schema in this checkout. Read
+Typed: `src/comp`, the 15 elements and 14 attributes of Version 1 (the 13 the release schema holds,
+plus `comp:md5`, which the schema omits and the rules state). 59 of its 101 rules are reported: the
+attribute sets, the data types, the content models, the single target of each pointing class and the
+resolution of a submodel's `comp:modelRef`. The 42 that are not need either a rule text no XML
+document can violate (three are `xs:string` or `xs:anyURI`), a rule the appendix withdraws or comments
+out, a second document the crate never opens, the composed model the package describes rather than a
+document (twelve rules), the nine reference and shape checks that name an object of the parent model
+by identifier (the same lookup `comp-20615` already runs), the identifier-uniqueness extension the
+core pass does not collect, the `comp-10101`/`comp-10102` pair about the declaration of the
+namespace itself (which the crate answers with the half of core rule 10102 it can), or a consistency
+(`should`) rule the crate reports for no package. Version 2 (98 rules of its own in the matrix, three
+of them new) has no schema in this checkout. Read
 [`crate::comp`](crate::comp) next.
 
 ## Package: distrib
@@ -193,7 +199,8 @@ exists, this is a small addition to `src/constraint` rather than a new module.
 
 ## Package: groups
 
-Typed: `src/groups`, both elements. 26 of its 32 rules are reported; the six that are not are the
+Typed: `src/groups`, all four elements (the two classes, their two list containers). 26 of its 32 rules
+are reported; the six that are not are the
 namespace-declaration pair, three whose value is `xs:string`, and one consistency rule (the crate does
 not report consistency rules at all). Read [`crate::groups`](crate::groups) next.
 
@@ -260,7 +267,9 @@ Deliberately out of scope. The package is a geometry payload for spatial simulat
 attributes, four separate geometry representations (analytic, CSG, sampled field, parametric) that each
 need their own typings, and 777 documents of the compiled corpus that exercise it, the most of any
 package. Nothing inside this library consumes a geometry: the crate reads, edits and writes those
-documents without loss (the round-trip report in `reports/02-package-assessment.md` measures 1,313 rows
-of such content), and a consumer that needs the geometry reads it through the raw XML layer. A typed
+documents without loss — the corpus round-trip gate reports no document whose text changed on
+`Sbml::read_str` -> serialization -> parse, and it walks the 777 spatial documents with the rest of
+the corpus (`scripts/full-corpus-baseline/test_suite_roundtrip.txt.sorted` is empty) — and a consumer
+that needs the geometry reads it through the raw XML layer. A typed
 module would be four typings with no user in this crate, which is why it is out of scope rather than
 next in a queue.

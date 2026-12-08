@@ -527,7 +527,13 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
         ("distrib:required", "boolean"),
     ],
     "model" => &[("fbc:strict", "boolean")],
-    "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
+    //  `kind` is the one attribute of the core table whose type is a *closed set of tokens* rather
+    //  than a lexical space: rule `20410` enumerates the base units it may name. The type check
+    //  reads it as `base_unit` (`crate::core::validation::type_check`), and the tokens a published
+    //  version adds to or takes out of that set are a version delta
+    //  (`crate::constants::deltas::ATTRIBUTE_VALUE_DELTAS`): Level 2 Version 1 has `Celsius` and no
+    //  `avogadro`, and Level 2 Version 2 to Version 5 have neither.
+    "unit" => &[("kind", "base_unit"), ("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
     "compartment" => &[("spatialDimensions", "double"), ("size", "double"), ("constant", "boolean"), ("multi:isType", "boolean")],
     //  The core `charge` is not here: it is a Level 2 attribute (`species@charge`, deprecated in
     //  Level 2 Version 2 and absent from Level 3), so the type belongs to a version delta rather

@@ -12,8 +12,8 @@
 //!    `req`. [Package coverage](documentation::package_coverage) states what is typed, what is not,
 //!    and why.
 //!  * Validation of the conformance rules this crate implements, under the specification's own rule
-//!    ids: 134 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
-//!    `spec-coverage/rules.csv` and 55 are not, and [rule coverage](documentation::rule_coverage)
+//!    ids: 135 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
+//!    `spec-coverage/rules.csv` and 54 are not, and [rule coverage](documentation::rule_coverage)
 //!    lists every rule with the gap named. Only rules of that kind are checked; the standard's
 //!    `consistency` and `modeling` rules are not, and neither is a rule the page lists as missing.
 //!    A document that declares `render` or `spatial` is reported once with the `unmodelled-package`
