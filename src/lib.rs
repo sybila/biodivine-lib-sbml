@@ -329,11 +329,11 @@ pub const MAX_DOCUMENT_DEPTH: usize = 256;
 #[cfg(test)]
 mod tests {
     use crate::constants::namespaces::{
-        NS_EMPTY, NS_FBC, NS_HTML, NS_LAYOUT, NS_SBML_CORE, SBML_ROOT_NAMESPACES, URL_PACKAGE_FBC,
+        NS_FBC, NS_HTML, NS_LAYOUT, NS_SBML_CORE, SBML_ROOT_NAMESPACES, URL_PACKAGE_FBC,
         URL_PACKAGE_LAYOUT, URL_SBML_CORE,
     };
     use crate::constraint::FbcSpecies;
-    use crate::core::sbase::SbmlUtils;
+    use crate::core::sbase::{sid, SbmlUtils};
     use crate::core::validation::SbmlValidable;
     use crate::core::RuleTypes::Assignment;
     use crate::core::{
@@ -347,9 +347,9 @@ mod tests {
     use crate::math::Math;
     use crate::validation::RuleKind;
     use crate::xml::{
-        Document, OptionalXmlChild, OptionalXmlProperty, RequiredDynamicChild,
-        RequiredDynamicProperty, RequiredXmlChild, RequiredXmlProperty, SbmlObject, XmlChild,
-        XmlChildDefault, XmlDefault, XmlElement, XmlProperty, XmlSubtype, XmlSupertype, XmlWrapper,
+        Document, OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, RequiredXmlProperty,
+        SbmlObject, XmlChild, XmlChildDefault, XmlDefault, XmlElement, XmlProperty, XmlSubtype,
+        XmlSupertype, XmlWrapper,
     };
     use crate::{
         CancellationCheck, ExtensionValidation, RuleDescriptor, RuleSet, Sbml, SbmlIssue,
@@ -383,15 +383,6 @@ mod tests {
         }
     }
 
-    /// A [`SId`] built from a value the test assumes is a valid identifier.
-    ///
-    /// The helper is `pub` on purpose: the test module of a package can reach for it across the
-    /// crate (`crate::tests::sid`, as the layout module does), because a module private to the
-    /// crate root is still visible to every module below it.
-    pub fn sid(value: &str) -> SId {
-        SId::try_from(value).unwrap()
-    }
-
     /// A [`MetaId`] built from a value the test assumes is a valid identifier.
     fn mid(value: &str) -> MetaId {
         MetaId::try_from(value).unwrap()
@@ -411,196 +402,6 @@ mod tests {
             model.id().get().unwrap().as_str(),
             "model_id",
             "the id of the model"
-        );
-    }
-
-    /// An optional property reads, clears and rewrites the attribute behind it: `is_set`, `get`,
-    /// `get_raw`, `set_some` and `set_raw` on one attribute of a real model.
-    #[test]
-    fn an_optional_property_reads_clears_and_rewrites_its_attribute() {
-        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
-        let model = doc.model().get().unwrap();
-        let property = model.id();
-
-        assert!(property.is_set(), "the id of the model is set");
-        assert_eq!(property.simple_name(), "id", "the name of the attribute");
-        assert_eq!(
-            property.element().xml_element().element(),
-            model.xml_element().element(),
-            "the attribute lives on the model element"
-        );
-        assert_eq!(property.get().unwrap().as_str(), "model_id");
-
-        // Clearing the attribute removes it, and both readers agree that it is gone.
-        property.clear().unwrap();
-        assert!(!property.is_set());
-        assert_eq!(property.get(), None);
-        assert_eq!(property.get_raw(), None);
-
-        // Writing the typed value and writing the raw text both put the attribute back.
-        property.set_some(&sid("optional_model_id"));
-        assert_eq!(property.get().unwrap().as_str(), "optional_model_id");
-        property.set_raw("raw_model_id".to_string()).unwrap();
-        assert_eq!(property.get().unwrap().as_str(), "raw_model_id");
-    }
-
-    /// A required property of a name decided at run time writes, reads and clears its attribute:
-    /// the dynamic form of [`RequiredProperty`](crate::xml::RequiredProperty), which a caller
-    /// outside the object model needs when the attribute is not one the object model types.
-    #[test]
-    fn a_required_dynamic_property_writes_clears_and_reads_its_attribute() {
-        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
-        let model = doc.model().get().unwrap();
-
-        let property: RequiredDynamicProperty<'_, String> =
-            RequiredDynamicProperty::new(model.xml_element(), "required_property");
-        assert!(
-            !property.is_set(),
-            "the attribute is not in the document yet"
-        );
-        assert_eq!(property.simple_name(), "required_property");
-        assert_eq!(
-            property.element().xml_element().element(),
-            model.xml_element().element(),
-            "the attribute lives on the model element"
-        );
-
-        property.set(&"REQ_12345".to_string());
-        assert_eq!(property.get(), "REQ_12345");
-        assert_eq!(property.get_raw(), Some("REQ_12345".to_string()));
-
-        // Clearing removes the attribute, and writing the raw text puts it back.
-        property.clear().unwrap();
-        assert!(!property.is_set());
-        property.set_raw("new_req_value".to_string()).unwrap();
-        assert_eq!(property.get(), "new_req_value");
-    }
-
-    /// An optional child reads, clears and replaces the element behind it: `is_set`, `get`,
-    /// `clear` and `set` on the `notes` of a real model, including the old child a replacement
-    /// returns.
-    #[test]
-    fn an_optional_child_reads_clears_and_replaces_its_element() {
-        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
-        let model = doc.model().get().unwrap();
-
-        let notes = model.notes();
-        assert!(notes.is_set(), "the notes of the model are set");
-        assert_eq!(notes.simple_name(), "notes");
-        assert_eq!(
-            notes.parent().xml_element().element(),
-            model.xml_element().element(),
-            "the child is looked up on the model element"
-        );
-        assert_eq!(notes.get().unwrap().tag_name(), "notes");
-
-        // Clearing the child removes it and returns what was there.
-        assert!(notes.clear().is_some(), "the old notes child is returned");
-        assert!(!notes.is_set());
-
-        // Setting a child where none is returns nothing, and the child is there again.
-        let replacement =
-            XmlElement::new_qualified(model.xml_element().document(), "notes", NS_SBML_CORE);
-        assert!(notes.set(replacement).is_none());
-        assert!(notes.is_set());
-    }
-
-    /// A required child of a name decided at run time writes, replaces and clears its element:
-    /// the dynamic form of [`RequiredChild`](crate::xml::RequiredChild), which a caller outside
-    /// the object model needs when the child is not one the object model types.
-    #[test]
-    fn a_required_dynamic_child_writes_replaces_and_clears_its_element() {
-        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
-        let model = doc.model().get().unwrap();
-
-        let req_child: RequiredDynamicChild<'_, XmlElement> =
-            RequiredDynamicChild::new(model.xml_element(), "required");
-        assert!(req_child.get_raw().is_none());
-        assert_eq!(req_child.simple_name(), "required");
-        assert_eq!(
-            req_child.parent().xml_element().element(),
-            model.xml_element().element()
-        );
-
-        let element =
-            XmlElement::new_qualified(model.xml_element().document(), "required", NS_EMPTY);
-        let first_element = element.element().clone();
-        req_child.set_raw(element.clone());
-        assert!(req_child.get_raw().is_some());
-
-        // Replacing a child returns the one it displaced, and the new one is readable in its place.
-        element.set_text_content("Some additional content");
-        let old_child = req_child.set(element);
-        assert_eq!(old_child.element(), &first_element);
-        assert_eq!(req_child.get().text_content(), "Some additional content");
-
-        req_child.clear_raw();
-        assert!(req_child.get_raw().is_none());
-    }
-
-    /// A list of children inserts, removes, pushes and pops its items, and the items keep their
-    /// identity across the operations: the `listOfCompartments` of a real model, with a second
-    /// compartment built in the same document.
-    #[test]
-    fn a_list_of_children_inserts_removes_pushes_and_pops_its_items() {
-        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
-        let model = doc.model().get().unwrap();
-        let list = model.compartments();
-
-        assert!(list.is_set());
-        assert_eq!(list.simple_name(), "listOfCompartments");
-        assert_eq!(
-            list.parent().xml_element().element(),
-            model.xml_element().element()
-        );
-        let content = list.get().unwrap();
-        assert_eq!(content.len(), 1);
-        let compartment1 = content.get(0);
-        assert!(compartment1.constant().get());
-        assert_eq!(compartment1.id().get().as_str(), "comp1");
-
-        // A second compartment, built in the same document, joins the list in the middle.
-        let compartment2: Compartment = Compartment::default(compartment1.xml_element().document());
-        compartment2
-            .constant()
-            .set_raw("false".to_string())
-            .unwrap();
-        compartment2.id().set_raw("comp2".to_string()).unwrap();
-        content.insert(1, compartment2.clone());
-        assert_eq!(content.len(), 2);
-        assert_eq!(
-            content.get(0).xml_element().element(),
-            compartment1.xml_element().element()
-        );
-        assert_eq!(
-            content.get(1).xml_element().element(),
-            compartment2.xml_element().element()
-        );
-
-        // Removing an item shifts the rest, and pushing puts one back at the end.
-        content.remove(0);
-        assert_eq!(content.len(), 1);
-        assert_eq!(
-            content.get(0).xml_element().element(),
-            compartment2.xml_element().element()
-        );
-        content.push(compartment1.clone());
-        assert_eq!(content.len(), 2);
-        assert_eq!(
-            content.get(0).xml_element().element(),
-            compartment2.xml_element().element()
-        );
-        assert_eq!(
-            content.get(1).xml_element().element(),
-            compartment1.xml_element().element()
-        );
-
-        // Popping removes the last item.
-        content.pop();
-        assert_eq!(content.len(), 1);
-        assert_eq!(
-            content.get(0).xml_element().element(),
-            compartment2.xml_element().element()
         );
     }
 

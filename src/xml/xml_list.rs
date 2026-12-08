@@ -251,3 +251,78 @@ impl<'a, Type: XmlWrapper> IntoIterator for &'a XmlList<Type> {
         self.iter()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::core::Compartment;
+    use crate::xml::{
+        OptionalXmlChild, RequiredXmlProperty, XmlChild, XmlDefault, XmlProperty, XmlWrapper,
+    };
+    use crate::Sbml;
+
+    /// A list of children inserts, removes, pushes and pops its items, and the items keep their
+    /// identity across the operations: the `listOfCompartments` of a real model, with a second
+    /// compartment built in the same document.
+    #[test]
+    fn a_list_of_children_inserts_removes_pushes_and_pops_its_items() {
+        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
+        let model = doc.model().get().unwrap();
+        let list = model.compartments();
+
+        assert!(list.is_set());
+        assert_eq!(list.simple_name(), "listOfCompartments");
+        assert_eq!(
+            list.parent().xml_element().element(),
+            model.xml_element().element()
+        );
+        let content = list.get().unwrap();
+        assert_eq!(content.len(), 1);
+        let compartment1 = content.get(0);
+        assert!(compartment1.constant().get());
+        assert_eq!(compartment1.id().get().as_str(), "comp1");
+
+        // A second compartment, built in the same document, joins the list in the middle.
+        let compartment2: Compartment = Compartment::default(compartment1.xml_element().document());
+        compartment2
+            .constant()
+            .set_raw("false".to_string())
+            .unwrap();
+        compartment2.id().set_raw("comp2".to_string()).unwrap();
+        content.insert(1, compartment2.clone());
+        assert_eq!(content.len(), 2);
+        assert_eq!(
+            content.get(0).xml_element().element(),
+            compartment1.xml_element().element()
+        );
+        assert_eq!(
+            content.get(1).xml_element().element(),
+            compartment2.xml_element().element()
+        );
+
+        // Removing an item shifts the rest, and pushing puts one back at the end.
+        content.remove(0);
+        assert_eq!(content.len(), 1);
+        assert_eq!(
+            content.get(0).xml_element().element(),
+            compartment2.xml_element().element()
+        );
+        content.push(compartment1.clone());
+        assert_eq!(content.len(), 2);
+        assert_eq!(
+            content.get(0).xml_element().element(),
+            compartment2.xml_element().element()
+        );
+        assert_eq!(
+            content.get(1).xml_element().element(),
+            compartment1.xml_element().element()
+        );
+
+        // Popping removes the last item.
+        content.pop();
+        assert_eq!(content.len(), 1);
+        assert_eq!(
+            content.get(0).xml_element().element(),
+            compartment2.xml_element().element()
+        );
+    }
+}
