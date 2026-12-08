@@ -28,9 +28,14 @@ it is present twice in the codebase.
 
 First, it is present as a "silent" test in the crate's `test_suite` module
 (`src/test_suite.rs`), enabled by the `sbml_test_suite` feature. To run it, execute
-`cargo test --all-features`. Here, we execute all the test cases in the suite, 
-but we don't check if the result is correct. This is mainly to (a) measure code
-coverage, and (b) detect if the library outright fails on some of the examples.
+`cargo test --all-features`. Here, we execute all the test cases in the suite, but we
+don't check if the result is correct: the report of every document is compared against
+its expectation file and the outcome is discarded — the per-site lines are printed, the
+verdict is not asserted — so a disagreement cannot fail the test. What the walk is for is
+the one failure a comparison cannot report: a document the library cannot get through at
+all, because a panic in the read or in the validation fails the test. It is not a
+coverage instrument; CI runs this crate with `--no-default-features`, so the walk does not
+run there and is not part of the run whose coverage is measured.
 
 The crate's `examples/` directory also holds the runnable examples that the documentation sends a
 reader to. `scripts/verify.sh` runs every one of them (and `make examples` does the same), except
