@@ -313,3 +313,68 @@ fn a_segment_child_is_reported_once_under_the_rule_of_its_variant() {
         );
     }
 }
+
+/// A point of a curve segment is an element of the **Layout** namespace.
+///
+/// `layout-21503` requires the two `Point` elements `start` and `end` of a `LineSegment`, and the
+/// two are elements of the Layout package. The check used to match a child by its tag name alone,
+/// so a foreign `<foo:start/>` satisfied the requirement: the segment carried no Layout point at
+/// all, yet `layout-21503` was silent about the missing one, and the foreign element was reported
+/// as an undefined element of its own namespace by the generic child check. The rows pin that the
+/// requirement is now about the package's own element, that the foreign element keeps its own
+/// report, and that a real Layout point still satisfies the rule (the fix did not make the check
+/// blind to the points it requires).
+#[test]
+fn a_segment_point_is_a_layout_element() {
+    struct Row {
+        name: &'static str,
+        segments: &'static str,
+        expected: &'static [&'static str],
+    }
+
+    let rows = [
+        Row {
+            name: "a foreign `start` is no point, and is still an undefined element itself",
+            segments: r#"                <layout:curveSegment xsi:type="LineSegment">
+                  <foo:start/>
+                  <layout:end layout:x="1" layout:y="1"/>
+                </layout:curveSegment>"#,
+            expected: &["10102", "layout-21503"],
+        },
+        Row {
+            name: "a foreign `start` next to a real one is not a second point",
+            segments: r#"                <layout:curveSegment xsi:type="LineSegment">
+                  <foo:start/>
+                  <layout:start layout:x="0" layout:y="0"/>
+                  <layout:end layout:x="1" layout:y="1"/>
+                </layout:curveSegment>"#,
+            expected: &["10102"],
+        },
+        Row {
+            name: "a real Layout `start` satisfies the rule",
+            segments: r#"                <layout:curveSegment xsi:type="LineSegment">
+                  <layout:start layout:x="0" layout:y="0"/>
+                  <layout:end layout:x="1" layout:y="1"/>
+                </layout:curveSegment>"#,
+            expected: &[],
+        },
+        Row {
+            name: "a repeated real Layout `end` is still reported",
+            segments: r#"                <layout:curveSegment xsi:type="LineSegment">
+                  <layout:start layout:x="0" layout:y="0"/>
+                  <layout:end layout:x="1" layout:y="1"/>
+                  <layout:end layout:x="2" layout:y="2"/>
+                </layout:curveSegment>"#,
+            expected: &["layout-21503"],
+        },
+    ];
+
+    for row in rows {
+        let rules = rules_of_segments(row.segments);
+        assert_eq!(
+            rules, row.expected,
+            "{}: the segment is reported for these rules",
+            row.name
+        );
+    }
+}
