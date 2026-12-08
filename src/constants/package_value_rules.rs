@@ -1836,9 +1836,9 @@ mod tests {
     /// The table has the measured number of rows, so a row that is dropped fails a test instead of
     /// silently narrowing what the crate checks.
     ///
-    /// The count is one more than the number of rules the table states, because the two `layout`
-    /// double rules are one row per attribute (`layout-21204` and `layout-21704` three times each,
-    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 99 rows over 97 rules.
+    /// The count is four more than the number of rules the table states, because two of the
+    /// `layout` rules are one row per attribute (`layout-21204` and `layout-21704` three times each,
+    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 99 rows over 95 rules.
     #[test]
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
