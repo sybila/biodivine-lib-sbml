@@ -472,18 +472,12 @@
       1 Test layout-20101/layout-20101-fail-01-01-sev2-l3v1.xml: Missed issue layout-20101 (severity "Error").
       1 Test layout-20102/layout-20102-fail-01-01-sev2-l3v1.xml: Missed issue layout-20102 (severity "Error").
       1 Test layout-20103/layout-20103-fail-01-01-sev2-l3v1.xml: Missed issue layout-20103 (severity "Error").
-      1 Test layout-20204/layout-20204-fail-01-01-sev2-l3v1.xml: Missed issue layout-20204 (severity "Error").
       1 Test layout-20204/layout-20204-fail-01-02-sev2-l3v1.xml: Missed issue layout-20204 (severity "Error").
       1 Test layout-20305/layout-20305-fail-01-01-sev2-l3v1.xml: Missed issue layout-20305 (severity "Error").
-      1 Test layout-20307/layout-20307-fail-01-01-sev2-l3v1.xml: Missed issue layout-20307 (severity "Error").
       1 Test layout-20307/layout-20307-fail-01-02-sev2-l3v1.xml: Missed issue layout-20307 (severity "Error").
-      1 Test layout-20309/layout-20309-fail-01-01-sev2-l3v1.xml: Missed issue layout-20309 (severity "Error").
       1 Test layout-20309/layout-20309-fail-01-02-sev2-l3v1.xml: Missed issue layout-20309 (severity "Error").
-      1 Test layout-20311/layout-20311-fail-01-01-sev2-l3v1.xml: Missed issue layout-20311 (severity "Error").
       1 Test layout-20311/layout-20311-fail-01-02-sev2-l3v1.xml: Missed issue layout-20311 (severity "Error").
-      1 Test layout-20313/layout-20313-fail-01-01-sev2-l3v1.xml: Missed issue layout-20313 (severity "Error").
       1 Test layout-20313/layout-20313-fail-01-02-sev2-l3v1.xml: Missed issue layout-20313 (severity "Error").
-      1 Test layout-20316/layout-20316-fail-01-01-sev2-l3v1.xml: Missed issue layout-20316 (severity "Error").
       1 Test layout-20316/layout-20316-fail-01-02-sev2-l3v1.xml: Missed issue layout-20316 (severity "Error").
       1 Test layout-20404/layout-20404-fail-01-02-sev2-l3v1.xml: Missed issue layout-20404 (severity "Error").
       1 Test layout-20407/layout-20407-fail-01-01-sev2-l3v1.xml: Found unexpected issue layout-20403 (severity "Error").
@@ -509,7 +503,6 @@
       1 Test layout-21304/layout-21304-fail-01-01-sev2-l3v1.xml: Missed issue layout-21304 (severity "Error").
       1 Test layout-21305/layout-21305-fail-01-01-sev2-l3v1.xml: Missed issue layout-21305 (severity "Error").
       1 Test layout-21305/layout-21305-pass-00-01-sev1-l3v1.xml: Found unexpected issue layout-21305 (severity "Error").
-      1 Test layout-21402/layout-21402-fail-01-01-sev2-l3v1.xml: Missed issue layout-21402 (severity "Error").
       1 Test layout-21404/layout-21404-fail-01-01-sev2-l3v1.xml: Missed issue layout-21404 (severity "Error").
       1 Test layout-21502/layout-21502-fail-01-01-sev2-l3v1.xml: Missed issue layout-21502 (severity "Error").
       1 Test layout-21503/layout-21503-fail-01-05-sev2-l3v1.xml: Found unexpected issue layout-21603 (severity "Error").

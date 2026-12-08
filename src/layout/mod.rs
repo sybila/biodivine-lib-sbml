@@ -42,11 +42,13 @@
 //!
 //! ## Gaps
 //!
-//!  * **A rule about geometry is not checked.** The checks here are element-local: the attributes and
-//!    children each class permits, the required ones, and the `xsi:type` that decides whether a curve
-//!    segment is a line or a curve. A rule that compares positions - a glyph inside the compartment
-//!    glyph that contains it, a curve that connects the two glyphs it names - needs the diagram a
-//!    renderer would draw, and this crate does not draw one.
+//!  * **The geometry is data, and no rule of the appendix compares it.** The checks here are
+//!    element-local: the attributes and children each class permits, the required ones, and the
+//!    `xsi:type` that decides whether a curve segment is a line or a curve. The appendix states no
+//!    rule about the geometry a document describes - whether a glyph lies inside the compartment
+//!    glyph that contains it, or a curve connects the two glyphs it names - so none of its rules
+//!    needs the diagram a renderer would draw; this crate reads positions and dimensions as data
+//!    and draws nothing.
 //!  * **A `<curveSegment>` is one element with two shapes.** The crate types it as the shape its
 //!    `xsi:type` declares, so the children of the other shape are reported as elements the class does
 //!    not permit, rather than read.

@@ -22,9 +22,14 @@ use phf::{phf_map, Map};
 /// `metaid` and `sboTerm` from the `SBase` class itself, and the core `id` and `name`, which
 /// Version 2 added to the classes that had neither (every `ListOf` container and `unit`). A row
 /// built from this macro therefore states "an `SBase` with these attributes"; the elements of the
-/// packages that give their classes no core `id` or `name` (groups, multi, distrib, dyn, arrays
-/// and the two rows of req) are written out by hand instead, so that the row does not claim a
-/// core attribute the specification does not grant.
+/// packages that give their classes no core `id` or `name` (Layout, groups, multi, distrib, dyn,
+/// arrays, the Flux Balance Constraints and Qualitative Models classes, and the two rows of req) are
+/// written out by hand instead, so that the row does not claim a core attribute the specification
+/// does not grant. Layout is the largest of them: its appendix grants every class of the package the
+/// core `metaid` and `sboTerm` and nothing else, and its identifiers are `layout:id` and
+/// `layout:name`. The two Level 3 packages are the mirror image - their classes carry a *package*
+/// identifier (`fbc:id`, `qual:id`) and their Core half is those same two names - which is why the
+/// class rows of both name `metaid` and `sboTerm` explicitly.
 macro_rules! extended_sbase_attributes {
     ($($y:expr),*) => {
         &["id", "name", "sboTerm", "metaid", $($y),*]
@@ -126,8 +131,10 @@ macro_rules! model_children {
         )
     };
 }
-/// The attribute set of an `SBase` with nothing added: the base every row of [`ALLOWED_ATTRIBUTES`]
-/// starts from. See [`extended_sbase_attributes!`] for what the four names are.
+/// The attribute set of an `SBase` with nothing added: the base most rows of [`ALLOWED_ATTRIBUTES`]
+/// start from. The rows of the packages whose classes the core grants no `id` or `name` are written
+/// out by hand instead; see [`extended_sbase_attributes!`] for what the four names are and which
+/// packages those are.
 pub const ALLOWED_SBASE_ATTRIBUTES: &[&str] = extended_sbase_attributes!();
 /// The child set of an `SBase` with nothing added: the base every row of [`ALLOWED_CHILDREN`] starts
 /// from. See [`extended_sbase_children!`] for what the nine names are.
@@ -136,7 +143,10 @@ pub const ALLOWED_SBASE_CHILDREN: &[&str] = extended_sbase_children!();
 /// The attributes each element permits, by local element name.
 ///
 /// A row is the element's complete attribute set: the core names unprefixed, and a package's own
-/// names with the package prefix (`fbc:strict`, `qual:constant`). The whitelist half of rule 10102
+/// names with the package prefix (`fbc:strict`, `qual:constant`). The core half is not the same for
+/// every element — a package whose classes get their identifiers from its own namespace grants the
+/// core `metaid` and `sboTerm` only, never an `id` or a `name` — so the rows of those packages are
+/// written out by hand (see [`extended_sbase_attributes!`]). The whitelist half of rule 10102
 /// consults only the unprefixed names — an attribute a package adds lives in that package's
 /// namespace and is checked by the package's own rules — but a row still lists the prefixed ones,
 /// because the table is the crate's one statement of what an element permits. The required half of
@@ -206,45 +216,71 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfEventAssignments" => ALLOWED_SBASE_ATTRIBUTES,
     "eventAssignment" => extended_sbase_attributes!("variable"),
     // layout package
-    "layout" => extended_sbase_attributes!("layout:id", "layout:name"),
-    "listOfLayouts" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfCompartmentGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfSpeciesGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfReactionGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfAdditionalGraphicalObjects" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfTextGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
+    //  The Layout appendix states the attribute set of every one of its classes in two rules: the
+    //  core half, which is the same sentence for all of them — "A <class> object may have the
+    //  optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other attributes from the
+    //  SBML Level 3 Core namespace are permitted on a <class>" (rules `layout-20204` for a
+    //  `listOfLayouts`, `-20302` for a `layout`, `-20307` `-20309` `-20311` `-20313` `-20316` for
+    //  the five glyph lists, `-20402` `-20502` `-20602` `-20702` `-20802` `-20902` `-21002`
+    //  `-21102` for the eight glyph classes, `-20711` and `-20811` for the two nested glyph
+    //  lists, `-20813` for a `listOfSubGlyphs`, `-21202` for a `point`, `-21302` for a
+    //  `boundingBox`, `-21402` `-21405` for the curve and its list, `-21502` and `-21602` for
+    //  the two curve segments and `-21702` for a `dimensions`) — and the package half, which
+    //  names the `layout:` attributes the class requires and permits. So **no class of this
+    //  package is granted a core `id` or `name`**, and no row of this block is built from
+    //  [`extended_sbase_attributes!`]: that macro injects both, and a Layout identifier is
+    //  `layout:id`, which is the attribute the required rows below name and the typed reads read.
+    //  The rows therefore start from the two core names by hand, like the groups, multi, distrib,
+    //  dyn and arrays rows do.
+    //
+    //  The `layout:` names of a row are listed for the reason the glyph rows give below: the table
+    //  is the crate's statement of what an element permits. They are not what reports a stray
+    //  attribute of the package's own namespace — an attribute with a prefix is never checked
+    //  against this table (the whitelist half of rule 10102 consults the unprefixed names only),
+    //  and the rules that police a package attribute are the rows of
+    //  [`crate::constants::package_rules`].
+    "layout" => &["metaid", "sboTerm", "layout:id", "layout:name"],  // 20302 + 20305
+    "listOfLayouts" => &["metaid", "sboTerm"],  // 20204
+    "listOfCompartmentGlyphs" => &["metaid", "sboTerm"],  // 20307
+    "listOfSpeciesGlyphs" => &["metaid", "sboTerm"],  // 20309
+    "listOfReactionGlyphs" => &["metaid", "sboTerm"],  // 20311
+    "listOfAdditionalGraphicalObjects" => &["metaid", "sboTerm"],  // 20313
+    "listOfTextGlyphs" => &["metaid", "sboTerm"],  // 20316
     //  Every glyph class of the package carries its identifier as `layout:id` — the required row
     //  below says so, and the typed read of each class reads it — while an attribute with a
     //  prefix is never checked against this table anyway (the whitelist half of rule 10102 only
     //  consults the unprefixed names). The rows list the identifiers for the reason the req rows
     //  below give: the table is the crate's statement of what an element permits, and a row that
     //  omitted the one attribute every document writes would be read as a claim that it does not.
-    "graphicalObject" => extended_sbase_attributes!("layout:id", "layout:metaidRef"),
-    "compartmentGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:compartment", "layout:order"),
-    "speciesGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:species"),
-    "reactionGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:reaction"),
-    "listOfSpeciesReferenceGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "generalGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:reference"),
-    "listOfReferenceGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfSubGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "textGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:graphicalObject", "layout:text", "layout:originText"),
-    "speciesReferenceGlyph" => extended_sbase_attributes!("layout:id", "layout:speciesGlyph", "layout:metaidRef", "layout:speciesReference", "layout:role"),
+    "graphicalObject" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef"],  // 20402 + 20404
+    "compartmentGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:compartment", "layout:order"],  // 20502 + 20504
+    "speciesGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:species"],  // 20602 + 20604
+    "reactionGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:reaction"],  // 20702 + 20704
+    "listOfSpeciesReferenceGlyphs" => &["metaid", "sboTerm"],  // 20711
+    "generalGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:reference"],  // 20802 + 20804
+    "listOfReferenceGlyphs" => &["metaid", "sboTerm"],  // 20811
+    "listOfSubGlyphs" => &["metaid", "sboTerm"],  // 20813
+    "textGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:graphicalObject", "layout:text", "layout:originText"],  // 20902 + 20904
+    "speciesReferenceGlyph" => &["metaid", "sboTerm", "layout:id", "layout:speciesGlyph", "layout:metaidRef", "layout:speciesReference", "layout:role"],  // 21002 + 21004
     //  `role` is `layout:role` in the specification, like every attribute of the package: the
     //  unprefixed spelling this row carried before could never appear in a legal document, and
     //  as the one name the whitelist check actually consults it accepted the wrong one.
-    "referenceGlyph" => extended_sbase_attributes!("layout:id", "layout:glyph", "layout:metaidRef", "layout:reference", "layout:role"),
-    "position" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "start" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "end" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "basePoint1" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "basePoint2" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "boundingBox" => ALLOWED_SBASE_ATTRIBUTES,
-    "curve" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfCurveSegments" => ALLOWED_SBASE_ATTRIBUTES,
-    "lineSegment" => ALLOWED_SBASE_ATTRIBUTES,
-    "cubicBezier" => ALLOWED_SBASE_ATTRIBUTES,
-    "curveSegment" => extended_sbase_attributes!("xsi:type"),
-    "dimensions" => extended_sbase_attributes!("layout:width", "layout:depth", "layout:height"),
+    "referenceGlyph" => &["metaid", "sboTerm", "layout:id", "layout:glyph", "layout:metaidRef", "layout:reference", "layout:role"],  // 21102 + 21104
+    "position" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
+    "start" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
+    "end" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
+    "basePoint1" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
+    "basePoint2" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
+    "boundingBox" => &["metaid", "sboTerm"],
+    "curve" => &["metaid", "sboTerm"],  // 21402 + 21404 (which permits no Layout attribute at all)
+    "listOfCurveSegments" => &["metaid", "sboTerm"],  // 21405
+    "lineSegment" => &["metaid", "sboTerm"],  // 21502 (+ 21504: no Layout attribute)
+    "cubicBezier" => &["metaid", "sboTerm"],  // 21602 (+ 21604: no Layout attribute)
+    //  A `<curveSegment>` is one element with two shapes: the `xsi:type` attribute says which, and
+    //  it is the only name beside the two core ones (rules `layout-21502` and `-21602` for the core
+    //  half, `layout-10401` for the discriminator).
+    "curveSegment" => &["metaid", "sboTerm", "xsi:type"],
+    "dimensions" => &["metaid", "sboTerm", "layout:width", "layout:depth", "layout:height"],  // 21702 + 21703
     // fbc package
     "listOfObjectives" => extended_sbase_attributes!("fbc:activeObjective"),
     "listOfGeneProducts" => ALLOWED_SBASE_ATTRIBUTES,
@@ -1662,6 +1698,7 @@ mod tests {
         ALLOWED_ATTRIBUTES, ALLOWED_CHILDREN, ATTRIBUTE_TYPES, REQUIRED_ATTRIBUTES,
         REQUIRED_CHILDREN, UNIQUE_CHILDREN,
     };
+    use crate::constants::child_namespaces::CHILD_NAMESPACES;
 
     /// The seven children the `SBase`-extending packages add to `SBase` itself are permitted on
     /// every `SBase`-derived element, so every row of the two child tables carries them.
@@ -1783,6 +1820,55 @@ mod tests {
                 assert!(
                     allowed.contains(name),
                     "<{element}> requires the child <{name}> its permitted row omits"
+                );
+            }
+        }
+    }
+
+    /// No element of the Layout package permits a core `id` or a `name`.
+    ///
+    /// The appendix states the attribute set of every class of the package in two rules, and the
+    /// core half of the pair grants `metaid` and `sboTerm` and nothing else (`layout-20204` for a
+    /// `listOfLayouts`, `layout-20302` for a `layout`, `layout-20307` `-20309` `-20311` `-20313`
+    /// `-20316` for the five glyph lists, `layout-20402` `-20502` `-20602` `-20702` `-20802`
+    /// `-20902` `-21002` `-21102` for the eight glyph classes, `layout-20711`, `layout-20811` and
+    /// `layout-20813` for the nested glyph lists, `layout-21202` for a `point`, `layout-21302` for
+    /// a `boundingBox`, `layout-21402` `-21405` for the curve and its list, `layout-21502` and
+    /// `layout-21602` for the two curve segments and `layout-21702` for a `dimensions`). A Layout
+    /// identifier is `layout:id`, so the rows are written out by hand rather than built from
+    /// [`extended_sbase_attributes!`], which injects both core names.
+    ///
+    /// The rows were built from the macro until the over-permission was measured: a stray core
+    /// `id` on a `<listOfLayouts>` or a `<curve>` reported nothing, and the corpus's own fail
+    /// documents for `layout-20204`, `layout-20307` to `layout-20316` and `layout-21402` are
+    /// exactly those attributes. This test is the pin that keeps a later row from reintroducing
+    /// them, and it reads its element list from the child-namespace table rather than repeating
+    /// one, so a Layout element that gains a row is covered without an edit here.
+    #[test]
+    fn no_layout_element_permits_a_core_id_or_name() {
+        let mut elements = CHILD_NAMESPACES
+            .entries()
+            .filter(|(_name, namespace)| namespace.owners.contains(&"layout"))
+            .map(|(name, _namespace)| *name)
+            .collect::<Vec<_>>();
+        // A curve segment is written as `<curveSegment>` with the shape in its `xsi:type`, so the
+        // two element names of the shapes have no child-namespace row of their own; their rows are
+        // in the attribute table all the same (`layout-21502` and `layout-21602` state them).
+        elements.extend(["cubicBezier", "lineSegment"]);
+        assert!(
+            elements.len() >= 30,
+            "the Layout element list has shrunk to {} names",
+            elements.len()
+        );
+        for element in elements {
+            let allowed = ALLOWED_ATTRIBUTES.get(element).unwrap_or_else(|| {
+                panic!("the Layout element <{element}> has no permitted-attribute row")
+            });
+            for name in ["id", "name"] {
+                assert!(
+                    !allowed.contains(&name),
+                    "the Layout element <{element}> permits the core attribute `{name}`, which no \
+                     rule of the package grants it"
                 );
             }
         }

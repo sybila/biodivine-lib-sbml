@@ -60,7 +60,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [fbc](#package-fbc) | yes | 109 | 50 | 23 | 0 | 59 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
-| [layout](#package-layout) | yes | 145 | 125 | 96 | 0 | 20 | rule table |
+| [layout](#package-layout) | yes | 145 | 125 | 97 | 0 | 20 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
 | [qual](#package-qual) | yes | 72 | 52 | 38 | 0 | 20 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
