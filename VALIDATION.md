@@ -53,9 +53,14 @@ This still runs all tests cases, but only shows
 an error for the cases where an inconsistency is detected  for one of the 
 requested rules. 
 
-For the purposes of automated testing, we apply the list of rules in the 
+For the purposes of automated testing, we apply the list of rules in the
 `validated-rules.txt` file. As such, if you extend the list of actually validated
-rules, you have to also extend this file.
+rules, you have to also extend this file. The file also carries `#`-prefixed lines,
+which record a rule that is deliberately *not* compared: they are comments and not
+requests, so the ids are extracted before they reach the harness (`scripts/verify.sh`
+does the same, and the harness drops a `#`-prefixed word itself):
+
+    cargo run --release --example test-suite-syntactic -- $(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt)
 
 The comparison set is part of every measurement, so the numbers that go with it are worth stating,
 and each of them is a command a reader can run (from the crate directory, with the syntactic test
@@ -96,9 +101,12 @@ a pass-rate claim. Twenty-eight *core* ids of the file are in that position, and
 `python3 scripts/corpus_worklist.py` counts **305** across every package. The reason is different per
 group:
 
-  * `10104` has no rule directory at all: the suite ships no document for it. It is this one that the
-    harness names in its own warning ("rules were requested but not found in the test suite"), which
-    is *directory*-level and therefore misses the three groups below;
+  * `10104` has no rule directory at all: the suite ships no document for it. The harness names it,
+    with 272 other ids, in its own warning ("rules were requested but not found in the test suite"),
+    which finds **273** of the 714 enabled ids - the number the invocation above prints - because it
+    looks at the rule directory names and at the expectation files: an id it finds appears in
+    neither. The groups below whose ids *do* have a directory or an expectation are therefore
+    invisible to it, which is why the worklist's hollow list is the wider set;
   * `10222` and `10401` have a rule directory, but every document in it is a Level 2 document
     (`l2v5` for `10222`, `l2v2`-`l2v5` for `10401`) and the comparison reads the two Level 3 halves;
   * `10208` and `10210` have documents in the compared halves, and none of them *expects* the rule:

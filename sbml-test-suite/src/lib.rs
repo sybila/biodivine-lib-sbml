@@ -302,7 +302,10 @@ pub fn test_document(document: &str) -> Vec<(String, String)> {
 ///     - A path to the test inputs (typically `./syntactic`).
 ///     - An optional set of rules that should be reported in the output (all input files are
 ///       always executed, but only issues related to the given rules are reported; if `None`,
-///       all issues are reported).
+///       all issues are reported). A word that begins with `#` is a comment marker of the rule
+///       list files of the repository and not a rule id, so it is dropped before the set is
+///       used: that is what keeps the "requested but not found" warning at the end of a run
+///       counting rules rather than the commented-out lines of `validated-rules.txt`.
 ///     - `all_versions` also reads the `l3v1` documents of the corpus, not just the `l3v2`
 ///       ones: both halves are compared against their own expectation files, which is what
 ///       makes the Version 1 half part of the gate rather than extra coverage.
@@ -330,6 +333,18 @@ pub fn test_helper<F: Fn(&str) -> Vec<(String, String)>>(
     known_differences: &[KnownDifference],
     read_document: F,
 ) -> TestResults {
+    // A request is a rule id. The rule lists of this repository carry `#`-prefixed lines as well,
+    // which record an adjudicated *not compared* rule, so a caller that hands a list file's words
+    // over verbatim hands over words that were never requests; the `#` prefix is the file's own
+    // comment marker and no rule id starts with it. Dropping them here is what keeps the warning at
+    // the end of the run counting rules instead of comment lines, and it cannot change the fate of
+    // any real rule id.
+    let filter = filter.map(|it| {
+        it.into_iter()
+            .filter(|id| !id.starts_with('#'))
+            .collect::<HashSet<String>>()
+    });
+
     if let Some(filter) = filter.as_ref() {
         println!(
             "Test suite restricted to {} rules: {:?}",
