@@ -148,8 +148,14 @@ mod tests {
     use crate::xml::{OptionalXmlChild, RequiredXmlProperty, XmlSupertype};
     use crate::Sbml;
 
+    /// The FBC example document reports no specification rule, and its two gene product
+    /// associations are readable through the typed view: a single `geneProductRef` and an `and` of
+    /// two refs.
+    ///
+    /// A failure here means either that the example stopped being clean, so that the object-model
+    /// walk below it is no longer exercised, or that the downcasts no longer reach the FBC classes.
     #[test]
-    fn basic_test() {
+    fn the_fbc_example_has_no_specification_issue_and_its_associations_are_readable() {
         let doc = Sbml::read_path("test-inputs/test-fbc/example_fbc.xml");
         // The example also binds the Hierarchical Model Composition package, which this crate does
         // not type, so it reports the `unmodelled-package` library lint. This test is about the FBC
