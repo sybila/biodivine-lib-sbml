@@ -321,7 +321,7 @@ pub const URL_PACKAGE_MULTI: &str = "http://www.sbml.org/sbml/level3/version1/mu
 /// The content model this crate describes is the released 1.1.2 one, because the RelaxNG schema in
 /// this checkout reflects Version 1 Release 0.6 (April 2016) and is behind the released
 /// specification in two places the corpus follows: the schema has no `bindingSiteSpeciesType`
-/// element (the released Section 3.8.5 defines the class), and its `subListOfSpeciesFeatures`
+/// element (the released Section 3.8.7 defines the class), and its `subListOfSpeciesFeatures`
 /// carries `relation` as an *optional* attribute (`RelaxNG/sbml-multi/sbml-multi.rng`) where rule
 /// `multi-21207` of the released specification makes it required (the change came in 1.1.rc5).
 /// [`crate::multi`] states which document each element's shape was read from.

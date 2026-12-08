@@ -2262,7 +2262,7 @@ const MULTI_ELEMENT_NAMES: &[&str] = &[
     "speciesTypeComponentMapInProduct",
     "speciesTypeInstance",
     "subListOfSpeciesFeatures",
-    // The reviewed specification's binding site class (Version 1 Release 1.1.2, Section 3.8.5).
+    // The reviewed specification's binding site class (Version 1 Release 2, Section 3.8.7).
     "bindingSiteSpeciesType",
 ];
 
