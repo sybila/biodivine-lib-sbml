@@ -168,6 +168,13 @@
 //!  * the appendix spells one kind of statistic `coeffientOfVariation` and the normative list of
 //!    `UncertKind` values spells it `coefficientOfVariation`; the crate accepts both, because neither
 //!    spelling can be called wrong and the type table is the one that defines the values;
+//!  * the comparison of an enumerated value against its permitted set is case-insensitive: the
+//!    value-rule table lower-cases both sides before it compares, and the document pass reads the
+//!    kind lower-cased, so `distrib:type="MEAN"` is accepted although the appendix's list spells the
+//!    kind `mean` (and `Mean` beside `mean` in one uncertainty is the one duplicated measure rule
+//!    `distrib-20450` reports). The letter of the rule is the camelCase list; the lenient read is
+//!    the shared engine's convention for every enumerated value, not a decision this package makes
+//!    on its own;
 //!  * the appendix's rules for the `UncertParameter` and `UncertSpan` attributes are written as two
 //!    rules per class (a core half and a package half), which is the shape the crate's element tables
 //!    and package-attribute table split between them; the ids they carry are the ones in the table

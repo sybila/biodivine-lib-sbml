@@ -123,7 +123,9 @@
 //! | the rule is about the declaration of the namespace itself | `comp-10101`, `comp-10102` | a check of the *declaration* on the root; the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer |
 //! | identifier uniqueness across the objects of a document | `comp-10301`, `comp-10302`, `comp-10303` | a wider set of objects for the pass core rule 10301 already runs: that pass collects the `id` of every object of a model, and these three rules add the `comp:id` of a submodel and a deletion (in the model), the `id` and `comp:id` of the models and external definitions (in the document) and the `comp:id` of a port (in the model). The mechanism exists; what the rules need is the second identifier attribute in the collection, not a new pass |
 //! | the rule reads a second document | `comp-20304`, `comp-20305`, `comp-20306`, `comp-20310` | the document the `comp:source` attribute names, which this crate never opens (it does not do I/O outside the document it was given) |
-//! | the rule needs the composed model | `comp-20616`, `comp-20617`, `comp-20622`, `comp-20623`, `comp-20701`, `comp-20702`, `comp-20703`, `comp-20704`, `comp-20705`, `comp-20714`, `comp-20804`, `comp-21004`, `comp-21005`, `comp-21006`, `comp-21010`, `comp-21011`, `comp-21104`, `comp-21201`, `comp-21202`, `comp-21203`, `comp-21204` | the model the package describes, with every submodel instantiated and every reference resolved: this is the flattening step the specification describes and this crate does not build |
+//! | the rule names an object of the parent model by identifier | `comp-20622`, `comp-20623` (a submodel's two conversion factors), `comp-21004`, `comp-21005`, `comp-21006` (a replaced element's submodel, deletion and conversion factor), `comp-21104` (a replacedBy's submodel) | the same model-index lookup this pass already runs for `comp-20615`: each rule says the identifier names a `Parameter`, `Submodel` or `Deletion` of the model that contains the pointing element, so no instantiation is needed |
+//! | the rule is a shape or a cycle check of one document | `comp-20616`, `comp-20617` (a submodel must not reference the model that contains it, directly or through a chain of `modelRef`s, which `comp-20615` already keeps inside one document), `comp-21011` (a replaced element may not set both `comp:deletion` and `comp:conversionFactor`) | the pass itself: the first two compare a `modelRef` with the ids of the containing model, the third reads two attributes of one element |
+//! | the rule needs the composed model | `comp-20701`, `comp-20702`, `comp-20703`, `comp-20704`, `comp-20705`, `comp-20714`, `comp-20804`, `comp-21010`, `comp-21201`, `comp-21202`, `comp-21203`, `comp-21204` | the model the package describes, with every submodel instantiated and every reference resolved: this is the flattening step the specification describes and this crate does not build |
 //! | the rule is a consistency (`should`) rule rather than a validation rule | `comp-10501`, `comp-20711` | the crate does not report consistency rules at all (the README roadmap has that as a separate item); `comp-20711` is the deprecated spelling, which the crate accepts and writes in the canonical form |
 //!
 //! Two of the groups are worth a sentence more than a row. The `string` ids cannot be violated
@@ -131,9 +133,10 @@
 //! `string`", and `xs:string` is the value space of every character sequence XML admits, so a
 //! document the parser accepted has no way to break one (core rule `10312` is the same sentence for
 //! a core `name`, and it is documented as a disabled rule for the same reason). The flattened-model
-//! group is the largest and the most expensive: it is 21 rules, half of them about whether a
+//! group is the largest and the most expensive: it is 12 rules, half of them about whether a
 //! reference names an object of the submodel it points into, and the crate reads a document rather
-//! than a composition.
+//! than a composition. The nine reference and shape rules the two rows above it name are not part of
+//! that cost: each compares identifiers the document itself holds.
 //!
 //! The generated coverage page ([`crate::documentation::rule_coverage`]) is the maintained version
 //! of this count, per level and package.

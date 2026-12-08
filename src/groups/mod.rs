@@ -98,7 +98,7 @@
 //! | reason | rules |
 //! | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `groups-10101`, `groups-10102`: the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer, and `Sbml::declared_package_prefix` resolves the declaration |
-//! | the value is `xs:string`, so no XML text violates it | `groups-20306`, `groups-20311`, `groups-20404`: each states that a `groups:name` "must have a value of data type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; the three ids are documented as disabled in `validated-rules.txt` for that reason |
+//! | the value is `xs:string`, so no XML text violates it | `groups-20306`, `groups-20311`, `groups-20404`: each states that a `groups:name` "must have a value of data type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; the three ids are not in `validated-rules.txt` at all (the module's tests pin that an unchecked id stays out of the file) |
 //! | the rule is a consistency (`should`) rule rather than a validation rule | `groups-20312`: the crate does not report consistency rules at all |
 //!
 //! The count (26 checked, 6 not, 32 defined) and the two lists are pinned by

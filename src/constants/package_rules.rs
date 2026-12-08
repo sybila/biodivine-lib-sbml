@@ -231,7 +231,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         permitted: &["submodelRef", "portRef", "idRef", "unitRef", "metaIdRef"],
         message: "A <replacedBy> object carries 'comp:submodelRef' and one of 'comp:portRef', 'comp:idRef', 'comp:unitRef' and 'comp:metaIdRef'; no other attribute of the comp namespace is permitted on it.",
     },
-    // groups, section 3.2 (rule groups-20303): "A Group object must have the required attribute
+    // groups, section 3.3 (rule groups-20303): "A Group object must have the required attribute
     // groups:kind, and may have the optional attributes groups:id and groups:name. No other
     // attributes from the SBML Level 3 Groups namespaces are permitted on a Group object."
     PackageAttributeRule {
@@ -242,7 +242,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         message: "A <group> object carries 'groups:kind' and may carry 'groups:id' and \
                   'groups:name'; no other attribute of the Groups namespace is permitted on it.",
     },
-    // groups, section 3.3 (rule groups-20310): "A ListOfMembers object may have the optional
+    // groups, section 3.4 (rule groups-20310): "A ListOfMembers object may have the optional
     // attributes groups:id and groups:name. No other attributes from the SBML Level 3 Groups
     // namespaces are permitted on a ListOfMembers object."
     PackageAttributeRule {
@@ -253,7 +253,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
         message: "A <listOfMembers> object may carry 'groups:id' and 'groups:name'; no other \
                   attribute of the Groups namespace is permitted on it.",
     },
-    // groups, section 3.4 (rule groups-20403): "A Member object may have the optional attributes
+    // groups, section 3.5 (rule groups-20403): "A Member object may have the optional attributes
     // groups:id and groups:name and must have a value for one (and exactly one) of the attributes
     // groups:idRef and groups:metaIdRef. No other attributes from the SBML Level 3 Groups
     // namespaces are permitted on a Member object." The "exactly one" half is not a permitted set,
@@ -297,7 +297,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     // class permits *in the multi namespace*; the core half (the `metaid` and `sboTerm` a container
     // permits, the two attributes a class with an identifier of its own permits) is the row of the
     // element tables and the rule `tag_to_attribute_rule_id` maps the element to. The sentences are
-    // the ones of the released specification, Version 1 Release 1.1.2, Section A.
+    // the ones of the released specification, Version 1 Release 2, Section A.
     PackageAttributeRule {
         id: "multi-10201",
         element: "ci",

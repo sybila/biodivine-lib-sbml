@@ -39,8 +39,9 @@ released specifications: the Arrays schema says "Version 0.3 alpha XX September 
 Structures schema says "Version 1 Release 0.1 XX Oct 2014", and the Distributions schema is an older
 draft of that package beside its release. Where a package is typed from a draft, its module page says
 which draft and what would change with a release. Second, no document of the compiled corpus binds
-`arrays`, `distrib` or `dyn`, so their rules are checked against the documents the specification ships
-and against documents the crate's tests build, and their rows cannot move the corpus census.
+`arrays`, `distrib`, `dyn` or `req`, so their rules are checked against the documents the
+specification ships and against documents the crate's tests build, and their rows cannot move the
+corpus census.
 
 ## The table
 
