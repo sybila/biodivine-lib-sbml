@@ -1,4 +1,5 @@
 mod association;
+mod attribute_sets;
 mod document;
 mod fbc_reaction;
 mod flux_bounds;

@@ -753,10 +753,12 @@
       2 fbc-20103/fbc-20103-pass-00-02-l3v1.xml|fbc-20506|Error
       1 fbc-20103/fbc-20103-pass-00-02-l3v1.xml|not-validated|Informational
       1 fbc-20201/fbc-20201-fail-01-01-sev2-l3v1.xml|fbc-20201|Error
+      1 fbc-20201/fbc-20201-fail-01-02-sev2-l3v1.xml|fbc-20201|Error
       1 fbc-20201/fbc-20201-fail-01-03-sev2-l3v1.xml|fbc-20201|Error
       2 fbc-20201/fbc-20201-fail-01-03-sev2-l3v1.xml|fbc-20506|Error
       1 fbc-20201/fbc-20201-fail-01-03-sev2-l3v1.xml|not-validated|Informational
       1 fbc-20201/fbc-20201-fail-01-04-sev2-l3v1.xml|fbc-20201|Error
+      1 fbc-20201/fbc-20201-fail-01-05-sev2-l3v1.xml|fbc-20201|Error
       1 fbc-20205/fbc-20205-fail-01-01-sev2-l3v1.xml|fbc-20205|Error
       1 fbc-20205/fbc-20205-fail-01-02-sev2-l3v1.xml|fbc-20205|Error
       2 fbc-20205/fbc-20205-pass-00-02-l3v1.xml|fbc-20506|Error
@@ -846,6 +848,7 @@
       1 fbc-20608/fbc-20608-fail-01-03-sev2-l3v1.xml|not-validated|Informational
       1 fbc-20608/fbc-20608-fail-01-04-sev2-l3v1.xml|fbc-20608|Error
       1 fbc-20701/fbc-20701-fail-01-01-sev2-l3v1.xml|fbc-20701|Error
+      1 fbc-20701/fbc-20701-fail-01-02-sev2-l3v1.xml|fbc-20701|Error
       1 fbc-20702/fbc-20702-fail-01-01-sev2-l3v1.xml|fbc-20702|Error
       1 fbc-20702/fbc-20702-fail-01-02-sev2-l3v1.xml|fbc-20702|Error
       1 fbc-20703/fbc-20703-fail-01-01-fbc-20705-sev2-l3v1.xml|fbc-20703|Error

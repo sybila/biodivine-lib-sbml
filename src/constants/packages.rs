@@ -327,6 +327,18 @@ pub(crate) fn is_modelled_namespace(url: &str) -> bool {
         .any(|it| it.modelled && it.url == url)
 }
 
+/// Whether `url` is a published namespace of a package whose tables this crate holds.
+///
+/// [`is_modelled_namespace`] asks the narrower question "is `url` the namespace of the version the
+/// tables describe"; this one accepts every published version of a package the crate has tables
+/// for. It is the test a rule that is the *same sentence* in every published version of its package
+/// asks, and the callers state which rules those are: the uniqueness half of the content model
+/// ([`crate::core::validation::type_check`]) only counts children by local name, and a container a
+/// package permits once is the same container in every version of it.
+pub(crate) fn is_namespace_of_a_modelled_package(url: &str) -> bool {
+    prefix_of_namespace_url(url).is_some_and(|prefix| modelled_url_of(prefix).is_some())
+}
+
 /// The package whose published namespaces contain `url`, as its conventional prefix.
 ///
 /// The read-side counterpart of `namespace_of_prefix`: a document may bind any published version of

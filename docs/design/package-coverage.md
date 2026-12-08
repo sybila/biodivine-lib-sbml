@@ -57,19 +57,19 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [comp](#package-comp) | yes | 101 | 59 | 59 | 0 | 42 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
-| [fbc](#package-fbc) | yes | 109 | 56 | 41 | 0 | 53 | rule table |
+| [fbc](#package-fbc) | yes | 109 | 56 | 53 | 0 | 53 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
 | [layout](#package-layout) | yes | 145 | 125 | 116 | 0 | 20 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
-| [qual](#package-qual) | yes | 72 | 58 | 44 | 0 | 14 | rule table |
+| [qual](#package-qual) | yes | 72 | 58 | 55 | 0 | 14 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
 | [req](#package-req) | yes | 17 | 12 | 12 | 0 | 5 | module page |
 | [spatial](#package-spatial) | no, out of scope | 336 | 0 | 0 | 0 | 336 | lint |
 
 The `fbc` row counts the one appendix the checkout holds, which is the Version 3 sources in
 `sbml-level-3/version-1/fbc/spec/` (`\packageVersion{Version 3, Release 1}`); the crate's tables are
-Version 2, so its 50 reported ids are the ones the two versions share, which is why its source is the
+Version 2, so its 56 reported ids are the ones the two versions share, which is why its source is the
 rule table rather than a module page that states a per-version count. The `fbc version 3` row is the one
 row outside the matrix, and it counts nothing because the version has no schema here: see
 [its section](#package-fbc-version-3).
@@ -175,15 +175,60 @@ not a design decision.
 ## Package: fbc
 
 Typed, with a ruled boundary: `src/constraint` types the Version 2 element set (gene products,
-objectives, flux bounds) and reports 47 of the 109 ids the appendix in this checkout uses, of which
-`validated-rules.txt` compares 20. The appendix belongs to the Version 3 sources, and the ids are shared
-across the three versions, so the number mixes versions in a way the module can only describe: the 62
-that are not reported are, in decreasing size, the Version 3 rules this crate does not model (the
-user-defined constraints, plus the rules the Version 3 appendix itself retired), the `..01`
-core-attribute halves of the classes (each reported under the class's own attribute rule as the
-closest available id), the value rules of the attribute sets and the container emptiness rule
-`fbc-20507`, the `fbc-10101`/`fbc-10102` namespace rules, and the identifier-union rule `fbc-10301`,
-which needs a document pass the per-element walk cannot offer; [rule
+objectives, flux bounds) and reports 56 of the 109 ids the appendix in this checkout uses, of which
+`validated-rules.txt` compares 53. The appendix belongs to the Version 3 sources, and the ids are shared
+across the three versions, so the number mixes versions in a way the module can only describe: the
+identifier-union rule `fbc-10301` is reported by a document pass
+(`src/constraint/validation`), on the later element of every collision an `fbc:id` takes part in, and
+the attribute set of the Version 1 flux-bounds container (`fbc-20205`) by the same pass, because the
+container has no typed class for the type check to reach. The attribute set of a class the crate
+models is one row of the package-attribute table per class (`fbc-20206`, `-20209` for a `<model>`,
+`-20212`, `-20301`, `-20503`, `-20603`, `-20702`, `-20803`, `-20903`, `-21203`), which states the
+package's half of the class's attribute-set rule next to the element table's core half; the two
+halves are reported under the *two* rules the appendix states for them, so a stray core attribute on
+an `<objective>` is `fbc-20501` and a stray Flux Balance Constraints one is `fbc-20503`, and the same
+pair exists for a `fluxObjective` (`fbc-20601`/`-20603`), a `geneProductRef` (`fbc-20901`/`-20903`)
+and a `geneProduct` (`fbc-21201`/`-21203`). A `geneProductAssociation` is the one class left out: its
+core half (`fbc-20801`) is not reported at all, so its stray core attributes are answered with
+`fbc-20803`, and `fbc-20801/fbc-20801-fail-01-01` is the corpus document the crate adjudicates for
+it. The six
+elements of the Version 3 appendix this crate has no element table for have no row — the four
+user-defined-constraint classes, `listOfKeyValuePairs` (whose attribute set is two rules,
+`fbc-201508` requiring `fbc:xmlns` and `fbc-21509` stating the core half) and `keyValuePair` —
+because a row would police half a sentence while the other half stayed invisible, and the Version 1
+and Version 2 `fbc:fluxBound` (`fbc-20403`) is in the same position. Which
+versions a rule reaches is a decision
+of its own: the package's value rules apply to the documents of every published version of the
+package, except the four the Version 3 appendix retires (`fbc-20202`, `fbc-20203`, `fbc-20205`,
+`fbc-20302`) and except the one value rule only Version 3 states (`fbc-20304`), and the
+`crate::constants::packages` withdrawal table is where that is recorded. The same reach is what the
+package's *cross-element* rules have: a bound that names a parameter, a strict model's bound
+parameters and species references, and a gene-product reference that names a gene product are the
+same sentences in every version, so they are reported on the documents of every version too, while
+the content model and the requirements stay with the Version 2 tables. The attribute-set rules of
+the four classes above are that family too, and the sentence they state is the same in every version,
+so the package's element walk asks their two questions of a document that binds another version - the
+typed walk hands out no typed view of such a class, which is why it reported nothing there. What it
+does *not* ask of them is a requirement a version changes: Flux Balance Constraints Version 3
+requires `fbc:variableType` of a flux objective, and the crate's required row is the Version 1 and
+Version 2 one, so a Version 3 document that omits it is not reported. Rule `fbc-20608` (a strict
+model's `fbc:coefficient`) is the one rule of that family that the package's document pass reports
+rather than the element's own check, because the corpus has documents whose `<objective>` spells the
+Version 1 container (`<fbc:listOfFluxes>`), which the element's check reports as an objective content
+rule and which keeps the flux objectives out of the typed walk.
+The 53 that are not reported are, in decreasing size, the Version 3 rules this crate does not model
+(the user-defined constraints, plus the rules the Version 3 appendix itself retired), the value,
+syntax and reference rules of the package's own attributes (the integer `fbc:charge` rule of Version 1
+and Version 2, `fbc-20302`, the `xs:string` value rules, the `SId` syntax of `fbc:id` and of the
+bounds, the references an `activeObjective` and a
+fluxObjective's `fbc:reaction` name, and the two attributes Version 3 added to a fluxObjective),
+the core-attribute half of the `geneProductAssociation` class and of the `listOfGeneProducts`
+container (each reported under the element's own attribute rule as the closest available id), the
+requirements the crate
+states under another id (`fbc-20209`'s *required* `fbc:strict`, which core rule 20222 reports — the
+attribute-set half of the same sentence is the row named above — and the `fbc:required`
+trio on the `<sbml>` root), the geneProduct label uniqueness `fbc-21205`, and the
+`fbc-10101`/`fbc-10102` namespace rules; [rule
 coverage](crate::documentation::rule_coverage) lists every id. Version 1 is
 partly typed (`listOfFluxBounds` has no type). Read [`crate::constraint`](crate::constraint) next.
 
@@ -238,11 +283,30 @@ comment-out ids together, eleven of them). Read
 
 ## Package: qual
 
-Typed: `src/qual`, all 11 elements. 51 of its 72 rules are reported, 37 of them compared: the module
+Typed: `src/qual`, all 11 elements. 58 of its 72 rules are reported, 55 of them compared: the module
 checks the attribute sets, the content models, the value spaces of the enumerated attributes and the
-reference resolution, and the rest need the logical model the transitions define or the document
-pass an identifier rule of the whole model takes (`qual-10301`, the shape `crate::multi`'s
-identifier check has and this package does not). Read
+reference resolution, and the identifier-union rule `qual-10301` is reported by a document pass
+(`src/qual/validation`), on the later element of every collision a `qual:id` takes part in. An
+attribute set has two halves, and both are reported: the appendix gives every container of the
+package the Core `metaid` and `sboTerm` and forbids the rest of both the Core and the Qualitative
+Models namespaces, so the containers' element rows permit those two core attributes alone and a stray
+core `id` or `name` on a `<listOfOutputs>` is reported under the container's own rule
+(`qual-20411`), while an attribute of the package's own namespace is checked by one row of the
+package-attribute table per container and per class (`qual-20205`, `qual-20206`, `qual-20303`,
+`qual-20403`, `qual-20410`, `qual-20411`, `qual-20412`, `qual-20503`, `qual-20603`, `qual-20703`,
+`qual-20803`). A class states its two halves in two rules as well, and both are reported for all six
+of them: a stray core attribute on a `qualitativeSpecies` is `qual-20301` and a stray Qualitative
+Models one is `qual-20303`, and the same pair exists for a `transition` (`qual-20401`/`-20403`), an
+`input` (`qual-20501`/`-20503`), an `output` (`qual-20601`/`-20603`), a `defaultTerm`
+(`qual-20701`/`-20703`) and a `functionTerm` (`qual-20801`/`-20803`). The 14
+that are not reported are, in decreasing size, the four `xs:string` value rules of `qual:name` that no
+XML text can violate,
+the three consistency rules the crate does not report for any package (`qual-10201`, `qual-10202`
+about a function term's formula, `qual-20311` about assignment-level outputs), the
+`qual-20101`/`qual-20102`/`qual-20103` trio about `qual:required` on the `<sbml>` root, the two
+rules that need the logical model the transitions define (`qual-20413`, `qual-20414`, the level
+arithmetic of a function term), and the `qual-10101`/`qual-10102` namespace rules; [rule
+coverage](crate::documentation::rule_coverage) lists every id. Read
 [`crate::qual`](crate::qual) next.
 
 ## Package: render

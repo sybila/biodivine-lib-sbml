@@ -7,6 +7,7 @@ use crate::constants::namespaces::{
     URL_PACKAGE_LAYOUT,
 };
 use crate::constants::package_value_rules;
+use crate::constants::packages::is_namespace_of_a_modelled_package;
 use crate::constants::version::document_level_version_or_base;
 use crate::constraint::FbcType;
 use crate::core::{BaseUnit, SId};
@@ -876,14 +877,24 @@ pub(crate) fn validate_unique_children(xml_element: &XmlElement, issues: &mut Ve
         let child_namespace = child.namespace_url();
         if is_core_namespace(child_namespace.as_str())
             || child_namespace == URL_MATHML
-            || is_package_of_the_modelled_version(child_namespace.as_str())
+            || is_namespace_of_a_modelled_package(child_namespace.as_str())
         {
             // Core children of *any* modelled level/version take part, not only the ones in the
-            // namespace this crate writes with, plus the MathML namespace and the package
-            // namespaces whose content model the tables describe (see the comment in
-            // `validate_allowed_children` for why the modelled *version* is the test). The package
-            // test is the same one the allowed-children check makes, so the two cannot disagree
-            // about which package namespaces the tables describe.
+            // namespace this crate writes with, plus the MathML namespace and the children of a
+            // package this crate has tables for.
+            //
+            // The package test is deliberately *wider* than the one
+            // [`validate_allowed_children`] makes, and the difference is what the two checks ask.
+            // The allowed-children check applies a *content model*, which is the one of the version
+            // whose tables these are, so it must skip another version's content (Flux Balance
+            // Constraints Version 1's `<listOfFluxBounds>` is its measured example). This check
+            // counts children by *local name*, and "a `Reaction` holds at most one
+            // `GeneProductAssociation`" (`fbc-20701`) or "a `Model` holds at most one
+            // `listOfGeneProducts`" (`fbc-20201`) is the same sentence in every published version of
+            // the package: the name is the version's, so counting it cannot be wrong for a version
+            // this crate does not describe. The corpus measures the direction that matters - the
+            // three Flux Balance Constraints Version 3 documents that expect `fbc-20701` or
+            // `fbc-20201` are the only ones it adds a report to.
             let entry = counts.entry(child_name);
             let count = entry.or_insert(0usize);
             *count += 1;
@@ -1777,6 +1788,12 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         ("model", "listOfGeneProducts")
         | ("model", "listOfObjectives")
         | ("model", "listOfUserDefinedConstraints") => Some("fbc-20201"),
+        //  Version 1 and Version 2's third FBC container, `listOfFluxBounds`, has no arm here: the
+        //  name is not in the `model` rows of the child tables at all (the container has no typed
+        //  class, and its item `fluxBound` has no element table - `review-notes.md` records both),
+        //  so `validate_unique_children` never counts it. The count is the package's document
+        //  pass's (`crate::constraint::validation`), which reaches the container for the same reason
+        //  it reaches the container's attribute set.
         ("model", "listOfTransitions") | ("model", "listOfQualitativeSpecies") => {
             Some("qual-20201")
         }
