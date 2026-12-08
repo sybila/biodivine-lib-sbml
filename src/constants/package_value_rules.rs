@@ -349,6 +349,26 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         requirement: "The value of the attribute 'fbc:coefficient' of a <fluxObjective> object must conform to the syntax of the SBML data type 'double'.",
         constraint: ValueConstraint::Double,
     },
+    // Rule `fbc-20703` is the data type of one bound of a reaction: "The attribute
+    // 'fbc:lowerFluxBound' of a Reaction must be of the data type SIdRef." The `SIdRef` lexical
+    // space is the `SId` one (`matches_sid_pattern`), which is why the row is here and not in
+    // `attribute_type_rules`: the typed read of an `SId` answers `None` for a value that does not
+    // parse, so no accessor can tell `fbc:lowerFluxBound="64"` from an absent attribute, and the
+    // corpus's `fbc-20703-fail-01-01-fbc-20705` and `-01-02-fbc-20705` are exactly that value.
+    //
+    // The *upper* bound states the same constraint in its own rule, `fbc-20704` ("The attribute
+    // 'fbc:upperFluxBound' ... must be of the data type SIdRef"), which this crate's rule table does
+    // not hold; `review-notes.md` records the missing rule, and the corpus's `fbc-20704` directory
+    // holds the two documents that expect it. The map arm in `type_check::tag_to_attribute_rule_id`
+    // names the lower bound alone for the same reason.
+    AttributeValueRule {
+        elements: &["reaction"],
+        attribute: "fbc:lowerFluxBound",
+        package: NS_FBC,
+        rule: "fbc-20703",
+        requirement: "The attribute 'fbc:lowerFluxBound' of a <reaction> must be of the data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
     // The one row of this table that names a package version other than the one the crate writes
     // with, and the reason is in the rule: `fbc-20304` ("The attribute 'fbc:charge' on a Species
     // must have a value of data type double", Version 3 appendix) is stated by Flux Balance
@@ -1818,12 +1838,12 @@ mod tests {
     ///
     /// The count is one more than the number of rules the table states, because the two `layout`
     /// double rules are one row per attribute (`layout-21204` and `layout-21704` three times each,
-    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 98 rows over 94 rules.
+    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 99 rows over 97 rules.
     #[test]
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             PACKAGE_VALUE_RULES.len(),
-            98,
+            99,
             "A row was added to or dropped from the value-rule table."
         );
     }
@@ -2056,6 +2076,18 @@ mod tests {
                    </multi:listOfInSpeciesTypeBonds>
                  </multi:speciesType>
                </multi:listOfSpeciesTypes>
+             </model>
+           </sbml>"#,
+        // the lower flux bound of a reaction, which must be an `SIdRef` (rule `fbc-20703`); the
+        // value rule is the only check of it, because the typed read of an `SId` answers "no value"
+        // for a value that does not parse
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version1"
+                 fbc:required="false">
+             <model id="m">
+               <listOfReactions>
+                 <reaction id="r" reversible="false" fbc:lowerFluxBound="64"/>
+               </listOfReactions>
              </model>
            </sbml>"#,
         // a dimension whose arrays:size is no SIdRef (the package's one identifier row)

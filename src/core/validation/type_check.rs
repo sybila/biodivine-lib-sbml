@@ -1009,7 +1009,11 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         "algebraicRule" => Some("20910"),
         "constraint" => Some("21009"),
         "reaction" => match attr_name {
-            "lowerFluxBound" | "upperFluxBound" => Some("fbc-20703"),
+            //  Rule `fbc-20703` is the data type of the *lower* bound alone; the upper bound states
+            //  the same constraint in `fbc-20704`, which this crate's rule table does not hold, so
+            //  the arm names the rule whose sentence it is (`review-notes.md` records the missing
+            //  one and the corpus's `fbc-20704` documents).
+            "lowerFluxBound" => Some("fbc-20703"),
             _ => Some("21110"),
         },
         // groups package. A class of the package states its core half and its package half in two

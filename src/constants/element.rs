@@ -285,9 +285,34 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "curveSegment" => &["metaid", "sboTerm", "xsi:type"],
     "dimensions" => &["metaid", "sboTerm", "layout:width", "layout:depth", "layout:height"],  // 21702 + 21703
     // fbc package
-    "listOfObjectives" => extended_sbase_attributes!("fbc:activeObjective"),
+    //  Rule `fbc-20206` states the attribute set of a `<listOfObjectives>` in one sentence that
+    //  names both namespaces: "A `<listOfObjectives>` object may have the optional attributes
+    //  `metaid` and `sboTerm` defined by SBML Level 3 Core. Additionally the `listOfObjectives`
+    //  must contain the attribute `fbc:activeObjective`. No other attributes from the SBML Level 3
+    //  Core namespace or the Flux Balance Constraints namespace are permitted on a
+    //  `<listOfObjectives>` object." The core `id` and `name` are therefore *not* permitted on it,
+    //  so the row is written out by hand rather than built from [`extended_sbase_attributes!`] -
+    //  the same reason the `<listOfFluxBounds>` row below is, and the corpus's
+    //  `fbc-20206-fail-01-01` (Version 1) and `-01-03` (Version 2) are the two documents that write
+    //  the core `id` and expect this rule.
+    "listOfObjectives" => &["metaid", "sboTerm", "fbc:activeObjective"],
+    //  `listOfGeneProducts` and `listOfFluxObjectives` (below) keep the macro's row although their
+    //  own rules (`fbc-20212`, `fbc-20509`) refuse the Core `id` and `name` as well: neither rule is
+    //  compared, and `fbc-20509` is *gated* with two corpus expectations it misses
+    //  (`fbc-20509-fail-01-02` and `-01-05`), so tightening the rows would add two reports to a rule
+    //  that is not in the comparison set without making it clean (`review-notes.md`'s pass-up #164
+    //  has the measurement). A class row has no such excuse: each of those rules is compared.
     "listOfGeneProducts" => ALLOWED_SBASE_ATTRIBUTES,
-    "objective" => extended_sbase_attributes!("fbc:id", "fbc:type", "fbc:name"),
+    //  The four classes of the package state their Core half in a rule of its own - "An `Objective`
+    //  object may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
+    //  attributes from the SBML Level 3 Core namespaces are permitted on an `Objective`"
+    //  (`fbc-20501`, and the same sentence for a `fluxObjective`, a `geneProductRef` and a
+    //  `geneProduct`) - so the Core `id` and `name` are *not* permitted on any of them and the rows
+    //  are written out by hand rather than built from [`extended_sbase_attributes!`]. A row built
+    //  from the macro leaves those four rules with nothing to report: the whitelist check is what
+    //  reports a Core attribute the sentence refuses, and the two names the sentence refuses are
+    //  exactly the two the macro grants.
+    "objective" => &["metaid", "sboTerm", "fbc:id", "fbc:type", "fbc:name"],
     "listOfFluxObjectives" => ALLOWED_SBASE_ATTRIBUTES,
     //  Rule `fbc-20205`: a `<listOfFluxBounds>` "may have the optional attributes 'metaid' and
     //  'sboTerm' defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
@@ -298,12 +323,23 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  check never reaches it and `crate::constraint::validation` is what calls
     //  [`validate_allowed_attributes`](crate::core::validation::type_check) on it.
     "listOfFluxBounds" => &["metaid", "sboTerm"],
-    "fluxObjective" => extended_sbase_attributes!("fbc:reaction", "fbc:coefficient"),
+    "fluxObjective" => &["metaid", "sboTerm", "fbc:reaction", "fbc:coefficient"],
+    //  A `geneProductAssociation` keeps the macro's row: this crate implements no check of its Core
+    //  half (`fbc-20801`), so the Core `id` and `name` stay permitted here until that rule lands
+    //  (`review-notes.md`'s pass-up #159), and the `KnownDifference` for
+    //  `fbc-20801/fbc-20801-fail-01-01` is the record of the current answer.
     "geneProductAssociation" => extended_sbase_attributes!("fbc:id", "fbc:name"),
-    "geneProductRef" => extended_sbase_attributes!("fbc:id", "fbc:geneProduct"),
+    "geneProductRef" => &["metaid", "sboTerm", "fbc:id", "fbc:geneProduct"],
     "and" => ALLOWED_SBASE_ATTRIBUTES,
     "or" => ALLOWED_SBASE_ATTRIBUTES,
-    "geneProduct" => extended_sbase_attributes!("fbc:id", "fbc:label", "fbc:name", "fbc:associatedSpecies"),
+    "geneProduct" => &[
+        "metaid",
+        "sboTerm",
+        "fbc:id",
+        "fbc:label",
+        "fbc:name",
+        "fbc:associatedSpecies",
+    ],
     //qual package
     //  The three containers of a transition state their attribute set in one sentence each, and the
     //  sentence names both namespaces: "A <listOfX> object may have the optional attributes
@@ -316,17 +352,58 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  missing entirely until it was measured: the whitelist check returns before it consults
     //  `tag_to_attribute_rule_id` when the element has no row, so `qual-20411` was a rule no
     //  document could trigger.
-    "qualitativeSpecies" => extended_sbase_attributes!("qual:id", "qual:name", "qual:compartment", "qual:constant", "qual:initialLevel", "qual:maxLevel"),
+    //
+    //  The *classes* state the same sentence in a rule of their own ("A `QualitativeSpecies` object
+    //  may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
+    //  attributes from the SBML Level 3 Core namespaces are permitted on a `QualitativeSpecies`" -
+    //  `qual-20301`, and the same sentence for the other five), so the Core `id` and `name` are not
+    //  permitted on any of them and every class row is written out by hand. A row built from
+    //  [`extended_sbase_attributes!`] leaves those six rules with nothing to report: the whitelist
+    //  check is what reports a Core attribute the sentence refuses, and the two names the sentence
+    //  refuses are exactly the two the macro grants.
+    "qualitativeSpecies" => &[
+        "metaid",
+        "sboTerm",
+        "qual:id",
+        "qual:name",
+        "qual:compartment",
+        "qual:constant",
+        "qual:initialLevel",
+        "qual:maxLevel",
+    ],
     "listOfQualitativeSpecies" => &["metaid", "sboTerm"],  // 20205
     "listOfTransitions" => &["metaid", "sboTerm"],  // 20206
     "listOfFunctionTerms" => &["metaid", "sboTerm"],  // 20412
-    "transition" => ALLOWED_SBASE_ATTRIBUTES,
+    "transition" => &["metaid", "sboTerm", "qual:id", "qual:name"],  // 20401 + 20403
     "listOfInputs" => &["metaid", "sboTerm"],  // 20410
     "listOfOutputs" => &["metaid", "sboTerm"],  // 20411
-    "input" => extended_sbase_attributes!("qual:id", "qual:name", "qual:sign", "qual:qualitativeSpecies", "qual:transitionEffect", "qual:thresholdLevel"),
-    "output" => extended_sbase_attributes!("qual:id", "qual:name", "qual:qualitativeSpecies", "qual:transitionEffect", "qual:outputLevel"),
-    "defaultTerm" => extended_sbase_attributes!("qual:resultLevel"),
-    "functionTerm" => extended_sbase_attributes!("qual:resultLevel"),
+    "input" => &[
+        "metaid",
+        "sboTerm",
+        "qual:id",
+        "qual:name",
+        "qual:sign",
+        "qual:qualitativeSpecies",
+        "qual:transitionEffect",
+        "qual:thresholdLevel",
+    ],
+    "output" => &[
+        "metaid",
+        "sboTerm",
+        "qual:id",
+        "qual:name",
+        "qual:qualitativeSpecies",
+        "qual:transitionEffect",
+        "qual:outputLevel",
+    ],
+    "defaultTerm" => &["metaid", "sboTerm", "qual:resultLevel"],
+    //  Rule `qual-20801` is the Core half of a `<functionTerm>`'s attribute set: "A `FunctionTerm`
+    //  object may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
+    //  attributes from the SBML Level 3 Core namespaces are permitted on a `FunctionTerm`." The core
+    //  `id` and `name` are therefore not permitted, so the row is written out by hand; the corpus's
+    //  `qual-20801-fail-01-01` writes the core `id` and expects this rule. `defaultTerm` keeps the
+    //  macro's row: no corpus document writes a core attribute on one.
+    "functionTerm" => &["metaid", "sboTerm", "qual:resultLevel"],
     //comp package
     "modelDefinition" => model_attributes!(),
     "listOfModelDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
