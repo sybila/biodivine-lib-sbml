@@ -60,7 +60,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [fbc](#package-fbc) | yes | 109 | 50 | 27 | 0 | 59 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
-| [layout](#package-layout) | yes | 145 | 125 | 97 | 0 | 20 | rule table |
+| [layout](#package-layout) | yes | 145 | 125 | 116 | 0 | 20 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
 | [qual](#package-qual) | yes | 72 | 52 | 38 | 0 | 20 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
@@ -199,15 +199,27 @@ not report consistency rules at all). Read [`crate::groups`](crate::groups) next
 
 ## Package: layout
 
-Typed: `src/layout`, all 28 elements. 125 of its 145 rules are reported and 96 are compared, which is the
-widest gap between the two numbers in this table: the module's checks cover the reference attributes of
+Typed: `src/layout`, all 28 elements. 125 of its 145 rules are reported and 116 are compared: every id
+whose reports agree with the suite's expectations on the whole corpus is enabled, which is the crate's
+comparison policy stated once. The remaining 9 reported ids are not compared: each is emitted by a
+check whose reports disagree with the suite's expectations on the corpus (each stays out until its
+check's report shape is fixed; the families are in [rule
+coverage](crate::documentation::rule_coverage) and `VALIDATION.md`). The module's checks cover the
+reference attributes of
 every glyph (the `metaidRef` pair, the class's SId reference and the element it has to name, the
 same-element rule that pairs them), the content models, and the `xsi:type` discrimination of the curve
-segments, while the geometric rules that make up most of the rest of the appendix need the rendered
-diagram rather than the document. The one id the
-crate reports but does not compare is `layout-21203`: its third corpus document writes the violation as
-a `layout:depth` attribute, and an attribute in a live package namespace is invisible to the attribute
-whitelist (see the coverage page's `10102` note). Read [`crate::layout`](crate::layout) next.
+segments. The 20 that are not reported are, in decreasing size, the eight attribute and content halves
+of the `boundingBox`, `curve`, `lineSegment` and `cubicBezier` classes, the `layout:required` trio on
+the root, the three rules whose value is `xs:string`, the identifier-union rule `layout-10301` and
+its `SId` syntax half, the namespace-declaration pair, the `layout:order` data type, and the
+`layout:role` value rule. An attribute of the Layout namespace is checked by one row of the
+package-attribute table per class, from `layout-20204` (the `listOfLayouts` container, which permits
+none) to `layout-21703` (a `dimensions`); the row states the Layout half of the class's
+attribute-set rule, and the other half is the element table's row, which grants the package's classes
+the core `metaid` and `sboTerm` and nothing else — the appendix states that sentence for every class,
+and the identifiers of the package are `layout:id` and `layout:name` — so the attribute whitelist
+reports a stray core `id` or `name` on a `listOfLayouts`, a `curve` or any other class of the package
+under the class's own attribute rule. Read [`crate::layout`](crate::layout) next.
 
 ## Package: multi
 
@@ -230,7 +242,7 @@ identifier check has and this package does not). Read
 
 Deliberately out of scope. The package is the instruction set of a renderer: 22 elements and 58
 attributes, more attributes than any other package, and it extends Layout classes whose rules this crate
-does not check (96 of Layout's 145 are compared). No document of the compiled corpus exercises it and
+checks only in part (116 of Layout's 145 are compared). No document of the compiled corpus exercises it and
 the specification ships seven XML files of which six are usable, so a module would be checked against
 six hand-written examples and would tie this library's release cycle to a drawing standard. That is a
 product decision rather than a budget one, and it belongs to whoever wants rendering here.

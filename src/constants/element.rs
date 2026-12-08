@@ -260,18 +260,21 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "generalGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:reference"],  // 20802 + 20804
     "listOfReferenceGlyphs" => &["metaid", "sboTerm"],  // 20811
     "listOfSubGlyphs" => &["metaid", "sboTerm"],  // 20813
-    "textGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:graphicalObject", "layout:text", "layout:originText"],  // 20902 + 20904
+    "textGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:graphicalObject", "layout:text", "layout:originOfText"],  // 20902 + 20904
     "speciesReferenceGlyph" => &["metaid", "sboTerm", "layout:id", "layout:speciesGlyph", "layout:metaidRef", "layout:speciesReference", "layout:role"],  // 21002 + 21004
     //  `role` is `layout:role` in the specification, like every attribute of the package: the
     //  unprefixed spelling this row carried before could never appear in a legal document, and
     //  as the one name the whitelist check actually consults it accepted the wrong one.
     "referenceGlyph" => &["metaid", "sboTerm", "layout:id", "layout:glyph", "layout:metaidRef", "layout:reference", "layout:role"],  // 21102 + 21104
-    "position" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
-    "start" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
-    "end" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
-    "basePoint1" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
-    "basePoint2" => &["metaid", "sboTerm", "layout:z", "layout:x", "layout:y"],
-    "boundingBox" => &["metaid", "sboTerm"],
+    //  The five names of the `point` class (`position`, and the start, end and two base points of a
+    //  curve segment): rules `layout-21202` (the core half) and `layout-21203`, which requires
+    //  `layout:x` and `layout:y` and may have the optional `layout:id` and `layout:z`.
+    "position" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "start" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "end" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "basePoint1" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "basePoint2" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "boundingBox" => &["metaid", "sboTerm", "layout:id"],  // 21302 + 21304 (the optional `layout:id`)
     "curve" => &["metaid", "sboTerm"],  // 21402 + 21404 (which permits no Layout attribute at all)
     "listOfCurveSegments" => &["metaid", "sboTerm"],  // 21405
     "lineSegment" => &["metaid", "sboTerm"],  // 21502 (+ 21504: no Layout attribute)

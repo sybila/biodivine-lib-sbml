@@ -77,10 +77,97 @@ pub(crate) struct PackageAttributeRule {
 /// ([`crate::constants::packages::is_withdrawn_for_element`]): `fbc-20205` is the one row where that
 /// applies today, because Flux Balance Constraints Version 3 retired both the rule and the element.
 pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
-    // Layout, section 3.11: "A `<listOfSubGlyphs>` object may have the optional attributes `metaid`
-    // and `sboTerm` defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
-    // namespace or the Layout namespace are permitted" - so the Layout namespace permits *no*
-    // attribute here, and the two core ones are checked by the core rule for the element.
+    // Layout, appendix "Validation of SBML documents". The package states the attribute set of a
+    // class in *two* rules: the core half, which is the same sentence for every class ("A <class>
+    // object may have the optional attributes `metaid` and `sboTerm` defined by SBML Level 3 Core.
+    // No other attributes from the SBML Level 3 Core namespace are permitted on a <class>", rules
+    // `layout-20302`, `-20402`, `-20502` and so on) and which the element table's row states; and
+    // the package half, which is the sentence each row below carries and which the tables cannot
+    // check (see the module documentation). Each class's package half is a rule of its own -
+    // `layout-20305` for a `layout`, `-20404` for a `graphicalObject` - so that is the id its row
+    // reports under, and the set is transcribed from the sentence name by name: `layout-20904`
+    // permits `layout:originOfText`, which the corpus writes 827 times.
+    //
+    // The element of every row below is visited by the walk of `crate::validation::package_rules`,
+    // which visits every element of the document, so a row needs no call site of its own - not even
+    // for the list containers, which have no typed class (contrast `fbc-20205`, whose *core* half
+    // needs one for exactly that reason).
+    //
+    // The container rows first. Their sentence is the same for all eight - "No other attributes
+    // from the SBML Level 3 Core namespace or the Layout namespace are permitted" - so each row
+    // permits no attribute of the package, and the two core ones are checked by the element table.
+    PackageAttributeRule {
+        id: "layout-20204",
+        element: "listOfLayouts",
+        package: NS_LAYOUT,
+        permitted: &[],
+        message: "A <listOfLayouts> object may have the optional attributes 'metaid' and 'sboTerm' \
+                  defined by SBML Level 3 Core: no attribute of the Layout namespace is permitted \
+                  on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-20307",
+        element: "listOfCompartmentGlyphs",
+        package: NS_LAYOUT,
+        permitted: &[],
+        message: "A <listOfCompartmentGlyphs> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-20309",
+        element: "listOfSpeciesGlyphs",
+        package: NS_LAYOUT,
+        permitted: &[],
+        message: "A <listOfSpeciesGlyphs> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-20311",
+        element: "listOfReactionGlyphs",
+        package: NS_LAYOUT,
+        permitted: &[],
+        message: "A <listOfReactionGlyphs> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-20313",
+        element: "listOfAdditionalGraphicalObjects",
+        package: NS_LAYOUT,
+        permitted: &[],
+        message: "A <listOfAdditionalGraphicalObjects> object may have the optional attributes \
+                  'metaid' and 'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout \
+                  namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-20316",
+        element: "listOfTextGlyphs",
+        package: NS_LAYOUT,
+        permitted: &[],
+        message: "A <listOfTextGlyphs> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-20711",
+        element: "listOfSpeciesReferenceGlyphs",
+        package: NS_LAYOUT,
+        permitted: &[],
+        message: "A <listOfSpeciesReferenceGlyphs> object may have the optional attributes 'metaid' \
+                  and 'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace \
+                  is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-20811",
+        element: "listOfReferenceGlyphs",
+        package: NS_LAYOUT,
+        permitted: &[],
+        message: "A <listOfReferenceGlyphs> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace is \
+                  permitted on it.",
+    },
     PackageAttributeRule {
         id: "layout-20813",
         element: "listOfSubGlyphs",
@@ -90,6 +177,188 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
                   'sboTerm' defined by SBML Level 3 Core: no attribute of the Layout namespace is \
                   permitted on it.",
     },
+    // The classes. Every one of them is a rule of its own, and the set each row permits is the
+    // sentence's own list of names, required and optional alike (a row states what an element
+    // *permits*; which of the names it also requires is the element table's required half).
+    //
+    // `layout-20305`: "A LayoutClass object must have the required attribute `layout:id` and may
+    // have the optional attribute `layout:name`. No other attributes from the SBML Level 3 Layout
+    // namespace are permitted on a LayoutClass object."
+    PackageAttributeRule {
+        id: "layout-20305",
+        element: "layout",
+        package: NS_LAYOUT,
+        permitted: &["id", "name"],
+        message: "A <layout> object (a LayoutClass) must have the required attribute 'layout:id' \
+                  and may have the optional attribute 'layout:name'; no other attribute of the \
+                  Layout namespace is permitted on it.",
+    },
+    // `layout-20404`: "must have the required attribute `layout:id` and may have the optional
+    // attribute `layout:metaidRef`".
+    PackageAttributeRule {
+        id: "layout-20404",
+        element: "graphicalObject",
+        package: NS_LAYOUT,
+        permitted: &["id", "metaidRef"],
+        message: "A <graphicalObject> object must have the required attribute 'layout:id' and may \
+                  have the optional attribute 'layout:metaidRef'; no other attribute of the Layout \
+                  namespace is permitted on it.",
+    },
+    // `layout-20504`: "must have the required attribute `layout:id` and may have the optional
+    // attributes `layout:metaidRef`, `layout:compartment` or `layout:order`".
+    PackageAttributeRule {
+        id: "layout-20504",
+        element: "compartmentGlyph",
+        package: NS_LAYOUT,
+        permitted: &["id", "metaidRef", "compartment", "order"],
+        message: "A <compartmentGlyph> object must have the required attribute 'layout:id' and may \
+                  have the optional attributes 'layout:metaidRef', 'layout:compartment' or \
+                  'layout:order'; no other attribute of the Layout namespace is permitted on it.",
+    },
+    // `layout-20604`: "must have the required attribute `layout:id` and may have the optional
+    // attribute `layout:metaidRef` or `layout:species`".
+    PackageAttributeRule {
+        id: "layout-20604",
+        element: "speciesGlyph",
+        package: NS_LAYOUT,
+        permitted: &["id", "metaidRef", "species"],
+        message: "A <speciesGlyph> object must have the required attribute 'layout:id' and may have \
+                  the optional attribute 'layout:metaidRef' or 'layout:species'; no other attribute \
+                  of the Layout namespace is permitted on it.",
+    },
+    // `layout-20704`: the same sentence with `layout:reaction` for a `reactionGlyph`.
+    PackageAttributeRule {
+        id: "layout-20704",
+        element: "reactionGlyph",
+        package: NS_LAYOUT,
+        permitted: &["id", "metaidRef", "reaction"],
+        message: "A <reactionGlyph> object must have the required attribute 'layout:id' and may \
+                  have the optional attribute 'layout:metaidRef' or 'layout:reaction'; no other \
+                  attribute of the Layout namespace is permitted on it.",
+    },
+    // `layout-20804`: the same sentence with `layout:reference` for a `generalGlyph`.
+    PackageAttributeRule {
+        id: "layout-20804",
+        element: "generalGlyph",
+        package: NS_LAYOUT,
+        permitted: &["id", "metaidRef", "reference"],
+        message: "A <generalGlyph> object must have the required attribute 'layout:id' and may have \
+                  the optional attribute 'layout:metaidRef' or 'layout:reference'; no other \
+                  attribute of the Layout namespace is permitted on it.",
+    },
+    // `layout-20904`: "must have the required attribute `layout:id` and may have the optional
+    // attributes `layout:metaidRef`, `layout:graphicalObject`, `layout:text` and
+    // `layout:originOfText`". The last name is the one the corpus writes 827 times in 175
+    // documents, and the element table's row of `textGlyph` spelled it `originText` until that row
+    // was corrected alongside this one - the module documentation's example of why a row is
+    // transcribed from the sentence and not from that table.
+    PackageAttributeRule {
+        id: "layout-20904",
+        element: "textGlyph",
+        package: NS_LAYOUT,
+        permitted: &["id", "metaidRef", "graphicalObject", "text", "originOfText"],
+        message: "A <textGlyph> object must have the required attribute 'layout:id' and may have the \
+                  optional attributes 'layout:metaidRef', 'layout:graphicalObject', 'layout:text' \
+                  and 'layout:originOfText'; no other attribute of the Layout namespace is \
+                  permitted on it.",
+    },
+    // `layout-21004`: "must have the required attributes `layout:id` and `layout:speciesGlyph` and
+    // may have the optional attribute `layout:metaidRef` or `layout:speciesReference` and
+    // `layout:role`".
+    PackageAttributeRule {
+        id: "layout-21004",
+        element: "speciesReferenceGlyph",
+        package: NS_LAYOUT,
+        permitted: &["id", "speciesGlyph", "metaidRef", "speciesReference", "role"],
+        message: "A <speciesReferenceGlyph> object must have the required attributes 'layout:id' \
+                  and 'layout:speciesGlyph' and may have the optional attribute \
+                  'layout:metaidRef' or 'layout:speciesReference' and 'layout:role'; no other \
+                  attribute of the Layout namespace is permitted on it.",
+    },
+    // `layout-21104`: "must have the required attributes `layout:id` and `layout:glyph` and may have
+    // the optional attribute `layout:metaidRef` or `layout:reference` and `layout:role`".
+    PackageAttributeRule {
+        id: "layout-21104",
+        element: "referenceGlyph",
+        package: NS_LAYOUT,
+        permitted: &["id", "glyph", "metaidRef", "reference", "role"],
+        message: "A <referenceGlyph> object must have the required attributes 'layout:id' and \
+                  'layout:glyph' and may have the optional attribute 'layout:metaidRef' or \
+                  'layout:reference' and 'layout:role'; no other attribute of the Layout namespace \
+                  is permitted on it.",
+    },
+    // `layout-21703`: "must have the required attributes `layout:width` and `layout:height` and may
+    // have the optional attributes `layout:id` and `layout:depth`".
+    PackageAttributeRule {
+        id: "layout-21703",
+        element: "dimensions",
+        package: NS_LAYOUT,
+        permitted: &["width", "height", "id", "depth"],
+        message: "A <dimensions> object must have the required attributes 'layout:width' and \
+                  'layout:height' and may have the optional attributes 'layout:id' and \
+                  'layout:depth'; no other attribute of the Layout namespace is permitted on it.",
+    },
+    // The `point` class is five element names and one rule (`layout-21203`): a `position` of a
+    // `boundingBox` and the `start`, `end` and two base points of a curve segment are all
+    // `<point>`s, so they share the sentence "must have the required attributes `layout:x` and
+    // `layout:y` and may have the optional attributes `layout:id` and `layout:z`". The table is
+    // keyed by element name, so the class takes five rows - the same shape `multi-21701` has for
+    // the two reference elements it covers.
+    PackageAttributeRule {
+        id: "layout-21203",
+        element: "position",
+        package: NS_LAYOUT,
+        permitted: &["x", "y", "id", "z"],
+        message: "A <position> object (a Point) must have the required attributes 'layout:x' and \
+                  'layout:y' and may have the optional attributes 'layout:id' and 'layout:z'; no \
+                  other attribute of the Layout namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-21203",
+        element: "start",
+        package: NS_LAYOUT,
+        permitted: &["x", "y", "id", "z"],
+        message: "A <start> object (a Point) must have the required attributes 'layout:x' and \
+                  'layout:y' and may have the optional attributes 'layout:id' and 'layout:z'; no \
+                  other attribute of the Layout namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-21203",
+        element: "end",
+        package: NS_LAYOUT,
+        permitted: &["x", "y", "id", "z"],
+        message: "An <end> object (a Point) must have the required attributes 'layout:x' and \
+                  'layout:y' and may have the optional attributes 'layout:id' and 'layout:z'; no \
+                  other attribute of the Layout namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-21203",
+        element: "basePoint1",
+        package: NS_LAYOUT,
+        permitted: &["x", "y", "id", "z"],
+        message: "A <basePoint1> object (a Point) must have the required attributes 'layout:x' and \
+                  'layout:y' and may have the optional attributes 'layout:id' and 'layout:z'; no \
+                  other attribute of the Layout namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-21203",
+        element: "basePoint2",
+        package: NS_LAYOUT,
+        permitted: &["x", "y", "id", "z"],
+        message: "A <basePoint2> object (a Point) must have the required attributes 'layout:x' and \
+                  'layout:y' and may have the optional attributes 'layout:id' and 'layout:z'; no \
+                  other attribute of the Layout namespace is permitted on it.",
+    },
+    // Four Layout attribute-set rules are *not* rows of this table. `layout-21304` ("A BoundingBox
+    // object may have the optional attribute `layout:id`. No other attributes from the SBML Level 3
+    // Layout namespace are permitted"), `-21404` (no Layout attribute on a `Curve`), and the two
+    // curve segments (`-21504` for a `LineSegment`, `-21604` for a `CubicBezier`) are rules the
+    // crate has no `RuleDescriptor` for, so a row would panic on the first document that reached it;
+    // they belong to the change set that registers the id. `-21504` and `-21604` are unreachable for
+    // a second reason as well, because a curve segment's rules depend on its `xsi:type` (#135). The
+    // ninth container, `layout-21405` for a `listOfCurveSegments`, *has* a descriptor and the same
+    // sentence as the eight above, but no corpus document writes a Layout attribute on one, so its
+    // row would be a statement the corpus cannot confirm; it is owed to the change set that can.
     // FBC, section 3.3, rule `fbc-20205`: "A `<listOfFluxBounds>` object may have the optional
     // attributes 'metaid' and 'sboTerm' defined by SBML Level 3 Core. No other attributes from the
     // SBML Level 3 Core namespace or the Flux Balance Constraints namespace are permitted on a
@@ -1009,6 +1278,235 @@ mod tests {
         );
     }
 
+    /// A document in which every Layout class carries `layout:bogus`, an attribute none of them
+    /// permits, and every class carries the children the package requires of it.
+    ///
+    /// A row of this table fires only on the element it names, so the two mistakes that would make
+    /// one dead - a mistyped element name, or an element the document walk does not reach - are
+    /// invisible on the corpus, where a rule's own fail documents are filed under the rule's
+    /// directory and a dead row simply leaves them counted as misses. This document is the
+    /// reachability proof for the Layout rows, one element of every class at a time, and its
+    /// permitted twin below is the proof of the other direction.
+    const LAYOUT_DOCUMENT_WITH_A_BOGUS_ATTRIBUTE: &str = r#"<sbml
+            xmlns="http://www.sbml.org/sbml/level3/version1/core"
+            xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            level="3" version="1" layout:required="false">
+          <model id="m">
+            <layout:listOfLayouts layout:bogus="x">
+              <layout:layout layout:id="l" layout:bogus="x">
+                <layout:dimensions layout:width="1" layout:height="1" layout:bogus="x"/>
+                <layout:listOfCompartmentGlyphs layout:bogus="x">
+                  <layout:compartmentGlyph layout:id="cg" layout:bogus="x">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0" layout:bogus="x"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                  </layout:compartmentGlyph>
+                </layout:listOfCompartmentGlyphs>
+                <layout:listOfSpeciesGlyphs layout:bogus="x">
+                  <layout:speciesGlyph layout:id="sg" layout:bogus="x">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                  </layout:speciesGlyph>
+                </layout:listOfSpeciesGlyphs>
+                <layout:listOfReactionGlyphs layout:bogus="x">
+                  <layout:reactionGlyph layout:id="rg" layout:bogus="x">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                    <layout:curve>
+                      <layout:listOfCurveSegments>
+                        <layout:curveSegment xsi:type="CubicBezier">
+                          <layout:start layout:x="0" layout:y="0" layout:bogus="x"/>
+                          <layout:basePoint1 layout:x="1" layout:y="1" layout:bogus="x"/>
+                          <layout:basePoint2 layout:x="2" layout:y="2" layout:bogus="x"/>
+                          <layout:end layout:x="3" layout:y="3" layout:bogus="x"/>
+                        </layout:curveSegment>
+                      </layout:listOfCurveSegments>
+                    </layout:curve>
+                    <layout:listOfSpeciesReferenceGlyphs layout:bogus="x">
+                      <layout:speciesReferenceGlyph layout:id="srg" layout:speciesGlyph="sg"
+                                                   layout:bogus="x"/>
+                    </layout:listOfSpeciesReferenceGlyphs>
+                  </layout:reactionGlyph>
+                </layout:listOfReactionGlyphs>
+                <layout:listOfAdditionalGraphicalObjects layout:bogus="x">
+                  <layout:generalGlyph layout:id="gg" layout:bogus="x">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                    <layout:listOfReferenceGlyphs layout:bogus="x">
+                      <layout:referenceGlyph layout:id="rg2" layout:glyph="cg" layout:bogus="x"/>
+                    </layout:listOfReferenceGlyphs>
+                    <layout:listOfSubGlyphs layout:bogus="x"/>
+                  </layout:generalGlyph>
+                  <layout:graphicalObject layout:id="go" layout:bogus="x">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                  </layout:graphicalObject>
+                </layout:listOfAdditionalGraphicalObjects>
+                <layout:listOfTextGlyphs layout:bogus="x">
+                  <layout:textGlyph layout:id="tg" layout:bogus="x">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                  </layout:textGlyph>
+                </layout:listOfTextGlyphs>
+              </layout:layout>
+            </layout:listOfLayouts>
+          </model>
+        </sbml>"#;
+
+    /// The rule ids the document above must report, and how many elements of each there are (the
+    /// five `<point>`s of the curve are one rule, `layout-21203`, and one report each).
+    const LAYOUT_ATTRIBUTE_RULES: &[(&str, usize)] = &[
+        ("layout-20204", 1),
+        ("layout-20305", 1),
+        ("layout-20307", 1),
+        ("layout-20309", 1),
+        ("layout-20311", 1),
+        ("layout-20313", 1),
+        ("layout-20316", 1),
+        ("layout-20404", 1),
+        ("layout-20504", 1),
+        ("layout-20604", 1),
+        ("layout-20704", 1),
+        ("layout-20711", 1),
+        ("layout-20804", 1),
+        ("layout-20811", 1),
+        ("layout-20813", 1),
+        ("layout-20904", 1),
+        ("layout-21004", 1),
+        ("layout-21104", 1),
+        ("layout-21203", 5),
+        ("layout-21703", 1),
+    ];
+
+    #[test]
+    fn every_layout_attribute_set_rule_reaches_its_own_element() {
+        let issues = issues_of(LAYOUT_DOCUMENT_WITH_A_BOGUS_ATTRIBUTE);
+        for &(id, count) in LAYOUT_ATTRIBUTE_RULES {
+            assert_eq!(
+                issues.iter().filter(|it| it.as_str() == id).count(),
+                count,
+                "`{id}` must be reported by every element of its class: {issues:?}"
+            );
+        }
+    }
+
+    /// The same document with every class carrying the attributes the specification permits for it -
+    /// the required ones and the optional ones, because a row states what an element *permits*.
+    const PERMITTED_LAYOUT_ATTRIBUTES_DOCUMENT: &str = r#"<sbml
+            xmlns="http://www.sbml.org/sbml/level3/version1/core"
+            xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            level="3" version="1" layout:required="false">
+          <model id="m">
+            <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+            <listOfSpecies>
+              <species id="s" compartment="c" constant="false" hasOnlySubstanceUnits="false"
+                       boundaryCondition="false"/>
+            </listOfSpecies>
+            <layout:listOfLayouts>
+              <layout:layout layout:id="l" layout:name="the layout">
+                <layout:dimensions layout:width="1" layout:height="1" layout:id="d1"
+                                   layout:depth="0"/>
+                <layout:listOfCompartmentGlyphs>
+                  <layout:compartmentGlyph layout:id="cg" layout:compartment="c"
+                                           layout:order="0">
+                    <layout:boundingBox layout:id="bb">
+                      <layout:position layout:x="0" layout:y="0" layout:id="p0" layout:z="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                  </layout:compartmentGlyph>
+                </layout:listOfCompartmentGlyphs>
+                <layout:listOfSpeciesGlyphs>
+                  <layout:speciesGlyph layout:id="sg" layout:species="s">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                  </layout:speciesGlyph>
+                </layout:listOfSpeciesGlyphs>
+                <layout:listOfReactionGlyphs>
+                  <layout:reactionGlyph layout:id="rg">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                    <layout:curve>
+                      <layout:listOfCurveSegments>
+                        <layout:curveSegment xsi:type="CubicBezier">
+                          <layout:start layout:x="0" layout:y="0" layout:id="q0"
+                                        layout:z="0"/>
+                          <layout:basePoint1 layout:x="1" layout:y="1" layout:id="q1"/>
+                          <layout:basePoint2 layout:x="2" layout:y="2" layout:id="q2"/>
+                          <layout:end layout:x="3" layout:y="3" layout:id="q3"/>
+                        </layout:curveSegment>
+                      </layout:listOfCurveSegments>
+                    </layout:curve>
+                    <layout:listOfSpeciesReferenceGlyphs>
+                      <layout:speciesReferenceGlyph layout:id="srg" layout:speciesGlyph="sg"
+                                                   layout:role="substrate"/>
+                    </layout:listOfSpeciesReferenceGlyphs>
+                  </layout:reactionGlyph>
+                </layout:listOfReactionGlyphs>
+                <layout:listOfAdditionalGraphicalObjects>
+                  <layout:generalGlyph layout:id="gg" layout:reference="s">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                    <layout:listOfReferenceGlyphs>
+                      <layout:referenceGlyph layout:id="gref" layout:glyph="cg"
+                                            layout:reference="s" layout:role="substrate"/>
+                    </layout:listOfReferenceGlyphs>
+                  </layout:generalGlyph>
+                  <layout:graphicalObject layout:id="go">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                  </layout:graphicalObject>
+                </layout:listOfAdditionalGraphicalObjects>
+                <layout:listOfTextGlyphs>
+                  <layout:textGlyph layout:id="tg" layout:graphicalObject="sg"
+                                   layout:text="S" layout:originOfText="s">
+                    <layout:boundingBox>
+                      <layout:position layout:x="0" layout:y="0"/>
+                      <layout:dimensions layout:width="1" layout:height="1"/>
+                    </layout:boundingBox>
+                  </layout:textGlyph>
+                </layout:listOfTextGlyphs>
+              </layout:layout>
+            </layout:listOfLayouts>
+          </model>
+        </sbml>"#;
+
+    #[test]
+    fn the_permitted_layout_attributes_of_every_class_are_not_reported() {
+        // The corpus is the real oracle for this direction (7825 documents, 175 of which write
+        // `layout:originOfText`), but a corpus comparison of a rule's *own* documents cannot say
+        // whether a row permits too little: that shows up as a report no expectation file lists, on
+        // a document filed under another rule. This document states each class's full permitted set
+        // once, by hand, including the names the corpus writes most often.
+        let issues = issues_of(PERMITTED_LAYOUT_ATTRIBUTES_DOCUMENT);
+        for &(id, _) in LAYOUT_ATTRIBUTE_RULES {
+            assert!(
+                !issues.contains(&id.to_string()),
+                "`{id}` must accept the attributes the specification permits: {issues:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_bad_chemical_formula_is_reported_under_fbc_20303_and_a_good_one_is_not() {
         // The rule has to reach a document of *any* published FBC version, because the syntax of the
@@ -1187,14 +1685,16 @@ mod tests {
     /// The table has the measured number of rows, so a row that is dropped fails a test instead of
     /// silently narrowing what the crate checks.
     ///
-    /// The count is 66 and not 65 rules: the two reference elements of the multi package
-    /// (`speciesReference` and `modifierSpeciesReference`) share the specification's one rule
-    /// `multi-21701`, so they are two rows of one rule.
+    /// The count is 90 rows over 85 rules, because a class of the specification can be several
+    /// element names: the two reference elements of the multi package (`speciesReference` and
+    /// `modifierSpeciesReference`) share its one rule `multi-21701`, and the five `<point>`s of the
+    /// Layout package (`position`, `start`, `end`, `basePoint1`, `basePoint2`) share `layout-21203`.
+    /// Both are one rule the table can only reach one element name at a time.
     #[test]
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             super::PACKAGE_ATTRIBUTE_RULES.len(),
-            67,
+            90,
             "A row was added to or dropped from the attribute-rule table."
         );
     }
