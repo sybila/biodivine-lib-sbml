@@ -392,26 +392,60 @@ that command for that reason, rather than comparing the list against a second ha
 
 **The trap the entries inherit is gitignore semantics.** An `exclude` entry is matched the way
 `.gitignore` matches, so a bare `tests` is not the top-level directory: it is any file or directory of
-that name at any depth. That is what keeps the integration tests out of the package - and it also
-keeps the `src/**/validation/tests/` directories out, which no entry names and which the verification
-modules of three packages declare. That is the first reason the list cannot be audited by reading it:
-the entry that drops a file need not be about that file at all. The trap has two consequences, and
-both are defects of this manifest rather than of the pattern: the `tests` pattern drops those modules,
-so the packaged crate's own tests do not compile (#85); and the two files the documentation tests
-`include_str!` are excluded by name, so the same failure survives a fix of the pattern alone (#180).
-The remedy is to make the excluded paths and the shipped tests agree, and it belongs to the change set
-that makes the packaged crate's tests compile; this entry states the reason, the ledger carries the
-file set.
+that name at any depth. That is the first reason the list cannot be audited by reading it: the entry
+that drops a file need not be about that file at all. A bare `tests` kept the integration targets out
+of the package - and it also dropped `src/constraint/validation/tests/`,
+`src/layout/validation/tests/` and `src/qual/validation/tests/`, the three directories the validation
+modules of those packages declare with `mod tests;` and which no entry names. The packaged crate's
+own tests therefore did not compile (#85), and the two files `src/documentation/tests.rs` includes by
+name were excluded as well, so the failure survived a fix of the pattern alone (#180).
+
+The remedy is measured rather than clever, and it is three separate things:
+
+* the entry that keeps the integration targets out is now **anchored**: `/tests` matches the
+  directory at the crate root and nothing under `src/`, so the three `validation/tests/`
+  directories ship. The other sixteen entries are left bare, because a scan of `src/` finds no
+  directory or file named by any of them, so anchoring one would change no byte of the package:
+  `biodivine-lib-sbml-py-sys`, `examples`, `syntactic`, `scripts`, `sbml-test-suite`, `test-inputs`,
+  `venv`, `test_suite_*.txt`, `.github`, `.gitignore`, `.pr_agent.toml`, `.releasenotes.yml`,
+  `AGENTS.md`, `Makefile`, `VALIDATION.md` and `review-notes.md`. `spec-coverage` is not among them
+  any more: it ships (see below). A later `src/` directory that collides with one of those names
+  would be dropped silently, which is what the packaging gate exists to notice;
+* the two data files the documentation tests `include_str!` **ship**. They cost 280 669 bytes on
+  disk and 12 760 bytes compressed (`cat spec-coverage/rules.csv spec-coverage/coverage.md
+  validated-rules.txt | gzip -9 -n -c | wc -c`), and the alternative was rejected on cost rather
+  than on taste: the only way to drop them again is to read them at run time and skip the three
+  checks that use them, which removes three of the eight documentation checks from the released
+  crate's own test run, or to make `modelled_package_prefixes` and `written_url_of` public so that
+  the checks can live in an integration target - a permanent widening of the public API done for a
+  test's benefit;
+* the corpus walk **left `src/`** for `tests/corpus.rs` (#179, D10). It imports `sbml-test-suite`,
+  which is `publish = false`, and a versionless path dependency is dropped from the published
+  manifest, so a `#[cfg(test)]` module in `src/` that imports it cannot compile in the package no
+  matter how the `tests` entry is spelled.
+
+`cargo test` in the unpacked `.crate` now compiles and runs: 553 of the library's 680 tests pass and
+127 fail, and every one of those 127 reads a document from `test-inputs/`. That directory is
+deliberately not shipped and this entry does not change it: `test-inputs/README.md` records the
+source and the SHA-256 of 30 of its files (27 of them verbatim copies of documents of the
+specification repository and of the syntactic test suite) and says of 37 more that they predate the
+note and carry no recorded provenance at all, and no licence grant accompanies any of them, so
+redistributing those documents is a decision this manifest cannot make on its own. The gate the
+release needs is therefore the weaker but mechanical one: every file the shipped sources name must be
+in the file set (see below), not "the unpacked crate's tests are green".
 
 **What ships, and why those files ship.** `src/`, the design pages under `docs/design/`, the class
-diagrams under `docs-images/`, `README.md` and `LICENSE`. The pages and the figures are not
-documentation *beside* the crate, they are inside its rustdoc: the pages are `include_str!`-ed by
-[`documentation`](crate::documentation) and the diagrams are embedded by `embed_doc_image`, so a
-package that dropped one would publish a crate whose own documentation does not build. Everything
-else in the repository is development tooling - the Python wrapper crate, the test-suite harness and
-its corpus, the fixtures, the scripts, `VALIDATION.md`, the examples and the integration tests -
-because it needs a corpus, a checkout or a dev-dependency that cannot be published
-(`sbml-test-suite`), and is therefore part of the repository rather than of the crate.
+diagrams under `docs-images/`, the coverage matrix under `spec-coverage/`, `validated-rules.txt`,
+`README.md` and `LICENSE`. The pages and the figures are not documentation *beside* the crate, they
+are inside its rustdoc: the pages are `include_str!`-ed by [`documentation`](crate::documentation)
+and the diagrams are embedded by `embed_doc_image`, so a package that dropped one would publish a
+crate whose own documentation does not build. `spec-coverage/rules.csv` and `validated-rules.txt` are
+there for the mirror-image reason: `src/documentation/tests.rs` includes them, and a package that
+dropped one would publish a crate whose own **tests** do not build. Everything else in the repository
+is development tooling - the Python wrapper crate, the test-suite harness and its corpus, the
+fixtures, the scripts, `VALIDATION.md`, the examples and the integration targets - because it needs a
+corpus, a checkout or a dev-dependency that cannot be published (`sbml-test-suite`), and is
+therefore part of the repository rather than of the crate.
 
 **The dependencies the crate keeps, and what each costs.** Two are kept deliberately, and the reason
 is written down where a reader meets the dependency:

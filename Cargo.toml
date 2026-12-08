@@ -18,17 +18,24 @@ repository = "https://github.com/sybila/biodivine-lib-sbml"
 # includes them (`include_str!`, `embed_doc_image`). The examples and the integration tests are
 # development tooling as well: the examples read the fixtures of `test-inputs/` and the corpus of
 # `syntactic/`, and the corpus harness and its integration test need the `sbml-test-suite`
-# dev-dependency, which cannot be published (`publish = false`), so they could not even compile
-# in the package.
+# dev-dependency, which cannot be published (`publish = false`), so they could not even compile in
+# the package. The two files the crate's own test modules
+# `include_str!` (`spec-coverage/rules.csv` and `validated-rules.txt`) stay for the same reason as
+# the design pages: the packaged crate's tests cannot compile without them.
 #
 # The list is an *exclusion* list on purpose. An `include` list would be shorter, but the failure
 # mode it admits is worse: a `src/` directory or a design document that a later change starts to
 # need is silently absent from the `.crate`, and the release then carries a module tree that is not
 # the repository's, or fails on a file it does not have. A stale exclusion ships a file nobody
-# needs, which `cargo package --list` shows. The entries follow gitignore semantics, so a bare name
-# matches at any depth: `tests` keeps the integration tests out *and* the
-# `src/**/validation/tests/` directories, which is the trap `docs/design/decisions.md` (D11)
-# records.
+# needs, which `cargo package --list` shows.
+#
+# The entries follow gitignore semantics, so a bare name matches at *any* depth and a leading `/`
+# anchors it at the crate root. That distinction is not cosmetic: a bare `tests` also matched
+# `src/{constraint,layout,qual}/validation/tests/`, the three directories a shipped validation
+# module declares with `mod tests;`, so the packaged crate's own tests could not compile (#85).
+# `/tests` excludes this package's integration targets and nothing under `src/`. The trap and its
+# remedy are `docs/design/decisions.md` (D11); the gate in `scripts/verify.sh` keeps the file set
+# and the sources in step.
 exclude = [
     ".github",
     ".pr_agent.toml",
@@ -45,12 +52,11 @@ exclude = [
     "syntactic",
     "scripts",
     "sbml-test-suite",
-    "spec-coverage",
     "test-inputs",
-    "tests",
+    # This package's integration targets. Anchored at the crate root on purpose: see the note above.
+    "/tests",
     "venv",
     "test_suite_*.txt",
-    "validated-rules.txt",
 ]
 
 # The Python wrappers of this library live in a crate of their own so that the library itself
