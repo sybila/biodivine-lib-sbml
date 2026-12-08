@@ -512,6 +512,48 @@ breaking change, and a caller who matches it must write a catch-all arm instead 
 variants of the day. The two answer different questions, who may implement a trait and who may add a
 variant to an enum, and each is answered without weakening the item's purpose.
 
+## D14 - Package membership is one predicate
+
+A package's validation asks two questions about every document. The first is whether the document
+declares the package at all, asked of the namespace declarations of the `<sbml>` root; the second is
+whether a given element belongs to the package, asked of that element's own namespace. Both are
+answered against the same oracle - the table of published namespaces of the package, which knows
+every version of every package - and both take the package as an argument, so no module owns a copy
+of the question.
+
+The alternative, which the crate had, is that each package's validation module carried its own
+private function for each question with its own package baked in. That reads well at the call site and
+is wrong in one specific way: the *set of elements* a package's checks are applied to then lives in
+the package's validation module, while the set of namespaces a document may declare lives in the
+constants table, and the two can drift. A package that adds a draft gets its versions added to the
+table - that is where a version is declared (D9) - and a copy that named one URL, or that resolved
+the prefix itself, would keep checking the old version without anything failing. Package membership is
+a fact about the package, not about the pass that happens to ask, so it is one predicate, asked in one
+place, with the package as its argument.
+
+What the merge costs is the call sites: where a pass used to write `is_arrays_element(it)` it now
+writes `is_package_element(it, NS_ARRAYS.0)`, and the package's prefix is repeated at each of them
+instead of being baked into a name. That is the trade the crate's own idiom already made for the
+oracle itself (`is_package_namespace_of`, which every package pass calls with its prefix), and it is
+what lets one test cover the whole question rather than one test per copy. A pass that needs a
+narrower question than "is this the package's element" keeps its own named predicate and delegates
+the namespace half: the Required Elements package defines exactly two element types, so its pass asks
+"one of the two" and must not read an element somebody wrote in the package's namespace under another
+name.
+
+What the merge also settles is where the two functions live. They are crate-private helpers of the
+validation module rather than of the constants table, because the question is asked by validation
+and nowhere else, and because the constants module is data - the namespaces, the element tables, the
+rule tables - while "which elements does the package's pass apply to" is a decision about a pass.
+
+**Why a *declaration* is not the same question as `Sbml::declares_package`.** The public method
+answers "does this document declare the package, with the `required` attribute the package's own rules
+demand"; a document that declares the namespace and omits the attribute answers no. A package's pass
+must not use that answer: the document does declare the package - its content is read as the
+package's - and it is exactly the rule about the missing attribute that has to fire. So the helper asks
+the namespace question alone, and its documentation says why the two are different questions rather
+than leaving the next reader to discover it.
+
 ## Keeping the lint gate closed
 
 `cargo clippy --all-targets --all-features -- -D warnings` and

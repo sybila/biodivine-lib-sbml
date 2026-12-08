@@ -20,6 +20,7 @@ use crate::multi::{
     SpeciesFeature, SpeciesType, SpeciesTypeComponentIndex, SpeciesTypeComponentMapInProduct,
     SpeciesTypeInstance, SubListOfSpeciesFeatures,
 };
+use crate::validation::declares_package_namespace;
 use crate::xml::{
     OptionalXmlChild, XmlElement, XmlList, XmlProperty, XmlPropertyType, XmlSupertype, XmlWrapper,
 };
@@ -33,7 +34,7 @@ pub(crate) fn validate_multi(
 ) -> SbmlResult<()> {
     check.tick()?;
     check_package_declaration(root, issues);
-    if !declares_package(root) {
+    if !declares_package_namespace(root, NS_MULTI.0) {
         return Ok(());
     }
     let Some(model) = root.core_child("model") else {
@@ -57,15 +58,6 @@ pub(crate) fn validate_multi(
 // The document root
 // ------------------------------------------------------------------------------------------
 
-/// Whether the document declares a published namespace of the package on its `<sbml>` element.
-fn declares_package(root: &XmlElement) -> bool {
-    root.element()
-        .namespace_declarations()
-        .into_values()
-        .flatten()
-        .any(|binding| is_package_namespace_of(binding.uri(), NS_MULTI.0))
-}
-
 /// ### Rule multi-20101
 /// "In all SBML documents using the multi package, the `SBML` object must have the `multi:required`
 /// attribute."
@@ -74,7 +66,8 @@ fn declares_package(root: &XmlElement) -> bool {
 /// package's namespaces (the same shape as `groups-20101`), so the check reads the root and asks
 /// whether the namespace is declared without the attribute.
 fn check_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    if !declares_package(root) || multi_attribute(root, "required").is_some() {
+    if !declares_package_namespace(root, NS_MULTI.0) || multi_attribute(root, "required").is_some()
+    {
         return;
     }
     issues.push(SbmlIssue::new(

@@ -16,6 +16,12 @@
 //!  * [`SbmlIssue`] — the report a failed check produces, with the rule id, the kind and the
 //!    severity it inherits from its descriptor.
 //!
+//! It also holds the two questions a package's document pass asks about the document - whether the
+//! document
+//! [declares the package](crate::validation::declares_package_namespace) and whether an element
+//! [belongs to it](crate::validation::is_package_element) - so that the rules a package states and
+//! the set of elements they are applied to cannot disagree.
+//!
 //! ## Specification rules and library lints
 //!
 //! Two kinds of issue exist and stay distinguishable ([`RuleKind`]):
@@ -91,6 +97,9 @@
 //! ```
 
 use std::borrow::Cow;
+
+use crate::constants::namespaces::is_package_namespace_of;
+use crate::xml::XmlElement;
 
 mod identifier_union;
 mod issue;
@@ -288,6 +297,38 @@ impl RuleSet {
     pub fn is_empty(&self) -> bool {
         self.rules.is_empty()
     }
+}
+
+/// Whether the `<sbml>` root of a document declares a *published* namespace of the package
+/// `package`, named by its conventional prefix (`"fbc"`, `"layout"`, ...).
+///
+/// This is the question a package's document pass opens with, and it is asked of the root's
+/// namespace declarations rather than of
+/// [`Sbml::declared_package_prefix`](crate::Sbml::declared_package_prefix): that method also needs
+/// the package's `required` attribute, so a document that declares the package and omits the
+/// attribute would answer "not declared" - and the rule about the missing attribute would never
+/// fire. A document that declares no namespace of the package has no content this crate reads as
+/// the package's, whatever its `<model>` contains, which is why every pass skips it.
+pub(crate) fn declares_package_namespace(root: &XmlElement, package: &str) -> bool {
+    root.element()
+        .namespace_declarations()
+        .into_values()
+        .flatten()
+        .any(|binding| is_package_namespace_of(binding.uri(), package))
+}
+
+/// Whether `element` is an element of the package `package`, named by its conventional prefix, in
+/// whichever published version of the package the document binds.
+///
+/// A package's elements are recognized by their namespace and not by their name: which names the
+/// package defines is its content model's business (the type check reads the tables), while "is
+/// this an element of the package at all" is what a package's own walk has to decide before it
+/// applies the package's rules.
+pub(crate) fn is_package_element(element: &XmlElement, package: &str) -> bool {
+    element
+        .element()
+        .namespace()
+        .is_some_and(|it| is_package_namespace_of(it.uri(), package))
 }
 
 #[cfg(test)]

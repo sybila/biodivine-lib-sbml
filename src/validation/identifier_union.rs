@@ -64,6 +64,7 @@ use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of};
 use crate::core::validation::{
     is_level_3_version_1, RULES_10301_CLASSES, RULES_10301_CLASSES_L3V1,
 };
+use crate::validation::declares_package_namespace;
 use crate::xml::XmlElement;
 use crate::SbmlResult;
 
@@ -114,7 +115,7 @@ pub(crate) fn identifier_union_conflicts(
     package: &IdentifierUnion,
     check: &mut CancellationCheck,
 ) -> SbmlResult<Vec<IdentifierConflict>> {
-    if !declares_package(root, package.prefix) {
+    if !declares_package_namespace(root, package.prefix) {
         return Ok(Vec::new());
     }
     // `core_child` skips a stray `model` of another namespace, which would hide the real one.
@@ -135,21 +136,6 @@ pub(crate) fn identifier_union_conflicts(
         check,
     )?;
     Ok(conflicts)
-}
-
-/// Whether the document declares a published namespace of the package on its `<sbml>` element.
-///
-/// The question is asked of the root's namespace declarations rather than of
-/// [`Sbml::declared_package_prefix`](crate::Sbml::declared_package_prefix): that method also
-/// needs the package's `required` attribute, so a document that declares the package and omits
-/// the attribute would answer "not declared" - and a document without the declaration has no
-/// package content the crate reads as such, whatever its `<model>` contains.
-fn declares_package(root: &XmlElement, prefix: &str) -> bool {
-    root.element()
-        .namespace_declarations()
-        .into_values()
-        .flatten()
-        .any(|binding| is_package_namespace_of(binding.uri(), prefix))
 }
 
 /// The core classes whose `id` the union holds, as the document's own version of the core rule

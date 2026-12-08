@@ -33,7 +33,7 @@ use std::collections::BTreeSet;
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{is_package_namespace_of, NS_DISTRIB};
 use crate::core::validation::type_check::type_check_problems;
-use crate::validation::ModelIndex;
+use crate::validation::{declares_package_namespace, is_package_element, ModelIndex};
 use crate::xml::XmlElement;
 use crate::{SbmlIssue, SbmlResult};
 
@@ -44,7 +44,7 @@ pub(crate) fn validate_distrib(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check.tick()?;
-    if !declares_package(root) {
+    if !declares_package_namespace(root, NS_DISTRIB.0) {
         return Ok(());
     }
     check_package_declaration(root, issues);
@@ -63,23 +63,6 @@ pub(crate) fn validate_distrib(
 
     check_symbol_arity(root, issues, check)?;
     Ok(())
-}
-
-/// Whether the document declares a published namespace of the package on its `<sbml>` element.
-fn declares_package(root: &XmlElement) -> bool {
-    root.element()
-        .namespace_declarations()
-        .into_values()
-        .flatten()
-        .any(|binding| is_package_namespace_of(binding.uri(), NS_DISTRIB.0))
-}
-
-/// Whether `element` is an element of the package.
-fn is_distrib_element(element: &XmlElement) -> bool {
-    element
-        .element()
-        .namespace()
-        .is_some_and(|it| is_package_namespace_of(it.uri(), NS_DISTRIB.0))
 }
 
 /// The value of the package-namespaced attribute `name` of `element`, if it has one.
@@ -128,7 +111,7 @@ fn walk(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check.tick()?;
-    if is_distrib_element(element) {
+    if is_package_element(element, NS_DISTRIB.0) {
         // The attribute and content-model half of the element's rules. The type check is the pass
         // that applies those tables, and it never reaches an element of this package (there is no
         // `CanTypeCheck` implementation under `src/distrib`), so calling it here is what makes the
@@ -448,7 +431,7 @@ fn check_uncertainty(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 fn uncertainties_measures(element: &XmlElement) -> Vec<XmlElement> {
     let mut result = Vec::new();
     for child in element.child_elements() {
-        if is_distrib_element(&child) {
+        if is_package_element(&child, NS_DISTRIB.0) {
             match child.tag_name().as_str() {
                 "uncertParameter" | "uncertSpan" => result.push(child),
                 "listOfUncertParameters" => {
@@ -456,7 +439,7 @@ fn uncertainties_measures(element: &XmlElement) -> Vec<XmlElement> {
                         child
                             .child_elements()
                             .into_iter()
-                            .filter(is_distrib_element),
+                            .filter(|it| is_package_element(it, NS_DISTRIB.0)),
                     );
                 }
                 _ => {}

@@ -1,5 +1,5 @@
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{is_package_namespace_of, NS_LAYOUT, URL_PACKAGE_LAYOUT};
+use crate::constants::namespaces::{NS_LAYOUT, URL_PACKAGE_LAYOUT};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
 use crate::core::validation::{validate_list_of_objects, SbmlValidable};
@@ -7,6 +7,7 @@ use crate::core::{MetaId, SId};
 use crate::layout::curve::CubicBezier;
 use crate::layout::curve::XsiType;
 use crate::layout::curve::{Curve, LineSegment};
+use crate::validation::is_package_element;
 use crate::xml::{
     OptionalXmlChild, RequiredXmlChild, RequiredXmlProperty, SbmlProperty, XmlChild, XmlElement,
     XmlProperty, XmlSubtype, XmlWrapper,
@@ -243,7 +244,7 @@ fn curve_segment_problems(
 
     for child in children {
         let name = child.tag_name();
-        if is_layout_element(&child) && !points.contains(&name.as_str()) {
+        if is_package_element(&child, NS_LAYOUT.0) && !points.contains(&name.as_str()) {
             problems.push(CurveSegmentProblem::NotPermitted(
                 child,
                 name.as_str().to_string(),
@@ -251,15 +252,6 @@ fn curve_segment_problems(
         }
     }
     problems
-}
-
-/// Whether `element` is an element of the Layout package, in whichever published version of it the
-/// document binds.
-fn is_layout_element(element: &XmlElement) -> bool {
-    element
-        .element()
-        .namespace()
-        .is_some_and(|it| is_package_namespace_of(it.uri(), "layout"))
 }
 
 /// Whether `element` is the Layout point named `name`.
@@ -271,7 +263,7 @@ fn is_layout_element(element: &XmlElement) -> bool {
 /// requirement is about the point the package defines, so only the package's own element can
 /// satisfy it.
 fn is_layout_point(element: &XmlElement, name: &str) -> bool {
-    element.tag_name().as_str() == name && is_layout_element(element)
+    element.tag_name().as_str() == name && is_package_element(element, NS_LAYOUT.0)
 }
 
 /// ### Rule layout-21503

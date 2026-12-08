@@ -75,6 +75,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of, NS_GROUPS};
+use crate::validation::declares_package_namespace;
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -154,7 +155,7 @@ pub(crate) fn validate_groups(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check_package_declaration(root, issues);
-    if !declares_package(root) {
+    if !declares_package_namespace(root, NS_GROUPS.0) {
         return Ok(());
     }
     let Some(model) = root.core_child("model") else {
@@ -167,15 +168,6 @@ pub(crate) fn validate_groups(
     Ok(())
 }
 
-/// Whether the document declares a published namespace of the package on its `<sbml>` element.
-fn declares_package(root: &XmlElement) -> bool {
-    root.element()
-        .namespace_declarations()
-        .into_values()
-        .flatten()
-        .any(|binding| is_package_namespace_of(binding.uri(), NS_GROUPS.0))
-}
-
 /// ### Rule groups-20101
 /// "In all SBML documents using the Groups package, the `SBML` object must have the `groups:required`
 /// attribute."
@@ -185,7 +177,9 @@ fn declares_package(root: &XmlElement) -> bool {
 /// the attribute in the namespace the *document* binds, so a document that spells the package with a
 /// prefix of its own is checked just the same.
 fn check_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    if !declares_package(root) || groups_attribute(root, "required").is_some() {
+    if !declares_package_namespace(root, NS_GROUPS.0)
+        || groups_attribute(root, "required").is_some()
+    {
         return;
     }
     let message =

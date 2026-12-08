@@ -42,6 +42,7 @@ use crate::constants::namespaces::{is_package_namespace_of, separate_prefix_name
 use crate::core::validation::type_check::{
     validate_allowed_attributes_of, validate_allowed_children, validate_required_children,
 };
+use crate::validation::is_package_element;
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -137,14 +138,16 @@ fn check_rules(
 }
 
 /// Whether `element` is one of the two elements of the package.
+///
+/// Narrower than [`is_package_element`], which is the question of whether an element belongs to the
+/// package at all: the package defines exactly two element types, so an element somebody wrote in
+/// its namespace under another name is not a required-elements object and this pass has nothing to
+/// check on it (the generic checks report the unknown element by its own namespace).
 fn is_req_element(element: &XmlElement) -> bool {
     matches!(
         element.tag_name().as_str(),
         "listOfChangedMaths" | "changedMath"
-    ) && element
-        .element()
-        .namespace()
-        .is_some_and(|it| is_package_namespace_of(it.uri(), NS_REQ.0))
+    ) && is_package_element(element, NS_REQ.0)
 }
 
 /// Reports a required attribute of a `changedMath` that has no value, under rule `req-20203`.
