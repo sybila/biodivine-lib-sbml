@@ -293,12 +293,24 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "or" => ALLOWED_SBASE_ATTRIBUTES,
     "geneProduct" => extended_sbase_attributes!("fbc:id", "fbc:label", "fbc:name", "fbc:associatedSpecies"),
     //qual package
+    //  The three containers of a transition state their attribute set in one sentence each, and the
+    //  sentence names both namespaces: "A <listOfX> object may have the optional attributes
+    //  `metaid` and `sboTerm` defined by SBML Level 3 Core. No other attributes from the SBML
+    //  Level 3 Core namespace or the Qualitative Models namespace are permitted on a <listOfX>
+    //  object" (`qual-20205` for the species list, `qual-20206` for the transitions, `qual-20410`
+    //  for the inputs, `qual-20411` for the outputs and `qual-20412` for the function terms). So no
+    //  container of this package is granted a core `id` or `name`, and their rows are written out by
+    //  hand rather than built from [`extended_sbase_attributes!`]. The `listOfOutputs` row was
+    //  missing entirely until it was measured: the whitelist check returns before it consults
+    //  `tag_to_attribute_rule_id` when the element has no row, so `qual-20411` was a rule no
+    //  document could trigger.
     "qualitativeSpecies" => extended_sbase_attributes!("qual:id", "qual:name", "qual:compartment", "qual:constant", "qual:initialLevel", "qual:maxLevel"),
-    "listOfQualitativeSpecies" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfTransitions" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfFunctionTerms" => ALLOWED_SBASE_ATTRIBUTES,
+    "listOfQualitativeSpecies" => &["metaid", "sboTerm"],  // 20205
+    "listOfTransitions" => &["metaid", "sboTerm"],  // 20206
+    "listOfFunctionTerms" => &["metaid", "sboTerm"],  // 20412
     "transition" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfInputs" => ALLOWED_SBASE_ATTRIBUTES,
+    "listOfInputs" => &["metaid", "sboTerm"],  // 20410
+    "listOfOutputs" => &["metaid", "sboTerm"],  // 20411
     "input" => extended_sbase_attributes!("qual:id", "qual:name", "qual:sign", "qual:qualitativeSpecies", "qual:transitionEffect", "qual:thresholdLevel"),
     "output" => extended_sbase_attributes!("qual:id", "qual:name", "qual:qualitativeSpecies", "qual:transitionEffect", "qual:outputLevel"),
     "defaultTerm" => extended_sbase_attributes!("qual:resultLevel"),
@@ -1900,7 +1912,7 @@ mod tests {
     /// and move the pin in the same change.
     #[test]
     fn the_table_sizes_are_the_measured_ones() {
-        assert_eq!(ALLOWED_ATTRIBUTES.len(), 150, "allowed-attribute rows");
+        assert_eq!(ALLOWED_ATTRIBUTES.len(), 151, "allowed-attribute rows");
         assert_eq!(REQUIRED_ATTRIBUTES.len(), 93, "required-attribute rows");
         assert_eq!(ATTRIBUTE_TYPES.len(), 49, "attribute-type rows");
         assert_eq!(ALLOWED_CHILDREN.len(), 149, "allowed-children rows");

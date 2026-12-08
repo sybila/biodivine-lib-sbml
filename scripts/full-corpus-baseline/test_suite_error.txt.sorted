@@ -517,9 +517,7 @@
       1 Test qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml: Found unexpected issue qual-20607 (severity "Error").
       1 Test qual-20101/qual-20101-fail-01-01-sev2-l3v1.xml: Missed issue qual-20101 (severity "Error").
       1 Test qual-20102/qual-20102-fail-01-01-sev2-l3v1.xml: Missed issue qual-20102 (severity "Error").
-      1 Test qual-20205/qual-20205-fail-01-01-sev2-l3v1.xml: Missed issue qual-20205 (severity "Error").
       1 Test qual-20205/qual-20205-fail-01-02-sev2-l3v1.xml: Missed issue qual-20205 (severity "Error").
-      1 Test qual-20206/qual-20206-fail-01-01-sev2-l3v1.xml: Missed issue qual-20206 (severity "Error").
       1 Test qual-20206/qual-20206-fail-01-02-sev2-l3v1.xml: Missed issue qual-20206 (severity "Error").
       1 Test qual-20301/qual-20301-fail-01-01-sev2-l3v1.xml: Found unexpected issue qual-20303 (severity "Error").
       1 Test qual-20301/qual-20301-fail-01-01-sev2-l3v1.xml: Missed issue qual-20301 (severity "Error").
@@ -528,7 +526,6 @@
       1 Test qual-20401/qual-20401-fail-01-01-sev2-l3v1.xml: Missed issue qual-20401 (severity "Error").
       1 Test qual-20403/qual-20403-fail-01-01-sev2-l3v1.xml: Missed issue qual-20403 (severity "Error").
       1 Test qual-20410/qual-20410-fail-01-02-sev2-l3v1.xml: Missed issue qual-20410 (severity "Error").
-      1 Test qual-20411/qual-20411-fail-01-01-sev2-l3v1.xml: Missed issue qual-20411 (severity "Error").
       1 Test qual-20411/qual-20411-fail-01-02-sev2-l3v1.xml: Missed issue qual-20411 (severity "Error").
       1 Test qual-20412/qual-20412-fail-01-02-sev2-l3v1.xml: Missed issue qual-20412 (severity "Error").
       1 Test qual-20413/qual-20413-fail-01-01-sev2-l3v1.xml: Missed issue qual-20413 (severity "Error").

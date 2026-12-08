@@ -1230,7 +1230,9 @@
       1 qual-10301/qual-10301-fail-01-04-sev2-l3v1.xml|qual-10301|Error
       1 qual-20201/qual-20201-fail-01-01-sev2-l3v1.xml|qual-20201|Error
       1 qual-20201/qual-20201-fail-01-02-sev2-l3v1.xml|qual-20201|Error
+      1 qual-20205/qual-20205-fail-01-01-sev2-l3v1.xml|qual-20205|Error
       1 qual-20206/qual-20206-fail-01-01-sev2-l3v1.xml|10307|Error
+      1 qual-20206/qual-20206-fail-01-01-sev2-l3v1.xml|qual-20206|Error
       1 qual-20206/qual-20206-fail-01-02-sev2-l3v1.xml|10307|Error
       1 qual-20301/qual-20301-fail-01-01-sev2-l3v1.xml|qual-20303|Error
       1 qual-20303/qual-20303-fail-01-01-sev2-l3v1.xml|not-validated|Informational
@@ -1263,6 +1265,7 @@
       1 qual-20405/qual-20405-fail-01-04-sev2-l3v1.xml|qual-20405|Error
       1 qual-20409/qual-20409-fail-01-02-sev2-l3v1.xml|qual-20409|Error
       1 qual-20410/qual-20410-fail-01-01-sev2-l3v1.xml|qual-20410|Error
+      1 qual-20411/qual-20411-fail-01-01-sev2-l3v1.xml|qual-20411|Error
       1 qual-20412/qual-20412-fail-01-01-sev2-l3v1.xml|qual-20412|Error
       1 qual-20414/qual-20414-fail-01-01-20806-sev2-l3v1.xml|not-validated|Informational
       1 qual-20414/qual-20414-fail-01-01-20806-sev2-l3v1.xml|qual-20806|Error
