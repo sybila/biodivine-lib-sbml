@@ -117,7 +117,11 @@ impl SbmlValidable for Or {
 
 impl CanTypeCheck for Or {}
 
-pub fn apply_rule_fbc_20908(element: &GeneProductRef, issues: &mut Vec<SbmlIssue>, sid_ref: &str) {
+pub(crate) fn apply_rule_fbc_20908(
+    element: &GeneProductRef,
+    issues: &mut Vec<SbmlIssue>,
+    sid_ref: &str,
+) {
     let resolves = SId::try_from(sid_ref)
         .ok()
         .and_then(|sid| element.find_by_sid::<GeneProduct>(&sid))

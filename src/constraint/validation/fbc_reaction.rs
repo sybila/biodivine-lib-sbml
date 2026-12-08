@@ -268,7 +268,7 @@ impl CanTypeCheck for FbcReaction {
 /// species, which is a `Parameter`-shaped reference to the wrong class). A value that is not an
 /// identifier at all names no parameter either, so it is reported here too: the syntax of the value
 /// is rule `fbc-20703`, a rule of its own, and the suite's documents for it expect both reports.
-pub fn apply_rule_fbc_flux_bound(
+pub(crate) fn apply_rule_fbc_flux_bound(
     element: &FbcReaction,
     issues: &mut Vec<SbmlIssue>,
     sid_ref: &str,
