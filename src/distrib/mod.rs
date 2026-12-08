@@ -110,10 +110,9 @@
 //! `<functionDefinition>`) under core rule `10102`, the same fallback a span's content model uses,
 //! and a `distribInput` without the `index` the schema requires under the library's `SANITY_CHECK`
 //! lint. The draft's `distribInput` also carries a `distrib:id`, which the document pass checks for
-//! uniqueness under `distrib-10301` although that rule names the release's classes, because the
-//! schema types the attribute as the same `SId` in the same identifier space; the syntax is not
-//! checked, because the `distrib-10302` row of the value-rule table lists the release's classes
-//! only. No document of the compiled corpus binds the
+//! uniqueness under `distrib-10301` and the value-rule table for syntax under `distrib-10302`,
+//! although those rules name the release's classes, because the schema types the attribute as the
+//! same `SId` in the same identifier space. No document of the compiled corpus binds the
 //! package at all, so every rule here is checked against documents copied from the specification and
 //! against documents the tests build.
 //!

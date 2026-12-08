@@ -969,12 +969,22 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // rule (`distrib-10303`) and the `definitionURL` rule (`distrib-20309`) are `xs:string` and have
     // no row: no XML text violates them, and the crate's only string matcher rejects characters
     // `xs:string` admits (see `crate::distrib` for that count).
+    //
+    //  The elements are every class the package gives a `distrib:id`: the four the release's
+    //  appendix names in rule `distrib-10301` (`ListOfUncertainties`, `Uncertainty`, `UncertParameter`,
+    //  `UncertSpan`), plus `distribInput`, which is the draft schema's class and carries the same
+    //  attribute in the same identifier space (the document pass already checks its uniqueness under
+    //  `distrib-10301` for that reason; see `crate::distrib`). Rule `distrib-10302` itself is about
+    //  the attribute and not about a class ("The value of a `distrib:id` must conform to the syntax
+    //  of the SBML data type `SId`"), so a class the package types gets the syntax check.
     AttributeValueRule {
         elements: &[
+            "listOfUncertainties",
             "uncertainty",
             "uncertParameter",
             "uncertSpan",
             "listOfUncertParameters",
+            "distribInput",
         ],
         attribute: "distrib:id",
         package: NS_DISTRIB,

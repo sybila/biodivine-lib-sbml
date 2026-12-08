@@ -23,16 +23,23 @@
 //! ## Why the constraint is a *whitelist per element* rather than a check on every package attribute
 //!
 //! The obvious implementation - report every attribute in a package namespace that the element's row
-//! of the attribute tables does not list - was built, measured and removed: the element tables are
-//! the *crate's* summary of several specifications, and their holes are not defects of the documents.
-//! The corpus shows legitimate attributes that no row names, so the wholesale form reported valid
-//! documents: Layout documents write `layout:originOfText` 827 times
-//! (`grep -rho layout:originOfText syntactic --include='*.xml' | wc -l`) while the `textGlyph` row
-//! spells `layout:originText`, and the `curveSegment` row lists `xsi:type` alone while the
-//! specification's schema declares `layout:metaidRef` on a curve segment
-//! (`RelaxNG/sbml-layout/sbml-layout.rng`). A per-rule row cannot do that: it names the element and
-//! the attributes it permits, and it is added only where the specification states the constraint and
-//! the corpus can check it.
+//! of the attribute tables does not list - was built, measured and removed. The element tables are
+//! the *crate's* summary of several specifications and of what the typed view reads, and their holes
+//! are not defects of the documents, so the wholesale form reported valid ones:
+//!
+//!  * the tables have no row at all for `<fbc:fluxBound>`, an element without a typed class: 64
+//!    corpus documents write it, every one of them legally
+//!    (`grep -rl '<fbc:fluxBound ' syntactic --include='*.xml' | wc -l`);
+//!  * and a row can be one *name* out of date without anything noticing, because a prefixed
+//!    attribute is never compared against it: the `textGlyph` row carried `layout:originText` where
+//!    the specification's rule `layout-20904` and every other table spell `layout:originOfText`, the
+//!    spelling of 827 attributes in 175 corpus documents
+//!    (`grep -rho layout:originOfText syntactic --include='*.xml' | wc -l`). No report said so -
+//!    the row is not consulted for a prefixed name - and a wholesale check would have made it
+//!    load-bearing for exactly the question it was never maintained to answer.
+//!
+//! A per-rule row cannot do that: it names the element and the attributes it permits, and it is
+//! added only where the specification states the constraint and the corpus can check it.
 use crate::constants::namespaces::{
     Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI,
     NS_REQ,
@@ -552,14 +559,23 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     //  container name the other class in their last sentence (`distrib-20312` says "on an UncertSpan
     //  object" about a `listOfUncertParameters`, and `distrib-20404` says the same about an
     //  Uncertainty); the rows state the element the rule opens with.
+    //  Rule `distrib-20203` is the *Core* half of the class's attribute set ("A \ListOfUncertainties
+    //  object may have the optional SBML Level~3 Core attributes \token{metaid} and
+    //  \token{sboTerm}. No other attributes from the SBML Level~3 Core namespaces are permitted"),
+    //  so its package half is the two identifiers the class carries: rule `distrib-10301` names the
+    //  class in the sentence that adds "the `distrib:id` attribute of every `ListOfUncertainties`,
+    //  `Uncertainty`, `UncertParameter` and `UncertSpan`" to the model's SId namespace, and
+    //  `distrib:name` is the companion the DistribBase class gives every class of the package. A
+    //  `distrib:id` or `distrib:name` on the list is therefore legal (and `distrib-10302`/`10303`
+    //  are the rules about their values), while any other attribute of the package is not.
     PackageAttributeRule {
         id: "distrib-20203",
         element: "listOfUncertainties",
         package: NS_DISTRIB,
-        permitted: &[],
-        message: "A <listOfUncertainties> object may have the optional attributes 'metaid' and \
-                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Distributions \
-                  namespace is permitted on it.",
+        permitted: &["id", "name"],
+        message: "A <listOfUncertainties> object may carry the optional attributes 'distrib:id' and \
+                  'distrib:name' and the core attributes 'metaid' and 'sboTerm'; no other attribute \
+                  of the Distributions namespace is permitted on it.",
     },
     PackageAttributeRule {
         id: "distrib-20303",

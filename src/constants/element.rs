@@ -366,7 +366,16 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  alike). The rows state the attribute sets of rules `distrib-20203`, `20301`, `20303`, `20311`,
     //  `20312`, `20401`, `20404`, `20501` and `20503`; the two schema-generation elements have no
     //  package rule at all, so their rows are the schema's content model and nothing more.
-    "listOfUncertainties" => &["metaid", "sboTerm"],
+    //
+    //  `listOfUncertainties` carries the two identifiers as well, and no rule of this table grants
+    //  them: `distrib-20203` is about the *Core* namespaces ("no other attributes from the SBML
+    //  Level 3 Core namespaces are permitted"), and rule `distrib-10301` names the class when it
+    //  says that "the `distrib:id` attribute of every `ListOfUncertainties`, `Uncertainty`,
+    //  `UncertParameter` and `UncertSpan` is added to the general SId namespace of the Model". The
+    //  row and the `PACKAGE_ATTRIBUTE_RULES` row of `distrib-20203` therefore both permit them,
+    //  which is what makes a release-legal `<distrib:listOfUncertainties distrib:id="…"
+    //  distrib:name="…">` report nothing (see `crate::distrib`).
+    "listOfUncertainties" => &["metaid", "sboTerm", "distrib:id", "distrib:name"],
     //  No core `id` or `name`: rule `distrib-20401` permits the two core attributes `metaid` and
     //  `sboTerm` and nothing else of the core, so the row is written out rather than built from
     //  `extended_sbase_attributes!`, whose first two entries are the two names this class does not
