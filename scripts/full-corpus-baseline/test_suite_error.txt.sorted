@@ -352,22 +352,10 @@
       1 Test fbc-20409/fbc-20409-fail-01-02-sev2-l3v1.xml: Missed issue fbc-20409 (severity "Error").
       1 Test fbc-20409/fbc-20409-fail-01-03-sev2-l3v1.xml: Missed issue fbc-20409 (severity "Error").
       1 Test fbc-20409/fbc-20409-fail-02-01-sev2-l3v1.xml: Missed issue fbc-20409 (severity "Error").
-      1 Test fbc-20501/fbc-20501-fail-01-01-sev2-l3v1.xml: Found unexpected issue fbc-20503 (severity "Error").
-      1 Test fbc-20501/fbc-20501-fail-01-01-sev2-l3v1.xml: Missed issue fbc-20501 (severity "Error").
-      1 Test fbc-20501/fbc-20501-fail-01-02-sev2-l3v1.xml: Found unexpected issue fbc-20503 (severity "Error").
-      1 Test fbc-20501/fbc-20501-fail-01-02-sev2-l3v1.xml: Missed issue fbc-20501 (severity "Error").
-      1 Test fbc-20501/fbc-20501-fail-01-03-sev2-l3v1.xml: Found unexpected issue fbc-20503 (severity "Error").
-      1 Test fbc-20501/fbc-20501-fail-01-03-sev2-l3v1.xml: Missed issue fbc-20501 (severity "Error").
       1 Test fbc-20503/fbc-20503-fail-01-02-fbc-20208-sev2-l3v1.xml: Missed issue fbc-20208 (severity "Error").
       1 Test fbc-20503/fbc-20503-fail-01-05-fbc-20208-sev2-l3v1.xml: Missed issue fbc-20208 (severity "Error").
       1 Test fbc-20509/fbc-20509-fail-01-02-sev2-l3v1.xml: Missed issue fbc-20509 (severity "Error").
       1 Test fbc-20509/fbc-20509-fail-01-05-sev2-l3v1.xml: Missed issue fbc-20509 (severity "Error").
-      1 Test fbc-20601/fbc-20601-fail-01-01-sev2-l3v1.xml: Found unexpected issue fbc-20603 (severity "Error").
-      1 Test fbc-20601/fbc-20601-fail-01-01-sev2-l3v1.xml: Missed issue fbc-20601 (severity "Error").
-      1 Test fbc-20601/fbc-20601-fail-01-02-sev2-l3v1.xml: Found unexpected issue fbc-20603 (severity "Error").
-      1 Test fbc-20601/fbc-20601-fail-01-02-sev2-l3v1.xml: Missed issue fbc-20601 (severity "Error").
-      1 Test fbc-20601/fbc-20601-fail-01-03-sev2-l3v1.xml: Found unexpected issue fbc-20603 (severity "Error").
-      1 Test fbc-20601/fbc-20601-fail-01-03-sev2-l3v1.xml: Missed issue fbc-20601 (severity "Error").
       1 Test fbc-20605/fbc-20605-fail-01-01-fbc-20606-sev2-l3v1.xml: Missed issue fbc-20605 (severity "Error").
       1 Test fbc-20605/fbc-20605-fail-01-01-fbc-20606-sev2-l3v1.xml: Missed issue fbc-20606 (severity "Error").
       1 Test fbc-20605/fbc-20605-fail-01-02-fbc-20606-sev2-l3v1.xml: Missed issue fbc-20605 (severity "Error").
@@ -386,15 +374,9 @@
       1 Test fbc-20801/fbc-20801-fail-01-02-sev2-l3v1.xml: Missed issue fbc-20801 (severity "Error").
       1 Test fbc-20804/fbc-20804-fail-01-01-sev2-l3v1.xml: Missed issue fbc-20804 (severity "Error").
       1 Test fbc-20804/fbc-20804-fail-01-02-sev2-l3v1.xml: Missed issue fbc-20804 (severity "Error").
-      1 Test fbc-20901/fbc-20901-fail-01-01-sev2-l3v1.xml: Found unexpected issue fbc-20903 (severity "Error").
-      1 Test fbc-20901/fbc-20901-fail-01-01-sev2-l3v1.xml: Missed issue fbc-20901 (severity "Error").
-      1 Test fbc-20901/fbc-20901-fail-01-02-sev2-l3v1.xml: Found unexpected issue fbc-20903 (severity "Error").
-      1 Test fbc-20901/fbc-20901-fail-01-02-sev2-l3v1.xml: Missed issue fbc-20901 (severity "Error").
       1 Test fbc-20904/fbc-20904-fail-01-01-fbc-20908-sev2-l3v1.xml: Missed issue fbc-20904 (severity "Error").
       1 Test fbc-21001/fbc-21001-fail-01-01-sev2-l3v1.xml: Missed issue fbc-21001 (severity "Error").
       1 Test fbc-21101/fbc-21101-fail-01-01-sev2-l3v1.xml: Missed issue fbc-21101 (severity "Error").
-      1 Test fbc-21201/fbc-21201-fail-01-01-sev2-l3v1.xml: Found unexpected issue fbc-21203 (severity "Error").
-      1 Test fbc-21201/fbc-21201-fail-01-01-sev2-l3v1.xml: Missed issue fbc-21201 (severity "Error").
       1 Test fbc-21205/fbc-21205-fail-01-01-sev2-l3v1.xml: Missed issue fbc-21205 (severity "Error").
       1 Test fbc-21303/fbc-21303-fail-01-01-sev2-l3v1.xml: Missed issue fbc-21303 (severity "Error").
       1 Test fbc-21303/fbc-21303-fail-01-02-sev2-l3v1.xml: Missed issue fbc-21303 (severity "Error").
@@ -462,19 +444,9 @@
       1 Test qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml: Found unexpected issue qual-20607 (severity "Error").
       1 Test qual-20101/qual-20101-fail-01-01-sev2-l3v1.xml: Missed issue qual-20101 (severity "Error").
       1 Test qual-20102/qual-20102-fail-01-01-sev2-l3v1.xml: Missed issue qual-20102 (severity "Error").
-      1 Test qual-20301/qual-20301-fail-01-01-sev2-l3v1.xml: Found unexpected issue qual-20303 (severity "Error").
-      1 Test qual-20301/qual-20301-fail-01-01-sev2-l3v1.xml: Missed issue qual-20301 (severity "Error").
-      1 Test qual-20401/qual-20401-fail-01-01-sev2-l3v1.xml: Found unexpected issue qual-20403 (severity "Error").
-      1 Test qual-20401/qual-20401-fail-01-01-sev2-l3v1.xml: Missed issue qual-20401 (severity "Error").
       1 Test qual-20413/qual-20413-fail-01-01-sev2-l3v1.xml: Missed issue qual-20413 (severity "Error").
       1 Test qual-20414/qual-20414-fail-01-01-20806-sev2-l3v1.xml: Missed issue qual-20414 (severity "Error").
-      1 Test qual-20501/qual-20501-fail-01-01-sev2-l3v1.xml: Found unexpected issue qual-20503 (severity "Error").
-      1 Test qual-20501/qual-20501-fail-01-01-sev2-l3v1.xml: Missed issue qual-20501 (severity "Error").
-      1 Test qual-20601/qual-20601-fail-01-01-sev2-l3v1.xml: Found unexpected issue qual-20603 (severity "Error").
-      1 Test qual-20601/qual-20601-fail-01-01-sev2-l3v1.xml: Missed issue qual-20601 (severity "Error").
       1 Test qual-20608/qual-20608-fail-01-01-sev2-l3v1.xml: Found unexpected issue qual-20310 (severity "Error").
-      1 Test qual-20701/qual-20701-fail-01-01-sev2-l3v1.xml: Found unexpected issue qual-20703 (severity "Error").
-      1 Test qual-20701/qual-20701-fail-01-01-sev2-l3v1.xml: Missed issue qual-20701 (severity "Error").
       1 Test qual-20705/qual-20705-fail-01-01-20414-sev2-l3v1.xml: Missed issue qual-20414 (severity "Error").
       1 Test qual-20801/qual-20801-fail-01-01-sev2-l3v1.xml: Missed issue qual-20801 (severity "Error").
       1 Test qual-20806/qual-20806-fail-01-01-20414-sev2-l3v1.xml: Missed issue qual-20414 (severity "Error").

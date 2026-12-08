@@ -1066,9 +1066,9 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         // The *list* elements of a package, whose own rule covers both halves of the constraint
         // ("no other attributes from the SBML Level 3 Core namespace **or** the package
         // namespace"): the report of an attribute the element does not permit is the element's rule
-        // whichever namespace the attribute is in. `objective` and its siblings are different: their
-        // core half and their package half are separate rules, and only the package half is mapped
-        // here (the core half is an open cut point of the unit's report).
+        // whichever namespace the attribute is in, so one answer per element is right. The classes
+        // below are the other shape - a Core half and a package half in two rules each - and their
+        // rows are two-armed for that reason.
         "listOfFluxObjectives" => Some("fbc-20509"),
         "listOfFluxBounds" => Some("fbc-20205"),
         "listOfObjectives" => Some("fbc-20206"),
@@ -1184,21 +1184,72 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         "listOfQualitativeSpecies" => Some("qual-20205"),
         "listOfTransitions" => Some("qual-20206"),
         "listOfOutputs" => Some("qual-20411"),
-        //fbc package
-        "objective" => Some("fbc-20503"),
+        // fbc package. The classes state their attribute set in the same two halves the Layout
+        // package's do, so their rows are two-armed in the same way: `fbc-20501` is "an
+        // `Objective` may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`;
+        // no other attributes from the SBML Level 3 Core namespaces are permitted" and `fbc-20503`
+        // is the Flux Balance Constraints half ("must have `fbc:id` and `fbc:type`, and may have
+        // the optional attribute `fbc:name`") - and so on for a `fluxObjective`
+        // (`fbc-20601`/`fbc-20603`), a `geneProductRef` (`fbc-20901`/`fbc-20903`) and a
+        // `geneProduct` (`fbc-21201`/`fbc-21203`). A *list* row keeps a single answer, because its
+        // own rule covers both halves in one sentence (`fbc-20206` for `listOfObjectives`): the
+        // convention the Layout rows above state.
+        //
+        // `geneProductAssociation` keeps a single answer as well, and for a different reason: this
+        // crate implements no check of its Core half (`fbc-20801`), so the map leaves that report
+        // where the previous shape put it. `review-notes.md` records the missing rule, and the
+        // `KnownDifference` for `fbc-20801/fbc-20801-fail-01-01` documents the current answer
+        // until it lands.
+        "objective" => match attr_name {
+            name if name.starts_with("fbc:") => Some("fbc-20503"),
+            _ => Some("fbc-20501"),
+        },
         "geneProductAssociation" => Some("fbc-20803"),
-        "fluxObjective" => Some("fbc-20603"),
-        "geneProductRef" => Some("fbc-20903"),
-        "geneProduct" => Some("fbc-21203"),
-        //qual package
-        "qualitativeSpecies" => Some("qual-20303"),
-        "transition" => Some("qual-20403"),
+        "fluxObjective" => match attr_name {
+            name if name.starts_with("fbc:") => Some("fbc-20603"),
+            _ => Some("fbc-20601"),
+        },
+        "geneProductRef" => match attr_name {
+            name if name.starts_with("fbc:") => Some("fbc-20903"),
+            _ => Some("fbc-20901"),
+        },
+        "geneProduct" => match attr_name {
+            name if name.starts_with("fbc:") => Some("fbc-21203"),
+            _ => Some("fbc-21201"),
+        },
+        // qual package, the same shape: `qual-20301` is the Core half of a `qualitativeSpecies`
+        // ("may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`; no other
+        // attributes from the SBML Level 3 Core namespaces are permitted") and `qual-20303` the
+        // Qualitative Models half - and so on for a `transition` (`qual-20401`/`qual-20403`), an
+        // `input` (`qual-20501`/`qual-20503`), an `output` (`qual-20601`/`qual-20603`), a
+        // `defaultTerm` (`qual-20701`/`qual-20703`) and a `functionTerm` (`qual-20801`/`qual-20803`).
+        // The three `listOf*` rows keep a single answer for the reason `fbc-20206` does.
+        "qualitativeSpecies" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20303"),
+            _ => Some("qual-20301"),
+        },
+        "transition" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20403"),
+            _ => Some("qual-20401"),
+        },
         "listOfInputs" => Some("qual-20410"),
         "listOfFunctionTerms" => Some("qual-20412"),
-        "input" => Some("qual-20503"),
-        "output" => Some("qual-20603"),
-        "defaultTerm" => Some("qual-20703"),
-        "functionTerm" => Some("qual-20803"),
+        "input" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20503"),
+            _ => Some("qual-20501"),
+        },
+        "output" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20603"),
+            _ => Some("qual-20601"),
+        },
+        "defaultTerm" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20703"),
+            _ => Some("qual-20701"),
+        },
+        "functionTerm" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20803"),
+            _ => Some("qual-20801"),
+        },
         // layout package. The appendix states the attribute set of a class in two rules: the core
         // half ("may have the optional SBML Level 3 Core attributes metaid and sboTerm; no other
         // attributes from the SBML Level 3 Core namespace are permitted", `layout-20602` for a

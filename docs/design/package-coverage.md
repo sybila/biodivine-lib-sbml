@@ -57,12 +57,12 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [comp](#package-comp) | yes | 101 | 59 | 59 | 0 | 42 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
-| [fbc](#package-fbc) | yes | 109 | 52 | 41 | 0 | 57 | rule table |
+| [fbc](#package-fbc) | yes | 109 | 56 | 41 | 0 | 53 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
 | [layout](#package-layout) | yes | 145 | 125 | 116 | 0 | 20 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
-| [qual](#package-qual) | yes | 72 | 52 | 44 | 0 | 20 | rule table |
+| [qual](#package-qual) | yes | 72 | 58 | 44 | 0 | 14 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
 | [req](#package-req) | yes | 17 | 12 | 12 | 0 | 5 | module page |
 | [spatial](#package-spatial) | no, out of scope | 336 | 0 | 0 | 0 | 336 | lint |
