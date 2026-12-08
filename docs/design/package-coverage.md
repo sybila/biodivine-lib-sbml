@@ -57,7 +57,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [comp](#package-comp) | yes | 101 | 59 | 59 | 0 | 42 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
-| [fbc](#package-fbc) | yes | 109 | 48 | 21 | 0 | 61 | rule table |
+| [fbc](#package-fbc) | yes | 109 | 49 | 22 | 0 | 60 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
 | [layout](#package-layout) | yes | 145 | 125 | 96 | 0 | 20 | rule table |
@@ -69,7 +69,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 
 The `fbc` row counts the one appendix the checkout holds, which is the Version 3 sources in
 `sbml-level-3/version-1/fbc/spec/` (`\packageVersion{Version 3, Release 1}`); the crate's tables are
-Version 2, so its 48 reported ids are the ones the two versions share, which is why its source is the
+Version 2, so its 49 reported ids are the ones the two versions share, which is why its source is the
 rule table rather than a module page that states a per-version count. The `fbc version 3` row is the one
 row outside the matrix, and it counts nothing because the version has no schema here: see
 [its section](#package-fbc-version-3).

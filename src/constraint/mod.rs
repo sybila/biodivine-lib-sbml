@@ -58,6 +58,11 @@
 //!  * **Version 3 is not typed at all.** Its user-defined constraints are described in prose only, and
 //!    the specification checkout has no schema for them, so a document that uses them is readable
 //!    through the XML layer and has no typed objects here.
+//!  * **The data type of `fbc:charge` depends on the package version.** Flux Balance Constraints
+//!    Version 1 and Version 2 state an integer (`fbc-20302`) and Version 3 a `double` (`fbc-20304`,
+//!    whose appendix retires 20302), so the check the crate reports is the Version 3 one, on the
+//!    documents that bind Version 3; the Version 1 and Version 2 integer rule is not checked (the
+//!    value-rule table of `constants::package_value_rules` states the reach a row has).
 //!
 //! ## Where to read next
 //!

@@ -185,6 +185,14 @@ pub const URL_PACKAGE_QUAL: &str = "http://www.sbml.org/sbml/level3/version1/qua
 /// The namespace URL of the **FBC** package (Version 2), which this crate writes with.
 pub const URL_PACKAGE_FBC: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version2";
 
+/// The namespace URL of the **FBC** package, Version 3.
+///
+/// The version whose validation appendix states the package's Version 3 rules, `fbc-20304` among
+/// them; the version this crate writes with is [`URL_PACKAGE_FBC`], so a row of the value-rule
+/// table that quotes a Version 3 sentence names this URL rather than [`NS_FBC`] (see
+/// [`crate::constants::package_value_rules`]).
+pub const URL_PACKAGE_FBC_V3: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version3";
+
 /// The accepted namespace URL set of the **FBC** package, one entry per published version.
 ///
 /// A package is identified by the URL of its namespace, and a package *version* has its own URL: a
@@ -212,7 +220,7 @@ pub const URL_PACKAGE_FBC: &str = "http://www.sbml.org/sbml/level3/version1/fbc/
 pub const FBC_NAMESPACE_URLS: &[&str] = &[
     "http://www.sbml.org/sbml/level3/version1/fbc/version1",
     URL_PACKAGE_FBC,
-    "http://www.sbml.org/sbml/level3/version1/fbc/version3",
+    URL_PACKAGE_FBC_V3,
 ];
 
 /// The accepted namespace URL set of the **Layout** package.

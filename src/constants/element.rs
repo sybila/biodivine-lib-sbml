@@ -460,10 +460,18 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     "model" => &[("fbc:strict", "boolean")],
     "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
     "compartment" => &[("spatialDimensions", "double"), ("size", "double"), ("constant", "boolean"), ("multi:isType", "boolean")],
-    //  `charge` is not here: it is a Level 2 attribute (`species@charge`, deprecated in Level 2
-    //  Version 2 and absent from Level 3), so the type belongs to a version delta rather than to a
-    //  base row. See `ATTRIBUTE_TYPE_DELTAS`.
-    "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean")],
+    //  The core `charge` is not here: it is a Level 2 attribute (`species@charge`, deprecated in
+    //  Level 2 Version 2 and absent from Level 3), so the type belongs to a version delta rather
+    //  than to a base row. See `ATTRIBUTE_TYPE_DELTAS`.
+    //
+    //  `fbc:charge` is, and it is the row whose type differs between the published versions of the
+    //  package: Flux Balance Constraints Version 1 and Version 2 state an *integer*
+    //  (`fbc-20302`) and Version 3 a `double` (`fbc-20304`, whose appendix retires 20302). The
+    //  table states the wider of the two, so no value the integer rule admits is reported here; the
+    //  Version 3 rule is the one the crate checks, and `constants::package_value_rules` says which
+    //  published versions it reaches. The document's own package version decides whether this typed
+    //  read happens at all (`namespace_is_live`), exactly as for every other package row.
+    "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean"), ("fbc:charge", "double")],
     "parameter" => &[("value", "double"), ("constant", "boolean")],
     //  `lowerFluxBound` and `upperFluxBound` are attributes of the *Flux Balance Constraints*
     //  package; the rows for them here spelled them without a prefix, so they could never match an
@@ -480,7 +488,11 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     "fluxObjective" => &[("fbc:reaction", "sid"), ("fbc:coefficient", "double")],
     "geneProductAssociation" => &[("fbc:id", "sid")],
     "geneProductRef" => &[("fbc:id", "sid"), ("fbc:geneProduct", "sid")],
-    "geneProduct" => &[("fbc:id", "sid"), ("fbc:geneProduct", "sid")],
+    //  The `SId` attribute of the class is `fbc:associatedSpecies` (rule `fbc-21203` names it as the
+    //  fourth attribute of a GeneProduct); the row named `fbc:geneProduct` here, which is the
+    //  reference attribute of a *geneProductRef* and no attribute a document writes on a
+    //  `geneProduct`, so a malformed `fbc:associatedSpecies` was read by nothing at all.
+    "geneProduct" => &[("fbc:id", "sid"), ("fbc:associatedSpecies", "sid")],
     //qual package
     "qualitativeSpecies" => &[("qual:id", "sid"), ("qual:compartment", "sid"), ("qual:constant", "boolean"), ("qual:initialLevel", "positive_int"), ("qual:maxLevel", "positive_int")],
     "input" => &[("qual:id", "sid"), ("qual:sign", "sign"), ("qual:qualitativeSpecies", "sid"), ("qual:transitionEffect", "input_effect"), ("qual:thresholdLevel", "positive_int")],
@@ -1713,6 +1725,28 @@ mod tests {
     /// a name the element's own permitted row carries. The layout rows once omitted the
     /// `layout:id` their required row names, which is how the two halves drifted apart before this
     /// test existed.
+    ///
+    /// The same holds for the type table, and the failure it catches is a different one: a type row
+    /// for an attribute the element does not permit names an attribute *no document can write* on
+    /// that element, so the row is a read that never fails. The `geneProduct` row typed
+    /// `fbc:geneProduct`, which is the reference attribute of a *`geneProductRef`* and not an
+    /// attribute of a `geneProduct` (rule `fbc-21203` grants `fbc:id`, `fbc:label`, `fbc:name` and
+    /// `fbc:associatedSpecies`), so the class's real `SId` attribute was read by nothing.
+    #[test]
+    fn every_typed_name_is_permitted_by_the_same_row() {
+        for (element, types) in ATTRIBUTE_TYPES.entries() {
+            let allowed = ALLOWED_ATTRIBUTES
+                .get(*element)
+                .unwrap_or_else(|| panic!("no permitted-attribute row for <{element}>"));
+            for (name, _type_name) in types.iter() {
+                assert!(
+                    allowed.contains(name),
+                    "<{element}> types the attribute `{name}` its permitted row omits"
+                );
+            }
+        }
+    }
+
     #[test]
     fn every_required_name_is_permitted_by_the_same_row() {
         for (element, required) in REQUIRED_ATTRIBUTES.entries() {
