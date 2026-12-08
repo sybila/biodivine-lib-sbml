@@ -62,7 +62,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
 | [layout](#package-layout) | yes | 145 | 125 | 116 | 0 | 20 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
-| [qual](#package-qual) | yes | 72 | 52 | 38 | 0 | 20 | rule table |
+| [qual](#package-qual) | yes | 72 | 52 | 44 | 0 | 20 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
 | [req](#package-req) | yes | 17 | 12 | 12 | 0 | 5 | module page |
 | [spatial](#package-spatial) | no, out of scope | 336 | 0 | 0 | 0 | 336 | lint |

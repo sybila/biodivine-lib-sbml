@@ -284,6 +284,8 @@ qual-20201
 qual-20202
 qual-20203
 qual-20204
+qual-20205
+qual-20206
 qual-20302
 qual-20304
 qual-20306
@@ -298,6 +300,9 @@ qual-20406
 qual-20407
 qual-20408
 qual-20409
+qual-20410
+qual-20411
+qual-20412
 qual-20502
 qual-20505
 qual-20506
@@ -314,6 +319,7 @@ qual-20702
 qual-20704
 qual-20705
 qual-20802
+qual-20803
 qual-20804
 qual-20805
 qual-20806

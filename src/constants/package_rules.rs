@@ -42,7 +42,7 @@
 //! added only where the specification states the constraint and the corpus can check it.
 use crate::constants::namespaces::{
     Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI,
-    NS_REQ,
+    NS_QUAL, NS_REQ,
 };
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
@@ -69,8 +69,9 @@ pub(crate) struct PackageAttributeRule {
 /// Every package-attribute rule of this crate, one row per rule.
 ///
 /// The list is grouped by package in the order the packages joined the crate (Layout, FBC, comp,
-/// Groups, Required Elements, multi, distrib, dyn, arrays), and each row - or the block comment
-/// that opens a package's rows - names the specification section the permitted set comes from.
+/// Groups, Required Elements, multi, distrib, dyn, arrays, Qualitative Models), and each row - or the
+/// block comment that opens a package's rows - names the specification section the permitted set
+/// comes from.
 ///
 /// A row reaches the documents of every published version of its package, except the ones whose
 /// version's appendix withdraws the row's rule
@@ -1023,6 +1024,147 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
                   'arrays:referencedAttribute' and may carry 'arrays:id' and 'arrays:name'; no other \
                   attribute of the Arrays namespace is permitted on it.",
     },
+    // Qualitative Models package. The package states an attribute set for its two containers' hosts
+    // and its five classes in one sentence each, the same shape the other packages use: the core
+    // half ("may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
+    // attributes from the SBML Level 3 Core namespaces are permitted", rules `qual-20205`,
+    // `-20301`, `-20401`, `-20501`, `-20601`, `-20701`, `-20801`) is the element table's row, and
+    // the package half is the row below. The five containers' single sentence covers both halves
+    // (`qual-20205`, `-20206`, `-20410`, `-20411`, `-20412`), so their rows permit no attribute of
+    // the package.
+    PackageAttributeRule {
+        id: "qual-20205",
+        element: "listOfQualitativeSpecies",
+        package: NS_QUAL,
+        permitted: &[],
+        message: "A <listOfQualitativeSpecies> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Qualitative Models \
+                  namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "qual-20206",
+        element: "listOfTransitions",
+        package: NS_QUAL,
+        permitted: &[],
+        message: "A <listOfTransitions> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Qualitative Models \
+                  namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "qual-20410",
+        element: "listOfInputs",
+        package: NS_QUAL,
+        permitted: &[],
+        message: "A <listOfInputs> object may have the optional attributes 'metaid' and 'sboTerm' \
+                  defined by SBML Level 3 Core: no attribute of the Qualitative Models namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "qual-20411",
+        element: "listOfOutputs",
+        package: NS_QUAL,
+        permitted: &[],
+        message: "A <listOfOutputs> object may have the optional attributes 'metaid' and 'sboTerm' \
+                  defined by SBML Level 3 Core: no attribute of the Qualitative Models namespace is \
+                  permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "qual-20412",
+        element: "listOfFunctionTerms",
+        package: NS_QUAL,
+        permitted: &[],
+        message: "A <listOfFunctionTerms> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Qualitative Models \
+                  namespace is permitted on it.",
+    },
+    // `qual-20303`: "A QualitativeSpecies object must have the required attributes `qual:id`,
+    // `qual:compartment` and `qual:constant`, and may have the optional attributes `qual:name`,
+    // `qual:initialLevel` and `qual:maxLevel`."
+    PackageAttributeRule {
+        id: "qual-20303",
+        element: "qualitativeSpecies",
+        package: NS_QUAL,
+        permitted: &[
+            "id",
+            "compartment",
+            "constant",
+            "name",
+            "initialLevel",
+            "maxLevel",
+        ],
+        message: "A <qualitativeSpecies> object must have the required attributes 'qual:id', \
+                  'qual:compartment' and 'qual:constant' and may have the optional attributes \
+                  'qual:name', 'qual:initialLevel' and 'qual:maxLevel'; no other attribute of the \
+                  Qualitative Models namespace is permitted on it.",
+    },
+    // `qual-20403`: "A Transition object may have the optional attributes `qual:id` and
+    // `qual:name`."
+    PackageAttributeRule {
+        id: "qual-20403",
+        element: "transition",
+        package: NS_QUAL,
+        permitted: &["id", "name"],
+        message: "A <transition> object may have the optional attributes 'qual:id' and \
+                  'qual:name'; no other attribute of the Qualitative Models namespace is permitted \
+                  on it.",
+    },
+    // `qual-20503`: "A Input object must have the required attributes `qual:qualitativeSpecies` as
+    // well as `qual:transitionEffect`, and may have the optional attributes `qual:id`,
+    // `qual:name`, `qual:sign` and `qual:thresholdLevel`."
+    PackageAttributeRule {
+        id: "qual-20503",
+        element: "input",
+        package: NS_QUAL,
+        permitted: &[
+            "qualitativeSpecies",
+            "transitionEffect",
+            "id",
+            "name",
+            "sign",
+            "thresholdLevel",
+        ],
+        message: "An <input> object must have the required attributes 'qual:qualitativeSpecies' and \
+                  'qual:transitionEffect' and may have the optional attributes 'qual:id', \
+                  'qual:name', 'qual:sign' and 'qual:thresholdLevel'; no other attribute of the \
+                  Qualitative Models namespace is permitted on it.",
+    },
+    // `qual-20603`: the same sentence for an `output`, with `qual:outputLevel` as the third
+    // optional attribute.
+    PackageAttributeRule {
+        id: "qual-20603",
+        element: "output",
+        package: NS_QUAL,
+        permitted: &[
+            "qualitativeSpecies",
+            "transitionEffect",
+            "id",
+            "name",
+            "outputLevel",
+        ],
+        message: "An <output> object must have the required attributes 'qual:qualitativeSpecies' \
+                  and 'qual:transitionEffect' and may have the optional attributes 'qual:id', \
+                  'qual:name' and 'qual:outputLevel'; no other attribute of the Qualitative Models \
+                  namespace is permitted on it.",
+    },
+    // `qual-20703` and `qual-20803`: "A DefaultTerm object must have the required attributes
+    // `qual:resultLevel`. No other attributes from the SBML Level 3 Qualitative Models namespace
+    // are permitted on a DefaultTerm object" - the same sentence for a `FunctionTerm`.
+    PackageAttributeRule {
+        id: "qual-20703",
+        element: "defaultTerm",
+        package: NS_QUAL,
+        permitted: &["resultLevel"],
+        message: "A <defaultTerm> object must have the required attribute 'qual:resultLevel'; no \
+                  other attribute of the Qualitative Models namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "qual-20803",
+        element: "functionTerm",
+        package: NS_QUAL,
+        permitted: &["resultLevel"],
+        message: "A <functionTerm> object must have the required attribute 'qual:resultLevel'; no \
+                  other attribute of the Qualitative Models namespace is permitted on it.",
+    },
 ];
 
 /// Reports the package attributes of `element` that its rules do not permit.
@@ -1228,7 +1370,7 @@ pub(crate) fn validate_chemical_formula(element: &XmlElement, issues: &mut Vec<S
 
 #[cfg(test)]
 mod tests {
-    use crate::constants::namespaces::URL_PACKAGE_LAYOUT;
+    use crate::constants::namespaces::{URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL};
     use crate::{RuleSet, Sbml};
 
     /// The rule ids of a document's issues, for the tests that ask about a rule.
@@ -1507,6 +1649,93 @@ mod tests {
         }
     }
 
+    /// A document in which every Qualitative Models class and container carries `qual:bogus`, which
+    /// none of them permits, and the second half of the pair: the same document with the attributes
+    /// each class permits.
+    ///
+    /// The package's attribute-set rules are read by the suite's documents as *value-level* reports
+    /// (`qual-20303` on a `qual:maxLevel` of the wrong type, say), so no corpus document says whether
+    /// the package half of a class's attribute set is checked at all; a row of this table is the only
+    /// thing that can report it, and it fires only on the element it names. These two documents are
+    /// the proof that each row reaches its element and that each permitted set is wide enough.
+    fn qual_document(bogus: bool) -> String {
+        let extra = if bogus { r#" qual:bogus="x""# } else { "" };
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                     xmlns:qual="{URL_PACKAGE_QUAL}" level="3" version="1" qual:required="false">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <qual:listOfQualitativeSpecies{extra}>
+                     <qual:qualitativeSpecies qual:id="q" qual:compartment="c"
+                                              qual:constant="false" qual:name="q"
+                                              qual:initialLevel="0" qual:maxLevel="1"{extra}/>
+                   </qual:listOfQualitativeSpecies>
+                   <qual:listOfTransitions{extra}>
+                     <qual:transition qual:id="t" qual:name="t"{extra}>
+                       <qual:listOfInputs{extra}>
+                         <qual:input qual:id="i" qual:name="i" qual:qualitativeSpecies="q"
+                                     qual:transitionEffect="consumption" qual:sign="positive"
+                                     qual:thresholdLevel="0"{extra}/>
+                       </qual:listOfInputs>
+                       <qual:listOfOutputs{extra}>
+                         <qual:output qual:id="o" qual:name="o" qual:qualitativeSpecies="q"
+                                      qual:transitionEffect="production" qual:outputLevel="1"{extra}/>
+                       </qual:listOfOutputs>
+                       <qual:listOfFunctionTerms{extra}>
+                         <qual:defaultTerm qual:resultLevel="0"{extra}/>
+                         <qual:functionTerm qual:resultLevel="1"{extra}>
+                           <math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>
+                         </qual:functionTerm>
+                       </qual:listOfFunctionTerms>
+                     </qual:transition>
+                   </qual:listOfTransitions>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// The rule ids the bogus document must report, and how many elements of each class the document
+    /// has (the five containers and the six classes are one element each).
+    const QUAL_ATTRIBUTE_RULES: &[&str] = &[
+        "qual-20205",
+        "qual-20206",
+        "qual-20303",
+        "qual-20403",
+        "qual-20410",
+        "qual-20411",
+        "qual-20412",
+        "qual-20503",
+        "qual-20603",
+        "qual-20703",
+        "qual-20803",
+    ];
+
+    #[test]
+    fn every_qual_attribute_set_rule_reaches_its_own_element() {
+        let issues = issues_of(&qual_document(true));
+        for &id in QUAL_ATTRIBUTE_RULES {
+            assert_eq!(
+                issues.iter().filter(|it| it.as_str() == id).count(),
+                1,
+                "`{id}` must be reported by the one element of its class: {issues:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_permitted_qual_attributes_of_every_class_are_not_reported() {
+        // The same document with each class's full permitted set, required and optional names
+        // alike: nothing here may be reported, which is the direction a corpus comparison cannot
+        // measure (a row that permits too little reports a document filed under another rule).
+        let issues = issues_of(&qual_document(false));
+        for &id in QUAL_ATTRIBUTE_RULES {
+            assert!(
+                !issues.contains(&id.to_string()),
+                "`{id}` must accept the attributes the specification permits: {issues:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_bad_chemical_formula_is_reported_under_fbc_20303_and_a_good_one_is_not() {
         // The rule has to reach a document of *any* published FBC version, because the syntax of the
@@ -1685,7 +1914,7 @@ mod tests {
     /// The table has the measured number of rows, so a row that is dropped fails a test instead of
     /// silently narrowing what the crate checks.
     ///
-    /// The count is 90 rows over 85 rules, because a class of the specification can be several
+    /// The count is 101 rows over 96 rules, because a class of the specification can be several
     /// element names: the two reference elements of the multi package (`speciesReference` and
     /// `modifierSpeciesReference`) share its one rule `multi-21701`, and the five `<point>`s of the
     /// Layout package (`position`, `start`, `end`, `basePoint1`, `basePoint2`) share `layout-21203`.
@@ -1694,7 +1923,7 @@ mod tests {
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             super::PACKAGE_ATTRIBUTE_RULES.len(),
-            90,
+            101,
             "A row was added to or dropped from the attribute-rule table."
         );
     }
