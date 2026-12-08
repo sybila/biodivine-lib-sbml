@@ -361,13 +361,13 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// | 1 MB | about 1,700 |
 /// | 8 MB (a Linux main thread) | about 13,400 |
 ///
-/// That is roughly 1.2 kB of stack per nesting level. The limit is stated from the other end: a
-/// document **at** the limit of 256 levels validates, for every document shape measured, on a thread
-/// stack of about 170 kB (it fails at 165 kB), which is an eighth of the 2 MB a spawned thread gets by
-/// default. The depth headroom is smaller and worth naming: on a 256 kB stack the same walks survive
-/// to a depth of about 400, so the limit sits at about two thirds of what the smallest stack measured
-/// can take, and a caller that hands the library a stack of 128 kB or less should not expect a
-/// document at the limit to fit.
+/// That is between 617 B and 655 B of stack per nesting level. The limit is stated from
+/// the other end: a document **at** the limit of 256 levels validates, for every document shape
+/// measured, on a thread stack of about 170 kB (it fails at 165 kB) - about 680 B per level - which
+/// is an eighth of the 2 MB a spawned thread gets by default. The depth headroom is smaller and worth
+/// naming: on a 256 kB stack the same walks survive to a depth of about 400, so the limit sits at
+/// about two thirds of what the smallest stack measured can take, and a caller that hands the library
+/// a stack of 128 kB or less should not expect a document at the limit to fit.
 ///
 /// The number is not a statement about real documents: the deepest document of the SBML syntactic
 /// test suite (7,825 documents) nests 12 elements deep, so the limit is more than twenty times the

@@ -257,7 +257,7 @@ view. That is one stack frame per nesting level, and Rust turns a stack overflow
 the process**: a document a caller did not write could kill it, with no report and no error to handle.
 Measured on the release build before the guard existed, the deepest pass overflows at a nesting depth of
 about 13,400 on the 8 MB stack of a Linux main thread, about 1,700 on a 1 MB thread one and about 400 on a
-256 kB one - roughly 1.2 kB of stack per level, with the Distributions uncertainty chain (the shape with
+256 kB one - between 617 B and 655 B of stack per level, with the Distributions uncertainty chain (the shape with
 the most work per level) the first to go at every size.
 
 `Sbml::validate` therefore measures the depth of the document **iteratively**, before the first pass
