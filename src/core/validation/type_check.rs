@@ -4,6 +4,7 @@ use crate::constants::deltas;
 use crate::constants::namespaces::{
     is_core_namespace, is_foreign_namespace, is_well_formed_sbml_namespace, namespace_of_prefix,
     separate_prefix_name, uses_modelled_package_version, NS_SBML_CORE, URL_MATHML,
+    URL_PACKAGE_LAYOUT,
 };
 use crate::constants::package_value_rules;
 use crate::constants::version::document_level_version_or_base;
@@ -703,6 +704,12 @@ pub(crate) fn validate_allowed_children(xml_element: &XmlElement, issues: &mut V
     for child in xml_element.child_elements() {
         let child_name = child.tag_name();
         let child_namespace = child.namespace_url();
+        // The children of an element whose content model belongs to an element check are that
+        // check's report, and the entries below would be a second one: see
+        // [`child_is_reported_by_the_element_check`].
+        if child_is_reported_by_the_element_check(xml_element, &child_namespace) {
+            continue;
+        }
         if child_name == "math"
             && allowed_children.contains(&"math")
             && child_namespace != URL_MATHML
@@ -1265,6 +1272,28 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
     }
 }
 
+/// Whether the child of `xml_element` in `child_namespace` is reported by the element check of a
+/// variant, so that the content-model map of [`validate_allowed_children`] must stay silent.
+///
+/// One element of the Layout package has two content models: `<curveSegment>` is a `LineSegment` or
+/// a `CubicBezier`, and only the `xsi:type` attribute says which. The two rules that state the
+/// content models (`layout-21503` and `layout-21603`) each name the points their variant requires
+/// and then forbid every other element of the Layout namespace, and
+/// [`crate::layout::validation::curve`] reads the discriminator and reports them. The map below is
+/// keyed on the tag name alone, so it cannot tell the variants apart - and its answer for a Segment
+/// child in the Layout namespace would be the same defect a second time, under the general rule
+/// `10102`. The variant's rule is the one whose text names the case (a stray Layout child), so the
+/// report belongs to it.
+///
+/// The exemption is deliberately namespace-scoped: a child of a curve segment in the *core* or in a
+/// foreign namespace is not something `layout-21503` speaks about (the rule permits the core
+/// subobjects a segment may carry, and a foreign element is that namespace's business), so it keeps
+/// the report the map gives it.
+fn child_is_reported_by_the_element_check(xml_element: &XmlElement, child_namespace: &str) -> bool {
+    xml_element.has_name("curveSegment", URL_PACKAGE_LAYOUT)
+        && crate::constants::namespaces::is_package_namespace_of(child_namespace, "layout")
+}
+
 /// Similar to [tag_to_attribute_rule_id], resolves a tag name into a rule ID which specifies
 /// what child elements are allowed for that particular element.
 fn allowed_child_rule_id(tag_name: &str, child_namespace: &str) -> Option<&'static str> {
@@ -1297,8 +1326,10 @@ fn allowed_child_rule_id(tag_name: &str, child_namespace: &str) -> Option<&'stat
         // namespaces in one sentence (the containers, the point names and `dimensions`) or that
         // have no package half at all (the Layout class itself) fall through to it. A
         // `curveSegment` has no row here either: its two variants state different rules
-        // (`layout-21503`, `layout-21603`) and only the `xsi:type` discriminator says which
-        // variant an element is, so the check in `layout::validation::curve` owns its children.
+        // (`layout-21503`, `layout-21603`), only the `xsi:type` discriminator says which variant an
+        // element is, and the check in `layout::validation::curve` owns its children - which is why
+        // `validate_allowed_children` asks
+        // [`child_is_reported_by_the_element_check`] before it reads this map.
         match tag_name {
             "graphicalObject" => return Some("layout-20403"),
             "compartmentGlyph" => return Some("layout-20503"),
