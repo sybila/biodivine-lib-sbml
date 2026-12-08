@@ -120,7 +120,7 @@ Every SBML object is a thin wrapper around one element, and the declarations tha
 generated: `#[derive(XmlWrapper)]` with an `#[sbml_object(..)]` attribute writes the identity (the
 element names, the namespace, the `xsi:type` of a discriminated type), the `matches_element` test, the
 checked conversion, and the `new_empty(document)` constructor - so the element a value is constructed
-from and the element its type recognizes cannot disagree. 71 wrapper types are declared this way; the
+from and the element its type recognizes cannot disagree. 108 wrapper types are declared this way; the
 scan in `src/xml/xml_object/tests.rs` pins the identity of every one of them, the creation sites and
 the element names the tables use.
 
