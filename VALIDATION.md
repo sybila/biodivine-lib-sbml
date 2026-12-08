@@ -26,8 +26,8 @@ it is present twice in the codebase.
  > is downloaded and extracted in the `./syntactic` folder (you can get 
  > the zip file in the release section of the repository linked above).
 
-First, it is present as a "silent" test in the crate's `test_suite` module
-(`src/test_suite.rs`), enabled by the `sbml_test_suite` feature. To run it, execute
+First, it is present as a "silent" test in the crate's `tests/corpus.rs` integration target,
+enabled by the `sbml_test_suite` feature. To run it, execute
 `cargo test --all-features`. Here, we execute all the test cases in the suite, but we
 don't check if the result is correct: the report of every document is compared against
 its expectation file and the outcome is discarded — the per-site lines are printed, the

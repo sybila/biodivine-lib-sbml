@@ -361,15 +361,19 @@ The spelling is `mod tests`, always. The single `mod test` in the crate is a typ
 meaning and is not a fourth shape; a module that follows the convention and a module that predates it
 are spelled the same way.
 
-The one integration-shaped test still in the source tree is the corpus walk: it walks a downloaded
-corpus, validates every document through the public API, and needs nothing private - an integration
-test wearing a unit test's clothes. It moves to `tests/` (register #179) to join the two targets the
-crate already keeps there, one of which (`extension-example.rs`) already drives the same harness over
-a one-document corpus. The move does not take the walk into the published package: `[package]
-exclude` keeps a `tests/` directory out of the `.crate` (D11), and the harness it needs could not be
-published in any case (`sbml-test-suite` is `publish = false`). What the move buys is the other
-direction - a `#[cfg(test)]` module that needs a dev-dependency leaves the library's own `src/` tree
-and becomes a target with the standing of the other integration tests.
+The corpus walk - the syntactic SBML test suite - was the one integration-shaped test still in the
+source tree: it walks a downloaded corpus, validates every document through the public API, and needs
+nothing private, so it was an integration test wearing a unit test's clothes. It is now
+`tests/corpus.rs`, beside the two targets the crate already keeps there, one of which
+(`extension-example.rs`) already drives the same harness over a one-document corpus.
+
+The move is not cosmetic, and it is not what keeps the walk out of the published package:
+`[package] exclude` keeps a top level `tests/` directory out of the `.crate` either way (D11). What
+it buys is that the library's `src/` tree stops containing a `#[cfg(test)]` module that needs a
+dev-dependency the published manifest cannot carry. `sbml-test-suite` is `publish = false`, and a
+versionless path dependency is dropped from the published manifest, so a `src/` module that imports
+it makes the packaged crate's own tests fail to compile - which is exactly what #179 was filed
+against, and what moving the harness to `tests/` removes.
 
 ## D11 - The manifest is a list of exclusions, and it decides what ships
 

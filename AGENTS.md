@@ -42,17 +42,20 @@
   or an absence: the two states mean the same thing, and which one a family uses is pinned by that
   family's test.
 - A test that needs nothing private is an integration target in `tests/` (`extension-example.rs`,
-  `extension_object.rs`); a test that reaches a private item or a fixture is in-tree `#[cfg(test)]`
-  code, in one of three shapes, and the shape is a decision: inline (`#[cfg(test)] mod tests { .. }`)
+  `extension_object.rs`, `corpus.rs`); a test that reaches a private item or a fixture is in-tree
+  `#[cfg(test)]` code, in one of three shapes, and the shape is a decision: inline
+  (`#[cfg(test)] mod tests { .. }`)
   when the tests fit beside the module, a sibling `tests.rs` with `mod tests;` in the parent when
   they outgrow it or several classes share a fixture, and a `validation/tests/` directory with its
   own `mod.rs` when a package's validation tests are one file per checked class. The three are kept
   rather than unified because each matches its module's test volume, and the reasoning is
   `docs/design/decisions.md` (D10). Spell the module `mod tests` — the single `mod test` in the crate
-  is a typo, not a variant. The corpus walk (`src/test_suite.rs`, the `sbml_test_suite` feature) is
-  the one integration-shaped test *still located* in `src/`: it drives the public API over a
-  downloaded corpus and moves to `tests/` (register #179). Neither it nor the two existing targets
-  ships: `[package] exclude` keeps `tests/` out of the crate.
+  is a typo, not a variant. The corpus walk (`tests/corpus.rs`, the `sbml_test_suite` feature) is an
+  integration target: it drives the public API over a downloaded corpus and needs the
+  `sbml-test-suite` dev-dependency, which is why it is not in `src/`. None of the three integration
+  targets ships: `[package] exclude` names `/tests`, anchored at the crate root, so the directory
+  stays out of the crate while `src/**/validation/tests/` still ships (`docs/design/decisions.md`,
+  D11). `scripts/check_package_set.py` fails when that stops holding.
 - Every number that appears in the documentation is derived from an artifact (`spec-coverage/`,
   `validated-rules.txt`, the rule table) and re-derived by a test. When a package or a rule changes,
   `docs/design/package-coverage.md` and the module documentation change in the same commit.

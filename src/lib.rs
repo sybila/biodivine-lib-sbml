@@ -249,10 +249,6 @@ pub(crate) mod cancellation;
 /// **(internal)** An internal module which defines constant values relevant for SBML, such as
 /// namespace URLs or mappings assigning elements their allowed attributes.
 pub(crate) mod constants;
-/// **(test)** A helper module for executing the syntactic SBML test suite as part of the
-/// standard unit tests.
-#[cfg(test)]
-mod test_suite;
 
 /// The version of this crate, as its `Cargo.toml` declares it.
 ///

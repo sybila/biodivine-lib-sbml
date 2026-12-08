@@ -17,9 +17,8 @@ repository = "https://github.com/sybila/biodivine-lib-sbml"
 # documents under `docs/design/` and the figures under `docs-images/` stay, because rustdoc
 # includes them (`include_str!`, `embed_doc_image`). The examples and the integration tests are
 # development tooling as well: the examples read the fixtures of `test-inputs/` and the corpus of
-# `syntactic/`, and the corpus harness and its integration test need the `sbml-test-suite`
-# dev-dependency, which cannot be published (`publish = false`), so they could not even compile in
-# the package. The two files the crate's own test modules
+# `syntactic/`, and the corpus walk (`tests/corpus.rs`) needs the `sbml-test-suite` dev-dependency,
+# which cannot be published (`publish = false`). The two files the crate's own test modules
 # `include_str!` (`spec-coverage/rules.csv` and `validated-rules.txt`) stay for the same reason as
 # the design pages: the packaged crate's tests cannot compile without them.
 #
@@ -71,12 +70,14 @@ members = ["biodivine-lib-sbml-py-sys"]
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [features]
-# When enabled, run the SBML syntactic test suite as part of the unit tests (`src/test_suite.rs`):
-# the walk needs the corpus unpacked in `./syntactic` and is ignored without the feature. This is
+# When enabled, run the SBML syntactic test suite as part of `cargo test` (`tests/corpus.rs`): the
+# walk needs the corpus unpacked in `./syntactic` and is ignored without the feature. This is
 # what `cargo test --all-features` — the run of `scripts/verify.sh` and the usual local loop —
 # does; CI does not enable the feature (its `validate` job tests the default configuration and
 # computes coverage there, and the dedicated `sbml-test-suite` job runs the corpus through the
-# `test-suite-syntactic` example instead).
+# `test-suite-syntactic` example instead). The target does not ship (`[package] exclude` keeps
+# `tests/` out of the crate), so an `--all-features` build of the published package has nothing
+# to ignore; see `docs/design/decisions.md` (D10, D11).
 sbml_test_suite = []
 
 [dependencies]
