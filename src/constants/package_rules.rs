@@ -430,6 +430,145 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
                   and 'fbc:name'; no other attribute of the Flux Balance Constraints namespace is \
                   permitted on it.",
     },
+    // The rest of the package's attribute sets, in the order of the appendix the checkout holds -
+    // Flux Balance Constraints **Version 3** (`sbml-level-3/version-1/fbc/spec/apdx-validation.tex`,
+    // `\packageVersion{Version 3, Release 1}`), which is the only source of the package this
+    // repository has. The three published versions state the same rule ids with different sets, and
+    // a row below takes the *union* the corpus needs: the corpus's 66 Version 1 and 120 Version 2
+    // documents write `fbc:activeObjective`, `fbc:id`, `fbc:label`, `fbc:associatedSpecies`,
+    // `fbc:variableType` and the rest of the names below (measured by a whole-corpus scan of the
+    // elementary FBC-namespace attributes), so a set transcribed from Version 3 alone would report
+    // valid Version 1 and 2 documents. The direction of the error is the safe one where the versions
+    // disagree about a *required* attribute: a name a later version requires is permitted for an
+    // earlier version's document rather than reported (see `fbc-20603`). The cost of taking the
+    // union is the mirror of that: a Version 1 or Version 2 document that writes a name only a later
+    // version permits (`fbc:variableType` or `fbc:reaction2` on a `<fluxObjective>`) goes unreported,
+    // which is accepted here because such a document is not the one the row's sentence describes and
+    // because the same attribute is a Version 1 or Version 2 *error the corpus has no document for*.
+    //
+    // `fbc-20206`: "A ListOfObjectives object may have the optional attributes metaid and sboTerm
+    // defined by SBML Level 3 Core. Additionally the ListOfObjectives must contain the attribute
+    // fbc:activeObjective. No other attributes from the SBML Level 3 Core namespace or the Flux
+    // Balance Constraints namespace are permitted on a ListOfObjectives object." (Version 1 and 2
+    // make `fbc:activeObjective` optional; the row permits it either way.)
+    PackageAttributeRule {
+        id: "fbc-20206",
+        element: "listOfObjectives",
+        package: NS_FBC,
+        permitted: &["activeObjective"],
+        message: "A <listOfObjectives> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core and carries 'fbc:activeObjective'; no other \
+                  attribute of the Flux Balance Constraints namespace is permitted on it.",
+    },
+    // `fbc-20212`: "A ListOfGeneProducts object may have the optional SBML Level 3 Core attributes
+    // metaid and sboTerm. No other attributes from the SBML Level 3 Core namespaces are permitted on
+    // a ListOfGeneProducts object." Gene products are a Version 2 construct (Version 1 has none, and
+    // the row is version-agnostic like every row of this table), so the row reaches the documents
+    // that have the element and says nothing about the ones that cannot. The sentence names no Flux
+    // Balance Constraints attribute,
+    // so the package's half of it is that the class has none - which is what the row states, and
+    // what the same sentence's sibling `fbc-20214` is read as (that rule's own corpus fail document
+    // writes an `fbc:` attribute). No corpus document writes one on a `listOfGeneProducts`, so the
+    // row is a statement the corpus confirms only by silence.
+    PackageAttributeRule {
+        id: "fbc-20212",
+        element: "listOfGeneProducts",
+        package: NS_FBC,
+        permitted: &[],
+        message: "A <listOfGeneProducts> object may have the optional attributes 'metaid' and \
+                  'sboTerm' defined by SBML Level 3 Core: no attribute of the Flux Balance \
+                  Constraints namespace is permitted on it.",
+    },
+    // `fbc-20503`: "An Objective object must have the required attributes fbc:id and fbc:type, and
+    // may have the optional attribute fbc:name. No other attributes from the SBML Level 3 Flux
+    // Balance Constraints namespaces are permitted on an Objective object."
+    PackageAttributeRule {
+        id: "fbc-20503",
+        element: "objective",
+        package: NS_FBC,
+        permitted: &["id", "type", "name"],
+        message: "An <objective> object must have the required attributes 'fbc:id' and 'fbc:type' \
+                  and may have the optional attribute 'fbc:name'; no other attribute of the Flux \
+                  Balance Constraints namespace is permitted on it.",
+    },
+    // `fbc-20603`: "A FluxObjective object must have the required attributes fbc:reaction,
+    // fbc:coefficient, and fbc:variableType and may have the optional attributes fbc:reaction2,
+    // fbc:id, and fbc:name. No other attributes from the SBML Level 3 Flux Balance Constraints
+    // namespace are permitted on a FluxObjective object." Version 1 and Version 2 do not have
+    // `fbc:variableType` at all, so the row permits it without requiring it.
+    PackageAttributeRule {
+        id: "fbc-20603",
+        element: "fluxObjective",
+        package: NS_FBC,
+        permitted: &["reaction", "coefficient", "variableType", "reaction2", "id", "name"],
+        message: "A <fluxObjective> object must have the required attributes 'fbc:reaction' and \
+                  'fbc:coefficient' - and, from Version 3, 'fbc:variableType' - and may have the \
+                  optional attributes 'fbc:reaction2', 'fbc:id' and 'fbc:name'; no other attribute \
+                  of the Flux Balance Constraints namespace is permitted on it.",
+    },
+    // `fbc-20903`: "A GeneProductRef object must have the required attributes fbc:geneProduct and
+    // may have the optional attributes fbc:id and fbc:name. No other attributes from the SBML Level
+    // 3 Flux Balance Constraints namespaces are permitted on a GeneProductRef object."
+    PackageAttributeRule {
+        id: "fbc-20903",
+        element: "geneProductRef",
+        package: NS_FBC,
+        permitted: &["geneProduct", "id", "name"],
+        message: "A <geneProductRef> object must have the required attribute 'fbc:geneProduct' and \
+                  may have the optional attributes 'fbc:id' and 'fbc:name'; no other attribute of \
+                  the Flux Balance Constraints namespace is permitted on it.",
+    },
+    // `fbc-21203`: "A GeneProduct object must have the required attributes fbc:id and fbc:label,
+    // and may have the optional attributes fbc:name and fbc:associatedSpecies. No other attributes
+    // from the SBML Level 3 Flux Balance Constraints namespaces are permitted on a GeneProduct
+    // object."
+    PackageAttributeRule {
+        id: "fbc-21203",
+        element: "geneProduct",
+        package: NS_FBC,
+        permitted: &["id", "label", "name", "associatedSpecies"],
+        message: "A <geneProduct> object must have the required attributes 'fbc:id' and \
+                  'fbc:label' and may have the optional attributes 'fbc:name' and \
+                  'fbc:associatedSpecies'; no other attribute of the Flux Balance Constraints \
+                  namespace is permitted on it.",
+    },
+    // `fbc-20209`: "A Model object must have the required attribute fbc:strict. No other attributes
+    // from the SBML Level 3 Flux Balance Constraints namespaces are permitted on a Model object." A
+    // `<model>` is a core element, so its element-table row states the core half and this row states
+    // the package's; the requirement itself is the other half of the same sentence and is reported as
+    // core rule 20222, which is what `docs/design/package-coverage.md` says about the id. The corpus
+    // writes `fbc:strict` on 196 `<model>`s and no other attribute of the namespace there, so the row
+    // can report no valid document.
+    PackageAttributeRule {
+        id: "fbc-20209",
+        element: "model",
+        package: NS_FBC,
+        permitted: &["strict"],
+        message: "A <model> object must have the required attribute 'fbc:strict'; no other attribute \
+                  of the Flux Balance Constraints namespace is permitted on it.",
+    },
+    // The six elements of the Version 3 appendix that have **no element-table row and no typed
+    // class** in this crate are not rows of this table either, because a type-checked element gets
+    // its *core* half from its element-table row and a row here would police half a sentence while
+    // the other half stayed invisible (pass-up #144 and #147):
+    //
+    //  * `listOfUserDefinedConstraints` (`fbc-20214`), `userDefinedConstraint` (`fbc-21403`),
+    //    `listOfUserDefinedConstraintComponents` (`fbc-21409`) and
+    //    `userDefinedConstraintComponent` (`fbc-21303`), all new in Version 3;
+    //  * `listOfKeyValuePairs`, whose attribute set is *two* rules: `fbc-201508` requires the
+    //    `fbc:xmlns` attribute and permits no other of the namespace, and `fbc-21509` states its core
+    //    half (the two optional Core attributes and nothing else). A `permitted: &[]` container row
+    //    would therefore be a transcription bug - the set is `{xmlns}` from one rule and the other is
+    //    the core half this table cannot state without the element row - and `keyValuePair` itself
+    //    (`fbc-21503`) is in the same position ("must have the required attribute 'fbc:key', and may
+    //    have the optional attributes 'fbc:id', 'fbc:name', 'fbc:value' and 'fbc:uri'");
+    //  * and the Version 1 and Version 2 `fluxBound` (`fbc-20403`, whose rule sentence the corpus's
+    //    own expectation file quotes: "must have the required attributes 'fbc:reaction',
+    //    'fbc:operation' and 'fbc:value', and may have the optional attributes 'fbc:id' and
+    //    'fbc:name'"; Version 3 retires the construct).
+    //
+    // None of the six has a `RuleDescriptor` in this crate either, so each needs the id registered
+    // before a row can be written.
     // comp, section 3.6 (rule comp-20103): "A ListOfReplacedElements object may have the optional attributes metaid and sboTerm defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core namespace or the Hierarchical Model Composition namespace are permitted"
     PackageAttributeRule {
         id: "comp-20103",
@@ -1722,6 +1861,57 @@ mod tests {
         }
     }
 
+    /// A document in which every FBC class the crate models carries `fbc:bogus`, which none of them
+    /// permits: the reachability proof for the package's attribute-set rows, one element of each
+    /// class per document (the corpus is the proof for the other direction, but it cannot see a row
+    /// that never fires - `fbc-20212`'s element carries no FBC attribute in any corpus document).
+    #[test]
+    fn every_fbc_attribute_set_rule_reaches_its_own_element() {
+        let document = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                     xmlns:fbc="{}" fbc:required="false">
+                 <model id="m" fbc:bogus="x">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <fbc:listOfObjectives fbc:activeObjective="o1" fbc:bogus="x">
+                     <fbc:objective fbc:id="o1" fbc:type="maximize" fbc:bogus="x">
+                       <fbc:listOfFluxObjectives>
+                         <fbc:fluxObjective fbc:reaction="r1" fbc:coefficient="1" fbc:bogus="x"/>
+                       </fbc:listOfFluxObjectives>
+                     </fbc:objective>
+                   </fbc:listOfObjectives>
+                   <fbc:listOfGeneProducts fbc:bogus="x">
+                     <fbc:geneProduct fbc:id="g1" fbc:label="G1" fbc:bogus="x"/>
+                   </fbc:listOfGeneProducts>
+                   <listOfReactions>
+                     <reaction id="r1" reversible="false">
+                       <fbc:geneProductAssociation fbc:id="a1" fbc:bogus="x">
+                         <fbc:geneProductRef fbc:geneProduct="g1" fbc:bogus="x"/>
+                       </fbc:geneProductAssociation>
+                     </reaction>
+                   </listOfReactions>
+                 </model>
+               </sbml>"#,
+            crate::FBC_NAMESPACE_URLS[0]
+        );
+        let issues = issues_of(&document);
+        for id in [
+            "fbc-20206",
+            "fbc-20209",
+            "fbc-20212",
+            "fbc-20503",
+            "fbc-20603",
+            "fbc-20803",
+            "fbc-20903",
+            "fbc-21203",
+        ] {
+            assert_eq!(
+                issues.iter().filter(|it| it.as_str() == id).count(),
+                1,
+                "`{id}` must be reported by the one element of its class: {issues:?}"
+            );
+        }
+    }
+
     #[test]
     fn the_permitted_qual_attributes_of_every_class_are_not_reported() {
         // The same document with each class's full permitted set, required and optional names
@@ -1914,7 +2104,7 @@ mod tests {
     /// The table has the measured number of rows, so a row that is dropped fails a test instead of
     /// silently narrowing what the crate checks.
     ///
-    /// The count is 101 rows over 96 rules, because a class of the specification can be several
+    /// The count is 108 rows over 103 rules, because a class of the specification can be several
     /// element names: the two reference elements of the multi package (`speciesReference` and
     /// `modifierSpeciesReference`) share its one rule `multi-21701`, and the five `<point>`s of the
     /// Layout package (`position`, `start`, `end`, `basePoint1`, `basePoint2`) share `layout-21203`.
@@ -1923,7 +2113,7 @@ mod tests {
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             super::PACKAGE_ATTRIBUTE_RULES.len(),
-            101,
+            108,
             "A row was added to or dropped from the attribute-rule table."
         );
     }

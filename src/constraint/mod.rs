@@ -61,7 +61,16 @@
 //!    bound's `fbc:id` (`src/constraint/validation/document.rs` states why).
 //!  * **Version 3 is not typed at all.** Its user-defined constraints are described in prose only, and
 //!    the specification checkout has no schema for them, so a document that uses them is readable
-//!    through the XML layer and has no typed objects here.
+//!    through the XML layer and has no typed objects here. They are also the elements whose
+//!    attribute sets this crate does not police: `listOfUserDefinedConstraints` (`fbc-20214`),
+//!    `userDefinedConstraint` (`fbc-21403`), `userDefinedConstraintComponent` (`fbc-21303`),
+//!    `listOfUserDefinedConstraintComponents` (`fbc-21409`), `listOfKeyValuePairs` (two rules,
+//!    `fbc-201508` requiring `fbc:xmlns` and `fbc-21509` stating the core half) and `keyValuePair`
+//!    (`fbc-21503`) have no element-table row, and the package-attribute table states a class's
+//!    *package* half only next to an element table that states its core half. `fbc:fluxBound`
+//!    (`fbc-20403` in Version 1 and Version 2, retired in Version 3) is in the same position: the
+//!    corpus's four documents for it stay missed until the element has a table row and a check for
+//!    the half the type check cannot reach.
 //!  * **The data type of `fbc:charge` depends on the package version.** Flux Balance Constraints
 //!    Version 1 and Version 2 state an integer (`fbc-20302`) and Version 3 a `double` (`fbc-20304`,
 //!    whose appendix retires 20302), so the check the crate reports is the Version 3 one, on the
