@@ -327,6 +327,50 @@ each shape comes from, marks the rules the appendix states for an element the sc
 and `docs/design/rule-coverage.md` carries the same caveat in the package's row. A later draft that
 supersedes the schema makes one shape the answer, and the other's types go with it.
 
+## D10 - A test lives beside the code it tests, or in `tests/` when it needs nothing private
+
+Most of the crate's tests are ordinary `#[cfg(test)]` code in the source tree, beside what they
+test, because the test that matters is often the one that can reach a private helper or read a
+fixture through the module's own constructors. The rest are integration targets in `tests/`, one
+file per subject, where the crate is exercised the way a consumer uses it: `extension-example.rs`
+compiles and runs the extension example that the book reproduces verbatim, and `extension_object.rs`
+declares an extension *outside* the crate through the public API alone. A test that needs nothing
+private belongs in the second group, and a test that does belongs in the first.
+
+Inside the source tree the crate does *not* put all of its tests in one place: a module picks one of
+three shapes.
+
+* **inline**: `#[cfg(test)] mod tests { .. }` at the bottom of the file, for a module whose tests are
+  short enough to sit beside the code they exercise. The assertion and the line it is about are then
+  one screen apart, which is the common case for the small class modules and for the tables.
+* **a sibling `tests.rs`**: the parent declares `mod tests;` and the tests get a file of their own.
+  Chosen when the tests are longer than the module, or when several classes of the module share one
+  document or one fixture, so that the code file stays readable and the fixture has one home.
+* **a `validation/tests/` directory**: one file per checked class plus a `mod.rs` that declares them
+  and holds the shared document builders. A package's validation tests are one per rule family and
+  each is long; a single `tests.rs` would be one long list of unrelated tests.
+
+The three are kept rather than unified into one. Unifying them would rewrite every test file in the
+crate without changing a single assertion, and each rewritten file would then need a review that has
+nothing to review; the file count is in the review ledger, and it is what makes this a rejected
+option rather than an unfinished one. What the convention buys is that a new module picks its shape
+from the size of its tests instead of by imitation, and that a reader who knows the convention knows
+where to look.
+
+The spelling is `mod tests`, always. The single `mod test` in the crate is a typo that carries no
+meaning and is not a fourth shape; a module that follows the convention and a module that predates it
+are spelled the same way.
+
+The one integration-shaped test still in the source tree is the corpus walk: it walks a downloaded
+corpus, validates every document through the public API, and needs nothing private - an integration
+test wearing a unit test's clothes. It moves to `tests/` (register #179) to join the two targets the
+crate already keeps there, one of which (`extension-example.rs`) already drives the same harness over
+a one-document corpus. The move does not take the walk into the published package: `[package]
+exclude` keeps a `tests/` directory out of the `.crate` (D11), and the harness it needs could not be
+published in any case (`sbml-test-suite` is `publish = false`). What the move buys is the other
+direction - a `#[cfg(test)]` module that needs a dev-dependency leaves the library's own `src/` tree
+and becomes a target with the standing of the other integration tests.
+
 ## D11 - The manifest is a list of exclusions, and it decides what ships
 
 Two lists of files decide what a reader of the library receives, and they answer different questions:
