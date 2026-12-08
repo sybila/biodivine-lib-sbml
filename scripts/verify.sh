@@ -7,13 +7,18 @@
 #
 # Scope notes:
 #   * The tests, the lint gates and the documentation gate run for the crate itself and for the
-#     helper crates in this repository (`sbml-macros`, `sbml-test-suite`).
+#     helper crates in this repository (`biodivine-lib-sbml-macros`, the crate in `sbml-macros/`,
+#     and `sbml-test-suite`). The formatter and the linter reach them through the root commands
+#     (`cargo fmt --all` walks every member, and clippy builds both path dependencies with the same
+#     `-D warnings`), while their tests and their documentation need a `-p` command of their own,
+#     because `cargo test` and `cargo doc --no-deps` in the repository root cover the root package
+#     alone. The numbers this file reports stay the library's own.
 #   * The SBML syntactic test suite is not part of `cargo test`; it needs an unpacked `./syntactic`
 #     folder and is run separately (see `VALIDATION.md`). `make coverage` regenerates the
 #     specification coverage matrix and needs the specification checkout.
-#   * A gate that cannot run in the current environment (a toolchain the repository declares but
-#     that is not installed, or a missing test-suite folder) is reported as skipped, not as a
-#     failure, so that the result stays honest about what actually ran.
+#   * A gate that cannot run in the current environment (the Python development package the wrapper
+#     crate's tests link, the specification checkout, or the unpacked test suite) is reported as
+#     skipped, not as a failure, so that the result stays honest about what actually ran.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -59,10 +64,13 @@ run cargo clippy --all-targets --all-features -- -D warnings
 run cargo clippy --all-targets --all-features --release -- -D warnings
 run cargo test --all-features
 run cargo test --all-features --release
-# The macro crate is an implicit workspace member the root-scoped commands above do not test.
-# Its compile-fail suite pins every diagnostic its derives can emit; the crate's README says how
-# to re-record the snapshots after a toolchain change.
+# The two path dependencies are workspace members the root-scoped commands above do not test: they
+# are compiled as dependencies, but `cargo test` runs the root package alone. The macro crate's
+# compile-fail suite pins every diagnostic its derives can emit, and its README says how to
+# re-record the snapshots after a toolchain change; the harness crate's tests build a one-document
+# corpus of their own, so they need no unpacked `./syntactic`.
 run cargo test -p biodivine-lib-sbml-macros
+run cargo test -p sbml-test-suite
 
 # --- Python wrappers --------------------------------------------------------------------------
 # The wrapper crate's tests embed an interpreter, so they link `libpython`. A machine without the
@@ -121,6 +129,11 @@ done
 # fails when it is stale, so the page cannot describe a state the matrix no longer holds.
 run "$PYTHON" scripts/gen_rule_coverage_doc.py --check
 run env RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
+# `--no-deps` documents no dependency, so the two path dependencies are not covered by the gate
+# above and get one of their own: a broken intra-doc link in the published macro crate's docs (or
+# in the harness's) would otherwise pass every gate of this repository.
+run env RUSTDOCFLAGS="-D warnings" cargo doc -p biodivine-lib-sbml-macros --no-deps
+run env RUSTDOCFLAGS="-D warnings" cargo doc -p sbml-test-suite --no-deps
 
 # --- rule table -------------------------------------------------------------------------------
 # Every specification rule id of the crate's rule table must be a rule of the specification; the
