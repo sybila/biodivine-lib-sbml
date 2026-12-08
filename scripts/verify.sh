@@ -19,6 +19,10 @@
 #   * A gate that cannot run in the current environment (the Python development package the wrapper
 #     crate's tests link, the specification checkout, or the unpacked test suite) is reported as
 #     skipped, not as a failure, so that the result stays honest about what actually ran.
+#   * The packaged file set is checked last, and it is the one gate that reads what the published
+#     `.crate` would carry instead of what the checkout contains. It needs no registry lookup and no
+#     build: `cargo package --list` resolves the set from the manifest alone, so a dirty checkout and
+#     a machine with no network are both fine.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -174,6 +178,19 @@ if [ -d "$ROOT/syntactic" ]; then
 else
     skip "the SBML syntactic test suite is not unpacked in $ROOT/syntactic"
 fi
+
+# --- packaged file set ------------------------------------------------------------------------
+# The `.crate` is what a reader downloads, and no other gate of this file reads its file set.
+# `scripts/check_package_set.py` runs `cargo package --list` (--allow-dirty, because a release is
+# prepared on a dirty checkout) and holds the set to three lists and one rule: an allow list of the
+# eleven top-level entries a released crate may carry, a deny list of the repository's development
+# material, a require list derived from the sources, and the rule that no shipped source under
+# `src/` may name a `[dev-dependencies]` crate. The require list is the mechanical form of #85 and
+# #180: a bare `tests` in `[package] exclude` dropped the three shipped `validation/tests/`
+# directories, and two data files the documentation tests include were excluded by name, so the
+# packaged crate's own tests did not compile. This is the last gate, so that it reports the file set
+# of everything above it. `docs/design/decisions.md` (D11) states the decision.
+run "$PYTHON" scripts/check_package_set.py
 
 printf '\n=== summary\n'
 if [ "$failures" -eq 0 ]; then
