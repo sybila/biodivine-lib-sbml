@@ -59,6 +59,20 @@ PLACEHOLDERS = {
     "not_machine_readable": "not-machine-readable",
 }
 
+#: The phrases a note quotes when a count is the subject of its own clause and the verb has to agree
+#: with it, by the name it writes them under: the matrix column the count is read from, and the
+#: singular and plural forms with `{n}` standing for the count.
+#:
+#: A [`PLACEHOLDERS`] entry renders a bare number, which is enough where the sentence does not
+#: inflect ("the {missing} that are not checked", "{rules} rules"). It is not enough where the count
+#: is the subject, because the count comes from the matrix: "A further {partial} ids are emitted"
+#: reads "A further 1 ids are emitted" for the one package whose partial count is one, and a page
+#: that states its own grammar wrongly is the kind of defect a reader finds and the gate does not.
+PHRASES = {
+    "partial_ids_are": ("partial", "{n} id is", "{n} ids are"),
+    "partial_are": ("partial", "{n} is", "{n} are"),
+}
+
 #: What each package's remaining gap *is*, and why it is a gap. Hand-written: it is a claim about the
 #: library and about the budget of the work, not a number the matrix holds. The coverage numbers for
 #: these sentences are in the tables above them, and the ones the note quotes are the placeholders of
@@ -156,7 +170,7 @@ GAPS = {
     "rules (the `fbc:strict` family, `fbc-20705`, `fbc-20706` and `fbc-20908`) have: each of them "
     "is one sentence in every version, so each is reported on the documents of every version while "
     "the content model and the requirements stay with the Version 2 tables. A further "
-    "{partial} ids are emitted by a check whose "
+    "{partial_ids_are} emitted by a check whose "
     "reports disagree with the suite's expectations on the corpus (the attribute-set rows whose "
     "halves the suite's documents read differently, and the required-attribute halves of the same "
     "sentences; `VALIDATION.md` names them, and each stays out "
@@ -183,7 +197,7 @@ GAPS = {
     "rules: its core half (`metaid` and `sboTerm` and no other attribute of the SBML Level 3 Core "
     "namespace, which no class of the package is exempt from) and its Layout half, which one row per "
     "class of the package-attribute table checks (`layout-20204` to `layout-21703`). A further "
-    "{partial} ids are reported but not enabled: each is emitted by a check whose reports disagree "
+    "{partial_ids_are} reported but not enabled: each is emitted by a check whose reports disagree "
     "with the suite's expectations on the corpus, and `VALIDATION.md` names the families. The "
     "{missing} that are not reported are the eight attribute and content halves of the `boundingBox`, `curve`, "
     "`lineSegment` and `cubicBezier` classes, the `layout:required` trio on the root, the three "
@@ -215,7 +229,7 @@ GAPS = {
     "Models one is `qual-20303`, and the same pair exists for a `transition` "
     "(`qual-20401`/`-20403`), an `input` (`qual-20501`/`-20503`), an `output` "
     "(`qual-20601`/`-20603`), a `defaultTerm` (`qual-20701`/`-20703`) and a `functionTerm` "
-    "(`qual-20801`/`-20803`). A further {partial} are emitted by a "
+    "(`qual-20801`/`-20803`). A further {partial_are} emitted by a "
     "check whose reports disagree with the suite's expectations on the corpus, and `VALIDATION.md` "
     "names them. The "
     "rules that are not reported are the ones about the *values* "
@@ -263,16 +277,22 @@ def load_rows():
 def fill_placeholders(note: str, counts: dict[str, int], key: tuple[str, str, str]) -> str:
     """Substitute the row counts of `key` into the placeholders of a gap note.
 
+    A placeholder is a number or, for the counts whose sentence inflects, a phrase of [`PHRASES`].
     Fails rather than guesses: an unknown placeholder name, and a brace the substitution left behind,
     are both errors, so a typo cannot render as a number nobody checked.
     """
 
     def substitute(match: re.Match) -> str:
         name = match.group(1)
+        if name in PHRASES:
+            column, one, many = PHRASES[name]
+            count = counts.get(column, 0)
+            return (one if count == 1 else many).format(n=count)
         if name not in PLACEHOLDERS:
             raise SystemExit(
-                f"FAIL: the gap note of {key} names the placeholder {{{name}}}, which is not one of "
-                f"{sorted(PLACEHOLDERS)}; a count the matrix does not hold stays hand-written prose."
+                f"FAIL: the gap note of {key} names the placeholder {{{name}}}, which is neither a "
+                f"count of {sorted(PLACEHOLDERS)} nor a phrase of {sorted(PHRASES)}; a count the "
+                f"matrix does not hold stays hand-written prose."
             )
         column = PLACEHOLDERS[name]
         return str(sum(counts.values()) if column is None else counts.get(column, 0))
