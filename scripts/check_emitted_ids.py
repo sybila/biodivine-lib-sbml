@@ -15,7 +15,11 @@ How an id is collected:
   * when it is a name, every rule-id-shaped literal in the expression that name is bound to (a
     `let`, a `const` or a `static`), plus every rule-id-shaped literal in the body of any function that expression calls (the
     dynamic tables of the type check resolve a tag to an id that way), and, when the variable is a
-    function parameter, the corresponding argument of every call to that function.
+    function parameter, the corresponding argument of every call to that function. A `let` is read
+    in the function that holds it and a `const`/`static` in the whole file, because that is the
+    visibility of each; and a name a *destructuring* pattern binds
+    (`let Some((rule, count)) = table_row_of(&url)`) resolves to the rule ids of the `const` tables
+    the called function reads, which is where such a helper keeps them.
 
 The check is one-directional (`emitted ⊆ registered`): a registered rule that nothing emits is
 legitimate, an emitted rule that is not registered is not. It is deliberately loud: an argument it
@@ -74,11 +78,65 @@ LITERAL = re.compile(r'^"([^"]*)"$')
 
 
 def strip_comments(text: str) -> str:
-    """Remove `//` and `/* */` comments, so a literal in a comment is not collected."""
+    """Remove `//` and `/* */` comments, so a literal in a comment is not collected.
 
-    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-    text = re.sub(r"//[^\n]*", " ", text)
-    return text
+    The scan is *string-aware*, and it has to be: `//` occurs inside the string literals of this
+    crate (every `definitionURL` of the distributions package is one), and a regex that removes
+    comment runs leaves the quote of such a literal unterminated, which puts the bracket tracking of
+    `const_table_body` out of step (it is how the five arity ids of `SYMBOL_ARITIES` stayed
+    uncollected). A raw string (`r".."`, `r#".."#`) is copied verbatim for the same reason. A
+    character literal holding a quote (`'"'`) is not understood here; none occurs outside test code,
+    which `drop_test_code` removes.
+    """
+
+    out: list[str] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        character = text[index]
+        if character == "r" and index + 1 < length and text[index + 1] in '#"':
+            # A raw string: copy it to its closing delimiter (`"` + as many `#` as it opened with).
+            hashes = 0
+            cursor = index + 1
+            while cursor < length and text[cursor] == "#":
+                hashes += 1
+                cursor += 1
+            if cursor < length and text[cursor] == '"':
+                closing = '"' + "#" * hashes
+                end = text.find(closing, cursor + 1)
+                end = length if end < 0 else end + len(closing)
+                out.append(text[index:end])
+                index = end
+                continue
+        if character == '"':
+            # An ordinary string literal: copy it verbatim, to its unescaped closing quote.
+            out.append(character)
+            index += 1
+            while index < length:
+                out.append(text[index])
+                if text[index] == "\\" and index + 1 < length:
+                    out.append(text[index + 1])
+                    index += 2
+                    continue
+                if text[index] == '"':
+                    index += 1
+                    break
+                index += 1
+            continue
+        if character == "/" and text.startswith("//", index):
+            while index < length and text[index] != "\n":
+                out.append(" ")
+                index += 1
+            continue
+        if character == "/" and text.startswith("/*", index):
+            end = text.find("*/", index + 2)
+            end = length if end < 0 else end + 2
+            out.extend("\n" if it == "\n" else " " for it in text[index:end])
+            index = end
+            continue
+        out.append(character)
+        index += 1
+    return "".join(out)
 
 
 def drop_test_code(text: str) -> str:
@@ -248,6 +306,64 @@ def literals_in_expression(expression: str, bodies: dict[str, list[str]], depth:
     return found
 
 
+def const_table_body(crate: Path, table: str) -> str:
+    """The literal body of the anonymous `const`/`static` table `table` of `src/`, or `""`.
+
+    The first declaration found wins: a rule table is declared once in this crate, and a name two
+    files both declare would be a different problem than the one this check is about.
+    """
+
+    declaration = re.compile(r"(?:pub(?:\([^)]*\))?\s+)?const\s+" + re.escape(table) + r"\b")
+    for path in sorted((crate / "src").rglob("*.rs")):
+        if is_test_source(path):
+            continue
+        source = drop_test_code(strip_comments(path.read_text(encoding="utf-8")))
+        for match in declaration.finditer(source):
+            # The initialiser, not the type: `const TABLE: &[Row] = &[ ... ];` has a bracket in the
+            # type as well, so the search starts after the `=`.
+            assignment = source.find("=", match.end())
+            start = source.find("[", assignment + 1) if assignment > 0 else -1
+            if start < 0:
+                continue
+            # The table's literal body: from the opening bracket to the bracket that closes it,
+            # tracked over the quotes inside it.
+            depth = 0
+            index = start
+            in_string = False
+            while index < len(source):
+                character = source[index]
+                if character == '"':
+                    in_string = not in_string
+                elif not in_string and character == "[":
+                    depth += 1
+                elif not in_string and character == "]":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                index += 1
+            return source[start : index + 1]
+    return ""
+
+
+def const_tables_read_by(
+    expression: str, bodies: dict[str, list[str]], crate: Path
+) -> list[str]:
+    """The bodies of the const tables an expression's calls (one level deep) read.
+
+    A helper that answers a rule id out of a table does not spell the id itself
+    (`symbol_arity_of` reads rule `SYMBOL_ARITIES`), so the literal scan of its body finds nothing
+    and the ids have to come from the table it names. The names are the upper-case identifiers of
+    the body, which is the crate's convention for a `const` table (`SYMBOL_ARITIES`, `RULE_ROWS`);
+    a name that is not a declared table contributes nothing.
+    """
+
+    names: set[str] = set()
+    for call in re.finditer(r"(?<![\w.])(\w+)\s*\(", expression):
+        for body in bodies.get(call.group(1), []):
+            names.update(re.findall(r"\b([A-Z][A-Z0-9_]{3,})\b", body))
+    return [body for body in (const_table_body(crate, name) for name in sorted(names)) if body]
+
+
 def resolve_argument(
     argument: str,
     text: str,
@@ -284,43 +400,15 @@ def resolve_argument(
                 f"this file binds"
             ]
         table = loop.group(1).split("::")[-1]
-        found = set()
-        declaration = re.compile(r"(?:pub(?:\([^)]*\))?\s+)?const\s+" + re.escape(table) + r"\b")
-        for path in sorted((crate / "src").rglob("*.rs")):
-            if is_test_source(path):
-                continue
-            source = drop_test_code(strip_comments(path.read_text(encoding="utf-8")))
-            for match in declaration.finditer(source):
-                # The initialiser, not the type: `const TABLE: &[Row] = &[ ... ];` has a bracket
-                # in the type as well, so the search starts after the `=`.
-                assignment = source.find("=", match.end())
-                start = source.find("[", assignment + 1) if assignment > 0 else -1
-                if start < 0:
-                    continue
-                # The table's literal body: from the opening bracket to the bracket that closes
-                # it, tracked over the quotes inside it.
-                depth = 0
-                index = start
-                in_string = False
-                while index < len(source):
-                    character = source[index]
-                    if character == '"':
-                        in_string = not in_string
-                    elif not in_string and character == "[":
-                        depth += 1
-                    elif not in_string and character == "]":
-                        depth -= 1
-                        if depth == 0:
-                            break
-                    index += 1
-                body = source[start : index + 1]
-                found.update(
-                    re.findall(
-                        r"\b" + re.escape(field_name) + r"\s*:\s*\"([^\"]+)\"", body
-                    )
-                )
-                # A row may repeat the field (one row per constraint, one rule id): the set above
-                # already collapses the repetition.
+        found = {
+            value
+            for body in [const_table_body(crate, table)]
+            for value in re.findall(
+                r"\b" + re.escape(field_name) + r"\s*:\s*\"([^\"]+)\"", body
+            )
+        }
+        # A row may repeat the field (one row per constraint, one rule id): the set above already
+        # collapses the repetition.
         if found:
             return found, []
         return set(), [
@@ -335,12 +423,34 @@ def resolve_argument(
 
     found: set[str] = set()
 
-    # The name may be bound in the same file: a local `let`, or the `const`/`static` that a rule id
-    # is usually declared as.
-    binding = r"\b(?:let|const|static)\s+" + re.escape(name) + r"\s*(?::[^=;]+)?=\s*"
-    for match in re.finditer(binding, text):
-        statement = text[match.end() : text.find(";", match.end())]
-        found |= literals_in_expression(statement, bodies)
+    # The name may be bound by a `let` local to the *enclosing function*, or by the `const`/`static`
+    # that a rule id is usually declared as.
+    #
+    # The two are searched in different scopes on purpose: a `const`/`static` is an item of the
+    # module and is visible everywhere in the file, while a `let` is local. A file holds many checks,
+    # and the `let rule = ..` of one of them says nothing about the `rule` of another
+    # (`src/distrib/validation/mod.rs` has both a `let rule = if span { .. }` and a `rule` read out
+    # of a table; a file-wide scan answered the second with the first's ids and thereby hid five
+    # uncollected ones). Without an enclosing function the whole text is the scope, as before.
+    scope = "\n".join(bodies[function]) if function in bodies else text
+    for pattern, searched in (
+        (r"\blet\s+" + re.escape(name) + r"\s*(?::[^=;]+)?=\s*", scope),
+        (r"\b(?:const|static)\s+" + re.escape(name) + r"\s*(?::[^=;]+)?=\s*", text),
+    ):
+        for match in re.finditer(pattern, searched):
+            statement = searched[match.end() : searched.find(";", match.end())]
+            found |= literals_in_expression(statement, bodies)
+
+    # ... or by a *destructuring* pattern of a call, as in
+    # `let Some((rule, arity)) = symbol_arity_of(&url) else { .. };`. The id is then the field of a
+    # tuple the callee builds from a table, which no literal scan of the statement can follow, so
+    # the ids are the rule-id-shaped literals of the tables the called function reads.
+    for match in re.finditer(r"\blet\b([^=;]*)=\s*(.+?);", scope, re.S):
+        pattern, expression = match.groups()
+        if re.search(r"\([^()]*\b" + re.escape(name) + r"\b[^()]*\)", pattern) is None:
+            continue
+        for body in const_tables_read_by(expression, bodies, crate):
+            found |= {value for value in re.findall(r'"([^"]*)"', body) if is_rule_id_like(value)}
 
     # ... or it may be a parameter of the enclosing function, in which case every call of that
     # function contributes its argument.
