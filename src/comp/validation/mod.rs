@@ -85,7 +85,9 @@ use std::collections::BTreeSet;
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::element::REQUIRED_ATTRIBUTES;
-use crate::constants::namespaces::{is_package_namespace_of, separate_prefix_name, NS_COMP};
+use crate::constants::namespaces::{
+    is_core_namespace, is_package_namespace_of, separate_prefix_name, NS_COMP,
+};
 use crate::core::validation::type_check::{
     required_children_are_withdrawn, validate_allowed_children, validate_required_children,
     validate_unique_children,
@@ -224,12 +226,24 @@ fn collect_model_identifiers(
     // A `modelDefinition` is a model in the comp namespace, so its identifier is the core `id`; an
     // `externalModelDefinition` is not a model and carries the package's own `comp:id`. Both rules
     // about `modelRef` name the two classes explicitly, which is why the two spellings are here.
-    let identifier = if tag.as_str() == "modelDefinition" {
+    //
+    // All three are matched on the *expanded* name: a `<foo:model>`, `<foo:modelDefinition>` or
+    // `<foo:externalModelDefinition>` of another namespace is not one of the three (the type check
+    // reports it, and it is a look-alike a document may carry for any reason), so registering its
+    // `id` would let a `comp:modelRef` name a model the document does not have - the same false
+    // pass of `comp-20615` that an annotation-embedded definition used to produce.
+    let is_a_core_model = tag.as_str() == "model"
+        && element
+            .element()
+            .namespace()
+            .is_some_and(|it| is_core_namespace(it.uri()));
+    let is_a_definition = tag.as_str() == "modelDefinition" && is_comp_element(element);
+    let is_an_external_definition =
+        tag.as_str() == "externalModelDefinition" && is_comp_element(element);
+    let identifier = if is_a_core_model || is_a_definition {
         element.get_attribute("id")
-    } else if tag.as_str() == "externalModelDefinition" {
+    } else if is_an_external_definition {
         comp_attribute(element, "id")
-    } else if tag.as_str() == "model" {
-        element.get_attribute("id")
     } else {
         None
     };
@@ -237,6 +251,12 @@ fn collect_model_identifiers(
         models.insert(identifier);
     }
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so a `modelDefinition`
+        // written there does not define a model: registering its id would let a `comp:modelRef`
+        // name a model the document does not have (rule `comp-20615`).
+        if child.is_free_form_payload() {
+            continue;
+        }
         collect_model_identifiers(&child, models, check)?;
     }
     Ok(())
@@ -268,6 +288,11 @@ fn check_rules(
         check_single_reference(element, issues);
     }
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so no comp rule speaks
+        // about the elements inside one.
+        if child.is_free_form_payload() {
+            continue;
+        }
         check_rules(&child, models, issues, check)?;
     }
     Ok(())

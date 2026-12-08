@@ -34,6 +34,16 @@
 //! package namespace: the map holds the model's core-namespace parameters only, which is what rule
 //! `dyn-20508` means by "an SBML parameter".
 //!
+//! The walk also leaves out the content of an `annotation` and of a `notes`
+//! ([`XmlElement::is_free_form_payload`]). Those two subobjects hold XML of some other vocabulary,
+//! so an element written there that *spells* itself like a parameter, a unit definition or an object
+//! with an `id` is payload: reading it as a model object let it satisfy a reference of the model
+//! (a false negative) or hide the object the reference really names (a false positive). The
+//! element-identity questions - "is this the model", "is this a unit definition", "is this a core
+//! parameter" - are all namespace-scoped for the same reason; the two *attribute-value* sets keep
+//! their documented namespace-agnostic reading, because an identifier's namespace is the attribute's
+//! and not the element's.
+//!
 //! The module is private: `pub(crate)` in a private `mod`, no re-export at the crate root, so it
 //! adds no public path and the workspace rule about a single canonical location per item is not
 //! disturbed by the move.
@@ -118,7 +128,11 @@ impl ModelIndex {
                     _ => {}
                 }
             }
-            if element.tag_name() == "unitDefinition" {
+            // A unit definition is a core-namespace element; a `unitDefinition` of some other
+            // namespace is not one, and registering its id would let an unrelated element satisfy
+            // a `distrib:units` reference (rule `distrib-20308`).
+            if element.tag_name() == "unitDefinition" && is_core_namespace(&element.namespace_url())
+            {
                 if let Some(id) = core_id.clone() {
                     result.unit_definitions.insert(id);
                 }

@@ -126,6 +126,11 @@ fn check_rules(
         check_changed_by(element, declarations, issues);
     }
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so a `req:` element
+        // written there is not a required-elements object of the document.
+        if child.is_free_form_payload() {
+            continue;
+        }
         check_rules(&child, declarations, issues, check)?;
     }
     Ok(())

@@ -129,6 +129,11 @@ fn walk(
         }
     }
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so a `dyn:` element
+        // written there is not a dynamic-structures object of the document.
+        if child.is_free_form_payload() {
+            continue;
+        }
         walk(&child, model, issues, check)?;
     }
     Ok(())

@@ -362,6 +362,11 @@ fn walk_arrays(
     }
 
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so no arrays rule
+        // speaks about the elements inside one.
+        if child.is_free_form_payload() {
+            continue;
+        }
         walk_arrays(&child, model, issues, check)?;
     }
     Ok(())

@@ -154,6 +154,12 @@ fn walk(
         }
     }
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so a `distrib:`
+        // element written there is not a distributions object of the document (its `distrib:id`
+        // is not an identifier of the model either).
+        if child.is_free_form_payload() {
+            continue;
+        }
         walk(
             &child,
             identifiers,
@@ -602,6 +608,12 @@ fn check_symbol_arity(
     let mut pending = vec![root.clone()];
     while let Some(element) = pending.pop() {
         check.tick()?;
+        // The content of an `annotation` or a `notes` is not model content, so a distribution
+        // symbol written there is not the document's formula and is not arity-checked. Not pushing
+        // the children is what leaves the whole payload subtree out of the walk.
+        if element.is_free_form_payload() {
+            continue;
+        }
         for child in element.child_elements() {
             pending.push(child);
         }
