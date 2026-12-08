@@ -430,6 +430,35 @@ is written down where a reader meets the dependency:
   pattern documents the measurement that decided how the pattern is compiled; what matters here is
   that the pattern exists and that it is one regular expression rather than a second XML parser.
 
+## D12 - One list type, and the blanket `SBase` impl
+
+`XmlList` is the crate's list type, and it is one type for two different kinds of list. The first is
+the *typed* list: the children of a container, each read as the wrapper of its class
+(`XmlList<Species>`, `XmlList<Reaction>`), which is what nearly every list accessor of the crate
+returns. The second is the *untyped payload* list: a list of elements the crate does not type, read
+as `XmlList<XmlElement>`, which is how a document of a package this crate has no classes for is read
+and edited without modelling it (`examples/basic_example.rs` reads a `qual` list that way, and the
+extension test of the public API builds one).
+
+The blanket `impl<T: XmlWrapper> SBase for XmlList<T>` is what lets one type serve both. `XmlElement`
+is the crate's `XmlWrapper` for "an element, whatever it is", so a payload list is a list of
+`XmlWrapper`s exactly like a typed one, and is an SBML object on the same terms. The impl is also
+what the validation engine is written against: a list is validated as an object of its own - its
+attributes, its permitted children, the identifiers of its items - and that pass is generic over the
+item type, so it needs `XmlList<T>: SBase` for every `T` it can be handed rather than only for the
+item types that are SBML objects themselves. Narrowing the impl to the SBML classes does not compile,
+which is the honest statement of why it is blanket.
+
+The cost is the surface a list inherits from `SBase`: `id`, `meta_id`, `sbo_term`, `notes`,
+`annotation` and the reference lists mean nothing on a container, and they are reachable on one.
+Buying them back means a second list type - a `SbmlList` that carries the object surface, and an
+untyped list without it - and then every accessor that returns a list has to say which of the two it
+returns. That is a change of the whole crate's signature surface for the removal of accessors nobody
+calls on a list; the alternative that a trait would offer, one list type with the object surface
+implemented per item type, is the same trade with more machinery. The type therefore stays one and
+the impl stays blanket, and the cost is written down here rather than carried as a TODO in the code
+(register #7).
+
 ## Keeping the lint gate closed
 
 `cargo clippy --all-targets --all-features -- -D warnings` and

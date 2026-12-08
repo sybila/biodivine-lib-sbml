@@ -199,13 +199,16 @@ impl<Type: XmlWrapper> XmlList<Type> {
     }
 }
 
-// TODO:
-//   This is fine for now, but I would very much like to remove this in the future.
-//   The problem is that now `XmlList` can be used *only* in places where it implements `SBase`.
-//   So any list of objects that are not `SBase` should not be represented as `XmlList`.
-//   A possible solution would be to implement `XmlList` as a trait, and then have a `SbmlList`
-//   struct that implements it together with `SBase`, and possibly other implementations that
-//   do not use `SBase`.
+// The blanket impl is not a shortcut: `XmlList` is one type for two kinds of list. The first is the
+// typed list of SBML objects (`XmlList<Species>`, which 68 accessors of this crate return). The
+// second is the *untyped payload* list of a package the crate does not type (`XmlList<XmlElement>`,
+// which `examples/basic_example.rs` and `extension::tests` build through the generic
+// `XmlChildDefault` impl above). The validation engine needs the impl as well: `core::validation`
+// walks a list as an object of its own, so `XmlList<T>: SBase` has to hold for every item type, and
+// narrowing the bound to `T: SBase` does not compile. What it costs is the fifteen `SBase`
+// accessors every list inherits (`id`, `meta_id`, `notes`, `annotation` and the several reference
+// lists), none of which means anything on a container; buying them back with a second list type
+// would re-type every list-returning signature of the crate, so the type stays one.
 impl<T: XmlWrapper> SBase for XmlList<T> {}
 
 /// An iterator over the elements of a [XmlList], created by [XmlList::iter].
