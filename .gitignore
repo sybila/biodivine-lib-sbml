@@ -33,3 +33,7 @@ test_suite_roundtrip.txt
 # Python bytecode from the helper scripts.
 __pycache__/
 *.pyc
+
+# The review ledger: a local record of the review passes, never committed and never published
+# (`[package] exclude` in Cargo.toml names it as well, so it cannot reach the `.crate` either).
+review-notes.md

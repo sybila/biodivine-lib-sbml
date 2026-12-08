@@ -327,6 +327,65 @@ each shape comes from, marks the rules the appendix states for an element the sc
 and `docs/design/rule-coverage.md` carries the same caveat in the package's row. A later draft that
 supersedes the schema makes one shape the answer, and the other's types go with it.
 
+## D11 - The manifest is a list of exclusions, and it decides what ships
+
+Two lists of files decide what a reader of the library receives, and they answer different questions:
+`.gitignore` decides what the *repository* tracks, and `[package] exclude` decides what the *package*
+carries. Neither is derived from the other, so both are written by hand - and the review ledger
+(`review-notes.md`) is the case that shows why both are needed (#176): it is a local record of the
+review passes, it is never committed and it is never published, so it is named in both lists, by its
+own path, because a directory or a `*.md` pattern would take a file the crate needs with it.
+
+**Why the package list excludes rather than includes.** An `include` list of the files the crate
+needs is shorter than the exclusion list, and it was rejected (audit reject R7) for the shape of its
+failure: an `include` that forgets a `src/` directory or a design page drops it from the `.crate`
+silently, and the release then carries a module tree that is not the repository's, or a rustdoc page
+whose `include_str!` target is missing. The exclusion list fails in the other direction - a
+development file ships that no reader needs - and that failure is *visible*, because `cargo package
+--list` prints the file set the crate would carry. A stale exclusion is a nuisance somebody fixes
+after reading one command's output; a stale inclusion is a broken release. The packaging gate reads
+that command for that reason, rather than comparing the list against a second hand-written one.
+
+**The trap the entries inherit is gitignore semantics.** An `exclude` entry is matched the way
+`.gitignore` matches, so a bare `tests` is not the top-level directory: it is any file or directory of
+that name at any depth. That is what keeps the integration tests out of the package - and it also
+keeps the `src/**/validation/tests/` directories out, which no entry names and which the verification
+modules of three packages declare. That is the first reason the list cannot be audited by reading it:
+the entry that drops a file need not be about that file at all. The trap has two consequences, and
+both are defects of this manifest rather than of the pattern: the `tests` pattern drops those modules,
+so the packaged crate's own tests do not compile (#85); and the two files the documentation tests
+`include_str!` are excluded by name, so the same failure survives a fix of the pattern alone (#180).
+The remedy is to make the excluded paths and the shipped tests agree, and it belongs to the change set
+that makes the packaged crate's tests compile; this entry states the reason, the ledger carries the
+file set.
+
+**What ships, and why those files ship.** `src/`, the design pages under `docs/design/`, the class
+diagrams under `docs-images/`, `README.md` and `LICENSE`. The pages and the figures are not
+documentation *beside* the crate, they are inside its rustdoc: the pages are `include_str!`-ed by
+[`documentation`](crate::documentation) and the diagrams are embedded by `embed_doc_image`, so a
+package that dropped one would publish a crate whose own documentation does not build. Everything
+else in the repository is development tooling - the Python wrapper crate, the test-suite harness and
+its corpus, the fixtures, the scripts, `VALIDATION.md`, the examples and the integration tests -
+because it needs a corpus, a checkout or a dev-dependency that cannot be published
+(`sbml-test-suite`), and is therefore part of the repository rather than of the crate.
+
+**The dependencies the crate keeps, and what each costs.** Two are kept deliberately, and the reason
+is written down where a reader meets the dependency:
+
+* `embed-doc-image` is an unmaintained 2021 proc-macro and is kept for the shipped figures: the nine
+  `#[embed_doc_image]` attributes of the module documentation embed the nine class diagrams of
+  `docs-images/`, one per figure, and no maintained crate does that for a rustdoc page. Its cost is
+  stated rather than hidden: it is the crate's one edge to an older `syn`, so it is a dependency a
+  consumer inherits without using a figure. Replacing it is a documentation change with a review of
+  its own, recorded for the re-review (#96); if it is replaced, this entry records the replacement
+  instead.
+* `regex` is kept for the three patterns the validation engine matches identifiers, XML IDs and SBO
+  terms with. Dropping it was considered and rejected (audit reject R5): the alternative is a
+  hand-written matcher for one production of the XML specification, which is a parser this crate was
+  not asked to write, against four transitive dependencies. The module that owns the XML identifier
+  pattern documents the measurement that decided how the pattern is compiled; what matters here is
+  that the pattern exists and that it is one regular expression rather than a second XML parser.
+
 ## Keeping the lint gate closed
 
 `cargo clippy --all-targets --all-features -- -D warnings` and

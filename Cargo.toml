@@ -20,11 +20,23 @@ repository = "https://github.com/sybila/biodivine-lib-sbml"
 # `syntactic/`, and the corpus harness and its integration test need the `sbml-test-suite`
 # dev-dependency, which cannot be published (`publish = false`), so they could not even compile
 # in the package.
+#
+# The list is an *exclusion* list on purpose. An `include` list would be shorter, but the failure
+# mode it admits is worse: a `src/` directory or a design document that a later change starts to
+# need is silently absent from the `.crate`, and the release then carries a module tree that is not
+# the repository's, or fails on a file it does not have. A stale exclusion ships a file nobody
+# needs, which `cargo package --list` shows. The entries follow gitignore semantics, so a bare name
+# matches at any depth: `tests` keeps the integration tests out *and* the
+# `src/**/validation/tests/` directories, which is the trap `docs/design/decisions.md` (D11)
+# records.
 exclude = [
     ".github",
     ".pr_agent.toml",
     ".releasenotes.yml",
     "AGENTS.md",
+    # The review ledger is a local record of the review passes: never committed (it is in
+    # `.gitignore` as well) and never published.
+    "review-notes.md",
     ".gitignore",
     "Makefile",
     "VALIDATION.md",
