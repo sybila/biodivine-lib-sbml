@@ -275,6 +275,12 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfSubmodels" => ALLOWED_SBASE_ATTRIBUTES,
     "submodel" => extended_sbase_attributes!("comp:id", "comp:name", "comp:modelRef", "comp:timeConversionFactor", "comp:extentConversionFactor"),
     "listOfPorts" => ALLOWED_SBASE_ATTRIBUTES,
+    //  `comp-20803` states Port's one-of reference set as `comp:idRef`, `comp:unitRef` and
+    //  `comp:metaIdRef` - no `comp:portRef` - but the prose the rule cites (the `SBaseRef` class a
+    //  Port derives from) and the release RelaxNG both give a Port a `comp:portRef` as well, so the
+    //  rule text diverges from the rest of its own specification. The row follows the prose and the
+    //  schema: a `comp:portRef` on a Port is accepted, which is the reading a document conforming
+    //  to the schema needs.
     "port" => extended_sbase_attributes!("comp:id", "comp:name", "comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef"),
     "listOfDeletions" => ALLOWED_SBASE_ATTRIBUTES,
     "deletion" => extended_sbase_attributes!("comp:id", "comp:name", "comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef"),
@@ -708,10 +714,12 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
 ///
 /// The rows are the packages' statements: a container that must not be empty when present (the
 /// `listOf*` rows, each with the rule that says so in a comment), and the classes whose shape
-/// requires a child (a glyph's bounding box, a function term's `math`). The core states no row of
-/// its own: its "exactly one" requirements (a `unitDefinition`'s `listOfUnits`) are not modelled,
-/// and the requirements a *version* adds on top — Level 3 Version 1's `math` children and `model` —
-/// are rows of [`crate::constants::deltas::REQUIRED_CHILD_DELTAS`], which the validation layer
+/// requires a child (a glyph's bounding box, a function term's `math`). The core states no row
+/// of its own: its one container requirement (a Level 3 Version 1 `unitDefinition`'s
+/// `listOfUnits` must not be empty when present, rule `20413`, which the Version 2 text removed)
+/// is enforced by the unit validator rather than by a row here, and the requirements a *version*
+/// adds on top — Level 3 Version 1's `math` children and `model` — are rows of
+/// [`crate::constants::deltas::REQUIRED_CHILD_DELTAS`], which the validation layer
 /// keeps apart from this table (a row here stops the walk of the element; a version's row is a
 /// rule that does not).
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
