@@ -4,7 +4,7 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
-The decisions are numbered `D1` to `D16`, and the other ten sections, numbered `M1` to `M10`, are
+The decisions are numbered `D1` to `D17`, and the other ten sections, numbered `M1` to `M10`, are
 the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
 can be cited by its number in a review or in a commit message.
 
@@ -734,3 +734,31 @@ The cost is a breaking change for a caller who wrote `Model::cast_from_sub(&spec
 `species.upcast()`: no such caller exists in this crate, and the crate is unreleased, so the change
 is free today and expensive after 0.1.0 ships. That is the whole reason it is taken now rather than
 noted as a tidy-up (register #3, #26).
+
+## D17 - A manifest row is a promise the wrappers must keep
+
+`BINDINGS.md` and `src/generated/` are two renderings of one inventory: the table says, for every
+public item of the library, whether the bindings expose it and under which Python name, and the
+wrappers are generated from the same rows. Nothing in that pair is checked by reading it, so the two
+directions need a mechanism each. The table's direction is `public_surface.py --check` (the file is
+byte-for-byte what the inventory renders), and the wrappers' direction used to be only the crate's own
+test: a member the generator could not express was *printed* - `unsupported members: 2` - and the run
+still exited 0. A `bound` row could therefore name a Python member that no wrapper defines, and the
+only thing that noticed was `bindings_manifest::every_bound_name_resolves`, which was red on the tree
+this review found - a test that is easy to read past when the gate beside it prints `checked 16 files`
+and exits 0.
+
+The mechanism is now part of the generator: a member it cannot express stops the run before it
+writes anything, and the run says which member it is and what the two ways out are. The first is a
+shape in the generator - which is what the two `associations` accessors of `<and>` and `<or>` needed,
+a bare `XmlList<T>` return the script had no branch for while the parameter side of the same script
+already converted `XmlList<T>` and 511 generated child accessors already handed out the same
+`SbmlList`. The second is an explicit exception in `public_surface.py` with a reason, which turns the
+row into `not bound` and removes it from the generator's obligations; `--report` lists the members
+without failing, so the list can be inspected while the decision is made.
+
+What this buys is that the manifest is true in both directions on every commit rather than on the
+commits where somebody ran the test: a rule the table calls *bound* has a wrapper, and a member
+without a wrapper has a row that says why. The cost is that a new member the generator does not
+understand is now a failing gate instead of a line of output, which is the point - the line of output
+is what a release reads past (register #74, #154, #173).

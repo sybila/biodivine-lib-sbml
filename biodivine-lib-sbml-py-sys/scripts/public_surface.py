@@ -76,7 +76,9 @@ class Item:
     python: str = ""
     reason: str = ""
     rule: str = ""
-    #: Doc-comment summary line, used for the `reason` of a bound row when nothing better exists.
+    #: The item's own doc comment as plain text (paragraphs separated by a blank line), which is the
+    #: summary line of a type and the whole comment of a member. The generator renders it as the
+    #: docstring of the members it cannot describe better than the Rust API does.
     doc: str = ""
 
     @property
@@ -115,8 +117,8 @@ def read_text(path: str) -> str:
         return handle.read()
 
 
-def strip_html(text: str) -> str:
-    text = re.sub(r"<[^>]+>", "", text)
+def unescape_html(text: str) -> str:
+    """Decodes the character entities rustdoc writes into prose."""
     for entity, char in (
         ("&lt;", "<"),
         ("&gt;", ">"),
@@ -126,7 +128,26 @@ def strip_html(text: str) -> str:
         ("&nbsp;", " "),
     ):
         text = text.replace(entity, char)
+    return text
+
+
+def strip_html(text: str) -> str:
+    text = unescape_html(re.sub(r"<[^>]+>", "", text))
     return re.sub(r"\s+", " ", text).strip()
+
+
+def strip_html_lines(text: str) -> str:
+    """`strip_html`, but keeping the line breaks the doc comment was written with.
+
+    A doc comment is prose wrapped by hand, and the wrapping is the author's: a paragraph reflowed by
+    the parser would be one long line in the generated source (and would flatten a list or a fenced
+    example). Only the indentation is removed, so what comes out is the source's own line structure.
+    """
+    lines = [
+        re.sub(r"\s+", " ", line).strip()
+        for line in unescape_html(re.sub(r"<[^>]+>", "", text)).splitlines()
+    ]
+    return "\n".join(line for line in lines if line)
 
 
 def module_of(doc_root: str, directory: str) -> str:
@@ -242,6 +263,32 @@ MEMBER_HEADER = re.compile(
     r'([A-Za-z_0-9]+)"[^>]*>',
 )
 CODE_HEADER = re.compile(r'<h[34] class="code-header">(.*?)</h[34]>', re.S)
+#: The doc comment of one member: rustdoc renders it in a `docblock` div inside the member's own
+#: `<details>` block, right after the signature. The match is anchored at the end of the member's
+#: opening tag, so the first `</section></summary>` it finds is the member's own close and the
+#: `</details>` after the div is the member's own block - a member without a doc comment therefore
+#: matches nothing instead of picking up the next member's.
+MEMBER_DOCBLOCK = re.compile(
+    r'.*?</section></summary>\s*<div class="docblock">(.*?)</div>\s*</details>', re.S
+)
+#: One paragraph of a docblock. A docblock is a sequence of `<p>` elements; a nested block (a code
+#: example, a list) is not a paragraph and is left out, which keeps the text prose instead of an HTML
+#: fragment.
+DOCBLOCK_PARAGRAPH = re.compile(r"<p>(.*?)</p>", re.S)
+
+
+def member_doc(segment: str) -> str:
+    """The doc comment of a member, as plain text with one paragraph per line group.
+
+    Paragraphs are separated by a blank line. The HTML is stripped, so an intra-doc link keeps its
+    text and loses its target: what a reader of the generated Python docstring needs is the sentence,
+    not the Rust path it points at.
+    """
+    match = MEMBER_DOCBLOCK.match(segment)
+    if match is None:
+        return ""
+    paragraphs = [strip_html_lines(it) for it in DOCBLOCK_PARAGRAPH.findall(match.group(1))]
+    return "\n\n".join(it for it in paragraphs if it)
 
 
 def enclosing_type_name(impl_header: str) -> str:
@@ -309,6 +356,7 @@ def parse_members(doc_root: str, item: Item) -> list[Item]:
                     signature=signature,
                     impl_trait=normalize_trait(trait),
                     owner=owner,
+                    doc=member_doc(body[member.end() : member.end() + 20000]),
                 )
             )
     return members

@@ -300,6 +300,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "associations",
                 "cbo_term",
                 "id",
                 "meta_id",
@@ -4361,6 +4362,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(
             py,
             vec![
+                "associations",
                 "cbo_term",
                 "id",
                 "meta_id",

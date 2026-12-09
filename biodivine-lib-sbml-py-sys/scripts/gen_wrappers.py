@@ -7,8 +7,10 @@ hand), and every member follows one of a handful of shapes (an attribute accesso
 a constructor, an identity check, a cast). Writing them by hand would be thousands of near-identical
 methods whose only variation is a type name; generating them from the same inventory that
 `BINDINGS.md` is generated from keeps the two in step by construction: a member that the table calls
-*bound* is generated, and a member the generator cannot express is reported here and moved to the
-explicit-exception list of `public_surface.py` (where it carries a reason).
+*bound* is generated, and a member the generator cannot express stops the run - it is reported, and
+the exit status is non-zero until the member is either given a shape here or moved to the
+explicit-exception list of `public_surface.py`, where it carries a reason. `--report` lists the
+members it cannot express without failing, which is what a reviewer reading the inventory wants.
 
 Usage, from the repository root:
 
@@ -28,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 from dataclasses import dataclass, field
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1000,6 +1003,20 @@ class Generator:
     }}
 '''
                 return
+        if returns is not None and returns.startswith("XmlList<") and returns.endswith(">"):
+            inner = returns[len("XmlList<") : -1].strip()
+            class_name = self.generated_class(inner)
+            if class_name is not None:
+                doc = self.list_member_doc(member, inner, class_name)
+                # The call already answers the list, so there is no conversion to write: the
+                # `XmlList::from` a child accessor needs is for the *view* it reads through.
+                member.code = f'''
+{doc}    #[getter]
+    fn {name}(&self) -> PySbmlList {{
+        PySbmlList::new::<Py{class_name}>({call})
+    }}
+'''
+                return
         if returns in ENUM_VALUE_TYPES:
             member.code = f'''
     /// The `{name}` of this object, as the string spelling the document uses.
@@ -1030,6 +1047,47 @@ class Generator:
 '''
                     return
         member.unsupported = f"unsupported return type `{signature}`"
+
+    def list_member_doc(self, member: Member, inner: str, class_name: str) -> str:
+        """The docstring of a member whose Rust return type is a bare `XmlList<T>`.
+
+        The prose is the member's own rustdoc comment, so the generated class and the Rust API say
+        the same thing and the *specification rule* a list belongs to is named where the Rust doc
+        names it (for `And::associations`, `fbc-21003`). The last paragraph is added here, because
+        it is a fact about Python and not about Rust: the list holds the item class, so writing an
+        item of a concrete kind is two steps in Python, where Rust has `upcast`.
+        """
+        text = member.item.doc or f"The `{member.item.path.rpartition('::')[2]}` of this object."
+        paragraphs = [text]
+        supertype = inner.rpartition("::")[2]
+        is_supertype = any(
+            path.rpartition("::")[2] == supertype for path in SUBTYPE_SUPERS.values()
+        )
+        if is_supertype:
+            paragraphs.append(
+                f"The list is a live view of the document: reading an item reads its element, and "
+                f"removing an item detaches it. Every item is of class `{class_name}`, the supertype "
+                f"of the concrete kinds, so `{class_name}.try_cast_from_super(item)` says which kind "
+                f"an item is. Appending an item of a concrete kind takes the same two steps in "
+                f"reverse, because the list holds the supertype: "
+                f"`{class_name}.try_from_element(item.element)` first, then append the result."
+            )
+        else:
+            paragraphs.append(
+                "The list is a live view of the document: reading an item reads its element, and "
+                "appending or removing an item edits the document."
+            )
+        # The two sentences above are written here, so their wrapping is too: the paragraphs that
+        # come from rustdoc keep the author's own line breaks, and these are reflowed to the width
+        # the rest of the generated sources uses.
+        paragraphs[-1] = "\n".join(
+            textwrap.wrap(paragraphs[-1], width=95, break_long_words=False, break_on_hyphens=False)
+        )
+        blocks = [
+            "".join(f"    /// {line}".rstrip() + "\n" for line in paragraph.splitlines())
+            for paragraph in paragraphs
+        ]
+        return "    ///\n".join(blocks)
 
     def generated_class(self, type_name: str | None) -> str | None:
         """The Python class name of a generated wrapper type, if `type_name` is one."""
@@ -1753,6 +1811,15 @@ def conversions_to_lines(conversions: list[tuple[str, str, str, bool]]) -> list[
     return lines
 
 
+def report_unsupported(generator: Generator) -> None:
+    """Prints the members the generator cannot express, and nothing when there are none."""
+    if not generator.unsupported:
+        return
+    print(f"unsupported members: {len(generator.unsupported)}", file=sys.stderr)
+    for path, reason in generator.unsupported:
+        print(f"  !! {path}: {reason}", file=sys.stderr)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="fail when the generated files are stale")
@@ -1775,9 +1842,24 @@ def main() -> int:
         print(f"classes: {len(generator.classes)}")
         members = sum(len(klass.members) for klass in generator.classes.values())
         print(f"generated members: {members}")
-        for path, reason in generator.unsupported:
-            print(f"  !! {path}: {reason}")
+        report_unsupported(generator)
         return 0
+
+    # A member the generator cannot express would be a `bound` row of `BINDINGS.md` that no wrapper
+    # defines, which is exactly what the manifest test of this crate reports as a missing name. It
+    # is therefore a failure of the run and not a line of output: the run stops before it writes
+    # anything, so a tree whose wrappers are known to be incomplete is never produced. The two ways
+    # out are a shape in this script or an explicit exception (with a reason) in
+    # `public_surface.py`, and `--report` is how the list is inspected while deciding.
+    if generator.unsupported:
+        report_unsupported(generator)
+        print(
+            "the wrappers would be missing a member that the manifest calls bound: teach this "
+            "script the shape, or move the member to the explicit-exception list of "
+            "`public_surface.py` with a reason (`--report` lists them without failing).",
+            file=sys.stderr,
+        )
+        return 1
 
     stale: list[str] = []
     for name, content in sorted(files.items()):
@@ -1799,10 +1881,6 @@ def main() -> int:
     members = sum(len(klass.members) for klass in generator.classes.values())
     verb = "checked" if args.check else "wrote"
     print(f"{verb} {len(files)} files: {len(generator.classes)} classes, {members} members")
-    if generator.unsupported:
-        print(f"unsupported members: {len(generator.unsupported)}", file=sys.stderr)
-        for path, reason in generator.unsupported:
-            print(f"  !! {path}: {reason}", file=sys.stderr)
     return 0
 
 

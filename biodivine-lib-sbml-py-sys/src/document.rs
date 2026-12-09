@@ -590,10 +590,31 @@ impl PySbml {
     }
 
     /// Whether this document declares the package `(prefix, url)` in a version this library models.
+    ///
+    /// This is the narrower of the two declaration questions: it answers `False` both for a document
+    /// that does not use the package at all and for one that uses a published version of it that
+    /// this library does not model (FBC Version 3, for example). Use `declares_package` to tell the
+    /// two apart. An unknown namespace answers `False` rather than raising.
     #[pyo3(signature = (prefix, url))]
     fn declares_modelled_package(&self, prefix: &str, url: &str) -> bool {
         match known_namespace(prefix, url) {
             Some(namespace) => self.inner.declares_modelled_package(namespace),
+            None => false,
+        }
+    }
+
+    /// Whether this document declares the package `(prefix, url)` under its conventional prefix, in
+    /// any published version of the package.
+    ///
+    /// This is the wider of the two declaration questions: it answers `True` for a document that
+    /// uses a version this library does not model, which `declares_modelled_package` answers `False`
+    /// for. A package is declared here when the `<sbml>` element binds the namespace to the prefix
+    /// the package is conventionally written with. An unknown namespace answers `False` rather than
+    /// raising.
+    #[pyo3(signature = (prefix, url))]
+    fn declares_package(&self, prefix: &str, url: &str) -> bool {
+        match known_namespace(prefix, url) {
+            Some(namespace) => self.inner.declares_package(namespace),
             None => false,
         }
     }

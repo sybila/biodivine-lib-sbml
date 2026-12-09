@@ -65,6 +65,26 @@ impl PyAnd {
         ))
     }
 
+    /// The operands of this <and> element, as a list of Association.
+    ///
+    /// An <and> relates two or more associations (rule fbc-21003), and the specification writes
+    /// them as its direct child elements, whatever their kind: a list over the <and> itself is
+    /// the whole content model, the same view the three operand accessors of
+    /// GeneProductAssociation hand out for the
+    /// association’s single operand. Each item is one operand, and try_cast_from_super on it says
+    /// which of the three kinds it is; the operands of a nested operator are reached the same way
+    /// from that item’s cast.
+    ///
+    /// The list is a live view of the document: reading an item reads its element, and removing an
+    /// item detaches it. Every item is of class `Association`, the supertype of the concrete kinds, so
+    /// `Association.try_cast_from_super(item)` says which kind an item is. Appending an item of a
+    /// concrete kind takes the same two steps in reverse, because the list holds the supertype:
+    /// `Association.try_from_element(item.element)` first, then append the result.
+    #[getter]
+    fn associations(&self) -> PySbmlList {
+        PySbmlList::new::<PyAssociation>(self.inner.associations())
+    }
+
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
@@ -5224,6 +5244,26 @@ impl PyOr {
         PyOr::from(biodivine_lib_sbml::constraint::Or::new_empty(
             document.rust_document().clone(),
         ))
+    }
+
+    /// The operands of this <or> element, as a list of Association.
+    ///
+    /// An <or> relates two or more associations (rule fbc-21103), and the specification writes
+    /// them as its direct child elements, whatever their kind: a list over the <or> itself is
+    /// the whole content model, the same view the three operand accessors of
+    /// GeneProductAssociation hand out for the
+    /// association’s single operand. Each item is one operand, and try_cast_from_super on it says
+    /// which of the three kinds it is; the operands of a nested operator are reached the same way
+    /// from that item’s cast.
+    ///
+    /// The list is a live view of the document: reading an item reads its element, and removing an
+    /// item detaches it. Every item is of class `Association`, the supertype of the concrete kinds, so
+    /// `Association.try_cast_from_super(item)` says which kind an item is. Appending an item of a
+    /// concrete kind takes the same two steps in reverse, because the list holds the supertype:
+    /// `Association.try_from_element(item.element)` first, then append the result.
+    #[getter]
+    fn associations(&self) -> PySbmlList {
+        PySbmlList::new::<PyAssociation>(self.inner.associations())
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
