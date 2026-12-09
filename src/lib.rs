@@ -5,6 +5,11 @@
 //! preserves `notes`, `annotation` and MathML; validation reports what the document breaks instead of
 //! refusing to read it.
 //!
+//! The crate is for a program that has to inspect, repair or check a document it did not write.
+//! It needs Rust 1.95 or newer, and it is licensed under the MIT licence. What it deliberately does
+//! not do - simulate a model, translate between levels, or type every package - is
+//! [the specification page](documentation::specification)'s "What this crate does not do" section.
+//!
 //! ## What it supports
 //!
 //!  * A typed object model of the SBML Level 3 Version 2 core specification and of ten Level 3
@@ -24,16 +29,15 @@
 //!
 //! ## Reading order
 //!
-//!  1. [`Sbml`], the document: [read](Sbml::read_path), [validate](Sbml::validate), write.
+//!  1. [`Sbml`], the document: [read](Sbml::read_path), [validate](Sbml::validate),
+//!     [write](Sbml::write_path).
 //!  2. [core], the object model: [`Model`], then its compartments, species, parameters, reactions,
 //!     rules and events, all of them [`core::SBase`] objects.
 //!  3. [math], the formulas: the MathML subset as a typed tree ([`math::MathNode`]).
-//!  4. [validation](documentation::validation): what a report says, and what this crate does not
-//!     check.
-//!  5. The package modules, one page per package: [constraint] (FBC), [layout], [qual], [comp],
+//!  4. The package modules, one page per package: [constraint] (FBC), [layout], [qual], [comp],
 //!     [groups], [req], [multi], [distrib], [dyn], [arrays]. Each says what its package adds, how to
 //!     read it, and which of its rules are checked.
-//!  6. [extension], for a package written outside this crate: the cast of a core object to the
+//!  5. [extension], for a package written outside this crate: the cast of a core object to the
 //!     package's view, and the injection of the package's rules.
 //!
 //! ## The smallest useful program
@@ -47,7 +51,17 @@
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m"><listOfCompartments><compartment id="c" constant="true" size="1"/></listOfCompartments><listOfSpecies><species id="s" compartment="c" initialAmount="5" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies></model></sbml>"#;
+//! let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+//!   <model id="m">
+//!     <listOfCompartments>
+//!       <compartment id="c" constant="true" size="1"/>
+//!     </listOfCompartments>
+//!     <listOfSpecies>
+//!       <species id="s" compartment="c" initialAmount="5"
+//!                hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+//!     </listOfSpecies>
+//!   </model>
+//! </sbml>"#;
 //! let document = Sbml::read_str(source)?;
 //! let model = document.model().get().expect("a model");
 //! let species = model.species().get().expect("a species list").get(0);
@@ -59,23 +73,13 @@
 //!
 //! ## The project pages
 //!
-//! Five pages document the project rather than the API:
-//! [specification](documentation::specification) maps the standard onto this crate,
-//! [package_coverage](documentation::package_coverage) says what is typed and what is not,
-//! [validation](documentation::validation) says how to read a report and what is not checked,
-//! [rule_coverage](documentation::rule_coverage) lists every rule, and
-//! [design](documentation::design) gives the reasoning behind the library.
-//!
-//! ## Where the book continues
-//!
-//! The Biodivine book teaches the library and the standard together, in Rust and in Python:
-//! `biodivine-book/src/sbml/index.md` is its SBML part, and
-//! `biodivine-book/src/sbml/what-is-sbml.md`, `the-object-model.md`, `formulas.md`,
-//! `levels-versions-and-packages.md`, `packages-in-practice.md`, `validation.md` and
-//! `workflows/index.md` in the same directory are the chapters on the document, the model, the
-//! formulas, the packages, the reports and the tasks. Its maintainer-facing chapter is
-//! `biodivine-book/src/sbml/for-maintainers.md`, and the crate's own `Makefile` and `scripts/verify.sh`
-//! say how to build and check it.
+//! [documentation] collects five pages about the project rather than the API: the map from the
+//! standard onto this crate ([specification](documentation::specification)), every package with what
+//! is typed and what is not ([package_coverage](documentation::package_coverage)), how to read a
+//! report and what is not checked ([validation](documentation::validation)), every rule with its
+//! status ([rule_coverage](documentation::rule_coverage)), and the reasoning behind the library
+//! ([design](documentation::design)). That module's own page says what each one contains, and where
+//! to start reading.
 //!
 //! # The SBML specification and its authors
 //!
