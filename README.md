@@ -8,21 +8,31 @@
 
 # Biodivine/LibSBML
 
-> Notice: This project is being maintained with extensive use of large language models. However, all major features
-> and releases have been audited by a human contributor.
+`biodivine-lib-sbml` reads, edits and validates Systems Biology Markup Language (SBML) documents: the
+model (compartments, species, reactions, rules, events and the rest), the MathML formulas it is built
+from, and the SBML Level 3 packages. A document that breaks a rule still reads and can be repaired:
+validation reports what a document breaks instead of refusing to read it.
 
-This crate provides a Rust interface for reading, editing, and validating Systems Biology Markup Language (SBML) files. Main features:
+The crate is for a program that has to inspect, repair or check a document it did not write. It needs
+Rust 1.95 or newer and is licensed under the MIT licence. What it deliberately does not do - simulate
+a model, translate between levels, or type every package - is stated with the other gaps on the
+[specification page](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/specification/index.html).
+
+> Notice: This project is being maintained with extensive use of large language models. However, all
+> major features and releases have been audited by a human contributor.
+
+## Features
 
  - [x] A typed object model of the SBML Level 3 Version 2 core specification, and of ten Level 3
    packages: `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` and
-   `req`. [`docs/design/package-coverage.md`](docs/design/package-coverage.md) states what is typed,
-   what is not, and why.
- - [x] Validation of the conformance rules this crate implements, reported under the specification's
-   own rule ids: 135 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented`
-   in `spec-coverage/rules.csv` and 54 are not, and
-   [`docs/design/rule-coverage.md`](docs/design/rule-coverage.md) lists every rule with the gap
-   named. Only rules of that kind are checked: the `consistency` and `modeling` rules of the
-   standard are not, and neither is a rule the page lists as missing.
+   `req`. [Package coverage](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/package_coverage/index.html)
+   states what is typed, what is not, and why.
+ - [x] Validation of the specification rules this crate implements, reported under the
+   specification's own rule ids: 135 of the 189 Level 3 Version 2 core rules of kind `validation` are
+   `implemented` in `spec-coverage/rules.csv` and 54 are not, and
+   [rule coverage](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/rule_coverage/index.html)
+   lists every rule with the gap named. Only rules of that kind are checked: the `consistency` and
+   `modeling` rules of the standard are not, and neither is a rule the page lists as missing.
  - [x] Ability to (safely) edit invalid or partially corrupted files (e.g. to fix errors).
  - [x] Full access to the underlying XML document through the [`biodivine-lib-xml-dom`](https://github.com/sybila/biodivine-lib-xml-dom) interface.
  - [x] `Annotation`, `Notes` and other custom XML/HTML elements are fully accessible as raw `XmlElement` objects.
@@ -36,15 +46,13 @@ relevant XML Schema datatypes collapse it.
 
 ## Usage
 
-You can import `lib-sbml` as any other Rust dependency:
+`biodivine-lib-sbml` is a normal dependency of a Rust program. Uncomment the second line to follow the
+repository's unreleased changes instead of the released version:
 
-**WARNING: `lib-sbml` is not published on crates.io yet. Instead, you can use the git dependency mechanism described below.**
-
-```
+```toml
 [dependencies]
 biodivine-lib-sbml = "0.1.0"
-# Or use git directly to include any unreleased changes:
-biodivine-lib-sbml = { git = "https://github.com/sybila/biodivine-lib-sbml" }
+# biodivine-lib-sbml = { git = "https://github.com/sybila/biodivine-lib-sbml" }
 ```
 
 Then, you can use `Sbml`, `Model` and other SBML wrapper objects that should directly map to the SBML specification:
@@ -127,14 +135,33 @@ fn main() {
 }
 ```
 
-The code above is also available in `examples/basic_example.rs`. Hence, you can run it using `cargo run --example basic_example`. 
+The code above is also available in this repository as `examples/basic_example.rs`; in a clone of the
+repository, `cargo run --example basic_example` runs it.
 
 You can learn more about the library API in [the official documentation](https://docs.rs/biodivine-lib-sbml).
 
+## Limitations
+
+Two limits come from the crate's file set rather than from the library, and a reader of the packaged
+crate meets both.
+
+**The packaged crate's own test run is not green.** 127 of the crate's 680 tests read a document from
+`test-inputs/`, and that directory does not ship: the fixtures are other people's documents with no
+licence grant attached, so redistributing them is not a decision this manifest can make. The figure
+is the one recorded under decision D11 in
+[the design page](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/design/index.html)
+and is not re-measured for this page; in a clone of the repository, all 680 pass.
+
+**The examples are in the repository, not in the crate.** The programs above and the tools of this
+project's measurements live in `examples/`, which is development material: `cargo run --example`
+works in a clone of the repository. The crate ships the library, the design pages, the class diagrams
+and the two data files its own tests read, and anything else this documentation names - an example,
+`VALIDATION.md`, a script - is in the repository.
+
 ## The SBML specification and its authors
 
-The object model this crate implements, the summaries of the validation rules, and the class diagrams
-in this documentation are adapted from the SBML specification, in particular:
+The object model this crate implements, the summaries of the specification rules, and the class
+diagrams in this documentation are adapted from the SBML specification, in particular:
 
 > **The Systems Biology Markup Language (SBML): Language Specification for Level 3 Version 2 Core**,
 > Release 2, 29 March 2019.
@@ -162,8 +189,8 @@ Future roadmap, including estimated development priorities:
 
  - [ ] **[high]** Python bindings using `pyo3` (the `sys` layer is under development).
  - [ ] **[medium]** WASM/JS bindings using `wasm-bindgen`.
- - [ ] **[medium]** Validation of the *recommendation* SBML conformance rules.
- - [ ] **[low]** Validation of the *good practice* SBML conformance rules.
+ - [ ] **[medium]** Validation of the standard's `consistency` rules.
+ - [ ] **[low]** Validation of the standard's `modeling` rules.
  - [ ] **[low]** Support for SBML Level 1 (documents are read and named by the `unmodelled-level` lint).
  - [ ] **[low]** Automated Level 1 => Level 2 => Level 3 migrations.
  - [x] **[high]** SBML Level 2 (Versions 1-5) and Level 3 Version 1, as deltas on the Level 3 Version 2
@@ -193,8 +220,8 @@ Future roadmap, including estimated development priorities:
    * [x] **[medium]** Required Elements (`req`: 12 of its 17 rules; the package has no released
      specification document, so the crate implements the draft Release 0.5)
    * [ ] **[medium]** Extended MathML
-   * [x] **[high]** Multi-state species (`multi`: 147 of its 151 rules; the coverage page counts
-     156 because it does not strip the appendix's comment lines, 156 = 147 + 4 not reported + 5
-     commented out)
+   * [x] **[high]** Multistate, Multicomponent and Multicompartment Species (`multi`: 147 of its 151
+     rules; the coverage page counts 156 because it does not strip the appendix's comment lines,
+     156 = 147 + 4 not reported + 5 commented out)
    * [x] **[high]** Qualitative models (`qual`: 58 of its 72 rules)
    * [ ] **[low]** Spatial processes
