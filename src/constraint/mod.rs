@@ -1,5 +1,4 @@
-//! The **Flux Balance Constraints** package (`fbc`, module `constraint`): the gene products and
-//! objectives of a constraint-based model, and the flux bounds of its reactions.
+//! ## Overview
 //!
 //! A metabolic model is often read as a linear program: a steady state in which some objective is
 //! maximized or minimized. The package adds what such a model states beyond the reactions themselves:

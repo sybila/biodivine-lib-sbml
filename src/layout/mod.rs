@@ -1,5 +1,4 @@
-//! The **Layout** package (`layout`): the diagram of a model, as the [`Layout`](crate::layout::Layout)s a model carries and
-//! the glyphs each one draws.
+//! ## Overview
 //!
 //! A layout is a drawing surface with [`Dimensions`](crate::layout::Dimensions). Each object of the model gets a glyph on it - a
 //! [`CompartmentGlyph`](crate::layout::CompartmentGlyph), a [`SpeciesGlyph`](crate::layout::SpeciesGlyph) or a [`ReactionGlyph`](crate::layout::ReactionGlyph) - and a glyph has a [`BoundingBox`](crate::layout::BoundingBox)

@@ -1,5 +1,4 @@
-//! The core object model of SBML Level 3 Version 2: the [`Model`] of a document, and the compartments,
-//! species, parameters, reactions, rules, events and function definitions it contains.
+//! ## Overview
 //!
 //! The objects of this module are the ones every SBML document has in common. Each element type here
 //! derives from [`SBase`], which is where the attributes and children all of them share live: an `id`

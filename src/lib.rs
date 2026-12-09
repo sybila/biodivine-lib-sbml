@@ -105,13 +105,17 @@
 extern crate self as biodivine_lib_sbml;
 
 // The module pages declared below are the crate's index, and the links in their `///` text name the
-// types a reader meets first. An intra-doc link in the documentation of a `pub mod` resolves through
-// the scope of the module that declares it - this one - so the names have to be in scope while the
-// documentation is built. They are imported for that build alone: no code of this module uses them,
-// and an unconditional import would be unused in every other build. The two groups are the object
-// model ([`Model`] and [`SBase`], the two names the package pages begin with) and the XML layer
-// ([`Document`], [`XmlElement`], [`XmlWrapper`], [`SbmlObject`] and the [`Namespace`] type of the
-// namespace constants below).
+// types a reader meets first. This summary is the one the crate index prints for each module, and it
+// is followed there by the first paragraph of the module's own `//!` documentation - which is why
+// each public module opens with a heading rather than with a second summary of itself.
+//
+// An intra-doc link in the documentation of a `pub mod` resolves through the scope of the module that
+// declares it - this one - so the names have to be in scope while the documentation is built. They
+// are imported for that build alone: no code of this module uses them, and an unconditional import
+// would be unused in every other build. The two groups are the object model ([`Model`] and
+// [`SBase`], the two names the package pages begin with) and the XML layer ([`Document`],
+// [`XmlElement`], [`XmlWrapper`], [`SbmlObject`] and the [`Namespace`] type of the namespace
+// constants below).
 #[cfg(doc)]
 use crate::core::{Model, SBase};
 #[cfg(doc)]
@@ -136,12 +140,8 @@ pub mod constraint;
 /// by the SBML core specification.
 pub mod core;
 
-/// The documentation of the project rather than of the API: the specification this crate implements
-/// ([`specification`](documentation::specification)), what is typed and what is not and why
-/// ([`package_coverage`](documentation::package_coverage)), how to read a validation report and what
-/// is not checked ([`validation`](documentation::validation)), which rules this crate covers
-/// ([`rule_coverage`](documentation::rule_coverage), generated from the coverage matrix) and the
-/// decisions behind the library ([`design`](documentation::design)).
+/// The project's own documentation rather than the API's: five pages about the standard, about
+/// what this crate covers of it, and about the decisions behind the library.
 pub mod documentation;
 
 /// The **Distributions** package (`distrib`): the [`Uncertainty`][distrib::Uncertainty] of a value
@@ -292,10 +292,10 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// That is between 617 B and 655 B of stack per nesting level. The limit is stated from
 /// the other end: a document **at** the limit of 256 levels validates, for every document shape
 /// measured, on a thread stack of about 170 kB (it fails at 165 kB) - about 680 B per level - which
-/// is an eighth of the 2 MB a spawned thread gets by default. The depth headroom is smaller and worth
-/// naming: on a 256 kB stack the same walks survive to a depth of about 400, so the limit sits at
-/// about two thirds of what the smallest stack measured can take, and a caller that hands the library
-/// a stack of 128 kB or less should not expect a document at the limit to fit.
+/// is about one twelfth of the 2 MB a spawned thread gets by default. The depth headroom is smaller
+/// and worth naming: on a 256 kB stack the same walks survive to a depth of about 400, so the limit
+/// sits at about two thirds of what the smallest stack measured can take, and a caller that hands the
+/// library a stack of 128 kB or less should not expect a document at the limit to fit.
 ///
 /// The number is not a statement about real documents: the deepest document of the SBML syntactic
 /// test suite (7,825 documents) nests 12 elements deep, so the limit is more than twenty times the

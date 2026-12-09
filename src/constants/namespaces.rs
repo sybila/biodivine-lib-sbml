@@ -1,3 +1,19 @@
+//! The namespace table: the URL of every SBML level, version and package this crate knows, the
+//! `(prefix, url)` pairs it writes new names with, and the four questions the rest of the crate asks
+//! of them.
+//!
+//! A namespace is identified by its **URL**; a prefix is only the conventional spelling this crate
+//! writes a new name with, and a document that binds the same URL under another prefix is read the
+//! same way. The table is data, and it is one oracle for every question a module would otherwise
+//! answer with a list of its own: which prefixes are packages the crate models
+//! ([`modelled_package_prefixes`]), whether a URL is a package's namespace
+//! ([`is_package_namespace_of`]), which package a URL belongs to ([`package_of_namespace_url`]), and
+//! which URL this crate writes for a prefix ([`written_url_of`]).
+//!
+//! Three invariants have a test beside the table: every registered namespace has rows of the element
+//! and package-rule tables behind it, every published version of a package is in that package's URL
+//! set, and no two namespaces share a prefix or a URL.
+
 /// A namespace as this crate's tables name it: a `(prefix, url)` pair.
 ///
 /// The prefix is the conventional prefix the crate *writes* a name of that namespace with, and it

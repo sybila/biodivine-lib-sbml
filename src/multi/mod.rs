@@ -1,5 +1,4 @@
-//! The **Multistate, Multicomponent and Multicompartment Species** package (`multi`): a species as a
-//! structure with states.
+//! ## Overview
 //!
 //! The core specification treats a species as an amount of one substance in one compartment. A model of
 //! a signalling network cannot work that way: an EGF receptor with two phosphorylated sites and one free

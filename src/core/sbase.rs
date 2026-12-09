@@ -1,3 +1,13 @@
+//! The object every SBML object is: [`SBase`], its three identifier types ([`SId`], [`MetaId`] and
+//! [`SboTerm`]) and the utility trait the rest of the crate reaches a document through.
+//!
+//! Every wrapper type of this crate implements [`SBase`], and the type check, the object walk and the
+//! typed accessors are written against it rather than against the classes: an `id`, a `name`, a
+//! `metaid`, an `sboTerm`, the `notes` and `annotation` children and the package children every
+//! object may carry are defined once, here. The low-level accessors are unsuitable for a caller (they
+//! return the raw XML types), which is why [`SbmlUtils`] is crate-private: a user of the library reads
+//! an object through its own class, and this module is what makes that class an SBML object.
+
 use crate::arrays::{Dimension, Index};
 use crate::comp::{ReplacedBy, ReplacedElement};
 use crate::constants::namespaces::{

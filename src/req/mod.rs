@@ -1,5 +1,4 @@
-//! The **Required Elements** package (`req`): whether a model component still makes sense to a reader
-//! who does not understand another package.
+//! ## Overview
 //!
 //! SBML Level 3 lets a package change what a model *means*, and a consumer that does not implement that
 //! package then reads a document that is complete and wrong: a submodel may contain an event that

@@ -1,4 +1,4 @@
-//! The **Groups** package (`groups`): a set of model components that belong together.
+//! ## Overview
 //!
 //! A model has one namespace of identifiers and no notion of a *set*: a species, a reaction and a
 //! compartment are three objects, and "which components belong to glycolysis" has no answer inside the

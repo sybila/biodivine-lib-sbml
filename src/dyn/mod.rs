@@ -1,5 +1,4 @@
-//! The **Dynamic Structures** package (`dyn`): the objects of a model that an event applies to, and
-//! the participants a compartment places on coordinate axes.
+//! ## Overview
 //!
 //! An SBML event applies to the whole model unless the document says otherwise; this package says
 //! otherwise. An event names the objects it changes, one [`DynElement`](crate::dyn::DynElement) per
