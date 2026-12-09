@@ -234,7 +234,18 @@ impl XmlPropertyType for SboTerm {
 /// Abstract class SBase that is the parent of most of the elements in SBML.
 /// Thus, there is no need to implement concrete structure.
 ///
-/// ![UML][sbml-sbase]
+/// <!-- The specification's figure, sized as on every page that shows one: never wider than the page
+///      and never upscaled. The selector matches the data URI `embed_doc_image` substitutes. -->
+/// <style>
+/// img[src^="data:image/svg+xml"] {
+///     max-width: 100%;
+///     height: auto;
+///     display: block;
+///     margin: 1rem auto;
+/// }
+/// </style>
+///
+/// ![UML class diagram from the SBML specification: `SBase` and the attributes and children every SBML object shares][sbml-sbase]
 #[embed_doc_image("sbml-sbase", "docs-images/uml-sbase.svg")]
 pub trait SBase: XmlWrapper {
     /// The `id` attribute of this object: its identifier inside the model.
