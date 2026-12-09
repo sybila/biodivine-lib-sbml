@@ -20,9 +20,9 @@ env:
   # The minimum number of tests `biodivine-lib-sbml-py-sys` must execute, asserted in both
   # profiles by the `gates` job. This is the ONE place the number lives: every change that adds or
   # removes a `#[test]` of the wrapper crate edits this line in the same commit (CS-30 of
-  # `review-notes.md` raised it from 12 to the post-CS-28 count; the next unit that adds a test
-  # raises it again).
-  PY_SYS_TEST_FLOOR: "33"
+  # `review-notes.md` raised it from 12 to 33; CS-36 raised it from 33 to 39 with the reverse
+  # census and the five long-tail tests; the next unit that adds a test raises it again).
+  PY_SYS_TEST_FLOOR: "39"
 
 jobs:
   # Formatting, docs, build check, tests, clippy, the minimum supported Rust version and code

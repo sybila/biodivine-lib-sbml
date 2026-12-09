@@ -184,6 +184,30 @@ fn a_malformed_document_raises_the_xml_error() {
 }
 
 #[test]
+fn read_str_accepts_its_source_by_keyword() {
+    Python::attach(|py| {
+        let module = module(py);
+        let kwargs = pyo3::types::PyDict::new(py);
+        kwargs.set_item("source", COMPARTMENTS).unwrap();
+        let document = module
+            .getattr("Sbml")
+            .unwrap()
+            .getattr("read_str")
+            .unwrap()
+            .call((), Some(&kwargs))
+            .expect("read_str takes its source by keyword");
+        assert_eq!(
+            document
+                .getattr("level")
+                .unwrap()
+                .extract::<Option<u32>>()
+                .unwrap(),
+            Some(3)
+        );
+    });
+}
+
+#[test]
 fn every_error_variant_maps_to_its_documented_exception() {
     Python::attach(|py| {
         let module = module(py);
@@ -444,6 +468,34 @@ fn a_malformed_value_raises_instead_of_panicking() {
 }
 
 #[test]
+fn a_bad_identifier_raises_a_value_error() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let species = module
+            .getattr("Species")
+            .unwrap()
+            .call_method1("new_empty", (&xml_document(&document),))
+            .unwrap();
+        // `value_err`: an identifier that does not parse is a Python error, not a panic.
+        let error = species
+            .setattr("id", "1bad")
+            .expect_err("an identifier cannot start with a digit");
+        assert!(
+            error.is_instance_of::<pyo3::exceptions::PyValueError>(py),
+            "{error}"
+        );
+        species
+            .setattr("id", "valid_id")
+            .expect("a valid identifier is accepted");
+        assert_eq!(
+            species.getattr("id").unwrap().extract::<String>().unwrap(),
+            "valid_id"
+        );
+    });
+}
+
+#[test]
 fn a_cancelled_operation_maps_to_the_cancelled_exception() {
     Python::attach(|py| {
         let module = module(py);
@@ -487,6 +539,20 @@ fn an_unmodelled_level_is_reported_with_a_lint() {
         let first = issues.get_item(0).unwrap();
         let rule: String = first.getattr("rule").unwrap().extract().unwrap();
         assert_eq!(rule, "unmodelled-level");
+    });
+}
+
+#[test]
+fn the_document_depth_limit_is_the_library_constant() {
+    Python::attach(|py| {
+        let module = module(py);
+        // A caller checks a document against the same limit the validation refuses it at.
+        let depth: usize = module
+            .getattr("MAX_DOCUMENT_DEPTH")
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(depth, biodivine_lib_sbml::MAX_DOCUMENT_DEPTH);
     });
 }
 
@@ -536,6 +602,151 @@ fn every_package_can_be_declared_through_its_namespace_constant() {
                 modelled,
                 "`{package}` is reported as a modelled package once declared"
             );
+        }
+    });
+}
+
+#[test]
+fn the_namespace_constants_are_the_library_values() {
+    Python::attach(|py| {
+        let module = module(py);
+        let mut namespaces = 0;
+        let mut packages = 0;
+        for (name, value) in module.dict().iter() {
+            let name: String = name.extract().expect("a module key is a string");
+            if !name.starts_with("NS_") {
+                continue;
+            }
+            namespaces += 1;
+            let (prefix, url): (String, String) = value
+                .extract()
+                .expect("a namespace constant is a (prefix, url) pair");
+            // The URL is the library's own value for that namespace: a package's is the URL the
+            // library writes with, and the remaining namespaces are its URL constants.
+            if url == biodivine_lib_sbml::URL_SBML_CORE {
+                assert_eq!(prefix, "", "{name} is the core namespace");
+            } else if url.is_empty() {
+                assert_eq!(name, "NS_EMPTY", "{name} is the empty namespace");
+            } else if [
+                biodivine_lib_sbml::URL_HTML,
+                biodivine_lib_sbml::URL_MATHML,
+                biodivine_lib_sbml::URL_XSI,
+            ]
+            .contains(&url.as_str())
+            {
+                let expected = if url == biodivine_lib_sbml::URL_XSI {
+                    "xsi"
+                } else {
+                    ""
+                };
+                assert_eq!(prefix, expected, "{name} is an XML namespace");
+            } else {
+                assert_eq!(
+                    biodivine_lib_sbml::written_url_of(&prefix),
+                    Some(url.as_str()),
+                    "{name} is not the URL the library writes with `{prefix}`"
+                );
+            }
+            // The four module functions answer about the pair.
+            let urls: Option<Vec<String>> = module
+                .getattr("package_urls_of")
+                .unwrap()
+                .call1((&prefix,))
+                .unwrap()
+                .extract()
+                .unwrap();
+            if let Some(urls) = urls {
+                packages += 1;
+                assert!(
+                    urls.contains(&url),
+                    "{name}: `{url}` is not one of the package's URLs {urls:?}"
+                );
+                let is_of: bool = module
+                    .getattr("is_package_namespace_of")
+                    .unwrap()
+                    .call1((&url, &prefix))
+                    .unwrap()
+                    .extract()
+                    .unwrap();
+                assert!(is_of, "{name} is a namespace of `{prefix}`");
+                let of_url: Option<String> = module
+                    .getattr("package_of_namespace_url")
+                    .unwrap()
+                    .call1((&url,))
+                    .unwrap()
+                    .extract()
+                    .unwrap();
+                assert_eq!(of_url.as_deref(), Some(prefix.as_str()), "{name}");
+                let written: Option<String> = module
+                    .getattr("written_url_of")
+                    .unwrap()
+                    .call1((&prefix,))
+                    .unwrap()
+                    .extract()
+                    .unwrap();
+                assert_eq!(written.as_deref(), Some(url.as_str()), "{name}");
+            }
+        }
+        assert_eq!(
+            namespaces, 15,
+            "the module publishes the fifteen namespaces a document accepts"
+        );
+        assert_eq!(packages, 10, "ten of them are SBML packages");
+
+        // The `None` side of the same four functions: a prefix the library publishes no URL set
+        // for is not a package namespace, and neither the URL nor the prefix resolves to one.
+        let (_, html_url): (String, String) = module.getattr("NS_HTML").unwrap().extract().unwrap();
+        let urls: Option<Vec<String>> = module
+            .getattr("package_urls_of")
+            .unwrap()
+            .call1(("html",))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(urls, None, "`html` is not a package prefix");
+        let is_of: bool = module
+            .getattr("is_package_namespace_of")
+            .unwrap()
+            .call1((&html_url, "html"))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(!is_of, "the HTML namespace is not a package namespace");
+        let of_url: Option<String> = module
+            .getattr("package_of_namespace_url")
+            .unwrap()
+            .call1((&html_url,))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(of_url, None, "the HTML namespace belongs to no package");
+        let written: Option<String> = module
+            .getattr("written_url_of")
+            .unwrap()
+            .call1(("html",))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(written, None, "`html` has no written URL");
+
+        // The published URL sets are the library's own lists.
+        let root: Vec<String> = module
+            .getattr("SBML_ROOT_NAMESPACES")
+            .unwrap()
+            .extract()
+            .unwrap();
+        let root: Vec<&str> = root.iter().map(String::as_str).collect();
+        assert_eq!(root, biodivine_lib_sbml::SBML_ROOT_NAMESPACES);
+        for (name, value) in module.dict().iter() {
+            let name: String = name.extract().expect("a module key is a string");
+            let Some(stem) = name.strip_suffix("_NAMESPACE_URLS") else {
+                continue;
+            };
+            let python: Vec<String> = value.extract().expect("a URL set is a list of strings");
+            let prefix = stem.to_lowercase();
+            let library = biodivine_lib_sbml::package_urls_of(&prefix)
+                .unwrap_or_else(|| panic!("the library publishes the URL set of `{prefix}`"));
+            assert_eq!(python, library, "{name} is the URL set of `{prefix}`");
         }
     });
 }
@@ -951,6 +1162,74 @@ fn the_repr_of_an_unparseable_document_does_not_raise() {
         // F-34: `repr` must still answer.
         let repr = document.repr().expect("repr never raises");
         assert!(repr.to_string().contains("<invalid>"), "repr: {repr}");
+    });
+}
+
+#[test]
+fn the_reprs_of_the_hand_written_classes_name_them() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        assert_eq!(
+            document.repr().unwrap().to_string(),
+            "Sbml(level=3, version=2, model)"
+        );
+        assert_eq!(
+            document
+                .getattr("model")
+                .unwrap()
+                .getattr("compartments")
+                .unwrap()
+                .repr()
+                .unwrap()
+                .to_string(),
+            "SbmlList[Compartment](3 items)"
+        );
+        assert_eq!(
+            module
+                .getattr("RuleSet")
+                .unwrap()
+                .getattr("CORE")
+                .unwrap()
+                .repr()
+                .unwrap()
+                .to_string(),
+            format!(
+                "RuleSet({} rules)",
+                module
+                    .getattr("RuleSet")
+                    .unwrap()
+                    .getattr("CORE")
+                    .unwrap()
+                    .call_method0("rules")
+                    .unwrap()
+                    .len()
+                    .unwrap()
+            )
+        );
+        // The value classes name themselves and their variant.
+        assert_eq!(
+            module
+                .getattr("RuleKind")
+                .unwrap()
+                .getattr("SPEC_RULE")
+                .unwrap()
+                .repr()
+                .unwrap()
+                .to_string(),
+            "RuleKind.SPEC_RULE"
+        );
+        assert_eq!(
+            module
+                .getattr("SbmlIssueSeverity")
+                .unwrap()
+                .getattr("ERROR")
+                .unwrap()
+                .repr()
+                .unwrap()
+                .to_string(),
+            "SbmlIssueSeverity.ERROR"
+        );
     });
 }
 
