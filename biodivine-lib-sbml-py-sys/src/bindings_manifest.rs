@@ -20,7 +20,7 @@
 //! cannot silently fall behind, and adding it here without generating the wrappers fails
 //! `every_bound_name_resolves`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
@@ -71,14 +71,24 @@ struct Row {
     rule: String,
 }
 
-/// Reads the manifest region of `BINDINGS.md` and the rules it names.
-fn manifest() -> (Vec<Row>, BTreeSet<String>) {
+/// The manifest table of `BINDINGS.md`, and the reasons its rule tables state.
+struct Manifest {
+    /// The rows of the manifest table.
+    rows: Vec<Row>,
+    /// The reason the rule table states for each rule id.
+    rules: BTreeMap<String, String>,
+    /// The reason of each explicit-exception row, by the item it classifies.
+    exceptions: BTreeMap<String, String>,
+}
+
+/// Reads the manifest region of `BINDINGS.md` and the reasons its rule tables state.
+fn manifest() -> Manifest {
     let text = std::fs::read_to_string("BINDINGS.md").expect(
         "BINDINGS.md is next to the crate's manifest; run `make bindings` if it is missing",
     );
     let mut rows = Vec::new();
-    let mut known_rules = BTreeSet::new();
-    let mut in_table = false;
+    let mut rules = BTreeMap::new();
+    let mut exceptions = BTreeMap::new();
     let mut in_manifest = false;
     for line in text.lines() {
         if line.contains("manifest:begin") {
@@ -90,16 +100,20 @@ fn manifest() -> (Vec<Row>, BTreeSet<String>) {
             continue;
         }
         if !in_manifest {
-            // The rule table: `| `rule-id` | matches | status | python | reason | count |`.
+            // Two tables outside the manifest end with the number of items the row classified:
+            // the rule table (`| rule-id | matches | status | python | reason | count |`) and the
+            // explicit-exception table (`| R-exception | item | status | python | reason | count |`).
             if let Some(cells) = parse_row(line) {
-                // The rule table ends with the number of items the rule classified.
                 if cells.len() == 6 && cells[5].parse::<usize>().is_ok() {
-                    known_rules.insert(cells[0].clone());
+                    if cells[0] == "R-exception" {
+                        exceptions.insert(cells[1].clone(), cells[4].clone());
+                    } else {
+                        rules.insert(cells[0].clone(), cells[4].clone());
+                    }
                 }
             }
             continue;
         }
-        let _ = &mut in_table;
         if let Some(cells) = parse_row(line) {
             if cells.len() == 5 {
                 rows.push(Row {
@@ -117,12 +131,18 @@ fn manifest() -> (Vec<Row>, BTreeSet<String>) {
         rows.len()
     );
     assert!(
-        !known_rules.is_empty(),
+        !rules.is_empty(),
         "the manifest has no rule table to explain the reasons"
     );
-    // The explicit-exception table states its reasons row by row instead of by rule.
-    known_rules.insert("exception".to_string());
-    (rows, known_rules)
+    assert!(
+        !exceptions.is_empty(),
+        "the manifest has no explicit-exception table to explain the `exception` rows"
+    );
+    Manifest {
+        rows,
+        rules,
+        exceptions,
+    }
 }
 
 /// Splits a markdown table row into its cells, dropping the backticks the table uses for code.
@@ -169,11 +189,11 @@ fn every_bound_name_resolves() {
     Python::attach(|py| {
         let module = PyModule::new(py, "biodivine_sys.sbml").expect("the module can be created");
         crate::register(&module).expect("register fills the module");
-        let (rows, _rules) = manifest();
+        let manifest = manifest();
         let mut missing: Vec<String> = Vec::new();
         let mut checked = 0;
         let mut bound_rows = 0;
-        for row in &rows {
+        for row in &manifest.rows {
             if row.status != "bound" || !IMPLEMENTED_RULES.contains(&row.rule.as_str()) {
                 continue;
             }
@@ -208,11 +228,29 @@ fn every_bound_name_resolves() {
 
 #[test]
 fn every_unbound_row_states_a_reason() {
-    let (rows, known_rules) = manifest();
+    let manifest = manifest();
     let mut unexplained: Vec<String> = Vec::new();
-    for row in &rows {
-        if row.status == "not bound" && !known_rules.contains(&row.rule) {
-            unexplained.push(format!("{}: rule `{}`", row.item, row.rule));
+    for row in &manifest.rows {
+        if row.status != "not bound" {
+            continue;
+        }
+        // The reason of a rule-classified row is the rule table's; an explicit exception states
+        // its own, row by row.
+        let reason = if row.rule == "exception" {
+            manifest.exceptions.get(&row.item)
+        } else {
+            manifest.rules.get(&row.rule)
+        };
+        match reason {
+            None => unexplained.push(format!(
+                "{}: rule `{}` is not explained",
+                row.item, row.rule
+            )),
+            Some(reason) if reason.trim().is_empty() => unexplained.push(format!(
+                "{}: rule `{}` states no reason",
+                row.item, row.rule
+            )),
+            Some(_) => {}
         }
     }
     assert!(
@@ -225,8 +263,9 @@ fn every_unbound_row_states_a_reason() {
 
 #[test]
 fn a_rule_the_manifest_binds_must_be_implemented() {
-    let (rows, _rules) = manifest();
-    let bound_rules: BTreeSet<&str> = rows
+    let manifest = manifest();
+    let bound_rules: BTreeSet<&str> = manifest
+        .rows
         .iter()
         .filter(|row| row.status == "bound")
         .map(|row| row.rule.as_str())

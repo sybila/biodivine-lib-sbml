@@ -34,3 +34,11 @@ cancel-this = { version = "0.6", default-features = false }
 # and `abi3` features belong to the aggregate extension (`biodivine-py-sys`), not here: this crate is
 # a library of wrapper types, and its tests link libpython like any other Rust test binary.
 pyo3 = { version = "0.29", features = ["auto-initialize"] }
+
+# The interrupt test needs the interpreter's main thread (Python runs signal handlers only there),
+# and libtest runs every `#[test]` on a worker thread: this target owns `fn main()`, so
+# `tests/interrupt.rs` runs on the process main thread. It is a test target, so `[package] exclude`
+# of the root crate keeps it out of anything published, like the crate itself.
+[[test]]
+name = "interrupt"
+harness = false

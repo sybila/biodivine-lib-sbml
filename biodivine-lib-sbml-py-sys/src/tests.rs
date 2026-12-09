@@ -184,6 +184,85 @@ fn a_malformed_document_raises_the_xml_error() {
 }
 
 #[test]
+fn every_error_variant_maps_to_its_documented_exception() {
+    Python::attach(|py| {
+        let module = module(py);
+        let base = module.getattr("SbmlError").unwrap();
+        // One row per variant a caller can build, with the class Python sees and the message it
+        // reads. The messages are written out rather than taken from the error, so a change to
+        // either side of the mapping fails here.
+        let rows: Vec<(biodivine_lib_sbml::SbmlError, &str, &str)> = vec![
+            (
+                biodivine_lib_sbml::SbmlError::Cancelled(cancel_this::Cancelled::new("a test")),
+                "SbmlCancelledError",
+                "The operation was cancelled.",
+            ),
+            (
+                biodivine_lib_sbml::SbmlError::NotSbmlDocument,
+                "SbmlDocumentError",
+                "The document does not contain a root element.",
+            ),
+            (
+                biodivine_lib_sbml::SbmlError::UnsupportedLevel {
+                    level: 9,
+                    version: 4,
+                },
+                "SbmlUnsupportedLevelError",
+                "Unsupported SBML level 9 version 4.",
+            ),
+            (
+                biodivine_lib_sbml::SbmlError::NestingTooDeep {
+                    depth: 300,
+                    limit: 256,
+                },
+                "SbmlNestingDepthError",
+                "The document nests 300 elements deep, which exceeds the 256 element depth this \
+                 library validates.",
+            ),
+            (
+                biodivine_lib_sbml::SbmlError::Io(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "the file is missing",
+                )),
+                "SbmlIoError",
+                "I/O error: the file is missing",
+            ),
+        ];
+        for (error, class, message) in rows {
+            let mapped = crate::error::to_py_err(error);
+            let expected = module.getattr(class).unwrap();
+            assert!(
+                mapped.is_instance(py, &expected),
+                "{class} expected, got: {mapped}"
+            );
+            assert!(
+                mapped.is_instance(py, &base),
+                "every class derives from SbmlError: {mapped}"
+            );
+            assert_eq!(
+                mapped.value(py).str().unwrap().to_string(),
+                message,
+                "the message of {class}"
+            );
+        }
+        // The XML row's message is the XML layer's own, so only its class and prefix are fixed.
+        let xml = biodivine_lib_sbml::Sbml::read_str("<sbml><unclosed></sbml>")
+            .expect_err("the document does not parse");
+        let mapped = crate::error::to_py_err(xml);
+        assert!(mapped.is_instance(py, &module.getattr("SbmlXmlError").unwrap()));
+        assert!(
+            mapped
+                .value(py)
+                .str()
+                .unwrap()
+                .to_string()
+                .starts_with("XML error: "),
+            "message: {mapped}"
+        );
+    });
+}
+
+#[test]
 fn a_document_can_be_edited_through_the_object_model() {
     Python::attach(|py| {
         let module = module(py);
@@ -365,7 +444,7 @@ fn a_malformed_value_raises_instead_of_panicking() {
 }
 
 #[test]
-fn a_cancelled_operation_reports_cancellation() {
+fn a_cancelled_operation_maps_to_the_cancelled_exception() {
     Python::attach(|py| {
         let module = module(py);
         let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model/></sbml>"#;
@@ -605,6 +684,53 @@ fn the_list_is_a_python_sequence() {
             "the iterator is the snapshot"
         );
         assert_eq!(list.len().unwrap(), 4);
+    });
+}
+
+/// A document whose compartment list exists but is empty.
+const NO_COMPARTMENTS: &str = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model><listOfCompartments/></model></sbml>"#;
+
+#[test]
+fn an_empty_list_keeps_the_sequence_semantics() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, NO_COMPARTMENTS);
+        let list = document
+            .getattr("model")
+            .unwrap()
+            .getattr("compartments")
+            .unwrap();
+        assert_eq!(list.len().unwrap(), 0);
+        // `in` answers False instead of raising, for a value of another class as well.
+        assert!(!list
+            .contains(module.getattr("MAX_DOCUMENT_DEPTH").unwrap())
+            .unwrap());
+        // Every index form is out of range, and each raises IndexError instead of panicking.
+        for index in [0, -1] {
+            let error = list.get_item(index).expect_err("an empty list has no item");
+            assert!(
+                error.is_instance_of::<pyo3::exceptions::PyIndexError>(py),
+                "index {index}: {error}"
+            );
+        }
+        // Slicing answers an empty plain list, in both directions ...
+        for slice in [
+            PySlice::new(py, 0, 1, 1).into_any(),
+            py.eval(c"slice(None, None, -1)", None, None).unwrap(),
+        ] {
+            let sliced = list.get_item(slice).unwrap();
+            assert!(sliced.cast::<PyList>().is_ok(), "a slice is a list");
+            assert_eq!(sliced.len().unwrap(), 0);
+        }
+        // ... iteration is empty ...
+        assert_eq!(list.try_iter().unwrap().count(), 0);
+        // ... `pop` raises IndexError ...
+        let error = list.call_method0("pop").expect_err("nothing to pop");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyIndexError>(py));
+        // ... and `repr` and `clear` still answer.
+        assert!(!list.repr().unwrap().to_string().is_empty());
+        list.call_method0("clear").unwrap();
+        assert_eq!(list.len().unwrap(), 0);
     });
 }
 
@@ -937,5 +1063,356 @@ fn the_main_thread_test_agrees_with_python_on_every_thread() {
         let worker = std::thread::spawn(|| Python::attach(agrees));
         py.detach(move || worker.join()).unwrap();
         agrees(py);
+    });
+}
+
+#[test]
+fn every_hand_written_public_member_has_a_docstring() {
+    Python::attach(|py| {
+        let module = module(py);
+        // The generated classes are the generator's: their docstrings are copied from the
+        // library's rustdoc, and `__sbml_manifest__` names exactly them. Everything else the
+        // module exports is hand-written, and its documentation is written by hand.
+        let generated: BTreeSet<String> = module
+            .getattr("__sbml_manifest__")
+            .unwrap()
+            .try_iter()
+            .unwrap()
+            .map(|name| name.unwrap().extract().unwrap())
+            .collect();
+        let exported: Vec<String> = module
+            .getattr("__all__")
+            .unwrap()
+            .try_iter()
+            .unwrap()
+            .map(|name| name.unwrap().extract().unwrap())
+            .collect();
+        let mut checked = 0;
+        for name in exported {
+            let value = module.getattr(&name).unwrap();
+            let doc = |value: &Bound<'_, PyAny>| -> String {
+                value
+                    .getattr("__doc__")
+                    .ok()
+                    .and_then(|doc| doc.extract::<String>().ok())
+                    .unwrap_or_default()
+            };
+            let Ok(class) = value.cast::<PyType>() else {
+                // A free function or a constant: a function documents itself, a constant has
+                // nowhere to carry a docstring.
+                if value.is_callable() {
+                    assert!(!doc(&value).trim().is_empty(), "`{name}` has no docstring");
+                }
+                continue;
+            };
+            assert!(
+                !doc(class.as_any()).trim().is_empty(),
+                "the class `{name}` has no docstring"
+            );
+            if generated.contains(&name) {
+                continue;
+            }
+            let members = class.getattr("__dict__").unwrap();
+            for (member, attribute) in members
+                .call_method0("items")
+                .unwrap()
+                .try_iter()
+                .unwrap()
+                .map(|pair| {
+                    let pair = pair.unwrap();
+                    (pair.get_item(0).unwrap(), pair.get_item(1).unwrap())
+                })
+            {
+                let member: String = member.extract().unwrap();
+                if member.starts_with("__") && member.ends_with("__") {
+                    // A dunder's `///` never reaches Python (it shows Python's own slot text),
+                    // so the class docstring carries its semantics instead.
+                    continue;
+                }
+                if !attribute.hasattr("__get__").unwrap() {
+                    // A plain class attribute: a value, not a documented member.
+                    continue;
+                }
+                let doc = doc(&attribute);
+                assert!(!doc.trim().is_empty(), "`{name}.{member}` has no docstring");
+                assert_ne!(
+                    doc.trim(),
+                    member,
+                    "`{name}.{member}` only repeats its name"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 100, "the test covered only {checked} members");
+    });
+}
+
+#[test]
+fn create_methods_are_idempotent_and_agree_with_the_getters() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let model = document.getattr("model").unwrap();
+
+        // A child that already exists is returned, not created twice.
+        let before: String = document
+            .call_method0("to_xml_string")
+            .unwrap()
+            .extract()
+            .unwrap();
+        document.call_method0("create_model").unwrap();
+        document.call_method0("create_model").unwrap();
+        let after: String = document
+            .call_method0("to_xml_string")
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(before, after, "create_model does not add a second model");
+
+        // A list that does not exist is created once, and every later read is that list.
+        let first = model.call_method0("create_species").unwrap();
+        let second = model.call_method0("create_species").unwrap();
+        assert_eq!(first.len().unwrap(), 0);
+        assert_eq!(second.len().unwrap(), 0);
+        let getter = model.getattr("species").unwrap();
+        assert_eq!(getter.len().unwrap(), 0);
+        let species = module
+            .getattr("Species")
+            .unwrap()
+            .call_method1("new_empty", (&xml_document(&document),))
+            .unwrap();
+        species.setattr("id", "s1").unwrap();
+        species.setattr("compartment", "c1").unwrap();
+        first.call_method1("append", (&species,)).unwrap();
+        assert_eq!(ids(&second), ["s1"], "the second create is the same list");
+        assert_eq!(ids(&getter), ["s1"], "the getter sees the created list");
+        let written: String = document
+            .call_method0("to_xml_string")
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(
+            written.matches("<listOfSpecies").count(),
+            1,
+            "written: {written}"
+        );
+
+        // The same for a single child: create_kinetic_law twice leaves one <kineticLaw>, and the
+        // two handles describe it.
+        let reactions = model.call_method0("create_reactions").unwrap();
+        let reaction = module
+            .getattr("Reaction")
+            .unwrap()
+            .call_method1("new_empty", (&xml_document(&document),))
+            .unwrap();
+        reaction.setattr("id", "r").unwrap();
+        reactions.call_method1("append", (&reaction,)).unwrap();
+        let law = reaction.call_method0("create_kinetic_law").unwrap();
+        let again = reaction.call_method0("create_kinetic_law").unwrap();
+        let math = law.call_method0("create_math").unwrap();
+        let node = module
+            .getattr("MathNode")
+            .unwrap()
+            .call_method1("ci", (&xml_document(&document), "x"))
+            .unwrap();
+        math.setattr("expression", &node).unwrap();
+        assert_eq!(
+            again
+                .call_method0("create_math")
+                .unwrap()
+                .getattr("expression")
+                .unwrap()
+                .getattr("element_name")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "ci",
+            "a write through the first handle is read through the second"
+        );
+        let written: String = document
+            .call_method0("to_xml_string")
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(
+            written.matches("<kineticLaw").count(),
+            1,
+            "written: {written}"
+        );
+    });
+}
+
+#[test]
+fn flattened_accessors_return_the_rust_values() {
+    use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty};
+    Python::attach(|py| {
+        let module = module(py);
+        let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+            <model>
+                <listOfCompartments><compartment id="c" constant="true" size="2.5"/></listOfCompartments>
+                <listOfSpecies><species id="s" compartment="c" initialConcentration="3.5" constant="false" hasOnlySubstanceUnits="false" boundaryCondition="false"/></listOfSpecies>
+            </model>
+        </sbml>"#;
+        let document = read(&module, source);
+        // The same document through the Rust API: each flattened accessor must return what the
+        // Rust call it stands for returns, not a second rendering of it.
+        let rust = biodivine_lib_sbml::Sbml::read_str(source).unwrap();
+        let rust_model = rust.model().get().unwrap();
+        let py_model = document.getattr("model").unwrap();
+
+        // A list accessor: the same items, in the same order.
+        let rust_species: Vec<String> = rust_model
+            .species()
+            .get()
+            .unwrap()
+            .iter()
+            .map(|species| species.id().get().to_string())
+            .collect();
+        assert_eq!(ids(&py_model.getattr("species").unwrap()), rust_species);
+
+        // Property accessors: the Python value is the Rust value, including `None`.
+        let py_species = py_model.getattr("species").unwrap().get_item(0).unwrap();
+        let rust_species = rust_model.species().get().unwrap().get(0);
+        assert_eq!(
+            py_species
+                .getattr("id")
+                .unwrap()
+                .extract::<Option<String>>()
+                .unwrap(),
+            Some(rust_species.id().get().to_string())
+        );
+        assert_eq!(
+            py_species
+                .getattr("initial_concentration")
+                .unwrap()
+                .extract::<Option<f64>>()
+                .unwrap(),
+            rust_species.initial_concentration().get()
+        );
+        assert_eq!(
+            py_species
+                .getattr("constant")
+                .unwrap()
+                .extract::<Option<bool>>()
+                .unwrap(),
+            Some(rust_species.constant().get())
+        );
+        assert_eq!(
+            py_species
+                .getattr("compartment")
+                .unwrap()
+                .extract::<Option<String>>()
+                .unwrap(),
+            Some(rust_species.compartment().get().to_string())
+        );
+        let py_compartment = py_model
+            .getattr("compartments")
+            .unwrap()
+            .get_item(0)
+            .unwrap();
+        let rust_compartment = rust_model.compartments().get().unwrap().get(0);
+        assert_eq!(
+            py_compartment
+                .getattr("size")
+                .unwrap()
+                .extract::<Option<f64>>()
+                .unwrap(),
+            rust_compartment.size().get()
+        );
+        // A child accessor: the wrapper or `None`, like the optional child in Rust, in both
+        // directions.
+        assert!(document
+            .getattr("model")
+            .unwrap()
+            .is_instance_of::<crate::generated::core::PyModel>());
+        assert!(rust.model().get().is_some());
+        let source_without_model = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"/>"#;
+        let without_model = read(&module, source_without_model);
+        assert!(without_model.getattr("model").unwrap().is_none());
+        assert!(biodivine_lib_sbml::Sbml::read_str(source_without_model)
+            .unwrap()
+            .model()
+            .get()
+            .is_none());
+    });
+}
+
+#[test]
+fn the_manifest_lists_exactly_the_members_of_the_classes_it_describes() {
+    Python::attach(|py| {
+        let module = module(py);
+        let manifest = module.getattr("__sbml_manifest__").unwrap();
+        let manifest = manifest
+            .cast::<pyo3::types::PyDict>()
+            .expect("the manifest is a dictionary");
+        let categories = [
+            "attributes",
+            "children",
+            "lists",
+            "methods",
+            "static_methods",
+            "constants",
+        ];
+        let mut classes = 0;
+        for (name, entry) in manifest.iter() {
+            let name: String = name.extract().unwrap();
+            let class = module.getattr(name.as_str()).unwrap_or_else(|_| {
+                panic!("the manifest names `{name}`, which the module does not define")
+            });
+            let entry = entry
+                .cast::<pyo3::types::PyDict>()
+                .expect("an entry is a dictionary");
+            let mut listed: BTreeSet<String> = BTreeSet::new();
+            for (category, members) in entry.iter() {
+                let category: String = category.extract().unwrap();
+                assert!(
+                    categories.contains(&category.as_str()),
+                    "{name}: unknown category `{category}`"
+                );
+                for member in members.try_iter().unwrap() {
+                    let member: String = member.unwrap().extract().unwrap();
+                    assert!(
+                        listed.insert(member.clone()),
+                        "{name}: `{member}` is listed twice"
+                    );
+                    assert!(
+                        class.hasattr(member.as_str()).unwrap(),
+                        "{name}.{member} is listed but missing"
+                    );
+                }
+            }
+            // The reverse direction: every member the class defines itself is listed. Inherited
+            // members belong to the base class the XML layer contributes.
+            for (member, _) in class
+                .getattr("__dict__")
+                .unwrap()
+                .call_method0("items")
+                .unwrap()
+                .try_iter()
+                .unwrap()
+                .map(|pair| {
+                    let pair = pair.unwrap();
+                    (pair.get_item(0).unwrap(), ())
+                })
+            {
+                let member: String = member.extract().unwrap();
+                if member.starts_with("__") && member.ends_with("__") {
+                    continue;
+                }
+                // The get-or-create half of a flattened child or list accessor is a companion of
+                // the accessor, not a category of its own: `create_math` goes with `math`.
+                if let Some(accessor) = member.strip_prefix("create_") {
+                    if listed.contains(accessor) {
+                        continue;
+                    }
+                }
+                assert!(
+                    listed.contains(&member),
+                    "{name}.{member} is defined but not in the manifest"
+                );
+            }
+            classes += 1;
+        }
+        assert!(classes > 100, "the manifest covered only {classes} classes");
     });
 }
