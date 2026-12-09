@@ -35,7 +35,7 @@ crate models with typed objects are:
 | Qual (Qualitative Models) | qualitative species, transitions and their terms | [`qual`](crate::qual) |
 | comp (Hierarchical Model Composition) | one model built from other models: definitions, submodels, ports, replacements | [`comp`](crate::comp) |
 | groups (Groups) | sets of components that belong together, with the kind of relationship the set states | [`groups`](crate::groups) |
-| multi (Multi-state Species) | a species as a structure: species types declare the components, the components declare their states, and a species states which state it is in | [`multi`](crate::multi) |
+| multi (Multistate, Multicomponent and Multicompartment Species) | a species as a structure: species types declare the components, the components declare their states, and a species states which state it is in | [`multi`](crate::multi) |
 | req (Required Elements) | statements that another package or a custom annotation changes an object's mathematics, and whether the object is usable without it | [`req`](crate::req) |
 | distrib (Distributions) | the uncertainty of a value: its statistics, the spans they form, and the distribution symbols of the MathML subset | [`distrib`](crate::distrib) |
 | dyn (Dynamic Structures) | the objects an event applies to, the participants a compartment places on coordinate axes, and an ontology term on any object | [`dyn`](crate::dyn) |
@@ -49,26 +49,16 @@ of them is not typed, and [the rule coverage page](crate::documentation::rule_co
 rule with its status.
 
 Typing a package does not mean validating it. The object model of a package is the set of its
-elements with typed accessors, and it is what makes a document's package content readable as
-objects; the package's *rules* are a separate body of work, and each package module says how many of
-them are checked. For comp that is 59 of the package's 101 rules (the attributes each class permits
-and requires, the data type of the attributes the package defines, the content model of each class,
-the single target each pointing class names, and the resolution of a submodel's `modelRef`), and the
-module documentation lists what the other 42 need. For multi it is 147 of 151 (the
-four that are not reported are listed in [`crate::multi`] with their reasons), for groups it is 26
-of 32, and the six that are
-not checked are the two rules about the namespace declaration itself, the three whose value is
-`xs:string`, and the one consistency rule; the crate's page for the package lists them by id. For
-req it is 12 of 17, and the five that are not checked are the two namespace-declaration rules, the
-two `xs:string` rules and one identifier rule; the page for that package lists them with what a later
-batch would need. For distrib it is 46 of 52, reported under the package's own ids, plus
-`distrib-10205`, which is the extension of core rule 10205 and is reported under the core id; the
-five that are not checked are the two namespace-declaration rules, the two `xs:string` rules and one
-rule the appendix duplicates. For arrays it is 37 of 44, and one more, `arrays-10204`, is core rule
-10201 word for word and is reported under the core id; the six that are not checked are the two
-namespace-declaration rules, the permission rule `arrays-10205` (which the extension of core rule 10202
-carries), the two out-of-bounds rules that need a MathML evaluator, and `arrays-20116`; the module page
-lists them with what a later change would need.
+elements with typed accessors, and it is what makes a document's package content readable as objects;
+the package's *rules* are a separate body of work. Which of them the crate checks is a per-package
+list with a reason per rule rather than a rule of thumb: `comp`, for example, reports 59 of its 101
+rules - the attribute sets, the data types the package defines, the content models, the single target
+each pointing class names, and the resolution of a submodel's `modelRef` against the models the
+document defines - and its own page groups the other 42 by what each would need, from rules no XML
+document can violate to the twelve that need the composed model the package describes. [The package
+coverage page](crate::documentation::package_coverage) counts both numbers for every package, and the
+generated [rule coverage page](crate::documentation::rule_coverage) lists every rule with the reason
+it is not reported.
 
 One package the crate types has no released specification document in this checkout, and a reader of
 its module page needs to know it: the Required Elements package's appendices are the draft "Version 1
@@ -138,7 +128,7 @@ long validation are written down on [the design page](crate::documentation::desi
   computes a steady state or a trajectory.
 * **It does not implement every rule of the standard, and none of the `consistency` or `modeling`
   rules.** Of the `validation` rules it can report the ones
-  [`rule_coverage`](crate::documentation::rule_coverage) lists as `implemented`: 125 of the 189 core
+  [`rule_coverage`](crate::documentation::rule_coverage) lists as `implemented`: 135 of the 189 core
   rules of Level 3 Version 2, and part or all of ten packages, with the gap named per rule. The lints
   this library raises on its own initiative are reported with a different
   [`RuleKind`](crate::RuleKind) and never take part in a comparison against the standard.
