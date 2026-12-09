@@ -86,11 +86,6 @@ pub trait XmlSupertype: XmlWrapper {
         Sub::cast_from_super(self)
     }
 
-    /// Cast the value of `Sub` as `Self`. This cast always succeeds.
-    fn cast_from_sub<Sub: XmlSubtype<Self>>(value: &Sub) -> Self {
-        value.upcast()
-    }
-
     /// Returns `true` if `self` is of type `Sub`, i.e. it can be safely casted to `Sub`.
     fn is_instance<Sub: XmlSubtype<Self>>(&self) -> bool {
         self.try_downcast::<Sub>().is_some()

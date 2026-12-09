@@ -4,7 +4,7 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
-The decisions are numbered `D1` to `D15`, and the other ten sections, numbered `M1` to `M10`, are
+The decisions are numbered `D1` to `D16`, and the other ten sections, numbered `M1` to `M10`, are
 the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
 can be cited by its number in a review or in a commit message.
 
@@ -712,3 +712,25 @@ The alternative - name the type and re-export it - was rejected because it buys 
 holds a snapshot of the child elements, and its whole behaviour is `Iterator`, `size_hint` and `len`;
 a named type that carries no capability of its own costs a manifest row, a reason, and a compatibility
 promise that the crate would have to keep.
+
+## D16 - The one convenience the supertype trait does not need
+
+`XmlSupertype` offered four provided methods: `try_downcast` and `is_instance` answer "is this value
+really a `Sub`?", `downcast` answers the same question by panicking on `None`, and `cast_from_sub`
+answered "this `Sub` as `Self`" - by calling `value.upcast()`. The last one is not a question about
+the supertype at all: it is the one direction that is always valid, and it is answered by
+`XmlSubtype::upcast`, which is where a reader who has a subtype and wants its supertype looks first.
+`cast_from_sub` was a second name for that call, reachable only through the supertype's trait, and
+nothing in the crate used it (`grep -rn cast_from_sub src/` was one hit: the definition).
+
+What removing it buys is that the two traits now say what they are. A subtype answers `upcast`, and
+a supertype answers the two questions that need a runtime check, so a reader who has a supertype and
+wants a subtype is not offered a third spelling of the direction that cannot fail. The capability is
+unchanged and stays bound in Python: every subtype class carries `upcast()`, which is what
+`cast_from_sub` computed, and the manifest loses the twelve `not bound` rows that asked why a cast
+with a Rust type parameter is not a Python call.
+
+The cost is a breaking change for a caller who wrote `Model::cast_from_sub(&species)`, which is now
+`species.upcast()`: no such caller exists in this crate, and the crate is unreleased, so the change
+is free today and expensive after 0.1.0 ships. That is the whole reason it is taken now rather than
+noted as a tidy-up (register #3, #26).

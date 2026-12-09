@@ -804,10 +804,10 @@ RULES: list[Rule] = [
         "a generic subtype lookup",
         "not bound",
         "- (the subtype class carries the same cast)",
-        "`try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and "
-        "`is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value "
-        "cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of "
-        "the subtype class (rule `subtype-cast`), so no capability is lost.",
+        "`try_downcast::<Sub>()`, `downcast::<Sub>()` and `is_instance::<Sub>()` take the target "
+        "type as a Rust type parameter, which a Python value cannot supply. The same operations are "
+        "the non-generic `try_cast_from_super` / `cast_from_super` / `upcast` of the subtype class "
+        "(rule `subtype-cast`), so no capability is lost.",
         lambda item: item.impl_trait == "XmlSupertype",
     ),
     Rule(
@@ -1130,8 +1130,10 @@ RULES: list[Rule] = [
         "`SbmlUnits`",
         "bound",
         "`SbmlUnits`",
-        "The unit conversion helpers of an SBML document (`convert_to_si`, `is_consistent`), as a "
-        "class holding the element they read.",
+        "The `units` attribute of a MathML `cn` element, as a property view: it reads the attribute "
+        "by local name and writes the prefixed `sbml:units` spelling, and the class holds the "
+        "element it reads. Python gets the property surface (`get`, `set`, `set_raw`, `get_raw`, "
+        "`is_set`, `clear`) and that element.",
         lambda item: item.path.rpartition("::")[2].split("::")[0] == "SbmlUnits"
         or "::SbmlUnits::" in f"::{item.path}::",
     ),
