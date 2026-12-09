@@ -8,7 +8,7 @@
 
 use cancel_this::CancelAtomic;
 use pyo3::prelude::*;
-use pyo3::types::{PyModule, PyType};
+use pyo3::types::{PyList, PyModule, PySlice, PyType};
 use std::collections::BTreeSet;
 
 /// Builds the `biodivine_sys.sbml` submodule in a fresh interpreter state.
@@ -19,14 +19,33 @@ fn module(py: Python<'_>) -> Bound<'_, PyModule> {
 }
 
 #[test]
-fn register_fills_the_module_with_every_documented_name() {
+fn the_all_list_is_the_module_dict_without_dunders() {
     Python::attach(|py| {
         let module = module(py);
-        for name in crate::all_names() {
+        let exported: BTreeSet<String> = module
+            .getattr("__all__")
+            .unwrap()
+            .try_iter()
+            .expect("__all__ is iterable")
+            .map(|name| name.unwrap().extract().expect("a name is a string"))
+            .collect();
+        // The expected set is derived, not counted: every module name that is not a dunder, plus
+        // the one dunder a user wants (`__version__`).
+        let expected: BTreeSet<String> = module
+            .dict()
+            .iter()
+            .filter_map(|(name, _)| name.extract::<String>().ok())
+            .filter(|name| {
+                let dunder = name.len() > 4 && name.starts_with("__") && name.ends_with("__");
+                !dunder || name == "__version__"
+            })
+            .collect();
+        assert_eq!(exported, expected);
+        assert!(exported.contains("__version__"));
+        assert!(exported.contains("SbmlXmlError"));
+        for name in &exported {
             assert!(
-                module
-                    .hasattr(name.to_string())
-                    .expect("attribute lookup works"),
+                module.hasattr(name.as_str()).unwrap(),
                 "the module is missing `{name}`"
             );
         }
@@ -38,6 +57,36 @@ fn register_fills_the_module_with_every_documented_name() {
             .extract()
             .expect("__version__ is a string");
         assert_eq!(version, biodivine_lib_sbml::VERSION);
+    });
+}
+
+#[test]
+fn a_star_import_yields_exactly_the_all_list() {
+    Python::attach(|py| {
+        let module = module(py);
+        // `from biodivine_sys.sbml import *` needs the module in `sys.modules`; the aggregate
+        // extension puts it there in production, the test does it by hand.
+        let sys = py.import("sys").unwrap();
+        let modules = sys.getattr("modules").unwrap();
+        let parent = PyModule::new(py, "biodivine_sys").unwrap();
+        modules.set_item("biodivine_sys", parent).unwrap();
+        modules.set_item("biodivine_sys.sbml", &module).unwrap();
+        let namespace = pyo3::types::PyDict::new(py);
+        py.run(c"from biodivine_sys.sbml import *", None, Some(&namespace))
+            .expect("the star import runs");
+        let imported: BTreeSet<String> = namespace
+            .keys()
+            .iter()
+            .map(|name| name.extract().expect("a name is a string"))
+            .collect();
+        let all: BTreeSet<String> = module
+            .getattr("__all__")
+            .unwrap()
+            .try_iter()
+            .unwrap()
+            .map(|name| name.unwrap().extract().unwrap())
+            .collect();
+        assert_eq!(imported, all);
     });
 }
 
@@ -391,16 +440,16 @@ fn every_package_can_be_declared_through_its_namespace_constant() {
                 .expect("a namespace constant is a (prefix, url) pair");
             assert_eq!(prefix, package);
             document
-                .call_method1("activate_package", (&prefix, &url))
+                .call_method1("activate_package", ((&prefix, &url),))
                 .unwrap_or_else(|error| panic!("`{package}` can be declared: {error}"));
-            let declared: Option<String> = document
-                .call_method1("declared_package_prefix", (&prefix, &url))
+            let declared: String = document
+                .call_method1("declared_package_prefix", ((&prefix, &url),))
                 .unwrap()
                 .extract()
                 .unwrap();
-            assert_eq!(declared.as_deref(), Some(package));
+            assert_eq!(declared, package);
             let modelled: bool = document
-                .call_method1("declares_modelled_package", (&prefix, &url))
+                .call_method1("declares_modelled_package", ((&prefix, &url),))
                 .unwrap()
                 .extract()
                 .unwrap();
@@ -409,5 +458,484 @@ fn every_package_can_be_declared_through_its_namespace_constant() {
                 "`{package}` is reported as a modelled package once declared"
             );
         }
+    });
+}
+
+/// A document with a model and three compartments, `c1`, `c2`, `c3`.
+const COMPARTMENTS: &str = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model><listOfCompartments><compartment id="c1" constant="true"/><compartment id="c2" constant="true"/><compartment id="c3" constant="true"/></listOfCompartments></model></sbml>"#;
+
+/// Reads `source` through the module's `Sbml.read_str`.
+fn read<'py>(module: &Bound<'py, PyModule>, source: &str) -> Bound<'py, PyAny> {
+    module
+        .getattr("Sbml")
+        .unwrap()
+        .call_method1("read_str", (source,))
+        .expect("the test document parses")
+}
+
+/// The XML DOM document behind an SBML wrapper.
+fn xml_document<'py>(document: &Bound<'py, PyAny>) -> Bound<'py, PyAny> {
+    document
+        .getattr("element")
+        .unwrap()
+        .call_method0("document")
+        .unwrap()
+}
+
+/// The `id` of a wrapper.
+fn id_of(item: &Bound<'_, PyAny>) -> String {
+    item.getattr("id").unwrap().extract().unwrap()
+}
+
+/// The `id`s of every item of a list, in order.
+fn ids(list: &Bound<'_, PyAny>) -> Vec<String> {
+    list.try_iter()
+        .unwrap()
+        .map(|item| id_of(&item.unwrap()))
+        .collect()
+}
+
+#[test]
+fn the_list_is_a_python_sequence() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let list = document
+            .getattr("model")
+            .unwrap()
+            .getattr("compartments")
+            .unwrap();
+        assert_eq!(list.len().unwrap(), 3);
+
+        // F-09: an item read from the list is `in` it, although two reads are different wrappers.
+        let first = list.get_item(0).unwrap();
+        assert!(!first.is(list.get_item(0).unwrap()), "a read wraps afresh");
+        assert!(list.contains(&first).unwrap(), "x[0] in x");
+        // A value of another class is simply not a member.
+        assert!(!list
+            .contains(module.getattr("MAX_DOCUMENT_DEPTH").unwrap())
+            .unwrap());
+
+        // F-10: every index-taking method agrees on negative indices.
+        assert_eq!(id_of(&list.get_item(-1).unwrap()), "c3");
+        // An element is in the tree once, so an item that is assigned moves instead of being
+        // duplicated: c1 leaves position 0 and takes the assigned position.
+        list.set_item(-1, &first).unwrap();
+        assert_eq!(ids(&list), ["c2", "c1"]);
+        list.del_item(-1).unwrap();
+        assert_eq!(ids(&list), ["c2"]);
+        list.call_method1("insert", (-100, &first)).unwrap();
+        assert_eq!(ids(&list), ["c1", "c2"]);
+        list.call_method1("insert", (100, &first)).unwrap();
+        assert_eq!(ids(&list), ["c2", "c1"]);
+        assert!(list.get_item(-3).is_err(), "an out-of-range index raises");
+        // An item of another document is refused with a ValueError, not a PanicException.
+        let foreign = read(&module, COMPARTMENTS)
+            .getattr("model")
+            .unwrap()
+            .getattr("compartments")
+            .unwrap()
+            .get_item(0)
+            .unwrap();
+        let error = list
+            .call_method1("insert", (0, &foreign))
+            .expect_err("another document's item cannot be inserted");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+
+        // `append` goes through the same checks: an existing item moves, a foreign one is refused.
+        list.call_method1("append", (&list.get_item(0).unwrap(),))
+            .unwrap();
+        assert_eq!(ids(&list), ["c1", "c2"]);
+        let error = list
+            .call_method1("append", (&foreign,))
+            .expect_err("another document's item cannot be appended");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+        assert_eq!(ids(&list), ["c1", "c2"]);
+
+        // A failed assignment leaves the list unchanged: the old item is not detached.
+        let error = list
+            .set_item(0, 1)
+            .expect_err("an int is not an item of the list");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyTypeError>(py));
+        assert_eq!(ids(&list), ["c1", "c2"]);
+        let error = list
+            .set_item(0, &foreign)
+            .expect_err("another document's item cannot be assigned");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+        assert_eq!(ids(&list), ["c1", "c2"]);
+
+        // A fresh list for the read-only semantics below.
+        let document = read(&module, COMPARTMENTS);
+        let list = document
+            .getattr("model")
+            .unwrap()
+            .getattr("compartments")
+            .unwrap();
+
+        // F-11: slicing, including a step and a negative step, returns a plain snapshot list.
+        let sliced = list.get_item(PySlice::new(py, 0, 2, 1)).unwrap();
+        assert!(sliced.cast::<PyList>().is_ok(), "a slice is a list");
+        assert_eq!(sliced.len().unwrap(), 2);
+        let reversed = list
+            .get_item(py.eval(c"slice(None, None, -1)", None, None).unwrap())
+            .unwrap();
+        assert_eq!(ids(&reversed), ["c3", "c2", "c1"]);
+        assert_eq!(
+            list.get_item(PySlice::new(py, 0, 0, 1))
+                .unwrap()
+                .len()
+                .unwrap(),
+            0
+        );
+        assert!(list.get_item("x").is_err(), "a non-index raises TypeError");
+
+        // F-12: iteration is a snapshot - appending during the loop does not extend it.
+        let new = module
+            .getattr("Compartment")
+            .unwrap()
+            .call_method1("new_empty", (&xml_document(&document),))
+            .unwrap();
+        new.setattr("id", "c4").unwrap();
+        new.setattr("constant", true).unwrap();
+        let iterator = list.call_method0("__iter__").unwrap();
+        list.call_method1("append", (&new,)).unwrap();
+        assert_eq!(
+            iterator.try_iter().unwrap().count(),
+            3,
+            "the iterator is the snapshot"
+        );
+        assert_eq!(list.len().unwrap(), 4);
+    });
+}
+
+#[test]
+fn the_math_expression_is_a_writable_property() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let xml_document = xml_document(&document);
+        let math = module
+            .getattr("Math")
+            .unwrap()
+            .call_method1("new_empty", (&xml_document,))
+            .unwrap();
+        let node = module
+            .getattr("MathNode")
+            .unwrap()
+            .call_method1("ci", (&xml_document, "x"))
+            .unwrap();
+        // F-16: the property is writable, like every generated property.
+        math.setattr("expression", &node).unwrap();
+        assert_eq!(
+            math.getattr("expression")
+                .unwrap()
+                .getattr("element_name")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "ci"
+        );
+        // The method spelling stays as an alias while `BINDINGS.md` names it.
+        math.call_method1("set_expression", (&node,)).unwrap();
+    });
+}
+
+#[test]
+fn issues_and_descriptors_are_constructed_by_calling_the_class() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let element = document.getattr("element").unwrap();
+        let core = module.getattr("RuleSet").unwrap().getattr("CORE").unwrap();
+        let rule: String = core
+            .call_method0("rules")
+            .unwrap()
+            .get_item(0)
+            .unwrap()
+            .getattr("id")
+            .unwrap()
+            .extract()
+            .unwrap();
+
+        // F-17: `SbmlIssue(...)` is the constructor, and `SbmlIssue.new(...)` stays as an alias.
+        let issue = module
+            .getattr("SbmlIssue")
+            .unwrap()
+            .call1((rule.as_str(), &element, "a message"))
+            .unwrap();
+        assert_eq!(
+            issue.getattr("rule").unwrap().extract::<String>().unwrap(),
+            rule
+        );
+        module
+            .getattr("SbmlIssue")
+            .unwrap()
+            .getattr("new")
+            .unwrap()
+            .call1((rule.as_str(), &element, "a message"))
+            .unwrap();
+
+        // F-17 and F-29: the descriptor is constructed the same way, and its docstring says that
+        // the two strings are interned.
+        let kind = module
+            .getattr("RuleKind")
+            .unwrap()
+            .getattr("SPEC_RULE")
+            .unwrap();
+        let severity = module
+            .getattr("SbmlIssueSeverity")
+            .unwrap()
+            .getattr("ERROR")
+            .unwrap();
+        let descriptor = module
+            .getattr("RuleDescriptor")
+            .unwrap()
+            .call1(("x-rule", &kind, &severity, "a summary"))
+            .unwrap();
+        assert_eq!(
+            descriptor
+                .getattr("id")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "x-rule"
+        );
+        module
+            .getattr("RuleDescriptor")
+            .unwrap()
+            .getattr("new")
+            .unwrap()
+            .call1(("x-rule", &kind, &severity, "a summary"))
+            .unwrap();
+        let doc: String = module
+            .getattr("RuleDescriptor")
+            .unwrap()
+            .getattr("__doc__")
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(doc.contains("leaks"), "docstring: {doc}");
+    });
+}
+
+#[test]
+fn the_operator_arity_is_a_math_arity_value() {
+    Python::attach(|py| {
+        let module = module(py);
+        let operator = module.getattr("MathOperator").unwrap();
+        let arity_class = module.getattr("MathArity").unwrap();
+        let plus = operator.getattr("PLUS").unwrap();
+        let arity = plus.getattr("arity").unwrap();
+        // F-18: this equality is the test that would have caught the old `str` return.
+        assert!(arity
+            .is_instance(&arity_class)
+            .expect("MathArity is a class"));
+        assert!(arity
+            .eq(arity_class.getattr("NARY").unwrap())
+            .expect("equality works"));
+        assert_eq!(arity.str().unwrap().to_string(), "nary");
+        for operator in operator.getattr("ALL").unwrap().try_iter().unwrap() {
+            let arity = operator.unwrap().getattr("arity").unwrap();
+            assert!(arity.is_instance(&arity_class).unwrap());
+        }
+    });
+}
+
+#[test]
+fn the_value_classes_are_hashable_and_math_node_is_not() {
+    Python::attach(|py| {
+        let module = module(py);
+        let namespace = pyo3::types::PyDict::new(py);
+        namespace.set_item("sbml", &module).unwrap();
+        py.run(
+            c"
+values = [sbml.MathOperator.PLUS, sbml.MathConstant.PI, sbml.MathSymbol.TIME,
+          sbml.MathArity.NARY, sbml.MathNodeKind.CI, sbml.RuleKind.SPEC_RULE,
+          sbml.SbmlIssueSeverity.ERROR]
+for value in values:
+    assert isinstance(hash(value), int), value
+    assert {value: 1}[value] == 1, value
+    assert value in {value}, value
+assert hash(sbml.MathOperator.from_name('plus')) == hash(sbml.MathOperator.PLUS)
+assert len({sbml.MathOperator.PLUS, sbml.MathOperator.from_name('plus')}) == 1
+assert hash(sbml.MathArity.UNARY) == hash(sbml.MathArity.UNARY)
+",
+            None,
+            Some(&namespace),
+        )
+        .expect("the seven value classes hash consistently with equality");
+
+        // F-19's decision: MathNode stays unhashable, because it is a mutable view.
+        let document = read(&module, COMPARTMENTS);
+        let node = module
+            .getattr("MathNode")
+            .unwrap()
+            .call_method1("ci", (&xml_document(&document), "x"))
+            .unwrap();
+        let error = node.hash().expect_err("a MathNode is not hashable");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyTypeError>(py));
+    });
+}
+
+#[test]
+fn a_declared_package_prefix_raises_for_an_undeclared_package() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let namespace = module.getattr("NS_FBC").unwrap();
+        // F-22: the docstring promised `None`, but an undeclared package raises.
+        let error = document
+            .call_method1("declared_package_prefix", (&namespace,))
+            .expect_err("the package is not declared");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+        // An unknown namespace is refused by name.
+        let error = document
+            .call_method1("activate_package", (("no-such-prefix", "no-such-url"),))
+            .expect_err("the namespace is unknown");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+    });
+}
+
+#[test]
+fn the_all_attributes_are_tuples() {
+    Python::attach(|py| {
+        let module = module(py);
+        for class in ["MathOperator", "MathConstant", "MathSymbol"] {
+            let all = module.getattr(class).unwrap().getattr("ALL").unwrap();
+            assert!(
+                all.is_instance_of::<pyo3::types::PyTuple>(),
+                "{class}.ALL is a tuple"
+            );
+            assert!(all.len().unwrap() > 0);
+            // F-33: a tuple has no `append`/`pop`, so a reader cannot corrupt the class attribute.
+            assert!(all.getattr("append").is_err());
+        }
+    });
+}
+
+#[test]
+fn the_repr_of_an_unparseable_document_does_not_raise() {
+    Python::attach(|py| {
+        let module = module(py);
+        // `level="three"` is well-formed XML with a value that does not parse; the document is
+        // readable, and `level` raises when it is read.
+        let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="three" version="2"/>"#;
+        let document = read(&module, source);
+        assert!(document.getattr("level").is_err());
+        // F-34: `repr` must still answer.
+        let repr = document.repr().expect("repr never raises");
+        assert!(repr.to_string().contains("<invalid>"), "repr: {repr}");
+    });
+}
+
+#[test]
+fn a_document_reads_and_writes_a_pathlib_path() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let path =
+            std::env::temp_dir().join(format!("biodivine-cs28-{}-path.sbml", std::process::id()));
+        let pathlib = py.import("pathlib").unwrap();
+        let py_path = pathlib
+            .getattr("Path")
+            .unwrap()
+            .call1((path.to_str().unwrap(),))
+            .unwrap();
+        // F-36: a `pathlib.Path` is a path-like object.
+        document.call_method1("write_path", (&py_path,)).unwrap();
+        let read_back = module
+            .getattr("Sbml")
+            .unwrap()
+            .call_method1("read_path", (&py_path,))
+            .unwrap();
+        assert_eq!(
+            read_back
+                .call_method0("to_xml_string")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            document
+                .call_method0("to_xml_string")
+                .unwrap()
+                .extract::<String>()
+                .unwrap()
+        );
+        std::fs::remove_file(&path).ok();
+    });
+}
+
+#[test]
+fn the_value_enum_names_are_attributes() {
+    Python::attach(|py| {
+        let module = module(py);
+        // F-40: `enum.Enum` carries `name` as an attribute; these classes now agree.
+        assert_eq!(
+            module
+                .getattr("RuleKind")
+                .unwrap()
+                .getattr("SPEC_RULE")
+                .unwrap()
+                .getattr("name")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "SPEC_RULE"
+        );
+        assert_eq!(
+            module
+                .getattr("SbmlIssueSeverity")
+                .unwrap()
+                .getattr("ERROR")
+                .unwrap()
+                .getattr("name")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "ERROR"
+        );
+    });
+}
+
+#[test]
+fn a_signal_error_wins_over_the_cancelled_result() {
+    Python::attach(|py| {
+        let signal = pyo3::exceptions::PyKeyboardInterrupt::new_err("interrupted");
+        let outcome: std::thread::Result<biodivine_lib_sbml::SbmlResult<()>> = Ok(Ok(()));
+        let error = crate::interrupt::signal_outcome(signal, outcome)
+            .expect_err("the signal exception wins");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyKeyboardInterrupt>(py));
+    });
+}
+
+#[test]
+#[should_panic(expected = "worker panic")]
+fn a_worker_panic_wins_over_the_signal_error() {
+    Python::attach(|_py| {
+        let signal = pyo3::exceptions::PyKeyboardInterrupt::new_err("interrupted");
+        let outcome: std::thread::Result<biodivine_lib_sbml::SbmlResult<()>> =
+            Err(Box::new("worker panic"));
+        let _ = crate::interrupt::signal_outcome::<()>(signal, outcome);
+    });
+}
+
+#[test]
+fn the_main_thread_test_agrees_with_python_on_every_thread() {
+    // F-43: `is_main_thread` caches the interpreter's objects, not the answer, which depends on
+    // the thread that asks. The expectation is Python's own comparison, so the test holds whether
+    // or not the test thread happens to be the main thread.
+    fn agrees(py: Python<'_>) {
+        let threading = py.import("threading").unwrap();
+        let expected = threading
+            .call_method0("current_thread")
+            .unwrap()
+            .is(threading.call_method0("main_thread").unwrap());
+        assert_eq!(crate::interrupt::is_main_thread(py).unwrap(), expected);
+    }
+    Python::attach(|py| {
+        agrees(py);
+        // The worker needs the GIL, so the calling thread must release it while it waits.
+        let worker = std::thread::spawn(|| Python::attach(agrees));
+        py.detach(move || worker.join()).unwrap();
+        agrees(py);
     });
 }

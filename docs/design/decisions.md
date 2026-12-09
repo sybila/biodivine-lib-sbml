@@ -4,7 +4,7 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
-The decisions are numbered `D1` to `D17`, and the other ten sections, numbered `M1` to `M10`, are
+The decisions are numbered `D1` to `D18`, and the other ten sections, numbered `M1` to `M10`, are
 the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
 can be cited by its number in a review or in a commit message.
 
@@ -762,3 +762,33 @@ commits where somebody ran the test: a rule the table calls *bound* has a wrappe
 without a wrapper has a row that says why. The cost is that a new member the generator does not
 understand is now a failing gate instead of a line of output, which is the point - the line of output
 is what a release reads past (register #74, #154, #173).
+
+## D18 - A wrapper compares by identity, a value compares by value, and only the value classes are frozen
+
+The Python layer has two kinds of class, and their equality says which is which. A *document
+handle* - `Sbml`, `Math`, and every generated object class - stands for an element of an editable
+tree: it defines no `__eq__`, so Python compares and hashes it by object identity. Two reads of the
+same element are therefore two unequal wrappers, while `a.element == b.element` compares the XML
+elements themselves and is `True`. `MathNode` is the one handle that compares by its element, and
+it is deliberately not hashable: it is a mutable view, and a set of nodes would be a set of element
+handles rather than a set of formulas. The *value classes* (`MathOperator`, `MathArity`,
+`MathConstant`, `MathSymbol`, `MathNodeKind`, `RuleKind`, `SbmlIssueSeverity`) compare by the Rust
+value they wrap and are hashable, so they work as dictionary keys and set members.
+
+The `frozen` flag follows the same split, measured: of the 134 registered classes 23 are frozen,
+the 12 generated enum classes and 11 hand-written classes (`grep -rn frozen
+biodivine-lib-sbml-py-sys/src/`). Seven of the eleven are the hashable value classes above
+(`MathNodeKind`, `MathOperator`, `MathConstant`, `MathSymbol`, `MathArity`, `RuleKind`,
+`SbmlIssueSeverity`); the other four (`SbmlList`, `SbmlIssue`, `RuleDescriptor`, `RuleSet`) are
+frozen because they are immutable views or report values, not because they are hashable. `Sbml`,
+`Math`, `MathNode` and the 107 generated document-object wrappers are not frozen. A frozen class
+refuses attribute assignment on its instances, which is what a value wants. It does not protect
+the class object itself: `setattr(CnType, "AMPERE", 1)` succeeds on a frozen class, so `frozen` is
+an instance-level promise, not immutability of the type.
+
+What the split buys is a predictable answer to "is this the same thing?" for a user: handles are
+the same when they are the same object (or when their `.element` is), and values are the same when
+they denote the same thing. It costs one exception to learn - `MathNode` compares by element but
+cannot be hashed - which its class docstring states. The `SbmlList.__contains__` implementation
+rests on the same rule: it compares the elements of two wrappers, because comparing the wrappers
+themselves would answer `False` for an item that is in the list.
