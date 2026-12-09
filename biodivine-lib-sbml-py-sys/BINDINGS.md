@@ -97,9 +97,9 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6713 items** in total, of which **3372 are bound** and **3341 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6722 items** in total, of which **3372 are bound** and **3350 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **6183** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **530** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6183 + 12 + 530 - 12 = 6713.
+The three parts add up to that total: **6183** items are counted in the `items` column of the table above, **12** are the explicit exceptions and **539** are members of a type that is not bound, which inherit the row of their type. The three numbers count **12** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6183 + 12 + 539 - 12 = 6722.
 
 The second, independent measure is a scan of the crate sources, which finds 649 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 53 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
@@ -6393,6 +6393,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::DynamicProperty::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::DynamicProperty::clear` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::DynamicProperty::element` | method (XmlProperty) | not bound | - | `view-struct` |
+| `xml::DynamicProperty::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::DynamicProperty::from` | method (From) | not bound | - | `view-struct` |
 | `xml::DynamicProperty::get_checked` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::DynamicProperty::get_raw` | method (XmlProperty) | not bound | - | `view-struct` |
@@ -6458,6 +6459,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::OptionalDynamicProperty::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicProperty::clear` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicProperty::element` | method (XmlProperty) | not bound | - | `view-struct` |
+| `xml::OptionalDynamicProperty::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicProperty::from` | method (From) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicProperty::get` | method (OptionalXmlProperty) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicProperty::get_checked` | method (XmlProperty) | not bound | - | `view-struct` |
@@ -6479,6 +6481,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::OptionalProperty::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::OptionalProperty::clear` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::OptionalProperty::element` | method (XmlProperty) | not bound | - | `view-struct` |
+| `xml::OptionalProperty::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::OptionalProperty::from` | method (From) | not bound | - | `view-struct` |
 | `xml::OptionalProperty::get` | method (OptionalXmlProperty) | not bound | - | `view-struct` |
 | `xml::OptionalProperty::get_checked` | method (XmlProperty) | not bound | - | `view-struct` |
@@ -6525,6 +6528,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::OptionalSbmlProperty::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlProperty::clear` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlProperty::element` | method (XmlProperty) | not bound | - | `view-struct` |
+| `xml::OptionalSbmlProperty::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlProperty::from` | method (From) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlProperty::get` | method (OptionalXmlProperty) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlProperty::get_checked` | method (XmlProperty) | not bound | - | `view-struct` |
@@ -6548,6 +6552,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::Property::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::Property::clear` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::Property::element` | method (XmlProperty) | not bound | - | `view-struct` |
+| `xml::Property::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::Property::from` | method (From) | not bound | - | `view-struct` |
 | `xml::Property::get_checked` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::Property::get_raw` | method (XmlProperty) | not bound | - | `view-struct` |
@@ -6604,6 +6609,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::RequiredDynamicProperty::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicProperty::clear` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicProperty::element` | method (XmlProperty) | not bound | - | `view-struct` |
+| `xml::RequiredDynamicProperty::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicProperty::from` | method (From) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicProperty::get` | method (RequiredXmlProperty) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicProperty::get_checked` | method (XmlProperty) | not bound | - | `view-struct` |
@@ -6624,6 +6630,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::RequiredProperty::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::RequiredProperty::clear` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::RequiredProperty::element` | method (XmlProperty) | not bound | - | `view-struct` |
+| `xml::RequiredProperty::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::RequiredProperty::from` | method (From) | not bound | - | `view-struct` |
 | `xml::RequiredProperty::get` | method (RequiredXmlProperty) | not bound | - | `view-struct` |
 | `xml::RequiredProperty::get_checked` | method (XmlProperty) | not bound | - | `view-struct` |
@@ -6663,6 +6670,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::RequiredSbmlProperty::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlProperty::clear` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlProperty::element` | method (XmlProperty) | not bound | - | `view-struct` |
+| `xml::RequiredSbmlProperty::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlProperty::from` | method (From) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlProperty::get` | method (RequiredXmlProperty) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlProperty::get_checked` | method (XmlProperty) | not bound | - | `view-struct` |
@@ -6705,6 +6713,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::SbmlProperty::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::SbmlProperty::clear` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::SbmlProperty::element` | method (XmlProperty) | not bound | - | `view-struct` |
+| `xml::SbmlProperty::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::SbmlProperty::from` | method (From) | not bound | - | `view-struct` |
 | `xml::SbmlProperty::get_checked` | method (XmlProperty) | not bound | - | `view-struct` |
 | `xml::SbmlProperty::get_raw` | method (XmlProperty) | not bound | - | `view-struct` |
