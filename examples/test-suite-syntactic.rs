@@ -1,3 +1,42 @@
+//! The corpus harness: compare this crate's report against the SBML test suite.
+//!
+//! This is not an example in the teaching sense, and not an integration test either (the
+//! integration targets live in `tests/`): it is the program that runs the library over the
+//! downloaded syntactic test suite and compares its report, rule by rule, against the expectation
+//! files. `make examples` and `scripts/verify.sh` run it in release mode with the rule list of
+//! `validated-rules.txt`.
+//!
+//! The suite has too many one-line cases for a `#[test]` each, so a run compiles a report of every
+//! violation instead of asserting one at a time.
+//!
+//! The test data can be downloaded here: https://github.com/sbmlteam/sbml-test-suite/releases
+//!
+//! Specifically, the syntactic tests should be extracted into a `syntactic` directory
+//! in the main folder of the repository.
+//!
+//! If you only want to test a specific subset of rules, you can provide these as command line
+//! arguments. Three optional flags change what the example writes or prints:
+//!
+//!  - `--dump-issues` writes `test_suite_issues.txt`, one `document|rule|severity` line for
+//!    every issue the library reports for every document of the corpus. Unlike the mismatch
+//!    reports, this file is not filtered to specification rules, so it is the only report that
+//!    covers the library's own diagnostics (its lints) and the reports that go beyond an
+//!    expectation file.
+//!  - `--report-panics` keeps the run going when the validation of a document panics and prints
+//!    one `PANICKED|<message>` line for it, so `scripts/corpus_panic_inventory.py` can report which
+//!    documents of the corpus cannot be validated at all.
+//!  - `--check-roundtrip` writes `test_suite_roundtrip.txt`, which lists every corpus document
+//!    whose text does not survive a read -> write -> read cycle unchanged.
+//!
+//! The three mismatch reports (`test_suite_{error,warning,info}.txt`) are written by every run,
+//! flags or not. The flags are removed from the rule filter, so `--dump-issues` on its own still
+//! runs the whole corpus. A run without `--dump-issues` and `--check-roundtrip` leaves neither of
+//! the two files behind that only they write.
+//!
+//! The three mismatch reports cover specification rules only: a reported issue whose rule id the
+//! crate's rule table calls a library lint is not compared against the suite's expectations, which
+//! list rule ids of the specification.
+
 use biodivine_lib_sbml::{RuleSet, Sbml, SbmlError};
 use biodivine_lib_xml_dom::Document;
 use sbml_test_suite::{
@@ -6,39 +45,6 @@ use sbml_test_suite::{
 };
 use std::collections::HashSet;
 
-/// This is an integration test that uses the examples from the SBML test suite
-/// to validate the functionality of the library.
-///
-/// The test data can be downloaded here: https://github.com/sbmlteam/sbml-test-suite/releases
-///
-/// Specifically, the syntactic tests should be extracted into a `syntactic` directory
-/// in the main folder of the repository.
-///
-/// Since it is not super easy to break down each case into separate test, we instead compile
-/// a report of all violations that is printed at the end of the test.
-///
-/// If you only want to test a specific subset of rules, you can provide these as command line
-/// arguments. Three optional flags change what the example writes or prints:
-///
-///  - `--dump-issues` writes `test_suite_issues.txt`, one `document|rule|severity` line for
-///    every issue the library reports for every document of the corpus. Unlike the mismatch
-///    reports, this file is not filtered to specification rules, so it is the only report that
-///    covers the library's own diagnostics (its lints) and the reports that go beyond an
-///    expectation file.
-///  - `--report-panics` keeps the run going when the validation of a document panics and prints
-///    one `PANICKED|<message>` line for it, so `scripts/corpus_panic_inventory.py` can report which
-///    documents of the corpus cannot be validated at all.
-///  - `--check-roundtrip` writes `test_suite_roundtrip.txt`, which lists every corpus document
-///    whose text does not survive a read -> write -> read cycle unchanged.
-///
-/// The three mismatch reports (`test_suite_{error,warning,info}.txt`) are written by every run,
-/// flags or not. The flags are removed from the rule filter, so `--dump-issues` on its own still
-/// runs the whole corpus. A run without `--dump-issues` and `--check-roundtrip` leaves neither of
-/// the two files behind that only they write.
-///
-/// The three mismatch reports cover specification rules only: a reported issue whose rule id the
-/// crate's rule table calls a library lint is not compared against the suite's expectations, which
-/// list rule ids of the specification.
 fn main() {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let dump_issues = args.iter().any(|it| it == "--dump-issues");
