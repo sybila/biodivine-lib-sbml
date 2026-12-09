@@ -55,14 +55,6 @@ impl PyMath {
         PyMath::from(Math::new_empty(document.rust_document().clone()))
     }
 
-    /// Creates an empty `<math>` element of `document` (the `XmlDefault` constructor).
-    #[staticmethod]
-    fn default(document: &PyDocument) -> PyMath {
-        PyMath::from(<Math as biodivine_lib_sbml::xml::XmlDefault>::default(
-            document.rust_document().clone(),
-        ))
-    }
-
     /// The formula of this element as a typed node.
     ///
     /// Raises:
@@ -184,12 +176,6 @@ impl PyMathNode {
         PyElement::from(self.inner.xml_element().element().clone())
     }
 
-    /// The XML element of this node, as a new handle.
-    #[pyo3(name = "into_element")]
-    fn element_copy(&self) -> PyElement {
-        PyElement::from(self.inner.clone().into_element().element().clone())
-    }
-
     /// What this node is: the element name, as a `MathNodeKind`.
     #[getter]
     fn kind(&self) -> PyMathNodeKind {
@@ -255,15 +241,10 @@ impl PyMathNode {
         self.inner.element_name()
     }
 
-    /// A copy of this node (the copy is a handle to the same element).
-    fn clone(&self) -> PyMathNode {
-        PyMathNode::from(self.inner.clone())
-    }
-
     /// An `<apply>` element: `operator` applied to `arguments`.
     ///
     /// `operator` is either a built-in operator of the subset (`MathOperator.PLUS`, ...) or any
-    /// node, which is what the general `apply_with` form accepts.
+    /// node (a `csymbol`, a `ci`, ...), which is the general form of an `<apply>`.
     ///
     /// Raises:
     ///     TypeError: if `operator` is neither a `MathOperator` nor a `MathNode`.
@@ -292,21 +273,6 @@ impl PyMathNode {
         }
         Err(pyo3::exceptions::PyTypeError::new_err(
             "expected a MathOperator or a MathNode as the operator of an apply",
-        ))
-    }
-
-    /// An `<apply>` element whose operator is any node (a `csymbol`, a `ci`, ...).
-    #[staticmethod]
-    #[pyo3(signature = (document, operator, arguments))]
-    fn apply_with(
-        document: &PyDocument,
-        operator: &PyMathNode,
-        arguments: Vec<PyMathNode>,
-    ) -> PyMathNode {
-        PyMathNode::from(MathNode::apply_with(
-            document.rust_document().clone(),
-            operator.inner.clone(),
-            arguments.into_iter().map(|it| it.inner.clone()),
         ))
     }
 
@@ -872,11 +838,6 @@ impl PySbmlUnits {
     /// The raw text of the `units` attribute, or `None` when it is not set.
     fn get_raw(&self) -> Option<String> {
         XmlProperty::get_raw(&self.units_view())
-    }
-
-    /// The value of the `units` attribute, or a message when it cannot be read.
-    fn get_checked(&self) -> PyResult<Option<String>> {
-        XmlProperty::get_checked(&self.units_view()).map_err(value_err)
     }
 
     /// Sets the `units` attribute from a value (the `OptionalXmlProperty` form).

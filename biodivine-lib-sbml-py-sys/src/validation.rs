@@ -9,7 +9,6 @@
 use biodivine_lib_sbml::xml::XmlElement;
 use biodivine_lib_sbml::{RuleDescriptor, RuleKind, RuleSet, SbmlIssue, SbmlIssueSeverity};
 use pyo3::prelude::*;
-use pyo3::types::PyType;
 
 use crate::element::PyElement;
 use crate::error::value_err;
@@ -375,17 +374,6 @@ impl PyRuleSet {
         }
     }
 
-    /// Builds a rule set from a list of descriptors (the Rust constructor).
-    #[staticmethod]
-    fn new(rules: Vec<PyRuleDescriptor>) -> PyRuleSet {
-        PyRuleSet::create(rules)
-    }
-
-    /// The number of rules in this set (the Rust accessor; `len(rule_set)` is the same).
-    fn len(&self) -> usize {
-        self.inner.len()
-    }
-
     /// Whether this set describes no rules.
     fn is_empty(&self) -> bool {
         self.inner.is_empty()
@@ -426,10 +414,4 @@ impl PyRuleSet {
     fn __repr__(&self) -> String {
         format!("RuleSet({} rules)", self.inner.len())
     }
-}
-
-/// Registers the validation classes, which have no module-level functions of their own.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    let _ = module.py().get_type::<PyType>();
-    Ok(())
 }

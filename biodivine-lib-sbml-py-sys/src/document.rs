@@ -16,7 +16,6 @@ use biodivine_lib_sbml::{
 };
 use biodivine_lib_xml_dom_sys::PyElement;
 use pyo3::prelude::*;
-use pyo3::types::{PyTuple, PyType};
 
 use crate::error::value_err;
 use crate::generated::arrays::{PyDimension, PyIndex};
@@ -335,12 +334,6 @@ impl PySbml {
 
     /// The `<sbml>` element itself: the escape hatch to the XML tree.
     #[getter]
-    fn root(&self) -> PyElement {
-        PyElement::from(self.inner.root().element().clone())
-    }
-
-    /// The element of the container, which is the same as `root`.
-    #[getter]
     fn element(&self) -> PyElement {
         PyElement::from(self.inner.root().element().clone())
     }
@@ -619,14 +612,6 @@ impl PySbml {
         }
     }
 
-    /// The document a child object belongs to.
-    #[staticmethod]
-    fn try_for_child(child: &Bound<'_, PyAny>) -> PyResult<Option<PySbml>> {
-        let element = child.getattr("element")?;
-        let element: PyElement = element.extract()?;
-        Ok(PySbml::try_for_child_element(&element))
-    }
-
     /// Validates the document against the rules of the SBML specification and returns the issues.
     ///
     /// An empty list means the document is valid. An issue of a specification rule has the id the
@@ -707,14 +692,4 @@ fn known_namespace(prefix: &str, url: &str) -> Option<Namespace> {
         .iter()
         .copied()
         .find(|(known_prefix, known_url)| *known_prefix == prefix && *known_url == url)
-}
-
-/// Registers the classes of this module (the class objects themselves are added by `lib.rs`).
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    let _ = (
-        module,
-        PyTuple::empty(module.py()),
-        module.py().get_type::<PyType>(),
-    );
-    Ok(())
 }

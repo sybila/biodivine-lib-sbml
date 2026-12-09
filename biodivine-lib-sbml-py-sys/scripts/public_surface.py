@@ -882,7 +882,7 @@ RULES: list[Rule] = [
         "<Owner>.<name>",
         "An inherent method of a type the binding exposes as a class (`MathNode`, `MathNodeKind`, "
         "`MathOperator`, `MathConstant`, `MathSymbol`, `SbmlUnits`, `RuleSet`, `RuleDescriptor`, "
-        "`SbmlIssue`, `ExtensionError`): it becomes a method or a classmethod of that class.",
+        "`SbmlIssue`): it becomes a method or a classmethod of that class.",
         lambda item: item.kind in {"method", "associatedconstant"}
         and not item.impl_trait
         and owner_is(
@@ -1019,8 +1019,8 @@ RULES: list[Rule] = [
         "a namespace constant",
         "bound",
         "module constant",
-        "The namespace prefixes and URLs are data an extension needs; they are module-level "
-        "constants of the Python module, as `(prefix, url)` strings.",
+        "The namespace prefixes are data an extension needs; they are module-level constants of "
+        "the Python module, as `(prefix, url)` pairs (the URL is the pair's second element).",
         lambda item: item.kind == "constant" and item.path.rpartition("::")[2].startswith(("NS_", "URL_")),
     ),
     Rule(
@@ -1138,9 +1138,9 @@ RULES: list[Rule] = [
         "a variant of the extension error",
         "not bound",
         "- (the class exposes the questions, not the variants)",
-        "The variants carry data and are built by the library when a cast fails; a Python caller "
-        "asks `ExtensionError.package` and `ExtensionError.is_not_declared` instead of comparing "
-        "variants.",
+        "The variants carry data and are built by the library when a cast fails; no Python value "
+        "is one of them, and the cast error itself is not bound either (its failure reaches "
+        "Python as the `ValueError` of `Sbml.activate_package`).",
         lambda item: item.kind == "variant"
         and owner_is(item, "ExtensionError"),
     ),
@@ -1189,11 +1189,12 @@ RULES: list[Rule] = [
         "extension-error",
         "the extension surface",
         "bound",
-        "`ExtensionError` / `activate_package` / `is_package_namespace_of`",
-        "The published surface an SBML package needs: the cast error with its package name and "
-        "`is_not_declared`, package activation and the namespace predicates. The trait-based half "
-        "(`ExtensionOf`, `ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rule "
-        "`R-trait`/`R-blanket-cast`) and `validate_with` is not bound at all (rule `R-validate-with`).",
+        "`activate_package` / `is_package_namespace_of`",
+        "The extension surface a Python caller can use: activating a package in a document and "
+        "the namespace predicates. The cast error is not bound (it had no constructor and no "
+        "producer, so a caller could never hold one) and the trait-based half (`ExtensionOf`, "
+        "`ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rule "
+        "`R-trait`/`R-blanket-cast`); `validate_with` is not bound at all (rule `R-validate-with`).",
         lambda item: owner_is(item, "ExtensionError") or item.path.rpartition("::")[2] == "ExtensionError",
     ),
     Rule(
@@ -1463,11 +1464,178 @@ EXCEPTIONS: dict[str, tuple[str, str, str]] = {
         "The Rust accessor is `xml_element` (the `XmlWrapper` name), while every object class of "
         "the bindings exposes the element as `element`; the class keeps that one spelling.",
     ),
-    "Sbml::try_for_child": ("bound", "`Sbml.try_for_child()`", "The document of a child object."),
+    "Sbml::try_for_child": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: "
+        "`Sbml.try_for_child_element(child.element)` is the same lookup.",
+    ),
     "Sbml::try_for_child_element": (
         "bound",
         "`Sbml.try_for_child_element()`",
         "The document of a child element.",
+    ),
+    # CS-29: a second spelling of a name the binding already exposes. The library item stays
+    # public in every row; only the wrapper's duplicate is gone.
+    "extension::ExtensionError": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: the extension surface "
+        "Python can use is `Sbml.activate_package` (which raises `ValueError` for the same "
+        "failures) and `is_package_namespace_of`, and the class has neither a constructor nor "
+        "a producer, so no Python value could ever be of it.",
+    ),
+    "extension::ExtensionError::package": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `ExtensionError` itself "
+        "is not bound, and the failure it described is the `ValueError` message of "
+        "`Sbml.activate_package`.",
+    ),
+    "extension::ExtensionError::is_not_declared": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `ExtensionError` itself "
+        "is not bound, and `Sbml.declares_package` / `Sbml.declares_modelled_package` answer "
+        "the same question about a document.",
+    ),
+    "URL_SBML_CORE": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_SBML_CORE[1]` is "
+        "the same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_MATHML": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_MATHML[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_XSI": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_XSI[1]` is the same "
+        "URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_HTML": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_HTML[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_EMPTY": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_EMPTY[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_FBC": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_FBC[1]` is the same "
+        "URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_LAYOUT": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_LAYOUT[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_QUAL": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_QUAL[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_COMP": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_COMP[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_GROUPS": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_GROUPS[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_REQ": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_REQ[1]` is the same "
+        "URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_MULTI": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_MULTI[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_DISTRIB": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_DISTRIB[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_DYN": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_DYN[1]` is the same "
+        "URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_ARRAYS": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_ARRAYS[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "Sbml::root": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `Sbml.element` is the "
+        "same element.",
+    ),
+    "math::MathNode::into_element": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `MathNode.element` is "
+        "the same element.",
+    ),
+    "math::Math::default": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: "
+        "`Math.new_empty(document)` is the same constructor.",
+    ),
+    "RuleSet::new": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `RuleSet(descriptors)` "
+        "is the same constructor.",
+    ),
+    "RuleSet::len": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `len(rule_set)` is the "
+        "same length.",
+    ),
+    "math::MathNode::apply_with": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: "
+        "`MathNode.apply(document, operator, arguments)` accepts a node as the operator.",
+    ),
+    "math::SbmlUnits::get_checked": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `SbmlUnits.get()` "
+        "performs the same call (the two bodies were identical).",
+    ),
+    "qual::get_outputs_from_transition": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `Transition.outputs` is "
+        "the same list (`transition.outputs or []` when the element is absent).",
     ),
     "util::assert_docs": ("not bound", "-", "A test helper; it is `pub` only for the crate's tests."),
 }

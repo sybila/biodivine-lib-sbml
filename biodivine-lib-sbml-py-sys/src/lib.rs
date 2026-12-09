@@ -111,8 +111,6 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PySbmlList>()?;
 
     error::register(module)?;
-    validation::register(module)?;
-    document::register(module)?;
     generated::register(module)?;
     math::register(module)?;
     // The names of the MathML enumerations belong to the classes the line above adds.

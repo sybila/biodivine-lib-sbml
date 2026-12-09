@@ -109,7 +109,7 @@ fn a_document_can_be_edited_through_the_object_model() {
             .call_method1("read_str", (source,))
             .unwrap();
         let model = document.getattr("model").unwrap();
-        let document_element = document.getattr("root").unwrap();
+        let document_element = document.getattr("element").unwrap();
         let xml_document = document_element.call_method0("document").unwrap();
 
         // A list child is created on demand, and an item is appended to it.
@@ -179,7 +179,7 @@ fn a_mathml_formula_is_built_and_read_back() {
             .call_method1("read_str", (source,))
             .unwrap();
         let xml_document = document
-            .getattr("root")
+            .getattr("element")
             .unwrap()
             .call_method0("document")
             .unwrap();
