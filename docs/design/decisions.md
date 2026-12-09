@@ -4,7 +4,7 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
-The decisions are numbered `D1` to `D18`, and the other ten sections, numbered `M1` to `M10`, are
+The decisions are numbered `D1` to `D19`, and the other ten sections, numbered `M1` to `M10`, are
 the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
 can be cited by its number in a review or in a commit message.
 
@@ -792,3 +792,33 @@ they denote the same thing. It costs one exception to learn - `MathNode` compare
 cannot be hashed - which its class docstring states. The `SbmlList.__contains__` implementation
 rests on the same rule: it compares the elements of two wrappers, because comparing the wrappers
 themselves would answer `False` for an item that is in the list.
+
+## D19 - The four-crate version ladder is one number, and the macros crate is published first
+
+The repository is four crates: the root `biodivine-lib-sbml`, `sbml-macros` (published as
+`biodivine-lib-sbml-macros`, because the short name is taken), and the two that are development
+tooling and never published - `biodivine-lib-sbml-py-sys` and `sbml-test-suite`. The root crate
+depends on the macros crate by path *and* version (`sbml-macros = { package = ..., path =
+"sbml-macros", version = "..." }` in `[dependencies]`). The path is dropped from the published
+manifest and the requirement stays, so a consumer of the release resolves the macros crate from
+crates.io: the version in the root manifest and the version in `sbml-macros/Cargo.toml` are one
+number written twice, and a release is the only moment they are separated. If they drift, the
+published root crate was tested against the macros of this checkout and resolves another one - a
+proc-macro is compile-time code, so the failure is a build error in a downstream crate, not a
+wrong answer here.
+
+The order follows from the same edge: `sbml-macros` must be published **before** the root crate, at
+exactly the version the root crate requires, because the registry rejects a publish whose
+dependency version does not exist. `.github/workflows/release.yml` states this where a releaser
+reads it, and the shared release workflow publishes only the root package, so the macros crate is
+published by hand from its directory. A release that changes only the root crate reuses the
+published macros version and keeps the requirement as it is.
+
+What keeps the ladder mechanical is `scripts/check_package_set.py`: it parses the root manifest's
+`sbml-macros` requirement and the macros crate's version with `tomllib` and reports a problem that
+names both files and both numbers when they differ; it also reads `publish` from the wrapper and
+harness manifests and reports a crate that would be published. Nothing is hard-coded - a version
+bump changes the two manifests and the check follows - and the check runs in CI's `gates` job
+already (it is the packaging gate, CS-26), so the ladder is covered by the same run that covers the
+file set. The cost is that a version bump is now a two-manifest change, and the gate says which
+second manifest was forgotten rather than leaving it to a failed release.
