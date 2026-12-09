@@ -63,7 +63,6 @@ impl PySbml {
     /// Raises:
     ///     SbmlXmlError: if the string is not a well-formed XML 1.0 document with a single root
     ///         element, or if it declares an encoding other than UTF-8.
-    ///     SbmlDocumentError: if the document has no root element.
     ///     BaseException: whatever a Python signal handler raises to interrupt a long parse.
     #[staticmethod]
     fn read_str(py: Python<'_>, source: &str) -> PyResult<PySbml> {
@@ -77,7 +76,6 @@ impl PySbml {
     ///
     /// Raises:
     ///     SbmlXmlError: if the file is not a well-formed XML document.
-    ///     SbmlDocumentError: if the document has no root element.
     ///     SbmlIoError: if the file cannot be read.
     #[staticmethod]
     fn read_path(py: Python<'_>, path: &str) -> PyResult<PySbml> {

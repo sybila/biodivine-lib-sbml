@@ -8,7 +8,8 @@
 
 use cancel_this::CancelAtomic;
 use pyo3::prelude::*;
-use pyo3::types::PyModule;
+use pyo3::types::{PyModule, PyType};
+use std::collections::BTreeSet;
 
 /// Builds the `biodivine_sys.sbml` submodule in a fresh interpreter state.
 fn module(py: Python<'_>) -> Bound<'_, PyModule> {
@@ -37,6 +38,43 @@ fn register_fills_the_module_with_every_documented_name() {
             .extract()
             .expect("__version__ is a string");
         assert_eq!(version, biodivine_lib_sbml::VERSION);
+    });
+}
+
+#[test]
+fn the_exported_exception_classes_are_exactly_the_raisable_ones() {
+    Python::attach(|py| {
+        let module = module(py);
+        // The exported side is read from the module: every name whose value is a class deriving
+        // from the base exception.
+        let base = module.getattr("SbmlError").unwrap();
+        let base = base.cast::<PyType>().unwrap();
+        let exported: BTreeSet<String> = module
+            .dict()
+            .iter()
+            .filter_map(|(name, value)| {
+                let class = value.cast::<PyType>().ok()?;
+                if !class.is_subclass(base).unwrap_or(false) {
+                    return None;
+                }
+                Some(name.extract().expect("a module key is a string"))
+            })
+            .collect();
+        // The raisable side is read from the mapping's own table: construct each class and ask
+        // the resulting exception for its class name, so no name is written down twice.
+        let raisable: BTreeSet<String> = crate::error::RAISED
+            .iter()
+            .map(|make| {
+                let error = make("the exported-vs-raisable test".to_string());
+                error
+                    .get_type(py)
+                    .getattr("__name__")
+                    .unwrap()
+                    .extract()
+                    .expect("a class name is a string")
+            })
+            .collect();
+        assert_eq!(exported, raisable);
     });
 }
 

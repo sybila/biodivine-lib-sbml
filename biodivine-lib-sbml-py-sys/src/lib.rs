@@ -139,7 +139,6 @@ fn all_names() -> Vec<&'static str> {
         "SbmlUnsupportedLevelError",
         "SbmlNestingDepthError",
         "SbmlIoError",
-        "SbmlValidationError",
         "MAX_DOCUMENT_DEPTH",
     ]
 }
