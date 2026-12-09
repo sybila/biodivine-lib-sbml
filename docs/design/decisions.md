@@ -4,6 +4,10 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
+The decisions are numbered `D1` to `D14`, and the other ten sections, numbered `M1` to `M10`, are
+the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
+can be cited by its number in a review or in a commit message.
+
 ## D1 - Documents are cheap handles, not locked objects
 
 `biodivine_lib_xml_dom`'s `Document`, `Node` and `Element` are already `Send + Sync`, internally
@@ -17,8 +21,9 @@ to make a change atomic. No API of this crate needs one.
 ## D2 - One validation abstraction, and it is injectable
 
 Validation is one function per rule, associated with the specification's rule id, and the metadata of
-a rule - its kind, its severity, a one-line summary - is *data* (`RuleSet`/`RuleDescriptor`, 257 rule
-ids). Three things follow:
+a rule - its kind, its severity, a one-line summary - is *data* (`RuleSet`/`RuleDescriptor`, 733 rule
+ids; `python3 scripts/check_rule_ids.py` counts them against the 1655 ids the specifications state).
+Three things follow:
 
 * an issue cannot acquire a severity its rule does not have, because `SbmlIssue` reads it from the
   descriptor;
@@ -32,7 +37,7 @@ validation would then depend on process state, and two documents in one process 
 harness) would disagree about what "the rules" are. Passing the extensions explicitly keeps the report
 a function of the document and of the caller's question.
 
-## The phases of a validation call
+## M1 - The phases of a validation call
 
 `Sbml::validate` is four phases in a fixed order, and the report of a call is the concatenation of
 what they find:
@@ -164,7 +169,7 @@ an already-fired trigger aborts immediately. There is one countdown per operatio
 explicitly rather than read from a thread-local, and a package's check receives the same countdown, so
 a request to stop reaches a package's own walk too.
 
-## Which documents resolve an object model
+## M2 - Which documents resolve an object model
 
 The tables of the validation layer describe one level and version of SBML, and an object model
 resolves only for a document whose declared level and version this crate models. Three rules decide
@@ -211,7 +216,7 @@ assert_eq!(rules, vec!["20101".to_string()]);
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-## The walk guard: what a type-check problem does to validation
+## M3 - The walk guard: what a type-check problem does to validation
 
 Validation walks the object model, and a typed read of an element whose *type check* failed can panic
 (a required attribute that does not parse, a required child that is missing). The library therefore
@@ -235,8 +240,8 @@ Three consequences are worth knowing:
 
 * a report without a `not-validated` issue means every object of the document was walked;
 * a jump in the number of those notes is a signal that a new check made elements unreadable, not
-  that the documents got worse. At the recorded baseline the whole corpus carries **161** of them over
-  **161** documents (`awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`);
+  that the documents got worse. At the recorded baseline the whole corpus carries **170** of them over
+  **170** documents (`awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`);
 * the typed accessors stay *unsafe* on an element with a type-check problem: the guard decides what is
   walked, not what is readable. A caller that reads a document through the typed API has to see no
   type-check issue at all.
@@ -249,7 +254,7 @@ removed); what *is* reproducible is the gate the guard exists for: the corpus pa
 (`scripts/corpus_panic_inventory.py`) reports no document, and a document that made the walk panic
 again would be a failing test rather than a silent "no issues".
 
-## A document nested deeper than the walks can go
+## M4 - A document nested deeper than the walks can go
 
 Every pass of a validation walks the document recursively: the object walk descends object by object,
 each package's document pass has its own recursive walk, and the type check descends through the typed
@@ -264,16 +269,17 @@ the most work per level) the first to go at every size.
 runs, and refuses a document deeper than [`MAX_DOCUMENT_DEPTH`](crate::MAX_DOCUMENT_DEPTH) (256
 elements) with [`SbmlError::NestingTooDeep`](crate::SbmlError::NestingTooDeep). The measurement cannot
 overflow the stack itself, and at the limit every document shape measured - the Distributions chain
-included - validates on a thread stack of about 170 kB, which is an eighth of the 2 MB a spawned thread
-gets by default; the depth headroom is about 1.5 times, since the same walks survive to a depth of
-about 400 on a 256 kB stack. The figures are one machine's release build and the constant's own
+included - validates on a thread stack of about 170 kB, which is about one twelfth of the 2 MB a
+spawned thread gets by default; the depth headroom is about 1.5 times, since the same walks survive to
+a depth of about 400 on a 256 kB stack. The figures are one machine's release build and the constant's own
 documentation carries the table. The deepest document of the SBML syntactic corpus is 12 elements deep,
 so the guard costs no real document anything.
 
 The alternatives were considered and rejected for this release:
 
-* **Rewriting the walks iteratively.** The eleven document-wide passes could each take an explicit work
-  stack, but the *per-object* walk (`SbmlValidable::validate_object`) and the type check are trait
+* **Rewriting the walks iteratively.** The seven document-wide calls of `Sbml::validate_with`, plus one
+  per injected extension, could each take an explicit work stack, but the *per-object* walk
+  (`SbmlValidable::validate_object`) and the type check are trait
   methods that recurse through the typed model, and there is one implementation per class in the crate.
   Making those iterative is a redesign of the validation layer, not a fix; a partial rewrite would leave
   the deepest shape (a nested package document) exactly as unsafe as before.
@@ -288,7 +294,7 @@ When the walks become iterative or stack-growing, the guard goes away and `Nesti
 returned; because `SbmlError` is `#[non_exhaustive]`, a caller already matches it with a wildcard arm, so
 withdrawing the variant later does not break one.
 
-## The level/version delta mechanism
+## M5 - The level/version delta mechanism
 
 A version difference is written down once, in `src/constants/deltas.rs`, as a row of one of the delta
 tables (allowed attributes, required attributes, allowed children, required children, unique children,
@@ -415,8 +421,10 @@ The remedy is measured rather than clever, and it is three separate things:
   `AGENTS.md`, `Makefile`, `VALIDATION.md` and `review-notes.md`. `spec-coverage` is not among them
   any more: it ships (see below). A later `src/` directory that collides with one of those names
   would be dropped silently, which is what the packaging gate exists to notice;
-* the two data files the documentation tests `include_str!` **ship**. They cost 280 669 bytes on
-  disk and 12 760 bytes compressed (`cat spec-coverage/rules.csv spec-coverage/coverage.md
+* the data files the documentation checks read **ship**: `spec-coverage/rules.csv` and
+  `validated-rules.txt`, which `src/documentation/tests.rs` includes, and the
+  `spec-coverage/coverage.md` the coverage script writes. Together they cost 280 669 bytes on disk
+  and 12 760 bytes compressed (`cat spec-coverage/rules.csv spec-coverage/coverage.md
   validated-rules.txt | gzip -9 -n -c | wc -c`), and the alternative was rejected on cost rather
   than on taste: the only way to drop them again is to read them at run time and skip the three
   checks that use them, which removes three of the eight documentation checks from the released
@@ -522,10 +530,12 @@ Two constants stay in the crate root rather than following the container. `VERSI
 crate rather than about the document, and moving them would have meant a second re-export for no gain.
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
-reader discovers to be false on opening the file. The root `#[cfg(test)] mod tests` is the largest
-block of it: the crate's end-to-end tests, which read, edit, validate and re-read whole documents, and
-which therefore belong to the container and to the crate rather than to any module below it. Moving
-that module into a file of its own, or into `tests/`, is audit reject R1 and stays rejected: it would
+reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
+tests`, which holds 2 501 of the file's 2 830 lines - 88.4 % of it (`wc -l src/lib.rs` less the line
+number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints). It is the crate's end-to-end test
+suite, and its tests read, edit, validate and re-read whole documents, which is why they belong to
+the container and to the crate rather than to any module below it. Moving that module into a file of
+its own, or into `tests/`, is audit reject R1 and stays rejected: it would
 rewrite the test file set without changing an assertion, and the shape of the source tree's tests is
 already a decision (D10). What does not belong there is a test of something else, and the module was
 trimmed of exactly that: the tests of the dynamic property, child and list accessors belong beside the
@@ -592,7 +602,7 @@ package's - and it is exactly the rule about the missing attribute that has to f
 the namespace question alone, and its documentation says why the two are different questions rather
 than leaving the next reader to discover it.
 
-## Keeping the lint gate closed
+## M6 - Keeping the lint gate closed
 
 `cargo clippy --all-targets --all-features -- -D warnings` and
 `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items` are both at zero, and staying
@@ -611,7 +621,7 @@ The scans that keep the declarations honest - the identity and creation-site sca
 and the doc-sentence scan - all pin the number of sites they must see, because a scan that finds
 nothing would otherwise pass.
 
-## What the tests are for
+## M7 - What the tests are for
 
 * `cargo test` runs the unit tests and the doctests: the accessors, the declarations, the scans, the
   extension surface and one test per rule family of the validation layer.
@@ -623,7 +633,7 @@ nothing would otherwise pass.
   other tools in `scripts/` turn those reports into the numbers `VALIDATION.md` quotes; each names the
   command that reproduces it.
 
-## What a package's document pass reads, and what it does not
+## M8 - What a package's document pass reads, and what it does not
 
 A package whose rules compare one part of the document with another is checked by a pass that reads
 the model **once** and answers every question from that snapshot, rather than by accessors that walk
@@ -642,7 +652,7 @@ package attribute of that type: the attribute tables do not name them, so rules 
 carries an index list through an attribute of its own is reported by neither. Reading the model once
 instead of once per rule is what makes that boundary cheap to state and to keep.
 
-## Why a package's content model is checked by a document pass, not by the type check
+## M9 - Why a package's content model is checked by a document pass, not by the type check
 
 The three child checks (`ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN`) are
 called by the type check, and the type check never reaches an element of this package: there is
@@ -664,7 +674,7 @@ comp is not a package whose content model the tables describe
 inert data. The unit that makes the tables describe the package's content model adds them, and
 the crate's own element-name scan (`src/xml/xml_object/tests.rs`) is what will fail if it forgets.
 
-## The typed MathML layer follows the validation constants, not the schema
+## M10 - The typed MathML layer follows the validation constants, not the schema
 
 `math::MathNode` is a typed view of the element set rule 10202 permits inside a `math` element, and the
 list it follows is the crate's own validation data (`MATHML_ALLOWED_CHILDREN` and its siblings in
