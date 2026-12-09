@@ -4,7 +4,7 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
-The decisions are numbered `D1` to `D14`, and the other ten sections, numbered `M1` to `M10`, are
+The decisions are numbered `D1` to `D15`, and the other ten sections, numbered `M1` to `M10`, are
 the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
 can be cited by its number in a review or in a commit message.
 
@@ -690,3 +690,25 @@ The typed layer therefore describes the union, because which of the names a docu
 question about the document's version and is answered by the rules rather than by the types. The two
 MathML modules of the specification agree with that reading: `sbml-mathml-v2.rng` includes
 `mml-l3v2functions.rng`, which is where the five names are defined, and `sbml-mathml.rng` does not.
+
+## D15 - The list iterator is opaque, and the list still iterates by reference
+
+`XmlList::iter` returns `impl Iterator<Item = Type> + '_` rather than a named iterator type. The
+concrete type stays a `pub` declaration in a private module, so it has no public path and no caller
+can write it down (#87). The reason is that a return type is a promise: every method of a named type
+enters the public surface, has to be classified in `BINDINGS.md`, and cannot be removed without a
+breaking change - while the only thing `iter` promises is an iterator over the list's items, which is
+exactly what the signature now says.
+
+What the opaque type does not take away is the two things a caller needs from a list. Iteration by
+reference is unchanged: `for item in &list` goes through `IntoIterator`, whose `IntoIter` is still the
+concrete type, so the exact length of an *iterator* stays reachable as `(&list).into_iter().len()`
+(that type implements `ExactSizeIterator`), even though `list.iter().len()` no longer is. And nothing
+in the crate read the length of an iterator - only the length of a list, which is `XmlList::len` - so
+the cost falls on a caller outside the crate who named the iterator type in a signature of their own;
+such a caller returns `impl Iterator` in turn, which is what the crate now does.
+
+The alternative - name the type and re-export it - was rejected because it buys nothing. The iterator
+holds a snapshot of the child elements, and its whole behaviour is `Iterator`, `size_hint` and `len`;
+a named type that carries no capability of its own costs a manifest row, a reason, and a compatibility
+promise that the crate would have to keep.
