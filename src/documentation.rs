@@ -1,22 +1,21 @@
-//! Project documentation: the specification this crate implements, the decisions behind it, and the
-//! coverage of its rules.
+//! ## Overview
 //!
-//! This module is documentation rather than API. It exists so that the reasoning behind the library and
-//! the state of its specification coverage are reachable from the same place as the API reference,
-//! instead of living only in files that a reader of the documentation would never find. Four of the
-//! pages are the repository's design documents, included verbatim with [`include_str!`], so a change
-//! to a document cannot leave the API documentation behind, and the documents stay readable in a
-//! plain editor or on a code host. The fifth, [validation](crate::documentation::validation), is
-//! written here rather than included: it is the reading guide of a report rather than a design
-//! decision of the repository, so it has no document of its own to stay in step with.
-//!
-//! This module has no doctest that reads module data, and the exception is deliberate: it publishes
-//! prose pages, not data. The reading order below is what its example would otherwise be.
+//! This module is documentation rather than API. It exists so that the reasoning behind the library
+//! and the state of its specification coverage are reachable from the same place as the API
+//! reference, instead of living only in files that a reader of the documentation would never find.
+//! Four of the pages are the repository's design documents, included verbatim with [`include_str!`],
+//! so a change to a document cannot leave the API documentation behind, and the documents stay
+//! readable in a plain editor or on a code host. The fifth,
+//! [validation](crate::documentation::validation), is written here rather than included: it is the
+//! reading guide of a report rather than a design decision of the repository, so it has no document
+//! of its own to stay in step with.
 //!
 //! ## The pages
 //!
-//! The table is the source of truth for what each page contains; the one-line doc comment of each
-//! submodule below only says what the page is for.
+//! The table is the source of truth for what each page contains. Each submodule below carries its
+//! own summary, which is what a module list prints, and the four included pages say nothing more
+//! than that summary above their own title; [`validation`](crate::documentation::validation) is the
+//! page itself.
 //!
 //! | page | contents |
 //! | --- | --- |
@@ -28,27 +27,42 @@
 //!
 //! ## Where to start
 //!
-//! Read [`specification`](crate::documentation::specification) first: it is the map from the standard to
-//! this crate. Then [`package_coverage`](crate::documentation::package_coverage), which is the answer to
-//! "is the part of SBML I need supported", and [`rule_coverage`](crate::documentation::rule_coverage) for
-//! the per-rule detail behind that answer. [`validation`](crate::documentation::validation) is the page a
-//! reader needs once a report is in front of them. [`design`](crate::documentation::design) is for a
-//! reader who wants to know why the library is built this way, or who is about to change it.
+//! Read [`specification`](crate::documentation::specification) first: it is the map from the
+//! standard to this crate. Then [`package_coverage`](crate::documentation::package_coverage), which
+//! is the answer to "is the part of SBML I need supported", and
+//! [`rule_coverage`](crate::documentation::rule_coverage) for the per-rule detail behind that
+//! answer. [`validation`](crate::documentation::validation) is the page a reader needs once a report
+//! is in front of them, and [`design`](crate::documentation::design) is for a reader who wants to
+//! know why the library is built this way, or who is about to change it.
 //!
-//! Every number in these pages is anchored to something the crate ships: the recorded baseline under
-//! `scripts/full-corpus-baseline/`, the scripts under `scripts/`, the coverage matrix under
-//! `spec-coverage/`, or the crate's own tests, and the page names the anchor next to the number. The few
-//! numbers that were established once while the design was being worked out are marked as such and name
-//! the gate that keeps them at their value today.
+//! Every number in these pages is anchored to something a reader can re-derive. The coverage matrix
+//! (`spec-coverage/rules.csv`), `validated-rules.txt` and the rule table ship with the crate, and
+//! `src/documentation/tests.rs` re-reads them: `tests::the_page_numbers_are_the_crate_numbers`
+//! re-derives every count in the table of the package coverage page from the three files, so a
+//! package commit that forgets the page fails the test run, and
+//! `tests::the_root_rule_counts_are_the_matrix_counts` holds the crate root and `README.md` to the
+//! matrix. A figure in a page's *prose* is not covered by either test: it names its own anchor in the
+//! same sentence, and a figure that comes from the corpus names the tooling that produced it, with the
+//! command - that tooling, the scripts under `scripts/` and the recorded baseline beside them, is
+//! repository tooling rather than part of the package, so such a figure is reproducible in a clone of
+//! the repository rather than in a `.crate`. The few numbers that were established once while the
+//! design was being worked out are marked as such and name the gate that keeps them at their value
+//! today.
+//!
+//! This module carries two doctests, and each is a page's own example: the report example of
+//! [`validation`](crate::documentation::validation), and the document-resolution example of
+//! [`design`](crate::documentation::design), which is the `rust` block of `docs/design/decisions.md`
+//! and runs from the included page. Neither reads module data: the numbers of a page are held to the
+//! crate by `tests.rs` rather than by a doctest.
 //!
 //! ## Outside this crate
 //!
-//! "How do I write an SBML extension" is not a page here: the reference is `examples/extension-example.rs`,
-//! which the [`extension`] module documents, and it is compiled and run by
-//! `tests/extension-example.rs`. The book's overview of the library is
-//! `biodivine-book/src/sbml/index.md`, and its maintainer-facing notes are
-//! `biodivine-book/src/sbml/for-maintainers.md`. The attribution of the specification text these pages adapt
-//! is on the crate's main page and in `README.md`.
+//! "How do I write an SBML extension" is not a page here: the reference is
+//! `examples/extension-example.rs`, which the [`extension`] module documents, and it is compiled and
+//! run by `tests/extension-example.rs`. Both are part of the repository rather than of the package.
+//! The Biodivine book, a repository of its own, teaches the library and the standard together in
+//! Rust and in Python. The attribution of the specification text these pages adapt is on the crate's
+//! main page and in `README.md`.
 //!
 /// What SBML consists of, and where this crate implements it.
 #[doc = include_str!("../docs/design/specification.md")]
@@ -59,12 +73,6 @@ pub mod specification {}
 pub mod design {}
 
 /// Every Level 3 package in one row, with the decision behind it.
-///
-/// The page is the overview the other two route to: [`specification`] says what SBML consists of,
-/// [`rule_coverage`] says which rules are implemented, and this page says which packages are typed at
-/// all and why the ones that are not were left out. Its numbers are checked against the rule table,
-/// `validated-rules.txt` and the coverage matrix by `tests::the_page_numbers_are_the_crate_numbers`, so
-/// a package commit that forgets the page fails the test run.
 #[doc = include_str!("../docs/design/package-coverage.md")]
 pub mod package_coverage {}
 
@@ -165,9 +173,6 @@ pub mod package_coverage {}
 pub mod validation {}
 
 /// Which specification rules this crate implements, per level and package, with the gaps named.
-///
-/// The page is generated: `scripts/gen_rule_coverage_doc.py` renders it from
-/// `spec-coverage/rules.csv`, and `scripts/verify.sh` fails when the file is out of date.
 #[doc = include_str!("../docs/design/rule-coverage.md")]
 pub mod rule_coverage {}
 
