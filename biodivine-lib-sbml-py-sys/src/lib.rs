@@ -21,6 +21,10 @@
 //! xml-dom's `Document` underneath. Python therefore sees one `Element` class rather than one per
 //! library, and passing an element from one library's API to the other's works.
 //!
+//! The crate's [`README.md`](https://github.com/sybila/biodivine-lib-sbml/blob/main/biodivine-lib-sbml-py-sys/README.md)
+//! is the short page for a consumer: what the crate is, how to read a flattened accessor and a
+//! borrowed view, and where `BINDINGS.md` and `__sbml_manifest__` live.
+//!
 //! # The rules this layer follows
 //!
 //! * **[`BINDINGS.md`](https://github.com/sybila/biodivine-lib-sbml/blob/main/biodivine-lib-sbml-py-sys/BINDINGS.md)

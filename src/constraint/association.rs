@@ -57,13 +57,7 @@ impl XmlNamedSubtype<Association> for And {}
 impl And {
     /// The operands of this `<and>` element, as a list of [`Association`].
     ///
-    /// An `<and>` relates two or more associations (rule `fbc-21003`), and the specification writes
-    /// them as its direct child elements, whatever their kind: a list over the `<and>` itself is
-    /// the whole content model, the same view the three operand accessors of
-    /// [`GeneProductAssociation`](crate::constraint::GeneProductAssociation) hand out for the
-    /// association's single operand. Each item is one operand, and `try_cast_from_super` on it says
-    /// which of the three kinds it is; the operands of a nested operator are reached the same way
-    /// from that item's cast.
+    /// An `<and>` relates two or more associations (rule `fbc-21003`), and the specification writes them as its direct child elements, whatever their kind: a list over the `<and>` itself is the whole content model, the same view the three operand accessors of [`GeneProductAssociation`](crate::constraint::GeneProductAssociation) hand out for the single operand of the association. Each item is one operand, and `try_cast_from_super` on it says which of the three kinds it is; the operands of a nested operator are reached the same way from the cast of that item.
     pub fn associations(&self) -> XmlList<Association> {
         XmlList::from(self.xml_element().clone())
     }
@@ -79,13 +73,7 @@ impl XmlNamedSubtype<Association> for Or {}
 impl Or {
     /// The operands of this `<or>` element, as a list of [`Association`].
     ///
-    /// An `<or>` relates two or more associations (rule `fbc-21103`), and the specification writes
-    /// them as its direct child elements, whatever their kind: a list over the `<or>` itself is
-    /// the whole content model, the same view the three operand accessors of
-    /// [`GeneProductAssociation`](crate::constraint::GeneProductAssociation) hand out for the
-    /// association's single operand. Each item is one operand, and `try_cast_from_super` on it says
-    /// which of the three kinds it is; the operands of a nested operator are reached the same way
-    /// from that item's cast.
+    /// An `<or>` relates two or more associations (rule `fbc-21103`), and the specification writes them as its direct child elements, whatever their kind: a list over the `<or>` itself is the whole content model, the same view the three operand accessors of [`GeneProductAssociation`](crate::constraint::GeneProductAssociation) hand out for the single operand of the association. Each item is one operand, and `try_cast_from_super` on it says which of the three kinds it is; the operands of a nested operator are reached the same way from the cast of that item.
     pub fn associations(&self) -> XmlList<Association> {
         XmlList::from(self.xml_element().clone())
     }
