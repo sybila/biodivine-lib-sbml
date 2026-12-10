@@ -53,11 +53,23 @@ jobs:
       # on a synthetic appendix, without the specification checkout.
       - run: python3 scripts/spec_coverage.py --self-test
 
+  # The root package's tests do not run the proc-macro crate's compile-fail cases. The diagnostic
+  # snapshots are recorded with the pinned Rust toolchain, as in scripts/verify.sh.
+  macro-diagnostics:
+    name: Macro diagnostics
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - run: cargo test -p biodivine-lib-sbml-macros
+
   # The Python bindings of this repository are generated artifacts (`BINDINGS.md` and the wrapper
   # sources under `biodivine-lib-sbml-py-sys/src/generated/`), and `make bindings` checks both
   # against the public surface of the library - the same gate `scripts/verify.sh` runs locally.
   # The wrapper crate is never published and its own tests need an embedded interpreter, so this
-  # job runs only the regeneration check, which needs rustdoc and `python3` and nothing else.
+  # job runs the regeneration check with rustdoc, rustfmt, and `python3`.
   bindings:
     name: Python bindings
     runs-on: ubuntu-latest
@@ -66,6 +78,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ env.RUST_VERSION }}
+          components: rustfmt
       - run: make bindings
 
   # Runs the SBML syntactic test suite with the rules this crate checks (`validated-rules.txt`):
