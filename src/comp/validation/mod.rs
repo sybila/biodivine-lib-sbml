@@ -92,7 +92,7 @@ use crate::core::validation::type_check::{
     required_children_are_withdrawn, validate_allowed_children, validate_required_children,
     validate_unique_children,
 };
-use crate::validation::is_package_element;
+use crate::validation::{declares_package_namespace, is_package_element};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -195,13 +195,7 @@ pub(crate) fn validate_comp(
 /// package's published namespaces on the root. The attribute itself is then read in that namespace,
 /// so a document that spells comp with a prefix of its own is checked just the same.
 fn check_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    let declared = root
-        .element()
-        .namespace_declarations()
-        .into_values()
-        .flatten()
-        .any(|binding| is_package_namespace_of(binding.uri(), NS_COMP.0));
-    if !declared || comp_attribute(root, "required").is_some() {
+    if !declares_package_namespace(root, NS_COMP.0) || comp_attribute(root, "required").is_some() {
         return;
     }
     let message = "The document uses the Hierarchical Model Composition package but the <sbml> \
