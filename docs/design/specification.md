@@ -107,7 +107,7 @@ identifier cannot be confused with a free-form string.
 | the extension packages with typed support | `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual`, `req`: [`arrays`](crate::arrays), [`comp`](crate::comp), [`distrib`](crate::distrib), [`dyn`](crate::dyn), [`constraint`](crate::constraint) (FBC), [`groups`](crate::groups), [`layout`](crate::layout), [`multi`](crate::multi), [`qual`](crate::qual), [`req`](crate::req) |
 | a package written outside this crate | [`extension`](crate::extension): the cast to a package's view and the injection of its rules |
 | the XML document itself | [`xml`](crate::xml), a thin layer over [`biodivine_lib_xml_dom`] |
-| the conformance rules | [`Sbml::validate`](crate::Sbml::validate), [`RuleSet`](crate::RuleSet), [`SbmlIssue`](crate::SbmlIssue); how to read the report: [`validation`](crate::documentation::validation) |
+| the specification rules | [`Sbml::validate`](crate::Sbml::validate), [`RuleSet`](crate::RuleSet), [`SbmlIssue`](crate::SbmlIssue); how to read the report: [`validation`](crate::documentation::validation) |
 | which rules are implemented | [`documentation::rule_coverage`](crate::documentation::rule_coverage) |
 
 A document is read as it is written: the XML tree is a verbatim view of the source, so a read, edit

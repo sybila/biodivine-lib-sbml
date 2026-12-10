@@ -531,8 +531,9 @@ crate rather than about the document, and moving them would have meant a second 
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
 reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
-tests`, which holds 2 501 of the file's 2 830 lines - 88.4 % of it (`wc -l src/lib.rs` less the line
-number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints). It is the crate's end-to-end test
+tests`, which holds 2 501 of the file's 2 843 lines - 88.0 % of it (`wc -l src/lib.rs` less the line
+number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the line the block opens
+on). It is the crate's end-to-end test
 suite, and its tests read, edit, validate and re-read whole documents, which is why they belong to
 the container and to the crate rather than to any module below it. Moving that module into a file of
 its own, or into `tests/`, is audit reject R1 and stays rejected: it would
@@ -613,7 +614,9 @@ there is a policy rather than an accident:
 * an intra-doc link gets an explicit target only where the bare label does not resolve - an explicit
   target on a label that resolves is itself a rustdoc error (`redundant_explicit_links`), so the crate
   cannot drift into belt-and-braces linking;
-* `#![warn(missing_docs)]` makes an undocumented public item a build failure, and the doc sentences of
+* `#![deny(missing_docs)]` and `#![deny(rustdoc::broken_intra_doc_links)]` make an undocumented
+  public item and a broken intra-doc link build failures whatever flags a build passes - the
+  guarantee is a property of the crate rather than of the gate - and the doc sentences of
   the typed accessors are re-derived from the code by a test, so a sentence that names the wrong
   attribute or the wrong element fails `cargo test` rather than misleading a reader.
 
