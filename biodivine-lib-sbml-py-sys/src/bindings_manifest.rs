@@ -489,8 +489,9 @@ const HAND_WRITTEN: &[(&str, &str)] = &[
 /// with the reason it exists.
 ///
 /// A name is declared only if the manifest does not already bind it, so the list stays minimal and
-/// the census's disjointness check keeps it that way. The families, with their counts at the time
-/// of writing (the test asserts the exact counts of the literal families and of the companion pin):
+/// the census's disjointness check keeps it that way. The families, with their counts (the test
+/// asserts every count this table states, so a family that grows or shrinks reds there and the
+/// table moves with it or the test is red):
 ///
 /// | family | names | source of the names |
 /// | --- | --- | --- |
@@ -506,6 +507,7 @@ fn python_only(
 ) -> Vec<PythonOnly> {
     let mut declared = Vec::new();
     let mut companions = 0;
+    let mut declared_companions = 0;
     // The get-or-create half of a flattened child or list accessor. `gen_wrappers.py` emits it
     // beside the getter, so it is justified by the accessor it belongs to - and the census below
     // fails if a companion has no bound accessor.
@@ -527,6 +529,7 @@ fn python_only(
         if bound.contains(name) {
             continue;
         }
+        declared_companions += 1;
         declared.push(PythonOnly {
             name: name.clone(),
             reason: format!(
@@ -580,6 +583,42 @@ fn python_only(
             reason: reason.to_string(),
         });
     }
+    // The doc table's counts, re-derived rather than trusted: AGENTS.md's convention for a number
+    // stated in documentation is that a test re-derives it where one can. The two families' sets
+    // are already pinned bidirectionally by the census test (a listed name the module lost, and a
+    // module name no row covers, both red); these assertions pin the COUNTS the table states, so
+    // the table cannot drift from the literals it documents. The declared-companion count is the
+    // one a `child` row could silently shrink: binding a companion needs no declaration, so the
+    // census alone would not notice the table's 830 going stale.
+    let bound_companions = companions - declared_companions;
+    assert_eq!(
+        declared_companions, 830,
+        "the table states 830 declared `create_*` companions (of {companions} total, the other \
+         {bound_companions} named by a `child` row), {declared_companions} are declared: a \
+         companion appeared, vanished, or changed the row that binds it - the table and this \
+         number move together or the test is red"
+    );
+    assert_eq!(
+        MATH_NODE_KINDS.len(),
+        58,
+        "the table states 58 `MathNodeKind` element kinds, the list holds {}: a kind appeared or \
+         vanished - the table and this number move together or the test is red",
+        MATH_NODE_KINDS.len()
+    );
+    assert_eq!(
+        HAND_WRITTEN.len(),
+        8,
+        "the table states 8 hand-written members, the list holds {}: a member appeared or \
+         vanished - the table and this number move together or the test is red",
+        HAND_WRITTEN.len()
+    );
+    assert_eq!(
+        declared.len(),
+        931,
+        "the table states 931 declared Python-only names in total, the list holds {}: a family \
+         grew or shrank - the table and this number move together or the test is red",
+        declared.len()
+    );
     declared
 }
 
