@@ -702,8 +702,9 @@ MathML modules of the specification agree with that reading: `sbml-mathml-v2.rng
 ## D15 - The list iterator is opaque, and the list still iterates by reference
 
 `XmlList::iter` returns `impl Iterator<Item = Type> + '_` rather than a named iterator type. The
-concrete type stays a `pub` declaration in a private module, so it has no public path and no caller
-can write it down (#87). The reason is that a return type is a promise: every method of a named type
+concrete type stays a `pub` declaration in a private module, so it has no public path, and a caller
+can only write it down through the projection `<&XmlList<Type> as IntoIterator>::IntoIter`, which is
+what its documentation tells them to do (#87). The reason is that a return type is a promise: every method of a named type
 enters the public surface, has to be classified in `BINDINGS.md`, and cannot be removed without a
 breaking change - while the only thing `iter` promises is an iterator over the list's items, which is
 exactly what the signature now says.
