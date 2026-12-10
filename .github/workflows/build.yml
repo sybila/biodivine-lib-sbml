@@ -220,6 +220,9 @@ jobs:
       # `validated-rules.txt` also holds comments and disabled rules; only the bare rule ids are
       # passed to the harness (the same filter as `make examples` and `scripts/verify.sh`).
       - run: |
+          # The harness takes one argument per rule id, so the word splitting of the substitution
+          # is the point - the same deliberate split `scripts/verify.sh` performs with a variable.
+          # shellcheck disable=SC2046
           cargo run --release --example test-suite-syntactic -- \
             $(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt | tr '\n' ' ')
       # The whole-corpus gates of `scripts/verify.sh`, which need the corpus this job already
