@@ -578,9 +578,9 @@ const SYMBOL_ARITIES: &[(&str, &str, Arity)] = &[
 /// ### Rules distrib-10250 to distrib-10254
 /// The number of arguments a distribution symbol takes.
 ///
-/// The five rules state, between them, four different arities: the twelve symbols are partitioned
+/// The five rules state, between them, five different arities: the twelve symbols are partitioned
 /// into `2 or 4`, `2`, `1`, `1, 2 or 4` and `1 or 3` arguments. The table above is that partition,
-/// with the first allowed count of each row, and the allowed sets are the `SYMBOL_ARITIES` rows:
+/// with the rule of each symbol, and the permitted sets are the [`Arity`] rows:
 /// `distribution.2` reads two arguments, `distribution.2-or-4` two or four, and so on.
 fn check_symbol_arity(
     root: &XmlElement,
@@ -642,9 +642,9 @@ fn symbol_arity_of(url: &str) -> Option<(&'static str, Arity)> {
 
 /// The number of arguments a distribution symbol permits.
 ///
-/// The four variants are the four distinct groups the five rules state; two rules share a variant
-/// because "exactly two" (rule `distrib-10251`) and "exactly one" (rule `distrib-10252`) are the same
-/// condition with a different count.
+/// The five variants are the five distinct groups the five rules state, one variant per rule:
+/// "exactly two" (rule `distrib-10251`) and "exactly one" (rule `distrib-10252`) are different
+/// conditions, and each has a variant of its own.
 #[derive(Copy, Clone, Eq, PartialEq)]
 enum Arity {
     /// One argument (rule `distrib-10252`).
