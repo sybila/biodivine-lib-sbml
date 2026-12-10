@@ -760,8 +760,9 @@ let species: Species = model.species().get().unwrap().get(0);
 assert!(!species.constant().get());
 ```
 
-(The block is the body of `examples/verify-doc-example.rs`, which is compiled and run with the crate
-rather than being a doctest, because `VALIDATION.md` is not Rust documentation.)
+(The block is the read-and-assert core of `examples/verify-doc-example.rs` without its `fn main`
+wrapper and its two output lines; the program is compiled and run with the crate rather than being
+a doctest, because `VALIDATION.md` is not Rust documentation.)
 
 The same applies to `compartment@constant` and `parameter@constant` (default `true`),
 `reaction@reversible` (`true`) and `unit@exponent`/`@scale`/`@multiplier` (`1`/`0`/`1`), which are the
