@@ -536,7 +536,7 @@ crate rather than about the document, and moving them would have meant a second 
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
 reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
-tests`, which holds 2 501 of the file's 2 843 lines - 88.0 % of it (`wc -l src/lib.rs` less the line
+tests`, which holds 2 501 of the file's 2 851 lines - 87.7 % of it (`wc -l src/lib.rs` less the line
 number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the line the block opens
 on). It is the crate's end-to-end test
 suite, and its tests read, edit, validate and re-read whole documents, which is why they belong to

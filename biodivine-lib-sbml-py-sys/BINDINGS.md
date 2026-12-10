@@ -123,9 +123,9 @@ Two items are classified by an explicit exception rather than by a rule, because
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6722 items** in total, of which **3345 are bound** and **3377 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6731 items** in total, of which **3345 are bound** and **3386 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **6183** items are counted in the `items` column of the table above, **38** are the explicit exceptions and **539** are members of a type that is not bound, which inherit the row of their type. The three numbers count **38** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6183 + 38 + 539 - 38 = 6722.
+The three parts add up to that total: **6183** items are counted in the `items` column of the table above, **38** are the explicit exceptions and **548** are members of a type that is not bound, which inherit the row of their type. The three numbers count **38** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6183 + 38 + 548 - 38 = 6731.
 
 The second, independent measure is a scan of the crate sources, which finds 649 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 53 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
@@ -6326,6 +6326,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::Child::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::Child::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::Child::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::Child::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::Child::from` | method (From) | not bound | - | `view-struct` |
 | `xml::Child::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::Child::into` | method (Into) | not bound | - | `view-struct` |
@@ -6401,6 +6402,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::DynamicChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::DynamicChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::DynamicChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::DynamicChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::DynamicChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::DynamicChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::DynamicChild::into` | method (Into) | not bound | - | `view-struct` |
@@ -6440,6 +6442,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::OptionalChild::clear` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalChild::ensure` | method (XmlChildDefault) | not bound | - | `view-struct` |
+| `xml::OptionalChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::OptionalChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::OptionalChild::get` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalChild::get_or_create` | method (XmlChildDefault) | not bound | - | `view-struct` |
@@ -6463,6 +6466,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::OptionalDynamicChild::clear` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::ensure` | method (XmlChildDefault) | not bound | - | `view-struct` |
+| `xml::OptionalDynamicChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::get` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::get_or_create` | method (XmlChildDefault) | not bound | - | `view-struct` |
@@ -6530,6 +6534,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::OptionalSbmlChild::clear` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::ensure` | method (XmlChildDefault) | not bound | - | `view-struct` |
+| `xml::OptionalSbmlChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::get` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::get_or_create` | method (XmlChildDefault) | not bound | - | `view-struct` |
@@ -6596,6 +6601,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::RequiredChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::RequiredChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::RequiredChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::RequiredChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::RequiredChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::RequiredChild::get` | method (RequiredXmlChild) | not bound | - | `view-struct` |
 | `xml::RequiredChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
@@ -6615,6 +6621,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::RequiredDynamicChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::RequiredDynamicChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::get` | method (RequiredXmlChild) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
@@ -6676,6 +6683,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::RequiredSbmlChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::RequiredSbmlChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::get` | method (RequiredXmlChild) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
@@ -6718,6 +6726,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::SbmlChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::SbmlChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::SbmlChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::SbmlChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::SbmlChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::SbmlChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::SbmlChild::into` | method (Into) | not bound | - | `view-struct` |

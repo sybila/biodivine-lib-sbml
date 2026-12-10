@@ -263,3 +263,37 @@ impl<T: XmlWrapper> SbmlChild<'_, T> {
         qualified_name(resolved, name)
     }
 }
+
+/// Writes the tag of the element the child is looked up on and the child's name.
+///
+/// The element itself, the alternate spellings and the object-model flag are not printed: a child
+/// is a handle on one element of a document, and the tag plus the name identify it. The
+/// implementation is hand-written rather than derived: a derived one would require `T: Debug`, and
+/// `T` is the *element* type of the view, which has nothing to do with whether the accessor can be
+/// printed. The `..` that ends the output stands for the parts that were not printed.
+impl<'a, T: XmlWrapper> std::fmt::Debug for SbmlChild<'a, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SbmlChild")
+            .field("element", &self.parent.tag_name())
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Writes the name of the wrapper and the child view it holds.
+///
+/// See [`SbmlChild`]'s implementation for why these are hand-written.
+impl<'a, T: XmlWrapper> std::fmt::Debug for OptionalSbmlChild<'a, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("OptionalSbmlChild").field(&self.0).finish()
+    }
+}
+
+/// Writes the name of the wrapper and the child view it holds.
+///
+/// See [`SbmlChild`]'s implementation for why these are hand-written.
+impl<'a, T: XmlWrapper> std::fmt::Debug for RequiredSbmlChild<'a, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("RequiredSbmlChild").field(&self.0).finish()
+    }
+}

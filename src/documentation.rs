@@ -1,3 +1,11 @@
+// One lint allowance, and it is a consequence of the crate root re-exporting four of the five
+// documentation pages ([`design`], [`package_coverage`], [`rule_coverage`] and [`specification`]):
+// a bare page label in this module's own documentation then resolves to the same page as the
+// explicit `crate::documentation::<page>` target, which is what `rustdoc::redundant_explicit_links`
+// calls redundant. The redundancy is deliberate here: the page table's targets are pinned to the
+// module tree by `tests::the_page_is_a_documentation_module`, and a label that stops resolving
+// fails the doc build's broken-link deny instead.
+#![allow(rustdoc::redundant_explicit_links)]
 //! ## Overview
 //!
 //! This module is documentation rather than API. It exists so that the reasoning behind the library
@@ -27,12 +35,12 @@
 //!
 //! ## Where to start
 //!
-//! Read [`specification`](crate::documentation::specification) first: it is the map from the
-//! standard to this crate. Then [`package_coverage`](crate::documentation::package_coverage), which
+//! Read [`specification`] first: it is the map from the
+//! standard to this crate. Then [`package_coverage`], which
 //! is the answer to "is the part of SBML I need supported", and
-//! [`rule_coverage`](crate::documentation::rule_coverage) for the per-rule detail behind that
+//! [`rule_coverage`] for the per-rule detail behind that
 //! answer. [`validation`](crate::documentation::validation) is the page a reader needs once a report
-//! is in front of them, and [`design`](crate::documentation::design) is for a reader who wants to
+//! is in front of them, and [`design`] is for a reader who wants to
 //! know why the library is built this way, or who is about to change it.
 //!
 //! Every number in these pages is anchored to something a reader can re-derive. The coverage matrix
@@ -53,7 +61,7 @@
 //!
 //! This module carries two doctests, and each is a page's own example: the report example of
 //! [`validation`](crate::documentation::validation), and the document-resolution example of
-//! [`design`](crate::documentation::design), which is the `rust` block of `docs/design/decisions.md`
+//! [`design`], which is the `rust` block of `docs/design/decisions.md`
 //! and runs from the included page. Neither reads module data: the numbers of a page are held to the
 //! crate by `tests.rs` rather than by a doctest.
 //!
