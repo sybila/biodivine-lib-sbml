@@ -198,7 +198,10 @@ def ensure_public_docs(doc_root: str) -> None:
     report the committed wrappers as stale. `cargo doc --no-deps` is a no-op when the documentation
     is current.
     """
-    crate = os.path.dirname(os.path.dirname(doc_root))
+    # `doc_root` is `<crate>/target/doc/<crate_name>`: three dirnames reach the crate directory,
+    # the one place `cargo doc` can run from (two stop at `<crate>/target` and make cargo walk up
+    # to the manifest by accident - ledger #204).
+    crate = os.path.dirname(os.path.dirname(os.path.dirname(doc_root)))
     try:
         subprocess.run(
             ["cargo", "doc", "--no-deps"],

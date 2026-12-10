@@ -95,7 +95,11 @@ def ensure_public_docs(doc_root: str) -> None:
     committed files. `cargo doc --no-deps` is a no-op when the documentation is current, so the cost
     of being explicit is one freshness check.
     """
-    crate = os.path.dirname(doc_root)  # `<crate>/target/doc` -> `<crate>`
+    # `doc_root` is `<crate>/target/doc/<crate_name>`: three dirnames reach the crate directory,
+    # the one place `cargo doc` can run from (two stop at `<crate>/target`, which exists only once
+    # a build has started and makes cargo walk up to the manifest by accident - ledger #204).
+    crate = os.path.dirname(doc_root)
+    crate = os.path.dirname(crate)
     crate = os.path.dirname(crate)
     try:
         subprocess.run(
