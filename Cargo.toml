@@ -17,8 +17,10 @@ repository = "https://github.com/sybila/biodivine-lib-sbml"
 # documents under `docs/design/` and the figures under `docs-images/` stay, because rustdoc
 # includes them (`include_str!`, `embed_doc_image`). The examples and the integration tests are
 # development tooling as well: the examples read the fixtures of `test-inputs/` and the corpus of
-# `syntactic/`, and the corpus walk (`tests/corpus.rs`) needs the `sbml-test-suite` dev-dependency,
-# which cannot be published (`publish = false`). The two files the crate's own test modules
+# `syntactic/`, the corpus walk (`tests/corpus.rs`) needs the `sbml-test-suite` dev-dependency,
+# which cannot be published (`publish = false`), and `tests/doc_sync.rs` reads the repository's own
+# documentation material (the README's program and install blocks, the design pages, the recorded
+# corpus baseline), none of it package content. The two files the crate's own test modules
 # `include_str!` (`spec-coverage/rules.csv` and `validated-rules.txt`) stay for the same reason as
 # the design pages: the packaged crate's tests cannot compile without them.
 #
