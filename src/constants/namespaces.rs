@@ -329,17 +329,22 @@ pub const URL_PACKAGE_MULTI: &str = "http://www.sbml.org/sbml/level3/version1/mu
 /// Species** package.
 ///
 /// The package has one namespace, and the URL never changed while the specification went through
-/// sixteen released revisions (1.0.1 to 1.1.2): the released documents, the two RelaxNG schemas
-/// (`RelaxNG/sbml-multi/sbml-multi.rng:16` and its MathML companion `mml-multi.rng`) and every
-/// rule of the validation appendix state this one URL. 146 documents of the compared corpus halves
-/// bind it, and every one of them is a Level 3 Version 1 document.
+/// the sixteen revisions of its own history: the drafts 1.0.1 to 1.0.7 (with the two minor document
+/// updates 1.0.5.1 and 1.0.6.1), the five candidates 1.1.rc1 to 1.1.rc5, and the releases 1.1.1 and
+/// 1.1.2 - the last of them, the document this crate cites as **Version 1 Release 2**. The released
+/// documents, the two RelaxNG schemas (`RelaxNG/sbml-multi/sbml-multi.rng:16` and its MathML
+/// companion `mml-multi.rng`) and every rule of the validation appendix state this one URL. 146
+/// documents of the compared corpus halves bind it, and every one of them is a Level 3 Version 1
+/// document.
 ///
-/// The content model this crate describes is the released 1.1.2 one, because the RelaxNG schema in
-/// this checkout reflects Version 1 Release 0.6 (April 2016) and is behind the released
-/// specification in two places the corpus follows: the schema has no `bindingSiteSpeciesType`
-/// element (the released Section 3.8.7 defines the class), and its `subListOfSpeciesFeatures`
-/// carries `relation` as an *optional* attribute (`RelaxNG/sbml-multi/sbml-multi.rng`) where rule
-/// `multi-21207` of the released specification makes it required (the change came in 1.1.rc5).
+/// The content model this crate describes is the released Version 1 Release 2 one, because the
+/// RelaxNG schema in this checkout reflects Version 1 Release 0.6 (April 2016) and is behind the
+/// released specification in two places the corpus follows: the schema has no
+/// `bindingSiteSpeciesType` element (the released Section 3.8.7 defines the class), and its
+/// `subListOfSpeciesFeatures` carries `relation` as an *optional* attribute
+/// (`RelaxNG/sbml-multi/sbml-multi.rng`) where rule `multi-21207` of the released specification
+/// makes it required (the change came in revision 1.1.rc5 of its history, which has no release
+/// label of its own).
 /// [`crate::multi`] states which document each element's shape was read from.
 pub const MULTI_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_MULTI];
 
