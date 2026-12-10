@@ -96,6 +96,11 @@ pub(crate) enum ValueConstraint {
     /// negative" rule is expressed: the literal values the rule forbids are the negative integers.
     NegativeInteger,
     /// The value must be a floating point number.
+    ///
+    /// The spellings accepted are Rust's, and they are a superset of the specification's XML Schema
+    /// `double`: the three literals that type spells `INF`, `-INF` and `NaN` are read by Rust
+    /// without a special case, and so are `inf`, `infinity` and `1e999`, which the specification
+    /// does not admit. The check can therefore under-report and never over-reports.
     Double,
     /// The value must be a boolean: `true`, `false`, `1` or `0`.
     ///
@@ -1267,7 +1272,9 @@ fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
         // a value that is not an integer at all belongs to the type rule, which is why this is a
         // negative test rather than a positive one.
         ValueConstraint::NegativeInteger => !value.parse::<i64>().is_ok_and(|it| it < 0),
-        ValueConstraint::Double => value.parse::<f64>().is_ok() || spec_double(value),
+        // See the variant: Rust's parser takes the three literals of XML Schema's `double`
+        // (`INF`, `-INF`, `NaN`) along with the rest, so the one call is the whole check.
+        ValueConstraint::Double => value.parse::<f64>().is_ok(),
         ValueConstraint::Boolean => matches!(value, "true" | "false" | "1" | "0"),
         // See the variants: a non-boolean belongs to the type rule, so each of these two is
         // violated by exactly the well-formed booleans that are the wrong one.
@@ -1301,12 +1308,6 @@ fn is_sbml_namespace_url(value: &str) -> bool {
 fn is_package_namespace_url(value: &str) -> bool {
     crate::constants::namespaces::is_well_formed_sbml_namespace(value)
         && !crate::constants::namespaces::is_core_namespace(value)
-}
-
-/// The `double` literals of the specification that Rust's parser does not take: the specification's
-/// data type is XML Schema's `double`, which also admits `INF`, `-INF` and `NaN`.
-fn spec_double(value: &str) -> bool {
-    matches!(value, "INF" | "-INF" | "NaN")
 }
 
 /// Whether the document that owns `element` is bound by `rule`.
