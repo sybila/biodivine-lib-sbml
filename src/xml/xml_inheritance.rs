@@ -80,13 +80,11 @@ pub trait XmlSupertype: XmlWrapper {
     ///
     /// Panics when the cast is unsuccessful; see [XmlSubtype::cast_from_super] for the
     /// condition.
-    ///
-    /// See also [XmlSubtype::cast_from_super].
     fn downcast<Sub: XmlSubtype<Self>>(&self) -> Sub {
         Sub::cast_from_super(self)
     }
 
-    /// Returns `true` if `self` is of type `Sub`, i.e. it can be safely casted to `Sub`.
+    /// Returns `true` if `self` is of type `Sub`, i.e. it can be safely cast to `Sub`.
     fn is_instance<Sub: XmlSubtype<Self>>(&self) -> bool {
         self.try_downcast::<Sub>().is_some()
     }
