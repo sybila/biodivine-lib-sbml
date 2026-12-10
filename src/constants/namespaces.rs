@@ -337,7 +337,7 @@ pub const URL_PACKAGE_MULTI: &str = "http://www.sbml.org/sbml/level3/version1/mu
 /// documents of the compared corpus halves bind it, and every one of them is a Level 3 Version 1
 /// document.
 ///
-/// The content model this crate describes is the released Version 1 Release 2 one, because the
+/// The content model this crate describes is the Version 1 Release 2 one, because the
 /// RelaxNG schema in this checkout reflects Version 1 Release 0.6 (April 2016) and is behind the
 /// released specification in two places the corpus follows: the schema has no
 /// `bindingSiteSpeciesType` element (the released Section 3.8.7 defines the class), and its
