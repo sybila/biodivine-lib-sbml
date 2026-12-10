@@ -14607,14 +14607,16 @@ impl PyUnit {
         ))
     }
 
-    /// The `kind` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `kind` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn kind(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.kind()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `kind` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| value_err(format!("the value of `kind` has no spelling")))
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `kind` attribute; `None` removes it.

@@ -455,29 +455,42 @@ class Generator:
         """The getter/setter pair of one attribute accessor."""
         if value in VALUE_TYPES:
             annotation, get, set_ = VALUE_TYPES[value]
+            if get == "{e}":
+                read = "Ok(value)"
+            else:
+                read = f"Ok(value.map(|value| {get.replace('{e}', 'value')}))"
+            failure = "a value that does not parse raises `ValueError`."
         elif value in ENUM_VALUE_TYPES:
             annotation = ENUM_ANNOTATION
-            get = (
-                f"XmlPropertyType::set(&{'{e}'}).unwrap_or_else(|| "
-                f"panic!(\"the value of `{name}` has a spelling\"))"
-            )
             set_ = (
                 f"{value}::try_get(Some({'{v}'})).map_err(value_err)?"
                 f".ok_or_else(|| value_err(format!(\"invalid value for `{name}`: {{{'{v}'}}}\")))?"
             )
+            # The write-back half of the read. `XmlPropertyType::set` returns `None` when the type
+            # represents the value as a missing attribute, so a document that carries such a value
+            # disagrees with its own type; the getter reports the disagreement with the `ValueError`
+            # it already raises for a value that does not parse, rather than panicking across the
+            # FFI boundary or inventing a spelling (`""` is a value no enum `try_get` parses). This
+            # is the layer's one failure convention for `XmlPropertyType::set` (CS-34): every
+            # generated call either propagates the failure, or - on the write side, below - applies
+            # the contract's own semantics and turns `None` into a cleared attribute.
+            read = (
+                "match value {\n"
+                "            Some(value) => XmlPropertyType::set(&value)\n"
+                f"                .ok_or_else(|| value_err(format!(\"the value of `{name}` has no spelling\")))\n"
+                "                .map(Some),\n"
+                "            None => Ok(None),\n"
+                "        }"
+            )
+            failure = "a value that does not parse raises `ValueError`, and so does one the type cannot spell."
         else:
             return ""
-        map_suffix = (
-            ""
-            if get == "{e}"
-            else ".map(|value| " + get.replace("{e}", "value") + ")"
-        )
         member_code = f'''
-    /// The `{name}` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `{name}` attribute, or `None` when it is missing; {failure}
     #[getter]
     fn {name}(&self) -> PyResult<Option<{annotation}>> {{
         let value = XmlProperty::get_checked(&{call}).map_err(value_err)?;
-        Ok(value{map_suffix})
+        {read}
     }}
 
     /// Sets the `{name}` attribute; `None` removes it.
@@ -1037,11 +1050,17 @@ class Generator:
 '''
                 return
         if returns in ENUM_VALUE_TYPES:
+            # One failure convention for `XmlPropertyType::set` (CS-34): a value the type spells
+            # as a missing attribute is reported as the `ValueError` this getter raises, not as an
+            # invented empty string - `""` is a value no enum `try_get` parses, so handing it back
+            # would break the class's own round-trip.
             member.code = f'''
-    /// The `{name}` of this object, as the string spelling the document uses.
+    /// The `{name}` of this object, as the string spelling the document uses; it raises
+    /// `ValueError` if the value has no spelling.
     #[getter]
-    fn {name}(&self) -> String {{
-        XmlPropertyType::set(&{call}).unwrap_or_default()
+    fn {name}(&self) -> PyResult<String> {{
+        XmlPropertyType::set(&{call})
+            .ok_or_else(|| value_err(format!("the value of `{name}` has no spelling")))
     }}
 '''
             return
@@ -1240,9 +1259,10 @@ class Generator:
         lines.append("//! A class here is a namespace of string constants: it has no constructor, so")
         lines.append("//! there is no instance to represent and `__repr__` is deliberately not defined.")
         lines.append("")
-        lines.append("use pyo3::prelude::*;")
+        lines.append("use crate::error::value_err;")
         lines.append("")
         lines.append("use biodivine_lib_sbml::xml::XmlPropertyType;")
+        lines.append("use pyo3::prelude::*;")
         enums = self.value_enums()
         # The classes the hand-written MathML module provides are skipped: `MathOperator`,
         # `MathConstant`, `MathSymbol`, `MathArity`, `MathNodeKind`, `RuleKind` and
@@ -1274,20 +1294,29 @@ class Generator:
                 lines.append(f"    /// The `{variant}` value of the enumeration.")
                 lines.append("    #[classattr]")
                 lines.append(f'    #[pyo3(name = "{constant}")]')
-                lines.append(f"    fn {snake_case(variant)}() -> String {{")
+                # One failure convention for `XmlPropertyType::set` (CS-34): the constant reports
+                # a variant the type spells as a missing attribute instead of returning the empty
+                # string, which is a value no enum `try_get` parses and would break the class's
+                # own round-trip. The raise is unreachable for every current variant (no
+                # `XmlPropertyType::set` implementation returns `None`); it is the convention for
+                # the next one.
+                lines.append(f"    fn {snake_case(variant)}() -> PyResult<String> {{")
                 lines.append(
                     f"        XmlPropertyType::set(&{rust_path(path)}::{variant})"
-                    ".unwrap_or_default()"
+                    f'\n            .ok_or_else(|| value_err(format!("the value of `{variant}` has no spelling")))'
                 )
                 lines.append("    }")
             lines.append("")
             lines.append("    /// Every value of the enumeration, as the strings the document uses.")
             lines.append("    #[classattr]")
             lines.append('    #[pyo3(name = "ALL")]')
-            lines.append("    fn all_values() -> Vec<String> {")
+            lines.append("    fn all_values() -> PyResult<Vec<String>> {")
             lines.append(f"        [{', '.join(f'{rust_path(path)}::{variant}' for variant in sorted(variants))}]")
             lines.append("            .into_iter()")
-            lines.append("            .map(|value| XmlPropertyType::set(&value).unwrap_or_default())")
+            lines.append(
+                f'            .map(|value| XmlPropertyType::set(&value)\n'
+                f'                .ok_or_else(|| value_err(format!("a value of `{name}` has no spelling"))))'
+            )
             lines.append("            .collect()")
             lines.append("    }")
             lines.append("")
@@ -1299,9 +1328,9 @@ class Generator:
             lines.append("")
             lines.append("    /// The value a document spells `name`, or `None` when the enumeration has no such value.")
             lines.append("    #[staticmethod]")
-            lines.append("    fn from_name(name: &str) -> Option<String> {")
-            lines.append("        let known = Self::all_values();")
-            lines.append("        known.into_iter().find(|value| value == name)")
+            lines.append("    fn from_name(name: &str) -> PyResult<Option<String>> {")
+            lines.append("        let known = Self::all_values()?;")
+            lines.append("        Ok(known.into_iter().find(|value| value == name))")
             lines.append("    }")
             lines.append("}")
             lines.append("")

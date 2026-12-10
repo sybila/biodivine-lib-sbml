@@ -1954,14 +1954,16 @@ impl PyQualInput {
         Ok(())
     }
 
-    /// The `sign` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `sign` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn sign(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.sign()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `sign` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| value_err(format!("the value of `sign` has no spelling")))
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `sign` attribute; `None` removes it.
@@ -2008,14 +2010,18 @@ impl PyQualInput {
         Ok(())
     }
 
-    /// The `transition_effect` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `transition_effect` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn transition_effect(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.transition_effect()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `transition_effect` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| {
+                    value_err(format!("the value of `transition_effect` has no spelling"))
+                })
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `transition_effect` attribute; `None` removes it.
@@ -2673,14 +2679,18 @@ impl PyQualOutput {
         Ok(())
     }
 
-    /// The `transition_effect` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `transition_effect` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn transition_effect(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.transition_effect()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `transition_effect` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| {
+                    value_err(format!("the value of `transition_effect` has no spelling"))
+                })
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `transition_effect` attribute; `None` removes it.
