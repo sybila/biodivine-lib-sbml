@@ -439,7 +439,7 @@ The remedy is measured rather than clever, and it is three separate things:
   manifest, so a `#[cfg(test)]` module in `src/` that imports it cannot compile in the package no
   matter how the `tests` entry is spelled.
 
-`cargo test` in the unpacked `.crate` now compiles and runs: 553 of the library's 680 tests pass and
+`cargo test` in the unpacked `.crate` now compiles and runs: 554 of the library's 681 tests pass and
 127 fail, and every one of those 127 reads a document from `test-inputs/`. That directory is
 deliberately not shipped and this entry does not change it: `test-inputs/README.md` accounts for
 all 73 of its files: it records the source and the SHA-256 of 30 of them (27 of them verbatim

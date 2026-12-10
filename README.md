@@ -145,12 +145,12 @@ You can learn more about the library API in [the official documentation](https:/
 Two limits come from the crate's file set rather than from the library, and a reader of the packaged
 crate meets both.
 
-**The packaged crate's own test run is not green.** 127 of the crate's 680 tests read a document from
+**The packaged crate's own test run is not green.** 127 of the crate's 681 tests read a document from
 `test-inputs/`, and that directory does not ship: the fixtures are other people's documents with no
 licence grant attached, so redistributing them is not a decision this manifest can make. The figure
 is the one recorded under decision D11 in
 [the design page](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/design/index.html)
-and is not re-measured for this page; in a clone of the repository, all 680 pass.
+and is not re-measured for this page; in a clone of the repository, all 681 pass.
 
 **The examples are in the repository, not in the crate.** The programs above and the tools of this
 project's measurements live in `examples/`, which is development material: `cargo run --example`

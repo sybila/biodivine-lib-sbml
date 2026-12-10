@@ -63,7 +63,8 @@ impl PySbml {
     ///
     /// Raises:
     ///     SbmlXmlError: if the string is not a well-formed XML 1.0 document with a single root
-    ///         element, or if it declares an encoding other than UTF-8.
+    ///         element, or if it declares an encoding other than UTF-8. The message reports what
+    ///         was refused, not where: the XML layer surfaces no line or column.
     ///     BaseException: whatever a Python signal handler raises to interrupt a long parse.
     #[staticmethod]
     fn read_str(py: Python<'_>, source: &str) -> PyResult<PySbml> {
@@ -81,7 +82,8 @@ impl PySbml {
     ///
     /// Raises:
     ///     ValueError: if the path is not valid UTF-8.
-    ///     SbmlXmlError: if the file is not a well-formed XML document.
+    ///     SbmlXmlError: if the file is not a well-formed XML document. As for `read_str`, the
+    ///         message reports what was refused, not where.
     ///     SbmlIoError: if the file cannot be read.
     #[staticmethod]
     fn read_path(py: Python<'_>, path: PathBuf) -> PyResult<PySbml> {

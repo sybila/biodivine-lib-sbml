@@ -28,6 +28,13 @@
 //! Every class derives from `SbmlError`, which derives from `Exception`, matching the wrapping of
 //! the XML DOM library: an SBML failure is distinguished by its class, not by the base class, and a
 //! caller that wants them all catches `SbmlError`.
+//!
+//! An exception carries the message of the Rust error it was mapped from, and nothing else:
+//! `to_py_err` does not chain the error's source into Python (`__cause__` stays unset), because
+//! the sources carry no information beyond their message. `XmlError` in particular has no
+//! position of any kind — no line, no column — so a message that located a malformed document is
+//! not something this crate can produce, and the docstrings of `SbmlXmlError` and of
+//! `Sbml.read_str`/`Sbml.read_path` say so instead of promising a position.
 
 use biodivine_lib_sbml::SbmlError as RustSbmlError;
 use pyo3::create_exception;
@@ -44,7 +51,9 @@ create_exception!(
     biodivine_sys.sbml,
     SbmlXmlError,
     SbmlError,
-    "The document could not be parsed or serialized as XML."
+    "The document could not be parsed or serialized as XML. The message is the XML layer's own \
+     report of what it refused; it carries no position in the document (no line or column), \
+     because the XML layer surfaces none."
 );
 create_exception!(
     biodivine_sys.sbml,

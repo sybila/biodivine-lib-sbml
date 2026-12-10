@@ -33,6 +33,12 @@ pub enum SbmlIssueSeverity {
 /// [element](SbmlIssue::element) it was found on and a human-readable
 /// [message](SbmlIssue::message) that explains the problem.
 ///
+/// The message describes *what* is wrong; the element says *which* object. It does not embed the
+/// identity of the object — not its `id`, not any other attribute — so a document that carries
+/// forty species of one kind is located through [`SbmlIssue::element`]: the issue carries the
+/// very element the rule was reported on, and for an SBML object the `id` is readable from it
+/// (through the element's attributes, or through the typed wrapper of the element).
+///
 /// The rule id, the kind and the severity are not construction parameters: an issue is built by
 /// [`SbmlIssue::new`] (or [`SbmlIssue::new_in`] for a rule set of an extension), which reads them
 /// from the [`RuleDescriptor`](crate::RuleDescriptor) of the rule. A rule id therefore cannot
@@ -121,11 +127,17 @@ impl SbmlIssue {
     }
 
     /// A human-readable description of the problem.
+    ///
+    /// The message says *what* is wrong, not *which* object: it does not embed the identity of
+    /// the element the issue was found on. [`SbmlIssue::element`] is the locator.
     pub fn message(&self) -> &str {
         &self.message
     }
 
     /// The XML element the problem was found on.
+    ///
+    /// This is the only locator of the object an issue is about: the [message](SbmlIssue::message)
+    /// does not name it. For an SBML object the `id` is readable from this element.
     pub fn element(&self) -> &Element {
         &self.element
     }

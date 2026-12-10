@@ -24,8 +24,9 @@ env:
   # raised the suite from 12 to 27 without touching it and stayed green, which is the design. The
   # unit that re-pins the suite raises the floor to the measured count (CS-30 of `review-notes.md`
   # raised it from 12 to 33; CS-36 raised it from 33 to 39 with the reverse census and the five
-  # long-tail tests), so the floor tracks the suite instead of drifting below it.
-  PY_SYS_TEST_FLOOR: "39"
+  # long-tail tests; G18.2 raised it from 39 to 41 with the two docstring tests of #197 and
+  # #198), so the floor tracks the suite instead of drifting below it.
+  PY_SYS_TEST_FLOOR: "41"
 
 jobs:
   # Formatting, docs, build check, tests, clippy, the minimum supported Rust version and code

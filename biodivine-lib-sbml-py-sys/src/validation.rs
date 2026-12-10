@@ -147,6 +147,10 @@ impl PyIssueSeverity {
 }
 
 /// One finding of a validation pass.
+///
+/// The message says *what* is wrong; `element` says *which* object: the message does not embed
+/// the identity of the element the issue was found on (not its `id`, not any other attribute),
+/// so `element` is the locator — for an SBML object, its `id` is readable from the element.
 #[pyclass(
     name = "SbmlIssue",
     module = "biodivine_sys.sbml",
