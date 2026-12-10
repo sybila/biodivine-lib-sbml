@@ -159,8 +159,9 @@ impl<T: XmlPropertyType> OptionalXmlProperty<T> for OptionalProperty<'_, T> {}
 /// Writes the attribute name and the tag of the element it belongs to.
 ///
 /// The value is deliberately not read: reading a property can fail (a malformed value), and a
-/// `Debug` implementation has to be infallible. The namespace is not printed either - this accessor
-/// is always in no namespace, which is the point of the type - so the output ends with `..`.
+/// `Debug` implementation has to be infallible. The type holds no namespace of its own - an
+/// accessor in no namespace is the point of it - so the `..` that ends the output stands for the
+/// value that was not read.
 ///
 /// The implementation is hand-written rather than derived: a derived one would require
 /// `T: Debug`, and `T` is the *value* type of the attribute, which has nothing to do with whether
