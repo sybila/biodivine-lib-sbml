@@ -45,9 +45,10 @@ DEFAULT_OUT = os.path.join(os.path.dirname(HERE), "BINDINGS.md")
 CRATE = "biodivine_lib_sbml"
 
 #: The rustdoc this parser reads. The HTML it parses (`sidebar-items.js` per module and the
-#: `<section id="impl-...">` / `id="method...."` structure of an item page) is stable within a
-#: toolchain but not across them, so the parser names the version it was written for instead of
-#: guessing. `make bindings` regenerates the documentation with the same toolchain.
+#: `<section id="impl-...">` / `id="method...."` / `<span id="structfield....">` structure of an
+#: item page) is stable within a toolchain but not across them, so the parser names the version it
+#: was written for instead of guessing. `make bindings` regenerates the documentation with the same
+#: toolchain.
 RUSTDOC_VERSION = "rustdoc 1.99"
 
 
@@ -262,8 +263,13 @@ IMPL_HEADER = re.compile(
     r'(?:\s*<a href="[^"]*" class="anchor">.*?</a>)?\s*<h3 class="code-header">(.*?)</h3>',
     re.S,
 )
+#: One member heading. rustdoc 1.99 renders a method, an associated constant, an associated type
+#: and an enum variant as a `<section id="<kind>.<name>">`, but a struct field as
+#: `<span id="structfield.<name>" class="structfield section-header">` - the alternation accepts
+#: both tags, because a field that only `<section>` matched is invisible to the inventory (F-04:
+#: the four `RuleDescriptor` fields had no row at all).
 MEMBER_HEADER = re.compile(
-    r'<section id="(method|tymethod|associatedconstant|associatedtype|structfield|variant)\.'
+    r'<(?:section|span) id="(method|tymethod|associatedconstant|associatedtype|structfield|variant)\.'
     r'([A-Za-z_0-9]+)"[^>]*>',
 )
 CODE_HEADER = re.compile(r'<h[34] class="code-header">(.*?)</h[34]>', re.S)
@@ -318,23 +324,44 @@ def parse_members(doc_root: str, item: Item) -> list[Item]:
     if not impl_positions:
         return []
     # Variants and fields are not inside an impl block: rustdoc lists them on the item's own page,
-    # above the impls, so they are collected separately.
+    # above the impls, so they are collected separately. A variant is a `<section>` with a
+    # `code-header` heading; a field is a `<span>` whose own `<code>` carries the signature and
+    # whose docblock follows the span (neither has the `<details>`/`</section></summary>` shape
+    # MEMBER_DOCBLOCK anchors on, so a field's signature and doc are parsed from its own markup).
     seen = set()
-    for member in MEMBER_HEADER.finditer(html):
-        if member.group(1) not in {"variant", "structfield"}:
+    positions = list(MEMBER_HEADER.finditer(html))
+    for index, member in enumerate(positions):
+        kind = member.group(1)
+        if kind not in {"variant", "structfield"}:
             continue
         name = member.group(2)
         if name in seen:
             continue
         seen.add(name)
-        segment = html[member.end() : member.end() + 1200]
-        header_match = CODE_HEADER.search(segment)
+        # The segment ends at the next member heading, so one field's docblock cannot leak into
+        # the next field's.
+        end = positions[index + 1].start() if index + 1 < len(positions) else member.end() + 1200
+        segment = html[member.end() : end]
+        if kind == "structfield":
+            signature_match = re.search(r"<code>(.*?)</code>", segment, re.S)
+            docblock = segment.find('<div class="docblock">')
+            doc = ""
+            if docblock != -1:
+                paragraphs = [
+                    strip_html_lines(text)
+                    for text in DOCBLOCK_PARAGRAPH.findall(segment[docblock:])
+                ]
+                doc = "\n\n".join(text for text in paragraphs if text)
+        else:
+            signature_match = CODE_HEADER.search(segment)
+            doc = ""
         members.append(
             Item(
                 path=f"{item.path}::{name}",
-                kind=MEMBER_SECTIONS[member.group(1)],
-                signature=strip_html(header_match.group(1)) if header_match else "",
+                kind=MEMBER_SECTIONS[kind],
+                signature=strip_html(signature_match.group(1)) if signature_match else "",
                 owner=item.path.rpartition("::")[2],
+                doc=doc,
             )
         )
     for index, (start, match) in enumerate(impl_positions):
@@ -917,35 +944,6 @@ RULES: list[Rule] = [
         ),
     ),
     Rule(
-        "value-newtype-member",
-        "a member of an SBML value type",
-        "not bound",
-        "- (the value is a `str`)",
-        "`SId`, `MetaId` and `SboTerm` are Rust-only value types; Python holds the string, and the "
-        "accessor that takes or returns it performs the conversion and its check.",
-        lambda item: item.kind == "method" and owner_is(item, "SId", "MetaId", "SboTerm"),
-    ),
-    Rule(
-        "xml-element-member",
-        "a member of `xml::XmlElement`",
-        "not bound",
-        "- (xml-dom's `Element` binds it)",
-        "`XmlElement` is this crate's newtype over xml-dom's `Element`; every operation on it "
-        "(children, attributes, text, namespace handling) is bound by the XML DOM `_sys` crate and "
-        "reached from Python through the `element` attribute of an object.",
-        lambda item: item.path.startswith("xml::XmlElement::"),
-    ),
-    Rule(
-        "xml-list-member",
-        "a member of `xml::XmlList`",
-        "not bound",
-        "- (`SbmlList` provides the operations)",
-        "A typed list of child elements. Python gets the `SbmlList` class, which offers the same "
-        "operations (`len`, indexing, `append`, `insert`, `pop`, `remove`, iteration) over the "
-        "typed item class instead of a Rust generic.",
-        lambda item: item.path.startswith("xml::XmlList::"),
-    ),
-    Rule(
         "foreign-member",
         "a member of an item re-exported from another crate",
         "not bound",
@@ -954,24 +952,6 @@ RULES: list[Rule] = [
         "`_sys` crate: Python calls them on the `xml_dom` class of the same object.",
         lambda item: any(
             other.impl_trait.startswith("@biodivine")
-            and other.path == item.path.rpartition("::")[0]
-            for other in _ALL_ITEMS
-        ),
-    ),
-    Rule(
-        "view-struct-member",
-        "a member of a property/child view struct",
-        "not bound",
-        "- (flattened into the owning class)",
-        "The member of a borrowed view (`get`, `set`, `get_or_create`, `clear`, `qualified_name`); "
-        "the flattened accessor of the owning class performs the same call, so no view object is "
-        "exposed to Python.",
-        lambda item: item.kind in {"method", "structfield"}
-        and any(
-            other.kind == "struct"
-            and other.impl_trait == ""
-            and other.path.startswith("xml::")
-            and other.path.rpartition("::")[2] != "XmlElement"
             and other.path == item.path.rpartition("::")[0]
             for other in _ALL_ITEMS
         ),
@@ -1093,7 +1073,12 @@ RULES: list[Rule] = [
         "`RuleSet` / `RuleDescriptor`",
         "The rule table as data: an extension (or a curious user) can read the id, kind, severity "
         "and summary of every rule this crate reports. `RuleSet::CORE` is a class attribute.",
-        lambda item: item.path.split("::")[0] in {"RuleSet", "RuleDescriptor"},
+        # The two types themselves: their members are classified by the member rules (a
+        # constructor by `constructor`, `RuleSet::CORE` by `bound-type-member`, the trait impls by
+        # `standard`), so the rule names types, not members - and the struct fields that reach it
+        # stay the `field` rule's, which is what makes the field rule's four rows its own.
+        lambda item: item.kind not in MEMBER_KINDS
+        and item.path.rpartition("::")[2] in {"RuleSet", "RuleDescriptor"},
     ),
     Rule(
         "value-enum",
@@ -1157,23 +1142,14 @@ RULES: list[Rule] = [
         lambda item: item.kind == "variant",
     ),
     Rule(
-        "math-node",
-        "`MathNode` and `Math`",
-        "bound",
-        "`MathNode` / `Math`",
-        "The typed MathML layer: `Math` is the `math` child element of a formula site and "
-        "`MathNode` is one node of the formula tree, with its kind, its children and the "
-        "construction helpers.",
-        lambda item: item.path.split("::")[0] in {"MathNode", "Math", "MathNodeKind"},
-    ),
-    Rule(
         "units-plumbing",
         "a property-view plumbing member of `SbmlUnits`",
         "not bound",
         "- (`SbmlUnits` performs the same call)",
         "How the Rust view resolves its attribute (`qualified_name`, `simple_name`, `get_raw`, "
-        "`set_raw`). The Python class offers `get`, `set`, `set_raw`, `get_raw`, `is_set`, `clear` "
-        "and `element` instead, so nothing is lost and no namespace machinery leaks into Python.",
+        "`set_raw`). The Python class offers `get`, `set`, `set_some`, `set_raw`, `get_raw`, "
+        "`is_set`, `clear` and `element` instead, so nothing is lost and no namespace machinery "
+        "leaks into Python.",
         lambda item: item.path.rpartition("::")[0].rpartition("::")[2] == "SbmlUnits"
         and item.path.rpartition("::")[2] in {"qualified_name", "simple_name"},
     ),
@@ -1184,10 +1160,10 @@ RULES: list[Rule] = [
         "`SbmlUnits`",
         "The `units` attribute of a MathML `cn` element, as a property view: it reads the attribute "
         "by local name and writes the prefixed `sbml:units` spelling, and the class holds the "
-        "element it reads. Python gets the property surface (`get`, `set`, `set_raw`, `get_raw`, "
-        "`is_set`, `clear`) and that element.",
-        lambda item: item.path.rpartition("::")[2].split("::")[0] == "SbmlUnits"
-        or "::SbmlUnits::" in f"::{item.path}::",
+        "element it reads. Python gets the property surface (`get`, `set`, `set_some`, `set_raw`, "
+        "`get_raw`, `is_set`, `clear`) and that element.",
+        lambda item: item.path.rpartition("::")[2] == "SbmlUnits"
+        or owner_is(item, "SbmlUnits"),
     ),
     Rule(
         "extension-error",
@@ -1197,8 +1173,9 @@ RULES: list[Rule] = [
         "The extension surface a Python caller can use: activating a package in a document and "
         "the namespace predicates. The cast error is not bound (it had no constructor and no "
         "producer, so a caller could never hold one) and the trait-based half (`ExtensionOf`, "
-        "`ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rule "
-        "`R-trait`/`R-blanket-cast`); `validate_with` is not bound at all (rule `R-validate-with`).",
+        "`ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rules `trait` and "
+        "`blanket-cast`); `validate_with` is not bound at all (an explicit exception: the "
+        "`R-exception` row of `Sbml::validate_with`).",
         lambda item: owner_is(item, "ExtensionError") or item.path.rpartition("::")[2] == "ExtensionError",
     ),
     Rule(
@@ -1232,32 +1209,6 @@ RULES: list[Rule] = [
         lambda item: item.kind == "enum",
     ),
     Rule(
-        "associated-const",
-        "an associated constant of a bound type",
-        "bound",
-        "class attribute",
-        "A constant that belongs to the type; Python reads it as a class attribute.",
-        lambda item: item.kind == "associatedconstant" and not item.signature.startswith("const CONSTRUCT"),
-    ),
-    Rule(
-        "associated-fn-pointer",
-        "`SbmlObject::CONSTRUCT`",
-        "not bound",
-        "-",
-        "An `Option<fn(Document) -> Self>`: a Rust function pointer has no Python value. The same "
-        "capability is `new_empty(document)` / `try_from_element(element)` on the class.",
-        lambda item: item.kind == "associatedconstant" and item.signature.startswith("const CONSTRUCT"),
-    ),
-    Rule(
-        "associated-type",
-        "an associated type",
-        "not bound",
-        "-",
-        "An associated type is a Rust type-level detail; Python is dynamically typed and the "
-        "concrete values are what it sees.",
-        lambda item: item.kind == "associatedtype",
-    ),
-    Rule(
         "field",
         "a public field",
         "bound",
@@ -1266,16 +1217,18 @@ RULES: list[Rule] = [
         "Python reads it as an attribute of the instance.",
         lambda item: item.kind == "structfield",
     ),
-    Rule(
-        "module",
-        "a public module",
-        "not bound",
-        "- (its items are bound where they live)",
-        "A Rust module organizes the crate; the Python module is flat except for the classes, "
-        "which carry the names of the types.",
-        lambda item: item.kind == "macro",
-    ),
 ]
+
+# The rule table is the derivation of every row, so a rule id is its key: two rules with one id
+# would print one table row under two texts and leave the manifest's rule column pointing at an
+# ambiguity (the duplicate `associated-fn-pointer` of CS-33 was exactly that). Checked at import,
+# so both generators see it.
+_id_counts: dict[str, int] = {}
+for _rule in RULES:
+    _id_counts[_rule.ident] = _id_counts.get(_rule.ident, 0) + 1
+_duplicate_ids = sorted(ident for ident, count in _id_counts.items() if count > 1)
+if _duplicate_ids:
+    raise SystemExit(f"the rule table defines more than one rule with the id: {_duplicate_ids}")
 
 
 _ALL_ITEMS: list[Item] = []
@@ -1316,8 +1269,7 @@ def python_for(item: Item) -> str:
     if rule in {
         "property", "math-accessor", "constructor", "lookup", "sbase", "wrapper-accessor",
         "bound-type-member", "extension-error", "sbml-units", "validation-issue", "rule-set",
-        "subtype-cast", "document", "math-node", "trait-accessor", "xml-default",
-        "math-node-type",
+        "subtype-cast", "document", "trait-accessor", "xml-default", "math-node-type",
     }:
         return f"{owner_name(item)}.{name}"
     if rule == "child":
@@ -1325,8 +1277,6 @@ def python_for(item: Item) -> str:
     if rule == "xml-wrapper":
         return f"{owner_name(item)}.element"
     if rule == "sbml-object-identity":
-        return f"{owner_name(item)}.{name}"
-    if rule == "associated-const":
         return f"{owner_name(item)}.{name}"
     if rule == "field":
         return f"{owner_name(item)}.{name}"
@@ -1641,7 +1591,6 @@ EXCEPTIONS: dict[str, tuple[str, str, str]] = {
         "The library item stays public; the binding exposed it twice: `Transition.outputs` is "
         "the same list (`transition.outputs or []` when the element is absent).",
     ),
-    "util::assert_docs": ("not bound", "-", "A test helper; it is `pub` only for the crate's tests."),
 }
 
 
@@ -1707,17 +1656,20 @@ def emit(items: list[Item], rules: list[Rule], rustdoc_version: str, source_coun
     if unmatched:
         lines.append(f"| `R-unclassified` | items no rule matched | **?** | - | {len(unmatched)} |")
     lines.append("")
+    # The sentence states a count, so it is computed from the same list the table below renders -
+    # a hand-written count here went stale ("Two items …" over 39 rows; CS-33).
+    exceptions = [
+        (path, status, python, reason) for path, (status, python, reason) in sorted(EXCEPTIONS.items())
+    ]
     lines.append(
-        "Two items are classified by an explicit exception rather than by a rule, because their "
-        "handling is a decision about the Python API rather than a property of their signature: "
-        "`R-exception` below."
+        f"{len(exceptions)} item{'' if len(exceptions) == 1 else 's'} "
+        f"{'is' if len(exceptions) == 1 else 'are'} classified by an explicit exception rather "
+        "than by a rule, because the handling is a decision about the Python API rather than a "
+        "property of the signature: `R-exception` below."
     )
     lines.append("")
     lines.append("| rule | matches | status | python surface | reason | items |")
     lines.append("| --- | --- | --- | --- | --- | --- |")
-    exceptions = [
-        (path, status, python, reason) for path, (status, python, reason) in sorted(EXCEPTIONS.items())
-    ]
     for path, status, python, reason in exceptions:
         lines.append(
             f"| `R-exception` | `{path}` | **{status}** | {python} | {reason} | 1 |"
@@ -1853,6 +1805,18 @@ def main() -> int:
     items = collect(args.doc, args.src)
     if not items:
         raise SystemExit("the inventory is empty: the rustdoc output does not look like this crate")
+    # An exception decides one row of the inventory by hand, so it can only name an item the
+    # inventory contains; an entry whose item is gone (deleted from the crate, or never public)
+    # prints a row for no item - the `util::assert_docs` row CS-33 deleted. Checked here, where
+    # the inventory is known, so the derivation cannot carry a phantom again.
+    paths = {item.path for item in items}
+    dangling = [path for path in sorted(EXCEPTIONS) if path not in paths]
+    if dangling:
+        raise SystemExit(
+            "the exceptions table names items the inventory does not contain: "
+            f"{dangling}; remove the entries (an exception is a decision about a row, and a row "
+            "that is not in the inventory has nothing to decide)"
+        )
     classify(items)
     for path, (status, python, reason) in EXCEPTIONS.items():
         for item in items:

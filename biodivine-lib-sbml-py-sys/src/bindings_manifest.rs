@@ -43,6 +43,7 @@ const IMPLEMENTED_RULES: &[&str] = &[
     "error-enum",
     "exception",
     "extension-error",
+    "field",
     "foreign",
     "free-fn",
     "lookup",
@@ -478,13 +479,6 @@ const HAND_WRITTEN: &[(&str, &str)] = &[
         "the class of the items the list holds",
     ),
     ("SbmlList.element", "the XML element the list wraps"),
-    ("RuleDescriptor.id", "the rule id the descriptor describes"),
-    (
-        "RuleDescriptor.kind",
-        "the rule's kind: `spec` for a rule of the SBML specification, `library` for a lint",
-    ),
-    ("RuleDescriptor.severity", "the severity the rule reports"),
-    ("RuleDescriptor.summary", "the one-line summary of the rule"),
     (
         "RuleKind.is_spec_rule",
         "whether the rule comes from the specification rather than from this library",
@@ -503,8 +497,8 @@ const HAND_WRITTEN: &[(&str, &str)] = &[
 /// | `create_*` companions | 830 | the module, pinned by [`CREATE_COMPANIONS`] |
 /// | `MathNodeKind` element kinds | 58 | [`MATH_NODE_KINDS`] |
 /// | value-enum helpers | 35 | the manifest's `value-enum` rows, pinned by [`VALUE_ENUM_HELPERS_DECLARED`] |
-/// | hand-written members | 12 | [`HAND_WRITTEN`] |
-/// | **total** | **935** | |
+/// | hand-written members | 8 | [`HAND_WRITTEN`] |
+/// | **total** | **931** | |
 fn python_only(
     manifest: &Manifest,
     bound: &BTreeSet<String>,
