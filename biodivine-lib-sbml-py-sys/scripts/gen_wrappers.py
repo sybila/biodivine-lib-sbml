@@ -477,7 +477,7 @@ class Generator:
             read = (
                 "match value {\n"
                 "            Some(value) => XmlPropertyType::set(&value)\n"
-                f"                .ok_or_else(|| value_err(format!(\"the value of `{name}` has no spelling\")))\n"
+                f"                .ok_or_else(|| value_err(\"the value of `{name}` has no spelling\".to_string()))\n"
                 "                .map(Some),\n"
                 "            None => Ok(None),\n"
                 "        }"
@@ -1060,7 +1060,7 @@ class Generator:
     #[getter]
     fn {name}(&self) -> PyResult<String> {{
         XmlPropertyType::set(&{call})
-            .ok_or_else(|| value_err(format!("the value of `{name}` has no spelling")))
+            .ok_or_else(|| value_err("the value of `{name}` has no spelling".to_string()))
     }}
 '''
             return
@@ -1303,7 +1303,7 @@ class Generator:
                 lines.append(f"    fn {snake_case(variant)}() -> PyResult<String> {{")
                 lines.append(
                     f"        XmlPropertyType::set(&{rust_path(path)}::{variant})"
-                    f'\n            .ok_or_else(|| value_err(format!("the value of `{variant}` has no spelling")))'
+                    f'\n            .ok_or_else(|| value_err("the value of `{variant}` has no spelling".to_string()))'
                 )
                 lines.append("    }")
             lines.append("")
@@ -1315,7 +1315,7 @@ class Generator:
             lines.append("            .into_iter()")
             lines.append(
                 f'            .map(|value| XmlPropertyType::set(&value)\n'
-                f'                .ok_or_else(|| value_err(format!("a value of `{name}` has no spelling"))))'
+                f'                .ok_or_else(|| value_err("a value of `{name}` has no spelling".to_string())))'
             )
             lines.append("            .collect()")
             lines.append("    }")

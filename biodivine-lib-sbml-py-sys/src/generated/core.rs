@@ -14613,7 +14613,7 @@ impl PyUnit {
         let value = XmlProperty::get_checked(&self.inner.kind()).map_err(value_err)?;
         match value {
             Some(value) => XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("the value of `kind` has no spelling")))
+                .ok_or_else(|| value_err("the value of `kind` has no spelling".to_string()))
                 .map(Some),
             None => Ok(None),
         }

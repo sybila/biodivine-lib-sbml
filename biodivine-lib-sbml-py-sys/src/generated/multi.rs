@@ -3426,7 +3426,9 @@ impl PyOutwardBindingSite {
         let value = XmlProperty::get_checked(&self.inner.binding_status()).map_err(value_err)?;
         match value {
             Some(value) => XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("the value of `binding_status` has no spelling")))
+                .ok_or_else(|| {
+                    value_err("the value of `binding_status` has no spelling".to_string())
+                })
                 .map(Some),
             None => Ok(None),
         }
@@ -8725,7 +8727,7 @@ impl PySubListOfSpeciesFeatures {
         let value = XmlProperty::get_checked(&self.inner.relation()).map_err(value_err)?;
         match value {
             Some(value) => XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("the value of `relation` has no spelling")))
+                .ok_or_else(|| value_err("the value of `relation` has no spelling".to_string()))
                 .map(Some),
             None => Ok(None),
         }

@@ -1306,7 +1306,7 @@ impl PyCubicBezier {
         let value = XmlProperty::get_checked(&self.inner.xsi_type()).map_err(value_err)?;
         match value {
             Some(value) => XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("the value of `xsi_type` has no spelling")))
+                .ok_or_else(|| value_err("the value of `xsi_type` has no spelling".to_string()))
                 .map(Some),
             None => Ok(None),
         }
@@ -5285,7 +5285,7 @@ impl PyLineSegment {
         let value = XmlProperty::get_checked(&self.inner.xsi_type()).map_err(value_err)?;
         match value {
             Some(value) => XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("the value of `xsi_type` has no spelling")))
+                .ok_or_else(|| value_err("the value of `xsi_type` has no spelling".to_string()))
                 .map(Some),
             None => Ok(None),
         }
@@ -8801,7 +8801,7 @@ impl PySpeciesReferenceGlyph {
         let value = XmlProperty::get_checked(&self.inner.role()).map_err(value_err)?;
         match value {
             Some(value) => XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("the value of `role` has no spelling")))
+                .ok_or_else(|| value_err("the value of `role` has no spelling".to_string()))
                 .map(Some),
             None => Ok(None),
         }

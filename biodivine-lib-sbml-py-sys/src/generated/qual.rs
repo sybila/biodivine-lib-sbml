@@ -1960,7 +1960,7 @@ impl PyQualInput {
         let value = XmlProperty::get_checked(&self.inner.sign()).map_err(value_err)?;
         match value {
             Some(value) => XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("the value of `sign` has no spelling")))
+                .ok_or_else(|| value_err("the value of `sign` has no spelling".to_string()))
                 .map(Some),
             None => Ok(None),
         }
@@ -2017,7 +2017,7 @@ impl PyQualInput {
         match value {
             Some(value) => XmlPropertyType::set(&value)
                 .ok_or_else(|| {
-                    value_err(format!("the value of `transition_effect` has no spelling"))
+                    value_err("the value of `transition_effect` has no spelling".to_string())
                 })
                 .map(Some),
             None => Ok(None),
@@ -2686,7 +2686,7 @@ impl PyQualOutput {
         match value {
             Some(value) => XmlPropertyType::set(&value)
                 .ok_or_else(|| {
-                    value_err(format!("the value of `transition_effect` has no spelling"))
+                    value_err("the value of `transition_effect` has no spelling".to_string())
                 })
                 .map(Some),
             None => Ok(None),

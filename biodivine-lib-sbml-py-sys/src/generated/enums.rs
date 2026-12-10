@@ -31,231 +31,231 @@ impl PyBaseUnit {
     #[pyo3(name = "AMPERE")]
     fn ampere() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Ampere)
-            .ok_or_else(|| value_err(format!("the value of `Ampere` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Ampere` has no spelling".to_string()))
     }
     /// The `Avogadro` value of the enumeration.
     #[classattr]
     #[pyo3(name = "AVOGADRO")]
     fn avogadro() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Avogadro)
-            .ok_or_else(|| value_err(format!("the value of `Avogadro` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Avogadro` has no spelling".to_string()))
     }
     /// The `Becquerel` value of the enumeration.
     #[classattr]
     #[pyo3(name = "BECQUEREL")]
     fn becquerel() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Becquerel)
-            .ok_or_else(|| value_err(format!("the value of `Becquerel` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Becquerel` has no spelling".to_string()))
     }
     /// The `Candela` value of the enumeration.
     #[classattr]
     #[pyo3(name = "CANDELA")]
     fn candela() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Candela)
-            .ok_or_else(|| value_err(format!("the value of `Candela` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Candela` has no spelling".to_string()))
     }
     /// The `Coulomb` value of the enumeration.
     #[classattr]
     #[pyo3(name = "COULOMB")]
     fn coulomb() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Coulomb)
-            .ok_or_else(|| value_err(format!("the value of `Coulomb` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Coulomb` has no spelling".to_string()))
     }
     /// The `Dimensionless` value of the enumeration.
     #[classattr]
     #[pyo3(name = "DIMENSIONLESS")]
     fn dimensionless() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Dimensionless)
-            .ok_or_else(|| value_err(format!("the value of `Dimensionless` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Dimensionless` has no spelling".to_string()))
     }
     /// The `Farad` value of the enumeration.
     #[classattr]
     #[pyo3(name = "FARAD")]
     fn farad() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Farad)
-            .ok_or_else(|| value_err(format!("the value of `Farad` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Farad` has no spelling".to_string()))
     }
     /// The `Gram` value of the enumeration.
     #[classattr]
     #[pyo3(name = "GRAM")]
     fn gram() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Gram)
-            .ok_or_else(|| value_err(format!("the value of `Gram` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Gram` has no spelling".to_string()))
     }
     /// The `Gray` value of the enumeration.
     #[classattr]
     #[pyo3(name = "GRAY")]
     fn gray() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Gray)
-            .ok_or_else(|| value_err(format!("the value of `Gray` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Gray` has no spelling".to_string()))
     }
     /// The `Henry` value of the enumeration.
     #[classattr]
     #[pyo3(name = "HENRY")]
     fn henry() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Henry)
-            .ok_or_else(|| value_err(format!("the value of `Henry` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Henry` has no spelling".to_string()))
     }
     /// The `Hertz` value of the enumeration.
     #[classattr]
     #[pyo3(name = "HERTZ")]
     fn hertz() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Hertz)
-            .ok_or_else(|| value_err(format!("the value of `Hertz` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Hertz` has no spelling".to_string()))
     }
     /// The `Item` value of the enumeration.
     #[classattr]
     #[pyo3(name = "ITEM")]
     fn item() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Item)
-            .ok_or_else(|| value_err(format!("the value of `Item` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Item` has no spelling".to_string()))
     }
     /// The `Joule` value of the enumeration.
     #[classattr]
     #[pyo3(name = "JOULE")]
     fn joule() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Joule)
-            .ok_or_else(|| value_err(format!("the value of `Joule` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Joule` has no spelling".to_string()))
     }
     /// The `Katal` value of the enumeration.
     #[classattr]
     #[pyo3(name = "KATAL")]
     fn katal() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Katal)
-            .ok_or_else(|| value_err(format!("the value of `Katal` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Katal` has no spelling".to_string()))
     }
     /// The `Kelvin` value of the enumeration.
     #[classattr]
     #[pyo3(name = "KELVIN")]
     fn kelvin() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Kelvin)
-            .ok_or_else(|| value_err(format!("the value of `Kelvin` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Kelvin` has no spelling".to_string()))
     }
     /// The `Kilogram` value of the enumeration.
     #[classattr]
     #[pyo3(name = "KILOGRAM")]
     fn kilogram() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Kilogram)
-            .ok_or_else(|| value_err(format!("the value of `Kilogram` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Kilogram` has no spelling".to_string()))
     }
     /// The `Litre` value of the enumeration.
     #[classattr]
     #[pyo3(name = "LITRE")]
     fn litre() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Litre)
-            .ok_or_else(|| value_err(format!("the value of `Litre` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Litre` has no spelling".to_string()))
     }
     /// The `Lumen` value of the enumeration.
     #[classattr]
     #[pyo3(name = "LUMEN")]
     fn lumen() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Lumen)
-            .ok_or_else(|| value_err(format!("the value of `Lumen` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Lumen` has no spelling".to_string()))
     }
     /// The `Lux` value of the enumeration.
     #[classattr]
     #[pyo3(name = "LUX")]
     fn lux() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Lux)
-            .ok_or_else(|| value_err(format!("the value of `Lux` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Lux` has no spelling".to_string()))
     }
     /// The `Metre` value of the enumeration.
     #[classattr]
     #[pyo3(name = "METRE")]
     fn metre() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Metre)
-            .ok_or_else(|| value_err(format!("the value of `Metre` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Metre` has no spelling".to_string()))
     }
     /// The `Mole` value of the enumeration.
     #[classattr]
     #[pyo3(name = "MOLE")]
     fn mole() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Mole)
-            .ok_or_else(|| value_err(format!("the value of `Mole` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Mole` has no spelling".to_string()))
     }
     /// The `Newton` value of the enumeration.
     #[classattr]
     #[pyo3(name = "NEWTON")]
     fn newton() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Newton)
-            .ok_or_else(|| value_err(format!("the value of `Newton` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Newton` has no spelling".to_string()))
     }
     /// The `Ohm` value of the enumeration.
     #[classattr]
     #[pyo3(name = "OHM")]
     fn ohm() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Ohm)
-            .ok_or_else(|| value_err(format!("the value of `Ohm` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Ohm` has no spelling".to_string()))
     }
     /// The `Pascal` value of the enumeration.
     #[classattr]
     #[pyo3(name = "PASCAL")]
     fn pascal() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Pascal)
-            .ok_or_else(|| value_err(format!("the value of `Pascal` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Pascal` has no spelling".to_string()))
     }
     /// The `Radian` value of the enumeration.
     #[classattr]
     #[pyo3(name = "RADIAN")]
     fn radian() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Radian)
-            .ok_or_else(|| value_err(format!("the value of `Radian` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Radian` has no spelling".to_string()))
     }
     /// The `Second` value of the enumeration.
     #[classattr]
     #[pyo3(name = "SECOND")]
     fn second() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Second)
-            .ok_or_else(|| value_err(format!("the value of `Second` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Second` has no spelling".to_string()))
     }
     /// The `Siemens` value of the enumeration.
     #[classattr]
     #[pyo3(name = "SIEMENS")]
     fn siemens() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Siemens)
-            .ok_or_else(|| value_err(format!("the value of `Siemens` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Siemens` has no spelling".to_string()))
     }
     /// The `Sievert` value of the enumeration.
     #[classattr]
     #[pyo3(name = "SIEVERT")]
     fn sievert() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Sievert)
-            .ok_or_else(|| value_err(format!("the value of `Sievert` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Sievert` has no spelling".to_string()))
     }
     /// The `Steradian` value of the enumeration.
     #[classattr]
     #[pyo3(name = "STERADIAN")]
     fn steradian() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Steradian)
-            .ok_or_else(|| value_err(format!("the value of `Steradian` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Steradian` has no spelling".to_string()))
     }
     /// The `Tesla` value of the enumeration.
     #[classattr]
     #[pyo3(name = "TESLA")]
     fn tesla() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Tesla)
-            .ok_or_else(|| value_err(format!("the value of `Tesla` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Tesla` has no spelling".to_string()))
     }
     /// The `Volt` value of the enumeration.
     #[classattr]
     #[pyo3(name = "VOLT")]
     fn volt() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Volt)
-            .ok_or_else(|| value_err(format!("the value of `Volt` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Volt` has no spelling".to_string()))
     }
     /// The `Watt` value of the enumeration.
     #[classattr]
     #[pyo3(name = "WATT")]
     fn watt() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Watt)
-            .ok_or_else(|| value_err(format!("the value of `Watt` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Watt` has no spelling".to_string()))
     }
     /// The `Weber` value of the enumeration.
     #[classattr]
     #[pyo3(name = "WEBER")]
     fn weber() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::core::BaseUnit::Weber)
-            .ok_or_else(|| value_err(format!("the value of `Weber` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Weber` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -300,7 +300,7 @@ impl PyBaseUnit {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("a value of `BaseUnit` has no spelling")))
+                .ok_or_else(|| value_err("a value of `BaseUnit` has no spelling".to_string()))
         })
         .collect()
     }
@@ -336,21 +336,21 @@ impl PyBindingStatus {
     #[pyo3(name = "BOUND")]
     fn bound() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::multi::BindingStatus::Bound)
-            .ok_or_else(|| value_err(format!("the value of `Bound` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Bound` has no spelling".to_string()))
     }
     /// The `Either` value of the enumeration.
     #[classattr]
     #[pyo3(name = "EITHER")]
     fn either() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::multi::BindingStatus::Either)
-            .ok_or_else(|| value_err(format!("the value of `Either` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Either` has no spelling".to_string()))
     }
     /// The `Unbound` value of the enumeration.
     #[classattr]
     #[pyo3(name = "UNBOUND")]
     fn unbound() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::multi::BindingStatus::Unbound)
-            .ok_or_else(|| value_err(format!("the value of `Unbound` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Unbound` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -365,7 +365,7 @@ impl PyBindingStatus {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("a value of `BindingStatus` has no spelling")))
+                .ok_or_else(|| value_err("a value of `BindingStatus` has no spelling".to_string()))
         })
         .collect()
     }
@@ -396,28 +396,28 @@ impl PyCnType {
     #[pyo3(name = "E_NOTATION")]
     fn e_notation() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::math::CnType::ENotation)
-            .ok_or_else(|| value_err(format!("the value of `ENotation` has no spelling")))
+            .ok_or_else(|| value_err("the value of `ENotation` has no spelling".to_string()))
     }
     /// The `Integer` value of the enumeration.
     #[classattr]
     #[pyo3(name = "INTEGER")]
     fn integer() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::math::CnType::Integer)
-            .ok_or_else(|| value_err(format!("the value of `Integer` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Integer` has no spelling".to_string()))
     }
     /// The `Rational` value of the enumeration.
     #[classattr]
     #[pyo3(name = "RATIONAL")]
     fn rational() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::math::CnType::Rational)
-            .ok_or_else(|| value_err(format!("the value of `Rational` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Rational` has no spelling".to_string()))
     }
     /// The `Real` value of the enumeration.
     #[classattr]
     #[pyo3(name = "REAL")]
     fn real() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::math::CnType::Real)
-            .ok_or_else(|| value_err(format!("the value of `Real` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Real` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -433,7 +433,7 @@ impl PyCnType {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("a value of `CnType` has no spelling")))
+                .ok_or_else(|| value_err("a value of `CnType` has no spelling".to_string()))
         })
         .collect()
     }
@@ -469,14 +469,14 @@ impl PyFbcType {
     #[pyo3(name = "MAXIMIZE")]
     fn maximize() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::constraint::FbcType::Maximize)
-            .ok_or_else(|| value_err(format!("the value of `Maximize` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Maximize` has no spelling".to_string()))
     }
     /// The `Minimize` value of the enumeration.
     #[classattr]
     #[pyo3(name = "MINIMIZE")]
     fn minimize() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::constraint::FbcType::Minimize)
-            .ok_or_else(|| value_err(format!("the value of `Minimize` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Minimize` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -490,7 +490,7 @@ impl PyFbcType {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("a value of `FbcType` has no spelling")))
+                .ok_or_else(|| value_err("a value of `FbcType` has no spelling".to_string()))
         })
         .collect()
     }
@@ -526,21 +526,21 @@ impl PyGroupKind {
     #[pyo3(name = "CLASSIFICATION")]
     fn classification() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::groups::GroupKind::Classification)
-            .ok_or_else(|| value_err(format!("the value of `Classification` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Classification` has no spelling".to_string()))
     }
     /// The `Collection` value of the enumeration.
     #[classattr]
     #[pyo3(name = "COLLECTION")]
     fn collection() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::groups::GroupKind::Collection)
-            .ok_or_else(|| value_err(format!("the value of `Collection` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Collection` has no spelling".to_string()))
     }
     /// The `Partonomy` value of the enumeration.
     #[classattr]
     #[pyo3(name = "PARTONOMY")]
     fn partonomy() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::groups::GroupKind::Partonomy)
-            .ok_or_else(|| value_err(format!("the value of `Partonomy` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Partonomy` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -555,7 +555,7 @@ impl PyGroupKind {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("a value of `GroupKind` has no spelling")))
+                .ok_or_else(|| value_err("a value of `GroupKind` has no spelling".to_string()))
         })
         .collect()
     }
@@ -591,21 +591,21 @@ impl PyRelation {
     #[pyo3(name = "AND")]
     fn and() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::multi::Relation::And)
-            .ok_or_else(|| value_err(format!("the value of `And` has no spelling")))
+            .ok_or_else(|| value_err("the value of `And` has no spelling".to_string()))
     }
     /// The `Not` value of the enumeration.
     #[classattr]
     #[pyo3(name = "NOT")]
     fn not() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::multi::Relation::Not)
-            .ok_or_else(|| value_err(format!("the value of `Not` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Not` has no spelling".to_string()))
     }
     /// The `Or` value of the enumeration.
     #[classattr]
     #[pyo3(name = "OR")]
     fn or() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::multi::Relation::Or)
-            .ok_or_else(|| value_err(format!("the value of `Or` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Or` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -620,7 +620,7 @@ impl PyRelation {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("a value of `Relation` has no spelling")))
+                .ok_or_else(|| value_err("a value of `Relation` has no spelling".to_string()))
         })
         .collect()
     }
@@ -656,14 +656,14 @@ impl PyRepresentationType {
     #[pyo3(name = "NUMERIC_VALUE")]
     fn numeric_value() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::multi::RepresentationType::NumericValue)
-            .ok_or_else(|| value_err(format!("the value of `NumericValue` has no spelling")))
+            .ok_or_else(|| value_err("the value of `NumericValue` has no spelling".to_string()))
     }
     /// The `Sum` value of the enumeration.
     #[classattr]
     #[pyo3(name = "SUM")]
     fn sum() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::multi::RepresentationType::Sum)
-            .ok_or_else(|| value_err(format!("the value of `Sum` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Sum` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -677,7 +677,7 @@ impl PyRepresentationType {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value).ok_or_else(|| {
-                value_err(format!("a value of `RepresentationType` has no spelling"))
+                value_err("a value of `RepresentationType` has no spelling".to_string())
             })
         })
         .collect()
@@ -709,56 +709,56 @@ impl PyRole {
     #[pyo3(name = "ACTIVATOR")]
     fn activator() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::Role::Activator)
-            .ok_or_else(|| value_err(format!("the value of `Activator` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Activator` has no spelling".to_string()))
     }
     /// The `Inhibitor` value of the enumeration.
     #[classattr]
     #[pyo3(name = "INHIBITOR")]
     fn inhibitor() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::Role::Inhibitor)
-            .ok_or_else(|| value_err(format!("the value of `Inhibitor` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Inhibitor` has no spelling".to_string()))
     }
     /// The `Modifier` value of the enumeration.
     #[classattr]
     #[pyo3(name = "MODIFIER")]
     fn modifier() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::Role::Modifier)
-            .ok_or_else(|| value_err(format!("the value of `Modifier` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Modifier` has no spelling".to_string()))
     }
     /// The `Product` value of the enumeration.
     #[classattr]
     #[pyo3(name = "PRODUCT")]
     fn product() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::Role::Product)
-            .ok_or_else(|| value_err(format!("the value of `Product` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Product` has no spelling".to_string()))
     }
     /// The `Sideproduct` value of the enumeration.
     #[classattr]
     #[pyo3(name = "SIDEPRODUCT")]
     fn sideproduct() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::Role::Sideproduct)
-            .ok_or_else(|| value_err(format!("the value of `Sideproduct` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Sideproduct` has no spelling".to_string()))
     }
     /// The `Sidesubstrate` value of the enumeration.
     #[classattr]
     #[pyo3(name = "SIDESUBSTRATE")]
     fn sidesubstrate() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::Role::Sidesubstrate)
-            .ok_or_else(|| value_err(format!("the value of `Sidesubstrate` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Sidesubstrate` has no spelling".to_string()))
     }
     /// The `Substrate` value of the enumeration.
     #[classattr]
     #[pyo3(name = "SUBSTRATE")]
     fn substrate() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::Role::Substrate)
-            .ok_or_else(|| value_err(format!("the value of `Substrate` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Substrate` has no spelling".to_string()))
     }
     /// The `Undefined` value of the enumeration.
     #[classattr]
     #[pyo3(name = "UNDEFINED")]
     fn undefined() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::Role::Undefined)
-            .ok_or_else(|| value_err(format!("the value of `Undefined` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Undefined` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -778,7 +778,7 @@ impl PyRole {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("a value of `Role` has no spelling")))
+                .ok_or_else(|| value_err("a value of `Role` has no spelling".to_string()))
         })
         .collect()
     }
@@ -809,28 +809,28 @@ impl PySign {
     #[pyo3(name = "DUAL")]
     fn dual() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::qual::Sign::Dual)
-            .ok_or_else(|| value_err(format!("the value of `Dual` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Dual` has no spelling".to_string()))
     }
     /// The `Negative` value of the enumeration.
     #[classattr]
     #[pyo3(name = "NEGATIVE")]
     fn negative() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::qual::Sign::Negative)
-            .ok_or_else(|| value_err(format!("the value of `Negative` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Negative` has no spelling".to_string()))
     }
     /// The `Positive` value of the enumeration.
     #[classattr]
     #[pyo3(name = "POSITIVE")]
     fn positive() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::qual::Sign::Positive)
-            .ok_or_else(|| value_err(format!("the value of `Positive` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Positive` has no spelling".to_string()))
     }
     /// The `Unknown` value of the enumeration.
     #[classattr]
     #[pyo3(name = "UNKNOWN")]
     fn unknown() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::qual::Sign::Unknown)
-            .ok_or_else(|| value_err(format!("the value of `Unknown` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Unknown` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -846,7 +846,7 @@ impl PySign {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("a value of `Sign` has no spelling")))
+                .ok_or_else(|| value_err("a value of `Sign` has no spelling".to_string()))
         })
         .collect()
     }
@@ -882,14 +882,14 @@ impl PyTransitionInputEffect {
     #[pyo3(name = "CONSUMPTION")]
     fn consumption() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::qual::TransitionInputEffect::Consumption)
-            .ok_or_else(|| value_err(format!("the value of `Consumption` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Consumption` has no spelling".to_string()))
     }
     /// The `None` value of the enumeration.
     #[classattr]
     #[pyo3(name = "NONE")]
     fn none() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::qual::TransitionInputEffect::None)
-            .ok_or_else(|| value_err(format!("the value of `None` has no spelling")))
+            .ok_or_else(|| value_err("the value of `None` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -903,9 +903,7 @@ impl PyTransitionInputEffect {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value).ok_or_else(|| {
-                value_err(format!(
-                    "a value of `TransitionInputEffect` has no spelling"
-                ))
+                value_err("a value of `TransitionInputEffect` has no spelling".to_string())
             })
         })
         .collect()
@@ -942,14 +940,14 @@ impl PyTransitionOutputEffect {
     #[pyo3(name = "ASSIGNMENT_LEVEL")]
     fn assignment_level() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::qual::TransitionOutputEffect::AssignmentLevel)
-            .ok_or_else(|| value_err(format!("the value of `AssignmentLevel` has no spelling")))
+            .ok_or_else(|| value_err("the value of `AssignmentLevel` has no spelling".to_string()))
     }
     /// The `Production` value of the enumeration.
     #[classattr]
     #[pyo3(name = "PRODUCTION")]
     fn production() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::qual::TransitionOutputEffect::Production)
-            .ok_or_else(|| value_err(format!("the value of `Production` has no spelling")))
+            .ok_or_else(|| value_err("the value of `Production` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -963,9 +961,7 @@ impl PyTransitionOutputEffect {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value).ok_or_else(|| {
-                value_err(format!(
-                    "a value of `TransitionOutputEffect` has no spelling"
-                ))
+                value_err("a value of `TransitionOutputEffect` has no spelling".to_string())
             })
         })
         .collect()
@@ -1002,14 +998,14 @@ impl PyXsiType {
     #[pyo3(name = "CUBIC_BEZIER")]
     fn cubic_bezier() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::XsiType::CubicBezier)
-            .ok_or_else(|| value_err(format!("the value of `CubicBezier` has no spelling")))
+            .ok_or_else(|| value_err("the value of `CubicBezier` has no spelling".to_string()))
     }
     /// The `LineSegment` value of the enumeration.
     #[classattr]
     #[pyo3(name = "LINE_SEGMENT")]
     fn line_segment() -> PyResult<String> {
         XmlPropertyType::set(&biodivine_lib_sbml::layout::XsiType::LineSegment)
-            .ok_or_else(|| value_err(format!("the value of `LineSegment` has no spelling")))
+            .ok_or_else(|| value_err("the value of `LineSegment` has no spelling".to_string()))
     }
 
     /// Every value of the enumeration, as the strings the document uses.
@@ -1023,7 +1019,7 @@ impl PyXsiType {
         .into_iter()
         .map(|value| {
             XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("a value of `XsiType` has no spelling")))
+                .ok_or_else(|| value_err("a value of `XsiType` has no spelling".to_string()))
         })
         .collect()
     }

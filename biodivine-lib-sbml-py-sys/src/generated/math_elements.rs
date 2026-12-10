@@ -625,9 +625,7 @@ impl PyCi {
         match value {
             Some(value) => XmlPropertyType::set(&value)
                 .ok_or_else(|| {
-                    value_err(format!(
-                        "the value of `representation_type` has no spelling"
-                    ))
+                    value_err("the value of `representation_type` has no spelling".to_string())
                 })
                 .map(Some),
             None => Ok(None),
@@ -760,7 +758,7 @@ impl PyCn {
         let value = XmlProperty::get_checked(&self.inner.type_()).map_err(value_err)?;
         match value {
             Some(value) => XmlPropertyType::set(&value)
-                .ok_or_else(|| value_err(format!("the value of `type_` has no spelling")))
+                .ok_or_else(|| value_err("the value of `type_` has no spelling".to_string()))
                 .map(Some),
             None => Ok(None),
         }
@@ -790,7 +788,7 @@ impl PyCn {
     #[getter]
     fn number_type(&self) -> PyResult<String> {
         XmlPropertyType::set(&self.inner.number_type())
-            .ok_or_else(|| value_err(format!("the value of `number_type` has no spelling")))
+            .ok_or_else(|| value_err("the value of `number_type` has no spelling".to_string()))
     }
 
     /// The unit conversion helpers of this object.
