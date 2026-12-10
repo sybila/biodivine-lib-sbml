@@ -26,5 +26,6 @@ Two cautions, both measured when this script was used for the package assessment
 The script is stdlib only (it parses with `xml.etree`), takes the schema paths as arguments and
 resolves each name the way the RelaxNG schemas use namespaces: an `ns` attribute on the element or
 attribute, otherwise the grammar's `ns`, otherwise no namespace, plus the `xmlns:` bindings of the
-file. It was written for the package assessment and is vendored here, unchanged, so that the next
-specification release can be re-measured without the assessment's scratch directory.
+file. It was written for the package assessment and is kept here so that the next specification
+release can be re-measured without the assessment's scratch directory; only its argument and error
+handling were adapted to the conventions of the other tools in `scripts/`.

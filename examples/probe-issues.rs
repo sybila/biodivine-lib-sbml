@@ -24,11 +24,11 @@ fn main() {
     if metadata.is_dir() {
         let mut stack = vec![std::path::PathBuf::from(&target)];
         while let Some(directory) = stack.pop() {
-            let mut entries: Vec<_> = std::fs::read_dir(&directory)
+            let entries: Vec<_> = std::fs::read_dir(&directory)
                 .expect("a readable directory")
                 .map(|it| it.unwrap().path())
                 .collect();
-            entries.sort();
+            // The walk itself needs no order: the sort below fixes the order of the output.
             for entry in entries {
                 if entry.is_dir() {
                     stack.push(entry);

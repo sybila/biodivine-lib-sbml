@@ -153,7 +153,8 @@ impl Drop for TempCorpus {
 /// A document the XML layer cannot parse is reported as `10101` rather than as a failure, which is
 /// the convention of the suite and not a rule of this package: `10101` is the specification rule "an
 /// SBML document must be well-formed XML", so the suite's expectation files express an unreadable
-/// document that way, and the harness of this crate does the same (`src/test_suite.rs`).
+/// document that way, and the harness of this crate does the same
+/// (`sbml_test_suite::test_document`).
 fn validate_with_extension(
     content: &str,
     extension: &dyn ExtensionValidation,

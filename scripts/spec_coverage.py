@@ -72,6 +72,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import re
 import sys
 from dataclasses import dataclass
@@ -414,6 +415,10 @@ def spec_relative(path: Path | None, spec: Path) -> str:
 
 QUOTED = re.compile(r'"([A-Za-z0-9_.\-]+)"')
 
+#: A rule id as it can appear as a quoted literal in the Rust sources: an optional package
+#: prefix and four or five digits. `load_source_rules` keeps only the literals of this shape.
+RULE_ID = re.compile(r"(?:[a-z]+-)?[0-9]{4,5}")
+
 
 #: A `#[cfg(test)]` declaration of a child module that lives in its own file, with or without a
 #: visibility qualifier: `#[cfg(test)] mod tests;`, `#[cfg(test)] pub mod test_suite;`.
@@ -479,9 +484,6 @@ def load_source_rules(crate: Path) -> set[str]:
             if RULE_ID.fullmatch(value):
                 ids.add(value)
     return ids
-
-
-RULE_ID = re.compile(r"(?:[a-z]+-)?[0-9]{4,5}")
 
 
 def classify(rule_id: str, enabled: set[str], disabled: set[str], source: set[str]) -> str:
@@ -681,14 +683,14 @@ def main() -> int:
     rows = build_rows(spec, crate)
     markdown = render_markdown(rows)
 
-    csv_text = StringWriter()
+    csv_text = io.StringIO(newline="")
     writer = csv.DictWriter(csv_text, fieldnames=list(rows[0].keys()), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
 
     if args.check:
         stale = []
-        for name, expected in (("rules.csv", csv_text.value), ("coverage.md", markdown)):
+        for name, expected in (("rules.csv", csv_text.getvalue()), ("coverage.md", markdown)):
             path = out / name
             actual = path.read_text(encoding="utf-8") if path.exists() else None
             if actual != expected:
@@ -711,17 +713,6 @@ def main() -> int:
         if status in status_counts:
             print(f"  {status}: {status_counts[status]}")
     return 0
-
-
-class StringWriter:
-    """Minimal file-like object that captures ``csv`` output as a string."""
-
-    def __init__(self) -> None:
-        self.value = ""
-
-    def write(self, text: str) -> int:
-        self.value += text
-        return len(text)
 
 
 if __name__ == "__main__":

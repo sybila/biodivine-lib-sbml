@@ -1,0 +1,5 @@
+error: `#[sbml_object(..)]` requires the namespace of the element, for example `namespace = NS_SBML_CORE`
+ --> tests/ui/missing_namespace.rs:6:8
+  |
+6 | struct MissingNamespace(XmlElement);
+  |        ^^^^^^^^^^^^^^^^

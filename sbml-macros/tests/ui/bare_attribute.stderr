@@ -1,0 +1,5 @@
+error: expected attribute arguments in parentheses: #[sbml_object(...)]
+ --> tests/ui/bare_attribute.rs:5:3
+  |
+5 | #[sbml_object]
+  |   ^^^^^^^^^^^

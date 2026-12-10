@@ -7,11 +7,24 @@ description = "Derive macros of biodivine-lib-sbml (XmlWrapper, SBase)."
 license = "MIT"
 authors = ["Samuel Pastva <sam.pastva@gmail.com>", "Sybila Laboratory <sybila@fi.muni.cz>"]
 repository = "https://github.com/sybila/biodivine-lib-sbml"
+# The compile-fail suite of `tests/` is development tooling: its cases build against the
+# library the macros generate code for (see the dev-dependencies below), which a published
+# crate does not carry.
+exclude = ["tests"]
 
 [lib]
 proc-macro = true
 
 [dependencies]
-syn = { version = "1.0.107", features = ["full"] }
+syn = { version = "3.0.10", features = ["full"] }
 proc-macro2 = "1.0"
-quote = "1.0.32"
+quote = "1.0.35"
+
+# The compile-fail suite declares the shapes a declaration must not have, so its cases use the
+# macros and the library exactly the way an extension crate does. The path dependency is the
+# same shape as the root crate's dev-dependency on `sbml-test-suite`; cargo strips a path
+# dev-dependency without a version from the published manifest, which is why `tests/` is
+# excluded from the package above.
+[dev-dependencies]
+trybuild = "1.0.126"
+biodivine-lib-sbml = { path = ".." }

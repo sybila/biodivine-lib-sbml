@@ -58,7 +58,8 @@ use biodivine_lib_sbml::xml::{
 use biodivine_lib_sbml::Sbml;
 
 fn main() {
-    let doc = Sbml::read_path("./test-inputs/model.sbml").expect("This document is not valid XML.");
+    let path = "./test-inputs/model.sbml";
+    let doc = Sbml::read_path(path).expect("The example document is readable.");
 
     // First, we want to know if the document we
     // just read is valid SBML. Validating can be cancelled (see the

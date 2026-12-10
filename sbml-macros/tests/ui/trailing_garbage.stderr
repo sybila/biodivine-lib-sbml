@@ -1,0 +1,5 @@
+error: expected `=`
+ --> tests/ui/trailing_garbage.rs:7:48
+  |
+7 | #[sbml_object(name = "a", namespace = NS, extra)]
+  |                                                ^

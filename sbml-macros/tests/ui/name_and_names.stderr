@@ -1,0 +1,5 @@
+error: `#[sbml_object(..)]` accepts either `name = "…"` or `names = [..]`, not both
+ --> tests/ui/name_and_names.rs:8:8
+  |
+8 | struct NameAndNames(XmlElement);
+  |        ^^^^^^^^^^^^

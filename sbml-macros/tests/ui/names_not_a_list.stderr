@@ -1,0 +1,5 @@
+error: expected square brackets
+ --> tests/ui/names_not_a_list.rs:7:23
+  |
+7 | #[sbml_object(names = "a", namespace = NS)]
+  |                       ^^^

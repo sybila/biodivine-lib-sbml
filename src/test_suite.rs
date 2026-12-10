@@ -1,5 +1,5 @@
-use crate::{RuleSet, Sbml, SbmlError, SbmlIssueSeverity};
-use sbml_test_suite::test_helper;
+use crate::RuleSet;
+use sbml_test_suite::{test_document, test_helper, NO_CANCELLATION_TRIGGER};
 
 /// Walks every document of the SBML syntactic test suite as part of `cargo test --all-features`
 /// (the run of `scripts/verify.sh` and the usual local loop).
@@ -26,54 +26,6 @@ fn the_syntactic_corpus_is_walked_silently() {
         &[],
         test_document,
     );
-}
-
-/// The message the harness prints when a document cannot be validated because a cancellation
-/// trigger fired; see [`test_document`].
-///
-/// The example that runs the corpus (`examples/test-suite-syntactic.rs`) cannot import this module
-/// — an example target builds the library without `#[cfg(test)]` — so it carries a copy of this
-/// guard and of [`test_document`]. The two copies must stay in step, or the silent walk of the
-/// unit tests and the gate of the example measure different things.
-const NO_CANCELLATION_TRIGGER: &str =
-    "the SBML test-suite harness registers no cancellation trigger";
-
-/// A function that can be passed to `test_helper` to validate a document.
-///
-/// The harness is a gate, not an interactive operation: it compares the library's report against
-/// the expectation files of the SBML test suite, which only makes sense if the report was actually
-/// produced. A cancellation request that reaches the harness would therefore silently replace the
-/// report of the affected documents — the read would be reported as the "document could not be
-/// read" rule `10101`, and the validation would report nothing at all — and the gate would compare
-/// something that is not a validation result. Both are turned into a hard failure instead, so that
-/// a stray trigger can never hollow out the gate.
-///
-/// # Panics
-///
-/// Panics if the read or the validation of a document is cancelled.
-fn test_document(document: &str) -> Vec<(String, String)> {
-    let doc = match Sbml::read_str(document) {
-        Ok(doc) => doc,
-        Err(SbmlError::Cancelled(_)) => panic!("{NO_CANCELLATION_TRIGGER}"),
-        Err(_e) => {
-            // This process *can* fail if the document is not encoded correctly.
-            // In that case, rule 10101 should appear in the expected results. If it does
-            // not appear in this list, it is an error.
-            return vec![("10101".to_string(), "Error".to_string())];
-        }
-    };
-    doc.validate()
-        .expect(NO_CANCELLATION_TRIGGER)
-        .into_iter()
-        .map(|issue| {
-            let severity = match issue.severity() {
-                SbmlIssueSeverity::Error => "Error",
-                SbmlIssueSeverity::Warning => "Warning",
-                SbmlIssueSeverity::Info => "Informational",
-            };
-            (issue.rule().to_string(), severity.to_string())
-        })
-        .collect()
 }
 
 #[cfg(test)]

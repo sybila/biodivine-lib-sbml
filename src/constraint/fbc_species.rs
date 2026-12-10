@@ -10,7 +10,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// whole attribute set).
 ///
 /// The element is a core species in every other respect - the wrapper exists because the package
-/// attributes live in the FBC namespace, which the core [`Species`](crate::core::Species)
+/// attributes live in the FBC namespace, which the core [`Species`]
 /// accessors do not read - and a species of any document that declares the package is one of
 /// these, reached through a cast from the core type.
 #[derive(Clone, Debug, SBase, XmlWrapper)]

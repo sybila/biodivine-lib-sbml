@@ -103,7 +103,16 @@ def inventory(path: str) -> dict:
 def main() -> None:
     as_json = "--json" in sys.argv
     files = [a for a in sys.argv[1:] if not a.startswith("--")]
-    results = [inventory(f) for f in files]
+    if not files:
+        print("usage: rng_inventory.py <file.rng> [...] [--json]", file=sys.stderr)
+        raise SystemExit(2)
+    results = []
+    for path in files:
+        try:
+            results.append(inventory(path))
+        except (OSError, ET.ParseError) as error:
+            print(f"FAIL: cannot read a RelaxNG schema from {path}: {error}", file=sys.stderr)
+            raise SystemExit(1) from error
     if as_json:
         print(json.dumps(results, indent=2, sort_keys=True))
         return

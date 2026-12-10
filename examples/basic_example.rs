@@ -13,7 +13,8 @@ use biodivine_lib_sbml::Sbml;
 fn main() {
     // let doc = Sbml::read_path("test-inputs/COVID19_immunotherapy_Mathematical_Model.xml").unwrap();
     // let doc = Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml").unwrap();
-    let doc = Sbml::read_path("./test-inputs/model.sbml").expect("This document is not valid XML.");
+    let path = "./test-inputs/model.sbml";
+    let doc = Sbml::read_path(path).expect("The example document is readable.");
 
     // First, we want to know if the document we
     // just read is valid SBML. Validating can be cancelled (see the

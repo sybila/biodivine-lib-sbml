@@ -26,8 +26,8 @@ it is present twice in the codebase.
  > is downloaded and extracted in the `./syntactic` folder (you can get 
  > the zip file in the release section of the repository linked above).
 
-First, it is present as a "silent" test in `core::validation::test_suite`
-module that is enabled by the `sbml_test_suite` feature. To run it, execute
+First, it is present as a "silent" test in the crate's `test_suite` module
+(`src/test_suite.rs`), enabled by the `sbml_test_suite` feature. To run it, execute
 `cargo test --all-features`. Here, we execute all the test cases in the suite, 
 but we don't check if the result is correct. This is mainly to (a) measure code
 coverage, and (b) detect if the library outright fails on some of the examples.
@@ -83,7 +83,7 @@ the enabled count above and the worklist's hollow total.
 Two properties of that list are worth stating because they are easy to mistake for progress. An
 **enabled rule the corpus never exercises** moves no event at all, so its row cannot be counted into
 a pass-rate claim. Twenty-eight *core* ids of the file are in that position, and
-`python3 scripts/corpus_worklist.py` counts **252** across every package. The reason is different per
+`python3 scripts/corpus_worklist.py` counts **271** across every package. The reason is different per
 group:
 
   * `10104` has no rule directory at all: the suite ships no document for it. It is this one that the
@@ -105,7 +105,7 @@ group:
     (checked one id at a time with `awk -F'|' '$2=="<id>"{s+=$1} END{print s+0}'` over the dump).
     The worklist's own definition calls an id in this position one "which the library reports for no
     document", which is not what the script tests: it reads the expectation files, so it cannot see a
-    report the comparison suppresses. The 252 is therefore an upper bound on the unexercised set, and
+    report the comparison suppresses. The 271 is therefore an upper bound on the unexercised set, and
     the two `01016` ids are the measured difference.
 
 The criterion `scripts/corpus_worklist.py` applies is the one that matters and it is data, not
@@ -515,11 +515,6 @@ of a run in progress or against the recorded snapshots.
   * `scripts/corpus_lib.py` holds the shared parsing and the rule taxonomy that the tools above
     use: rule ids of a core specification, of an extension package, of libSBML (the
     `8xxxx`/`9xxxx` ranges, which no SBML specification defines), and the library's own lints.
-  * `scripts/corpus_type_check_denominator.py` counts the documents for which `validate` returns
-    before the object walk, from the output of a harness run that carries a one-line temporary
-    instrumentation of `Sbml::validate` (the script's documentation shows the line and the run).
-    It is the denominator of the guard discussed in `Sbml::validate`'s documentation, and it also
-    reports which of the mismatching documents of the recorded snapshots the walk cannot reach.
   * `scripts/corpus_panic_inventory.py` counts the documents whose validation *panics*, from the
     output of a harness run in its `--report-panics` mode (which turns a panic inside the
     validation of one document into one `PANICKED|<message>` line and keeps the run going, so the
@@ -603,7 +598,7 @@ the schema line that declares it:
 
 ```rust
 use biodivine_lib_sbml::core::Species;
-use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty, XmlChild};
+use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty};
 use biodivine_lib_sbml::Sbml;
 
 // A Level 2 document that leaves `constant` out is valid, and the read answers `false`
@@ -650,8 +645,6 @@ input and are run by hand.
 | `verify-doc-example.rs` | the program behind the "reading a value" block above: it checks that the documented read of every defaulted attribute holds on a document of every modelled level |
 | `test-suite-syntactic.rs` | the corpus harness: it compares the library's report against the expectations of the SBML test suite for the rules of `validated-rules.txt` (`scripts/verify.sh` runs it that way) |
 | `probe-issues.rs` | prints every issue of one document, or of a corpus directory, one line per issue |
-| `probe-c24.rs` | a per-document census of the corpus by level, version and rule |
-| `probe-c24-messages.rs` | the same census with the message of each rule, for reading the *wording* of a report |
 
 The same applies to `compartment@constant` and `parameter@constant` (default `true`),
 `reaction@reversible` (`true`), `unit@exponent`/`@scale`/`@multiplier` (`1`/`0`/`1`) and the other

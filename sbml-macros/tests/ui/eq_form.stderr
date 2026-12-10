@@ -1,0 +1,5 @@
+error: expected parentheses: #[sbml_object(...)]
+ --> tests/ui/eq_form.rs:5:15
+  |
+5 | #[sbml_object = "x"]
+  |               ^

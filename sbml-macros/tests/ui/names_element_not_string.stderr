@@ -1,0 +1,5 @@
+error: expected string literal
+ --> tests/ui/names_element_not_string.rs:7:29
+  |
+7 | #[sbml_object(names = ["a", 3], namespace = NS)]
+  |                             ^

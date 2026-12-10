@@ -1,0 +1,5 @@
+error: expected `,`
+ --> tests/ui/missing_comma.rs:7:26
+  |
+7 | #[sbml_object(name = "a" namespace = NS)]
+  |                          ^^^^^^^^^

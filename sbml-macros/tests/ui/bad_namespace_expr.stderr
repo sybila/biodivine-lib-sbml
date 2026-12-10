@@ -1,0 +1,5 @@
+error: unexpected end of input, expected an expression
+ --> tests/ui/bad_namespace_expr.rs:5:42
+  |
+5 | #[sbml_object(name = "a", namespace = 1 +)]
+  |                                          ^

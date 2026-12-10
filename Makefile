@@ -1,6 +1,6 @@
 # Convenience entry points for building and checking this repository. Everything here is also
 # runnable by hand; `make verify` runs every gate and prints each command with its exit code.
-.PHONY: help build test lint docs bindings examples rules coverage full-corpus verify
+.PHONY: help build test lint docs docs-check bindings examples rules tools coverage full-corpus verify
 
 help:
 	@echo "make build       build the crate (and the workspace member crates)"
@@ -10,9 +10,12 @@ help:
 	@echo "make test        run the Rust test suite"
 	@echo "make lint        cargo fmt --check and cargo clippy (warnings denied)"
 	@echo "make docs        check the generated coverage page and build rustdoc with warnings denied"
+	@echo "make docs-check  check every generated artifact of the documentation against its source"
 	@echo "make bindings    regenerate (RUSTDOC=1) or check the bindings manifest of the Python"
 	@echo "                 wrappers in biodivine-lib-sbml-py-sys/BINDINGS.md"
 	@echo "make examples    run every example"
+	@echo "make tools       smoke-run the corpus measurement tools of scripts/ against the recorded"
+	@echo "                 snapshots, so a tool that crashes is caught instead of sitting broken"
 	@echo "make coverage    regenerate the specification coverage matrix"
 	@echo "make full-corpus check the whole-corpus mismatch, issue and round-trip reports"
 	@echo "                 against their recorded baselines"
@@ -92,8 +95,21 @@ rules:
 	python3 scripts/check_rule_ids.py
 	python3 scripts/check_emitted_ids.py
 	python3 scripts/spec_ids_audit.py --spec "$${SPEC:-../../sbml-specifications}" --check
-	python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline
 	python3 scripts/gen_rule_coverage_doc.py --check
+
+# Smoke-run the corpus measurement tools against the recorded snapshots: the census, the worklist
+# and the snapshot differ derive every number `VALIDATION.md` quotes, and none of them is a gate
+# of `scripts/verify.sh` (their output is a measurement, not a pass condition), which is how the
+# worklist once stayed broken for weeks with nothing noticing. A tool that crashes here is a
+# defect of the tool, not a change of the measurement, so only the exit status is checked; the
+# tools print their reports to standard output, which this target discards. `snapshot_diff`
+# self-diffs the recorded baseline, which its own contract says must be empty. The worklist needs
+# the corpus (it reads the expectation files); without it, it reports a skip, like every gate.
+tools:
+	python3 scripts/corpus_census.py --baseline > /dev/null
+	python3 scripts/snapshot_diff.py scripts/full-corpus-baseline scripts/full-corpus-baseline \
+		--check > /dev/null
+	python3 scripts/corpus_worklist.py > /dev/null
 
 # Regenerate the coverage matrix from the SBML specification sources. Pass the checkout with
 # SPEC=/path/to/sbml-specifications.
