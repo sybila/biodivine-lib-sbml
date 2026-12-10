@@ -827,20 +827,113 @@ fn the_documented_anchors_are_the_sections() {
     );
 }
 
-/// The page compiles into the documentation as its own module.
+/// The page compiles into the documentation as its own module, and the module's page table is the
+/// module tree.
+///
+/// The bridge the two `contains()` calls this test replaces used to leave open: the `//!` table of
+/// `documentation.rs` names five pages, and the module tree must declare exactly those five - one
+/// `pub mod <name> {}` per row and one row per module - with each inlined page the `include_str!`
+/// target of its own submodule and the fifth (`validation`) written here instead. A row without a
+/// module, a module without a row, a link whose target is not the module's own path, and a swapped
+/// `include_str!` target each fail here.
 #[test]
 fn the_page_is_a_documentation_module() {
-    // The module exists (this is what a missing `include_str!` target would break) and it is the page
-    // this module reads: the two constants are the same text.
     let documentation = include_str!("../documentation.rs");
-    assert!(
-        documentation.contains("docs/design/package-coverage.md")
-            && documentation.contains("pub mod package_coverage"),
-        "The documentation module does not include the package coverage page."
+    let lines = documentation.lines().collect::<Vec<_>>();
+
+    // The table's rows, in the reading order the table prints: the first cell of every
+    // `//! | [`name`](target) | ...` line, as (name, link target).
+    let mut table: Vec<(&str, &str)> = Vec::new();
+    for line in lines.iter() {
+        let line = line.strip_prefix("//! ").unwrap_or(line);
+        let Some(rest) = line.strip_prefix("| [`") else {
+            continue;
+        };
+        let (name, rest) = rest
+            .split_once("`]")
+            .unwrap_or_else(|| panic!("The page table has a row whose link is not closed: {line}"));
+        let target = rest
+            .split_once('(')
+            .and_then(|(_, target)| target.split_once(')'))
+            .map(|(target, _)| target)
+            .unwrap_or_else(|| panic!("The page table has a row without a link target: {line}"));
+        table.push((name, target));
+    }
+    assert_eq!(
+        table.len(),
+        5,
+        "The documentation module's page table holds {} rows; it lists five pages.",
+        table.len()
     );
+
+    // The module tree: every `pub mod <name> {}` declaration, with the `include_str!` target of the
+    // attribute above it (there is none on the page that is written here).
+    let mut modules: Vec<(&str, Option<&str>)> = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        let Some(rest) = line.strip_prefix("pub mod ") else {
+            continue;
+        };
+        let name = rest
+            .split_once(" {}")
+            .map(|(name, _)| name)
+            .unwrap_or_else(|| panic!("A module declaration is not `pub mod <name> {{}}`: {line}"));
+        let attribute = lines.get(index.wrapping_sub(1)).copied().unwrap_or("");
+        let included = attribute
+            .strip_prefix("#[doc = include_str!(\"")
+            .and_then(|rest| rest.split_once('"').map(|(target, _)| target));
+        modules.push((name, included));
+    }
+
+    // One row per module and one module per row (the two lists print in different orders - the
+    // table is the reading order, the declarations are the source order - so the comparison is a
+    // set comparison).
+    let table_names = table.iter().map(|(name, _)| *name).collect::<Vec<_>>();
+    let module_names = modules.iter().map(|(name, _)| *name).collect::<Vec<_>>();
+    for name in &table_names {
+        assert!(
+            module_names.contains(name),
+            "The page table lists `{name}` and the module tree does not declare it."
+        );
+    }
+    for name in &module_names {
+        assert!(
+            table_names.contains(name),
+            "The module tree declares `{name}` and the page table does not list it."
+        );
+    }
+    // Every row's link is the module's own path, and the four inlined pages are the design
+    // documents each submodule includes (the order here is the table's).
+    for (name, target) in &table {
+        assert_eq!(
+            *target,
+            format!("crate::documentation::{name}"),
+            "The page table's `{name}` row links to `{target}`."
+        );
+    }
+    let included = modules
+        .iter()
+        .filter_map(|(name, included)| included.map(|target| (*name, target)))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        included.len(),
+        4,
+        "Four of the five pages are included documents; the module tree includes {}.",
+        included.len()
+    );
+    for (name, target) in &included {
+        assert_ne!(
+            *name, "validation",
+            "The validation page is written in the module, not included."
+        );
+        assert!(
+            target.starts_with("../docs/design/") && target.ends_with(".md"),
+            "The `{name}` submodule includes `{target}`, which is not a design document."
+        );
+    }
+
+    // The module this file reads is the package coverage page the table links (the two constants
+    // are the same text), and the page keeps the corpus claim it restates for a search.
+    assert!(documentation.contains("docs/design/package-coverage.md"));
     assert!(PAGE.contains("# SBML package coverage"));
-    // A sanity check on the page's own claim about the corpus: none of the three packages it says the
-    // corpus does not bind is bound by the corpus, which the parity gate measures. The claim is
-    // restated here only as a search of the sentence, so a page edit that drops it fails.
     assert!(PAGE.contains("no document of the compiled corpus binds"));
 }

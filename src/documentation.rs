@@ -41,13 +41,15 @@
 //! re-derives every count in the table of the package coverage page from the three files, so a
 //! package commit that forgets the page fails the test run, and
 //! `tests::the_root_rule_counts_are_the_matrix_counts` holds the crate root and `README.md` to the
-//! matrix. A figure in a page's *prose* is not covered by either test: it names its own anchor in the
-//! same sentence, and a figure that comes from the corpus names the tooling that produced it, with the
-//! command - that tooling, the scripts under `scripts/` and the recorded baseline beside them, is
-//! repository tooling rather than part of the package, so such a figure is reproducible in a clone of
-//! the repository rather than in a `.crate`. The few numbers that were established once while the
-//! design was being worked out are marked as such and name the gate that keeps them at their value
-//! today.
+//! matrix. A figure in a page's *prose* is covered where the crate can re-derive it: `tests/doc_sync.rs`
+//! re-derives the design pages' derivable prose figures from the same artifacts (it is repository
+//! tooling like the scripts named below, and is not part of the package). The figures it does not
+//! cover name their own anchor in the same sentence, and a figure that comes from the corpus names
+//! the tooling that produced it, with the command - that tooling, the scripts under `scripts/` and
+//! the recorded baseline beside them, is repository tooling rather than part of the package, so such
+//! a figure is reproducible in a clone of the repository rather than in a `.crate`. The few numbers
+//! that were established once while the design was being worked out are marked as such and name the
+//! gate that keeps them at their value today.
 //!
 //! This module carries two doctests, and each is a page's own example: the report example of
 //! [`validation`](crate::documentation::validation), and the document-resolution example of
