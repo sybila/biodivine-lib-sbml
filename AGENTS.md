@@ -47,8 +47,9 @@
   makes its reports agree. A rule the crate cannot check may therefore appear as either a `#` line
   or an absence: the two states mean the same thing, and which one a family uses is pinned by that
   family's test.
-- A test that needs nothing private is an integration target in `tests/` (`extension-example.rs`,
-  `extension_object.rs`, `corpus.rs`); a test that reaches a private item or a fixture is in-tree
+- A test that needs nothing private is an integration target in `tests/`
+  (`extension-example.rs`, `extension_object.rs`, `corpus.rs`, `doc_sync.rs`); a test that reaches a
+  private item or a fixture is in-tree
   `#[cfg(test)]` code, in one of three shapes, and the shape is a decision: inline
   (`#[cfg(test)] mod tests { .. }`)
   when the tests fit beside the module, a sibling `tests.rs` with `mod tests;` in the parent when
@@ -58,19 +59,22 @@
   `docs/design/decisions.md` (D10). Spell the module `mod tests` — the single `mod test` in the crate
   is a typo, not a variant. The corpus walk (`tests/corpus.rs`, the `sbml_test_suite` feature) is an
   integration target: it drives the public API over a downloaded corpus and needs the
-  `sbml-test-suite` dev-dependency, which is why it is not in `src/`. None of the three integration
+  `sbml-test-suite` dev-dependency, which is why it is not in `src/`. None of the integration
   targets ships: `[package] exclude` names `/tests`, anchored at the crate root, so the directory
   stays out of the crate while `src/**/validation/tests/` still ships (`docs/design/decisions.md`,
   D11). `scripts/check_package_set.py` fails when that stops holding.
 - A number that appears in the documentation is derived from an artifact (`spec-coverage/`,
-  `validated-rules.txt`, the rule table) where a test re-derives it: the rule counts of the crate root
+  `validated-rules.txt`, the rule table, the recorded corpus baseline, the shape of the crate root)
+  where a test re-derives it: the rule counts of the crate root
   and `README.md` (`the_root_rule_counts_are_the_matrix_counts`), the README roadmap's per-package
-  ratios (`the_readme_roadmap_ratios_are_the_crate_numbers`) and the coverage page's table
-  (`the_page_numbers_are_the_crate_numbers`). Two surfaces are not guarded that way today: the
-  figures the design pages state in prose (the known gap, ledger #185) and the numbers `VALIDATION.md`
-  prints from corpus snapshots, which its own commands derive rather than a test. When a package or a
-  rule changes, `docs/design/package-coverage.md` and the module documentation change in the same
-  commit.
+  ratios (`the_readme_roadmap_ratios_are_the_crate_numbers`), the coverage page's table
+  (`the_page_numbers_are_the_crate_numbers`), and the figures the design pages state in prose
+  (`tests/doc_sync.rs`, ledger #185). Two surfaces are not guarded that way today: the numbers
+  `VALIDATION.md` prints from corpus snapshots, which its own commands derive rather than a test,
+  and the design-page figures that no command re-derives (the specification's rule-id total, the
+  unpacked crate's test tallies), which the pages state with the measurement that produced them.
+  When a package or a rule changes, `docs/design/package-coverage.md` and the module documentation
+  change in the same commit.
 - Test documents for the crate come from `test-inputs/`, never from the specification checkout at
   test time. A new fixture is copied in and its provenance recorded in `test-inputs/README.md`; the
   corpus delta that a new or changed rule produces is audited by rule id and severity before the

@@ -341,7 +341,10 @@ fixture through the module's own constructors. The rest are integration targets 
 file per subject, where the crate is exercised the way a consumer uses it: `extension-example.rs`
 compiles and runs the extension example that the book reproduces verbatim, and `extension_object.rs`
 declares an extension *outside* the crate through the public API alone. A test that needs nothing
-private belongs in the second group, and a test that does belongs in the first.
+private belongs in the second group, and a test that does belongs in the first. A fourth target of
+that group, `doc_sync.rs`, takes the documentation as its subject: it re-derives the numbers the
+design pages state in prose (#185) and holds the README's program and install block to the example
+and the manifest (#189); it needs nothing private, so the rule above puts it here as well.
 
 Inside the source tree the crate does *not* put all of its tests in one place: a module picks one of
 three shapes.
@@ -438,11 +441,13 @@ The remedy is measured rather than clever, and it is three separate things:
 
 `cargo test` in the unpacked `.crate` now compiles and runs: 553 of the library's 680 tests pass and
 127 fail, and every one of those 127 reads a document from `test-inputs/`. That directory is
-deliberately not shipped and this entry does not change it: `test-inputs/README.md` records the
-source and the SHA-256 of 30 of its files (27 of them verbatim copies of documents of the
-specification repository and of the syntactic test suite) and says of 37 more that they predate the
-note and carry no recorded provenance at all, and no licence grant accompanies any of them, so
-redistributing those documents is a decision this manifest cannot make on its own. The gate the
+deliberately not shipped and this entry does not change it: `test-inputs/README.md` accounts for
+all 73 of its files: it records the source and the SHA-256 of 30 of them (27 of them verbatim
+copies of documents of the specification repository and of the syntactic test suite), says of 37
+more that they predate the note and carry no recorded provenance at all, and gives the six
+documents at the top level a section of their own, which no source in the specification checkout
+pins; no licence grant accompanies any of the 73, so redistributing those documents is a decision
+this manifest cannot make on its own. The gate the
 release needs is therefore the weaker but mechanical one: every file the shipped sources name must be
 in the file set (see below), not "the unpacked crate's tests are green".
 
