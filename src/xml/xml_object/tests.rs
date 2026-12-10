@@ -1082,11 +1082,15 @@ fn strip_test_modules(source: &str) -> String {
 /// Whether a source file of the crate is a test source.
 ///
 /// The scans here are about what the **crate** does, and test code is allowed to build whatever
-/// element it likes to exercise a failure. A test module that lives in its own file is named
-/// `tests.rs` (the convention `xml/xml_object/tests.rs` follows). The scans read `src/` only, so
-/// the integration targets in `tests/` are outside them by construction.
+/// element it likes to exercise a failure. A test module that lives outside the file it serves
+/// takes one of the two whole-file shapes `docs/design/decisions.md` D10 allows: it is a sibling
+/// named `tests.rs` (`xml/xml_object/tests.rs`, `extension/tests.rs`, ...), or it is a directory
+/// named `tests` whose declaration is a `#[cfg(test)] mod tests;` (`layout/validation/tests/`,
+/// `constraint/validation/tests/`, `qual/validation/tests/`). Both shapes are excluded here, and an
+/// inline `mod tests { ... }` of a production file is cut by [`strip_test_modules`] instead. The
+/// scans read `src/` only, so the integration targets in `tests/` are outside them by construction.
 fn is_test_source(short_path: &str) -> bool {
-    short_path.ends_with("tests.rs")
+    short_path.ends_with("tests.rs") || short_path.contains("/tests/")
 }
 
 /// The `T::new_empty(<document>)` sites of a source, as the names of the types they construct.
@@ -1315,7 +1319,7 @@ fn the_creation_paths_of_the_crate_are_enumerated() {
     );
     assert_eq!(
         identity_sites, 83,
-        "The creation scan found {identity_sites} identity-derived creation sites instead of 83: a          changed count is either a new constructor or a site that stopped deriving its element from          its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by name; the          scan now skips every `tests.rs` (test sources are not the surface it pins), so the one site          of `math/tests.rs` no longer takes part in it. The comp package added eight sites, one per          typed constructor, the groups package two (`Group` and `Member`), the req package one          (`ChangedMath`), the Distributions package five and the Dynamic Structures package two, one          per typed constructor; the Arrays package adds two more (`Dimension` and `Index`)."
+        "The creation scan found {identity_sites} identity-derived creation sites instead of 83: a          changed count is either a new constructor or a site that stopped deriving its element from          its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by name; the          scan now skips every test source - a `tests.rs` sibling or a `tests/` directory - so the one site          of `math/tests.rs` no longer takes part in it. The comp package added eight sites, one per          typed constructor, the groups package two (`Group` and `Member`), the req package one          (`ChangedMath`), the Distributions package five and the Dynamic Structures package two, one          per typed constructor; the Arrays package adds two more (`Dimension` and `Index`)."
     );
 }
 
