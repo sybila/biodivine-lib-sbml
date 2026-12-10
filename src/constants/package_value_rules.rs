@@ -1,9 +1,10 @@
-//! The package rules that constrain the *value* of an attribute, one row per specification rule.
+//! The package rules that constrain the *value* of an attribute, one row per rule and attribute.
 //!
 //! A package states a data type (or a range, or an enumeration) for the attributes it defines, and
-//! this module is where those rules live as data: one row per rule, with the constraint the rule
-//! states and the specification's sentence for it, evaluated **once per element** by
-//! [`crate::validation::validate_package_rules`], which visits each element of the document once.
+//! this module is where those rules live as data: one row per rule and attribute, with the
+//! constraint the rule states and the specification's sentence for it, evaluated **once per
+//! element** by [`crate::validation::validate_package_rules`], which visits each element of the
+//! document once.
 //!
 //! ## Why the row carries the constraint instead of reading the attribute
 //!
@@ -180,7 +181,11 @@ pub(crate) struct AttributeValueRule {
     pub(crate) constraint: ValueConstraint,
 }
 
-/// Every attribute-value rule of the packages, one row per specification rule.
+/// Every attribute-value rule of the packages, one row per rule and attribute.
+///
+/// The rows outnumber the rules, because two `layout` rules cover three coordinate attributes each
+/// and are written as three rows; both counts are stated, and the number of rows pinned, by the
+/// table-size test of this module rather than repeated here.
 pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // comp, the data types of the attributes the package defines. The sentences are the ones of
     // comp Version 1 (`sbml-level-3/version-1/comp/spec/apdx-validation.tex`), the version whose
