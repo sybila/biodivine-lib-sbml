@@ -282,3 +282,47 @@ impl<T: XmlPropertyType> std::fmt::Debug for RequiredSbmlProperty<'_, T> {
             .finish()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::core::{sbase::sid, SBase};
+    use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlProperty, XmlWrapper};
+    use crate::Sbml;
+
+    /// An optional property reads, clears and rewrites the attribute behind it: `is_set`, `get`,
+    /// `get_raw`, `set_some` and `set_raw` on one attribute of a real model.
+    #[test]
+    fn an_optional_property_reads_clears_and_rewrites_its_attribute() {
+        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
+        let model = doc.model().get().unwrap();
+        let property = model.id();
+
+        assert!(property.is_set(), "the id of the model is set");
+        assert_eq!(property.simple_name(), "id", "the name of the attribute");
+        assert_eq!(
+            property.element().xml_element().element(),
+            model.xml_element().element(),
+            "the attribute lives on the model element"
+        );
+        assert_eq!(property.get().unwrap().as_str(), "model_id");
+
+        // Clearing the attribute removes it, and both readers agree that it is gone.
+        property.clear().unwrap();
+        assert!(!property.is_set());
+        assert_eq!(property.get(), None);
+        assert_eq!(property.get_raw(), None);
+
+        // Writing the typed value and writing the raw text both put the attribute back.
+        property.set_some(&sid("optional_model_id"));
+        assert_eq!(property.get().unwrap().as_str(), "optional_model_id");
+        property.set_raw("raw_model_id".to_string()).unwrap();
+        assert_eq!(property.get().unwrap().as_str(), "raw_model_id");
+
+        // The documented `Debug` shape: the view says where the attribute lives and prints no
+        // value, and the `..` marks the value it deliberately does not read.
+        assert_eq!(
+            format!("{property:?}"),
+            "OptionalSbmlProperty(SbmlProperty { element: \"model\", name: \"id\", .. })"
+        );
+    }
+}
