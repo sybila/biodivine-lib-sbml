@@ -500,15 +500,18 @@ item type, so it needs `XmlList<T>: SBase` for every `T` it can be handed rather
 item types that are SBML objects themselves. Narrowing the impl to the SBML classes does not compile,
 which is the honest statement of why it is blanket.
 
-The cost is the surface a list inherits from `SBase`: `id`, `meta_id`, `sbo_term`, `notes`,
-`annotation` and the reference lists mean nothing on a container, and they are reachable on one.
-Buying them back means a second list type - a `SbmlList` that carries the object surface, and an
-untyped list without it - and then every accessor that returns a list has to say which of the two it
-returns. That is a change of the whole crate's signature surface for the removal of accessors nobody
-calls on a list; the alternative that a trait would offer, one list type with the object surface
+The surface a list inherits from `SBase` is the container's own object surface, and that is what
+the core's list classes want: every `ListOf` derives from `SBase`, rule `20232` gives a
+`listOfEvents` its `id`, `name`, `metaid` and `sboTerm`, and the element tables hand every list the
+`notes` and `annotation` of any other object, which is why the validator walks a list at all. What a
+list does not offer is the surface of its *items*: `list.id()` reads the container. Drawing the two
+apart would mean a second list type - a `SbmlList` that carries the object surface, and an untyped
+list without it - and then every accessor that returns a list has to say which of the two it
+returns. That is a change of the whole crate's signature surface for a distinction the item type
+already carries; the alternative that a trait would offer, one list type with the object surface
 implemented per item type, is the same trade with more machinery. The type therefore stays one and
-the impl stays blanket, and the cost is written down here rather than carried as a TODO in the code
-(register #7).
+the impl stays blanket, and the reasoning is written down here rather than carried as a TODO in the
+code (register #7).
 
 ## D13 - The crate root is an index, and the container is a module of its own
 
