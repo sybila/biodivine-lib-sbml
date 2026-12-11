@@ -361,6 +361,12 @@ fn every_package_can_be_declared_through_its_namespace_constant() {
                 .extract()
                 .unwrap();
             assert_eq!(declared.as_deref(), Some(package));
+            let declares: bool = document
+                .call_method1("declares_package", (&prefix, &url))
+                .unwrap()
+                .extract()
+                .unwrap();
+            assert!(declares, "`{package}` is reported as declared");
             let modelled: bool = document
                 .call_method1("declares_modelled_package", (&prefix, &url))
                 .unwrap()

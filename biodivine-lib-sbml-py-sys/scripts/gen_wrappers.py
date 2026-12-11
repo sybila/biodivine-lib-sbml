@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """Generate the PyO3 wrapper classes of `biodivine-lib-sbml-py-sys`.
 
-The object model of the library is 97 thin `XmlElement` wrapper classes with 2,172 generated members
-between them (both numbers are what `--report` prints, so they are measured rather than maintained by
-hand), and every member follows one of a handful of shapes (an attribute accessor, a child accessor,
-a constructor, an identity check, a cast). Writing them by hand would be thousands of near-identical
+The object model uses thin `XmlElement` wrapper classes whose generated members follow a handful of
+shapes, including attribute accessors, child accessors, constructors, identity checks and casts.
+Writing them by hand would be thousands of near-identical
 methods whose only variation is a type name; generating them from the same inventory that
-`BINDINGS.md` is generated from keeps the two in step by construction: a member that the table calls
-*bound* is generated, and a member the generator cannot express is reported here and moved to the
-explicit-exception list of `public_surface.py` (where it carries a reason).
+`BINDINGS.md` is generated from keeps the two in step. Generation fails when it encounters a member
+it cannot express. Document intentional exceptions in `public_surface.py` with their reasons.
 
 Usage, from the repository root:
 
@@ -211,7 +209,7 @@ def ensure_public_docs(doc_root: str) -> None:
         ) from error
 
 
-def format_rust(content: str) -> str:
+def format_rust(name: str, content: str) -> str:
     """Formats generated code with `rustfmt`, so the committed sources are the formatted ones.
 
     A generator that emits unformatted code makes `cargo fmt --check` and the freshness check
@@ -227,10 +225,13 @@ def format_rust(content: str) -> str:
             text=True,
             check=True,
         )
-    except (OSError, subprocess.CalledProcessError) as error:
+    except OSError as error:
         raise SystemExit(
-            f"rustfmt is needed to generate the wrappers, and it failed: {error}"
+            f"could not start rustfmt to format {name}: {error}"
         ) from error
+    except subprocess.CalledProcessError as error:
+        diagnostic = error.stderr.strip() or str(error)
+        raise SystemExit(f"rustfmt failed to format {name}:\n{diagnostic}") from error
     return result.stdout
 
 
@@ -997,6 +998,18 @@ class Generator:
     #[getter]
     fn {name}(&self) -> Vec<Py{class_name}> {{
         {call}.into_iter().map(Py{class_name}::from).collect()
+    }}
+'''
+                return
+        if returns is not None and returns.startswith("XmlList<") and returns.endswith(">"):
+            inner = returns[len("XmlList<") : -1].strip()
+            class_name = self.generated_class(inner)
+            if class_name is not None:
+                member.code = f'''
+    /// The `{name}` of this object, as a live list of `{class_name}` objects.
+    #[getter]
+    fn {name}(&self) -> PySbmlList {{
+        PySbmlList::new::<Py{class_name}>({call})
     }}
 '''
                 return
@@ -1779,9 +1792,15 @@ def main() -> int:
             print(f"  !! {path}: {reason}")
         return 0
 
+    if generator.unsupported:
+        print(f"unsupported bound members: {len(generator.unsupported)}", file=sys.stderr)
+        for path, reason in generator.unsupported:
+            print(f"  !! {path}: {reason}", file=sys.stderr)
+        return 1
+
     stale: list[str] = []
     for name, content in sorted(files.items()):
-        content = format_rust(content)
+        content = format_rust(name, content)
         target = os.path.join(OUT_DIR, name)
         current = None
         if os.path.isfile(target):
@@ -1799,10 +1818,6 @@ def main() -> int:
     members = sum(len(klass.members) for klass in generator.classes.values())
     verb = "checked" if args.check else "wrote"
     print(f"{verb} {len(files)} files: {len(generator.classes)} classes, {members} members")
-    if generator.unsupported:
-        print(f"unsupported members: {len(generator.unsupported)}", file=sys.stderr)
-        for path, reason in generator.unsupported:
-            print(f"  !! {path}: {reason}", file=sys.stderr)
     return 0
 
 

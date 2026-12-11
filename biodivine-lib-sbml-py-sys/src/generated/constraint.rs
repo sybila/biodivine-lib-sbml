@@ -65,6 +65,12 @@ impl PyAnd {
         ))
     }
 
+    /// The `associations` of this object, as a live list of `Association` objects.
+    #[getter]
+    fn associations(&self) -> PySbmlList {
+        PySbmlList::new::<PyAssociation>(self.inner.associations())
+    }
+
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
@@ -5224,6 +5230,12 @@ impl PyOr {
         PyOr::from(biodivine_lib_sbml::constraint::Or::new_empty(
             document.rust_document().clone(),
         ))
+    }
+
+    /// The `associations` of this object, as a live list of `Association` objects.
+    #[getter]
+    fn associations(&self) -> PySbmlList {
+        PySbmlList::new::<PyAssociation>(self.inner.associations())
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.

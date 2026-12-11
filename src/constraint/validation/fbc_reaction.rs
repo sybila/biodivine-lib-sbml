@@ -1,10 +1,9 @@
 use crate::cancellation::CancellationCheck;
 use crate::constraint::fbc_reaction::FbcReaction;
-use crate::core::sbase::SbmlUtils;
 use crate::core::validation::type_check::{type_check_problems, CanTypeCheck};
 use crate::core::validation::SbmlValidable;
-use crate::core::{MetaId, Parameter, SBase, SId, SpeciesReference};
-use crate::xml::{OptionalXmlChild, RequiredXmlProperty, XmlProperty, XmlSubtype, XmlWrapper};
+use crate::core::{InitialAssignment, MetaId, Model, Parameter, SBase, SId, SpeciesReference};
+use crate::xml::{OptionalXmlChild, SbmlObject, XmlProperty, XmlSubtype, XmlWrapper};
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -21,144 +20,115 @@ impl SbmlValidable for FbcReaction {
         if let Some(gene_product_association) = self.gene_product_association().get() {
             gene_product_association.validate(issues, identifiers, meta_ids, check)?;
         }
-        // The raw value, not the typed one: a bound whose value is not an identifier names no
-        // parameter either, and the typed read answers `None` for it, which would make the rule
-        // silent (`syntactic/fbc-20703/fbc-20703-fail-01-01-fbc-20705-...` writes a bound of `64`).
-        if let Some(lower_bound) = self.lower_flux_bound().get_raw() {
-            apply_rule_fbc_flux_bound(
+        let Some(model) = self.sbml_root().model().get() else {
+            return Ok(());
+        };
+        let lower_bound = self.lower_flux_bound().get_raw();
+        let upper_bound = self.upper_flux_bound().get_raw();
+        let lower = lower_bound.as_deref().and_then(|value| {
+            resolve_flux_bound(
                 self,
+                &model,
                 issues,
-                &lower_bound,
+                value,
                 "fbc-20705",
                 "fbc:lowerFluxBound",
-            );
-        }
-
-        if let Some(upper_bound) = self.upper_flux_bound().get_raw() {
-            apply_rule_fbc_flux_bound(
+            )
+        });
+        let upper = upper_bound.as_deref().and_then(|value| {
+            resolve_flux_bound(
                 self,
+                &model,
                 issues,
-                &upper_bound,
+                value,
                 "fbc-20706",
                 "fbc:upperFluxBound",
+            )
+        });
+
+        if model.strict().get_checked().ok().flatten() == Some(true) {
+            let initial_assignments_sid: HashSet<SId> = model
+                .initial_assignments()
+                .get()
+                .into_iter()
+                .flat_map(|assignments| assignments.as_vec())
+                .filter(|assignment| InitialAssignment::matches_element(assignment.xml_element()))
+                .filter_map(|assignment| assignment.symbol().get_checked().ok().flatten())
+                .collect();
+
+            if lower_bound.is_none() || upper_bound.is_none() {
+                let message = "When attribute [strict] is set to true the attributes [lowerFluxBound] and [upperFluxBound] have to be set";
+                issues.push(SbmlIssue::new("fbc-20707", self, message));
+            }
+            validate_strict_bounds(
+                self,
+                [lower.as_ref(), upper.as_ref()],
+                &initial_assignments_sid,
+                issues,
             );
-        }
-
-        // The read is the safe one the flux objective's own check uses (there in
-        // `crate::constraint::validation::flux_objective`): the walk reaches a reaction only
-        // inside a model, but this is a value pass that reads the model of the document, and a
-        // read that panics would turn a missing model into a crash of the whole report.
-        let strict = self
-            .sbml_root()
-            .model()
-            .get()
-            .and_then(|model| XmlProperty::get_checked(&model.strict()).ok().flatten())
-            .unwrap_or(false);
-        if strict {
-            let mut initial_assignments_sid: HashSet<SId> = HashSet::new();
-            // The symbols of every initial assignment of the model, collected once and before any
-            // question is asked about them: rule fbc-20710 asks whether one of them names a bound
-            // parameter, rule fbc-20716 whether one of them names a species reference, and a scan
-            // that collected them while it was answering one of the two questions would lose the
-            // symbols that follow its first answer. The read is the checked one because a reaction
-            // collects the symbols of *other* objects: an initial assignment without its `symbol`
-            // attribute is reported and skipped by its own guard, and that must not turn this
-            // reaction's report into a crash.
-            if let Some(model) = self.sbml_root().model().get() {
-                if let Some(initial_assignments) = model.initial_assignments().get() {
-                    initial_assignments_sid = initial_assignments
-                        .iter()
-                        .filter_map(|it| XmlProperty::get_checked(&it.symbol()).ok().flatten())
-                        .collect();
-                }
-            }
-
-            if !self.lower_flux_bound().is_set() || !self.upper_flux_bound().is_set() {
-                let message = "When attribute [strict] is set to true the attributes [lowerFluxBound] and [upperFluxBound] have to be set".to_string();
-                issues.push(SbmlIssue::new("fbc-20707", self, message))
-            } else {
-                // The two bound values are read with the checked read as well: a bound this crate
-                // does not read as an identifier names no parameter, which is the same situation
-                // as a bound that names nothing, and `apply_rule_fbc_flux_bound` has reported it
-                // above.
-                let lower_bound_parameter = XmlProperty::get_checked(&self.lower_flux_bound())
-                    .ok()
-                    .flatten()
-                    .and_then(|it| self.find_by_sid::<Parameter>(&it));
-                let Some(lower_bound_parameter) = lower_bound_parameter else {
-                    // An unresolved bound is rule fbc-20705's or fbc-20706's report, which
-                    // `apply_rule_fbc_flux_bound` has already made above; the rules about the
-                    // *parameter* a bound names have no parameter to speak about.
-                    return validate_strict_references(self, &initial_assignments_sid, issues);
-                };
-                let upper_bound_parameter = XmlProperty::get_checked(&self.upper_flux_bound())
-                    .ok()
-                    .flatten()
-                    .and_then(|it| self.find_by_sid::<Parameter>(&it));
-                let Some(upper_bound_parameter) = upper_bound_parameter else {
-                    return validate_strict_references(self, &initial_assignments_sid, issues);
-                };
-
-                // Every read of the two bound parameters is the *checked* one, for the reason the
-                // `strict` read above states: this is a value pass that reads objects of other
-                // elements, and the element-local guard of `SbmlValidable::validate` has run for the
-                // parameter itself, not for the reaction that reads it. A `constant` or a `value`
-                // the element's own type check reports is therefore reported there and not here,
-                // and a rule that cannot read what it needs stays silent instead of aborting the
-                // report. (`fbc-20709` is the one exception in the other direction: an *unset*
-                // `value` is legal for the core and is exactly what that rule is about.)
-                let lower_constant = XmlProperty::get_checked(&lower_bound_parameter.constant())
-                    .ok()
-                    .flatten();
-                let upper_constant = XmlProperty::get_checked(&upper_bound_parameter.constant())
-                    .ok()
-                    .flatten();
-                if lower_constant == Some(false) || upper_constant == Some(false) {
-                    let message = "When attribute [strict] is set to true the bounds parameters have to be constant".to_string();
-                    issues.push(SbmlIssue::new("fbc-20708", self, message))
-                }
-
-                let lower_value = XmlProperty::get_checked(&lower_bound_parameter.value())
-                    .ok()
-                    .flatten();
-                let upper_value = XmlProperty::get_checked(&upper_bound_parameter.value())
-                    .ok()
-                    .flatten();
-                let is_nan = |it: Option<f64>| it.is_some_and(f64::is_nan);
-                if !lower_bound_parameter.value().is_set()
-                    || !upper_bound_parameter.value().is_set()
-                    || is_nan(lower_value)
-                    || is_nan(upper_value)
-                {
-                    let message = "When attribute [strict] is set to true the <parameter> elements referenced by the bounds have to have a value, which can not be NaN".to_string();
-                    issues.push(SbmlIssue::new("fbc-20709", self, message))
-                } else if let (Some(lower_value), Some(upper_value)) = (lower_value, upper_value) {
-                    if lower_value.is_infinite() && !lower_value.is_sign_negative() {
-                        // Rule fbc-20711 is about the value `INF`, not about either infinity: a lower
-                        // bound of `-INF` is the most permissive bound there is, and the SBML test suite
-                        // has a pass document that sets it (`fbc-20711-pass-00-01-sev1-l3v1.xml`). The
-                        // sibling rule fbc-20712 is about `-INF` on the upper bound, and the sign test
-                        // below is the same one this rule needs.
-                        let message = "When attribute [strict] is set to true the [lowerFluxBound] value can not be INF".to_string();
-                        issues.push(SbmlIssue::new("fbc-20711", self, message))
-                    } else if upper_value.is_infinite() && upper_value.is_sign_negative() {
-                        let message = "When attribute [strict] is set to true the [upperFluxBound] value can not be -INF".to_string();
-                        issues.push(SbmlIssue::new("fbc-20712", self, message))
-                    } else if lower_value > upper_value {
-                        let message = "When attribute [strict] is set to true the [lowerFluxBound] parameter value must be less than or equal to the [upperFluxBound] parameter value".to_string();
-                        issues.push(SbmlIssue::new("fbc-20713", self, message))
-                    } else if initial_assignments_sid.contains(&lower_bound_parameter.id().get())
-                        || initial_assignments_sid.contains(&upper_bound_parameter.id().get())
-                    {
-                        let message = "When attribute [strict] is set to true the <parameter> elements referenced by the flux bounds can not be referenced by an <initialAssignment>".to_string();
-                        issues.push(SbmlIssue::new("fbc-20710", self, message))
-                    }
-                }
-            }
-
             validate_strict_references(self, &initial_assignments_sid, issues)?;
         }
         Ok(())
+    }
+}
+
+/// Checks the properties of each resolved bound and compares the values when both can be read.
+fn validate_strict_bounds(
+    reaction: &FbcReaction,
+    bounds: [Option<&Parameter>; 2],
+    initial_assignments_sid: &HashSet<SId>,
+    issues: &mut Vec<SbmlIssue>,
+) {
+    // Core type checks report malformed parameter attributes. Keep checking the other bound
+    // even if one of the parameters or its attributes could not be read.
+    if bounds
+        .into_iter()
+        .flatten()
+        .any(|bound| bound.constant().get_checked().ok().flatten() == Some(false))
+    {
+        let message =
+            "When attribute [strict] is set to true the bounds parameters have to be constant";
+        issues.push(SbmlIssue::new("fbc-20708", reaction, message));
+    }
+
+    let values =
+        bounds.map(|bound| bound.and_then(|bound| bound.value().get_checked().ok().flatten()));
+    if bounds.into_iter().zip(values).any(|(bound, value)| {
+        bound.is_some_and(|bound| !bound.value().is_set()) || value.is_some_and(f64::is_nan)
+    }) {
+        let message = "When attribute [strict] is set to true the <parameter> elements referenced by the bounds have to have a value, which can not be NaN";
+        issues.push(SbmlIssue::new("fbc-20709", reaction, message));
+    }
+
+    let [lower, upper] = values;
+    if lower == Some(f64::INFINITY) {
+        let message =
+            "When attribute [strict] is set to true the [lowerFluxBound] value can not be INF";
+        issues.push(SbmlIssue::new("fbc-20711", reaction, message));
+    }
+    if upper == Some(f64::NEG_INFINITY) {
+        let message =
+            "When attribute [strict] is set to true the [upperFluxBound] value can not be -INF";
+        issues.push(SbmlIssue::new("fbc-20712", reaction, message));
+    }
+    // A prohibited infinity is already reported above. Compare values that can serve as bounds.
+    if lower
+        .zip(upper)
+        .is_some_and(|(lo, hi)| lo != f64::INFINITY && hi != f64::NEG_INFINITY && lo > hi)
+    {
+        let message = "When attribute [strict] is set to true the [lowerFluxBound] parameter value must be less than or equal to the [upperFluxBound] parameter value";
+        issues.push(SbmlIssue::new("fbc-20713", reaction, message));
+    }
+    if bounds.into_iter().flatten().any(|bound| {
+        bound
+            .id()
+            .get_checked()
+            .ok()
+            .flatten()
+            .is_some_and(|id| initial_assignments_sid.contains(&id))
+    }) {
+        let message = "When attribute [strict] is set to true the <parameter> elements referenced by the flux bounds can not be referenced by an <initialAssignment>";
+        issues.push(SbmlIssue::new("fbc-20710", reaction, message));
     }
 }
 
@@ -189,7 +159,10 @@ fn validate_strict_references(
     {
         let mut has_non_constant = false;
         let mut has_non_finite_stoichiometry = false;
-        for reference in references.iter() {
+        for reference in references
+            .iter()
+            .filter(|reference| SpeciesReference::matches_element(reference.xml_element()))
+        {
             apply_rule_fbc_20716(&reference, initial_assignments_sid, issues);
             // Both reads are the checked ones: this walk reaches a species reference through its
             // list rather than through the reference's own `SbmlValidable::validate`, so the guard
@@ -201,12 +174,9 @@ fn validate_strict_references(
                 .ok()
                 .flatten();
             has_non_constant |= constant == Some(false);
-            // An unset `stoichiometry` has no value at all, which is the case the suite's documents
-            // for this rule include (`fbc-20715-fail-01-04` and `-01-05` write a `<speciesReference>`
-            // with no attribute): the released sentence names `NaN`, `-INF` and `INF`, libSBML
-            // reads an unset value as `NaN`, and the rule's own short message is "Stoichiometry of
-            // SpeciesReferences must be real valued when strict". A value that *is* set but does not
-            // parse is the syntax rule's report, so it is not counted here.
+            // FBC Versions 2 and 3, section 3.3, require an explicit finite stoichiometry on
+            // species references in strict models. Core Level 3 supplies no default. The core
+            // syntax rule covers a present attribute that does not parse.
             let stoichiometry = XmlProperty::get_checked(&reference.stoichiometry())
                 .ok()
                 .flatten();
@@ -263,30 +233,31 @@ impl CanTypeCheck for FbcReaction {
 /// that names no parameter and `fbc-20706-fail-01-01` an `upperFluxBound` that does, and each
 /// document expects the rule of the attribute it breaks.
 ///
-/// The identifier is resolved through `find_by_sid`, which reports the reference as unresolved when
-/// the element it finds is not a `Parameter` at all (the suite has documents where the bound names a
-/// species, which is a `Parameter`-shaped reference to the wrong class). A value that is not an
-/// identifier at all names no parameter either, so it is reported here too: the syntax of the value
-/// is rule `fbc-20703`, a rule of its own, and the suite's documents for it expect both reports.
-pub(crate) fn apply_rule_fbc_flux_bound(
-    element: &FbcReaction,
+/// Resolve the reference against the core parameters declared directly in the enclosing model's
+/// `listOfParameters`. A malformed identifier also fails to resolve.
+fn resolve_flux_bound(
+    reaction: &FbcReaction,
+    model: &Model,
     issues: &mut Vec<SbmlIssue>,
-    sid_ref: &str,
+    value: &str,
     rule: &'static str,
     attribute: &str,
-) {
-    let resolves = SId::try_from(sid_ref)
-        .ok()
-        .and_then(|sid| element.find_by_sid::<Parameter>(&sid))
-        .is_some_and(|found| found.xml_element().tag_name() == "parameter");
-
-    if !resolves {
+) -> Option<Parameter> {
+    let parameter = SId::try_from(value).ok().and_then(|id| {
+        let parameters = model.parameters().get()?;
+        parameters.iter().find(|parameter| {
+            Parameter::matches_element(parameter.xml_element())
+                && parameter.id().get_checked().ok().flatten().as_ref() == Some(&id)
+        })
+    });
+    if parameter.is_none() {
         let message = format!(
             "The value of the attribute [{attribute}] of a <reaction> object must be the \
              identifier of an existing <parameter> object defined in the enclosing <model>."
         );
-        issues.push(SbmlIssue::new(rule, element.xml_element(), message))
+        issues.push(SbmlIssue::new(rule, reaction, message));
     }
+    parameter
 }
 
 /// ### Rule fbc-20716

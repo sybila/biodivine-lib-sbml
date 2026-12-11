@@ -598,6 +598,12 @@ impl PySbml {
         }
     }
 
+    /// Whether this document declares the package `(prefix, url)` in any published version.
+    #[pyo3(signature = (prefix, url))]
+    fn declares_package(&self, prefix: &str, url: &str) -> bool {
+        known_namespace(prefix, url).is_some_and(|namespace| self.inner.declares_package(namespace))
+    }
+
     /// The document a child object belongs to.
     #[staticmethod]
     fn try_for_child(child: &Bound<'_, PyAny>) -> PyResult<Option<PySbml>> {
