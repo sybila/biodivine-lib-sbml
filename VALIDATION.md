@@ -74,7 +74,7 @@ suite present):
 | --- | --- | --- |
 | enabled rules in the comparison set | **715** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
 | documented-disabled rules (ids) | **48** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10312`, `20107`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
-| `KnownDifference` entries | **109** (83 `Reported`, 26 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` (the split: `grep -c 'direction: DifferenceDirection::Reported'` / `…::Missed` on the same file) |
+| `KnownDifference` entries | **109** (83 `Reported`, 26 `Missed`), recorded as **47** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test-suite-syntactic/known_differences.rs`) |
 | unfiltered census | **2611 documents over 7181 events** (error side 845 documents / 892 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2611, because 244 documents appear on both sides) | `python3 scripts/corpus.py census --from-baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus.py duplicates --dir scripts/full-corpus-baseline` |
 | library lints no expectation can cover | **990** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | `python3 scripts/corpus.py duplicates --dir scripts/full-corpus-baseline` (the line that begins with `## Library lints`) |
@@ -349,7 +349,9 @@ the specification citation - and an issue an entry covers is not counted in the 
 The rule stays implemented and enabled, and the unfiltered issue dump still contains the reported
 issue, so the disagreement stays visible in the recorded data; the alternative would be to weaken a
 correct check or to disable its rule id, and neither is acceptable. The entries are listed in
-the example's `KNOWN_DIFFERENCES` array, one row per rule and document; the `10215` family
+the harness's `KNOWN_DIFFERENCES` data (`examples/test-suite-syntactic/known_differences.rs`),
+grouped by rule, direction and reason so that each reason is written once and each group lists the
+documents it applies to; the `10215` family
 (`20212-fail-01-02`, `20229-fail-01-02`, `21172-fail-01-03`) is the oldest of them.
 
 The `not-validated` lint is how a caller detects that a part of a document was not validated.

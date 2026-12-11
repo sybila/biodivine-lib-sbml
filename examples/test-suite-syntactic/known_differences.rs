@@ -1,0 +1,418 @@
+//! The accepted disagreements between this library and the expectation files of the
+//! SBML test suite, grouped by (rule, direction, reason): every document of a group
+//! carries the same reason, so the reason is written once and the group lists the
+//! documents it applies to. [`KnownDifferenceGroup::expand`] turns each group back
+//! into one `KnownDifference` per document, which is what the harness compares with;
+//! the stale-entry check still reports the individual document that covered nothing.
+//!
+//! A group does not disable a rule: the rule stays implemented and enabled, the
+//! *unfiltered* issue dump still contains the reported issue (which is what makes it
+//! visible in the recorded issue dump of `scripts/corpus.py`), and only the comparison
+//! against the suite's own list is relaxed, for exactly the rule and documents named
+//! here. Every entry is a case where the library is right about the specification and
+//! the suite's reference implementation does not report the violation, so the
+//! alternative to listing it would be to weaken a correct check.
+//!
+//! The document of an entry is matched **exactly**, against the `directory/file` id
+//! the reports use (the harness's `covers` compares with `==`).
+
+use sbml_test_suite::{DifferenceDirection, KnownDifferenceGroup};
+
+/// The accepted disagreements, one group per (rule, direction, reason) the library and
+/// the suite disagree about in the same way, for the same documented reason.
+pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
+    //  The two documents of `01016` carry a `trigger` whose `persistent` or `initialValue` is
+    //  `2`, which is not a boolean. The suite (and libSBML) report the coarser permitted-attribute
+    //  rule of the element (`21226`) and libSBML's own type-mismatch code (`01016`); the crate
+    //  reports the specification's data-type rule for the attribute itself, which is `21228` for
+    //  `persistent` and `21229` for `initialValue`. Both are correct; the ids differ.
+    KnownDifferenceGroup {
+        rule: "10313",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its species also writes `substanceUnits=\"substance\"`, which names no unit definition of the model and no base unit, so rule 10313 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model that the repeated container caused.",
+        documents: &[
+            "20205/20205-fail-01-03-sev2-l3v1.xml",
+            "20205/20205-fail-01-04-sev2-l3v1.xml",
+            "20205/20205-fail-01-05-sev2-l3v1.xml",
+            "20205/20205-fail-01-13-sev2-l3v2.xml",
+            "20205/20205-fail-01-14-sev2-l3v2.xml",
+            "20205/20205-fail-01-15-sev2-l3v2.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10215",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is invalid for `20205` (the model repeats a container) and its `<ci>` names an entity the model does not define, so rule 10215 requires a report; the expectation file lists 20205 only. The report used to be hidden below the `not-validated` note of the model.",
+        documents: &[
+            "20205/20205-fail-01-07-sev2-l3v1.xml",
+            "20205/20205-fail-01-17-sev2-l3v2.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "21228",
+        direction: DifferenceDirection::Reported,
+        reason: "`<trigger persistent=\"2\">` is not a boolean, so L3V1 rule 21228 requires a report; the expectation file lists 01016 and 21226 (the element's permitted-attribute rule) and not the data-type rule of the attribute.",
+        documents: &["01016/01016-fail-01-01-21226-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "21229",
+        direction: DifferenceDirection::Reported,
+        reason: "`<trigger initialValue=\"2\">` is not a boolean, so L3V1 rule 21229 requires a report; the expectation file lists 01016 and 21226 and not the data-type rule of the attribute.",
+        documents: &["01016/01016-fail-01-02-21226-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10215",
+        direction: DifferenceDirection::Reported,
+        reason: "The document puts a stray <initialAssignment/> inside <listOfRules>, which the suite reports as 20212, and its <assignmentRule> refers to <ci> c </ci> - a compartment the model does not define. L3V2 rule 10215 requires every <ci> that is not the first child of an <apply> to name an existing model entity, so the report is correct and the expectation file (which lists only 20212) does not mention it.",
+        documents: &["20212/20212-fail-01-02-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10215",
+        direction: DifferenceDirection::Reported,
+        reason: "Same shape as 20212-fail-01-02, in <listOfConstraints>: the constraint's <math> refers to an entity the model does not define, which L3V2 rule 10215 forbids.",
+        documents: &["20229/20229-fail-01-02-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10313",
+        direction: DifferenceDirection::Reported,
+        reason: "The document puts a stray <assignmentRule/> inside <listOfFunctionDefinitions>, which the suite reports as 20206, and its <species> declares `substanceUnits=\"substance\"` while the model defines no unit with that identifier. L3V2 rule 10313 requires every unit identifier reference to name a unit definition or a base unit, so the report is correct and the expectation file (which lists only 20206) does not mention it.",
+        documents: &["20206/20206-fail-01-02-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10313",
+        direction: DifferenceDirection::Reported,
+        reason: "Same shape as 20206-fail-01-02: a stray <assignmentRule/> inside <listOfUnitDefinitions> (rule 20209), and a species whose `substanceUnits=\"substance\"` names no unit definition of the model.",
+        documents: &["20209/20209-fail-01-02-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10313",
+        direction: DifferenceDirection::Reported,
+        reason: "Same shape: a stray <assignmentRule/> inside <listOfReactions> (rule 20214), and a species whose `substanceUnits=\"substance\"` names no unit definition of the model.",
+        documents: &["20214/20214-fail-01-02-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10313",
+        direction: DifferenceDirection::Reported,
+        reason: "Same shape: a stray <assignmentRule/> inside <listOfRules> (rule 20223), and a species whose `substanceUnits=\"substance\"` names no unit definition of the model.",
+        documents: &["20223/20223-fail-01-02-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10313",
+        direction: DifferenceDirection::Reported,
+        reason: "Same shape: a stray <assignmentRule/> inside <listOfInitialAssignments> (rule 20226), and a species whose `substanceUnits=\"substance\"` and whose compartment's `units=\"l\"` name no unit definition of the model.",
+        documents: &["20226/20226-fail-01-02-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10313",
+        direction: DifferenceDirection::Reported,
+        reason: "Same shape: a stray <assignmentRule/> inside <listOfConstraints> (rule 20231), and a species whose `substanceUnits=\"substance\"` names no unit definition of the model.",
+        documents: &["20231/20231-fail-01-02-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10215",
+        direction: DifferenceDirection::Reported,
+        reason: "The kinetic law has one <localParameter> and it has no `id` (the suite reports 21172 for that), while the formula refers to <ci> k </ci>: the reference names no model entity and no local parameter, which L3V2 rule 10215 forbids. The expectation file lists 21172 only.",
+        documents: &["21172/21172-fail-01-03-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "fbc-20506",
+        direction: DifferenceDirection::Missed,
+        reason: "The document declares the Flux Balance Constraints *version 1* namespace, which this crate does not model (it models version 2), so the package's checks are not run on it at all; the suite's file lists the rule the version 1 document breaks.",
+        documents: &[
+            "fbc-20506/fbc-20506-fail-01-01-sev2-l3v1.xml",
+            "fbc-20506/fbc-20506-fail-01-02-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "fbc-20506",
+        direction: DifferenceDirection::Missed,
+        reason: "The document declares the Flux Balance Constraints *version 3* namespace, which this crate does not model (it models version 2), so the package's checks are not run on it at all; the suite's file lists the rule the version 3 document breaks.",
+        documents: &["fbc-20506/fbc-20506-fail-01-05-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "fbc-20805",
+        direction: DifferenceDirection::Missed,
+        reason: "The document declares the Flux Balance Constraints *version 3* namespace, which this crate does not model (it models version 2), so the package's checks are not run on it at all; the suite's file lists the rule the version 3 document breaks.",
+        documents: &["fbc-20805/fbc-20805-fail-01-05-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "fbc-20803",
+        direction: DifferenceDirection::Reported,
+        reason: "The document writes a stray core attribute (`species`) on a gene product association whose operand is an `<or>`, which the crate reports under the class's package-attribute rule (`fbc-20803`) because it does not implement the class's core-attribute rule (`fbc-20801`); the suite's file lists `fbc-20801`. This is the last class of the package in that state: a `geneProductRef`, a `geneProduct` and an `objective` report their core half under their own core-half id, because the map in `type_check::tag_to_attribute_rule_id` answers per (element, attribute) and only this class has no core-half rule to answer with.",
+        documents: &["fbc-20801/fbc-20801-fail-01-01-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10102",
+        direction: DifferenceDirection::Reported,
+        reason: "The document is a Flux Balance Constraints *Version 2* document that writes a Version 1 `<fbc:listOfFluxBounds>` container. Version 2 uses references to model parameters for the bounds, so the crate reports the container as an unknown child. The suite expects `fbc-10301` for the duplicate identifier and does not list 10102.",
+        documents: &["fbc-10301/fbc-10301-fail-01-08-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "fbc-20506",
+        direction: DifferenceDirection::Reported,
+        reason: "The document's objectives use the element names of the package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate reports the objective's own content rule (`fbc-20506`, twice: once per the element the V2 namespace does not define, once per the `listOfFluxObjectives` the objective then has none of) where the suite's file lists only the rule the document is about.",
+        documents: &[
+            "fbc-20103/fbc-20103-fail-01-02-sev2-l3v1.xml",
+            "fbc-20103/fbc-20103-pass-00-02-l3v1.xml",
+            "fbc-20201/fbc-20201-fail-01-03-sev2-l3v1.xml",
+            "fbc-20205/fbc-20205-pass-00-02-l3v1.xml",
+            "fbc-20207/fbc-20207-fail-01-02-fbc-20208-sev2-l3v1.xml",
+            "fbc-20209/fbc-20209-fail-01-01-sev2-l3v1.xml",
+            "fbc-20210/fbc-20210-fail-01-01-sev2-l3v1.xml",
+            "fbc-20301/fbc-20301-fail-01-02-sev2-l3v1.xml",
+            "fbc-20608/fbc-20608-fail-01-03-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10102",
+        direction: DifferenceDirection::Reported,
+        reason: "The crate reports the attribute under the core rule 10102, the rule for an element no table of the document's namespace permits; the suite's file lists the LineSegment's own rule for the same attribute instead (the variant's rule, which only the `xsi:type` discriminator names and the map keyed on the element alone cannot).",
+        documents: &["layout-21502/layout-21502-fail-01-01-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10102",
+        direction: DifferenceDirection::Reported,
+        reason: "The crate reports the attribute under the core rule 10102, the rule for an element no table of the document's namespace permits; the suite's file lists the CubicBezier's own rule for the same attribute instead (the variant's rule, which only the `xsi:type` discriminator names and the map keyed on the element alone cannot).",
+        documents: &["layout-21602/layout-21602-fail-01-01-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10102",
+        direction: DifferenceDirection::Missed,
+        reason: "The crate reports the Layout package's own rule id for the element the document gets wrong, and the suite's file lists the core rule 10102 *as well*; the two agree that the element is not one its parent permits.",
+        documents: &[
+            "10102/10102-fail-02-01-layout-10401-sev2-l3v1.xml",
+            "10102/10102-fail-02-01-layout-10402-sev2-l3v1.xml",
+            "10102/10102-fail-02-02-layout-10401-sev2-l3v1.xml",
+            "10102/10102-fail-02-02-layout-10402-sev2-l3v1.xml",
+            "10102/10102-fail-02-03-layout-10402-sev2-l3v1.xml",
+            "10102/10102-fail-02-04-layout-10402-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10102",
+        direction: DifferenceDirection::Missed,
+        reason: "The crate reports the multi package's own rule id for the element the document gets wrong (a second container of a class that permits one), and the suite's file lists the core rule 10102 *as well*; the two agree that the element is not one its parent permits.",
+        documents: &[
+            "multi-20306/multi-20306-fail-01-01-10102-sev2-l3v1.xml",
+            "multi-20406/multi-20406-fail-01-01-10102-sev2-l3v1.xml",
+            "multi-20409/multi-20409-fail-01-01-10102-sev2-l3v1.xml",
+            "multi-20412/multi-20412-fail-01-01-10102-sev2-l3v1.xml",
+        ],
+    },
+    // The three expectations the crate does not report, each with the reason. All are *missed*
+    // expected issues: the crate reports nothing the suite does not list.
+    KnownDifferenceGroup {
+        rule: "multi-21105",
+        direction: DifferenceDirection::Missed,
+        reason: "The document omits one of the two binding sites the bond requires, so the type check reports the missing attribute and skips the element; the rule about the second site has no site to read.",
+        documents: &["multi-21103/multi-21103-fail-01-01-multi-21105-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "multi-22004",
+        direction: DifferenceDirection::Missed,
+        reason: "The document omits the required multi:compartment attribute, so the type check reports multi-22003 and skips the element; the rule that resolves the compartment has no name to resolve.",
+        documents: &["multi-22003/multi-22003-fail-01-02-multi-22004-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "multi-21215",
+        direction: DifferenceDirection::Missed,
+        reason: "The appendix sentence requires multi:relation=\"and\" only when some involved feature type occurs more than once, which would report multi-10308-pass and multi-21407-pass (relation and, occur 1); the suite's document instead requires the converse (a type that occurs more than once forces and), which is libSBML's behaviour. The crate follows the appendix and does not report this document.",
+        documents: &["multi-21215/multi-21215-fail-01-01-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10102",
+        direction: DifferenceDirection::Missed,
+        reason: "The document's content is in a package this crate does not model (its namespaces are namespaces of the standard, and what they may contain is that package's business), so the crate does not report the unknown child the suite lists under 10102.",
+        documents: &[
+            "spatial-22650/spatial-22650-fail-01-01-10102-sev2-l3v1.xml",
+            "spatial-22750/spatial-22750-fail-01-01-10102-sev2-l3v1.xml",
+            "spatial-22850/spatial-22850-fail-01-01-10102-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10215",
+        direction: DifferenceDirection::Reported,
+        reason: "The document's formula refers to an entity the model does not define, which rule 10215 forbids; the suite's file lists only the rule the document is about. Adjudicated on the Level 3 Version 2 half by the earlier unit.",
+        documents: &[
+            "20212/20212-fail-01-01-sev2-l3v1.xml",
+            "20229/20229-fail-01-01-sev2-l3v1.xml",
+            "21103/21103-fail-01-20-sev2-l3v1.xml",
+            "21172/21172-fail-01-01-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "21209",
+        direction: DifferenceDirection::Reported,
+        reason: "Version 1 requires exactly one `math` child of a `trigger` (rule 21209; the Version 2 text is the 'at most one' half), and this document's trigger has none. The suite's file lists only the rule the document is about, because its reference implementation stops at that problem.",
+        documents: &[
+            "10307/10307-fail-01-34-sev2-l3v1.xml",
+            "10307/10307-fail-01-35-sev2-l3v1.xml",
+            "10307/10307-fail-01-36-sev2-l3v1.xml",
+            "10307/10307-fail-01-41-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "21213",
+        direction: DifferenceDirection::Reported,
+        reason: "Version 1 requires exactly one `math` child of an `eventAssignment` (rule 21213; the Version 2 text is the 'at most one' half), and this document's event assignment has none. The suite's file lists only the rule the document is about.",
+        documents: &[
+            "10305/10305-fail-01-05-sev2-l3v1.xml",
+            "10306/10306-fail-01-05-sev2-l3v1.xml",
+            "10307/10307-fail-01-34-sev2-l3v1.xml",
+            "10307/10307-fail-01-35-sev2-l3v1.xml",
+            "10307/10307-fail-01-36-sev2-l3v1.xml",
+            "10307/10307-fail-01-41-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "21210",
+        direction: DifferenceDirection::Reported,
+        reason: "Version 1 requires exactly one `math` child of a `delay` (rule 21210; the Version 2 text is the 'at most one' half), and this document's delay has none. The suite's file lists only the rule the document is about.",
+        documents: &["10307/10307-fail-01-36-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20201",
+        direction: DifferenceDirection::Reported,
+        reason: "The document has two `model` elements, which rule 20201 forbids; the suite's file lists only the rule the document is about.",
+        documents: &["10103/10103-fail-02-26-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20201",
+        direction: DifferenceDirection::Missed,
+        reason: "The document has two `model` elements; the crate reports the rule of the element that is duplicated rather than 20201, which the suite lists for the same defect.",
+        documents: &["20201/20201-fail-01-07-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10101",
+        direction: DifferenceDirection::Reported,
+        reason: "The crate reports rule 10101 for a `notes` element that is not in the XHTML namespace; the suite's file lists only the rule the document is about.",
+        documents: &["01013/01013-fail-01-11-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10313",
+        direction: DifferenceDirection::Reported,
+        reason: "The document refers to a unit the model does not define, and the crate checks that reference (rule 10313); the suite's file lists only the rule the document is about, because its reference implementation does not resolve unit references. Adjudicated on the Level 3 Version 2 half by the earlier unit.",
+        documents: &[
+            "10102/10102-fail-02-01-layout-10401-sev2-l3v1.xml",
+            "10102/10102-fail-02-01-layout-10402-sev2-l3v1.xml",
+            "10102/10102-fail-02-02-layout-10401-sev2-l3v1.xml",
+            "10102/10102-fail-02-02-layout-10402-sev2-l3v1.xml",
+            "10102/10102-fail-02-03-layout-10402-sev2-l3v1.xml",
+            "10102/10102-fail-02-04-layout-10402-sev2-l3v1.xml",
+            "20206/20206-fail-01-01-sev2-l3v1.xml",
+            "20209/20209-fail-01-01-sev2-l3v1.xml",
+            "20214/20214-fail-01-01-sev2-l3v1.xml",
+            "20223/20223-fail-01-01-sev2-l3v1.xml",
+            "20226/20226-fail-01-01-sev2-l3v1.xml",
+            "20231/20231-fail-01-01-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "20804",
+        direction: DifferenceDirection::Reported,
+        reason: "Version 1 requires exactly one `math` child of an `initialAssignment` (rule 20804; the Version 2 text is the 'at most one' half), and this document's initial assignment has none. The suite's file lists only the rule the document is about.",
+        documents: &["10308/10308-fail-01-16-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20907",
+        direction: DifferenceDirection::Reported,
+        reason: "Version 1 requires exactly one `math` child of every rule object (rule 20907; the Version 2 text is the 'at most one' half), and this document's rule has none. The suite's file lists only the rule the document is about.",
+        documents: &[
+            "10304/10304-fail-01-08-sev2-l3v1.xml",
+            "10306/10306-fail-01-05-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10216",
+        direction: DifferenceDirection::Reported,
+        reason: "The crate reports rule 10216 for a local parameter whose identifier is used outside its `kineticLaw`; the suite's file for this *pass* document does not list it, so the document is one the reference implementation accepts and the crate does not. Adjudicated as a documented difference on the Level 3 Version 2 half by the earlier unit.",
+        documents: &[
+            "10216/10216-pass-00-09-sev1-l3v1.xml",
+            "10216/10216-pass-00-10-sev1-l3v1.xml",
+            "10216/10216-pass-00-11-sev1-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10201",
+        direction: DifferenceDirection::Missed,
+        reason: "The crate reports the MathML placement of these documents under the rules of the elements that carry the content rather than under 10201, which the suite lists as well.",
+        documents: &[
+            "10201/10201-fail-01-18-sev2-l3v1.xml",
+            "10201/10201-fail-01-19-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10307",
+        direction: DifferenceDirection::Reported,
+        reason: "The document has a `metaid` that is already present in the model, which the crate reports as rule 10307; the suite's file lists only the rule the document is about, because its reference implementation stops at the document's first problem.",
+        documents: &[
+            "qual-20206/qual-20206-fail-01-01-sev2-l3v1.xml",
+            "qual-20206/qual-20206-fail-01-02-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "21226",
+        direction: DifferenceDirection::Missed,
+        reason: "The value of `persistent` in this document is not a boolean, which the crate reports as its own diagnostic (`SANITY_CHECK`, because the typed view of the attribute is unusable) rather than under the specification's type rule 21226.",
+        documents: &[
+            "01016/01016-fail-01-01-21226-sev2-l3v1.xml",
+            "01016/01016-fail-01-02-21226-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "layout-20703",
+        direction: DifferenceDirection::Missed,
+        reason: "The document's reactionGlyph has one ListOfSpeciesReferenceGlyphs and neither a BoundingBox nor a Curve, and the crate reads rule layout-20703 as the cardinality rule its text states ('there may be at most one instance of each of BoundingBox and Curve and there must be one instance of ListOfSpeciesReferenceGlyphs'), so it finds no violation. The reference implementation reports the rule for the geometry the schema asks a reaction glyph to choose (a BoundingBox or a Curve), a requirement no rule of the appendix states and this crate does not model.",
+        documents: &["layout-20703/layout-20703-fail-01-03-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "groups-10301",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives two <member> objects of one <listOfMembers> the same `groups:id` ('m_1_2'), which rule groups-10301 forbids: it extends core rule 10301 so that the `groups:id` values of the Group, ListOfMembers and Member objects take part in the identifier uniqueness of the model. The expectation file lists only the circularity rule the document is about.",
+        documents: &[
+            "groups-20313/groups-20313-fail-01-07-sev2-l3v1.xml",
+            "groups-20313/groups-20313-fail-01-08-sev2-l3v1.xml",
+            "groups-20313/groups-20313-fail-01-09-sev2-l3v1.xml",
+            "groups-20313/groups-20313-fail-01-10-sev2-l3v1.xml",
+            "groups-20313/groups-20313-fail-01-11-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "groups-20401",
+        direction: DifferenceDirection::Reported,
+        reason: "The document gives a <member> a core `id` attribute, which rule groups-20401 forbids: a Member may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm` and no other attribute of the core namespace, and the core SBase datatype of the Level 3 Version 1 schema permits exactly those two (`RelaxNG/sbml-core/sbml-sbase-l3v1.rng`, `SBase_attrib`). The expectation file lists only the circularity rule the document is about.",
+        documents: &[
+            "groups-20313/groups-20313-fail-01-07-sev2-l3v1.xml",
+            "groups-20313/groups-20313-fail-01-08-sev2-l3v1.xml",
+            "groups-20313/groups-20313-fail-01-09-sev2-l3v1.xml",
+            "groups-20313/groups-20313-fail-01-10-sev2-l3v1.xml",
+            "groups-20313/groups-20313-fail-01-11-sev2-l3v1.xml",
+        ],
+    },
+    // The four documents below gained a `10215` report when `AbstractTerm::validate_object` was
+    // fixed to hand a `<qual:functionTerm>` to `FunctionTerm` instead of to `DefaultTerm` a second
+    // time. The rule applies to the formula of a function term exactly as it does to every other
+    // formula, and each document names an identifier that no class of the document defines. The
+    // suite's expectation files list only the rule each document is about.
+    KnownDifferenceGroup {
+        rule: "10215",
+        direction: DifferenceDirection::Reported,
+        reason: "The function term of transition `tr_B` compares `A` and `theta_B_A`, and no input of that transition carries the `id` `theta_B_A`: the only input of `tr_B` is `nucleus`, which the document reports as a duplicate of a compartment id. A `ci` naming an identifier no class of the model defines violates rule 10215. The expectation file lists `qual-10301` only.",
+        documents: &["qual-10301/qual-10301-fail-01-01-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10215",
+        direction: DifferenceDirection::Reported,
+        reason: "Same shape as `qual-10301-fail-01-01`: the function term of transition `tr_B` reads `theta_B_A`, which is not the id of any input of that transition, so the reference names no identifier of the model. The expectation file lists `qual-10301` only.",
+        documents: &[
+            "qual-10301/qual-10301-fail-01-02-sev2-l3v1.xml",
+            "qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10215",
+        direction: DifferenceDirection::Reported,
+        reason: "The document's first `<qualitativeSpecies>` has no `id` (the defect the document is about), so the function term's `<ci>A</ci>` names an identifier that no class of the model defines, which rule 10215 forbids. The expectation file lists `qual-20303` only.",
+        documents: &["qual-20303/qual-20303-fail-01-03-sev2-l3v1.xml"],
+    },
+];

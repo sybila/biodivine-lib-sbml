@@ -130,17 +130,27 @@ def render_snapshot(lines) -> str:
 # --- the two sources the census needs beyond the issue dump ------------------------------------
 #
 # The mismatch computation of the harness (`sbml-test-suite`'s `test_helper`) needs three inputs
-# that live in the crate's own sources: the accepted disagreements (the harness example's
-# `KNOWN_DIFFERENCES`), the library-lint ids of the rule table (`is_spec_rule`), and the
-# expectation files of the corpus. The parsers below read the two source tables as text - they
-# fail loudly (an assert on the record count) if the shape they parse changes, so a reformatting
-# of either table is a failure of the tool, not a silent loss of a record.
+# that live in the crate's own sources: the accepted disagreements (the harness's
+# `KNOWN_DIFFERENCES`, grouped by rule, direction and reason, in the sibling data file), the
+# library-lint ids of the rule table (`is_spec_rule`), and the expectation files of the corpus.
+# The parsers below read the two source tables as text - they fail loudly (asserts on the group
+# count, on every documents entry being parsed, and on the expanded document count) if the shape
+# they parse changes, so a reformatting of either table is a failure of the tool, not a silent
+# loss of a record.
 
-#: One `KnownDifference` record of the harness example.
-KNOWN_DIFFERENCE = re.compile(
-    r'KnownDifference \{\s*rule: "(?P<rule>[^"]+)",\s*document: "(?P<document>[^"]+)",\s*'
-    r"direction: DifferenceDirection::(?P<direction>Reported|Missed),",
+#: One `KnownDifferenceGroup` of the harness's known-difference data. The reason is a single-line
+#: string literal (the generator writes it on one line); the documents list holds one quoted
+#: `directory/file` id per line.
+KNOWN_DIFFERENCE_GROUP = re.compile(
+    r'KnownDifferenceGroup \{\s*rule: "(?P<rule>[^"]+)",\s*'
+    r"direction: DifferenceDirection::(?P<direction>Reported|Missed),\s*"
+    r'reason: "(?P<reason>(?:[^"\\]|\\.)*)",\s*'
+    r"documents: &\[(?P<documents>[^\]]*)\],",
 )
+#: One quoted string literal inside a `documents` list.
+DOCUMENT_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
+#: The number of per-document entries the expanded groups must hold (the shape pin).
+KNOWN_DIFFERENCE_DOCUMENTS = 109
 #: One `RuleDescriptor` of the rule table that is a library lint.
 LIBRARY_LINT = re.compile(r'id: "(?P<id>[^"]+)", kind: RuleKind::LibraryLint')
 
@@ -148,23 +158,53 @@ _known_differences: list[tuple[str, str, str]] | None = None
 _library_lints: set[str] | None = None
 
 
+def _rust_string(literal: str) -> str:
+    """The value of a Rust string literal without its quotes (the escapes the data uses)."""
+    body = literal[1:-1]
+    return body.replace('\\"', '"').replace("\\\\", "\\")
+
+
 def known_differences() -> list[tuple[str, str, str]]:
     """The `(rule, document, direction)` of every `KNOWN_DIFFERENCES` entry of the harness.
 
-    The document is matched **exactly**, against the `directory/file` id the reports use - the
-    same rule the harness's `covers` applies.
+    The data is grouped by `(rule, direction, reason)`; each group's documents list is expanded
+    into one entry per document, so the callers see the same per-document triple set the flat
+    records of the old harness gave them. The document is matched **exactly**, against the
+    `directory/file` id the reports use - the same rule the harness's `covers` applies.
     """
     global _known_differences
     if _known_differences is None:
-        path = os.path.join(ROOT, "examples", "test-suite-syntactic.rs")
+        path = os.path.join(
+            ROOT, "examples", "test-suite-syntactic", "known_differences.rs"
+        )
         with open(path, encoding="utf-8") as source:
             text = source.read()
-        records = KNOWN_DIFFERENCE.findall(text)
-        # The record count is the shape check: a reformatting that the regex does not see would
-        # drop a disagreement and turn a covered report into a mismatch out of nowhere.
-        assert len(records) == text.count("KnownDifference {"), (
-            f"{path}: parsed {len(records)} of "
-            f"{text.count('KnownDifference {')} known differences"
+        groups = list(KNOWN_DIFFERENCE_GROUP.finditer(text))
+        # Shape check 1: a reformatting that the regex does not see would drop a group, and with
+        # it every disagreement it records.
+        assert len(groups) == text.count("KnownDifferenceGroup {"), (
+            f"{path}: parsed {len(groups)} of "
+            f"{text.count('KnownDifferenceGroup {')} known-difference groups"
+        )
+        records: list[tuple[str, str, str]] = []
+        for group in groups:
+            documents = group.group("documents")
+            literals = DOCUMENT_LITERAL.findall(documents)
+            # Shape check 2: every quoted string of the documents list was parsed as a document;
+            # a list shape the regex does not model would otherwise lose documents silently.
+            assert documents.count('"') == 2 * len(literals), (
+                f"{path}: unparsed string in the documents list of the group "
+                f"{group.group('rule')} ({group.group('direction')})"
+            )
+            records.extend(
+                (group.group("rule"), _rust_string(literal), group.group("direction"))
+                for literal in literals
+            )
+        # Shape check 3: the expanded record count is pinned, so a group whose documents list the
+        # regex only partly sees fails here instead of turning a covered report into a mismatch.
+        assert len(records) == KNOWN_DIFFERENCE_DOCUMENTS, (
+            f"{path}: the {len(groups)} groups expand to {len(records)} documents, "
+            f"expected {KNOWN_DIFFERENCE_DOCUMENTS}"
         )
         _known_differences = records
     return _known_differences
