@@ -1,6 +1,6 @@
 //! The one reporting walk of the type check.
 //!
-//! The type check is table-driven - [`type_check_problems`](super::type_check::type_check_problems)
+//! The type check is table-driven - [`type_check_problems`]
 //! decides from the element alone - so the walk that runs it over a document does not need a
 //! per-class validator: it needs the shape of the tree the walk visits, which is the
 //! (element -> child slots) table below, derived from the element classes the object model knows.
@@ -13,7 +13,7 @@
 //!  * a visit reports the element with `type_check_problems` and then descends into the child
 //!    slots of the element's view, in the order the table states them;
 //!  * a *single* child slot is the first child element with the child's qualified name - the
-//!    resolution [`find_sbml_child`](crate::xml::find_sbml_child) performs, the very resolution the
+//!    resolution [`find_sbml_child`] performs, the very resolution the
 //!    typed accessor performs;
 //!  * a *list* slot is a list container element: the container is reported like any other element
 //!    and its items are the child elements the container's allowed-children table permits and the
