@@ -102,10 +102,11 @@ library = sysconfig.get_config_var("LDLIBRARY")
 print(os.path.join(directory, library) if directory and library else "")
 EOF
 )
-# `BINDINGS.md` states what every public item of the crate maps to; it is generated from rustdoc's
-# output, so it cannot lose an item silently, and this gate keeps it in step with the code. The
-# documentation is rebuilt from the public surface first: the rustdoc gate above documents private
-# items too, and both builds share `target/doc`.
+# `BINDINGS.md` keeps the classification rules and the explicit exceptions that decide what every
+# public item of the crate maps to; it is generated from rustdoc's output, so it cannot lose an
+# item silently (an item no rule matches fails the check), and this gate keeps it in step with the
+# code. The documentation is rebuilt from the public surface first: the rustdoc gate above
+# documents private items too, and both builds share `target/doc`.
 run cargo doc --no-deps
 run "$PYTHON" biodivine-lib-sbml-py-sys/scripts/public_surface.py --check
 # The wrappers are generated from the same inventory: this checks that the committed sources are

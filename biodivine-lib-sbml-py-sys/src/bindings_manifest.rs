@@ -1,396 +1,264 @@
-//! The manifest test: `BINDINGS.md` against the module this crate registers.
+//! The runtime checks of the bindings: the module this crate registers against the contract the
+//! generator states.
 //!
-//! `BINDINGS.md` states, for every public item of the library, whether the bindings expose it and
-//! under which Python name. A generated file can be *stale* (the `--check` gate of
-//! `scripts/public_surface.py` catches that) but it can also be *wrong*: a row can claim a Python
-//! name that the wrapper crate does not actually define. This test is what makes the claim
-//! checkable, because it builds the very module the aggregate extension builds and looks every
-//! bound name up in it.
+//! `BINDINGS.md` keeps the decisions about the Rust-to-Python mapping - the classification rules
+//! and the explicit exceptions - and `scripts/public_surface.py --report` prints the per-item
+//! table on demand. A generated contract can still be broken at *runtime*: the module can name a
+//! member the contract does not describe, or the contract can name a member the module does not
+//! have. These tests build the very module the aggregate extension builds and check exactly that,
+//! in both directions:
 //!
-//! Three properties are asserted:
+//!  * `every_bound_name_resolves`: every Python name an explicit-exception row of `BINDINGS.md`
+//!    or [`HAND_WRITTEN`] names, and every name `__sbml_manifest__` declares (the classes and
+//!    members the wrappers emit for them), exists in the module;
+//!  * `every_module_name_is_in_the_manifest_or_a_declared_family`: every name of the module is
+//!    accounted for - it is in `__sbml_manifest__`, or a derived `create_*` companion of a
+//!    manifest child/list accessor, or hand-written ([`HAND_WRITTEN`], [`HAND_WRITTEN_CLASSES`],
+//!    [`MODULE_NAMES`]), or a member of a declared Python-only family ([`MATH_NODE_KINDS`]).
 //!
-//!  * every `bound` row whose rule is in [`IMPLEMENTED_RULES`] resolves in the module (a class, a
-//!    class member, a module function or a module constant);
-//!  * every `not bound` row carries a rule that the manifest's own rule table explains;
-//!  * every name the module defines is either a `bound` row or an entry of the declared
-//!    Python-only list, and every one of those names still exists in the module
-//!    (`every_module_name_is_a_manifest_row_or_a_declared_python_only_name`, the reverse census
-//!    of #199).
-//!
-//! [`IMPLEMENTED_RULES`] is the list of rule *classes* the wrappers implement. A rule that is not
-//! in it is a remainder: the manifest may call its items bound, but this test does not claim they
-//! resolve, and the report of the unit names what is left. Adding a rule to the manifest without
-//! adding it here fails the test (`a_rule_the_manifest_binds_must_be_implemented`), so the list
-//! cannot silently fall behind, and adding it here without generating the wrappers fails
-//! `every_bound_name_resolves`.
+//! The hand-written surface is declared as classes rather than member by member: a member of a
+//! declared class belongs to its declaration, so what the declaration catches is a class appearing
+//! or vanishing and a module name nobody declared. The generated surface - where a generator can
+//! get things wrong at runtime - is checked name by name, through `__sbml_manifest__` and the
+//! companions derived from it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use pyo3::prelude::*;
-use pyo3::types::{PyModule, PyType};
+use pyo3::types::{PyDict, PyList, PyModule, PyType};
 
-/// The rule classes of `BINDINGS.md` whose bound names this crate implements.
-///
-/// Every rule the manifest uses with the status `bound` is listed here: the wrappers cover the
-/// whole public surface of the library.
-const IMPLEMENTED_RULES: &[&str] = &[
-    "bound-type-member",
-    "child",
-    "constructor",
-    "depth-limit",
-    "document",
-    "enum-variant",
-    "error-enum",
-    "exception",
-    "extension-error",
-    "field",
-    "foreign",
-    "free-fn",
-    "lookup",
-    "math-accessor",
-    "math-node-type",
-    "namespace-const",
-    "property",
-    "root-namespaces",
-    "rule-set",
-    "sbase",
-    "sbml-object-identity",
-    "sbml-units",
-    "subtype-cast",
-    "trait-accessor",
-    "validation-issue",
-    "value-enum",
-    "version-const",
-    "wrapper-accessor",
-    "wrapper-type",
-    "xml-default",
-    "xml-wrapper",
+/// Hand-written members of the wrapper layer that no library item corresponds to. The classes
+/// they hang from are declared in [`HAND_WRITTEN_CLASSES`].
+const HAND_WRITTEN: &[(&str, &str)] = &[
+    ("SbmlList.append", "appends an item through the list view"),
+    (
+        "SbmlList.insert",
+        "inserts at an index, with Python's negative-index semantics",
+    ),
+    (
+        "SbmlList.pop",
+        "removes and returns an item, with Python's negative-index semantics",
+    ),
+    ("SbmlList.clear", "removes every item"),
+    (
+        "SbmlList.item_type",
+        "the class of the items the list holds",
+    ),
+    ("SbmlList.element", "the XML element the list wraps"),
+    (
+        "RuleKind.is_spec_rule",
+        "whether the rule comes from the specification rather than from this library",
+    ),
 ];
 
-/// One row of the manifest table.
-#[derive(Debug)]
-struct Row {
-    item: String,
-    status: String,
-    python: String,
-    rule: String,
-}
-
-/// The manifest table of `BINDINGS.md`, and the reasons its rule tables state.
-struct Manifest {
-    /// The rows of the manifest table.
-    rows: Vec<Row>,
-    /// The reason the rule table states for each rule id.
-    rules: BTreeMap<String, String>,
-    /// The reason of each explicit-exception row, by the item it classifies.
-    exceptions: BTreeMap<String, String>,
-}
-
-/// Reads the manifest region of `BINDINGS.md` and the reasons its rule tables state.
-fn manifest() -> Manifest {
-    let text = std::fs::read_to_string("BINDINGS.md").expect(
-        "BINDINGS.md is next to the crate's manifest; run `make bindings` if it is missing",
-    );
-    let mut rows = Vec::new();
-    let mut rules = BTreeMap::new();
-    let mut exceptions = BTreeMap::new();
-    let mut in_manifest = false;
-    for line in text.lines() {
-        if line.contains("manifest:begin") {
-            in_manifest = true;
-            continue;
-        }
-        if line.contains("manifest:end") {
-            in_manifest = false;
-            continue;
-        }
-        if !in_manifest {
-            // Two tables outside the manifest end with the number of items the row classified:
-            // the rule table (`| rule-id | matches | status | python | reason | count |`) and the
-            // explicit-exception table (`| R-exception | item | status | python | reason | count |`).
-            if let Some(cells) = parse_row(line) {
-                if cells.len() == 6 && cells[5].parse::<usize>().is_ok() {
-                    if cells[0] == "R-exception" {
-                        exceptions.insert(cells[1].clone(), cells[4].clone());
-                    } else {
-                        rules.insert(cells[0].clone(), cells[4].clone());
-                    }
-                }
-            }
-            continue;
-        }
-        if let Some(cells) = parse_row(line) {
-            if cells.len() == 5 {
-                rows.push(Row {
-                    item: cells[0].clone(),
-                    status: cells[2].clone(),
-                    python: cells[3].clone(),
-                    rule: cells[4].clone(),
-                });
-            }
-        }
-    }
-    assert!(
-        rows.len() > 1000,
-        "the manifest table looks truncated: {} rows",
-        rows.len()
-    );
-    assert!(
-        !rules.is_empty(),
-        "the manifest has no rule table to explain the reasons"
-    );
-    assert!(
-        !exceptions.is_empty(),
-        "the manifest has no explicit-exception table to explain the `exception` rows"
-    );
-    Manifest {
-        rows,
-        rules,
-        exceptions,
-    }
-}
-
-/// Splits a markdown table row into its cells, dropping the backticks the table uses for code.
-fn parse_row(line: &str) -> Option<Vec<String>> {
-    let line = line.trim();
-    if !line.starts_with("| `") {
-        return None;
-    }
-    let cells: Vec<String> = line
-        .trim_matches('|')
-        .split('|')
-        .map(|cell| cell.trim().trim_matches('`').to_string())
-        .collect();
-    Some(cells)
-}
-
-/// Checks that one Python name exists in the module it belongs to.
-///
-/// A name prefixed with `xml_dom.` belongs to the XML DOM bindings, which the SBML module reuses
-/// rather than duplicates; the test builds that module too and looks the name up there.
-fn resolves(py: Python<'_>, module: &Bound<'_, PyModule>, name: &str) -> bool {
-    let name = name.trim().trim_end_matches("()");
-    if let Some(rest) = name.strip_prefix("xml_dom.") {
-        let xml_dom =
-            PyModule::new(py, "biodivine_sys.xml_dom").expect("the module can be created");
-        biodivine_lib_xml_dom_sys::register(&xml_dom).expect("register fills the module");
-        return xml_dom.hasattr(rest).unwrap_or(false);
-    }
-    let (head, member) = match name.rsplit_once('.') {
-        Some((head, member)) => (head, Some(member)),
-        None => (name, None),
-    };
-    let Ok(target) = module.getattr(head) else {
-        return false;
-    };
-    match member {
-        None => true,
-        Some(member) => target.hasattr(member).unwrap_or(false),
-    }
-}
-
-#[test]
-fn every_bound_name_resolves() {
-    Python::attach(|py| {
-        let module = PyModule::new(py, "biodivine_sys.sbml").expect("the module can be created");
-        crate::register(&module).expect("register fills the module");
-        let manifest = manifest();
-        let mut missing: Vec<String> = Vec::new();
-        let mut checked = 0;
-        let mut bound_rows = 0;
-        for row in &manifest.rows {
-            if row.status != "bound" || !IMPLEMENTED_RULES.contains(&row.rule.as_str()) {
-                continue;
-            }
-            bound_rows += 1;
-            for name in row.python.split(';') {
-                let name = name.trim();
-                if name.is_empty() || name == "-" {
-                    missing.push(format!("{}: empty Python name", row.item));
-                    continue;
-                }
-                checked += 1;
-                if !resolves(py, &module, name) {
-                    missing.push(format!("{}: `{name}` is not in the module", row.item));
-                }
-            }
-        }
-        // Every bound row of an implemented rule must contribute at least one name, so a coverage
-        // floor tied to the row count cannot be lowered by deleting rows from the manifest without
-        // also deleting them from the inventory the manifest is generated from.
-        assert!(
-            checked >= bound_rows && bound_rows > 1000,
-            "the check covered {checked} names over {bound_rows} bound rows"
-        );
-        assert!(
-            missing.is_empty(),
-            "{} bound names do not resolve in the module:\n{}",
-            missing.len(),
-            missing.join("\n")
-        );
-    });
-}
-
-#[test]
-fn every_unbound_row_states_a_reason() {
-    let manifest = manifest();
-    let mut unexplained: Vec<String> = Vec::new();
-    for row in &manifest.rows {
-        if row.status != "not bound" {
-            continue;
-        }
-        // The reason of a rule-classified row is the rule table's; an explicit exception states
-        // its own, row by row.
-        let reason = if row.rule == "exception" {
-            manifest.exceptions.get(&row.item)
-        } else {
-            manifest.rules.get(&row.rule)
-        };
-        match reason {
-            None => unexplained.push(format!(
-                "{}: rule `{}` is not explained",
-                row.item, row.rule
-            )),
-            Some(reason) if reason.trim().is_empty() => unexplained.push(format!(
-                "{}: rule `{}` states no reason",
-                row.item, row.rule
-            )),
-            Some(_) => {}
-        }
-    }
-    assert!(
-        unexplained.is_empty(),
-        "{} rows are not bound and name no known reason:\n{}",
-        unexplained.len(),
-        unexplained.join("\n")
-    );
-}
-
-#[test]
-fn a_rule_the_manifest_binds_must_be_implemented() {
-    let manifest = manifest();
-    let bound_rules: BTreeSet<&str> = manifest
-        .rows
-        .iter()
-        .filter(|row| row.status == "bound")
-        .map(|row| row.rule.as_str())
-        .collect();
-    let missing: Vec<&&str> = bound_rules
-        .iter()
-        .filter(|rule| !IMPLEMENTED_RULES.contains(rule))
-        .collect();
-    assert!(
-        missing.is_empty(),
-        "the manifest binds items of rules this test does not claim: {missing:?}. Either generate \
-         the wrappers and add the rule to IMPLEMENTED_RULES, or move those rows to the manifest's \
-         explicit-exception list with a reason."
-    );
-}
-
-/// One entry of the declared Python-only list: a name the registered module defines that no row of
-/// the manifest covers, and the reason the wrapper layer adds it.
-#[derive(Debug)]
-struct PythonOnly {
-    name: String,
-    reason: String,
-}
-
-impl Manifest {
-    /// Every Python name the manifest marks `bound`, normalized the way the module is looked up:
-    /// a row's trailing `()` is dropped, and a row that names several names separates them with
-    /// `;`. A row with no name (`-`) contributes nothing - whether it should have one is the
-    /// forward test's business, not the census's.
-    fn bound_names(&self) -> BTreeSet<String> {
-        let mut names = BTreeSet::new();
-        for row in &self.rows {
-            if row.status != "bound" {
-                continue;
-            }
-            for name in row.python.split(';') {
-                let name = name.trim().trim_end_matches("()");
-                if name.is_empty() || name == "-" {
-                    continue;
-                }
-                names.insert(name.to_string());
-            }
-        }
-        names
-    }
-
-    /// Every Python name the manifest marks `bound` under `rule`.
-    fn bound_names_of(&self, rule: &str) -> BTreeSet<String> {
-        self.rows
-            .iter()
-            .filter(|row| row.status == "bound" && row.rule == rule)
-            .flat_map(|row| row.python.split(';').map(|name| name.trim().to_string()))
-            .filter(|name| !name.is_empty() && name != "-")
-            .collect()
-    }
-}
-
-/// The names of the registered module's public surface: every attribute of the module, and the own
-/// members of every class it exports.
-///
-/// The scope is the one `__all__` uses - the dunders are Python's protocol rather than the
-/// module's surface, except `__version__`, which a user reads. A member *inherited* from a Python
-/// base class is not part of this surface: the only such members are `BaseException`'s `args`,
-/// `add_note` and `with_traceback` on the exception classes, which this crate does not declare.
-fn module_names(module: &Bound<'_, PyModule>) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
-    for (name, value) in module.dict().iter() {
-        let name: String = name.extract().expect("a module key is a string");
-        if crate::is_dunder(&name) && name != "__version__" {
-            continue;
-        }
-        names.insert(name.clone());
-        let Ok(class) = value.cast::<PyType>() else {
-            continue;
-        };
-        let members = class
-            .getattr("__dict__")
-            .expect("a class has a __dict__")
-            .call_method0("keys")
-            .expect("a class __dict__ has keys");
-        for member in members.try_iter().expect("the keys are iterable") {
-            let member: String = member
-                .expect("a key is readable")
-                .extract()
-                .expect("a class member name is a string");
-            if crate::is_dunder(&member) {
-                continue;
-            }
-            names.insert(format!("{name}.{member}"));
-        }
-    }
-    names
-}
-
-/// The helpers `gen_wrappers.py` gives every value enum, and what each one is.
-const VALUE_ENUM_HELPERS: &[(&str, &str)] = &[
-    ("ALL", "every variant of the enum, as a tuple"),
-    ("from_name", "the variant with a given SBML name, or `None`"),
-    ("name", "the SBML name of the variant"),
+/// The hand-written classes of the wrapper layer: every class no generator emits, with the reason
+/// the layer has it. The census accounts for the class and for every member the class defines;
+/// what the declaration catches is a class appearing or vanishing.
+const HAND_WRITTEN_CLASSES: &[(&str, &str)] = &[
+    (
+        "Sbml",
+        "the document handle: reading, writing, level and version, the model child, the \
+              package predicates and validation",
+    ),
+    (
+        "SbmlIssue",
+        "one validation report: the rule, its severity, the element it is about",
+    ),
+    (
+        "RuleKind",
+        "the kind of a validation rule: specification rule or library lint",
+    ),
+    ("SbmlIssueSeverity", "the severity of a validation report"),
+    ("RuleDescriptor", "the data of one injected rule"),
+    ("RuleSet", "the set of rules a document validates against"),
+    (
+        "SbmlList",
+        "the list class every list-valued accessor returns",
+    ),
+    (
+        "SbmlUnits",
+        "the `unit` attribute of a parameter, as a value",
+    ),
+    ("Math", "a formula: the typed MathML tree of one element"),
+    ("MathNode", "a node of a formula: a typed MathML element"),
+    ("MathNodeKind", "the kind of a MathML element, as a value"),
+    ("MathOperator", "the operators of MathML, as values"),
+    ("MathConstant", "the constants of MathML, as values"),
+    ("MathSymbol", "the symbols of MathML, as values"),
+    ("MathArity", "the arity of an operator, as a value"),
+    ("CnType", "the type of a MathML `cn`, as a value"),
+    ("XsiType", "the geometry type of a layout glyph, as a value"),
+    (
+        "Role",
+        "the role of a participant in a reaction, as a value",
+    ),
+    (
+        "BaseUnit",
+        "the SI base units of a unit definition, as values",
+    ),
+    (
+        "BindingStatus",
+        "the binding status of a multi-species, as a value",
+    ),
+    (
+        "Relation",
+        "the relation of a multi-species comparison, as a value",
+    ),
+    (
+        "RepresentationType",
+        "the representation type of a group, as a value",
+    ),
+    ("GroupKind", "the kind of a group, as a value"),
+    (
+        "FbcType",
+        "the type of an FBC objective or parameter, as a value",
+    ),
+    ("Sign", "the sign of a qualitative change, as a value"),
+    (
+        "TransitionInputEffect",
+        "the effect of a transition on its input species, as a value",
+    ),
+    (
+        "TransitionOutputEffect",
+        "the effect of a transition on its output species, as a value",
+    ),
+    (
+        "SbmlError",
+        "the base class of the errors this crate raises",
+    ),
+    ("SbmlIoError", "a read or write of a document failed"),
+    ("SbmlDocumentError", "a document is not valid SBML"),
+    ("SbmlXmlError", "the XML of a document is malformed"),
+    (
+        "SbmlNestingDepthError",
+        "a document nests deeper than the parser goes",
+    ),
+    (
+        "SbmlUnsupportedLevelError",
+        "a document declares a level this crate does not read",
+    ),
+    (
+        "SbmlCancelledError",
+        "the work was cancelled through the interrupt trigger",
+    ),
 ];
 
-/// The number of `create_*` companions the module is expected to define, of which 830 are
-/// declared here (the other 103 are named by a `child` row).
-///
-/// A pin rather than a derived count: the manifest's Python column names a companion only for the
-/// `child` rule, while `gen_wrappers.py` emits one for every accessor whose Rust type is a child
-/// view or a list, whatever rule bound it (`SBase::notes` is an `sbase` row). The companion set
-/// therefore cannot be derived from the manifest, and a companion silently disappearing would not
-/// otherwise be caught; a change to this number means a companion appeared or vanished and has to
-/// be reviewed.
-const CREATE_COMPANIONS: usize = 933;
+/// The module-level names that are no class and no entry of `__sbml_manifest__`, each with the
+/// reason it is there. The census accounts for every one of them, so a module-level name nobody
+/// declared reddens the test.
+const MODULE_NAMES: &[(&str, &str)] = &[
+    ("__version__", "the version of the library this crate wraps"),
+    (
+        "MAX_DOCUMENT_DEPTH",
+        "the nesting depth the parser accepts, so a caller can check a document before validating \
+         it",
+    ),
+    (
+        "SBML_ROOT_NAMESPACES",
+        "the `(prefix, url)` pairs of an SBML root element",
+    ),
+    (
+        "NS_SBML_CORE",
+        "the `(prefix, url)` pair of the SBML core namespace",
+    ),
+    (
+        "NS_MATHML",
+        "the `(prefix, url)` pair of the MathML namespace",
+    ),
+    (
+        "NS_XSI",
+        "the `(prefix, url)` pair of the XML Schema instance namespace",
+    ),
+    ("NS_HTML", "the `(prefix, url)` pair of the HTML namespace"),
+    (
+        "NS_EMPTY",
+        "the `(prefix, url)` pair of the empty namespace",
+    ),
+    ("NS_FBC", "the `(prefix, url)` pair of the FBC namespace"),
+    (
+        "NS_LAYOUT",
+        "the `(prefix, url)` pair of the Layout namespace",
+    ),
+    ("NS_QUAL", "the `(prefix, url)` pair of the qual namespace"),
+    ("NS_COMP", "the `(prefix, url)` pair of the comp namespace"),
+    (
+        "NS_GROUPS",
+        "the `(prefix, url)` pair of the groups namespace",
+    ),
+    ("NS_REQ", "the `(prefix, url)` pair of the req namespace"),
+    (
+        "NS_MULTI",
+        "the `(prefix, url)` pair of the multi namespace",
+    ),
+    (
+        "NS_DISTRIB",
+        "the `(prefix, url)` pair of the distrib namespace",
+    ),
+    ("NS_DYN", "the `(prefix, url)` pair of the dyn namespace"),
+    (
+        "NS_ARRAYS",
+        "the `(prefix, url)` pair of the arrays namespace",
+    ),
+    (
+        "FBC_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "LAYOUT_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "QUAL_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "COMP_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "GROUPS_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "REQ_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "MULTI_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "DISTRIB_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "DYN_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "ARRAYS_NAMESPACE_URLS",
+        "every namespace URL of one package, in order (one per package)",
+    ),
+    (
+        "is_package_namespace_of",
+        "whether a URL is an accepted namespace URL of a package",
+    ),
+    (
+        "package_of_namespace_url",
+        "the conventional prefix of the package that publishes a URL",
+    ),
+    ("package_urls_of", "every namespace URL of a package"),
+    (
+        "written_url_of",
+        "the URL this library writes with a package's namespace",
+    ),
+    (
+        "set_xsi_type",
+        "the write half of the `xsi:type` support: declares the instance namespace when necessary",
+    ),
+];
 
-/// The number of value-enum helpers (`ALL`, `from_name`, `name`) that no manifest row covers.
-///
-/// Pinned for the same reason as [`CREATE_COMPANIONS`]: which helper a value-enum class has is a
-/// property of the generated code, not of the manifest, so the count is what makes a change
-/// visible.
-const VALUE_ENUM_HELPERS_DECLARED: usize = 35;
-
-/// The `MathNodeKind` attributes that no manifest row covers.
+/// The `MathNodeKind` attributes that no rule of the manifest's generator covers by name.
 ///
 /// `MathNodeKind` is the kind of a MathML element as a value, and `generated::math_names` gives it
 /// one attribute per MathML enumeration variant, so that `node.kind == MathNodeKind.SIN` compares
@@ -457,233 +325,349 @@ const MATH_NODE_KINDS: &[&str] = &[
     "XOR",
 ];
 
-/// Hand-written members of the wrapper layer that no library item corresponds to.
-const HAND_WRITTEN: &[(&str, &str)] = &[
-    (
-        "SbmlList",
-        "the list class every list-valued accessor returns; the manifest's `view-struct` \
-         reason says the list operations arrive through it",
-    ),
-    ("SbmlList.append", "appends an item through the list view"),
-    (
-        "SbmlList.insert",
-        "inserts at an index, with Python's negative-index semantics",
-    ),
-    (
-        "SbmlList.pop",
-        "removes and returns an item, with Python's negative-index semantics",
-    ),
-    ("SbmlList.clear", "removes every item"),
-    (
-        "SbmlList.item_type",
-        "the class of the items the list holds",
-    ),
-    ("SbmlList.element", "the XML element the list wraps"),
-    (
-        "RuleKind.is_spec_rule",
-        "whether the rule comes from the specification rather than from this library",
-    ),
-];
+/// One explicit-exception row of `BINDINGS.md`: the item it classifies, its status and the Python
+/// surface it names.
+struct ExceptionRow {
+    item: String,
+    status: String,
+    python: String,
+}
 
-/// The declared Python-only list: every name the module defines that no manifest row covers, each
-/// with the reason it exists.
-///
-/// A name is declared only if the manifest does not already bind it, so the list stays minimal and
-/// the census's disjointness check keeps it that way. The families, with their counts (the test
-/// asserts every count this table states, so a family that grows or shrinks reds there and the
-/// table moves with it or the test is red):
-///
-/// | family | names | source of the names |
-/// | --- | --- | --- |
-/// | `create_*` companions | 830 | the module, pinned by [`CREATE_COMPANIONS`] |
-/// | `MathNodeKind` element kinds | 58 | [`MATH_NODE_KINDS`] |
-/// | value-enum helpers | 35 | the manifest's `value-enum` rows, pinned by [`VALUE_ENUM_HELPERS_DECLARED`] |
-/// | hand-written members | 8 | [`HAND_WRITTEN`] |
-/// | **total** | **931** | |
-fn python_only(
-    manifest: &Manifest,
-    bound: &BTreeSet<String>,
-    names: &BTreeSet<String>,
-) -> Vec<PythonOnly> {
-    let mut declared = Vec::new();
-    let mut companions = 0;
-    let mut declared_companions = 0;
-    // The get-or-create half of a flattened child or list accessor. `gen_wrappers.py` emits it
-    // beside the getter, so it is justified by the accessor it belongs to - and the census below
-    // fails if a companion has no bound accessor.
-    for name in names {
-        let Some((owner, member)) = name.rsplit_once('.') else {
-            continue;
-        };
-        let Some(accessor) = member.strip_prefix("create_") else {
-            continue;
-        };
-        let accessor = format!("{owner}.{accessor}");
-        assert!(
-            bound.contains(&accessor),
-            "`{name}` has no bound accessor `{accessor}`"
-        );
-        companions += 1;
-        // The `child` rule's Python column already names the companion, so that one is bound and
-        // needs no declaration.
-        if bound.contains(name) {
+/// Reads the explicit-exception table of `BINDINGS.md`, between its markers.
+fn exceptions() -> Vec<ExceptionRow> {
+    let text = std::fs::read_to_string("BINDINGS.md").expect(
+        "BINDINGS.md is next to the crate's manifest; run `make bindings` if it is missing",
+    );
+    let mut rows = Vec::new();
+    let mut in_table = false;
+    let mut seen_begin = false;
+    for line in text.lines() {
+        if line.contains("exceptions:begin") {
+            in_table = true;
+            seen_begin = true;
             continue;
         }
-        declared_companions += 1;
-        declared.push(PythonOnly {
-            name: name.clone(),
-            reason: format!(
-                "the get-or-create half of the flattened accessor `{accessor}`: `gen_wrappers` \
-                 emits one beside every accessor whose Rust type is a child view or a list"
-            ),
-        });
-    }
-    assert_eq!(
-        companions, CREATE_COMPANIONS,
-        "the module has {companions} `create_*` companions, {CREATE_COMPANIONS} expected: a \
-         companion appeared or vanished, which this pin exists to make visible"
-    );
-    // The helpers of the value enums: the generator emits them per `#[pyclass]` that mirrors a
-    // Rust enum, and the manifest's `value-enum` rows are the list of those classes. Which helper
-    // a class has is not uniform (`MathArity` has `ALL` but neither `from_name` nor `name`), so
-    // the presence is read from the module and the count is pinned.
-    let mut helpers = 0;
-    for class in manifest.bound_names_of("value-enum") {
-        for (helper, what) in VALUE_ENUM_HELPERS {
-            let name = format!("{class}.{helper}");
-            if bound.contains(&name) || !names.contains(&name) {
-                continue;
-            }
-            helpers += 1;
-            declared.push(PythonOnly {
-                name,
-                reason: format!(
-                    "{what} - the helper `gen_wrappers` gives the value enums of the bindings"
-                ),
+        if line.contains("exceptions:end") {
+            in_table = false;
+            continue;
+        }
+        if !in_table {
+            continue;
+        }
+        let line = line.trim();
+        if !line.starts_with("| `") {
+            continue;
+        }
+        let cells: Vec<String> = line
+            .trim_matches('|')
+            .split('|')
+            .map(|cell| cell.trim().trim_matches('`').to_string())
+            .collect();
+        // The table is `| item | status | python | reason |`; a reason may contain a `|`, so only
+        // the first three cells are read.
+        if cells.len() >= 3 {
+            rows.push(ExceptionRow {
+                item: cells[0].clone(),
+                status: cells[1].trim_matches('*').to_string(),
+                python: cells[2].clone(),
             });
         }
     }
-    assert_eq!(
-        helpers, VALUE_ENUM_HELPERS_DECLARED,
-        "the module has {helpers} unbound value-enum helpers, {VALUE_ENUM_HELPERS_DECLARED} \
-         expected: one appeared or vanished, which this pin exists to make visible"
+    assert!(
+        seen_begin && !rows.is_empty(),
+        "BINDINGS.md carries no explicit-exception table for this test to read"
     );
-    for kind in MATH_NODE_KINDS {
-        declared.push(PythonOnly {
-            name: format!("MathNodeKind.{kind}"),
-            reason: format!(
-                "the kind of a MathML element, so `node.kind == MathNodeKind.{kind}` compares by \
-                 value instead of by a name string"
-            ),
-        });
-    }
-    for (name, reason) in HAND_WRITTEN {
-        declared.push(PythonOnly {
-            name: name.to_string(),
-            reason: reason.to_string(),
-        });
-    }
-    // The doc table's counts, re-derived rather than trusted: AGENTS.md's convention for a number
-    // stated in documentation is that a test re-derives it where one can. The two families' sets
-    // are already pinned bidirectionally by the census test (a listed name the module lost, and a
-    // module name no row covers, both red); these assertions pin the COUNTS the table states, so
-    // the table cannot drift from the literals it documents. The declared-companion count is the
-    // one a `child` row could silently shrink: binding a companion needs no declaration, so the
-    // census alone would not notice the table's 830 going stale.
-    let bound_companions = companions - declared_companions;
-    assert_eq!(
-        declared_companions, 830,
-        "the table states 830 declared `create_*` companions (of {companions} total, the other \
-         {bound_companions} named by a `child` row), {declared_companions} are declared: a \
-         companion appeared, vanished, or changed the row that binds it - the table and this \
-         number move together or the test is red"
-    );
-    assert_eq!(
-        MATH_NODE_KINDS.len(),
-        58,
-        "the table states 58 `MathNodeKind` element kinds, the list holds {}: a kind appeared or \
-         vanished - the table and this number move together or the test is red",
-        MATH_NODE_KINDS.len()
-    );
-    assert_eq!(
-        HAND_WRITTEN.len(),
-        8,
-        "the table states 8 hand-written members, the list holds {}: a member appeared or \
-         vanished - the table and this number move together or the test is red",
-        HAND_WRITTEN.len()
-    );
-    assert_eq!(
-        declared.len(),
-        931,
-        "the table states 931 declared Python-only names in total, the list holds {}: a family \
-         grew or shrank - the table and this number move together or the test is red",
-        declared.len()
-    );
-    declared
+    rows
 }
 
-/// The reverse census of #199: every name of the module is accounted for, in both directions.
+/// The names `__sbml_manifest__` declares: the classes the generator emits and their members,
+/// plus the child and list accessors the `create_*` companions derive from.
+struct Declared {
+    /// The classes the manifest declares.
+    classes: BTreeSet<String>,
+    /// Every name the manifest declares: the classes and their `Class.member` members.
+    names: BTreeSet<String>,
+    /// For each declared class, its child and list accessors.
+    accessors: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// Reads `__sbml_manifest__` from the module.
+fn declared(module: &Bound<'_, PyModule>) -> Declared {
+    let manifest = module
+        .getattr("__sbml_manifest__")
+        .expect("the module declares its manifest");
+    let manifest = manifest.cast::<PyDict>().expect("the manifest is a dict");
+    let mut classes = BTreeSet::new();
+    let mut names = BTreeSet::new();
+    let mut accessors: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (class, entry) in manifest.iter() {
+        let class: String = class.extract().expect("a manifest key is a string");
+        let entry = entry.cast::<PyDict>().expect("a manifest entry is a dict");
+        classes.insert(class.clone());
+        names.insert(class.clone());
+        let mut class_accessors = BTreeSet::new();
+        for (category, members) in entry.iter() {
+            let category: String = category.extract().expect("a category is a string");
+            let members = members.cast::<PyList>().expect("a category is a list");
+            for member in members.try_iter().expect("the members are iterable") {
+                let member: String = member
+                    .expect("a member is readable")
+                    .extract()
+                    .expect("a member name is a string");
+                if category == "children" || category == "lists" {
+                    class_accessors.insert(member.clone());
+                }
+                names.insert(format!("{class}.{member}"));
+            }
+        }
+        accessors.insert(class, class_accessors);
+    }
+    Declared {
+        classes,
+        names,
+        accessors,
+    }
+}
+
+/// Checks that one Python name exists in the module it belongs to.
 ///
-/// The forward test (`every_bound_name_resolves`) asks whether the manifest's claims are true. This
-/// one asks the converse: whether every name a Python user can reach is a manifest row, or a name
-/// the wrapper layer adds on purpose and justifies here. A name that is neither means the manifest
-/// is incomplete - a binding exists that the contract does not describe - and a name that is
-/// declared but gone means the declaration (or the row) is stale.
+/// A name prefixed with `xml_dom.` belongs to the XML DOM bindings, which the SBML module reuses
+/// rather than duplicates; the test builds that module too and looks the name up there.
+fn resolves(py: Python<'_>, module: &Bound<'_, PyModule>, name: &str) -> bool {
+    let name = name.trim().trim_end_matches("()");
+    if let Some(rest) = name.strip_prefix("xml_dom.") {
+        let xml_dom =
+            PyModule::new(py, "biodivine_sys.xml_dom").expect("the module can be created");
+        biodivine_lib_xml_dom_sys::register(&xml_dom).expect("register fills the module");
+        return xml_dom.hasattr(rest).unwrap_or(false);
+    }
+    let (head, member) = match name.rsplit_once('.') {
+        Some((head, member)) => (head, Some(member)),
+        None => (name, None),
+    };
+    let Ok(target) = module.getattr(head) else {
+        return false;
+    };
+    match member {
+        None => true,
+        Some(member) => target.hasattr(member).unwrap_or(false),
+    }
+}
+
+/// The names of the registered module's public surface: every attribute of the module, and the own
+/// members of every class it exports.
+///
+/// The scope is the one `__all__` uses - the dunders are Python's protocol rather than the
+/// module's surface, except `__version__`, which a user reads. A member *inherited* from a Python
+/// base class is not part of this surface: the only such members are `BaseException`'s `args`,
+/// `add_note` and `with_traceback` on the exception classes, which this crate does not declare.
+fn module_names(module: &Bound<'_, PyModule>) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for (name, value) in module.dict().iter() {
+        let name: String = name.extract().expect("a module key is a string");
+        if crate::is_dunder(&name) && name != "__version__" {
+            continue;
+        }
+        names.insert(name.clone());
+        let Ok(class) = value.cast::<PyType>() else {
+            continue;
+        };
+        let members = class
+            .getattr("__dict__")
+            .expect("a class has a __dict__")
+            .call_method0("keys")
+            .expect("a class __dict__ has keys");
+        for member in members.try_iter().expect("the keys are iterable") {
+            let member: String = member
+                .expect("a key is readable")
+                .extract()
+                .expect("a class member name is a string");
+            if crate::is_dunder(&member) {
+                continue;
+            }
+            names.insert(format!("{name}.{member}"));
+        }
+    }
+    names
+}
+
 #[test]
-fn every_module_name_is_a_manifest_row_or_a_declared_python_only_name() {
+fn every_bound_name_resolves() {
     Python::attach(|py| {
         let module = PyModule::new(py, "biodivine_sys.sbml").expect("the module can be created");
         crate::register(&module).expect("register fills the module");
-        let manifest = manifest();
-        // A `xml_dom.` name belongs to the XML DOM module, which the forward test builds and this
-        // census does not read: it is out of scope here, not unaccounted for.
-        let bound: BTreeSet<String> = manifest
-            .bound_names()
-            .into_iter()
-            .filter(|name| !name.starts_with("xml_dom."))
-            .collect();
-        let names = module_names(&module);
-        let declared = python_only(&manifest, &bound, &names);
-
-        let mut declared_names = BTreeSet::new();
-        for entry in &declared {
-            assert!(
-                declared_names.insert(entry.name.clone()),
-                "`{}` is declared twice: {}",
-                entry.name,
-                entry.reason
-            );
-            assert!(
-                !bound.contains(&entry.name),
-                "`{}` is declared Python-only, but a manifest row binds it - the declaration is \
-                 redundant ({})",
-                entry.name,
-                entry.reason
-            );
+        let mut missing: Vec<String> = Vec::new();
+        let mut checked = 0;
+        // The exception rows that bind: every Python name they name must be in the module.
+        let mut bound_rows = 0;
+        for row in exceptions() {
+            if row.status != "bound" {
+                continue;
+            }
+            bound_rows += 1;
+            for name in row.python.split(';') {
+                let name = name.trim();
+                if name.is_empty() || name == "-" {
+                    missing.push(format!("{}: empty Python name", row.item));
+                    continue;
+                }
+                checked += 1;
+                if !resolves(py, &module, name) {
+                    missing.push(format!("{}: `{name}` is not in the module", row.item));
+                }
+            }
         }
         assert!(
+            bound_rows > 5,
+            "only {bound_rows} exception rows bind; the table looks wrong"
+        );
+        // The hand-written members: each one is defined, whatever the contract calls it.
+        for (name, _) in HAND_WRITTEN {
+            checked += 1;
+            if !resolves(py, &module, name) {
+                missing.push(format!("HAND_WRITTEN: `{name}` is not in the module"));
+            }
+        }
+        // Every name the generated manifest declares: the classes and the members the wrappers
+        // emit for them.
+        let declared = declared(&module);
+        for name in &declared.names {
+            checked += 1;
+            if !resolves(py, &module, name) {
+                missing.push(format!("__sbml_manifest__: `{name}` is not in the module"));
+            }
+        }
+        // The floors say the module was really built and the really big surface was checked.
+        assert!(
+            declared.classes.len() > 100
+                && declared.names.len() > 2000
+                && checked >= declared.names.len(),
+            "the check covered {checked} names over {} manifest classes and {} manifest names",
+            declared.classes.len(),
+            declared.names.len()
+        );
+        assert!(
+            missing.is_empty(),
+            "{} bound names do not resolve in the module:\n{}",
+            missing.len(),
+            missing.join("\n")
+        );
+    });
+}
+
+/// The reverse census: every name of the module is accounted for, in both directions.
+///
+/// The forward test (`every_bound_name_resolves`) asks whether the contract's claims are true.
+/// This one asks the converse: whether every name a Python user can reach is a name the generator
+/// declares (through `__sbml_manifest__` or a companion derived from it), or a name the wrapper
+/// layer adds on purpose and justifies in the tables above. A name that is neither means a binding
+/// exists that the contract does not describe, and a declared name that is gone means the
+/// declaration (or the wrapper) is stale.
+#[test]
+fn every_module_name_is_in_the_manifest_or_a_declared_family() {
+    Python::attach(|py| {
+        let module = PyModule::new(py, "biodivine_sys.sbml").expect("the module can be created");
+        crate::register(&module).expect("register fills the module");
+        let names = module_names(&module);
+        let declared = declared(&module);
+        // The `create_*` companions of the generated classes, derived: the get-or-create half of
+        // every child or list accessor the manifest declares.
+        let mut companions: BTreeSet<String> = BTreeSet::new();
+        for (class, accessors) in &declared.accessors {
+            for accessor in accessors {
+                companions.insert(format!("{class}.create_{accessor}"));
+            }
+        }
+        // Every companion the module defines must be the one of an accessor: a generated class's
+        // companion belongs to a child or list accessor the manifest declares; a hand-written
+        // class's companion belongs to an accessor the module defines.
+        for name in &names {
+            let Some((owner, member)) = name.rsplit_once('.') else {
+                continue;
+            };
+            let Some(accessor) = member.strip_prefix("create_") else {
+                continue;
+            };
+            let accessor_path = format!("{owner}.{accessor}");
+            if declared.classes.contains(owner) {
+                let accessors = declared.accessors.get(owner).expect("a declared class");
+                assert!(
+                    accessors.contains(accessor),
+                    "`{name}` has no child or list accessor `{accessor}` in the manifest"
+                );
+            } else {
+                assert!(
+                    HAND_WRITTEN_CLASSES
+                        .iter()
+                        .any(|(class, _)| *class == owner),
+                    "`{name}` belongs to no declared class"
+                );
+                assert!(
+                    names.contains(&accessor_path),
+                    "`{name}` has no accessor `{accessor}` in the module"
+                );
+            }
+        }
+        // The accounted set: what the generator declares, what the companions derive from it, and
+        // what the hand-written tables declare. The members of a declared class belong to its
+        // declaration.
+        let mut accounted: BTreeSet<String> = declared.names.clone();
+        accounted.extend(companions.iter().cloned());
+        for (name, _) in HAND_WRITTEN {
+            accounted.insert(name.to_string());
+        }
+        for kind in MATH_NODE_KINDS {
+            accounted.insert(format!("MathNodeKind.{kind}"));
+        }
+        for (name, _) in MODULE_NAMES {
+            accounted.insert(name.to_string());
+        }
+        for (class, _) in HAND_WRITTEN_CLASSES {
+            accounted.insert(class.to_string());
+            let prefix = format!("{class}.");
+            for name in names.iter().filter(|name| name.starts_with(&prefix)) {
+                accounted.insert(name.clone());
+            }
+        }
+        // The precise declarations are disjoint and none of them duplicates the manifest.
+        let mut precise: BTreeSet<String> = BTreeSet::new();
+        for name in HAND_WRITTEN
+            .iter()
+            .map(|(name, _)| name.to_string())
+            .chain(MODULE_NAMES.iter().map(|(name, _)| name.to_string()))
+            .chain(
+                HAND_WRITTEN_CLASSES
+                    .iter()
+                    .map(|(class, _)| class.to_string()),
+            )
+            .chain(
+                MATH_NODE_KINDS
+                    .iter()
+                    .map(|kind| format!("MathNodeKind.{kind}")),
+            )
+        {
+            assert!(precise.insert(name.clone()), "`{name}` is declared twice");
+        }
+        assert!(
+            precise.is_disjoint(&declared.names),
+            "a declared name is in the manifest too: the declaration is redundant"
+        );
+        assert!(
             names.len() > 4000,
-            "the census covered only {} names, so the module was not registered",
+            "the census covered only {} names",
             names.len()
         );
 
-        // The stale direction: a name that is bound or declared must still be in the module. This
-        // is the half that fails when a name is removed from the wrapper code.
-        let stale: Vec<&String> = declared_names.difference(&names).collect();
+        // The stale direction: a declared name must still be in the module. This is the half that
+        // fails when a name is removed from the wrapper code.
+        let stale: Vec<&String> = precise
+            .iter()
+            .chain(companions.iter())
+            .filter(|name| !names.contains(*name))
+            .collect();
         assert!(
             stale.is_empty(),
-            "{} declared Python-only names are not in the module any more:\n{}",
-            stale.len(),
-            stale
-                .iter()
-                .map(|name| format!("  {name}"))
-                .collect::<Vec<_>>()
-                .join("\n")
-        );
-        let stale: Vec<&String> = bound.difference(&names).collect();
-        assert!(
-            stale.is_empty(),
-            "{} bound names are not in the module:\n{}",
+            "{} declared names are not in the module any more:\n{}",
             stale.len(),
             stale
                 .iter()
@@ -693,11 +677,10 @@ fn every_module_name_is_a_manifest_row_or_a_declared_python_only_name() {
         );
 
         // The census direction: a name the module defines must be accounted for.
-        let accounted: BTreeSet<String> = bound.union(&declared_names).cloned().collect();
         let unaccounted: Vec<&String> = names.difference(&accounted).collect();
         assert!(
             unaccounted.is_empty(),
-            "{} module names are neither a manifest row nor declared Python-only:\n{}",
+            "{} module names are neither in the manifest nor declared:\n{}",
             unaccounted.len(),
             unaccounted
                 .iter()

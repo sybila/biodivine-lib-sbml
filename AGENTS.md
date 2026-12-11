@@ -35,6 +35,10 @@
   (`scripts/spec_coverage.py --spec ...`, that is `make coverage`) and, in `biodivine-py`,
   `biodivine/src/biodivine/sbml/_generated.py` (`scripts/gen_sbml_module.py`). Never edit a
   generated file by hand; regenerate it and commit the result with the source change.
+  `biodivine-lib-sbml-py-sys/BINDINGS.md` keeps the classification rules and the explicit
+  exceptions; the per-item table is printed on demand with
+  `scripts/public_surface.py --report`, and the gate still fails when a new public item matches no
+  rule or moves a rule's item count.
 - A rule is only checked when its id is in the rule table (`src/validation/rules.rs`), the check
   emits it, and `validated-rules.txt` enables it for the corpus comparison. `check_rule_ids.py` and
   `check_emitted_ids.py` enforce the two directions. `validated-rules.txt` records the comparison

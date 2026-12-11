@@ -708,7 +708,7 @@ MathML modules of the specification agree with that reading: `sbml-mathml-v2.rng
 concrete type stays a `pub` declaration in a private module, so it has no public path, and a caller
 can only write it down through the projection `<&XmlList<Type> as IntoIterator>::IntoIter`, which is
 what its documentation tells them to do (#87). The reason is that a return type is a promise: every method of a named type
-enters the public surface, has to be classified in `BINDINGS.md`, and cannot be removed without a
+enters the public surface, has to be classified for the Python bindings, and cannot be removed without a
 breaking change - while the only thing `iter` promises is an iterator over the list's items, which is
 exactly what the signature now says.
 
@@ -749,10 +749,11 @@ noted as a tidy-up (register #3, #26).
 
 ## D17 - A manifest row is a promise the wrappers must keep
 
-`BINDINGS.md` and `src/generated/` are two renderings of one inventory: the table says, for every
-public item of the library, whether the bindings expose it and under which Python name, and the
-wrappers are generated from the same rows. Nothing in that pair is checked by reading it, so the two
-directions need a mechanism each. The table's direction is `public_surface.py --check` (the file is
+`BINDINGS.md` and `src/generated/` are two renderings of one inventory: the rules and the explicit
+exceptions say, for every public item of the library, whether the bindings expose it and under which
+Python name (the row of each item is printed by `--report`), and the wrappers are generated from the
+same inventory. Nothing in that pair is checked by reading it, so the two directions need a
+mechanism each. The table's direction is `public_surface.py --check` (the file is
 byte-for-byte what the inventory renders), and the wrappers' direction used to be only the crate's own
 test: a member the generator could not express was *printed* - `unsupported members: 2` - and the run
 still exited 0. A `bound` row could therefore name a Python member that no wrapper defines, and the
