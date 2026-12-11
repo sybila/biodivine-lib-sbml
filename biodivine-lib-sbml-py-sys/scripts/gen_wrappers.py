@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Generate the PyO3 wrapper classes of `biodivine-lib-sbml-py-sys`.
 
-The object model of the library is 97 thin `XmlElement` wrapper classes with 2,172 generated members
-between them (both numbers are what `--report` prints, so they are measured rather than maintained by
-hand), and every member follows one of a handful of shapes (an attribute accessor, a child accessor,
-a constructor, an identity check, a cast). Writing them by hand would be thousands of near-identical
+The object model uses thin `XmlElement` wrapper classes whose generated members follow a handful of
+shapes, including attribute accessors, child accessors, constructors, identity checks and casts.
+Writing them by hand would be thousands of near-identical
 methods whose only variation is a type name; generating them from the same inventory that
 `BINDINGS.md` is generated from keeps the two in step by construction: a member that the table calls
 *bound* is generated, and a member the generator cannot express stops the run - it is reported, and
@@ -217,7 +216,7 @@ def ensure_public_docs(doc_root: str) -> None:
         ) from error
 
 
-def format_rust(content: str) -> str:
+def format_rust(name: str, content: str) -> str:
     """Formats generated code with `rustfmt`, so the committed sources are the formatted ones.
 
     A generator that emits unformatted code makes `cargo fmt --check` and the freshness check
@@ -233,10 +232,13 @@ def format_rust(content: str) -> str:
             text=True,
             check=True,
         )
-    except (OSError, subprocess.CalledProcessError) as error:
+    except OSError as error:
         raise SystemExit(
-            f"rustfmt is needed to generate the wrappers, and it failed: {error}"
+            f"could not start rustfmt to format {name}: {error}"
         ) from error
+    except subprocess.CalledProcessError as error:
+        diagnostic = error.stderr.strip() or str(error)
+        raise SystemExit(f"rustfmt failed to format {name}:\n{diagnostic}") from error
     return result.stdout
 
 
@@ -1987,7 +1989,7 @@ def main() -> int:
 
     stale: list[str] = []
     for name, content in sorted(files.items()):
-        content = format_rust(content)
+        content = format_rust(name, content)
         target = os.path.join(OUT_DIR, name)
         current = None
         if os.path.isfile(target):

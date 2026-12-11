@@ -10,11 +10,10 @@
 //! dependency the published manifest does not carry.
 //!
 //! The walk itself is run by the `sbml_test_suite` feature (see the feature's comment in
-//! `Cargo.toml`); without it the corpus test is ignored and the harness-guard test below still
-//! runs. What the walk does not do is *assert* the comparison: the harness compares every
-//! document's report against its expectation file and prints the differences, and the walk
-//! discards the outcome. The run that fails on a mismatch is the `test-suite-syntactic` example,
-//! together with `scripts/full_corpus_parity.sh`; `VALIDATION.md` states the difference.
+//! `Cargo.toml`). The cancellation guard test runs with or without the feature. During the corpus
+//! walk, the harness compares every document's report against its expectation file and prints the
+//! differences. The walk discards the comparison result. The `test-suite-syntactic` example and
+//! `scripts/full_corpus_parity.sh` fail on mismatches, as described in `VALIDATION.md`.
 
 use biodivine_lib_sbml::{RuleSet, SbmlError};
 use sbml_test_suite::{test_document, test_helper, NO_CANCELLATION_TRIGGER};
@@ -60,12 +59,18 @@ struct TempCorpus {
 
 impl TempCorpus {
     fn new() -> TempCorpus {
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("The test runs after the Unix epoch.")
+            .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "biodivine-lib-sbml-harness-guard-{}",
+            "biodivine-lib-sbml-harness-guard-{}-{timestamp}",
             std::process::id()
         ));
-        let rule = root.join("99999");
-        std::fs::create_dir_all(&rule).expect("The temporary corpus directory is created.");
+        std::fs::create_dir(&root).expect("The temporary corpus directory is created.");
+        let corpus = TempCorpus { root };
+        let rule = corpus.root.join("99999");
+        std::fs::create_dir(&rule).expect("The temporary rule directory is created.");
         std::fs::write(
             rule.join("99999-pass-00-01-l3v2.xml"),
             r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -78,7 +83,7 @@ impl TempCorpus {
         // exist; an empty file says that the suite expects no issues at all.
         std::fs::write(rule.join("99999-pass-00-01-l3v2.txt"), "")
             .expect("The temporary expectation file is written.");
-        TempCorpus { root }
+        corpus
     }
 
     fn path(&self) -> &str {

@@ -97,10 +97,9 @@ pub(crate) enum ValueConstraint {
     NegativeInteger,
     /// The value must be a floating point number.
     ///
-    /// The spellings accepted are Rust's, and they are a superset of the specification's XML Schema
-    /// `double`: the three literals that type spells `INF`, `-INF` and `NaN` are read by Rust
-    /// without a special case, and so are `inf`, `infinity` and `1e999`, which the specification
-    /// does not admit. The check can therefore under-report and never over-reports.
+    /// The check parses the raw attribute with Rust's `f64` parser. It accepts the XML Schema
+    /// literals `INF`, `-INF` and `NaN`, along with Rust spellings such as `inf` and `infinity`.
+    /// It rejects surrounding whitespace, which XML Schema collapses before validating the value.
     Double,
     /// The value must be a boolean: `true`, `false`, `1` or `0`.
     ///
@@ -1487,6 +1486,13 @@ mod tests {
         assert_one("comp-20608", "submodel", &comp_document());
     }
 
+    #[test]
+    fn the_double_constraint_accepts_the_xml_schema_special_literals() {
+        for literal in ["INF", "-INF", "NaN"] {
+            assert!(satisfies(&ValueConstraint::Double, literal), "{literal}");
+        }
+    }
+
     /// A rule reaches every published version of its package except the ones whose appendix
     /// withdraws it, and the comp package is the case the corpus cannot show.
     ///
@@ -1990,10 +1996,15 @@ mod tests {
     /// A model with one species whose `fbc:charge` is `value`, in the FBC version `version` (an URL
     /// of [`FBC_NAMESPACE_URLS`]).
     fn fbc_charge_document(version: &str, value: &str) -> String {
+        let strict = if version == crate::constants::namespaces::FBC_NAMESPACE_URLS[0] {
+            ""
+        } else {
+            r#"fbc:strict="false""#
+        };
         format!(
             r#"<sbml xmlns="{core}" level="3" version="2"
                      xmlns:fbc="{version}" fbc:required="true">
-                 <model id="m">
+                 <model id="m" {strict}>
                    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
                    <listOfSpecies>
                      <species id="s" compartment="c" initialAmount="1" constant="false"

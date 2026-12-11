@@ -1089,8 +1089,23 @@ fn strip_test_modules(source: &str) -> String {
 /// `constraint/validation/tests/`, `qual/validation/tests/`). Both shapes are excluded here, and an
 /// inline `mod tests { ... }` of a production file is cut by [`strip_test_modules`] instead. The
 /// scans read `src/` only, so the integration targets in `tests/` are outside them by construction.
-fn is_test_source(short_path: &str) -> bool {
-    short_path.ends_with("tests.rs") || short_path.contains("/tests/")
+fn is_test_source(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| name == "tests.rs")
+        || path
+            .ancestors()
+            .skip(1)
+            .any(|parent| parent.file_name().is_some_and(|name| name == "tests"))
+}
+
+#[test]
+fn the_creation_scan_recognizes_both_test_source_paths() {
+    let sibling: PathBuf = ["xml", "xml_object", "tests.rs"].iter().collect();
+    let nested: PathBuf = ["layout", "validation", "tests", "reactions.rs"]
+        .iter()
+        .collect();
+    assert!(is_test_source(&sibling));
+    assert!(is_test_source(&nested));
+    assert!(!is_test_source(Path::new("contests.rs")));
 }
 
 /// The `T::new_empty(<document>)` sites of a source, as the names of the types they construct.
@@ -1231,16 +1246,20 @@ fn the_creation_paths_of_the_crate_are_enumerated() {
     let mut undocumented = Vec::new();
 
     for path in rust_sources(&root) {
-        let short = path
+        let relative = path
             .strip_prefix(&root)
-            .expect("The path is inside the source tree.")
-            .display()
-            .to_string();
-        if is_test_source(&short) {
+            .expect("The path is inside the source tree.");
+        if is_test_source(relative) {
             // Test sources: they build elements to exercise failures, so they are not part of the
             // surface this check pins.
             continue;
         }
+        // The allowlist uses repository paths with forward slashes on every platform.
+        let short = relative
+            .iter()
+            .map(|part| part.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
         let source = strip_test_modules(&strip_line_comments(
             &std::fs::read_to_string(&path).expect("A readable Rust source."),
         ));

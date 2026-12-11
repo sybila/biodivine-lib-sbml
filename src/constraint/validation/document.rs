@@ -9,13 +9,14 @@
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{
-    is_package_namespace_of, uses_modelled_package_version, NS_FBC,
+    document_package_namespace_for, is_package_namespace_of, uses_modelled_package_version, NS_FBC,
+    URL_PACKAGE_FBC_V3,
 };
 use crate::core::validation::type_check::{
     report_missing_required_package_attributes, validate_allowed_attributes_of,
 };
 use crate::validation::{identifier_union_conflicts, IdentifierUnion};
-use crate::xml::XmlElement;
+use crate::xml::{XmlElement, XmlPropertyType};
 use crate::{SbmlIssue, SbmlResult};
 
 /// ### Rule fbc-10301
@@ -80,6 +81,17 @@ pub(crate) fn validate_fbc(
     }
     if let Some(model) = root.core_child("model") {
         report_repeated_flux_bounds_container(&model, issues);
+        // The Version 2 type check reports this requirement for its own namespace. Version 3
+        // imposes the same requirement even though the library does not use its typed tables.
+        if document_package_namespace_for(root.element(), NS_FBC).1 == URL_PACKAGE_FBC_V3
+            && fbc_attribute(&model, "strict").is_none()
+        {
+            issues.push(SbmlIssue::new(
+                "fbc-20209",
+                &model,
+                "The <model> must have the required attribute [fbc:strict].",
+            ));
+        }
     }
     // The class attribute-set rules of the versions whose content model this crate does not
     // describe are reported by the walk below, and only for those versions: a document that binds
@@ -98,16 +110,13 @@ pub(crate) fn validate_fbc(
 /// The value of the `fbc:strict` attribute of the document's `<model>`, which the strict rules of
 /// the package are conditioned on.
 ///
-/// Only the literal `true` arms them. A document without a model, without the attribute, or with a
-/// value that is not that literal has no strict model, and a rule that guessed would report a
-/// document whose `fbc:strict` value another check already reports (`fbc-20209` requires the
-/// attribute of the modelled version, and the type check types it there; a version whose tables this
-/// crate does not hold can spell the value in a way the crate does not read, and those documents
-/// keep the rules switched off rather than a report the rule does not support).
+/// Both SBML boolean spellings of true arm these rules. An unreadable value is handled by the
+/// attribute's own requirement or syntax rule.
 fn strict_of_the_model(root: &XmlElement) -> bool {
     root.core_child("model")
         .and_then(|model| fbc_attribute(&model, "strict"))
-        .is_some_and(|it| it == "true")
+        .and_then(|value| bool::try_get(Some(value.trim())).ok().flatten())
+        == Some(true)
 }
 
 /// The value of the attribute `name` of `element` in a published namespace of the package, as the
@@ -180,7 +189,7 @@ fn fbc_attribute(element: &XmlElement, name: &str) -> Option<String> {
 ///
 /// A value that is not a number at all is not reported here: the syntax of `fbc:coefficient` is
 /// rule `fbc-20607`, which the type check reports, and one mistake is reported once. The rule is
-/// armed by the literal `fbc:strict="true"` of the document's `<model>`
+/// armed by the boolean `fbc:strict` value of the document's `<model>`
 /// ([`strict_of_the_model`]).
 fn validate_fbc_elements(
     element: &XmlElement,
@@ -203,8 +212,8 @@ fn validate_fbc_elements(
     }
     if strict && is_fbc && element.tag_name() == "fluxObjective" {
         // The same conversion the `f64` property makes, which is what rule `fbc-20607` types.
-        if let Some(coefficient) =
-            fbc_attribute(element, "coefficient").and_then(|it| it.parse::<f64>().ok())
+        if let Some(coefficient) = fbc_attribute(element, "coefficient")
+            .and_then(|value| f64::try_get(Some(value.trim())).ok().flatten())
         {
             if !coefficient.is_finite() {
                 let message = "When attribute [strict] on the element of <model> is set to true the [coefficient] can not be NaN, -INF or INF".to_string();

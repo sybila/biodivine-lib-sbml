@@ -10,10 +10,9 @@
 //!    writes the Version 2 URL (`FbcSpecies::formula`, and the same resolution in the child layer);
 //!  * **the content model and the requirements follow the model**: the element tables and the
 //!    required attributes are the ones of the version this crate describes, so a document that
-//!    declares another published version of the package is not checked against them -
-//!    `model@fbc:strict` is required by Version 2 alone, and the crate does not require it of a
-//!    Version 1 or a Version 3 document ([`Sbml::declares_modelled_package`];
-//!    `a_document_that_binds_another_package_version_is_not_checked_against_these_tables`);
+//!    declares another published version of the package is not checked against them.
+//!    FBC Versions 2 and 3 both require `model@fbc:strict`. The Version 2 type check and the
+//!    Version 3 document check report `fbc-20209` when it is missing;
 //!  * **rule applicability follows the document**: the package's *value rules* reach the documents of
 //!    every published version of the package, except the rules that version's appendix withdraws
 //!    (`crate::constants::packages::is_withdrawn`; Flux Balance Constraints Version 3 retires four,
@@ -84,34 +83,22 @@ fn an_fbc_property_is_read_in_the_namespace_the_document_binds() {
 }
 
 #[test]
-fn a_document_that_binds_another_package_version_is_not_checked_against_these_tables() {
-    // `model@fbc:strict` is required by FBC Version 2 and by neither Version 1 nor Version 3, and
-    // the crate's table states the Version 2 requirement. A document that uses another version is
-    // therefore not reported for it: reporting it would state every requirement of this version on
-    // every other version of the package. The assertions below pin both directions.
-    let modelled = Sbml::read_str(&document_with_fbc_version(FBC_NAMESPACE_URLS[1], "")).unwrap();
-    assert!(modelled.declares_modelled_package(crate::NS_FBC));
-    let reported = issues_of(&modelled);
-    assert!(
-        reported.contains(&"20222".to_string()),
-        "The modelled version does require the attribute: {reported:?}"
-    );
-
-    for version in [FBC_NAMESPACE_URLS[0], FBC_NAMESPACE_URLS[2]] {
-        let document = Sbml::read_str(&document_with_fbc_version(version, "")).unwrap();
-        // The package is declared all the same - it is just another version of it.
-        assert!(document.declared_package_prefix(crate::NS_FBC).is_ok());
-        assert!(!document.declares_modelled_package(crate::NS_FBC));
-        // Nothing else either: this fixture's only package content is a value-clean species
-        // (`fbc:charge="2"` is an integer *and* a double, `fbc:chemicalFormula="C6H12O6"` is a
-        // formula in every version), so a report here would have to be a requirement or a typed read
-        // of the modelled version - which is exactly what must be absent. A *value* rule is the
-        // exception, and `a_value_rule_reaches_a_non_modelled_version` below pins that direction.
-        let reported = issues_of(&document);
-        assert!(
-            reported.is_empty(),
-            "A value-clean document that binds {version} must report nothing: {reported:?}"
-        );
+fn strict_is_required_in_fbc_versions_two_and_three() {
+    for (index, &version) in FBC_NAMESPACE_URLS.iter().enumerate() {
+        for prefix in ["fbc", "flux"] {
+            let document = Sbml::read_str(&fbc_document(version, prefix, "")).unwrap();
+            assert!(document.declares_package(crate::NS_FBC));
+            assert_eq!(
+                document.declares_modelled_package(crate::NS_FBC),
+                index == 1 && prefix == "fbc"
+            );
+            let reported = issues_of(&document);
+            assert_eq!(
+                reported.iter().filter(|rule| *rule == "fbc-20209").count(),
+                usize::from(index != 0),
+                "{version}, {prefix}: {reported:?}"
+            );
+        }
     }
 }
 
@@ -145,9 +132,8 @@ fn a_value_rule_reaches_a_non_modelled_version() {
 /// The document is the same in all three versions: a strict model, a reaction whose
 /// `fbc:lowerFluxBound` names no parameter, and a flux objective whose coefficient is `INF`. The
 /// two halves of the assertion are what the split is: the reference rule and the coefficient rule
-/// are reported in Version 1, Version 2 and Version 3 alike, and core rule `20222` (the Version 2
-/// requirement that `<model>` carry `fbc:strict`) is reported in none of them - not even in the
-/// document that *does* carry the attribute, whose version does not require it.
+/// are reported in Version 1, Version 2 and Version 3 alike. The `strict` attribute is present,
+/// so the requirement `fbc-20209` produces no report.
 #[test]
 fn the_cross_element_rules_reach_a_non_modelled_version() {
     for version in FBC_NAMESPACE_URLS {
@@ -180,8 +166,8 @@ fn the_cross_element_rules_reach_a_non_modelled_version() {
             );
         }
         assert!(
-            !reported.contains(&"20222".to_string()),
-            "the Version 2 requirement is not imposed on {version}: {reported:?}"
+            !reported.contains(&"fbc-20209".to_string()),
+            "the strict attribute is present in {version}: {reported:?}"
         );
     }
 }
