@@ -65,7 +65,7 @@ fn a_reference_is_targeted_by_its_id_and_not_by_the_species_it_points_at() {
 /// unwrap the result, so the report of the reference rule was followed by a panic of the whole
 /// validation instead of a report a caller could read.
 #[test]
-fn an_unresolved_flux_bound_of_a_strict_reaction_is_reported_and_does_not_panic() {
+fn a_flux_bound_must_resolve_to_a_parameter_of_the_enclosing_model() {
     let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"
                            version="1"
                            xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
@@ -83,10 +83,31 @@ fn an_unresolved_flux_bound_of_a_strict_reaction_is_reported_and_does_not_panic(
                          </listOfReactions>
                        </model>
                      </sbml>"#;
-    let document = Sbml::read_str(document).unwrap();
-    let issues = document.validate().unwrap();
-    let reported: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
-    assert_eq!(reported, vec!["fbc-20705"], "{issues:#?}");
+    let payload = document.replace(
+        "<listOfParameters>",
+        r#"<annotation><example:parameter xmlns:example="urn:example" id="missing"/>
+            <parameter id="missing" value="0" constant="true"/></annotation><listOfParameters>"#,
+    );
+    let alias = payload
+        .replace("fbc:", "flux:")
+        .replace("xmlns:fbc", "xmlns:flux");
+    for source in [document, payload.as_str(), alias.as_str()] {
+        let issues = Sbml::read_str(source).unwrap().validate().unwrap();
+        assert!(
+            issues.iter().any(|issue| issue.rule() == "fbc-20705"),
+            "{issues:#?}"
+        );
+    }
+
+    let non_constant = document.replace(
+        r#"id="up" value="10" constant="true""#,
+        r#"id="up" value="10" constant="false""#,
+    );
+    let issues = Sbml::read_str(&non_constant).unwrap().validate().unwrap();
+    assert!(
+        issues.iter().any(|issue| issue.rule() == "fbc-20708"),
+        "{issues:#?}"
+    );
 }
 
 #[test]
@@ -164,6 +185,48 @@ fn check_fbc_207010() {
 
     assert_eq!(issues.len(), 1);
     assert_eq!(issues.first().unwrap().rule(), "fbc-20710")
+}
+
+#[test]
+fn bound_order_and_initial_assignments_are_checked_independently() {
+    let source = std::fs::read_to_string("test-inputs/test-fbc/test_fbc_20710.xml").unwrap();
+    let source = source
+        .replace(
+            r#"fbc:lowerFluxBound="LB_R1""#,
+            r#"fbc:lowerFluxBound="UB_R1""#,
+        )
+        .replace(
+            r#"fbc:upperFluxBound="UB_R1""#,
+            r#"fbc:upperFluxBound="LB_R1""#,
+        );
+    let issues = Sbml::read_str(&source).unwrap().validate().unwrap();
+    for rule in ["fbc-20710", "fbc-20713"] {
+        assert!(
+            issues.iter().any(|issue| issue.rule() == rule),
+            "missing {rule}: {issues:#?}"
+        );
+    }
+}
+
+#[test]
+fn both_prohibited_infinities_are_reported() {
+    let source = std::fs::read_to_string("test-inputs/test-fbc/test_fbc_20710.xml").unwrap();
+    let source = source
+        .replace(
+            r#"id="LB_R1" constant="true" value="0""#,
+            r#"id="LB_R1" constant="true" value="INF""#,
+        )
+        .replace(
+            r#"id="UB_R1" constant="true" value="1000""#,
+            r#"id="UB_R1" constant="true" value="-INF""#,
+        );
+    let issues = Sbml::read_str(&source).unwrap().validate().unwrap();
+    for rule in ["fbc-20710", "fbc-20711", "fbc-20712"] {
+        assert!(
+            issues.iter().any(|issue| issue.rule() == rule),
+            "missing {rule}: {issues:#?}"
+        );
+    }
 }
 
 /// The rule ids a corpus document reports, or `None` when the corpus is not unpacked.

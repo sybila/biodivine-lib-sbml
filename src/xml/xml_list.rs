@@ -305,7 +305,7 @@ mod tests {
         assert!(compartment1.constant().get());
         assert_eq!(compartment1.id().get().as_str(), "comp1");
 
-        // A second compartment, built in the same document, joins the list in the middle.
+        // A second compartment, built in the same document, joins the list after the first.
         let compartment2: Compartment = Compartment::default(compartment1.xml_element().document());
         compartment2
             .constant()
@@ -341,6 +341,14 @@ mod tests {
             compartment1.xml_element().element()
         );
 
+        let expected = ["comp2", "comp1"];
+        let id = |item: Compartment| item.id().get().as_str().to_string();
+        assert_eq!(content.iter().map(id).collect::<Vec<_>>(), expected);
+        assert_eq!(
+            content.as_vec().into_iter().map(id).collect::<Vec<_>>(),
+            expected
+        );
+
         // Popping removes the last item, and `top` reads it without taking it away.
         assert_eq!(
             content.top().xml_element().element(),
@@ -351,21 +359,6 @@ mod tests {
         assert_eq!(
             content.get(0).xml_element().element(),
             compartment2.xml_element().element()
-        );
-
-        // The opaque iterator of `XmlList::iter` yields the same items, in the same order, as the
-        // indexed reads: it is the one walk of the children, not a second view of them.
-        assert_eq!(content.iter().count(), content.len());
-        assert_eq!(
-            content
-                .iter()
-                .map(|item| item.id().get().as_str().to_string())
-                .collect::<Vec<_>>(),
-            content
-                .as_vec()
-                .iter()
-                .map(|item| item.id().get().as_str().to_string())
-                .collect::<Vec<_>>()
         );
     }
 }

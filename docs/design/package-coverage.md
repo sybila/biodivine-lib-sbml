@@ -57,7 +57,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [comp](#package-comp) | yes | 101 | 59 | 59 | 0 | 42 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
-| [fbc](#package-fbc) | yes | 109 | 56 | 53 | 0 | 53 | rule table |
+| [fbc](#package-fbc) | yes | 109 | 56 | 54 | 0 | 53 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
 | [layout](#package-layout) | yes | 145 | 125 | 116 | 0 | 20 | rule table |
@@ -186,7 +186,7 @@ not a design decision.
 
 Typed, with a ruled boundary: `src/constraint` types the Version 2 element set (gene products,
 objectives, flux bounds) and reports 56 of the 109 ids the appendix in this checkout uses, of which
-`validated-rules.txt` compares 53. The appendix belongs to the Version 3 sources, and the ids are
+`validated-rules.txt` compares 54. The appendix belongs to the Version 3 sources, and the ids are
 shared across the three versions, so the number mixes versions in a way the module can only
 describe: the identifier-union rule `fbc-10301` is reported by a document pass
 (`src/constraint/validation`), on the later element of every collision an `fbc:id` takes part in,
@@ -217,8 +217,9 @@ states (`fbc-20304`), and the `crate::constants::packages` withdrawal table is w
 recorded. The same reach is what the package's *cross-element* rules have: a bound that names a
 parameter, a strict model's bound parameters and species references, and a gene-product reference
 that names a gene product are the same sentences in every version, so they are reported on the
-documents of every version too, while the content model and the requirements stay with the Version 2
-tables. The attribute-set rules of the four classes above are that family too, and the sentence they
+documents of every version. The typed content model stays with the Version 2 tables. Rule
+`fbc-20209` also checks the required `fbc:strict` attribute on both Version 2 and Version 3 models.
+The attribute-set rules of the four classes above are that family too, and the sentence they
 state is the same in every version, so the package's element walk asks their two questions of a
 document that binds another version - the typed walk hands out no typed view of such a class, which
 is why it reported nothing there. What it does *not* ask of them is a requirement a version changes:
@@ -237,12 +238,11 @@ syntax and reference rules of the package's own attributes (the integer `fbc:cha
 bounds, the references an `activeObjective` and a fluxObjective's `fbc:reaction` name, and the two
 attributes Version 3 added to a fluxObjective), the core-attribute half of the
 `geneProductAssociation` class and of the `listOfGeneProducts` container (each reported under the
-element's own attribute rule as the closest available id), the requirements the crate states under
-another id (`fbc-20209`'s *required* `fbc:strict`, which core rule 20222 reports — the attribute-set
-half of the same sentence is the row named above — and the `fbc:required` trio on the `<sbml>`
-root), the geneProduct label uniqueness `fbc-21205`, and the `fbc-10101`/`fbc-10102` namespace
-rules; [rule coverage](crate::documentation::rule_coverage) lists every id. Version 1 is partly
-typed (`listOfFluxBounds` has no type). Read [`crate::constraint`](crate::constraint) next.
+element's own attribute rule as the closest available id), the `fbc:required` trio on the `<sbml>`
+root reported under other ids, the geneProduct label uniqueness `fbc-21205`, and the
+`fbc-10101`/`fbc-10102` namespace rules. [Rule coverage](crate::documentation::rule_coverage)
+lists every id. Version 1 is partly typed (`listOfFluxBounds` has no type).
+Read [`crate::constraint`](crate::constraint) next.
 
 ## Package: fbc version 3
 

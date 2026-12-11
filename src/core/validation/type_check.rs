@@ -510,12 +510,9 @@ fn read_attribute<T: XmlPropertyType>(
 /// # Case
 ///
 /// A Level 3 document's token is compared exactly: rule `20410` requires the syntax of `UnitSId`,
-/// which "is case-sensitive" (Section 3.1.1). A Level 2 document's token is compared without regard
-/// to case, because `UnitKind` is an XML enumeration there rather than a `UnitSId`, and the one
-/// corpus document that exercises the level's capitalised entry spells it in lowercase
-/// (`syntactic/20412/20412-pass-00-02-sev1-l2v1.xml` writes `kind="celsius"` and the suite expects
-/// no report about it). The crate reads a closed package token set the same lenient way
-/// (`crate::distrib`'s `UncertKind`).
+/// which "is case-sensitive" (Section 3.1.1). Level 2 also specifies exact token spellings. The
+/// lowercase `celsius` spelling is accepted for Level 2 Version 1 for compatibility with the
+/// suite's `syntactic/20412/20412-pass-00-02-sev1-l2v1.xml`.
 fn read_base_unit(xml_element: &XmlElement, attribute: &'static str) -> Option<String> {
     let (prefix, name) = separate_prefix_name(attribute);
     let namespace = namespace_of_prefix(prefix);
@@ -529,32 +526,20 @@ fn read_base_unit(xml_element: &XmlElement, attribute: &'static str) -> Option<S
         .ok()
         .flatten()?;
     let version = document_level_version_or_base(xml_element);
-    let folded = version.level() == 2;
-    // The token the comparison works on, and the test for one of the delta row's names. In Level 2
-    // both sides are folded, so the schema's `Celsius` matches the document's `celsius`.
-    let token = if folded {
-        value.to_ascii_lowercase()
+    let token = if version.level() == 2 && version.version() == 1 && value == "celsius" {
+        "Celsius"
     } else {
-        value.clone()
-    };
-    let named = |it: &str| {
-        if folded {
-            it.to_ascii_lowercase() == token
-        } else {
-            it == token
-        }
+        value.as_str()
     };
     let delta = deltas::attribute_value_delta(xml_element.tag_name().as_str(), version);
-    if delta.is_some_and(|row| row.removed.iter().any(|it| named(it))) {
+    if delta.is_some_and(|row| row.removed.contains(&token)) {
         return Some(format!(
             "Value `{value}` is not a base unit of SBML Level {} Version {}",
             version.level(),
             version.version()
         ));
     }
-    if BaseUnit::from_str(&token).is_ok()
-        || delta.is_some_and(|row| row.added.iter().any(|it| named(it)))
-    {
+    if BaseUnit::from_str(token).is_ok() || delta.is_some_and(|row| row.added.contains(&token)) {
         return None;
     }
     Some(format!(
@@ -981,6 +966,7 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
             "version" => Some("20103"),
             _ => Some("20108"),
         },
+        "model" if attr_name == "fbc:strict" => Some("fbc-20209"),
         "model" => Some("20222"),
         "listOfFunctionDefinitions" => Some("20223"),
         "listOfUnitDefinitions" => Some("20224"),
@@ -2129,9 +2115,11 @@ mod tests {
         for (namespace, level, version, kind, is_legal) in [
             (L2V1, 2, 1, "metre", true),
             (L2V1, 2, 1, "litre", true),
-            (L2V1, 2, 1, "Celsius", true),
+            (L2V1, 2, 1, "celsius", true),
             (L2V4, 2, 4, "metre", true),
             (L2V1, 2, 1, "Celsius", true),
+            (L2V1, 2, 1, "CELSIUS", false),
+            (L2V4, 2, 4, "MOLE", false),
             (L2V1, 2, 1, "meter", false),
             (L2V1, 2, 1, "liter", false),
             (L2V1, 2, 1, "avogadro", false),

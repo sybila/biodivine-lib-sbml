@@ -1,10 +1,8 @@
-[![Crates.io](https://img.shields.io/crates/v/biodivine-lib-sbml?style=flat-square)](https://crates.io/crates/biodivine-lib-sbml)
-[![Api Docs](https://img.shields.io/badge/docs-api-yellowgreen?style=flat-square)](https://docs.rs/biodivine-lib-sbml/)
 [![Continuous integration](https://img.shields.io/github/actions/workflow/status/sybila/biodivine-lib-sbml/build.yml?branch=main&style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/actions?query=workflow%3Abuild)
 [![Codecov](https://img.shields.io/codecov/c/github/sybila/biodivine-lib-sbml?style=flat-square)](https://codecov.io/gh/sybila/biodivine-lib-sbml)
 [![GitHub issues](https://img.shields.io/github/issues/sybila/biodivine-lib-sbml?style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/issues)
 [![GitHub last commit](https://img.shields.io/github/last-commit/sybila/biodivine-lib-sbml?style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/commits/main)
-[![Crates.io](https://img.shields.io/crates/l/biodivine-lib-sbml?style=flat-square)](https://github.com/sybila/biodivine-lib-sbml/blob/main/LICENSE)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
 # Biodivine/LibSBML
 
@@ -16,7 +14,7 @@ validation reports what a document breaks instead of refusing to read it.
 The crate is for a program that has to inspect, repair or check a document it did not write. It needs
 Rust 1.95 or newer and is licensed under the MIT licence. What it deliberately does not do - simulate
 a model, translate between levels, or type every package - is stated with the other gaps on the
-[specification page](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/specification/index.html).
+[specification page](docs/design/specification.md).
 
 > Notice: This project is being maintained with extensive use of large language models. However, all
 > major features and releases have been audited by a human contributor.
@@ -25,12 +23,12 @@ a model, translate between levels, or type every package - is stated with the ot
 
  - [x] A typed object model of the SBML Level 3 Version 2 core specification, and of ten Level 3
    packages: `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` and
-   `req`. [Package coverage](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/package_coverage/index.html)
+   `req`. [Package coverage](docs/design/package-coverage.md)
    states what is typed, what is not, and why.
  - [x] Validation of the specification rules this crate implements, reported under the
    specification's own rule ids: 135 of the 189 Level 3 Version 2 core rules of kind `validation` are
    `implemented` in `spec-coverage/rules.csv` and 54 are not, and
-   [rule coverage](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/rule_coverage/index.html)
+   [rule coverage](docs/design/rule-coverage.md)
    lists every rule with the gap named. Only rules of that kind are checked: the `consistency` and
    `modeling` rules of the standard are not, and neither is a rule the page lists as missing.
  - [x] Ability to (safely) edit invalid or partially corrupted files (e.g. to fix errors).
@@ -46,13 +44,21 @@ relevant XML Schema datatypes collapse it.
 
 ## Usage
 
-`biodivine-lib-sbml` is a normal dependency of a Rust program. Uncomment the second line to follow the
-repository's unreleased changes instead of the released version:
+Use a checkout of this repository while the crates.io release is pending. To run the example below,
+clone the repository and run it from the checkout so it can find `test-inputs/model.sbml`.
+
+```sh
+git clone https://github.com/sybila/biodivine-lib-sbml.git
+cd biodivine-lib-sbml
+cargo run --example basic_example
+```
+
+To use the library in another Rust project, add the checkout as a path dependency. Adjust the path
+relative to your project's `Cargo.toml`.
 
 ```toml
 [dependencies]
-biodivine-lib-sbml = "0.1.0"
-# biodivine-lib-sbml = { git = "https://github.com/sybila/biodivine-lib-sbml" }
+biodivine-lib-sbml = { path = "../biodivine-lib-sbml" }
 ```
 
 Then, you can use `Sbml`, `Model` and other SBML wrapper objects that should directly map to the SBML specification:
@@ -60,8 +66,7 @@ Then, you can use `Sbml`, `Model` and other SBML wrapper objects that should dir
 ```rust
 use biodivine_lib_sbml::core::{SBase, SId, Species};
 use biodivine_lib_sbml::xml::{
-    OptionalDynamicChild, OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty,
-    XmlChildDefault, XmlElement, XmlList, XmlWrapper,
+    OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlChildDefault, XmlWrapper,
 };
 use biodivine_lib_sbml::Sbml;
 
@@ -103,17 +108,9 @@ fn main() {
         species.len(),
     );
 
-    // We can use `DynamicProperty` and `DynamicChild` to access
-    // items that are not in the SBML core specification.
-
-    // For example, here, we are reading the list of qualitative species defined
-    // in the sbml-qual package as a "generic" list of `XmlElement` objects.
-    let qual_species: OptionalDynamicChild<XmlList<XmlElement>> =
-        OptionalDynamicChild::new(model.xml_element(), "listOfQualitativeSpecies");
-    println!(
-        "This model has {} qualitative species.",
-        qual_species.get_or_create().len(),
-    );
+    // The Qual package has its own typed list. An absent list contributes zero species.
+    let qual_count = model.qual_species().get().map_or(0, |list| list.len());
+    println!("This model has {qual_count} qualitative species.");
 
     // We can also modify the model.
 
@@ -135,22 +132,17 @@ fn main() {
 }
 ```
 
-The code above is also available in this repository as `examples/basic_example.rs`; in a clone of the
-repository, `cargo run --example basic_example` runs it.
-
-You can learn more about the library API in [the official documentation](https://docs.rs/biodivine-lib-sbml).
+The example source is in [`examples/basic_example.rs`](examples/basic_example.rs). Build and open
+the API reference from the checkout with `cargo doc --no-deps --open`.
 
 ## Limitations
 
 Two limits come from the crate's file set rather than from the library, and a reader of the packaged
 crate meets both.
 
-**The packaged crate's own test run is not green.** 127 of the crate's 680 tests read a document from
-`test-inputs/`, and that directory does not ship: the fixtures are other people's documents with no
-licence grant attached, so redistributing them is not a decision this manifest can make. The figure
-is the one recorded under decision D11 in
-[the design page](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/design/index.html)
-and is not re-measured for this page; in a clone of the repository, all 680 pass.
+**Fixture-backed tests need the repository checkout.** The package excludes `test-inputs/`, so tests
+that read those files fail when run from the unpacked crate. The rationale and the original
+packaged test measurement are in [decision D11](docs/design/decisions.md#d11---the-manifest-is-a-list-of-exclusions-and-it-decides-what-ships).
 
 **The examples are in the repository, not in the crate.** The programs above and the tools of this
 project's measurements live in `examples/`, which is development material: `cargo run --example`
@@ -174,7 +166,7 @@ diagrams in this documentation are adapted from the SBML specification, in parti
 > SBML is developed and maintained by the SBML Editors, <sbml-editors@sbml.org>, <https://sbml.org>.
 
 Which packages that means, and what of each of them is typed and checked, is one page in the crate
-documentation: [SBML package coverage](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/package_coverage/index.html).
+documentation: [SBML package coverage](docs/design/package-coverage.md).
 
 The specification text, the rule identifiers and the figures are reused here with the permission of
 the SBML Editors: the class diagrams in `docs-images/` are reproduced from the specification's own SVG

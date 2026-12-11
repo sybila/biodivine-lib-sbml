@@ -139,15 +139,11 @@ fn stated_number(span: &str, claim: &str) -> usize {
         .unwrap_or_else(|_| panic!("{claim}: `{span}` is not a number"))
 }
 
-/// The README's program is the example, modulo the two documented exemptions.
+/// The README's program matches the example after its module documentation.
 ///
 /// The front page shows `examples/basic_example.rs` and says so, so a reader who copies the block
-/// and a reader who runs the example must see the same program. The exemptions are counted, so a
-/// third difference fails: the example's `//!` header (the front page does not repeat module
-/// documentation) and the three comment lines naming the alternative fixtures (annotations about
-/// the repository's `test-inputs/`, not part of the program). The count is the exemption list's
-/// documentation: an example that grows a line of its own fails here, because the list is no
-/// longer the whole difference.
+/// and a reader who runs the example must see the same program. The example's leading `//!` lines
+/// are its module documentation. The README shows the program that follows them.
 #[test]
 fn the_readme_program_is_the_example() {
     let blocks = fenced_blocks(&read("README.md"), "rust");
@@ -160,125 +156,59 @@ fn the_readme_program_is_the_example() {
     let block = blocks.into_iter().next().unwrap();
 
     let example = read("examples/basic_example.rs");
-    let mut lines = example.lines().peekable();
-    // Exemption 1: the leading `//!` header.
-    let mut header = 0;
-    while lines.peek().is_some_and(|line| line.starts_with("//!")) {
-        header += 1;
-        lines.next();
-    }
-    assert!(header > 0, "the example holds no `//!` header");
-    let mut body = String::new();
-    // Exemption 2: the comment lines naming the alternative fixtures.
-    let mut exempted = 0;
-    for line in lines {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("// Two other fixtures")
-            || trimmed.starts_with("// let doc = Sbml::read_path(\"test-inputs/")
-        {
-            exempted += 1;
-            continue;
-        }
-        body.push_str(line);
-        body.push('\n');
-    }
+    let body = example
+        .lines()
+        .skip_while(|line| line.starts_with("//!"))
+        .collect::<Vec<_>>()
+        .join("\n");
     assert_eq!(
-        exempted, 3,
-        "the example carries {} lines the README block does not show; the gate documents exactly \
-         three (the lead-in comment and the two commented-out fixtures)",
-        exempted
-    );
-    assert_eq!(
-        body.trim_end(),
-        block.trim_end(),
+        body.trim(),
+        block.trim(),
         "the README's program and `examples/basic_example.rs` differ; the README says the block \
          is also available as the example, so one of the two has to change"
     );
 }
 
-/// The README's install block is the manifest's own installation claim.
+/// The README's checkout and path dependency name the package in the manifest.
 ///
-/// The block shows the release requirement and the commented repository fallback; both are claims
-/// about `Cargo.toml`. The block is parsed structurally rather than with a general TOML parser:
-/// the block is three lines whose shape the README's own text fixes ("Uncomment the second line"),
-/// and a parser for a format the block only borrows the syntax of would be machinery the claim
-/// does not need. What the parse holds: the table header, the requirement's name and version
-/// against the manifest's `version`, the fallback's URL against the manifest's `repository`, and
-/// no lines beyond the two the README describes.
+/// The clone command takes its URL from `repository`. The example changes into the default
+/// checkout directory, which the path dependency uses as a sibling of the reader's project.
 #[test]
 fn the_readme_install_block_matches_the_manifest() {
-    let blocks = fenced_blocks(&read("README.md"), "toml");
+    let readme = read("README.md");
+    let manifest = read("Cargo.toml");
+    let package_field = |field| {
+        let prefix = format!("{field} = \"");
+        manifest
+            .lines()
+            .find_map(|line| line.strip_prefix(prefix.as_str())?.strip_suffix('"'))
+            .unwrap_or_else(|| panic!("Cargo.toml states no `{field}`"))
+    };
+    let name = package_field("name");
+    let repository = package_field("repository").trim_end_matches('/');
+    let repository = repository.strip_suffix(".git").unwrap_or(repository);
+    let checkout = repository.rsplit('/').next().unwrap();
+
+    let blocks = fenced_blocks(&readme, "toml");
     assert_eq!(
         blocks.len(),
         1,
         "the README shows {} toml blocks; the gate parses one install block",
         blocks.len()
     );
-    let block = blocks.into_iter().next().unwrap();
-    let mut lines = block.lines().map(str::trim).filter(|line| !line.is_empty());
-
     assert_eq!(
-        lines.next(),
-        Some("[dependencies]"),
-        "the install block does not open with `[dependencies]`"
+        blocks[0].trim(),
+        format!("[dependencies]\n{name} = {{ path = \"../{checkout}\" }}"),
+        "the install block should name the package and use the checkout as a path dependency"
     );
-    let requirement = lines
-        .next()
-        .unwrap_or_else(|| panic!("the install block holds no dependency line"));
-    let (name, version) = requirement.split_once(" = ").unwrap_or_else(|| {
-        panic!("the dependency line is not `name = \"version\"`: `{requirement}`")
-    });
-    assert_eq!(
-        name.trim(),
-        "biodivine-lib-sbml",
-        "the install block's dependency line names `{}`, not the crate",
-        name.trim()
-    );
-    let version = version.trim().trim_matches('"');
-    let alternate = lines
-        .next()
-        .unwrap_or_else(|| panic!("the install block holds no commented repository line"));
+    let commands = format!("\ncd {checkout}\ncargo run --example basic_example");
     assert!(
-        alternate.starts_with('#'),
-        "the install block's second line must be the commented repository fallback: `{alternate}`"
-    );
-    let url = alternate
-        .split_once("git = \"")
-        .and_then(|(_, rest)| rest.split_once('"'))
-        .map(|(url, _)| url)
-        .unwrap_or_else(|| {
-            panic!("the commented line does not name a `git = \"...\"` URL: `{alternate}`")
-        });
-    assert_eq!(
-        lines.next(),
-        None,
-        "the install block carries lines beyond the two the README's text describes"
-    );
-
-    // The manifest's side of the same claim.
-    let manifest = read("Cargo.toml");
-    let stated_version = manifest
-        .lines()
-        .find_map(|line| {
-            line.strip_prefix("version = \"")
-                .and_then(|rest| rest.split_once('"').map(|(v, _)| v))
-        })
-        .unwrap_or_else(|| panic!("Cargo.toml states no `version`"));
-    let repository = manifest
-        .lines()
-        .find_map(|line| {
-            line.strip_prefix("repository = \"")
-                .and_then(|rest| rest.split_once('"').map(|(v, _)| v))
-        })
-        .unwrap_or_else(|| panic!("Cargo.toml states no `repository`"));
-    assert_eq!(
-        version, stated_version,
-        "the README installs `{version}` but the manifest declares `{stated_version}`"
-    );
-    assert_eq!(
-        url, repository,
-        "the README's commented fallback points at `{url}` but the manifest's repository is \
-         `{repository}`"
+        fenced_blocks(&readme, "sh")
+            .iter()
+            .filter_map(|block| block.trim().strip_prefix("git clone "))
+            .filter_map(|block| block.strip_suffix(commands.as_str()))
+            .any(|url| url.strip_suffix(".git").unwrap_or(url) == repository),
+        "the README should clone `{repository}` into `{checkout}` and run the basic example"
     );
 }
 
