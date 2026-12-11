@@ -1083,10 +1083,10 @@ fn strip_test_modules(source: &str) -> String {
 ///
 /// The scans here are about what the **crate** does, and test code is allowed to build whatever
 /// element it likes to exercise a failure. A test module that lives in its own file is named
-/// `tests.rs` (the convention `xml/xml_object/tests.rs` follows); the test-suite harness is the one
-/// other source that is test code.
+/// `tests.rs` (the convention `xml/xml_object/tests.rs` follows). The scans read `src/` only, so
+/// the integration targets in `tests/` are outside them by construction.
 fn is_test_source(short_path: &str) -> bool {
-    short_path.ends_with("tests.rs") || short_path == "test_suite.rs"
+    short_path.ends_with("tests.rs")
 }
 
 /// The `T::new_empty(<document>)` sites of a source, as the names of the types they construct.
@@ -2262,7 +2262,7 @@ const MULTI_ELEMENT_NAMES: &[&str] = &[
     "speciesTypeComponentMapInProduct",
     "speciesTypeInstance",
     "subListOfSpeciesFeatures",
-    // The reviewed specification's binding site class (Version 1 Release 1.1.2, Section 3.8.5).
+    // The reviewed specification's binding site class (Version 1 Release 2, Section 3.8.7).
     "bindingSiteSpeciesType",
 ];
 

@@ -186,3 +186,75 @@ impl<T: XmlWrapper> OptionalXmlChild<T> for OptionalDynamicChild<'_, T> {}
 impl<T: XmlWrapper> OptionalXmlChild<T> for OptionalChild<'_, T> {}
 impl<T: XmlWrapper> RequiredXmlChild<T> for RequiredDynamicChild<'_, T> {}
 impl<T: XmlWrapper> RequiredXmlChild<T> for RequiredChild<'_, T> {}
+
+#[cfg(test)]
+mod tests {
+    use crate::constants::namespaces::{NS_EMPTY, NS_SBML_CORE};
+    use crate::core::SBase;
+    use crate::xml::{
+        OptionalXmlChild, RequiredDynamicChild, RequiredXmlChild, XmlChild, XmlElement, XmlWrapper,
+    };
+    use crate::Sbml;
+
+    /// An optional child reads, clears and replaces the element behind it: `is_set`, `get`,
+    /// `clear` and `set` on the `notes` of a real model, including the old child a replacement
+    /// returns.
+    #[test]
+    fn an_optional_child_reads_clears_and_replaces_its_element() {
+        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
+        let model = doc.model().get().unwrap();
+
+        let notes = model.notes();
+        assert!(notes.is_set(), "the notes of the model are set");
+        assert_eq!(notes.simple_name(), "notes");
+        assert_eq!(
+            notes.parent().xml_element().element(),
+            model.xml_element().element(),
+            "the child is looked up on the model element"
+        );
+        assert_eq!(notes.get().unwrap().tag_name(), "notes");
+
+        // Clearing the child removes it and returns what was there.
+        assert!(notes.clear().is_some(), "the old notes child is returned");
+        assert!(!notes.is_set());
+
+        // Setting a child where none is returns nothing, and the child is there again.
+        let replacement =
+            XmlElement::new_qualified(model.xml_element().document(), "notes", NS_SBML_CORE);
+        assert!(notes.set(replacement).is_none());
+        assert!(notes.is_set());
+    }
+
+    /// A required child of a name decided at run time writes, replaces and clears its element:
+    /// the dynamic form of [`RequiredChild`](crate::xml::RequiredChild), which a caller outside
+    /// the object model needs when the child is not one the object model types.
+    #[test]
+    fn a_required_dynamic_child_writes_replaces_and_clears_its_element() {
+        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
+        let model = doc.model().get().unwrap();
+
+        let req_child: RequiredDynamicChild<'_, XmlElement> =
+            RequiredDynamicChild::new(model.xml_element(), "required");
+        assert!(req_child.get_raw().is_none());
+        assert_eq!(req_child.simple_name(), "required");
+        assert_eq!(
+            req_child.parent().xml_element().element(),
+            model.xml_element().element()
+        );
+
+        let element =
+            XmlElement::new_qualified(model.xml_element().document(), "required", NS_EMPTY);
+        let first_element = element.element().clone();
+        req_child.set_raw(element.clone());
+        assert!(req_child.get_raw().is_some());
+
+        // Replacing a child returns the one it displaced, and the new one is readable in its place.
+        element.set_text_content("Some additional content");
+        let old_child = req_child.set(element);
+        assert_eq!(old_child.element(), &first_element);
+        assert_eq!(req_child.get().text_content(), "Some additional content");
+
+        req_child.clear_raw();
+        assert!(req_child.get_raw().is_none());
+    }
+}

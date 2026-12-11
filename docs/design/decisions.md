@@ -120,7 +120,7 @@ Every SBML object is a thin wrapper around one element, and the declarations tha
 generated: `#[derive(XmlWrapper)]` with an `#[sbml_object(..)]` attribute writes the identity (the
 element names, the namespace, the `xsi:type` of a discriminated type), the `matches_element` test, the
 checked conversion, and the `new_empty(document)` constructor - so the element a value is constructed
-from and the element its type recognizes cannot disagree. 71 wrapper types are declared this way; the
+from and the element its type recognizes cannot disagree. 108 wrapper types are declared this way; the
 scan in `src/xml/xml_object/tests.rs` pins the identity of every one of them, the creation sites and
 the element names the tables use.
 
@@ -257,7 +257,7 @@ view. That is one stack frame per nesting level, and Rust turns a stack overflow
 the process**: a document a caller did not write could kill it, with no report and no error to handle.
 Measured on the release build before the guard existed, the deepest pass overflows at a nesting depth of
 about 13,400 on the 8 MB stack of a Linux main thread, about 1,700 on a 1 MB thread one and about 400 on a
-256 kB one - roughly 1.2 kB of stack per level, with the Distributions uncertainty chain (the shape with
+256 kB one - between 617 B and 655 B of stack per level, with the Distributions uncertainty chain (the shape with
 the most work per level) the first to go at every size.
 
 `Sbml::validate` therefore measures the depth of the document **iteratively**, before the first pass
@@ -326,6 +326,271 @@ The cost is stated where a reader meets it: the module documentation names the r
 each shape comes from, marks the rules the appendix states for an element the schema does not define,
 and `docs/design/rule-coverage.md` carries the same caveat in the package's row. A later draft that
 supersedes the schema makes one shape the answer, and the other's types go with it.
+
+## D10 - A test lives beside the code it tests, or in `tests/` when it needs nothing private
+
+Most of the crate's tests are ordinary `#[cfg(test)]` code in the source tree, beside what they
+test, because the test that matters is often the one that can reach a private helper or read a
+fixture through the module's own constructors. The rest are integration targets in `tests/`, one
+file per subject, where the crate is exercised the way a consumer uses it: `extension-example.rs`
+compiles and runs the extension example that the book reproduces verbatim, and `extension_object.rs`
+declares an extension *outside* the crate through the public API alone. A test that needs nothing
+private belongs in the second group, and a test that does belongs in the first.
+
+Inside the source tree the crate does *not* put all of its tests in one place: a module picks one of
+three shapes.
+
+* **inline**: `#[cfg(test)] mod tests { .. }` at the bottom of the file, for a module whose tests are
+  short enough to sit beside the code they exercise. The assertion and the line it is about are then
+  one screen apart, which is the common case for the small class modules and for the tables.
+* **a sibling `tests.rs`**: the parent declares `mod tests;` and the tests get a file of their own.
+  Chosen when the tests are longer than the module, or when several classes of the module share one
+  document or one fixture, so that the code file stays readable and the fixture has one home.
+* **a `validation/tests/` directory**: one file per checked class plus a `mod.rs` that declares them
+  and holds the shared document builders. A package's validation tests are one per rule family and
+  each is long; a single `tests.rs` would be one long list of unrelated tests.
+
+The three are kept rather than unified into one. Unifying them would rewrite every test file in the
+crate without changing a single assertion, and each rewritten file would then need a review that has
+nothing to review; the file count is in the review ledger, and it is what makes this a rejected
+option rather than an unfinished one. What the convention buys is that a new module picks its shape
+from the size of its tests instead of by imitation, and that a reader who knows the convention knows
+where to look.
+
+The spelling is `mod tests`, always. The single `mod test` in the crate is a typo that carries no
+meaning and is not a fourth shape; a module that follows the convention and a module that predates it
+are spelled the same way.
+
+The corpus walk - the syntactic SBML test suite - was the one integration-shaped test still in the
+source tree: it walks a downloaded corpus, validates every document through the public API, and needs
+nothing private, so it was an integration test wearing a unit test's clothes. It is now
+`tests/corpus.rs`, beside the two targets the crate already keeps there, one of which
+(`extension-example.rs`) already drives the same harness over a one-document corpus.
+
+The move is not cosmetic, and it is not what keeps the walk out of the published package:
+`[package] exclude` keeps a top level `tests/` directory out of the `.crate` either way (D11). What
+it buys is that the library's `src/` tree stops containing a `#[cfg(test)]` module that needs a
+dev-dependency the published manifest cannot carry. `sbml-test-suite` is `publish = false`, and a
+versionless path dependency is dropped from the published manifest, so a `src/` module that imports
+it makes the packaged crate's own tests fail to compile - which is exactly what #179 was filed
+against, and what moving the harness to `tests/` removes.
+
+## D11 - The manifest is a list of exclusions, and it decides what ships
+
+Two lists of files decide what a reader of the library receives, and they answer different questions:
+`.gitignore` decides what the *repository* tracks, and `[package] exclude` decides what the *package*
+carries. Neither is derived from the other, so both are written by hand - and the review ledger
+(`review-notes.md`) is the case that shows why both are needed (#176): it is a local record of the
+review passes, it is never committed and it is never published, so it is named in both lists, by its
+own path, because a directory or a `*.md` pattern would take a file the crate needs with it.
+
+**Why the package list excludes rather than includes.** An `include` list of the files the crate
+needs is shorter than the exclusion list, and it was rejected (audit reject R7) for the shape of its
+failure: an `include` that forgets a `src/` directory or a design page drops it from the `.crate`
+silently, and the release then carries a module tree that is not the repository's, or a rustdoc page
+whose `include_str!` target is missing. The exclusion list fails in the other direction - a
+development file ships that no reader needs - and that failure is *visible*, because `cargo package
+--list` prints the file set the crate would carry. A stale exclusion is a nuisance somebody fixes
+after reading one command's output; a stale inclusion is a broken release. The packaging gate reads
+that command for that reason, rather than comparing the list against a second hand-written one.
+
+**The trap the entries inherit is gitignore semantics.** An `exclude` entry is matched the way
+`.gitignore` matches, so a bare `tests` is not the top-level directory: it is any file or directory of
+that name at any depth. That is the first reason the list cannot be audited by reading it: the entry
+that drops a file need not be about that file at all. A bare `tests` kept the integration targets out
+of the package - and it also dropped `src/constraint/validation/tests/`,
+`src/layout/validation/tests/` and `src/qual/validation/tests/`, the three directories the validation
+modules of those packages declare with `mod tests;` and which no entry names. The packaged crate's
+own tests therefore did not compile (#85), and the two files `src/documentation/tests.rs` includes by
+name were excluded as well, so the failure survived a fix of the pattern alone (#180).
+
+The remedy is measured rather than clever, and it is three separate things:
+
+* the entry that keeps the integration targets out is now **anchored**: `/tests` matches the
+  directory at the crate root and nothing under `src/`, so the three `validation/tests/`
+  directories ship. The other sixteen entries are left bare, because a scan of `src/` finds no
+  directory or file named by any of them, so anchoring one would change no byte of the package:
+  `biodivine-lib-sbml-py-sys`, `examples`, `syntactic`, `scripts`, `sbml-test-suite`, `test-inputs`,
+  `venv`, `test_suite_*.txt`, `.github`, `.gitignore`, `.pr_agent.toml`, `.releasenotes.yml`,
+  `AGENTS.md`, `Makefile`, `VALIDATION.md` and `review-notes.md`. `spec-coverage` is not among them
+  any more: it ships (see below). A later `src/` directory that collides with one of those names
+  would be dropped silently, which is what the packaging gate exists to notice;
+* the two data files the documentation tests `include_str!` **ship**. They cost 280 669 bytes on
+  disk and 12 760 bytes compressed (`cat spec-coverage/rules.csv spec-coverage/coverage.md
+  validated-rules.txt | gzip -9 -n -c | wc -c`), and the alternative was rejected on cost rather
+  than on taste: the only way to drop them again is to read them at run time and skip the three
+  checks that use them, which removes three of the eight documentation checks from the released
+  crate's own test run, or to make `modelled_package_prefixes` and `written_url_of` public so that
+  the checks can live in an integration target - a permanent widening of the public API done for a
+  test's benefit;
+* the corpus walk **left `src/`** for `tests/corpus.rs` (#179, D10). It imports `sbml-test-suite`,
+  which is `publish = false`, and a versionless path dependency is dropped from the published
+  manifest, so a `#[cfg(test)]` module in `src/` that imports it cannot compile in the package no
+  matter how the `tests` entry is spelled.
+
+`cargo test` in the unpacked `.crate` now compiles and runs: 553 of the library's 680 tests pass and
+127 fail, and every one of those 127 reads a document from `test-inputs/`. That directory is
+deliberately not shipped and this entry does not change it: `test-inputs/README.md` records the
+source and the SHA-256 of 30 of its files (27 of them verbatim copies of documents of the
+specification repository and of the syntactic test suite) and says of 37 more that they predate the
+note and carry no recorded provenance at all, and no licence grant accompanies any of them, so
+redistributing those documents is a decision this manifest cannot make on its own. The gate the
+release needs is therefore the weaker but mechanical one: every file the shipped sources name must be
+in the file set (see below), not "the unpacked crate's tests are green".
+
+**What ships, and why those files ship.** `src/`, the design pages under `docs/design/`, the class
+diagrams under `docs-images/`, the coverage matrix under `spec-coverage/`, `validated-rules.txt`,
+`README.md` and `LICENSE`. The pages and the figures are not documentation *beside* the crate, they
+are inside its rustdoc: the pages are `include_str!`-ed by [`documentation`](crate::documentation)
+and the diagrams are embedded by `embed_doc_image`, so a package that dropped one would publish a
+crate whose own documentation does not build. `spec-coverage/rules.csv` and `validated-rules.txt` are
+there for the mirror-image reason: `src/documentation/tests.rs` includes them, and a package that
+dropped one would publish a crate whose own **tests** do not build. Everything else in the repository
+is development tooling - the Python wrapper crate, the test-suite harness and its corpus, the
+fixtures, the scripts, `VALIDATION.md`, the examples and the integration targets - because it needs a
+corpus, a checkout or a dev-dependency that cannot be published (`sbml-test-suite`), and is
+therefore part of the repository rather than of the crate.
+
+**The dependencies the crate keeps, and what each costs.** Two are kept deliberately, and the reason
+is written down where a reader meets the dependency:
+
+* `embed-doc-image` is an unmaintained 2021 proc-macro and is kept for the shipped figures: the nine
+  `#[embed_doc_image]` attributes of the module documentation embed the nine class diagrams of
+  `docs-images/`, one per figure, and no maintained crate does that for a rustdoc page. Its cost is
+  stated rather than hidden: it is the crate's one edge to an older `syn`, so it is a dependency a
+  consumer inherits without using a figure. Replacing it is a documentation change with a review of
+  its own, recorded for the re-review (#96); if it is replaced, this entry records the replacement
+  instead.
+* `regex` is kept for the three patterns the validation engine matches identifiers, XML IDs and SBO
+  terms with. Dropping it was considered and rejected (audit reject R5): the alternative is a
+  hand-written matcher for one production of the XML specification, which is a parser this crate was
+  not asked to write, against four transitive dependencies. The module that owns the XML identifier
+  pattern documents the measurement that decided how the pattern is compiled; what matters here is
+  that the pattern exists and that it is one regular expression rather than a second XML parser.
+
+## D12 - One list type, and the blanket `SBase` impl
+
+`XmlList` is the crate's list type, and it is one type for two different kinds of list. The first is
+the *typed* list: the children of a container, each read as the wrapper of its class
+(`XmlList<Species>`, `XmlList<Reaction>`), which is what nearly every list accessor of the crate
+returns. The second is the *untyped payload* list: a list of elements the crate does not type, read
+as `XmlList<XmlElement>`, which is how a document of a package this crate has no classes for is read
+and edited without modelling it (`examples/basic_example.rs` reads a `qual` list that way, and the
+extension test of the public API builds one).
+
+The blanket `impl<T: XmlWrapper> SBase for XmlList<T>` is what lets one type serve both. `XmlElement`
+is the crate's `XmlWrapper` for "an element, whatever it is", so a payload list is a list of
+`XmlWrapper`s exactly like a typed one, and is an SBML object on the same terms. The impl is also
+what the validation engine is written against: a list is validated as an object of its own - its
+attributes, its permitted children, the identifiers of its items - and that pass is generic over the
+item type, so it needs `XmlList<T>: SBase` for every `T` it can be handed rather than only for the
+item types that are SBML objects themselves. Narrowing the impl to the SBML classes does not compile,
+which is the honest statement of why it is blanket.
+
+The cost is the surface a list inherits from `SBase`: `id`, `meta_id`, `sbo_term`, `notes`,
+`annotation` and the reference lists mean nothing on a container, and they are reachable on one.
+Buying them back means a second list type - a `SbmlList` that carries the object surface, and an
+untyped list without it - and then every accessor that returns a list has to say which of the two it
+returns. That is a change of the whole crate's signature surface for the removal of accessors nobody
+calls on a list; the alternative that a trait would offer, one list type with the object surface
+implemented per item type, is the same trade with more machinery. The type therefore stays one and
+the impl stays blanket, and the cost is written down here rather than carried as a TODO in the code
+(register #7).
+
+## D13 - The crate root is an index, and the container is a module of its own
+
+A library's crate root is the map of the crate: the crate documentation, one `mod` declaration per
+module beside the sentence that says what the module is for, the re-exports that give the names a
+caller meets first their public path, and the values that belong to no module. Nothing is implemented
+there, so that a maintainer looking for the module map does not have to scroll through an
+implementation, and a maintainer changing an implementation does not edit the map.
+
+`Sbml` was the exception. The container, its error type and their implementations were written in the
+crate root, which made the root the one file to open to change the readers, the writers, the type
+check or a validation entry point. The type now lives in a module of its own and the root re-exports
+it, so `biodivine_lib_sbml::Sbml`, `SbmlError` and `SbmlResult` are still the paths a caller writes
+and the module is private. Keeping those paths is what made the split safe to take at all: no caller,
+no example and no binding changes, and the review that produced the split could check that as a
+property of the rendered surface rather than as a promise. What the split buys is that the container's
+implementation is one subject in one file and the crate root another; what it costs is one private
+module and one re-export line, and a maintainer who wants the container has to go one level down -
+which is where a crate of this size puts it anyway, because every other subject of the library
+(one per package, the object model, the XML layer) is already a module.
+
+Two constants stay in the crate root rather than following the container. `VERSION` and
+`MAX_DOCUMENT_DEPTH` are values a caller reads without naming a type, their documentation is about the
+crate rather than about the document, and moving them would have meant a second re-export for no gain.
+
+What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
+reader discovers to be false on opening the file. The root `#[cfg(test)] mod tests` is the largest
+block of it: the crate's end-to-end tests, which read, edit, validate and re-read whole documents, and
+which therefore belong to the container and to the crate rather than to any module below it. Moving
+that module into a file of its own, or into `tests/`, is audit reject R1 and stays rejected: it would
+rewrite the test file set without changing an assertion, and the shape of the source tree's tests is
+already a decision (D10). What does not belong there is a test of something else, and the module was
+trimmed of exactly that: the tests of the dynamic property, child and list accessors belong beside the
+accessor machinery they exercise, and the identifier helper the rest of the crate reached for belongs
+to the module whose concept it is rather than to a module about the container (#80, #82). A reader who
+opens the crate root therefore sees an index followed by the container's own tests, and a reader who
+wants a test of a package's accessor finds it in that package's layer.
+
+**The extension traits are not sealed.** `ExtensionOf`, `ExtensionCast` and `ExtensionValidation` are
+the crate's extension surface: they exist so that an SBML package this crate does not model can
+declare its own view of a core object, its own cast and its own rules, in another crate. The usual
+remedy against a trait a library wants to grow is to seal it (C-SEALED), and sealing these would make
+the one thing they are for impossible, because a sealed trait can only be implemented where it is
+declared. The trade is therefore taken in the direction the library's purpose requires, and its cost
+is stated: a new *required* method on one of them is a breaking change, so those traits carry the
+operations a package needs rather than the operations it might one day want, and a capability added
+later arrives as a provided method with a default implementation. Sealing is the right answer where a
+trait exists to describe the library's own types; here it would buy the freedom to grow a trait at the
+price of the one thing the trait is for. What the crate's own evolution needs is the tool for the other
+question - `SbmlError` is `#[non_exhaustive]`, so a new failure mode is a new variant without a
+breaking change, and a caller who matches it must write a catch-all arm instead of enumerating the
+variants of the day. The two answer different questions, who may implement a trait and who may add a
+variant to an enum, and each is answered without weakening the item's purpose.
+
+## D14 - Package membership is one predicate
+
+A package's validation asks two questions about every document. The first is whether the document
+declares the package at all, asked of the namespace declarations of the `<sbml>` root; the second is
+whether a given element belongs to the package, asked of that element's own namespace. Both are
+answered against the same oracle - the table of published namespaces of the package, which knows
+every version of every package - and both take the package as an argument, so no module owns a copy
+of the question.
+
+The alternative, which the crate had, is that each package's validation module carried its own
+private function for each question with its own package baked in. That reads well at the call site and
+is wrong in one specific way: the *set of elements* a package's checks are applied to then lives in
+the package's validation module, while the set of namespaces a document may declare lives in the
+constants table, and the two can drift. A package that adds a draft gets its versions added to the
+table - that is where a version is declared (D9) - and a copy that named one URL, or that resolved
+the prefix itself, would keep checking the old version without anything failing. Package membership is
+a fact about the package, not about the pass that happens to ask, so it is one predicate, asked in one
+place, with the package as its argument.
+
+What the merge costs is the call sites: where a pass used to write `is_arrays_element(it)` it now
+writes `is_package_element(it, NS_ARRAYS.0)`, and the package's prefix is repeated at each of them
+instead of being baked into a name. That is the trade the crate's own idiom already made for the
+oracle itself (`is_package_namespace_of`, which every package pass calls with its prefix), and it is
+what lets one test cover the whole question rather than one test per copy. A pass that needs a
+narrower question than "is this the package's element" keeps its own named predicate and delegates
+the namespace half: the Required Elements package defines exactly two element types, so its pass asks
+"one of the two" and must not read an element somebody wrote in the package's namespace under another
+name.
+
+What the merge also settles is where the two functions live. They are crate-private helpers of the
+validation module rather than of the constants table, because the question is asked by validation
+and nowhere else, and because the constants module is data - the namespaces, the element tables, the
+rule tables - while "which elements does the package's pass apply to" is a decision about a pass.
+
+**Why a *declaration* is not the same question as `Sbml::declares_package`.** The public method
+answers "does this document declare the package, with the `required` attribute the package's own rules
+demand"; a document that declares the namespace and omits the attribute answers no. A package's pass
+must not use that answer: the document does declare the package - its content is read as the
+package's - and it is exactly the rule about the missing attribute that has to fire. So the helper asks
+the namespace question alone, and its documentation says why the two are different questions rather
+than leaving the next reader to discover it.
 
 ## Keeping the lint gate closed
 

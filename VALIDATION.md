@@ -26,11 +26,16 @@ it is present twice in the codebase.
  > is downloaded and extracted in the `./syntactic` folder (you can get 
  > the zip file in the release section of the repository linked above).
 
-First, it is present as a "silent" test in the crate's `test_suite` module
-(`src/test_suite.rs`), enabled by the `sbml_test_suite` feature. To run it, execute
-`cargo test --all-features`. Here, we execute all the test cases in the suite, 
-but we don't check if the result is correct. This is mainly to (a) measure code
-coverage, and (b) detect if the library outright fails on some of the examples.
+First, it is present as a "silent" test in the crate's `tests/corpus.rs` integration target,
+enabled by the `sbml_test_suite` feature. To run it, execute
+`cargo test --all-features`. Here, we execute all the test cases in the suite, but we
+don't check if the result is correct: the report of every document is compared against
+its expectation file and the outcome is discarded — the per-site lines are printed, the
+verdict is not asserted — so a disagreement cannot fail the test. What the walk is for is
+the one failure a comparison cannot report: a document the library cannot get through at
+all, because a panic in the read or in the validation fails the test. It is not a
+coverage instrument; CI runs this crate with `--no-default-features`, so the walk does not
+run there and is not part of the run whose coverage is measured.
 
 The crate's `examples/` directory also holds the runnable examples that the documentation sends a
 reader to. `scripts/verify.sh` runs every one of them (and `make examples` does the same), except
@@ -48,9 +53,14 @@ This still runs all tests cases, but only shows
 an error for the cases where an inconsistency is detected  for one of the 
 requested rules. 
 
-For the purposes of automated testing, we apply the list of rules in the 
+For the purposes of automated testing, we apply the list of rules in the
 `validated-rules.txt` file. As such, if you extend the list of actually validated
-rules, you have to also extend this file.
+rules, you have to also extend this file. The file also carries `#`-prefixed lines,
+which record a rule that is deliberately *not* compared: they are comments and not
+requests, so the ids are extracted before they reach the harness (`scripts/verify.sh`
+does the same, and the harness drops a `#`-prefixed word itself):
+
+    cargo run --release --example test-suite-syntactic -- $(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt)
 
 The comparison set is part of every measurement, so the numbers that go with it are worth stating,
 and each of them is a command a reader can run (from the crate directory, with the syntactic test
@@ -91,9 +101,12 @@ a pass-rate claim. Twenty-eight *core* ids of the file are in that position, and
 `python3 scripts/corpus_worklist.py` counts **305** across every package. The reason is different per
 group:
 
-  * `10104` has no rule directory at all: the suite ships no document for it. It is this one that the
-    harness names in its own warning ("rules were requested but not found in the test suite"), which
-    is *directory*-level and therefore misses the three groups below;
+  * `10104` has no rule directory at all: the suite ships no document for it. The harness names it,
+    with 272 other ids, in its own warning ("rules were requested but not found in the test suite"),
+    which finds **273** of the 715 enabled ids - the number the invocation above prints - because it
+    looks at the rule directory names and at the expectation files: an id it finds appears in
+    neither. The groups below whose ids *do* have a directory or an expectation are therefore
+    invisible to it, which is why the worklist's hollow list is the wider set;
   * `10222` and `10401` have a rule directory, but every document in it is a Level 2 document
     (`l2v5` for `10222`, `l2v2`-`l2v5` for `10401`) and the comparison reads the two Level 3 halves;
   * `10208` and `10210` have documents in the compared halves, and none of them *expects* the rule:
@@ -187,37 +200,6 @@ the specific documents. The gated ids, per package, are:
     attribute is reported under the class's own Core-half id, and the `ALLOWED_ATTRIBUTES` row of a
     `<functionTerm>` stops permitting the Core `id` and `name` the rule refuses. The five `Found
     unexpected` and five `Missed` events of the previous state are gone with them (pass-up #143).
-  * All emitted FBC ids are compared. `fbc-20209` covers the `<model>` attribute set and the
-    `fbc:strict` requirement of Versions 2 and 3. Both corpus documents that omit `fbc:strict`
-    now receive that id. The comparison also includes the ten `fbc:strict`
-    cross-element rules (`fbc-20608`, `fbc-20707` to `fbc-20715`) and the three identifier-reference
-    rules (`fbc-20705`, `fbc-20706`, `fbc-20908`) because the object walk asks whether the document
-    declares the *package* rather than the version whose tables this crate holds
-    (`Sbml::declares_package`), `fbc-20608` moved to the package's document pass (the corpus's
-    `<objective>` elements that spell Version 1's `<fbc:listOfFluxes>` keep the flux objectives out
-    of the typed walk), and the three reference rules read the attribute's *raw* value, so a bound or
-    a `fbc:geneProduct` that is not an identifier at all is reported instead of being read as an
-    absent attribute. The attribute sets are compared in both of their halves and on all three
-    published versions: `fbc-20501`/`-20601`/`-20901`/`-21201` are the Core halves of an
-    `objective`, a `fluxObjective`, a `geneProductRef` and a `geneProduct`, `fbc-20503`/`-20603`/
-    `-20903`/`-21203` the Flux Balance Constraints halves of the same four classes, and
-    `fbc-20201`, `fbc-20206`, `fbc-20701` and `fbc-20703` the container, attribute-set and data-type
-    rules of `listOfObjectives`, `listOfFluxBounds` and a reaction's gene-product association. What
-    that needed: the two-armed map (the Core half of a class was answered under the package-half id
-    before), a row of `ALLOWED_ATTRIBUTES` for a `<listOfObjectives>` that does not permit the Core
-    `id` and `name` (`fbc-20206`), a `PACKAGE_VALUE_RULES` row for `fbc:lowerFluxBound`
-    (`fbc-20703`, whose value no typed read can report), the document-level count of repeated
-    `listOfFluxBounds` containers for `fbc-20201`, and the uniqueness half of the content model
-    counting the children of *every* published version of a package (`fbc-20201` and
-    `fbc-20701`), and the package's element walk asking the attribute-set questions of the four
-    classes on the documents whose version the typed walk does not reach (`fbc-20501`, `-20503`,
-    `-20601`, `-20603`, `-20901`). A `geneProductAssociation` is the one class whose Core half
-    (`fbc-20801`) this crate does not report, and `fbc-20801/fbc-20801-fail-01-01` is the corpus
-    document adjudicated for it. The package's value rules are no longer gated: their reports reach
-    the documents of every published version of the package except the rules the document's own
-    version leaves out (the withdrawal table, `crate::constants::packages::is_withdrawn`), which is
-    what `fbc-20210`, `fbc-20505` and `fbc-20607` needed, and `fbc-20205` with them now that the
-    flux-bounds container's attribute set is checked by the package's document pass.
   * `layout`, 9 ids: the three id-attribution and content-shape differences (`layout-20407`,
     `layout-20803`, `layout-21003`), and the six the crate reports where no expectation lists them
     (`layout-20403`, `layout-20911`, `layout-21011`, `layout-21305`, `layout-21503`,
@@ -225,6 +207,38 @@ the specific documents. The gated ids, per package, are:
     package-attribute table per class states the *Layout* half of each class's attribute-set rule
     (`layout-20204` to `layout-21703`), and the *core* half was already the element table's row, so
     the ten classes and the eight glyph-list containers are compared.
+
+All emitted FBC ids are compared. `fbc-20209` covers the `<model>` attribute set and the
+`fbc:strict` requirement of Versions 2 and 3. Both corpus documents that omit `fbc:strict`
+now receive that id. The comparison also includes the ten `fbc:strict`
+cross-element rules (`fbc-20608`, `fbc-20707` to `fbc-20715`) and the three identifier-reference
+rules (`fbc-20705`, `fbc-20706`, `fbc-20908`) because the object walk asks whether the document
+declares the *package* rather than the version whose tables this crate holds
+(`Sbml::declares_package`), `fbc-20608` moved to the package's document pass (the corpus's
+`<objective>` elements that spell Version 1's `<fbc:listOfFluxes>` keep the flux objectives out
+of the typed walk), and the three reference rules read the attribute's *raw* value, so a bound or
+a `fbc:geneProduct` that is not an identifier at all is reported instead of being read as an
+absent attribute. The attribute sets are compared in both of their halves and on all three
+published versions: `fbc-20501`/`-20601`/`-20901`/`-21201` are the Core halves of an
+`objective`, a `fluxObjective`, a `geneProductRef` and a `geneProduct`, `fbc-20503`/`-20603`/
+`-20903`/`-21203` the Flux Balance Constraints halves of the same four classes, and
+`fbc-20201`, `fbc-20206`, `fbc-20701` and `fbc-20703` the container, attribute-set and data-type
+rules of `listOfObjectives`, `listOfFluxBounds` and a reaction's gene-product association. What
+that needed: the two-armed map (the Core half of a class was answered under the package-half id
+before), a row of `ALLOWED_ATTRIBUTES` for a `<listOfObjectives>` that does not permit the Core
+`id` and `name` (`fbc-20206`), a `PACKAGE_VALUE_RULES` row for `fbc:lowerFluxBound`
+(`fbc-20703`, whose value no typed read can report), the document-level count of repeated
+`listOfFluxBounds` containers for `fbc-20201`, and the uniqueness half of the content model
+counting the children of *every* published version of a package (`fbc-20201` and
+`fbc-20701`), and the package's element walk asking the attribute-set questions of the four
+classes on the documents whose version the typed walk does not reach (`fbc-20501`, `-20503`,
+`-20601`, `-20603`, `-20901`). A `geneProductAssociation` is the one class whose Core half
+(`fbc-20801`) this crate does not report, and `fbc-20801/fbc-20801-fail-01-01` is the corpus
+document adjudicated for it. The package's value rules are no longer gated: their reports reach
+the documents of every published version of the package except the rules the document's own
+version leaves out (the withdrawal table, `crate::constants::packages::is_withdrawn`), which is
+what `fbc-20210`, `fbc-20505` and `fbc-20607` needed, and `fbc-20205` with them now that the
+flux-bounds container's attribute set is checked by the package's document pass.
 
 The reason a rule is disabled, or is not compared for good, belongs here:
 

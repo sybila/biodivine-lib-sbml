@@ -48,7 +48,8 @@ const SBML_DEFAULT_ROOT: &str = formatcp!(
 ///
 /// [`Sbml::default`](crate::Sbml::default) is built by parsing this string, so a document a caller
 /// has not put anything into yet is one the crate can read, write and check from the first moment.
-pub const SBML_DEFAULT_DOCUMENT: &str = formatcp!("{}{}", XML_DEFAULT_HEADER, SBML_DEFAULT_ROOT);
+pub(crate) const SBML_DEFAULT_DOCUMENT: &str =
+    formatcp!("{}{}", XML_DEFAULT_HEADER, SBML_DEFAULT_ROOT);
 
 #[cfg(test)]
 mod tests {

@@ -186,7 +186,7 @@ Future roadmap, including estimated development priorities:
      both, and `src/distrib` says which accessor belongs to which shape)
    * [x] **[low]** Dynamic structures (`dyn`: 24 of its 50 rules. The package is a draft, "Version 1
      Release 0.1 XX Oct 2014", and `src/dyn` says so)
-   * [x] **[medium]** Flux balance constraints (`constraint`: 47 of its 109 rules)
+   * [x] **[medium]** Flux balance constraints (`constraint`: 56 of its 109 rules)
    * [x] **[medium]** Groups (`groups`: 26 of its 32 rules)
    * [x] **[high]** Layout (`layout`: 125 of its 145 rules)
    * [ ] **[high]** Rendering
@@ -196,5 +196,5 @@ Future roadmap, including estimated development priorities:
    * [x] **[high]** Multi-state species (`multi`: 147 of its 151 rules; the coverage page counts
      156 because it does not strip the appendix's comment lines, 156 = 147 + 4 not reported + 5
      commented out)
-   * [x] **[high]** Qualitative models (`qual`: 51 of its 72 rules)
+   * [x] **[high]** Qualitative models (`qual`: 58 of its 72 rules)
    * [ ] **[low]** Spatial processes

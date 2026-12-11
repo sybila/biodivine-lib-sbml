@@ -7,13 +7,23 @@
 #
 # Scope notes:
 #   * The tests, the lint gates and the documentation gate run for the crate itself and for the
-#     helper crates in this repository (`sbml-macros`, `sbml-test-suite`).
-#   * The SBML syntactic test suite is not part of `cargo test`; it needs an unpacked `./syntactic`
-#     folder and is run separately (see `VALIDATION.md`). `make coverage` regenerates the
-#     specification coverage matrix and needs the specification checkout.
-#   * A gate that cannot run in the current environment (a toolchain the repository declares but
-#     that is not installed, or a missing test-suite folder) is reported as skipped, not as a
-#     failure, so that the result stays honest about what actually ran.
+#     helper crates in this repository (`biodivine-lib-sbml-macros`, the crate in `sbml-macros/`,
+#     and `sbml-test-suite`). The formatter and the linter reach them through the root commands
+#     (`cargo fmt --all` walks every member, and clippy builds both path dependencies with the same
+#     `-D warnings`), while their tests and their documentation need a `-p` command of their own,
+#     because `cargo test` and `cargo doc --no-deps` in the repository root cover the root package
+#     alone. The numbers this file reports stay the library's own.
+#   * The SBML syntactic test suite needs an unpacked `./syntactic` folder. With the corpus present,
+#     `cargo test --all-features` walks it and the separate corpus gates compare its reports
+#     (see `VALIDATION.md`). `make coverage` regenerates the specification coverage matrix and
+#     needs the specification checkout.
+#   * A gate that cannot run in the current environment (the Python development package the wrapper
+#     crate's tests link, the specification checkout, or the unpacked test suite) is reported as
+#     skipped, not as a failure, so that the result stays honest about what actually ran.
+#   * The packaged file set is checked last, and it is the one gate that reads what the published
+#     `.crate` would carry instead of what the checkout contains. It needs no registry lookup and no
+#     build: `cargo package --list` resolves the set from the manifest alone, so a dirty checkout and
+#     a machine with no network are both fine.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -57,12 +67,20 @@ cargo --version
 run cargo fmt --all -- --check
 run cargo clippy --all-targets --all-features -- -D warnings
 run cargo clippy --all-targets --all-features --release -- -D warnings
-run cargo test --all-features
-run cargo test --all-features --release
-# The macro crate is an implicit workspace member the root-scoped commands above do not test.
-# Its compile-fail suite pins every diagnostic its derives can emit; the crate's README says how
-# to re-record the snapshots after a toolchain change.
+test_features=--all-features
+if [ ! -d "$ROOT/syntactic" ]; then
+    # The only optional feature runs the corpus integration test.
+    test_features=--no-default-features
+fi
+run cargo test "$test_features"
+run cargo test "$test_features" --release
+# The two path dependencies are workspace members the root-scoped commands above do not test: they
+# are compiled as dependencies, but `cargo test` runs the root package alone. The macro crate's
+# compile-fail suite pins every diagnostic its derives can emit, and its README says how to
+# re-record the snapshots after a toolchain change; the harness crate's tests build a one-document
+# corpus of their own, so they need no unpacked `./syntactic`.
 run cargo test -p biodivine-lib-sbml-macros
+run cargo test -p sbml-test-suite
 
 # --- Python wrappers --------------------------------------------------------------------------
 # The wrapper crate's tests embed an interpreter, so they link `libpython`. A machine without the
@@ -121,6 +139,11 @@ done
 # fails when it is stale, so the page cannot describe a state the matrix no longer holds.
 run "$PYTHON" scripts/gen_rule_coverage_doc.py --check
 run env RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
+# `--no-deps` documents no dependency, so the two path dependencies are not covered by the gate
+# above and get one of their own: a broken intra-doc link in the published macro crate's docs (or
+# in the harness's) would otherwise pass every gate of this repository.
+run env RUSTDOCFLAGS="-D warnings" cargo doc -p biodivine-lib-sbml-macros --no-deps
+run env RUSTDOCFLAGS="-D warnings" cargo doc -p sbml-test-suite --no-deps
 
 # --- rule table -------------------------------------------------------------------------------
 # Every specification rule id of the crate's rule table must be a rule of the specification; the
@@ -161,6 +184,20 @@ if [ -d "$ROOT/syntactic" ]; then
 else
     skip "the SBML syntactic test suite is not unpacked in $ROOT/syntactic"
 fi
+
+# --- packaged file set ------------------------------------------------------------------------
+# The `.crate` is what a reader downloads, and no other gate of this file reads its file set.
+# `scripts/check_package_set.py` runs `cargo package --list` (--allow-dirty, because a release is
+# prepared on a dirty checkout) and holds the set to three lists and one rule: an allow list of the
+# eleven top-level entries a released crate may carry, a deny list of the repository's development
+# material, a require list derived from the sources, and the rule that no shipped source under
+# `src/` may name a `[dev-dependencies]` crate. The require list is the mechanical form of #85 and
+# #180: a bare `tests` in `[package] exclude` dropped the three shipped `validation/tests/`
+# directories, and two data files the documentation tests include were excluded by name, so the
+# packaged crate's own tests did not compile. This is the last gate, so that it reports the file set
+# of everything above it. `docs/design/decisions.md` (D11) states the decision.
+run "$PYTHON" scripts/test_check_package_set.py
+run "$PYTHON" scripts/check_package_set.py
 
 printf '\n=== summary\n'
 if [ "$failures" -eq 0 ]; then

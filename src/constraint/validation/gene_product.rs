@@ -30,7 +30,11 @@ impl SbmlValidable for GeneProduct {
 
 impl CanTypeCheck for GeneProduct {}
 
-pub fn apply_rule_fbc_21207(element: &GeneProduct, issues: &mut Vec<SbmlIssue>, sid_ref: SId) {
+pub(crate) fn apply_rule_fbc_21207(
+    element: &GeneProduct,
+    issues: &mut Vec<SbmlIssue>,
+    sid_ref: SId,
+) {
     // The identifier is resolved through `find_by_sid`, which reports the reference as unresolved
     // when the element it finds is not a `Species` at all: the rule asks for the identifier "of an
     // existing Species object", and an element of another class that carries the same identifier

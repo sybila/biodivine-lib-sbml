@@ -32,6 +32,46 @@ const MODULE_PAGES: &[&str] = &["arrays", "comp", "distrib", "dyn", "groups", "m
 /// what a package that adds a third such rule must edit.
 const CHECKED_UNDER_ANOTHER_ID: &[(&str, usize)] = &[("arrays", 1), ("distrib", 1)];
 
+/// The rules a package's validation appendix prints inside a LaTeX comment, per package.
+///
+/// The coverage matrix counts every rule the appendix prints, so it records these as `missing` - the
+/// same row shape as the four `multi` rules the crate deliberately does not report (`crate::multi`
+/// names them) - which is why the two kinds cannot be told apart by reading
+/// `spec-coverage/rules.csv`. The distinction is therefore written down here, where the one number
+/// that needs it lives: the released `multi` appendix prints 151 rules, and the roadmap's ratio
+/// counts those.
+const APPENDIX_COMMENTED_OUT: &[(&str, &[&str])] = &[(
+    "multi",
+    &[
+        "multi-20911",
+        "multi-21001",
+        "multi-21002",
+        "multi-21003",
+        "multi-21004",
+    ],
+)];
+
+/// The packages whose per-package ratio the README's roadmap prints, as the roadmap's own name for
+/// the package and the prefix the rule table and the coverage matrix key on.
+///
+/// The two differ once: the roadmap names the Flux Balance Constraints package after the module
+/// that implements it (`constraint`), while the rule table, the matrix and the coverage page call
+/// it `fbc`. The list is every ratio the roadmap prints, and the check below counts the ratios in
+/// the README against its length, so a package added to the roadmap cannot ship a ratio no test
+/// derives.
+const ROADMAP_RATIOS: &[(&str, &str)] = &[
+    ("arrays", "arrays"),
+    ("comp", "comp"),
+    ("distrib", "distrib"),
+    ("dyn", "dyn"),
+    ("constraint", "fbc"),
+    ("groups", "groups"),
+    ("layout", "layout"),
+    ("multi", "multi"),
+    ("qual", "qual"),
+    ("req", "req"),
+];
+
 /// One row of the page's table, as the numbers this module checks.
 struct Row {
     /// The package's conventional prefix, or a version-qualified name for a row outside the matrix,
@@ -271,6 +311,17 @@ fn reported_rules(package: &str) -> usize {
         .count()
 }
 
+/// The rules `package` releases, as the roadmap's ratio counts them: the matrix's rows for the
+/// package, minus the ids its appendix prints inside a comment.
+fn released_rules(package: &str) -> usize {
+    let commented_out = APPENDIX_COMMENTED_OUT
+        .iter()
+        .find(|(name, _)| *name == package)
+        .map(|(_, ids)| ids.len())
+        .unwrap_or(0);
+    matrix_rules(package) - commented_out
+}
+
 /// The ids `validated-rules.txt` enables for `package`.
 fn compared_rules(package: &str) -> usize {
     let file = include_str!("../../validated-rules.txt");
@@ -280,6 +331,30 @@ fn compared_rules(package: &str) -> usize {
         .filter(|it| !it.is_empty() && !it.starts_with('#'))
         .filter(|it| it.starts_with(&prefix))
         .count()
+}
+
+/// The two counts of a roadmap ratio, `<reported> of its <rules> rules`, as `(reported, rules)`.
+///
+/// A ratio that is missing or phrased so that it cannot be read is a panic rather than a `None`,
+/// because the ratio this check cannot read is exactly the one that could ship a stale number.
+fn readme_ratio(readme: &str, name: &str) -> (usize, usize) {
+    let marker = format!("`{name}`: ");
+    let start = readme
+        .find(&marker)
+        .unwrap_or_else(|| panic!("The README roadmap prints no ratio for `{name}`."))
+        + marker.len();
+    let (reported, rest) = readme[start..].split_once(" of its ").unwrap_or_else(|| {
+        panic!("The ratio of `{name}` is not phrased `<reported> of its <rules> rules`.")
+    });
+    let mut rest = rest.split_whitespace();
+    let rules = rest.next().and_then(|it| it.parse::<usize>().ok());
+    match (reported.trim().parse::<usize>(), rules, rest.next()) {
+        (Ok(reported), Some(rules), Some(word)) if word.starts_with("rules") => (reported, rules),
+        _ => panic!(
+            "The ratio of `{name}` is not phrased `<reported> of its <rules> rules`: \
+             `{reported} of its {rest:?}`."
+        ),
+    }
 }
 
 /// The page's numbers are the crate's numbers.
@@ -517,6 +592,63 @@ fn the_root_rule_counts_are_the_matrix_counts() {
             folded(&text).contains(&sentence),
             "{file} does not state the matrix's core rule counts: expected the sentence \
              `{sentence}`."
+        );
+    }
+}
+
+/// The README roadmap's per-package ratios are the crate's own numbers.
+///
+/// Every ratio the roadmap prints is derived here - the reported count from the rule table, the
+/// rule count from the coverage matrix less the ids the package's appendix comments out - so a
+/// package whose coverage moves cannot leave the roadmap claiming the old figure. A failure means
+/// the README states a number the crate does not have; the message names the package and both
+/// numbers. A ratio the check cannot read is a failure too, never a line it skips.
+#[test]
+fn the_readme_roadmap_ratios_are_the_crate_numbers() {
+    let readme = folded(include_str!("../../README.md"));
+    assert_eq!(
+        readme.matches(" of its ").count(),
+        ROADMAP_RATIOS.len(),
+        "The README roadmap prints {} ratios and `ROADMAP_RATIOS` lists {}: a ratio the check does \
+         not know is a number nothing derives.",
+        readme.matches(" of its ").count(),
+        ROADMAP_RATIOS.len(),
+    );
+    // The ids subtracted for `multi` are not rules this crate reports, so the adjustment cannot
+    // take a reported rule away; an id of the rule table in that list would. They are rows of the
+    // matrix (as `missing`), which is what the subtraction is defined against.
+    for (package, ids) in APPENDIX_COMMENTED_OUT {
+        let matrix = matrix_rows("3", "1", package);
+        for id in *ids {
+            assert!(
+                !RuleSet::CORE.rules().iter().any(|rule| rule.id == *id),
+                "`{id}` is a rule of the rule table and is listed as a commented-out rule of \
+                 `{package}`."
+            );
+            assert!(
+                matrix
+                    .iter()
+                    .any(|(rule, _kind, status)| rule == id && status == "missing"),
+                "`{id}` is in `APPENDIX_COMMENTED_OUT` for `{package}`, but the coverage matrix \
+                 has no `missing` row for it."
+            );
+        }
+    }
+    for (name, package) in ROADMAP_RATIOS {
+        let (reported, rules) = readme_ratio(&readme, name);
+        assert_eq!(
+            reported,
+            reported_rules(package),
+            "The README says `{name}` reports {reported} of its {rules} rules, but the rule table \
+             holds {} ids of the package.",
+            reported_rules(package),
+        );
+        assert_eq!(
+            rules,
+            released_rules(package),
+            "The README says `{name}` has {rules} rules, but the coverage matrix holds {} that the \
+             package releases.",
+            released_rules(package),
         );
     }
 }

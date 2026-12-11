@@ -582,9 +582,9 @@ impl TextGlyph {
 
 #[cfg(test)]
 mod test {
+    use crate::core::sbase::sid;
     use crate::layout::curve::XsiType;
     use crate::layout::Role;
-    use crate::tests::sid;
     use crate::xml::{
         OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, RequiredXmlProperty, XmlWrapper,
     };

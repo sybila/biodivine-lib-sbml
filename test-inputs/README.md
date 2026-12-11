@@ -183,9 +183,15 @@ Two facts about `test-qual/` are known and are recorded here because they are ea
 ## Why the directory is not shipped
 
 `Cargo.toml` lists `test-inputs` in `exclude`, so the published crate does not contain it, while the
-tests read it by a relative path. A `cargo test` on the unpacked published crate therefore fails on
-the tests that read a fixture. That is a repository-wide packaging question, not a property of one
-fixture; it is recorded here because a reader of this directory is the one who will meet it.
+tests read it by a relative path. A `cargo test` on the unpacked published crate therefore compiles
+(the packaged crate's own tests build: that is what `[package] exclude` has to guarantee, and
+`docs/design/decisions.md` D11 states why) and then fails on the tests that read a fixture — 553 of
+the library's 680 tests pass and the other 127 read a document from here. Shipping the directory
+would make those 127 run, and it is not done because the documents are other people's: this file
+records their source and their SHA-256 but no licence grant accompanies them, and redistributing them
+is not a decision `Cargo.toml` can make. The failing tests are therefore a property of this
+repository, not of one fixture; it is recorded here because a reader of this directory is the one who
+will meet it.
 
 ## The Groups fixtures
 

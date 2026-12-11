@@ -2450,7 +2450,7 @@ fn a_trigger_that_fires_during_the_document_pass_stops_it() {
     trigger.cancel();
     let mut issues = Vec::new();
     let result = cancel_this::on_atomic(trigger, || {
-        crate::multi::validation::validate_multi(&document.sbml_root, &mut issues, &mut check)
+        crate::multi::validation::validate_multi(document.root(), &mut issues, &mut check)
     });
     assert!(matches!(result, Err(SbmlError::Cancelled(_))), "{result:?}");
 }

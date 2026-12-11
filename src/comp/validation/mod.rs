@@ -92,6 +92,7 @@ use crate::core::validation::type_check::{
     required_children_are_withdrawn, validate_allowed_children, validate_required_children,
     validate_unique_children,
 };
+use crate::validation::is_package_element;
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -237,9 +238,10 @@ fn collect_model_identifiers(
             .element()
             .namespace()
             .is_some_and(|it| is_core_namespace(it.uri()));
-    let is_a_definition = tag.as_str() == "modelDefinition" && is_comp_element(element);
+    let is_a_definition =
+        tag.as_str() == "modelDefinition" && is_package_element(element, NS_COMP.0);
     let is_an_external_definition =
-        tag.as_str() == "externalModelDefinition" && is_comp_element(element);
+        tag.as_str() == "externalModelDefinition" && is_package_element(element, NS_COMP.0);
     let identifier = if is_a_core_model || is_a_definition {
         element.get_attribute("id")
     } else if is_an_external_definition {
@@ -275,7 +277,7 @@ fn check_rules(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check.tick()?;
-    if is_comp_element(element) {
+    if is_package_element(element, NS_COMP.0) {
         // Each check reports at most one issue per element and rule, with a rule id of its own, so
         // an element that breaks one rule twice (a submodel missing both required attributes, a port
         // missing one and carrying another it does not permit) is one report. That is the crate's
@@ -371,19 +373,6 @@ fn check_single_reference(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
         children.join(", ")
     );
     issues.push(SbmlIssue::new("comp-20710", element, message));
-}
-
-/// Whether `element` is an element of the comp package.
-///
-/// Any published version of the package counts, which is what
-/// [`is_package_namespace_of`] answers; the two spellings of the
-/// recursive reference are the caller's business, and the tables of this module name the written one
-/// because a `sbaseRef` element carries the same attributes.
-fn is_comp_element(element: &XmlElement) -> bool {
-    element
-        .element()
-        .namespace()
-        .is_some_and(|it| is_package_namespace_of(it.uri(), NS_COMP.0))
 }
 
 /// The value of the comp-namespaced attribute `name` of `element`, if it has one.

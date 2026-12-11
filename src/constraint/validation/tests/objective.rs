@@ -6,7 +6,7 @@ use crate::Sbml;
 /// the rule that states the enumeration (`fbc-20505`), on the objective that carries it, and not of
 /// the library's own `SANITY_CHECK`.
 #[test]
-fn property_type() {
+fn an_unknown_fbc_type_is_reported_under_fbc_20505_and_not_as_a_sanity_check() {
     let doc = Sbml::read_path("test-inputs/test-fbc/property_type_test.xml");
     let issues = doc.unwrap().validate().unwrap();
 
@@ -22,8 +22,13 @@ fn property_type() {
     );
 }
 
+/// A strict model's `INF` coefficient is read as an infinite number, and the rule that forbids it
+/// (`fbc-20608`) is the report the model gets.
+///
+/// A failure here means either that the special value no longer survives the parse and the typed
+/// read, or that a report of another rule now comes first.
 #[test]
-fn test_coefficient_special_values() {
+fn an_infinite_coefficient_of_a_strict_model_is_reported_under_fbc_20608() {
     let doc = Sbml::read_path("test-inputs/test-fbc/special_values.xml").unwrap();
 
     let issues = doc.validate().unwrap();

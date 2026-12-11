@@ -26,7 +26,7 @@
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{is_package_namespace_of, NS_DYN};
 use crate::core::validation::type_check::type_check_problems;
-use crate::validation::ModelIndex;
+use crate::validation::{declares_package_namespace, is_package_element, ModelIndex};
 use crate::xml::XmlElement;
 use crate::{SbmlIssue, SbmlResult};
 
@@ -37,7 +37,7 @@ pub(crate) fn validate_dyn(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check.tick()?;
-    if !declares_package(root) {
+    if !declares_package_namespace(root, NS_DYN.0) {
         return Ok(());
     }
     check_package_declaration(root, issues);
@@ -45,28 +45,6 @@ pub(crate) fn validate_dyn(
     let model = ModelIndex::of(root);
     walk(root, &model, issues, check)?;
     Ok(())
-}
-
-/// Whether the document declares a published namespace of the package on its `<sbml>` element.
-///
-/// The question is asked of the root's namespace declarations rather than of
-/// [`Sbml::declared_package_prefix`](crate::Sbml::declared_package_prefix): that method also needs the
-/// `dyn:required` attribute, so a document that declares the package and omits the attribute would
-/// answer "not declared" and the rule about the missing attribute would never fire.
-fn declares_package(root: &XmlElement) -> bool {
-    root.element()
-        .namespace_declarations()
-        .into_values()
-        .flatten()
-        .any(|binding| is_package_namespace_of(binding.uri(), NS_DYN.0))
-}
-
-/// Whether `element` is an element of the package.
-fn is_dyn_element(element: &XmlElement) -> bool {
-    element
-        .element()
-        .namespace()
-        .is_some_and(|it| is_package_namespace_of(it.uri(), NS_DYN.0))
 }
 
 /// The value of the package-namespaced attribute `name` of `element`, if it has one.
@@ -112,7 +90,7 @@ fn walk(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check.tick()?;
-    if is_dyn_element(element) {
+    if is_package_element(element, NS_DYN.0) {
         // The attribute and content-model half of the element's rules. The type check is the pass
         // that applies those tables, and it never reaches an element of this package (there is no
         // `CanTypeCheck` implementation under `src/dyn`), so calling it here is what makes the rows

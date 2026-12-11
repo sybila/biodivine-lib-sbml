@@ -199,13 +199,16 @@ impl<Type: XmlWrapper> XmlList<Type> {
     }
 }
 
-// TODO:
-//   This is fine for now, but I would very much like to remove this in the future.
-//   The problem is that now `XmlList` can be used *only* in places where it implements `SBase`.
-//   So any list of objects that are not `SBase` should not be represented as `XmlList`.
-//   A possible solution would be to implement `XmlList` as a trait, and then have a `SbmlList`
-//   struct that implements it together with `SBase`, and possibly other implementations that
-//   do not use `SBase`.
+// The blanket impl is not a shortcut: `XmlList` is one type for two kinds of list. The first is the
+// typed list of SBML objects (`XmlList<Species>`, which 68 accessors of this crate return). The
+// second is the *untyped payload* list of a package the crate does not type (`XmlList<XmlElement>`,
+// which `examples/basic_example.rs` and `extension::tests` build through the generic
+// `XmlChildDefault` impl above). The validation engine needs the impl as well: `core::validation`
+// walks a list as an object of its own, so `XmlList<T>: SBase` has to hold for every item type, and
+// narrowing the bound to `T: SBase` does not compile. What it costs is the fifteen `SBase`
+// accessors every list inherits (`id`, `meta_id`, `notes`, `annotation` and the several reference
+// lists), none of which means anything on a container; buying them back with a second list type
+// would re-type every list-returning signature of the crate, so the type stays one.
 impl<T: XmlWrapper> SBase for XmlList<T> {}
 
 /// An iterator over the elements of a [XmlList], created by [XmlList::iter].
@@ -246,5 +249,80 @@ impl<'a, Type: XmlWrapper> IntoIterator for &'a XmlList<Type> {
 
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::core::Compartment;
+    use crate::xml::{
+        OptionalXmlChild, RequiredXmlProperty, XmlChild, XmlDefault, XmlProperty, XmlWrapper,
+    };
+    use crate::Sbml;
+
+    /// A list of children inserts, removes, pushes and pops its items, and the items keep their
+    /// identity across the operations: the `listOfCompartments` of a real model, with a second
+    /// compartment built in the same document.
+    #[test]
+    fn a_list_of_children_inserts_removes_pushes_and_pops_its_items() {
+        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
+        let model = doc.model().get().unwrap();
+        let list = model.compartments();
+
+        assert!(list.is_set());
+        assert_eq!(list.simple_name(), "listOfCompartments");
+        assert_eq!(
+            list.parent().xml_element().element(),
+            model.xml_element().element()
+        );
+        let content = list.get().unwrap();
+        assert_eq!(content.len(), 1);
+        let compartment1 = content.get(0);
+        assert!(compartment1.constant().get());
+        assert_eq!(compartment1.id().get().as_str(), "comp1");
+
+        // A second compartment, built in the same document, joins the list in the middle.
+        let compartment2: Compartment = Compartment::default(compartment1.xml_element().document());
+        compartment2
+            .constant()
+            .set_raw("false".to_string())
+            .unwrap();
+        compartment2.id().set_raw("comp2".to_string()).unwrap();
+        content.insert(1, compartment2.clone());
+        assert_eq!(content.len(), 2);
+        assert_eq!(
+            content.get(0).xml_element().element(),
+            compartment1.xml_element().element()
+        );
+        assert_eq!(
+            content.get(1).xml_element().element(),
+            compartment2.xml_element().element()
+        );
+
+        // Removing an item shifts the rest, and pushing puts one back at the end.
+        content.remove(0);
+        assert_eq!(content.len(), 1);
+        assert_eq!(
+            content.get(0).xml_element().element(),
+            compartment2.xml_element().element()
+        );
+        content.push(compartment1.clone());
+        assert_eq!(content.len(), 2);
+        assert_eq!(
+            content.get(0).xml_element().element(),
+            compartment2.xml_element().element()
+        );
+        assert_eq!(
+            content.get(1).xml_element().element(),
+            compartment1.xml_element().element()
+        );
+
+        // Popping removes the last item.
+        content.pop();
+        assert_eq!(content.len(), 1);
+        assert_eq!(
+            content.get(0).xml_element().element(),
+            compartment2.xml_element().element()
+        );
     }
 }

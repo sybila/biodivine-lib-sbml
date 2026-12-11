@@ -17,14 +17,32 @@ repository = "https://github.com/sybila/biodivine-lib-sbml"
 # documents under `docs/design/` and the figures under `docs-images/` stay, because rustdoc
 # includes them (`include_str!`, `embed_doc_image`). The examples and the integration tests are
 # development tooling as well: the examples read the fixtures of `test-inputs/` and the corpus of
-# `syntactic/`, and the corpus harness and its integration test need the `sbml-test-suite`
-# dev-dependency, which cannot be published (`publish = false`), so they could not even compile
-# in the package.
+# `syntactic/`, and the corpus walk (`tests/corpus.rs`) needs the `sbml-test-suite` dev-dependency,
+# which cannot be published (`publish = false`). The two files the crate's own test modules
+# `include_str!` (`spec-coverage/rules.csv` and `validated-rules.txt`) stay for the same reason as
+# the design pages: the packaged crate's tests cannot compile without them.
+#
+# The list is an *exclusion* list on purpose. An `include` list would be shorter, but the failure
+# mode it admits is worse: a `src/` directory or a design document that a later change starts to
+# need is silently absent from the `.crate`, and the release then carries a module tree that is not
+# the repository's, or fails on a file it does not have. A stale exclusion ships a file nobody
+# needs, which `cargo package --list` shows.
+#
+# The entries follow gitignore semantics, so a bare name matches at *any* depth and a leading `/`
+# anchors it at the crate root. That distinction is not cosmetic: a bare `tests` also matched
+# `src/{constraint,layout,qual}/validation/tests/`, the three directories a shipped validation
+# module declares with `mod tests;`, so the packaged crate's own tests could not compile (#85).
+# `/tests` excludes this package's integration targets and nothing under `src/`. The trap and its
+# remedy are `docs/design/decisions.md` (D11); the gate in `scripts/verify.sh` keeps the file set
+# and the sources in step.
 exclude = [
     ".github",
     ".pr_agent.toml",
     ".releasenotes.yml",
     "AGENTS.md",
+    # The review ledger is a local record of the review passes: never committed (it is in
+    # `.gitignore` as well) and never published.
+    "review-notes.md",
     ".gitignore",
     "Makefile",
     "VALIDATION.md",
@@ -33,12 +51,11 @@ exclude = [
     "syntactic",
     "scripts",
     "sbml-test-suite",
-    "spec-coverage",
     "test-inputs",
-    "tests",
+    # This package's integration targets. Anchored at the crate root on purpose: see the note above.
+    "/tests",
     "venv",
     "test_suite_*.txt",
-    "validated-rules.txt",
 ]
 
 # The Python wrappers of this library live in a crate of their own so that the library itself
@@ -53,12 +70,14 @@ members = ["biodivine-lib-sbml-py-sys"]
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [features]
-# When enabled, run the SBML syntactic test suite as part of the unit tests (`src/test_suite.rs`):
-# the walk needs the corpus unpacked in `./syntactic` and is ignored without the feature. This is
+# When enabled, run the SBML syntactic test suite as part of `cargo test` (`tests/corpus.rs`): the
+# walk needs the corpus unpacked in `./syntactic` and is ignored without the feature. This is
 # what `cargo test --all-features` — the run of `scripts/verify.sh` and the usual local loop —
 # does; CI does not enable the feature (its `validate` job tests the default configuration and
 # computes coverage there, and the dedicated `sbml-test-suite` job runs the corpus through the
-# `test-suite-syntactic` example instead).
+# `test-suite-syntactic` example instead). The target does not ship (`[package] exclude` keeps
+# `tests/` out of the crate), so an `--all-features` build of the published package has nothing
+# to ignore; see `docs/design/decisions.md` (D10, D11).
 sbml_test_suite = []
 
 [dependencies]
@@ -77,7 +96,6 @@ embed-doc-image = "0.1.4"
 
 [dev-dependencies]
 sbml-test-suite = { path = "sbml-test-suite" }
-tempfile = "3"
 
 # The wrapper crate takes the XML DOM wrappers from the `biodivine-lib-xml-dom` repository (a git
 # dependency pinned to the release tag), and those wrappers depend on the XML DOM library of the

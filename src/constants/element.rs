@@ -135,10 +135,10 @@ macro_rules! model_children {
 /// start from. The rows of the packages whose classes the core grants no `id` or `name` are written
 /// out by hand instead; see [`extended_sbase_attributes!`] for what the four names are and which
 /// packages those are.
-pub const ALLOWED_SBASE_ATTRIBUTES: &[&str] = extended_sbase_attributes!();
+pub(crate) const ALLOWED_SBASE_ATTRIBUTES: &[&str] = extended_sbase_attributes!();
 /// The child set of an `SBase` with nothing added: the base every row of [`ALLOWED_CHILDREN`] starts
 /// from. See [`extended_sbase_children!`] for what the nine names are.
-pub const ALLOWED_SBASE_CHILDREN: &[&str] = extended_sbase_children!();
+pub(crate) const ALLOWED_SBASE_CHILDREN: &[&str] = extended_sbase_children!();
 
 /// The attributes each element permits, by local element name.
 ///
@@ -152,7 +152,7 @@ pub const ALLOWED_SBASE_CHILDREN: &[&str] = extended_sbase_children!();
 /// because the table is the crate's one statement of what an element permits. The required half of
 /// the same statement is [`REQUIRED_ATTRIBUTES`], and the names a version takes away are rows of
 /// [`crate::constants::deltas::ALLOWED_ATTRIBUTE_DELTAS`].
-pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
+pub(crate) const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  `comp:required` is comp's one attribute on a core element. It is listed and typed here, but
     //  not required: whether a document that declares the package must carry it is rule comp-20201
     //  ("the `SBML` object must include a value for `comp:required`") and comp-20202 (its value is a
@@ -401,8 +401,9 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  object may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
     //  attributes from the SBML Level 3 Core namespaces are permitted on a `FunctionTerm`." The core
     //  `id` and `name` are therefore not permitted, so the row is written out by hand; the corpus's
-    //  `qual-20801-fail-01-01` writes the core `id` and expects this rule. `defaultTerm` keeps the
-    //  macro's row: no corpus document writes a core attribute on one.
+    //  `qual-20801-fail-01-01` writes the core `id` and expects this rule. The `defaultTerm` row
+    //  above is hand-written for the same reason, and no corpus document writes a core `id` or
+    //  `name` on a `defaultTerm` (0 of 7,825).
     "functionTerm" => &["metaid", "sboTerm", "qual:resultLevel"],
     //comp package
     "modelDefinition" => model_attributes!(),
@@ -578,7 +579,7 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
 
 // The value of a `<String>` attribute is whatever the document writes, so no type row states one;
 // the table types only the attributes whose values have a lexical space.
-pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
+pub(crate) const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     //distrib package
     //  The draft schema's `distrib:index` is a non-negative integer and no rule of the package
     //  states its type, so the row is what reports a value that does not parse: the document pass
@@ -715,7 +716,7 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
 /// row of [`crate::constants::deltas::REQUIRED_ATTRIBUTE_DELTAS`], and a default the version gives
 /// to the attribute it makes optional is a row of
 /// [`crate::constants::deltas::ATTRIBUTE_DEFAULTS`].
-pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
+pub(crate) const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  `multi:required` is *not* a row here, for the reason comp's `comp:required` is not: whether a
     //  document that uses the package must carry the attribute is rule `multi-20101`, and a
     //  document's *declaration* is what this crate reads to decide whether the package is used at
@@ -886,7 +887,7 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
 /// [`crate::constants::deltas::REQUIRED_CHILD_DELTAS`], which the validation layer
 /// keeps apart from this table (a row here stops the walk of the element; a version's row is a
 /// rule that does not).
-pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
+pub(crate) const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "layout" => &["dimensions"],
     "listOfLayouts" => &["layout"],
     "listOfCompartmentGlyphs" => &["compartmentGlyph"],
@@ -991,7 +992,7 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
 /// `SBase`; the rows written out by hand are the ones the macros cannot express, and each such row's
 /// comment says which of the `SBase` children it leaves out and why. The names a version adds to or
 /// takes from a row are [`crate::constants::deltas::ALLOWED_CHILD_DELTAS`].
-pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
+pub(crate) const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     // The SBML container is not derived from `SBase`, so it takes neither comp child; the model and
     // the package's two definition lists are its whole content model.
     "sbml" => &[
@@ -1275,7 +1276,7 @@ pub const ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
 ///
 /// For the most part, this is the same as [ALLOWED_CHILDREN], except for lists, where the item
 /// elements can obviously repeat.
-pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
+pub(crate) const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
     // The SBML container is not derived from `SBase`, so it takes neither comp child; the model and
     // the package's two definition lists are its whole content model.
     "sbml" => &[
@@ -1541,7 +1542,7 @@ pub const UNIQUE_CHILDREN: Map<&str, &[&str]> = phf_map! {
 /// document's set through [`crate::constants::deltas::MATHML_CHILD_DELTAS`], and the two elements
 /// the Arrays package adds are [`MATHML_PACKAGE_PERMITTED_ELEMENTS`], a widening that only a
 /// document declaring the package accepts.
-pub const MATHML_ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
+pub(crate) const MATHML_ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     "math" => &["abs", "and", "annotation", "annotation-xml", "apply", "arccosh", "arccos", "arccoth",
                 "arccot", "arccsch", "arccsc", "arcsech", "arcsec", "arcsinh", "arcsin", "arctanh",
                 "arctan", "bvar", "ceiling", "ci", "cn", "cosh", "cos", "coth", "cot", "csch", "csc",
@@ -1557,7 +1558,7 @@ pub const MATHML_ALLOWED_CHILDREN: Map<&str, &[&str]> = phf_map! {
 /// rule 10206 and the `units` of rule 10220. A child element an attribute does not permit is
 /// reported under the attribute's own rule by the math checks of
 /// [`crate::core::validation`].
-pub const MATHML_ALLOWED_CHILDREN_BY_ATTR: Map<&str, &[&str]> = phf_map! {
+pub(crate) const MATHML_ALLOWED_CHILDREN_BY_ATTR: Map<&str, &[&str]> = phf_map! {
     "encoding" => &["csymbol", "annotation", "annotation-xml"],
     "definitionURL" => &["ci", "csymbol", "semantics"],
     "type" => &["cn"],
@@ -1567,7 +1568,7 @@ pub const MATHML_ALLOWED_CHILDREN_BY_ATTR: Map<&str, &[&str]> = phf_map! {
 /// The `definitionURL` values a `csymbol` of the SBML core may carry: the four symbols of rule
 /// 10205. The values the packages add are [`MATHML_PACKAGE_DEFINITION_URLS`], and a `csymbol`
 /// carrying none of them is reported under the rule.
-pub const MATHML_ALLOWED_DEFINITION_URLS: &[&str] = &[
+pub(crate) const MATHML_ALLOWED_DEFINITION_URLS: &[&str] = &[
     "http://www.sbml.org/sbml/symbols/time",
     "http://www.sbml.org/sbml/symbols/delay",
     "http://www.sbml.org/sbml/symbols/avogadro",
@@ -1715,7 +1716,7 @@ pub(crate) const MATHEMATICAL_IDENTIFIER_EXTENSIONS: &[MathematicalIdentifierExt
 /// The values the `type` attribute of a `cn` element may carry: the four of rule 10207. A value
 /// outside the set is reported under the rule by the math checks of
 /// [`crate::core::validation`].
-pub const MATHML_ALLOWED_TYPES: &[&str] = &["e-notation", "real", "integer", "rational"];
+pub(crate) const MATHML_ALLOWED_TYPES: &[&str] = &["e-notation", "real", "integer", "rational"];
 
 /// The operators of the MathML 2.0 subset that take one argument, per rule 10218.
 ///
@@ -1726,7 +1727,7 @@ pub const MATHML_ALLOWED_TYPES: &[&str] = &["e-notation", "real", "integer", "ra
 /// ([`MathOperator::arity`](crate::math::MathOperator::arity)): an operator in neither is an
 /// N-ary one (`plus`, `and`, `max`, ...), whose argument count the rule does not constrain, so
 /// there is deliberately no third list of them.
-pub const MATHML_UNARY_OPERATORS: &[&str] = &[
+pub(crate) const MATHML_UNARY_OPERATORS: &[&str] = &[
     "factorial",
     "minus",
     "abs",
@@ -1783,7 +1784,7 @@ pub const MATHML_UNARY_OPERATORS: &[&str] = &[
 /// (<https://www.w3.org/TR/MathML2/chapter4.html#contm.funopqual>). See
 /// [`MATHML_UNARY_OPERATORS`] for the two names the two lists share and for how an operator in
 /// neither list is classified.
-pub const MATHML_BINARY_OPERATORS: &[&str] = &[
+pub(crate) const MATHML_BINARY_OPERATORS: &[&str] = &[
     "quotient",
     "divide",
     "minus",

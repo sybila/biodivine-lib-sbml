@@ -34,6 +34,7 @@ use crate::constants::namespaces::{
     is_core_namespace, is_package_namespace_of, NS_ARRAYS, URL_MATHML,
 };
 use crate::core::validation::type_check::type_check_problems;
+use crate::validation::is_package_element;
 use crate::xml::XmlElement;
 use crate::{SbmlIssue, SbmlResult};
 
@@ -68,14 +69,6 @@ fn declares_arrays(root: &XmlElement) -> bool {
         .any(|binding| is_package_namespace_of(binding.uri(), NS_ARRAYS.0))
 }
 
-/// Whether `element` is an element of the package.
-fn is_arrays_element(element: &XmlElement) -> bool {
-    element
-        .element()
-        .namespace()
-        .is_some_and(|it| is_package_namespace_of(it.uri(), NS_ARRAYS.0))
-}
-
 /// The value of the package-namespaced attribute `name` of `element`, if it has one.
 fn arrays_attribute(element: &XmlElement, name: &str) -> Option<String> {
     element
@@ -95,7 +88,7 @@ fn arrays_child(element: &XmlElement, name: &str) -> Option<XmlElement> {
     element
         .child_elements()
         .into_iter()
-        .find(|it| it.tag_name() == name && is_arrays_element(it))
+        .find(|it| it.tag_name() == name && is_package_element(it, NS_ARRAYS.0))
 }
 
 /// The `SIdRef` attributes of the core classes, as rule `arrays-20114` lists them.
@@ -248,7 +241,9 @@ impl ModelIndex {
             };
             if let Some(list) = arrays_child(&element, "listOfDimensions") {
                 for dimension in list.child_elements() {
-                    if dimension.tag_name() != "dimension" || !is_arrays_element(&dimension) {
+                    if dimension.tag_name() != "dimension"
+                        || !is_package_element(&dimension, NS_ARRAYS.0)
+                    {
                         continue;
                     }
                     if let Some(name) = arrays_attribute(&dimension, "id") {
@@ -325,7 +320,7 @@ fn walk_arrays(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check.tick()?;
-    if is_arrays_element(element) {
+    if is_package_element(element, NS_ARRAYS.0) {
         // The attribute and content-model half of the element's rules. The type check is the pass
         // that applies those tables, and it never reaches an element of this package (there is no
         // `CanTypeCheck` implementation under `src/arrays`), so calling it here is what makes the
@@ -375,8 +370,9 @@ fn walk_arrays(
 /// Whether `math` is the formula of an `index` element, which is a value of its own and not an object's
 /// value (rule `arrays-10213` is about the value of an object).
 fn is_index_math(math: &XmlElement) -> bool {
-    math.parent()
-        .is_some_and(|parent| parent.tag_name() == "index" && is_arrays_element(&parent))
+    math.parent().is_some_and(|parent| {
+        parent.tag_name() == "index" && is_package_element(&parent, NS_ARRAYS.0)
+    })
 }
 
 /// ### Rules arrays-20106, arrays-20107 and arrays-20108
@@ -507,7 +503,7 @@ fn has_index_for(element: &XmlElement, attribute: &str) -> bool {
     };
     list.child_elements().into_iter().any(|index| {
         index.tag_name() == "index"
-            && is_arrays_element(&index)
+            && is_package_element(&index, NS_ARRAYS.0)
             && arrays_attribute(&index, "referencedAttribute").as_deref() == Some(attribute)
     })
 }
@@ -516,7 +512,7 @@ fn has_index_for(element: &XmlElement, attribute: &str) -> bool {
 fn index_pairs(list: &XmlElement) -> Vec<(String, u32)> {
     list.child_elements()
         .into_iter()
-        .filter(|it| it.tag_name() == "index" && is_arrays_element(it))
+        .filter(|it| it.tag_name() == "index" && is_package_element(it, NS_ARRAYS.0))
         .filter_map(|index| {
             let attribute = arrays_attribute(&index, "referencedAttribute")?;
             let number = arrays_attribute(&index, "arrayDimension")?
@@ -538,7 +534,7 @@ fn index_pairs(list: &XmlElement) -> Vec<(String, u32)> {
 fn check_dimension_list(list: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let mut numbers = Vec::new();
     for dimension in list.child_elements() {
-        if dimension.tag_name() != "dimension" || !is_arrays_element(&dimension) {
+        if dimension.tag_name() != "dimension" || !is_package_element(&dimension, NS_ARRAYS.0) {
             continue;
         }
         if let Some(number) =
@@ -719,8 +715,12 @@ fn check_arrays_index(index: &XmlElement, model: &ModelIndex, issues: &mut Vec<S
     let Some(owner) = index
         .parent()
         .and_then(|list| list.parent())
-        .filter(|it| !is_arrays_element(it))
-        .or_else(|| index.parent().filter(|it| !is_arrays_element(it)))
+        .filter(|it| !is_package_element(it, NS_ARRAYS.0))
+        .or_else(|| {
+            index
+                .parent()
+                .filter(|it| !is_package_element(it, NS_ARRAYS.0))
+        })
     else {
         return;
     };
@@ -845,7 +845,7 @@ fn dimension_ids_of(element: &XmlElement) -> BTreeSet<String> {
     };
     list.child_elements()
         .into_iter()
-        .filter(|it| it.tag_name() == "dimension" && is_arrays_element(it))
+        .filter(|it| it.tag_name() == "dimension" && is_package_element(it, NS_ARRAYS.0))
         .filter_map(|it| arrays_attribute(&it, "id"))
         .collect()
 }
