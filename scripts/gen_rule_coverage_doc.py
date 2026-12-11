@@ -23,6 +23,7 @@ import argparse
 import csv
 import difflib
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -36,25 +37,48 @@ MIN_ROWS = 2500
 #: The statuses of the matrix, in the order the page explains them.
 STATUSES = ["implemented", "partial", "disabled", "missing", "harness-only", "not-machine-readable"]
 
+#: The row counts a gap note may quote, by the name it writes them under, with the matrix column the
+#: number is read from (`None` is the row's total).
+#:
+#: A note is prose - what the gap *is* and why it is a gap - and the numbers in it are the counts of
+#: the row it belongs to. Writing them as placeholders is what keeps them from drifting: a
+#: hand-written number in a generated page is regenerated only if a reader notices that it went
+#: stale, while the placeholder is re-derived every time the page is.
+#:
+#: The vocabulary is the row's counts and nothing else, on purpose. A note also states counts the
+#: matrix does not hold - how many rules one of its sentences enumerates, how many events the corpus
+#: expects - and those stay hand-written, because a substitution that guessed at them would have to
+#: parse the prose it is writing into.
+PLACEHOLDERS = {
+    "rules": None,
+    "implemented": "implemented",
+    "partial": "partial",
+    "disabled": "disabled",
+    "missing": "missing",
+    "harness_only": "harness-only",
+    "not_machine_readable": "not-machine-readable",
+}
+
 #: What each package's remaining gap *is*, and why it is a gap. Hand-written: it is a claim about the
 #: library and about the budget of the work, not a number the matrix holds. The coverage numbers for
-#: these sentences are in the tables above them.
+#: these sentences are in the tables above them, and the ones the note quotes are the placeholders of
+#: [`PLACEHOLDERS`].
 GAPS = {
     ("1", "1", "core"): "Level 1 ships no machine-readable rule list (schema and released PDF only), so "
     "the matrix can only say that the rules exist. The crate reads Level 1 documents and reports that "
     "their level is not modelled (`unmodelled-level`); it does not validate them.",
     ("1", "2", "core"): "As Level 1 Version 1: no machine-readable rule list, so no per-rule coverage.",
     ("2", "1", "core"): "As Level 1: Level 2 Version 1 ships no machine-readable rule list.",
-    ("3", "1", "arrays"): "The package has a typed module (`src/arrays`), and the 37 rules this crate "
+    ("3", "1", "arrays"): "The package has a typed module (`src/arrays`), and the {implemented} rules this crate "
     "reports under their own ids are the ones a reader of one element or one formula can answer: the "
     "declaration of the package, the two attributes and the required subsets of a `dimension` and an "
     "`index`, the numbering of the axes of a list, where the two containers may hang, the references "
     "a `dimension` and an `index` make into the model, and seven of the ten MathML rules about "
-    "`vector` and `selector`. Six rules are not reported: the two about the namespace declaration "
+    "`vector` and `selector`. {disabled} rules are not reported under their own ids: the two about the namespace declaration "
     "itself, the permission `arrays-10205` (which the extension of core rule 10202 carries), the two "
-    "out-of-bounds rules (which need a MathML evaluator), and `arrays-20116` (a `should` rule that "
-    "does not say which object it is about). `arrays-10204` is core rule 10201 word for word and is "
-    "reported under the core id. The package is a draft (\"Version 0.3 alpha XX September 2015\") "
+    "out-of-bounds rules (which need a MathML evaluator), `arrays-20116` (a `should` rule that "
+    "does not say which object it is about) and `arrays-10204`, which is core rule 10201 word for "
+    "word and is reported under the core id. The package is a draft (\"Version 0.3 alpha XX September 2015\") "
     "whose appendix prints its ids from a counter, so the ids are positions; the one specification "
     "example does not satisfy rule `arrays-20115`, which the test that pins it states "
     "(`the_example_reports_the_three_references_without_an_index` in `src/arrays/tests.rs`). No "
@@ -76,92 +100,149 @@ GAPS = {
     "the attributes the package defines, the identifier space of the package, the arity of the "
     "twelve distribution symbols the package adds to the MathML subset, the references a statistic "
     "makes into the model, the attribute and child sets of each kind of statistic, and the "
-    "uniqueness of the measures of one uncertainty. Five rules are not reported: the two about the "
-    "namespace declaration itself, the two whose value is `xs:string`, and one whose appendix "
-    "sentence duplicates another rule's. `distrib-10205` is checked as the core rule 10205 states "
+    "uniqueness of the measures of one uncertainty. {disabled} rules are not reported under their "
+    "own ids: the two about the namespace declaration itself, the two whose value is `xs:string`, "
+    "one whose appendix sentence duplicates another rule's, and `distrib-10205` itself, which is "
+    "checked as the core rule 10205 states "
     "it (the package widens its permitted `definitionURL` values) and is reported under `10205`. No "
     "document of the corpus binds the package. The crate implements the released specification "
     "(Version 1 Release 1, 2 April 2020) and, beside it, the two legacy classes of the RelaxNG schema "
     "draft in the same directory (Version 0.14, March 2015), which describe a different element set; "
     "`src/distrib` says which accessor belongs to which shape.",
-    ("3", "1", "dyn"): "The package has a typed module (`src/dyn`) and 24 of its 50 rules are "
-    "reported: the attribute sets, the content models, the value spaces of `dyn:spatialIndex` and "
+    ("3", "1", "dyn"): "The package has a typed module (`src/dyn`) and {implemented} of its {rules} "
+    "rows are `implemented`, one of which is not this package's own rule (see below): the attribute sets, the content models, the value spaces of `dyn:spatialIndex` and "
     "`dyn:variable`, the two references of a `dynElement` and the parameter a spatial component "
-    "names. The 26 that no id reports are the two namespace rules, the 19 consistency rules (the 18 "
+    "names. The {disabled} that no id reports are the two namespace rules, the 19 consistency rules (the 18 "
     "CBO recommendations and the order of a compartment's `spatialIndex` values), the `xs:anyURI` "
     "rule about the term's syntax, two rules whose sentences grant a permission no document can "
-    "violate, one rule that states a meaning rather than a constraint, and the borrowed "
-    "`comp-20101`. That id is the one the two rows of this table count as `implemented` at both "
-    "versions: the appendix reuses it for the rule about `dyn:cboTerm`, and the crate reports it for "
-    "the comp rule, not for the dyn one, so the count is an artefact of a shared id in a draft text. "
+    "violate, and one rule that states a meaning rather than a constraint. The count of reported "
+    "rules above includes one row that is not this package's own: the borrowed `comp-20101`. The "
+    "appendix reuses that id for the rule about `dyn:cboTerm`, the crate reports it for the comp "
+    "rule and not for the dyn one, so the row is an artefact of a shared id in a draft text. "
     "The package itself is a draft (Version 1 Release 0.1 XX Oct 2014) and no document of the "
     "corpus binds it, so `src/dyn` says which documents its rules are checked against.",
     ("3", "2", "dyn"): "See the Level 3 Version 1 note: the appendix is the same 50 ids at both "
     "levels, and the checkout has no Version 2 schema and no Version 2 namespace.",
-    ("3", "1", "fbc"): "The FBC package has a typed module and 32 of its rules are enabled. Of the "
-    "ones that are not, the largest group is the Version 3 rules this crate does not model (the "
-    "user-defined constraints), the second is the `..01` core-attribute halves of the classes, "
-    "which the crate reports under each class's own attribute rule as the closest available id, "
-    "and the rest are the value rules of the attribute sets and the identifier-union rule "
-    "`fbc-10301`, which needs a document pass the per-element walk cannot offer.",
+    ("3", "1", "fbc"): "The FBC package has a typed module and {implemented} of its rules are enabled: the "
+    "attribute sets, the value and reference rules of the attributes the package defines, the "
+    "content models of the gene-association classes, the identifier-union rule `fbc-10301`, "
+    "which the document pass of `src/constraint/validation` reports on the later element of "
+    "every collision an `fbc:id` takes part in (the pass's documentation names the two classes "
+    "the released appendix and the suite's reference implementation read differently), the "
+    "emptiness rule of the flux-objective list (`fbc-20507`), and the attribute set of the "
+    "Version 1 flux-bounds container (`fbc-20205`), which the same pass reports because the "
+    "container has no typed class for the type check to reach. The attribute set of a class the "
+    "crate models is one row of the package-attribute table per class (`fbc-20206`, `-20209` for a "
+    "`<model>`, `-20212`, `-20301`, `-20503`, `-20603`, `-20702`, `-20803`, `-20903`, `-21203`), "
+    "which states the package's half of the class's attribute-set rule; the two halves of a class's "
+    "set are reported under the two rules the appendix states for them, so a stray core attribute on "
+    "an `<objective>` is `fbc-20501` and a stray Flux Balance Constraints one is `fbc-20503`, with "
+    "the same pair for a `fluxObjective` (`fbc-20601`/`-20603`), a `geneProductRef` "
+    "(`fbc-20901`/`-20903`) and a `geneProduct` (`fbc-21201`/`-21203`) - all four of which are "
+    "reported on the documents of every published version, because the sentence is the same in every "
+    "version and the package's element walk asks it of a document the typed walk does not reach. A "
+    "`geneProductAssociation` is the one class whose core half (`fbc-20801`) is not reported, so its "
+    "stray core attributes are answered with `fbc-20803`. The six elements of the "
+    "Version 3 appendix this crate has no element table for (the four user-defined-constraint "
+    "classes, `listOfKeyValuePairs` - whose attribute set is the two rules `fbc-201508` and "
+    "`fbc-21509` - and `keyValuePair`) and the Version 1 and Version 2 `fbc:fluxBound` (`fbc-20403`) "
+    "have no row, because a row would police half a sentence. The package's value rules reach "
+    "the documents of every published version of the package, except the rules the document's "
+    "own version leaves out - Flux Balance Constraints Version 3 retires `fbc-20202`, "
+    "`fbc-20203`, `fbc-20205` and `fbc-20302` - so the one value rule the package states in "
+    "Version 3 alone, `fbc-20304` (a species' `fbc:charge` is a `double` there and an integer in "
+    "Version 1 and Version 2), is still checked on the documents that bind Version 3 only, the "
+    "version whose appendix states it, and the same reach is what the package's cross-element "
+    "rules (the `fbc:strict` family, `fbc-20705`, `fbc-20706` and `fbc-20908`) have: each of them "
+    "is one sentence in every version, so each is reported on the documents of every version while "
+    "the typed content model stays with the Version 2 tables. The `fbc-20209` requirement for "
+    "`fbc:strict` applies to Version 2 and Version 3 models and is compared in the corpus. "
+    "Of the unchecked rules, the largest group is "
+    "the Version 3 rules this crate does not model (the user-defined constraints), and the second "
+    "is the `..01` core-attribute half of the `geneProductAssociation` class and of the "
+    "`listOfGeneProducts` container, which the crate reports under the element's own attribute rule "
+    "as the closest available id.",
     ("3", "1", "groups"): "The package has a typed module (`src/groups`), and the rules this crate "
     "checks are the ones a reader of one element can answer (the attributes each class permits and "
     "requires, the content model of each class, the value of `groups:kind` and the syntax of the two "
     "references) plus the four that need a view of the document: the declaration of the package on "
     "the root, the identifier uniqueness the package extends, circular membership, and whether a "
-    "member's reference names an object of the model. The six that are not checked are the two rules "
-    "about the namespace declaration itself, the three whose value is `xs:string` (the crate's only "
-    "string matcher is the known false positive of core rule 10312) and the one consistency rule. "
+    "member's reference names an object of the model. The {missing} that are not checked are the two rules "
+    "about the namespace declaration itself, the three whose value is `xs:string` (no parsed "
+    "document can violate one) and the one consistency rule. "
     "The corpus agrees rule by rule: the 43 events it expects on the enabled ids are reported, none "
     "of its documents gains a report, and the five `groups-20312` events of the consistency rule stay "
     "missed.",
-    ("3", "1", "layout"): "The Layout package has a typed module (the glyphs, the curve segments, the "
-    "bounding boxes) and its structural rules are checked, but many of its layout-geometry rules are "
-    "not implemented.",
-    ("3", "1", "multi"): "The package has a typed module (`src/multi`) and **147 of its rules are "
+    ("3", "1", "layout"): "The Layout package has a typed module (`src/layout`) and {implemented} of its rules "
+    "are enabled: the attribute sets, the content models, the references every glyph makes into the "
+    "model, and the `xsi:type` that decides whether a curve segment is a line or a curve. The "
+    "attribute sets are the package's own statement, and the appendix states each class's set in two "
+    "rules: its core half (`metaid` and `sboTerm` and no other attribute of the SBML Level 3 Core "
+    "namespace, which no class of the package is exempt from) and its Layout half, which one row per "
+    "class of the package-attribute table checks (`layout-20204` to `layout-21703`). A further "
+    "{partial} ids are reported but not enabled: each is emitted by a check whose reports disagree "
+    "with the suite's expectations on the corpus, and `VALIDATION.md` names the families. The "
+    "{missing} that are not reported are the eight attribute and content halves of the `boundingBox`, `curve`, "
+    "`lineSegment` and `cubicBezier` classes, the `layout:required` trio on the root, the three "
+    "rules whose value is `xs:string`, the identifier-union rule `layout-10301` and its `SId` syntax "
+    "half, the two namespace rules, the `layout:order` data type, and the `layout:role` value rule.",
+    ("3", "1", "multi"): "The package has a typed module (`src/multi`) and **{implemented} of its rules are "
     "reported**: the element tables decide the attributes, children and containers each class "
     "permits or requires, and a document pass (`src/multi/validation`) decides the rules that need a "
     "second element (identifier uniqueness, reference resolution, the compartment type/instance "
-    "split and the composite containers). Four are not reported, and `src/multi/mod.rs` names each "
-    "with its reason: `multi-10101` and `multi-10102` (the declaration of the namespace itself), "
-    "`multi-10303` (an `xs:string` value, which no XML text violates) and `multi-21215` (the "
-    "appendix and the suite's document state different conditions; the crate follows the appendix). "
-    "**The 156 rows counted here are not the appendix's 151**: the LaTeX reader counts the five "
+    "split and the composite containers). The rules that are not reported are these four, each "
+    "named with its reason in `src/multi/mod.rs`: `multi-10101` and `multi-10102` (the declaration "
+    "of the namespace itself), `multi-10303` (an `xs:string` value, which no XML text violates) and "
+    "`multi-21215` (the appendix and the suite's document state different conditions; the crate "
+    "follows the appendix). "
+    "**The {rules} rows counted here are not the appendix's 151**: the LaTeX reader counts the five "
     "rules the source comments out (`multi-20911`, `multi-21001` to `multi-21004`) and does not see "
-    "the `\\st{...}` wrapper of six rules that are no rules of the release, so 156 = 147 + 4 + 5 and "
-    "151 = 156 - 5. The corpus consequence is measured by `scripts/full_corpus_parity.sh` against "
+    "the `\\st` wrapper of six rules that are no rules of the release, so {rules} = {implemented} + 4 + 5 "
+    "and 151 = {rules} - 5. The corpus consequence is measured by `scripts/full_corpus_parity.sh` against "
     "`scripts/full-corpus-baseline/`.",
     ("3", "1", "qual"): "The Qual package has a typed module (`src/qual`) and its structure is "
     "checked: the element tables decide the attributes, children and containers each class permits "
     "or requires, and the per-element rules decide the references (a compartment, a qualitative "
-    "species) and the level ranges. The rules that are not reported are the ones about the *values* "
-    "of a qualitative model (the term semantics and the levels a transition may assign) and the "
-    "identifier uniqueness the package extends (`qual-10301`), which needs a document-wide "
-    "collection the per-element walk cannot offer.",
+    "species) and the level ranges. {implemented} of its rules are enabled: the 43 a reader of one element "
+    "answers - the attribute sets included, one row of the package-attribute table per class - plus "
+    "the identifier-union rule `qual-10301`, which the document pass of "
+    "`src/qual/validation` reports on the later element of every collision a `qual:id` takes part "
+    "in. A class states its two halves in two rules as well, and both are reported for all six of "
+    "them: a stray core attribute on a `qualitativeSpecies` is `qual-20301` and a stray Qualitative "
+    "Models one is `qual-20303`, and the same pair exists for a `transition` "
+    "(`qual-20401`/`-20403`), an `input` (`qual-20501`/`-20503`), an `output` "
+    "(`qual-20601`/`-20603`), a `defaultTerm` (`qual-20701`/`-20703`) and a `functionTerm` "
+    "(`qual-20801`/`-20803`). A further {partial} are emitted by a "
+    "check whose reports disagree with the suite's expectations on the corpus, and `VALIDATION.md` "
+    "names them. The "
+    "rules that are not reported are the ones about the *values* "
+    "of a qualitative model: the term semantics and the levels a transition may assign.",
     ("3", "1", "render"): "The Rendering package is modelled as a raw-DOM pass-through only: its "
     "elements are readable and editable and the general structural rules apply, but it has no typed "
-    "wrappers and no package-specific validation (238 specification rules, zero corpus events).",
+    "wrappers and no package-specific validation ({rules} specification rules, zero corpus events).",
     ("3", "1", "req"): "The package has a typed module (`src/req`) and no corpus document binds its "
     "namespace, so nothing here can move the measurable census: the crate's tests and the "
     "specification's own example are the whole of the evidence. Its document is a *draft* - the "
     "checkout holds `sbml-req-draft-2013-05-30.pdf`, \"Version 1 Release 0.5 (Draft)\", and the "
     "schema header says the same - so this row is what the crate implements of a package the SBML "
-    "editors have not released. Twelve of the 17 rules are checked: the value of `req:required` on "
+    "editors have not released. {implemented} of the {rules} rules are checked: the value of `req:required` on "
     "the container, the data type of `req:id` and `req:viableWithoutChange`, the URL space of "
     "`req:changedBy`, the attribute sets and required attributes of the two classes, their content "
     "models, the non-empty container, at most one container on any object, and the rule that a "
-    "`changedBy` may not name a package the document declares optional. The five that are not "
+    "`changedBy` may not name a package the document declares optional. The {missing} that are not "
     "checked are the two namespace-declaration rules, the two `xs:string` rules and one identifier "
     "rule; `src/req` names what a later batch would need for the last of them.",
     ("3", "1", "spatial"): "The Spatial Processes package is modelled as a raw-DOM pass-through only. "
-    "The report sizes the alternative: 37% of its 461 in-scope corpus events are table-shaped (212 "
-    "rules, ~1,600 lines of table) and 63% need one function per rule (123 rules), plus a review of "
-    "the 451 affected documents.",
+    "The corpus sizes the alternative: 195 of its rule directories hold 777 documents, whose "
+    "expectation files name 461 distinct (document, rule) pairs over 451 documents and 182 of the "
+    "{rules} ids, so a typing would be element tables and per-rule checks for the ids the corpus "
+    "exercises, plus a corpus audit of the 451 documents before the snapshots are re-recorded.",
     ("3", "1", "core"): "The Level 3 Version 1 core is a *delta* over the Version 2 tables, and the "
-    "audit enumerated the remainder: 98 core rules are still missing at Version 1, including the "
-    "expression-typing family that needs the typed MathML tree.",
+    "matrix holds the remainder: {missing} core rules are still missing at Version 1, including the "
+    "expression-typing family that needs the typed MathML tree (the count includes `20411`, whose "
+    "rule file states that the rule does not apply in this version).",
     ("3", "2", "core"): "The Level 3 Version 2 core is the crate's base and the best-covered part, but "
-    "the audit enumerated 102 rules that are still missing, most of them the unit-consistency and "
+    "the matrix holds {missing} rules that are still missing, most of them the unit-consistency and "
     "circular-dependency families that need a whole-model view.",
 }
 
@@ -174,6 +255,31 @@ def load_rows():
     if len(rows) < MIN_ROWS:
         sys.exit(f"FAIL: {MATRIX} has {len(rows)} rows, fewer than the {MIN_ROWS} the page is written for.")
     return rows
+
+
+def fill_placeholders(note: str, counts: dict[str, int], key: tuple[str, str, str]) -> str:
+    """Substitute the row counts of `key` into the placeholders of a gap note.
+
+    Fails rather than guesses: an unknown placeholder name, and a brace the substitution left behind,
+    are both errors, so a typo cannot render as a number nobody checked.
+    """
+
+    def substitute(match: re.Match) -> str:
+        name = match.group(1)
+        if name not in PLACEHOLDERS:
+            raise SystemExit(
+                f"FAIL: the gap note of {key} names the placeholder {{{name}}}, which is not one of "
+                f"{sorted(PLACEHOLDERS)}; a count the matrix does not hold stays hand-written prose."
+            )
+        column = PLACEHOLDERS[name]
+        return str(sum(counts.values()) if column is None else counts.get(column, 0))
+
+    filled = re.sub(r"\{([a-z_]+)\}", substitute, note)
+    if "{" in filled or "}" in filled:
+        raise SystemExit(
+            f"FAIL: the gap note of {key} has a brace the substitution did not fill: {filled!r}"
+        )
+    return filled
 
 
 def render(rows):
@@ -200,15 +306,21 @@ def render(rows):
     out.append("| status | meaning |")
     out.append("| --- | --- |")
     out.append("| `implemented` | the rule is declared in `validated-rules.txt` and its id occurs in `src/` |")
-    out.append("| `partial` | the id occurs in `src/` but the rule is not declared in `validated-rules.txt` |")
+    out.append(
+        "| `partial` | a check or a table a check consults names the id in `src/`, but the rule is "
+        "not declared in `validated-rules.txt` |"
+    )
     out.append("| `disabled` | the rule is commented out in `validated-rules.txt`, with the reason recorded |")
     out.append("| `missing` | the specification states the rule and this library does not implement it |")
     out.append("| `harness-only` | declared in `validated-rules.txt` but no rule id occurs in `src/` |")
     out.append("| `not-machine-readable` | the level ships no machine-readable rule list, so no per-rule count exists |")
     out.append("")
     out.append(
-        "A status is a pointer to where to look, not an estimate of effort: `partial` means \"the id "
-        "occurs somewhere in the sources\", and one generic check can carry several ids."
+        "A status is a pointer to where to look, not an estimate of effort: `partial` means \"a "
+        "check can name the id\", and one generic check can carry several ids. An id the matrix "
+        "calls `partial` is one whose reports the corpus gate does not compare: the comparison is "
+        "enabled only where it agrees, and the reason a partial id stays out is in `VALIDATION.md` "
+        "or the module page of its package."
     )
     out.append("")
 
@@ -241,22 +353,39 @@ def render(rows):
     # Per package, with the hand-written gap note.
     out.append("## Per package, with the gap named")
     out.append("")
-    out.append("| package | rules | `implemented` | `partial` | `missing` | what the gap is |")
-    out.append("| --- | --- | --- | --- | --- | --- |")
+    out.append(
+        "Every status the matrix can hold has a column, so a row's counts always sum to its `rules` "
+        "cell; the statuses a package cannot hold print as zero, and `not-machine-readable` is "
+        "nonzero only in the Level 1 and Level 2 Version 1 core rows, which the level table above "
+        "already places."
+    )
+    out.append("")
+    columns = ["implemented", "partial", "disabled", "missing", "harness-only", "not-machine-readable"]
+    out.append("| package | rules | " + " | ".join(f"`{status}`" for status in columns) + " | what the gap is |")
+    out.append("| --- | --- | " + " | ".join("---" for _ in columns) + " | --- |")
     for package in packages:
         subset = [row for row in rows if row["package"] == package]
-        implemented = sum(1 for row in subset if row["status"] == "implemented")
-        partial = sum(1 for row in subset if row["status"] == "partial")
-        missing = sum(1 for row in subset if row["status"] == "missing")
+        counts = {status: sum(1 for row in subset if row["status"] == status) for status in columns}
         notes = []
         for (level, version, name), note in sorted(GAPS.items()):
             if name != package:
                 continue
-            if not any((row["level"], row["version"]) == (level, version) for row in subset):
+            row_subset = [
+                row for row in subset if (row["level"], row["version"]) == (level, version)
+            ]
+            if not row_subset:
                 continue
-            notes.append(f"Level {level} Version {version}: {note}")
+            row_counts = {
+                status: sum(1 for row in row_subset if row["status"] == status)
+                for status in columns
+            }
+            notes.append(
+                f"Level {level} Version {version}: "
+                + fill_placeholders(note, row_counts, (level, version, name))
+            )
         note = " ".join(notes) if notes else "No package-specific gap note: the numbers in this row are what the matrix holds."
-        out.append(f"| `{package}` | {len(subset)} | {implemented} | {partial} | {missing} | {note} |")
+        cells = " | ".join(str(counts[status]) for status in columns)
+        out.append(f"| `{package}` | {len(subset)} | {cells} | {note} |")
     out.append("")
 
     out.append("## How to read the gap notes")
@@ -270,6 +399,16 @@ def render(rows):
         "revisited with numbers instead of impressions. The same applies to a package the corpus never "
         "binds: its rules are standard-completeness work that cannot move the syntactic test suite, and "
         "the note says so."
+    )
+    out.append("")
+    out.append(
+        "The *counts* a note quotes are the counts of its own row, filled in by this script rather "
+        "than written by hand, so a note cannot quote a number the matrix does not hold: the "
+        "placeholders are the `implemented`, `partial`, `disabled`, `missing`, `harness-only` and "
+        "`not-machine-readable` cells and the row's total. A number that is not a row count - how "
+        "many rules one of the note's sentences enumerates, how many events the corpus expects, how "
+        "many ids an appendix states - stays hand-written, because it counts something the matrix "
+        "does not have a column for."
     )
     out.append("")
     out.append(

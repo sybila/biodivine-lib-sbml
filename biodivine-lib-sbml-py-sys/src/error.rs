@@ -10,6 +10,7 @@
 //! | [`RustSbmlError::Cancelled`] | `SbmlCancelledError` |
 //! | [`RustSbmlError::NotSbmlDocument`] | `SbmlDocumentError` |
 //! | [`RustSbmlError::UnsupportedLevel`] | `SbmlUnsupportedLevelError` |
+//! | [`RustSbmlError::NestingTooDeep`] | `SbmlNestingDepthError` |
 //! | [`RustSbmlError::Io`] | `SbmlIoError` |
 //!
 //! An SBML document that *violates a rule* is not an error: it is reported through the issues of
@@ -58,6 +59,13 @@ create_exception!(
 );
 create_exception!(
     biodivine_sys.sbml,
+    SbmlNestingDepthError,
+    SbmlError,
+    "The document nests deeper than `biodivine_lib_sbml::MAX_DOCUMENT_DEPTH`: the recursive passes \
+     of the validation would overflow the stack, so the document is refused instead."
+);
+create_exception!(
+    biodivine_sys.sbml,
     SbmlIoError,
     SbmlError,
     "An underlying I/O operation failed."
@@ -79,6 +87,7 @@ pub(crate) fn to_py_err(error: RustSbmlError) -> PyErr {
         RustSbmlError::Cancelled(_) => SbmlCancelledError::new_err(message),
         RustSbmlError::NotSbmlDocument => SbmlDocumentError::new_err(message),
         RustSbmlError::UnsupportedLevel { .. } => SbmlUnsupportedLevelError::new_err(message),
+        RustSbmlError::NestingTooDeep { .. } => SbmlNestingDepthError::new_err(message),
         RustSbmlError::Io(_) => SbmlIoError::new_err(message),
         // `SbmlError` is `#[non_exhaustive]`: a variant added later is still an error of this
         // library, so it is reported as the base class rather than as a bare `Exception`.
@@ -102,6 +111,10 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add(
         "SbmlUnsupportedLevelError",
         py.get_type::<SbmlUnsupportedLevelError>(),
+    )?;
+    module.add(
+        "SbmlNestingDepthError",
+        py.get_type::<SbmlNestingDepthError>(),
     )?;
     module.add("SbmlIoError", py.get_type::<SbmlIoError>())?;
     module.add("SbmlValidationError", py.get_type::<SbmlValidationError>())?;

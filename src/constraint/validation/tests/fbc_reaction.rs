@@ -65,7 +65,7 @@ fn a_reference_is_targeted_by_its_id_and_not_by_the_species_it_points_at() {
 /// unwrap the result, so the report of the reference rule was followed by a panic of the whole
 /// validation instead of a report a caller could read.
 #[test]
-fn an_unresolved_flux_bound_of_a_strict_reaction_is_reported_and_does_not_panic() {
+fn a_flux_bound_must_resolve_to_a_parameter_of_the_enclosing_model() {
     let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"
                            version="1"
                            xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
@@ -83,10 +83,31 @@ fn an_unresolved_flux_bound_of_a_strict_reaction_is_reported_and_does_not_panic(
                          </listOfReactions>
                        </model>
                      </sbml>"#;
-    let document = Sbml::read_str(document).unwrap();
-    let issues = document.validate().unwrap();
-    let reported: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
-    assert_eq!(reported, vec!["fbc-20705"], "{issues:#?}");
+    let payload = document.replace(
+        "<listOfParameters>",
+        r#"<annotation><example:parameter xmlns:example="urn:example" id="missing"/>
+            <parameter id="missing" value="0" constant="true"/></annotation><listOfParameters>"#,
+    );
+    let alias = payload
+        .replace("fbc:", "flux:")
+        .replace("xmlns:fbc", "xmlns:flux");
+    for source in [document, payload.as_str(), alias.as_str()] {
+        let issues = Sbml::read_str(source).unwrap().validate().unwrap();
+        assert!(
+            issues.iter().any(|issue| issue.rule() == "fbc-20705"),
+            "{issues:#?}"
+        );
+    }
+
+    let non_constant = document.replace(
+        r#"id="up" value="10" constant="true""#,
+        r#"id="up" value="10" constant="false""#,
+    );
+    let issues = Sbml::read_str(&non_constant).unwrap().validate().unwrap();
+    assert!(
+        issues.iter().any(|issue| issue.rule() == "fbc-20708"),
+        "{issues:#?}"
+    );
 }
 
 #[test]
@@ -164,6 +185,48 @@ fn check_fbc_207010() {
 
     assert_eq!(issues.len(), 1);
     assert_eq!(issues.first().unwrap().rule(), "fbc-20710")
+}
+
+#[test]
+fn bound_order_and_initial_assignments_are_checked_independently() {
+    let source = std::fs::read_to_string("test-inputs/test-fbc/test_fbc_20710.xml").unwrap();
+    let source = source
+        .replace(
+            r#"fbc:lowerFluxBound="LB_R1""#,
+            r#"fbc:lowerFluxBound="UB_R1""#,
+        )
+        .replace(
+            r#"fbc:upperFluxBound="UB_R1""#,
+            r#"fbc:upperFluxBound="LB_R1""#,
+        );
+    let issues = Sbml::read_str(&source).unwrap().validate().unwrap();
+    for rule in ["fbc-20710", "fbc-20713"] {
+        assert!(
+            issues.iter().any(|issue| issue.rule() == rule),
+            "missing {rule}: {issues:#?}"
+        );
+    }
+}
+
+#[test]
+fn both_prohibited_infinities_are_reported() {
+    let source = std::fs::read_to_string("test-inputs/test-fbc/test_fbc_20710.xml").unwrap();
+    let source = source
+        .replace(
+            r#"id="LB_R1" constant="true" value="0""#,
+            r#"id="LB_R1" constant="true" value="INF""#,
+        )
+        .replace(
+            r#"id="UB_R1" constant="true" value="1000""#,
+            r#"id="UB_R1" constant="true" value="-INF""#,
+        );
+    let issues = Sbml::read_str(&source).unwrap().validate().unwrap();
+    for rule in ["fbc-20710", "fbc-20711", "fbc-20712"] {
+        assert!(
+            issues.iter().any(|issue| issue.rule() == rule),
+            "missing {rule}: {issues:#?}"
+        );
+    }
 }
 
 /// The rule ids a corpus document reports, or `None` when the corpus is not unpacked.
@@ -334,4 +397,198 @@ fn a_core_reaction_is_type_checked_once() {
     let issues = Sbml::read_str(document).unwrap().validate().unwrap();
     let reported: Vec<_> = issues.iter().filter(|it| it.rule() == "21110").collect();
     assert_eq!(reported.len(), 1, "{issues:?}");
+}
+
+/// A flux bound whose value is not an identifier names no parameter, so the reference rules report
+/// it: the typed read of the attribute answers "no value" for such a value, and a rule that only
+/// looked at the typed read would be silent on exactly the documents that break it.
+///
+/// The corpus has one document per bound (`fbc-20703-fail-01-01-fbc-20705-…` writes
+/// `fbc:lowerFluxBound="64"`, `fbc-20704-fail-01-01-fbc-20706-…` writes `fbc:upperFluxBound="65"`),
+/// and each expects the reference rule next to the rule about the value's syntax.
+#[test]
+fn a_flux_bound_that_is_not_an_identifier_is_reported_by_the_reference_rule() {
+    let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"
+                           version="1"
+                           xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                           fbc:required="false">
+                       <model id="m" fbc:strict="false">
+                         <listOfCompartments>
+                           <compartment id="c" constant="true"/>
+                         </listOfCompartments>
+                         <listOfReactions>
+                           <reaction id="r" reversible="false" fast="false"
+                                     fbc:lowerFluxBound="64" fbc:upperFluxBound="65"/>
+                         </listOfReactions>
+                       </model>
+                     </sbml>"#;
+    let issues = Sbml::read_str(document).unwrap().validate().unwrap();
+    let reported: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
+    // `fbc-20703` is the data type of the *lower* bound and is reported for a value that is no
+    // `SIdRef`; the upper bound's data type is `fbc-20704`, a rule this crate's table does not hold
+    // (`VALIDATION.md` and `review-notes.md` record it), so only the lower one joins the two
+    // reference rules here.
+    assert_eq!(
+        reported,
+        vec!["fbc-20703", "fbc-20705", "fbc-20706"],
+        "{issues:#?}"
+    );
+}
+
+/// A strict model's species reference whose `stoichiometry` is not set has no real value, which is
+/// what rule fbc-20715 requires of it: the sentence names `NaN`, `-INF` and `INF`, and a value the
+/// document does not state at all is the case the suite's own documents for the rule include
+/// (`fbc-20715-fail-01-04` and `-01-05` write a `<speciesReference>` without the attribute).
+///
+/// The strict companion rule is what makes the reading coherent: a strict model may not set a
+/// stoichiometry through an initial assignment either (fbc-20716), so a strict model's references
+/// are the ones whose stoichiometry is a number written in the document.
+#[test]
+fn a_species_reference_without_a_stoichiometry_is_not_real_valued_in_a_strict_model() {
+    let document = |stoichiometry: &str| {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                    xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                    fbc:required="false">
+                 <model id="m" fbc:strict="true">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <listOfSpecies>
+                     <species id="A" compartment="c" hasOnlySubstanceUnits="false"
+                              boundaryCondition="false" constant="false"/>
+                   </listOfSpecies>
+                   <listOfParameters>
+                     <parameter id="low" value="0" constant="true"/>
+                     <parameter id="up" value="10" constant="true"/>
+                   </listOfParameters>
+                   <listOfReactions>
+                     <reaction id="r" reversible="false" fast="false" fbc:lowerFluxBound="low"
+                               fbc:upperFluxBound="up">
+                       <listOfReactants>
+                         <speciesReference species="A" constant="true"{stoichiometry}/>
+                       </listOfReactants>
+                     </reaction>
+                   </listOfReactions>
+                 </model>
+               </sbml>"#
+        )
+    };
+    for missing in [true, false] {
+        let attribute = if missing {
+            String::new()
+        } else {
+            r#" stoichiometry="1""#.to_string()
+        };
+        let issues = Sbml::read_str(&document(&attribute))
+            .unwrap()
+            .validate()
+            .unwrap();
+        let reports = issues.iter().filter(|it| it.rule() == "fbc-20715").count();
+        assert_eq!(
+            reports,
+            usize::from(missing),
+            "a stoichiometry of {} is reported {} time(s): {issues:#?}",
+            if missing { "no value" } else { "1" },
+            usize::from(missing)
+        );
+    }
+}
+
+/// The strict block of a reaction does not panic on an attribute it cannot read, in any published
+/// version of the package.
+///
+/// `validate_strict_references` reaches a species reference through its reactant/product list and
+/// the bounds' parameters through `find_by_sid`, not through those objects' own
+/// `SbmlValidable::validate`, so the element-local guard has not run for them when the block reads
+/// their attributes. Every read there is therefore the checked one: a missing or malformed
+/// `constant`, a `value` or a `stoichiometry` that is not a number, and an `id` that is not an
+/// identifier are reported by the type check of the element that carries them, and the strict rules
+/// stay silent instead of aborting the whole validation. The regression is real and was introduced
+/// by the reach of the walk itself: the block used to run only for a document that binds the
+/// modelled (Version 2) namespace, so a Version 1 or Version 3 document with the same defect
+/// reported and did not abort.
+#[test]
+fn the_strict_block_does_not_panic_in_any_published_version_of_the_package() {
+    // The document is value-clean apart from the one attribute the variant breaks, so the only
+    // finding of a variant is the type check's own.
+    let document = |namespace: &str, bounds: &str, reference: &str, parameters: &str| {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" xmlns:fbc="{namespace}"
+                    level="3" version="2" fbc:required="false">
+                 <model id="m" fbc:strict="true">
+                   <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+                   <listOfSpecies>
+                     <species id="S" compartment="c" hasOnlySubstanceUnits="false"
+                              boundaryCondition="false" constant="false"/>
+                   </listOfSpecies>
+                   <listOfParameters>{parameters}</listOfParameters>
+                   <listOfReactions>
+                     <reaction id="r" reversible="false" {bounds}>
+                       <listOfReactants><speciesReference species="S"{reference}/></listOfReactants>
+                     </reaction>
+                   </listOfReactions>
+                 </model>
+               </sbml>"#
+        )
+    };
+    let bounds = r#"fbc:lowerFluxBound="low" fbc:upperFluxBound="up""#;
+    let parameters = r#"<parameter id="low" value="0" constant="true"/>
+                        <parameter id="up" value="10" constant="true"/>"#;
+    let variants = [
+        // Both bound attributes are set and their *values* are what the strict block reads next:
+        // neither is an identifier here, which `fbc-20705`/`fbc-20706` report and which must not
+        // abort the block.
+        (
+            r#"fbc:lowerFluxBound="64" fbc:upperFluxBound="65""#,
+            r#" id="a1" constant="true""#,
+            parameters,
+        ),
+        // The reference's `constant` is required by the core, so a missing one is rule 21116's.
+        (bounds, r#" id="a1""#, parameters),
+        (bounds, r#" id="a1" constant="maybe""#, parameters),
+        // The reference's `stoichiometry` is optional: absent is rule fbc-20715's (see the test
+        // above), and a value that does not parse is the syntax rule's (21114).
+        (
+            bounds,
+            r#" id="a1" constant="true" stoichiometry="abc""#,
+            parameters,
+        ),
+        // An `id` that is not an identifier is the value rule's, and `fbc-20716` has nothing to
+        // compare it with.
+        (bounds, r#" id="1bad" constant="true""#, parameters),
+        // The bounds' parameters: a `value` that does not parse, and a `constant` the type check
+        // has to report.
+        (
+            bounds,
+            r#" id="a1" constant="true""#,
+            r#"<parameter id="low" value="abc" constant="true"/>
+               <parameter id="up" value="10" constant="true"/>"#,
+        ),
+        (
+            bounds,
+            r#" id="a1" constant="true""#,
+            r#"<parameter id="low" value="0"/>
+               <parameter id="up" value="10" constant="true"/>"#,
+        ),
+        // The bound names nothing at all, which `fbc-20705` reports and the strict block must not
+        // read as a parameter.
+        (
+            bounds,
+            r#" id="a1" constant="true""#,
+            r#"<parameter id="up" value="10" constant="true"/>"#,
+        ),
+    ];
+    for namespace in crate::FBC_NAMESPACE_URLS {
+        for (index, (bounds, reference, parameters)) in variants.iter().enumerate() {
+            let source = document(namespace, bounds, reference, parameters);
+            let outcome = std::panic::catch_unwind(|| {
+                Sbml::read_str(&source)
+                    .expect("the variant is well formed")
+                    .validate()
+            });
+            assert!(
+                matches!(outcome, Ok(Ok(_))),
+                "variant {index} of {namespace} did not produce a report"
+            );
+        }
+    }
 }

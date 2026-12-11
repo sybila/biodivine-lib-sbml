@@ -111,6 +111,11 @@ pub mod package_coverage {}
 ///    `not-validated` note on that element and does not descend into it.
 ///  * **Two rules the XML layer satisfies for it**: 10101 (the document is UTF-8) and 10104 (it
 ///    parses), because [biodivine_lib_xml_dom] rejects anything else while reading.
+///  * **A document nested deeper than [`MAX_DOCUMENT_DEPTH`](crate::MAX_DOCUMENT_DEPTH) elements.**
+///    The passes of a validation are recursive, so such a document is refused with
+///    [`SbmlError::NestingTooDeep`](crate::SbmlError::NestingTooDeep) instead of being walked - a
+///    stack overflow would abort the process rather than report. It still reads and still serializes,
+///    so a caller that only has to inspect it can do so.
 ///
 /// ## How to act on a report
 ///

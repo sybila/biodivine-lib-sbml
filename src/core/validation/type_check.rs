@@ -4,11 +4,13 @@ use crate::constants::deltas;
 use crate::constants::namespaces::{
     is_core_namespace, is_foreign_namespace, is_well_formed_sbml_namespace, namespace_of_prefix,
     separate_prefix_name, uses_modelled_package_version, NS_SBML_CORE, URL_MATHML,
+    URL_PACKAGE_LAYOUT,
 };
 use crate::constants::package_value_rules;
+use crate::constants::packages::is_namespace_of_a_modelled_package;
 use crate::constants::version::document_level_version_or_base;
 use crate::constraint::FbcType;
-use crate::core::SId;
+use crate::core::{BaseUnit, SId};
 use crate::groups::GroupKind;
 use crate::multi::{BindingStatus, Relation};
 use crate::qual::{Sign, TransitionInputEffect, TransitionOutputEffect};
@@ -19,6 +21,7 @@ use crate::xml::{
 use crate::SbmlResult;
 use crate::{Sbml, SbmlIssue};
 use std::collections::{HashMap, HashSet};
+use std::str::FromStr;
 
 /// Denotes an element that possesses a way to self-test against the most critical checks: the
 /// element-local type check of [`type_check_problems`], together with the objects it contains.
@@ -162,6 +165,7 @@ pub(crate) const ATTRIBUTE_TYPE_NAMES: &[&str] = &[
     "int",
     "double",
     "boolean",
+    "base_unit",
     "sid",
     "fbc_type",
     "group_kind",
@@ -195,6 +199,7 @@ fn type_check_of_attribute(
         "int" => read_attribute::<i32>(xml_element, attribute),
         "double" => read_attribute::<f64>(xml_element, attribute),
         "boolean" => read_attribute::<bool>(xml_element, attribute),
+        "base_unit" => read_base_unit(xml_element, attribute),
         "sid" => read_attribute::<SId>(xml_element, attribute),
         "fbc_type" => read_attribute::<FbcType>(xml_element, attribute),
         "group_kind" => read_attribute::<GroupKind>(xml_element, attribute),
@@ -416,10 +421,11 @@ fn is_package_of_the_modelled_version(url: &str) -> bool {
     crate::constants::packages::is_modelled_namespace(url)
 }
 
-/// Whether the attributes of `namespace` are relevant to the type check of `xml_element`.
+/// Whether the attributes of `namespace` may be read through the tables of this crate for
+/// `xml_element`.
 ///
 /// Two questions, both about the document rather than about the attribute: does the document
-/// declare the namespace, and are the tables of this crate the tables of the version it declares?
+/// declare the namespace, and are these tables the tables of the version it declares?
 ///
 /// The core namespace is the case the two used to get wrong. A package is declared by a `required`
 /// attribute on the `<sbml>` element, and [`Sbml::declared_package_prefix`] reads exactly that, so
@@ -429,10 +435,24 @@ fn is_package_of_the_modelled_version(url: &str) -> bool {
 /// version, so the core namespace is always live.
 ///
 /// A package versions its own attributes: `model@fbc:strict` is required by FBC Version 2, does not
-/// exist in Version 1, and was removed in Version 3. The tables are the tables of the version this
-/// crate models, so they are applied only to a document that *uses* that version; a document that
-/// declares another published version of the same package is bound by that version's rules, which
-/// these tables do not describe (see `uses_modelled_package_version`).
+/// exist in Version 1, and was removed in Version 3. The second question is therefore about the
+/// *typed view* and not about the rules: an attribute this crate requires of a class
+/// (`REQUIRED_ATTRIBUTES`) or types ([`crate::constants::element::ATTRIBUTE_TYPES`]) is one of the
+/// modelled version's attributes, so applying the requirement or the type to a document of another
+/// published version would state a requirement or a data type that version's appendix does not have.
+/// The answer here is what keeps the requirement report (and the `not-validated` short-circuit it
+/// triggers) off such a document - the pair the FBC documentation calls out, because the required
+/// *read* of an absent attribute panics and the short-circuit is what keeps it away from the
+/// element.
+///
+/// *Rule applicability* is a different question with a different answer, and it is decided
+/// elsewhere: a package's value rules reach every published version of the package except the rules
+/// the document's own version leaves out, which is the withdrawal table
+/// ([`crate::constants::packages::is_withdrawn`]) and not this function. So a document that binds
+/// FBC Version 1 is reported for `fbc-20505` even though this gate says "not live" for its typed
+/// view: the value rule reads the raw attribute, and its reach is the table's business. The
+/// premises of both halves are stated with the comp module's argument
+/// (`src/comp/validation/mod.rs`).
 fn namespace_is_live(xml_element: &XmlElement, namespace: crate::xml::Namespace) -> bool {
     if namespace == NS_SBML_CORE {
         return true;
@@ -476,6 +496,57 @@ fn read_attribute<T: XmlPropertyType>(
         .err()
 }
 
+/// The error of the typed read of a *closed-token-set* attribute of `xml_element`, if it is not one
+/// of the tokens the document's level and version admit.
+///
+/// One attribute is read this way: `unit@kind`, whose type `base_unit` is the enumeration of rule
+/// `20410` rather than a lexical space (`crate::constants::element::ATTRIBUTE_TYPES`). The read is
+/// the typed one of [`read_attribute`] - the same namespace gate, and the same `BaseUnit` parse for
+/// every token the enumeration of this crate lists - and the version's
+/// [`crate::constants::deltas::ATTRIBUTE_VALUE_DELTAS`] row is what a published version adds to that
+/// enumeration or takes back out of it: Level 2 Version 1 admits `Celsius`, and no version of
+/// Level 2 admits `avogadro`.
+///
+/// # Case
+///
+/// A Level 3 document's token is compared exactly: rule `20410` requires the syntax of `UnitSId`,
+/// which "is case-sensitive" (Section 3.1.1). Level 2 also specifies exact token spellings. The
+/// lowercase `celsius` spelling is accepted for Level 2 Version 1 for compatibility with the
+/// suite's `syntactic/20412/20412-pass-00-02-sev1-l2v1.xml`.
+fn read_base_unit(xml_element: &XmlElement, attribute: &'static str) -> Option<String> {
+    let (prefix, name) = separate_prefix_name(attribute);
+    let namespace = namespace_of_prefix(prefix);
+    if !namespace_is_live(xml_element, namespace) {
+        return None;
+    }
+    // The value is read as text, because the question is not only whether the `BaseUnit` parse
+    // succeeds but also whether the document's version is one that lists the token at all.
+    let value = OptionalSbmlProperty::<String>::new(xml_element, name, namespace, namespace)
+        .get_checked()
+        .ok()
+        .flatten()?;
+    let version = document_level_version_or_base(xml_element);
+    let token = if version.level() == 2 && version.version() == 1 && value == "celsius" {
+        "Celsius"
+    } else {
+        value.as_str()
+    };
+    let delta = deltas::attribute_value_delta(xml_element.tag_name().as_str(), version);
+    if delta.is_some_and(|row| row.removed.contains(&token)) {
+        return Some(format!(
+            "Value `{value}` is not a base unit of SBML Level {} Version {}",
+            version.level(),
+            version.version()
+        ));
+    }
+    if BaseUnit::from_str(token).is_ok() || delta.is_some_and(|row| row.added.contains(&token)) {
+        return None;
+    }
+    Some(format!(
+        "Value `{value}` does not represent a valid base unit"
+    ))
+}
+
 /// ### Rule 10102
 /// An SBML XML document must not contain undefined elements or attributes in the SBML Level 3
 /// Core namespace or in a SBML Level 3 package namespace. Documents containing unknown
@@ -490,13 +561,7 @@ fn apply_rule_10102_and_derivatives(
     issues: &mut Vec<SbmlIssue>,
     blocking: &mut Vec<SbmlIssue>,
 ) {
-    let attributes = xml_element
-        .attributes()
-        .keys()
-        .map(|key| key.to_string())
-        .collect::<Vec<String>>();
-
-    validate_allowed_attributes(xml_element, &attributes, issues);
+    validate_allowed_attributes_of(xml_element, issues);
     validate_allowed_children(xml_element, issues);
     // A missing *required* child is the one content-model finding that blocks the walk: the typed
     // view reads such a child through `RequiredXmlChild`, whose `get` panics when it is absent. An
@@ -507,6 +572,24 @@ fn apply_rule_10102_and_derivatives(
     validate_required_children(xml_element, issues);
     blocking.extend(issues[before..].iter().cloned());
     validate_unique_children(xml_element, issues);
+}
+
+/// [`validate_allowed_attributes`] for one element, with the attribute names of the element.
+///
+/// The callers are the 10102 pass, which asks the question of every typed element, and the two
+/// package passes that have to ask it of an element the type check cannot reach
+/// (`crate::constraint::validation`'s flux-bounds check and `crate::req::validation`'s walk);
+/// collecting the names here keeps the three from spelling the idiom differently.
+pub(crate) fn validate_allowed_attributes_of(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+) {
+    let attributes = xml_element
+        .attributes()
+        .keys()
+        .map(|key| key.to_string())
+        .collect::<Vec<String>>();
+    validate_allowed_attributes(xml_element, &attributes, issues);
 }
 
 /// Validates for a given element that its attributes (keys) are only from predefined set of
@@ -607,6 +690,12 @@ pub(crate) fn validate_allowed_children(xml_element: &XmlElement, issues: &mut V
     for child in xml_element.child_elements() {
         let child_name = child.tag_name();
         let child_namespace = child.namespace_url();
+        // The children of an element whose content model belongs to an element check are that
+        // check's report, and the entries below would be a second one: see
+        // [`child_is_reported_by_the_element_check`].
+        if child_is_reported_by_the_element_check(xml_element, &child_namespace) {
+            continue;
+        }
         if child_name == "math"
             && allowed_children.contains(&"math")
             && child_namespace != URL_MATHML
@@ -707,6 +796,30 @@ pub(crate) fn validate_version_required_children(
     report_missing_children(xml_element, element_name.as_str(), added, issues);
 }
 
+/// Whether the required-children rule of `element` is one the document's own version of the package
+/// leaves out.
+///
+/// [`validate_required_children`] looks for a child *by name* and reports under the element's single
+/// rule id ([`tag_to_required_child_rule_id`]), so this question is asked per element and not per
+/// child. The required-children check is the one content-model check whose answer depends on the
+/// *version* of the package a document binds: hierarchical model composition's Version 2 removes the
+/// four "container must not be empty" rules (`comp-20104`, `comp-20206`, `comp-20502` and
+/// `comp-20604`), and its appendix says so. The allowed-children and unique-children checks need no
+/// such question, because they count only a child whose namespace is one of the modelled versions'
+/// ([`is_package_of_the_modelled_version`]).
+///
+/// The version is read from the element's *own* namespace rather than from the document's binding
+/// (`crate::constants::packages::is_withdrawn_for_element`), and that is the answer here rather than a
+/// second spelling of the same question: this check is asked only about a package's own container, so
+/// the element *is* the package object and its namespace is the version it was written in. The two
+/// agree on every document that declares the package where its content is used, which is the case the
+/// answer exists for.
+pub(crate) fn required_children_are_withdrawn(xml_element: &XmlElement) -> bool {
+    tag_to_required_child_rule_id(xml_element.tag_name().as_str()).is_some_and(|rule| {
+        crate::constants::packages::is_withdrawn(xml_element.namespace_url().as_str(), rule)
+    })
+}
+
 /// One report per missing child of `required`, under the rule the element's tag maps to.
 fn report_missing_children(
     xml_element: &XmlElement,
@@ -749,14 +862,24 @@ pub(crate) fn validate_unique_children(xml_element: &XmlElement, issues: &mut Ve
         let child_namespace = child.namespace_url();
         if is_core_namespace(child_namespace.as_str())
             || child_namespace == URL_MATHML
-            || is_package_of_the_modelled_version(child_namespace.as_str())
+            || is_namespace_of_a_modelled_package(child_namespace.as_str())
         {
             // Core children of *any* modelled level/version take part, not only the ones in the
-            // namespace this crate writes with, plus the MathML namespace and the package
-            // namespaces whose content model the tables describe (see the comment in
-            // `validate_allowed_children` for why the modelled *version* is the test). The package
-            // test is the same one the allowed-children check makes, so the two cannot disagree
-            // about which package namespaces the tables describe.
+            // namespace this crate writes with, plus the MathML namespace and the children of a
+            // package this crate has tables for.
+            //
+            // The package test is deliberately *wider* than the one
+            // [`validate_allowed_children`] makes, and the difference is what the two checks ask.
+            // The allowed-children check applies a *content model*, which is the one of the version
+            // whose tables these are, so it must skip another version's content (Flux Balance
+            // Constraints Version 1's `<listOfFluxBounds>` is its measured example). This check
+            // counts children by *local name*, and "a `Reaction` holds at most one
+            // `GeneProductAssociation`" (`fbc-20701`) or "a `Model` holds at most one
+            // `listOfGeneProducts`" (`fbc-20201`) is the same sentence in every published version of
+            // the package: the name is the version's, so counting it cannot be wrong for a version
+            // this crate does not describe. The corpus measures the direction that matters - the
+            // three Flux Balance Constraints Version 3 documents that expect `fbc-20701` or
+            // `fbc-20201` are the only ones it adds a report to.
             let entry = counts.entry(child_name);
             let count = entry.or_insert(0usize);
             *count += 1;
@@ -778,6 +901,62 @@ pub(crate) fn validate_unique_children(xml_element: &XmlElement, issues: &mut Ve
     }
 }
 
+/// Report the package attributes
+/// [`REQUIRED_ATTRIBUTES`](crate::constants::element::REQUIRED_ATTRIBUTES) requires of
+/// `xml_element` that are absent, for an element the typed walk of this crate does not reach.
+///
+/// The required-attribute half of [`internal_type_check`] asks this question for every element it
+/// type-checks, and it is the report of a missing `fbc:type` on an `<objective>`. Its answer is
+/// gated by [`namespace_is_live`]: the tables state the requirements of the *modelled* version of a
+/// package, so a document that binds another published version is not held to them, and the
+/// question is never asked of its classes.
+///
+/// A class of a package whose attribute-set rules are the *same sentence* in every published
+/// version needs the answer anyway: "an `<objective>` must have the required attributes `fbc:id`
+/// and `fbc:type`" (`fbc-20503`) is what Flux Balance Constraints Version 1, 2 and 3 all say, and
+/// the corpus's `fbc-20503-fail-01-01` and `fbc-20603-fail-01-01`/`-01-02` are Version 1 documents
+/// whose expectation files list those rules. The package pass that walks the elements instead of
+/// the object model ([`crate::constraint::validation`]) is where such a class is checked; this
+/// function is the half of the check the type check cannot supply.
+///
+/// Only a row whose attribute is spelled with a package prefix takes part, because the core rows
+/// are the ones the type check reports for every version: a core requirement is a requirement of
+/// the *core* version the document declares, which the type check resolves, and asking it here as
+/// well would report every core class twice.
+///
+/// The loop is [`internal_type_check`]'s, with the liveness test as the only difference: that one
+/// asks whether the tables apply to the document's version, this one is called only for the
+/// documents where they do not (see `crate::constraint::validation::document`). The message string
+/// and the rule-id resolution are the same on purpose - a reader comparing the two reports of one
+/// mistake should see one shape - so an edit to either belongs in both.
+pub(crate) fn report_missing_required_package_attributes(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+) {
+    let element_name = xml_element.tag_name();
+    let version = document_level_version_or_base(xml_element);
+    let Some(required) = deltas::required_attributes(element_name.as_str(), version) else {
+        return;
+    };
+    for req_attr in required.iter() {
+        let (prefix, name) = separate_prefix_name(req_attr);
+        if prefix.is_empty() {
+            continue;
+        }
+        let namespace = namespace_of_prefix(prefix);
+        let property = SbmlProperty::<String>::new(xml_element, name, namespace, namespace);
+        if property.is_set() {
+            continue;
+        }
+        let message = format!(
+            "Sanity check failed: missing required attribute [{req_attr}] on <{element_name}>."
+        );
+        let rule_id =
+            tag_to_attribute_rule_id(element_name.as_str(), req_attr).unwrap_or("SANITY_CHECK");
+        issues.push(SbmlIssue::new(rule_id, xml_element, message));
+    }
+}
+
 /// Resolve tag name to attribute consistency rule. These are used when testing for missing,
 /// required, or undeclared optional attributes.
 fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static str> {
@@ -787,6 +966,7 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
             "version" => Some("20103"),
             _ => Some("20108"),
         },
+        "model" if attr_name == "fbc:strict" => Some("fbc-20209"),
         "model" => Some("20222"),
         "listOfFunctionDefinitions" => Some("20223"),
         "listOfUnitDefinitions" => Some("20224"),
@@ -826,7 +1006,11 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         "algebraicRule" => Some("20910"),
         "constraint" => Some("21009"),
         "reaction" => match attr_name {
-            "lowerFluxBound" | "upperFluxBound" => Some("fbc-20703"),
+            //  Rule `fbc-20703` is the data type of the *lower* bound alone; the upper bound states
+            //  the same constraint in `fbc-20704`, which this crate's rule table does not hold, so
+            //  the arm names the rule whose sentence it is (`review-notes.md` records the missing
+            //  one and the corpus's `fbc-20704` documents).
+            "lowerFluxBound" => Some("fbc-20703"),
             _ => Some("21110"),
         },
         // groups package. A class of the package states its core half and its package half in two
@@ -883,9 +1067,9 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         // The *list* elements of a package, whose own rule covers both halves of the constraint
         // ("no other attributes from the SBML Level 3 Core namespace **or** the package
         // namespace"): the report of an attribute the element does not permit is the element's rule
-        // whichever namespace the attribute is in. `objective` and its siblings are different: their
-        // core half and their package half are separate rules, and only the package half is mapped
-        // here (the core half is an open cut point of the unit's report).
+        // whichever namespace the attribute is in, so one answer per element is right. The classes
+        // below are the other shape - a Core half and a package half in two rules each - and their
+        // rows are two-armed for that reason.
         "listOfFluxObjectives" => Some("fbc-20509"),
         "listOfFluxBounds" => Some("fbc-20205"),
         "listOfObjectives" => Some("fbc-20206"),
@@ -1001,21 +1185,72 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
         "listOfQualitativeSpecies" => Some("qual-20205"),
         "listOfTransitions" => Some("qual-20206"),
         "listOfOutputs" => Some("qual-20411"),
-        //fbc package
-        "objective" => Some("fbc-20503"),
+        // fbc package. The classes state their attribute set in the same two halves the Layout
+        // package's do, so their rows are two-armed in the same way: `fbc-20501` is "an
+        // `Objective` may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`;
+        // no other attributes from the SBML Level 3 Core namespaces are permitted" and `fbc-20503`
+        // is the Flux Balance Constraints half ("must have `fbc:id` and `fbc:type`, and may have
+        // the optional attribute `fbc:name`") - and so on for a `fluxObjective`
+        // (`fbc-20601`/`fbc-20603`), a `geneProductRef` (`fbc-20901`/`fbc-20903`) and a
+        // `geneProduct` (`fbc-21201`/`fbc-21203`). A *list* row keeps a single answer, because its
+        // own rule covers both halves in one sentence (`fbc-20206` for `listOfObjectives`): the
+        // convention the Layout rows above state.
+        //
+        // `geneProductAssociation` keeps a single answer as well, and for a different reason: this
+        // crate implements no check of its Core half (`fbc-20801`), so the map leaves that report
+        // where the previous shape put it. `review-notes.md` records the missing rule, and the
+        // `KnownDifference` for `fbc-20801/fbc-20801-fail-01-01` documents the current answer
+        // until it lands.
+        "objective" => match attr_name {
+            name if name.starts_with("fbc:") => Some("fbc-20503"),
+            _ => Some("fbc-20501"),
+        },
         "geneProductAssociation" => Some("fbc-20803"),
-        "fluxObjective" => Some("fbc-20603"),
-        "geneProductRef" => Some("fbc-20903"),
-        "geneProduct" => Some("fbc-21203"),
-        //qual package
-        "qualitativeSpecies" => Some("qual-20303"),
-        "transition" => Some("qual-20403"),
+        "fluxObjective" => match attr_name {
+            name if name.starts_with("fbc:") => Some("fbc-20603"),
+            _ => Some("fbc-20601"),
+        },
+        "geneProductRef" => match attr_name {
+            name if name.starts_with("fbc:") => Some("fbc-20903"),
+            _ => Some("fbc-20901"),
+        },
+        "geneProduct" => match attr_name {
+            name if name.starts_with("fbc:") => Some("fbc-21203"),
+            _ => Some("fbc-21201"),
+        },
+        // qual package, the same shape: `qual-20301` is the Core half of a `qualitativeSpecies`
+        // ("may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`; no other
+        // attributes from the SBML Level 3 Core namespaces are permitted") and `qual-20303` the
+        // Qualitative Models half - and so on for a `transition` (`qual-20401`/`qual-20403`), an
+        // `input` (`qual-20501`/`qual-20503`), an `output` (`qual-20601`/`qual-20603`), a
+        // `defaultTerm` (`qual-20701`/`qual-20703`) and a `functionTerm` (`qual-20801`/`qual-20803`).
+        // The three `listOf*` rows keep a single answer for the reason `fbc-20206` does.
+        "qualitativeSpecies" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20303"),
+            _ => Some("qual-20301"),
+        },
+        "transition" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20403"),
+            _ => Some("qual-20401"),
+        },
         "listOfInputs" => Some("qual-20410"),
         "listOfFunctionTerms" => Some("qual-20412"),
-        "input" => Some("qual-20503"),
-        "output" => Some("qual-20603"),
-        "defaultTerm" => Some("qual-20703"),
-        "functionTerm" => Some("qual-20803"),
+        "input" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20503"),
+            _ => Some("qual-20501"),
+        },
+        "output" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20603"),
+            _ => Some("qual-20601"),
+        },
+        "defaultTerm" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20703"),
+            _ => Some("qual-20701"),
+        },
+        "functionTerm" => match attr_name {
+            name if name.starts_with("qual:") => Some("qual-20803"),
+            _ => Some("qual-20801"),
+        },
         // layout package. The appendix states the attribute set of a class in two rules: the core
         // half ("may have the optional SBML Level 3 Core attributes metaid and sboTerm; no other
         // attributes from the SBML Level 3 Core namespace are permitted", `layout-20602` for a
@@ -1089,6 +1324,28 @@ fn tag_to_attribute_rule_id(tag_name: &str, attr_name: &str) -> Option<&'static 
     }
 }
 
+/// Whether the child of `xml_element` in `child_namespace` is reported by the element check of a
+/// variant, so that the content-model map of [`validate_allowed_children`] must stay silent.
+///
+/// One element of the Layout package has two content models: `<curveSegment>` is a `LineSegment` or
+/// a `CubicBezier`, and only the `xsi:type` attribute says which. The two rules that state the
+/// content models (`layout-21503` and `layout-21603`) each name the points their variant requires
+/// and then forbid every other element of the Layout namespace, and
+/// [`crate::layout::validation::curve`] reads the discriminator and reports them. The map below is
+/// keyed on the tag name alone, so it cannot tell the variants apart - and its answer for a Segment
+/// child in the Layout namespace would be the same defect a second time, under the general rule
+/// `10102`. The variant's rule is the one whose text names the case (a stray Layout child), so the
+/// report belongs to it.
+///
+/// The exemption is deliberately namespace-scoped: a child of a curve segment in the *core* or in a
+/// foreign namespace is not something `layout-21503` speaks about (the rule permits the core
+/// subobjects a segment may carry, and a foreign element is that namespace's business), so it keeps
+/// the report the map gives it.
+fn child_is_reported_by_the_element_check(xml_element: &XmlElement, child_namespace: &str) -> bool {
+    xml_element.has_name("curveSegment", URL_PACKAGE_LAYOUT)
+        && crate::constants::namespaces::is_package_namespace_of(child_namespace, "layout")
+}
+
 /// Similar to [tag_to_attribute_rule_id], resolves a tag name into a rule ID which specifies
 /// what child elements are allowed for that particular element.
 fn allowed_child_rule_id(tag_name: &str, child_namespace: &str) -> Option<&'static str> {
@@ -1121,8 +1378,10 @@ fn allowed_child_rule_id(tag_name: &str, child_namespace: &str) -> Option<&'stat
         // namespaces in one sentence (the containers, the point names and `dimensions`) or that
         // have no package half at all (the Layout class itself) fall through to it. A
         // `curveSegment` has no row here either: its two variants state different rules
-        // (`layout-21503`, `layout-21603`) and only the `xsi:type` discriminator says which
-        // variant an element is, so the check in `layout::validation::curve` owns its children.
+        // (`layout-21503`, `layout-21603`), only the `xsi:type` discriminator says which variant an
+        // element is, and the check in `layout::validation::curve` owns its children - which is why
+        // `validate_allowed_children` asks
+        // [`child_is_reported_by_the_element_check`] before it reads this map.
         match tag_name {
             "graphicalObject" => return Some("layout-20403"),
             "compartmentGlyph" => return Some("layout-20503"),
@@ -1469,13 +1728,17 @@ fn tag_to_required_child_rule_id(tag_name: &str) -> Option<&'static str> {
         // exactly one MathML math element", and the same id reports the required half and the unique
         // half of that sentence.
         "index" => Some("arrays-20306"),
-        // fbc: the one required child of the package. Rule `fbc-20506` says an `Objective` "may
+        // fbc: the required children of the package. Rule `fbc-20506` says an `Objective` "may
         // contain one and only one instance of the ListOfFluxObjectives elements", which is the
         // requirement the `REQUIRED_CHILDREN` row of an objective states, and the same id reports
-        // the required half and the unique half of that sentence. The two gene product containers
-        // state no numbered rule of their own (no `fbc-2XXXX` id says a `listOfObjectives` or a
-        // `listOfGeneProducts` must not be empty), so their missing item keeps the generic report.
+        // the required half and the unique half of that sentence. Rule `fbc-20507` then says that
+        // the list "within an Objective object must not be empty", which is the row of the list
+        // itself: a list that is present but carries no fluxObjective is reported under it. The two
+        // gene product containers state no numbered rule of their own (no `fbc-2XXXX` id says a
+        // `listOfObjectives` or a `listOfGeneProducts` must not be empty), so their missing item
+        // keeps the generic report.
         "objective" => Some("fbc-20506"),
+        "listOfFluxObjectives" => Some("fbc-20507"),
         _ => None,
     }
 }
@@ -1511,6 +1774,12 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
         ("model", "listOfGeneProducts")
         | ("model", "listOfObjectives")
         | ("model", "listOfUserDefinedConstraints") => Some("fbc-20201"),
+        //  Version 1 and Version 2's third FBC container, `listOfFluxBounds`, has no arm here: the
+        //  name is not in the `model` rows of the child tables at all (the container has no typed
+        //  class, and its item `fluxBound` has no element table - `review-notes.md` records both),
+        //  so `validate_unique_children` never counts it. The count is the package's document
+        //  pass's (`crate::constraint::validation`), which reaches the container for the same reason
+        //  it reaches the container's attribute set.
         ("model", "listOfTransitions") | ("model", "listOfQualitativeSpecies") => {
             Some("qual-20201")
         }
@@ -1778,6 +2047,95 @@ mod tests {
         );
         assert!(l3v2.contains("21110"), "Version 2 forbids `fast`: {l3v2:?}");
         assert!(!l3v2.contains("21109"), "Version 2 has no 21109: {l3v2:?}");
+    }
+
+    /// A `<unit>` whose `kind` is not a base unit reports rule `20410`, and the set of base units is
+    /// the *document's* set: the row that types the attribute is one row of the element table, but
+    /// the tokens it admits are a version delta
+    /// ([`crate::constants::deltas::ATTRIBUTE_VALUE_DELTAS`]).
+    ///
+    /// Both directions are pinned for each version, because a check that reports a legal document is
+    /// worse than the missing rule it replaces: `litre` and `metre` are the spellings of Level 2 *and*
+    /// of Level 3, `Celsius` is a Level 2 Version 1 value only, and `avogadro` enters in Level 3. The
+    /// corpus states the same table (`syntactic/20410`): `20410-fail-01-03` writes `meter` under
+    /// Level 2 Version 1, `-01-04` writes `liter` under Level 2 Version 2, `-01-20` and `-01-24` write
+    /// `avogadro` under Level 2 Versions 4 and 5, and `20410-pass-00-02`/`-00-03` write `liter` and
+    /// `meter` under Level 1, which the crate does not model.
+    #[test]
+    fn a_unit_kind_is_reported_under_the_base_units_of_its_own_version() {
+        // `kind` is the only part of the fixture that varies: the rest is a unit definition that
+        // satisfies every other rule of its version.
+        let document = |namespace: &str, level: u32, version: u32, kind: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="{namespace}" level="{level}" version="{version}">
+  <model>
+    <listOfUnitDefinitions>
+      <unitDefinition id="u">
+        <listOfUnits>
+          <unit kind="{kind}" exponent="1" scale="0" multiplier="1"/>
+        </listOfUnits>
+      </unitDefinition>
+    </listOfUnitDefinitions>
+  </model>
+</sbml>"#
+            )
+        };
+        const L2V1: &str = "http://www.sbml.org/sbml/level2";
+        const L2V2: &str = "http://www.sbml.org/sbml/level2/version2";
+        const L2V4: &str = "http://www.sbml.org/sbml/level2/version4";
+        const L3V1: &str = "http://www.sbml.org/sbml/level3/version1/core";
+        const L3V2: &str = "http://www.sbml.org/sbml/level3/version2/core";
+
+        // The value that is a base unit of no version, and the one that is a base unit of every
+        // version of Level 3: the report and its control.
+        let reported = rules_of(&document(L3V2, 3, 2, "gg"));
+        assert!(
+            reported.contains("20410"),
+            "`gg` is no base unit: {reported:?}"
+        );
+        assert!(
+            !reported.contains("SANITY_CHECK"),
+            "the specification states the rule, so the lint is not the report: {reported:?}"
+        );
+        for kind in ["mole", "litre", "metre", "avogadro", "dimensionless"] {
+            let rules = rules_of(&document(L3V2, 3, 2, kind));
+            assert!(
+                rules.is_empty(),
+                "`{kind}` is a base unit of Level 3 Version 2: {rules:?}"
+            );
+        }
+        assert!(
+            rules_of(&document(L3V1, 3, 1, "avogadro")).is_empty(),
+            "Level 3 Version 1 has the same 33 base units as Version 2"
+        );
+
+        // Level 2 spells the two spellings of the corpus the same way Level 3 does, and adds the one
+        // the crate cannot take from its `BaseUnit` type.
+        for (namespace, level, version, kind, is_legal) in [
+            (L2V1, 2, 1, "metre", true),
+            (L2V1, 2, 1, "litre", true),
+            (L2V1, 2, 1, "celsius", true),
+            (L2V4, 2, 4, "metre", true),
+            (L2V1, 2, 1, "Celsius", true),
+            (L2V1, 2, 1, "CELSIUS", false),
+            (L2V4, 2, 4, "MOLE", false),
+            (L2V1, 2, 1, "meter", false),
+            (L2V1, 2, 1, "liter", false),
+            (L2V1, 2, 1, "avogadro", false),
+            (L2V2, 2, 2, "avogadro", false),
+            (L2V2, 2, 2, "Celsius", false),
+            (L2V4, 2, 4, "liter", false),
+            (L3V2, 3, 2, "liter", false),
+            (L3V2, 3, 2, "meter", false),
+        ] {
+            let rules = rules_of(&document(namespace, level, version, kind));
+            assert_eq!(
+                rules.contains("20410"),
+                !is_legal,
+                "`{kind}` in Level {level} Version {version}: {rules:?}"
+            );
+        }
     }
 
     /// The Level 2 `species@charge` is still typed, by the delta row, and it reports the library's

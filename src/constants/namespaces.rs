@@ -185,6 +185,14 @@ pub const URL_PACKAGE_QUAL: &str = "http://www.sbml.org/sbml/level3/version1/qua
 /// The namespace URL of the **FBC** package (Version 2), which this crate writes with.
 pub const URL_PACKAGE_FBC: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version2";
 
+/// The namespace URL of the **FBC** package, Version 3.
+///
+/// The version whose validation appendix states the package's Version 3 rules, `fbc-20304` among
+/// them; the version this crate writes with is [`URL_PACKAGE_FBC`], so a row of the value-rule
+/// table that quotes a Version 3 sentence names this URL rather than [`NS_FBC`] (see
+/// [`crate::constants::package_value_rules`]).
+pub const URL_PACKAGE_FBC_V3: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version3";
+
 /// The accepted namespace URL set of the **FBC** package, one entry per published version.
 ///
 /// A package is identified by the URL of its namespace, and a package *version* has its own URL: a
@@ -212,7 +220,7 @@ pub const URL_PACKAGE_FBC: &str = "http://www.sbml.org/sbml/level3/version1/fbc/
 pub const FBC_NAMESPACE_URLS: &[&str] = &[
     "http://www.sbml.org/sbml/level3/version1/fbc/version1",
     URL_PACKAGE_FBC,
-    "http://www.sbml.org/sbml/level3/version1/fbc/version3",
+    URL_PACKAGE_FBC_V3,
 ];
 
 /// The accepted namespace URL set of the **Layout** package.
@@ -490,14 +498,20 @@ pub const NS_QUAL: Namespace = ("qual", URL_PACKAGE_QUAL);
 /// `comp:` element or attribute is written with.
 pub const NS_COMP: Namespace = ("comp", URL_PACKAGE_COMP);
 
-/// Whether the document that owns `element` uses the package version the crate models, i.e. binds
-/// one of the namespace URLs of that package whose name the tables use.
+/// Whether the document that owns `element` uses the package version whose *tables* this crate
+/// holds, i.e. binds one of the namespace URLs of that package whose name the tables use.
 ///
 /// A document that declares no version of the package at all counts as using the modelled one: the
 /// callers have already established that the package is declared (through
 /// [`declared_package_prefix`](crate::Sbml::declared_package_prefix), which accepts every published
 /// version), and a package bound under a prefix other than the conventional one is still the
 /// package.
+///
+/// The one caller is the typed-view gate of the type check (`type_check::namespace_is_live`), which
+/// asks whether an attribute of the package may be required or typed as this crate's tables require
+/// and type it. It is *not* the question "is the document bound by this rule": a package's value
+/// rules reach every published version of the package except the rules the document's own version's
+/// appendix leaves out, which is `crate::constants::packages::is_withdrawn`.
 pub(crate) fn uses_modelled_package_version(
     xml_element: &crate::xml::XmlElement,
     namespace: crate::xml::Namespace,

@@ -39,13 +39,33 @@
 //! deprecated `sbaseRef` spelling of the comp element has no element-table rows and therefore no
 //! rows here either (see `crate::comp`).
 //!
-//! The rows apply to the namespace URL the crate writes with, which is the URL of the package
-//! version whose specification the row quotes. A document that binds another published version of
-//! the same package is that version's business, exactly as in the element tables.
+//! ## Which versions of a package a row reaches
+//!
+//! A package states the same rules in every version of itself, and its appendix says so where it
+//! does not: a version that drops a rule heads the rule with a sentence saying it does not apply to
+//! that version. This table therefore states each rule **once** and lets the *document's own*
+//! version decide whether it applies:
+//!
+//!  * a row reaches every published version of its package, whatever namespace URL the document
+//!    writes the attribute in (a document that binds FBC Version 1 keeps `fbc:type` in the Version 1
+//!    URL and is still bound by the rule);
+//!  * except a rule the document's own version leaves out. comp Version 2 removes six rules and
+//!    Flux Balance Constraints Version 3 retires four, and
+//!    [`crate::constants::packages::is_withdrawn`] is that table: reporting a withdrawn rule would
+//!    name a rule the document's own specification does not state.
+//!
+//! [`AttributeValueRule::package`] names the version whose text the row quotes, and that matters in
+//! one case: a rule only a *later* version states reaches that version alone, because the earlier
+//! versions state the same constraint in a rule of their own. `fbc-20304` ("the attribute
+//! `fbc:charge` on a Species must have a value of data type double") is Flux Balance Constraints
+//! **Version 3**'s sentence, and Version 1 and Version 2 state the constraint as data type
+//! *integer* (`fbc-20302`, which Version 3 retires). The crate checks the Version 3 sentence only,
+//! so `fbc-20302` has no row and a Version 1 or Version 2 document gets no report for a `fbc:charge`
+//! that is not an integer.
 
 use crate::constants::namespaces::{
-    namespace_of_prefix, separate_prefix_name, Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN,
-    NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI, NS_QUAL, NS_REQ,
+    separate_prefix_name, Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS,
+    NS_LAYOUT, NS_MULTI, NS_QUAL, NS_REQ, URL_PACKAGE_FBC_V3,
 };
 use crate::core::validation::{
     matches_sid_pattern, matches_unit_sid_pattern, matches_xml_id_pattern,
@@ -143,7 +163,14 @@ pub(crate) struct AttributeValueRule {
     pub(crate) elements: &'static [&'static str],
     /// The attribute, spelled with the package's conventional prefix (`qual:maxLevel`).
     pub(crate) attribute: &'static str,
-    /// The package namespace the attribute lives in.
+    /// The package namespace the row's attribute lives in, as `(prefix, URL)`.
+    ///
+    /// The URL is the one whose specification states the rule. A rule reaches *every published
+    /// version* of its package - a document that writes `fbc:type` in the Version 1 URL is checked
+    /// by the row whose sentence is Version 2's - so the URL is not a filter on the document: it
+    /// names the text the row quotes, and a row that quotes a version this crate does not model
+    /// reaches that version alone (see `rule_applies`). Every row but `fbc-20304` names the version
+    /// this crate writes with ([`NS_FBC`], [`NS_QUAL`], …).
     pub(crate) package: Namespace,
     /// The specification rule.
     pub(crate) rule: &'static str,
@@ -320,6 +347,45 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         package: NS_FBC,
         rule: "fbc-20607",
         requirement: "The value of the attribute 'fbc:coefficient' of a <fluxObjective> object must conform to the syntax of the SBML data type 'double'.",
+        constraint: ValueConstraint::Double,
+    },
+    // Rule `fbc-20703` is the data type of one bound of a reaction: "The attribute
+    // 'fbc:lowerFluxBound' of a Reaction must be of the data type SIdRef." The `SIdRef` lexical
+    // space is the `SId` one (`matches_sid_pattern`), which is why the row is here and not in
+    // `attribute_type_rules`: the typed read of an `SId` answers `None` for a value that does not
+    // parse, so no accessor can tell `fbc:lowerFluxBound="64"` from an absent attribute, and the
+    // corpus's `fbc-20703-fail-01-01-fbc-20705` and `-01-02-fbc-20705` are exactly that value.
+    //
+    // The *upper* bound states the same constraint in its own rule, `fbc-20704` ("The attribute
+    // 'fbc:upperFluxBound' ... must be of the data type SIdRef"), which this crate's rule table does
+    // not hold; `review-notes.md` records the missing rule, and the corpus's `fbc-20704` directory
+    // holds the two documents that expect it. The map arm in `type_check::tag_to_attribute_rule_id`
+    // names the lower bound alone for the same reason.
+    AttributeValueRule {
+        elements: &["reaction"],
+        attribute: "fbc:lowerFluxBound",
+        package: NS_FBC,
+        rule: "fbc-20703",
+        requirement: "The attribute 'fbc:lowerFluxBound' of a <reaction> must be of the data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    // The one row of this table that names a package version other than the one the crate writes
+    // with, and the reason is in the rule: `fbc-20304` ("The attribute 'fbc:charge' on a Species
+    // must have a value of data type double", Version 3 appendix) is stated by Flux Balance
+    // Constraints **Version 3**, while Version 1 and Version 2 state the *integer* rule instead
+    // (`fbc-20302`, whose Version 3 appendix entry says "This validation rule does not apply in Flux
+    // Balance Constraints Version~3"). `NS_FBC` is the Version 2 URL, so a row that named it would
+    // be quoting a Version 3 sentence under a namespace whose appendix does not state it - and it
+    // would report the wrong rule for a Version 2 document, where a value such as `2.5` is an
+    // integer violation rather than a double one. The row names `URL_PACKAGE_FBC_V3`, so it
+    // applies to the documents that bind Version 3 and to no other; see the module documentation
+    // for the reach a row has.
+    AttributeValueRule {
+        elements: &["species"],
+        attribute: "fbc:charge",
+        package: ("fbc", URL_PACKAGE_FBC_V3),
+        rule: "fbc-20304",
+        requirement: "The attribute 'fbc:charge' on a Species must have a value of data type double.",
         constraint: ValueConstraint::Double,
     },
     // Layout: the rule names a `<point>` element, and the schema has five of them (`Point` is the
@@ -943,12 +1009,22 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // rule (`distrib-10303`) and the `definitionURL` rule (`distrib-20309`) are `xs:string` and have
     // no row: no XML text violates them, and the crate's only string matcher rejects characters
     // `xs:string` admits (see `crate::distrib` for that count).
+    //
+    //  The elements are every class the package gives a `distrib:id`: the four the release's
+    //  appendix names in rule `distrib-10301` (`ListOfUncertainties`, `Uncertainty`, `UncertParameter`,
+    //  `UncertSpan`), plus `distribInput`, which is the draft schema's class and carries the same
+    //  attribute in the same identifier space (the document pass already checks its uniqueness under
+    //  `distrib-10301` for that reason; see `crate::distrib`). Rule `distrib-10302` itself is about
+    //  the attribute and not about a class ("The value of a `distrib:id` must conform to the syntax
+    //  of the SBML data type `SId`"), so a class the package types gets the syntax check.
     AttributeValueRule {
         elements: &[
+            "listOfUncertainties",
             "uncertainty",
             "uncertParameter",
             "uncertSpan",
             "listOfUncertParameters",
+            "distribInput",
         ],
         attribute: "distrib:id",
         package: NS_DISTRIB,
@@ -1228,28 +1304,67 @@ fn spec_double(value: &str) -> bool {
     matches!(value, "INF" | "-INF" | "NaN")
 }
 
-/// The message of `rule` for `element`, or `None` when the rule's attribute is absent from the
-/// element or its value satisfies the rule.
+/// Whether the document that owns `element` is bound by `rule`.
 ///
-/// The attribute is the one `rule` names, in the namespace of the package the row belongs to, so a
-/// document that writes the attribute under another prefix but the same URL is still checked. No
-/// declaration of the package is required: the row is about a value that is in the package's
-/// namespace, and a document that writes such a value without declaring the package is that
-/// package's document as far as the value is concerned.
+/// A package's rules reach every published version of the package, because the versions of a
+/// package state the same rules with the exception of the ones an appendix leaves out. Two things
+/// narrow that:
+///
+///  * the version the document binds can *leave the rule out*: comp Version 2 removes six rules and
+///    Flux Balance Constraints Version 3 retires four, and each states so in its appendix
+///    ([`crate::constants::packages::is_withdrawn`]). A document of such a version is not bound by
+///    the rule, so reporting it would name a rule the document's own specification does not state;
+///  * a row whose sentence comes from a version this crate does not model states *that* version's
+///    text and reaches that version alone. `fbc-20304` is the case the rule table has: it is Flux
+///    Balance Constraints Version 3's "must have a value of data type double", where Version 1 and
+///    Version 2 state the same constraint as "data type integer" (`fbc-20302`, which Version 3
+///    retires). Applying the later sentence to an earlier version's document would report a rule
+///    that version does not have, which is the same mistake in the other direction.
+fn rule_applies(element: &XmlElement, rule: &AttributeValueRule) -> bool {
+    let (prefix, url) = rule.package;
+    if crate::constants::packages::is_withdrawn_for_element(element, rule.package, rule.rule) {
+        return false;
+    }
+    // A row whose URL is the modelled one states the modelled version's text, and the modelled
+    // version's text is the crate's reading of the package as a whole, so it reaches every published
+    // version of the package that does not leave the rule out. A document that declares no version
+    // of the package at all is bound by no appendix of it either, and such a document is still
+    // reported as it always was.
+    crate::constants::packages::modelled_url_of(prefix) == Some(url)
+        || crate::constants::namespaces::document_package_namespace_for(
+            element.element(),
+            rule.package,
+        )
+        .1 == url
+}
+
+/// The message of `rule` for `element`, or `None` when the rule does not reach the document that
+/// owns `element`, when the element does not carry the rule's attribute, or when the attribute's
+/// value satisfies the rule.
+///
+/// The attribute is the one `rule` names, in any published namespace of the package the row belongs
+/// to, so a document that writes the attribute under another prefix or in another published version
+/// of the package's namespace is still checked. No declaration of the package is required: the row
+/// is about a value that is in the package's namespace, and a document that writes such a value
+/// without declaring the package is that package's document as far as the value is concerned. Which
+/// version's appendix binds the document - and therefore which of these rules it leaves out - is
+/// [`rule_applies`].
 fn row_violation(element: &XmlElement, rule: &AttributeValueRule) -> Option<String> {
     let (prefix, name) = separate_prefix_name(rule.attribute);
     if rule.package.0 != prefix {
         return None;
     }
-    let namespace = namespace_of_prefix(prefix);
     let attributes = element.attributes();
     let value = attributes.iter().find_map(|(attribute, value)| {
         (attribute.local_name_str() == name
-            && attribute
-                .namespace()
-                .is_some_and(|it| it.uri() == namespace.1))
+            && attribute.namespace().is_some_and(|it| {
+                crate::constants::namespaces::is_package_namespace_of(it.uri(), prefix)
+            }))
         .then(|| value.as_str())
     })?;
+    if !rule_applies(element, rule) {
+        return None;
+    }
     if satisfies(&rule.constraint, value) {
         return None;
     }
@@ -1338,6 +1453,18 @@ mod tests {
                 "`{}` is not an attribute of the package it names",
                 rule.attribute
             );
+            // The URL the row names is a *published* namespace of that package: a mistyped URL would
+            // make the row inert, because the pass matches the attribute's namespace against it.
+            assert!(
+                crate::constants::namespaces::is_package_namespace_of(
+                    rule.package.1,
+                    rule.package.0
+                ),
+                "`{}` names the namespace `{}`, which is no published namespace of the package `{}`",
+                rule.attribute,
+                rule.package.1,
+                rule.package.0
+            );
         }
     }
 
@@ -1352,6 +1479,89 @@ mod tests {
         assert_one("fbc-20607", "fluxObjective", &fbc_document());
         assert_one("qual-20307", "qualitativeSpecies", &qual_document());
         assert_one("comp-20608", "submodel", &comp_document());
+    }
+
+    /// A rule reaches every published version of its package except the ones whose appendix
+    /// withdraws it, and the comp package is the case the corpus cannot show.
+    ///
+    /// No comp Version 2 document exists in the corpus (zero of them bind the `comp/version2` URL),
+    /// so comp Version 2's six withdrawals are pinned here instead: the same document reports
+    /// `comp-10304` when it binds Version 1 and nothing when it binds Version 2, while a rule
+    /// Version 2 keeps is reported on both - so the silence is the withdrawal and not a package the
+    /// checks never reach.
+    #[test]
+    fn a_withdrawn_rule_does_not_reach_the_version_that_removed_it() {
+        let comp_v1 = "http://www.sbml.org/sbml/level3/version1/comp/version1";
+        let comp_v2 = "http://www.sbml.org/sbml/level3/version2/comp/version2";
+        // A submodel whose `comp:id` is no `SId` (rule `comp-10304` in Version 1, removed in
+        // Version 2) and whose `comp:modelRef` is no `SId` either (`comp-20608`, which both versions
+        // state).
+        let document = |version: &str| {
+            format!(
+                r#"<sbml xmlns="{core}" level="3" version="1"
+                         xmlns:comp="{version}" comp:required="true">
+                     <model id="m">
+                       <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                       <comp:listOfSubmodels>
+                         <comp:submodel comp:id="1not an identifier"
+                                        comp:modelRef="also not an identifier"/>
+                       </comp:listOfSubmodels>
+                     </model>
+                   </sbml>"#,
+                core = crate::URL_SBML_CORE,
+            )
+        };
+        for (version, withdrawn) in [(comp_v1, false), (comp_v2, true)] {
+            let reported = rules_of(&document(version));
+            assert_eq!(
+                reported.contains("comp-10304"),
+                !withdrawn,
+                "`comp-10304` of a document that binds {version}: {reported:?}"
+            );
+            assert!(
+                reported.contains("comp-20608"),
+                "the rule Version 2 keeps must be reported in both versions ({version}):                  {reported:?}"
+            );
+        }
+    }
+
+    /// `fbc-20304` is stated by Flux Balance Constraints **Version 3**, so its row applies to the
+    /// documents that bind Version 3 and to no other.
+    ///
+    /// The same attribute is an *integer* in Version 1 and Version 2 (`fbc-20302`, which the Version
+    /// 3 appendix retires), and the crate does not check that rule, so a Version 1 or Version 2
+    /// document gets no `fbc-20304` report - reporting one would name a rule its own version of the
+    /// package does not state, which is the boundary `crate::constants::package_value_rules` states
+    /// in its module documentation.
+    #[test]
+    fn fbc_20304_applies_to_the_version_of_the_package_that_states_it() {
+        assert_one(
+            "fbc-20304",
+            "species",
+            &fbc_charge_document(crate::constants::namespaces::URL_PACKAGE_FBC_V3, "abc"),
+        );
+        for version in crate::constants::namespaces::FBC_NAMESPACE_URLS
+            .iter()
+            .filter(|it| **it != crate::constants::namespaces::URL_PACKAGE_FBC_V3)
+        {
+            let reported = rules_of(&fbc_charge_document(version, "abc"));
+            assert!(
+                !reported.contains("fbc-20304"),
+                "a document that binds {version} must not report the Version 3 rule: {reported:?}"
+            );
+        }
+        // Every value the rule admits - a fraction, a whole number and a negative one - is clean in
+        // the version that states the rule.
+        for value in ["2.5", "2", "-3.25"] {
+            let reported = rules_of(&fbc_charge_document(
+                crate::constants::namespaces::URL_PACKAGE_FBC_V3,
+                value,
+            ));
+            assert!(
+                reported.is_empty(),
+                "`fbc:charge=\"{value}\"` is a double and must not be reported: {reported:?}"
+            );
+        }
     }
 
     /// Every row of the identifier syntaxes fires on a document that breaks it.
@@ -1452,6 +1662,23 @@ mod tests {
                </model>
              </sbml>"#,
             &[("fbc-20210", 1), ("fbc-20505", 1), ("fbc-20607", 1)],
+        ),
+        // fbc: the one value rule the package states in Version 3 alone, in a document that binds
+        // Version 3 (the other two versions state the integer rule instead; see the test above).
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version3"
+                 level="3" version="1" fbc:required="false">
+               <model id="m" fbc:strict="false">
+                 <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                 <listOfSpecies>
+                   <species id="s" compartment="c" initialAmount="1" constant="false"
+                            hasOnlySubstanceUnits="false" boundaryCondition="false"
+                            fbc:charge="two"/>
+                 </listOfSpecies>
+               </model>
+             </sbml>"#,
+            &[("fbc-20304", 1)],
         ),
         // groups: the data type of the declaration and the enumeration of a group's kind.
         (
@@ -1609,14 +1836,14 @@ mod tests {
     /// The table has the measured number of rows, so a row that is dropped fails a test instead of
     /// silently narrowing what the crate checks.
     ///
-    /// The count is 97 and not 93 rules: the two `layout` double rules are one row per attribute
-    /// (`layout-21204` and `layout-21704` three times each, one row per `x`, `y` and `z` and per
-    /// `width`, `height` and `depth`).
+    /// The count is one more than the number of rules the table states, because the two `layout`
+    /// double rules are one row per attribute (`layout-21204` and `layout-21704` three times each,
+    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 99 rows over 97 rules.
     #[test]
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             PACKAGE_VALUE_RULES.len(),
-            97,
+            99,
             "A row was added to or dropped from the value-rule table."
         );
     }
@@ -1754,6 +1981,30 @@ mod tests {
         )
     }
 
+    /// A model with one species whose `fbc:charge` is `value`, in the FBC version `version` (an URL
+    /// of [`FBC_NAMESPACE_URLS`]).
+    fn fbc_charge_document(version: &str, value: &str) -> String {
+        let strict = if version == crate::constants::namespaces::FBC_NAMESPACE_URLS[0] {
+            ""
+        } else {
+            r#"fbc:strict="false""#
+        };
+        format!(
+            r#"<sbml xmlns="{core}" level="3" version="2"
+                     xmlns:fbc="{version}" fbc:required="true">
+                 <model id="m" {strict}>
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <listOfSpecies>
+                     <species id="s" compartment="c" initialAmount="1" constant="false"
+                              hasOnlySubstanceUnits="false" boundaryCondition="false"
+                              fbc:charge="{value}"/>
+                   </listOfSpecies>
+                 </model>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+        )
+    }
+
     /// One document per element that carries an attribute whose syntax is an identifier.
     ///
     /// Between them they exercise every identifier row of the table; the documents are not valid
@@ -1830,6 +2081,18 @@ mod tests {
                    </multi:listOfInSpeciesTypeBonds>
                  </multi:speciesType>
                </multi:listOfSpeciesTypes>
+             </model>
+           </sbml>"#,
+        // the lower flux bound of a reaction, which must be an `SIdRef` (rule `fbc-20703`); the
+        // value rule is the only check of it, because the typed read of an `SId` answers "no value"
+        // for a value that does not parse
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version1"
+                 fbc:required="false">
+             <model id="m">
+               <listOfReactions>
+                 <reaction id="r" reversible="false" fbc:lowerFluxBound="64"/>
+               </listOfReactions>
              </model>
            </sbml>"#,
         // a dimension whose arrays:size is no SIdRef (the package's one identifier row)

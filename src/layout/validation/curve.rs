@@ -1,5 +1,5 @@
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{NS_LAYOUT, URL_PACKAGE_LAYOUT};
+use crate::constants::namespaces::{is_package_namespace_of, NS_LAYOUT, URL_PACKAGE_LAYOUT};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
 use crate::core::validation::{validate_list_of_objects, SbmlValidable};
@@ -233,9 +233,7 @@ fn curve_segment_problems(
     let children = xml_element.child_elements();
     let mut problems = Vec::new();
     for name in points {
-        let mut matching = children
-            .iter()
-            .filter(|child| child.tag_name().as_str() == *name);
+        let mut matching = children.iter().filter(|child| is_layout_point(child, name));
         if matching.next().is_none() {
             problems.push(CurveSegmentProblem::Missing(name));
         } else if matching.next().is_some() {
@@ -245,8 +243,7 @@ fn curve_segment_problems(
 
     for child in children {
         let name = child.tag_name();
-        if child.namespace_url().as_str() == URL_PACKAGE_LAYOUT && !points.contains(&name.as_str())
-        {
+        if is_layout_element(&child) && !points.contains(&name.as_str()) {
             problems.push(CurveSegmentProblem::NotPermitted(
                 child,
                 name.as_str().to_string(),
@@ -254,6 +251,27 @@ fn curve_segment_problems(
         }
     }
     problems
+}
+
+/// Whether `element` is an element of the Layout package, in whichever published version of it the
+/// document binds.
+fn is_layout_element(element: &XmlElement) -> bool {
+    element
+        .element()
+        .namespace()
+        .is_some_and(|it| is_package_namespace_of(it.uri(), "layout"))
+}
+
+/// Whether `element` is the Layout point named `name`.
+///
+/// A point is an element of the Layout namespace, so a foreign `<foo:start/>` is not one. Matching
+/// by tag name alone let such an element satisfy the requirement: the segment then carried no
+/// Layout `start` at all and `layout-21503` was not reported, while the foreign element was
+/// reported as an undefined element of its own namespace by the generic child check. The
+/// requirement is about the point the package defines, so only the package's own element can
+/// satisfy it.
+fn is_layout_point(element: &XmlElement, name: &str) -> bool {
+    element.tag_name().as_str() == name && is_layout_element(element)
 }
 
 /// ### Rule layout-21503

@@ -219,6 +219,41 @@ fn distrib_10302_reports_a_distrib_id_that_is_not_an_identifier() {
     assert_fires("distrib-10302", &text);
 }
 
+/// Rule `distrib-10302` is about the attribute, not about one class, so the `distrib:id` of the
+/// list of uncertainties and of the draft's `distribInput` are checked as well - with
+/// `distrib-10301` adding the list's identifier to the model's identifier space, the list is a
+/// class the package types.
+#[test]
+fn distrib_10302_reports_a_distrib_id_of_the_list_of_uncertainties() {
+    let text = document(
+        r#"<listOfParameters><parameter id="q" value="1" constant="true">
+             <distrib:listOfUncertainties distrib:id="1bad">
+               <distrib:uncertainty>
+                 <distrib:uncertParameter distrib:type="mean" distrib:value="1"/>
+               </distrib:uncertainty>
+             </distrib:listOfUncertainties>
+           </parameter></listOfParameters>"#,
+    );
+    assert_fires("distrib-10302", &text);
+}
+
+/// The draft schema's `distribInput` carries the same attribute in the same identifier space, so its
+/// syntax is checked under the same rule.
+#[test]
+fn distrib_10302_reports_a_distrib_id_of_a_distrib_input() {
+    let text = document(
+        r#"<listOfFunctionDefinitions><functionDefinition id="f">
+             <math xmlns="http://www.w3.org/1998/Math/MathML"><ci> x </ci></math>
+             <distrib:drawFromDistribution>
+               <distrib:listOfDistribInputs>
+                 <distrib:distribInput distrib:id="1bad" distrib:index="0"/>
+               </distrib:listOfDistribInputs>
+             </distrib:drawFromDistribution>
+           </functionDefinition></listOfFunctionDefinitions>"#,
+    );
+    assert_fires("distrib-10302", &text);
+}
+
 // ------------------------------------------------------------------------------------------
 // The declaration of the package on the root
 // ------------------------------------------------------------------------------------------

@@ -106,7 +106,7 @@
 //! | reason | rules |
 //! | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `multi-10101`, `multi-10102`: the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer |
-//! | the value is `xs:string`, so no XML text violates it | `multi-10303`: it states that a name attribute "must always conform to the syntax of type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; the id is documented as disabled in `validated-rules.txt` for that reason |
+//! | the value is `xs:string`, so no XML text violates it | `multi-10303`: it states that a name attribute "must always conform to the syntax of type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; the id is not in `validated-rules.txt` at all (the module's tests pin that an unchecked id stays out of the file) |
 //! | the appendix sentence and the suite's document state different conditions | `multi-21215`: the appendix requires `multi:relation="and"` only when some involved feature type occurs more than once, which would report `multi-10308-pass-00-01` and `multi-21407-pass-00-01`; the suite's `multi-21215-fail-01-01` instead requires the converse (a type that occurs more than once forces `and`), which is libSBML's behaviour. The crate follows the appendix and does not report the document |
 //!
 //! The rules of this group are the ones a *second* element is needed for, and the pass reports them:

@@ -466,14 +466,6 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
                  on it at all; the suite's file lists the rule the version 3 document breaks.",
     },
     KnownDifference {
-        rule: "fbc-20716",
-        document: "fbc-20716/fbc-20716-fail-01-02-sev2-l3v1.xml",
-        direction: DifferenceDirection::Missed,
-        reason: "The document declares the Flux Balance Constraints *version 3* namespace, which \
-                 this crate does not model (it models version 2), so the package's checks are not run \
-                 on it at all; the suite's file lists the rule the version 3 document breaks.",
-    },
-    KnownDifference {
         rule: "fbc-20805",
         document: "fbc-20805/fbc-20805-fail-01-05-sev2-l3v1.xml",
         direction: DifferenceDirection::Missed,
@@ -488,18 +480,20 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
         reason: "The document writes a stray core attribute (`species`) on a gene product association \
                  whose operand is an `<or>`, which the crate reports under the class's package-attribute \
                  rule (`fbc-20803`) because it does not implement the class's core-attribute rule \
-                 (`fbc-20801`, one of the `..01` rules the whole crate answers with the closest \
-                 available id); the suite's file lists `fbc-20801`. The same adjudication covers the \
-                 `geneProductRef` and `geneProduct` classes on their own documents.",
+                 (`fbc-20801`); the suite's file lists `fbc-20801`. This is the last class of the \
+                 package in that state: a `geneProductRef`, a `geneProduct` and an `objective` report \
+                 their core half under their own core-half id, because the map in \
+                 `type_check::tag_to_attribute_rule_id` answers per (element, attribute) and only this \
+                 class has no core-half rule to answer with.",
     },
     KnownDifference {
         rule: "10102",
         document: "fbc-10301/fbc-10301-fail-01-08-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
-        reason: "The document is a Flux Balance Constraints document that uses the element names of the \
-                 package's *version 3* while declaring the version 2 namespace (`listOfFluxes` where \
-                 `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng` defines `listOfFluxObjectives`), so the crate's \
-                 report of the unknown child is right for the namespace the document declares.",
+        reason: "The document is a Flux Balance Constraints *Version 2* document that writes a \
+                 Version 1 `<fbc:listOfFluxBounds>` container. Version 2 uses references to model \
+                 parameters for the bounds, so the crate reports the container as an unknown child. \
+                 The suite expects `fbc-10301` for the duplicate identifier and does not list 10102.",
     },
     KnownDifference {
         rule: "fbc-20506",
@@ -785,13 +779,6 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
         reason: "The document's formula refers to an entity the model does not define, which rule 10215 \
                  forbids; the suite's file lists only the rule the document is about. Adjudicated on the \
                  Level 3 Version 2 half by the earlier unit.",
-    },
-    KnownDifference {
-        rule: "20222",
-        document: "fbc-20209/fbc-20209-fail-01-01-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has two `listOfEventAssignments` in one `event`, which rule 20222 forbids; \
-                 the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
         rule: "21209",

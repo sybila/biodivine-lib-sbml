@@ -54,8 +54,10 @@ impl CanTypeCheck for UnitDefinition {
 impl UnitDefinition {
     /// ### Rule 20401
     /// The value of the attribute *id* in a [UnitDefinition] must not be identical to any unit
-    /// predefined in SBML; that is, it must not name a [BaseUnit]. The rule is the same in
-    /// Level 3 Version 1 and Version 2, so the check asks no version.
+    /// predefined in SBML; that is, it must not name a [BaseUnit]. (The Version 1 text opens with
+    /// a sentence that requires the id to be a `UnitSId` as well, which rule 10311 reports.) The
+    /// half about the predefined units is the same in Level 3 Version 1 and Version 2, so the
+    /// check asks no version.
     pub(crate) fn apply_rule_20401(&self, issues: &mut Vec<SbmlIssue>) {
         // An id that is absent or is not an SId is reported by rule 10311 and by the attribute
         // checks of the element, so this check sees an id only through its parsed form.

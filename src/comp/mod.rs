@@ -109,7 +109,10 @@
 //! `sbml-level-3/version-2/comp/spec/apdx-validation.tex` of the specification repository, and they
 //! are not the same list. Version 2 marks six rules of Version 1 as removed (`comp-10304`,
 //! `comp-10311`, `comp-20104`, `comp-20206`, `comp-20502`, `comp-20604`, each "removed because it
-//! does not apply to this version of the specification"); it drops the six ids whose removal,
+//! does not apply to this version of the specification"), and the crate records those six pairs in
+//! the withdrawal table of `crate::constants::packages`, so a Version 2 document is not reported for
+//! them while every other rule of this package reaches it (see `crate::comp::validation`); it drops
+//! the six ids whose removal,
 //! commenting-out or duplication the Version 1 appendix already records (`comp-20203`,
 //! `comp-20204`, `comp-20401`, `comp-21007`, `comp-21008`, `comp-21009`, the rows below); and it
 //! adds three (`comp-20715`, `comp-20805`, `comp-20904`) that this module says nothing about.
@@ -117,13 +120,15 @@
 //! | reason | rules | what the check would need |
 //! | --- | --- | --- |
 //! | the value is `xs:string` or `xs:anyURI`, so no XML text violates it | `comp-10311`, `comp-20307`, `comp-20309` | nothing to check; the crate's only `string` matcher rejects characters `xs:string` admits (see the note below) |
-//! | the released appendix does not define the rule: it is commented out | `comp-20401` (`apdx-validation.tex:513`, inside a `%` block) | nothing: there is no rule text to check against |
+//! | the released appendix does not define the rule: it is commented out | `comp-20401` (`apdx-validation.tex:513`, inside a `%` block) | nothing: there is no rule text to check against. The coverage matrix still counts the id as a `missing` rule — its LaTeX reader extracts the id out of the commented macro, the same documented behaviour that counts Multi's five commented-out ids (`multi-20911` and siblings, see the Multi gap note) — so the matrix row is the reader's limitation, not a second opinion about whether the rule exists |
 //! | the appendix records the rule as removed, because the interpretation of `required` changed | `comp-20203`, `comp-20204` (`apdx-validation.tex:381`, `:383`) | nothing: the editors withdrew it rather than moving it |
 //! | the appendix records the rule as removed, because it duplicated another rule | `comp-21007`, `comp-21008`, `comp-21009` (duplicates of `comp-10308`, `:881`-`:887`), `comp-21105` (the same, `:934`) | nothing: the rule it duplicated is the one that is checked |
 //! | the rule is about the declaration of the namespace itself | `comp-10101`, `comp-10102` | a check of the *declaration* on the root; the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer |
 //! | identifier uniqueness across the objects of a document | `comp-10301`, `comp-10302`, `comp-10303` | a wider set of objects for the pass core rule 10301 already runs: that pass collects the `id` of every object of a model, and these three rules add the `comp:id` of a submodel and a deletion (in the model), the `id` and `comp:id` of the models and external definitions (in the document) and the `comp:id` of a port (in the model). The mechanism exists; what the rules need is the second identifier attribute in the collection, not a new pass |
 //! | the rule reads a second document | `comp-20304`, `comp-20305`, `comp-20306`, `comp-20310` | the document the `comp:source` attribute names, which this crate never opens (it does not do I/O outside the document it was given) |
-//! | the rule needs the composed model | `comp-20616`, `comp-20617`, `comp-20622`, `comp-20623`, `comp-20701`, `comp-20702`, `comp-20703`, `comp-20704`, `comp-20705`, `comp-20714`, `comp-20804`, `comp-21004`, `comp-21005`, `comp-21006`, `comp-21010`, `comp-21011`, `comp-21104`, `comp-21201`, `comp-21202`, `comp-21203`, `comp-21204` | the model the package describes, with every submodel instantiated and every reference resolved: this is the flattening step the specification describes and this crate does not build |
+//! | the rule names an object of the parent model by identifier | `comp-20622`, `comp-20623` (a submodel's two conversion factors), `comp-21004`, `comp-21005`, `comp-21006` (a replaced element's submodel, deletion and conversion factor), `comp-21104` (a replacedBy's submodel) | the same model-index lookup this pass already runs for `comp-20615`: each rule says the identifier names a `Parameter`, `Submodel` or `Deletion` of the model that contains the pointing element, so no instantiation is needed |
+//! | the rule is a shape or a cycle check of one document | `comp-20616`, `comp-20617` (a submodel must not reference the model that contains it, directly or through a chain of `modelRef`s, which `comp-20615` already keeps inside one document), `comp-21011` (a replaced element may not set both `comp:deletion` and `comp:conversionFactor`) | the pass itself: the first two compare a `modelRef` with the ids of the containing model, the third reads two attributes of one element |
+//! | the rule needs the composed model | `comp-20701`, `comp-20702`, `comp-20703`, `comp-20704`, `comp-20705`, `comp-20714`, `comp-20804`, `comp-21010`, `comp-21201`, `comp-21202`, `comp-21203`, `comp-21204` | the model the package describes, with every submodel instantiated and every reference resolved: this is the flattening step the specification describes and this crate does not build |
 //! | the rule is a consistency (`should`) rule rather than a validation rule | `comp-10501`, `comp-20711` | the crate does not report consistency rules at all (the README roadmap has that as a separate item); `comp-20711` is the deprecated spelling, which the crate accepts and writes in the canonical form |
 //!
 //! Two of the groups are worth a sentence more than a row. The `string` ids cannot be violated
@@ -131,9 +136,10 @@
 //! `string`", and `xs:string` is the value space of every character sequence XML admits, so a
 //! document the parser accepted has no way to break one (core rule `10312` is the same sentence for
 //! a core `name`, and it is documented as a disabled rule for the same reason). The flattened-model
-//! group is the largest and the most expensive: it is 21 rules, half of them about whether a
+//! group is the largest and the most expensive: it is 12 rules, half of them about whether a
 //! reference names an object of the submodel it points into, and the crate reads a document rather
-//! than a composition.
+//! than a composition. The nine reference and shape rules the two rows above it name are not part of
+//! that cost: each compares identifiers the document itself holds.
 //!
 //! The generated coverage page ([`crate::documentation::rule_coverage`]) is the maintained version
 //! of this count, per level and package.

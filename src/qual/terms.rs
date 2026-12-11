@@ -70,6 +70,10 @@ impl FunctionTerm {
     ///    violation of the type check, and a missing one is reported by the required-children
     ///    check under the same rule - which also makes the term's typed view unusable, so the
     ///    walk names the term in its `not-validated` report instead of reading its formula.
+    ///    The rule's own token is `qual:math`, but that token is the specification's outlier: its
+    ///    prose calls the child `math`, its schema points at the core MathML `math` element, and
+    ///    every document of the test suite writes it in the MathML namespace - which is what this
+    ///    accessor and the check read.
     ///
     /// The non-optional accessor is a design choice of this crate — it keeps the content models'
     /// asymmetry visible — and the panic below is its own contract, not something a document check

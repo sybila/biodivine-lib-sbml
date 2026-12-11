@@ -574,3 +574,53 @@ fn the_statistic_reading_type_covers_both_classes() {
         "A span is not read as the base class by the reading type of the two names."
     );
 }
+
+/// The release's own shape of a list of uncertainties - one carrying a `distrib:id` and a
+/// `distrib:name` - reports nothing, and a `distrib:id` that is not an identifier reports
+/// `distrib-10302`.
+///
+/// The two `distrib:id`s of the package that the appendix's rules name are the reason: rule
+/// `distrib-10301` adds "the `distrib:id` attribute of every `ListOfUncertainties`, `Uncertainty`,
+/// `UncertParameter`, and `UncertSpan`" to the model's identifier space, so a list may carry one,
+/// and rule `distrib-10302` then states its syntax. The regression this pins: the two tables that
+/// decide the attribute set of the list (the element table's row and the `distrib-20203` row of
+/// `constants::package_rules`) did not permit the two identifiers, so the release-legal shape
+/// reported `distrib-20203` twice.
+#[test]
+fn a_list_of_uncertainties_may_carry_the_distrib_id_and_name_of_the_release() {
+    fn document(identifier: &str) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                     xmlns:distrib="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+                     distrib:required="true">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <listOfParameters>
+                     <parameter id="p" value="1" constant="true">
+                       <distrib:listOfUncertainties distrib:id="{identifier}" distrib:name="a list">
+                         <distrib:uncertainty>
+                           <distrib:uncertParameter distrib:value="0.3"
+                                                    distrib:type="standardDeviation"/>
+                         </distrib:uncertainty>
+                       </distrib:listOfUncertainties>
+                     </parameter>
+                   </listOfParameters>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    let released = Sbml::read_str(&document("lu1")).expect("the document is well formed");
+    assert_eq!(
+        reported_rules(&released),
+        Vec::<String>::new(),
+        "the release's own shape of the list reports nothing"
+    );
+
+    let malformed = Sbml::read_str(&document("1bad")).expect("the document is well formed");
+    assert_eq!(
+        reported_rules(&malformed),
+        vec!["distrib-10302".to_string()],
+        "a distrib:id that is not an SId is reported under the rule about its syntax"
+    );
+}

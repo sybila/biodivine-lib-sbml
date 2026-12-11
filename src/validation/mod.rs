@@ -92,6 +92,7 @@
 
 use std::borrow::Cow;
 
+mod identifier_union;
 mod issue;
 mod model_index;
 mod package_rules;
@@ -102,6 +103,7 @@ mod unused_namespace;
 
 pub use issue::{SbmlIssue, SbmlIssueSeverity};
 
+pub(crate) use identifier_union::{identifier_union_conflicts, IdentifierUnion};
 pub(crate) use model_index::ModelIndex;
 pub(crate) use package_rules::validate_package_rules;
 pub(crate) use unmodelled_level::validate_unmodelled_level;

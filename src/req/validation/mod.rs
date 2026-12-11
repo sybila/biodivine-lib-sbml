@@ -40,7 +40,7 @@ use crate::cancellation::CancellationCheck;
 use crate::constants::element::REQUIRED_ATTRIBUTES;
 use crate::constants::namespaces::{is_package_namespace_of, separate_prefix_name, NS_REQ};
 use crate::core::validation::type_check::{
-    validate_allowed_attributes, validate_allowed_children, validate_required_children,
+    validate_allowed_attributes_of, validate_allowed_children, validate_required_children,
 };
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
@@ -119,18 +119,18 @@ fn check_rules(
     if is_req_element(element) {
         // The permitted attributes, through the rule map of the crate, so the report names the rule
         // the class states (`req-20103` for the container, `req-20201` for the statement).
-        let attributes = element
-            .attributes()
-            .keys()
-            .map(|key| key.to_string())
-            .collect::<Vec<String>>();
-        validate_allowed_attributes(element, &attributes, issues);
+        validate_allowed_attributes_of(element, issues);
         validate_allowed_children(element, issues);
         validate_required_children(element, issues);
         check_required_attributes(element, issues);
         check_changed_by(element, declarations, issues);
     }
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so a `req:` element
+        // written there is not a required-elements object of the document.
+        if child.is_free_form_payload() {
+            continue;
+        }
         check_rules(&child, declarations, issues, check)?;
     }
     Ok(())

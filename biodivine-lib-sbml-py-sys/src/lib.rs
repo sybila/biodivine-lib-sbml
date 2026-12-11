@@ -98,6 +98,9 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
     // The version of the library this crate wraps, read from the library's own manifest.
     module.add("__version__", biodivine_lib_sbml::VERSION)?;
+    // The depth the validation accepts, so a caller can check a document before validating it
+    // instead of parsing the message of the error that refuses one.
+    module.add("MAX_DOCUMENT_DEPTH", biodivine_lib_sbml::MAX_DOCUMENT_DEPTH)?;
 
     module.add_class::<PySbml>()?;
     module.add_class::<PySbmlIssue>()?;
@@ -136,7 +139,9 @@ fn all_names() -> Vec<&'static str> {
         "SbmlCancelledError",
         "SbmlDocumentError",
         "SbmlUnsupportedLevelError",
+        "SbmlNestingDepthError",
         "SbmlIoError",
         "SbmlValidationError",
+        "MAX_DOCUMENT_DEPTH",
     ]
 }

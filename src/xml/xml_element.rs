@@ -1,3 +1,4 @@
+use crate::cancellation::CancellationCheck;
 use crate::xml::XmlWrapper;
 use biodivine_lib_xml_dom::xml_spec::Text;
 use biodivine_lib_xml_dom::{Document, Element, Namespace, QualifiedName};
@@ -241,6 +242,42 @@ impl XmlElement {
             .map(XmlElement)
     }
 
+    /// Whether this element is one of the two **free-form payload** subobjects of SBML: the
+    /// `annotation` and the `notes` element of the core namespace.
+    ///
+    /// The content of those two is not described by the SBML schema at all - an `Annotation` holds
+    /// XML of any vocabulary, a `Notes` holds XHTML - so nothing inside them is an object of the
+    /// model: an element that *spells* itself like a `parameter`, a `comp:submodel` or a `model` is
+    /// payload, not a model object. A pass that treats child elements as model objects therefore
+    /// still validates the payload element itself - its attributes, and the namespaces its content
+    /// declares, are what rules `10401`, `10402` and the package attribute tables speak about - and
+    /// does not descend into it; [`XmlElement::recursive_child_elements_outside_payload`] is the
+    /// flat-descendant form of the same contract.
+    ///
+    /// Three parts of the test are deliberate:
+    ///
+    ///  * the test is on the **expanded** name, so the MathML `annotation` and `annotation-xml` of
+    ///    a formula ([`crate::constants::namespaces::URL_MATHML`]) are *not* free-form payload:
+    ///    they are part of the formula, the rules `10202` and `10203` police their content, and a
+    ///    MathML `annotation` inside an SBML `annotation` stays content of the outer one;
+    ///  * the namespace test accepts **every** published core namespace
+    ///    ([`crate::constants::namespaces::is_core_namespace`]) and not just
+    ///    [`URL_SBML_CORE`](crate::URL_SBML_CORE), because a Level 2 document and a Level 3
+    ///    Version 1 document spell the same element in their own core namespace;
+    ///  * an element in *no* namespace counts as payload as well: a document that declares no core
+    ///    namespace is reported by rule `20101`, and its `annotation`/`notes` is still the payload
+    ///    of that document. Only elements of some *other* namespace that happen to be called
+    ///    `annotation` or `notes` are left alone.
+    pub(crate) fn is_free_form_payload(&self) -> bool {
+        let name = self.0.local_name();
+        if name.as_str() != "annotation" && name.as_str() != "notes" {
+            return false;
+        }
+        self.0.namespace().is_none_or(|namespace| {
+            crate::constants::namespaces::is_core_namespace(namespace.uri())
+        })
+    }
+
     /// The nearest element at or above this one that has the given local name in an accepted
     /// namespace.
     ///
@@ -325,6 +362,66 @@ impl XmlElement {
             .collect()
     }
 
+    /// Every descendant element of this element in document order, leaving out the free-form
+    /// payload subobjects and everything inside them.
+    ///
+    /// This is [`XmlElement::recursive_child_elements`] for a caller that treats the elements it
+    /// receives as objects of the SBML model: the content of an `annotation` or a `notes` is XML of
+    /// some other vocabulary ([`XmlElement::is_free_form_payload`]), so a `parameter` or a
+    /// `unitDefinition` written there is not an object of the model and must neither be collected
+    /// nor counted. Filtering the result of [`XmlElement::recursive_child_elements`] instead would
+    /// remove the payload element and keep its content, which is exactly what has to go.
+    ///
+    /// The order is the document order of the retained elements, so a caller that lets a later
+    /// element win over an earlier one keeps the reading it had.
+    pub(crate) fn recursive_child_elements_outside_payload(&self) -> Vec<XmlElement> {
+        let mut result = Vec::new();
+        // A work stack rather than a filtered flat list: the children of a payload element are
+        // never pushed, so the excluded part of the subtree costs nothing. Children are pushed in
+        // reverse so that the stack pops them in document order.
+        let mut pending: Vec<XmlElement> = self.child_elements().into_iter().rev().collect();
+        while let Some(element) = pending.pop() {
+            if element.is_free_form_payload() {
+                continue;
+            }
+            pending.extend(element.child_elements().into_iter().rev());
+            result.push(element);
+        }
+        result
+    }
+
+    /// The number of elements on the longest path from this element down to a leaf, this element
+    /// included.
+    ///
+    /// The traversal is iterative (an explicit work stack, not recursion), so measuring a deeply
+    /// nested document cannot overflow the stack. That is what makes the answer usable as a guard:
+    /// the validation passes of this crate walk a document recursively, one stack frame per nesting
+    /// level, so they ask this question first (see
+    /// [`Sbml::validate`](crate::Sbml::validate)'s limit) instead of aborting the process on a
+    /// document that nests deeper than the stack allows.
+    ///
+    /// The walk is a phase of the call that makes it, so it accounts for every element it visits
+    /// through `check` and can be stopped like any other phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of
+    /// the current thread has fired.
+    pub(crate) fn nesting_depth(&self, check: &mut CancellationCheck) -> crate::SbmlResult<usize> {
+        let mut pending: Vec<(XmlElement, usize)> = vec![(self.clone(), 1)];
+        let mut deepest = 0;
+        while let Some((element, depth)) = pending.pop() {
+            check.tick()?;
+            deepest = deepest.max(depth);
+            // Children are pushed as they are: the answer is the deepest path, and a depth-first
+            // order does not matter for a maximum.
+            for child in element.child_elements() {
+                pending.push((child, depth + 1));
+            }
+        }
+        Ok(deepest)
+    }
+
     /// Make sure that `namespace` is in scope for this element, declaring it on the element
     /// itself if it is not already visible.
     ///
@@ -350,5 +447,151 @@ impl XmlElement {
 impl XmlWrapper for XmlElement {
     fn xml_element(&self) -> &XmlElement {
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::xml::XmlElement;
+    use crate::Sbml;
+
+    /// The elements of `document` whose local name is `local_name`, in document order.
+    fn elements_named(document: &str, local_name: &str) -> Vec<XmlElement> {
+        let sbml = Sbml::read_str(document).expect("the document is well-formed XML");
+        sbml.root()
+            .recursive_child_elements()
+            .into_iter()
+            .filter(|it| it.tag_name() == local_name)
+            .collect()
+    }
+
+    /// Whether the single element called `local_name` of `document` is free-form payload.
+    fn is_payload(document: &str, local_name: &str) -> bool {
+        let elements = elements_named(document, local_name);
+        assert_eq!(elements.len(), 1, "the document holds one <{local_name}>");
+        elements[0].is_free_form_payload()
+    }
+
+    /// The payload test is on the *expanded* name, so every published core namespace of the
+    /// `annotation` and the `notes` counts, in whichever way the document spells it, and no other
+    /// namespace does.
+    #[test]
+    fn the_payload_of_an_annotation_or_a_notes_is_free_form() {
+        // The three published core namespaces this crate writes and reads.
+        for namespace in [
+            crate::constants::namespaces::URL_SBML_CORE,
+            "http://www.sbml.org/sbml/level3/version1/core",
+            "http://www.sbml.org/sbml/level2/version5",
+        ] {
+            for element in ["annotation", "notes"] {
+                let document = format!(
+                    r#"<sbml xmlns="{namespace}" level="3" version="2">
+                         <model id="m"><{element}/></model>
+                       </sbml>"#
+                );
+                assert!(
+                    is_payload(&document, element),
+                    "a <{element}> in {namespace} is free-form payload"
+                );
+            }
+        }
+
+        // A document that binds its core namespace under a prefix (the Level 2 spelling).
+        assert!(is_payload(
+            r#"<sbml:sbml xmlns:sbml="http://www.sbml.org/sbml/level2/version5" level="2" version="5">
+                 <sbml:model id="m"><sbml:annotation/></sbml:model>
+               </sbml:sbml>"#,
+            "annotation"
+        ));
+
+        // A document that declares no namespace at all: the element is still the payload of *that*
+        // document, which rule `20101` reports separately.
+        assert!(is_payload(
+            r#"<sbml level="3" version="2"><model id="m"><annotation/></model></sbml>"#,
+            "annotation"
+        ));
+
+        // The MathML `annotation`/`annotation-xml` of a formula is formula content: the rules
+        // `10202` and `10203` police it, so it must not be skipped.
+        let math = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                        <model id="m"><listOfParameters><parameter id="p" constant="true">
+                          <annotation xmlns="http://www.w3.org/1998/Math/MathML"/>
+                        </parameter></listOfParameters></model>
+                      </sbml>"#;
+        assert!(!is_payload(math, "annotation"));
+        let annotation_xml = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                                 <model id="m"><listOfParameters><parameter id="p" constant="true">
+                                   <annotation-xml xmlns="http://www.w3.org/1998/Math/MathML"/>
+                                 </parameter></listOfParameters></model>
+                               </sbml>"#;
+        assert!(!is_payload(annotation_xml, "annotation-xml"));
+
+        // An element that is spelled like the payload but belongs to another namespace: a package
+        // of the standard, a foreign vocabulary, and the empty namespace *reset* by a payload.
+        for foreign in [
+            r#"<multi:annotation xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1"/>"#,
+            r#"<foo:annotation xmlns:foo="https://example.org/foo"/>"#,
+        ] {
+            let document = format!(
+                r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                     <model id="m">{foreign}</model>
+                   </sbml>"#
+            );
+            assert!(
+                !is_payload(&document, "annotation"),
+                "{foreign} is not the core annotation"
+            );
+        }
+
+        // And the `notes` half: `annotation-xml` is not `annotation`, `notes` is not `note`.
+        assert!(!is_payload(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                 <model id="m"><note/></model>
+               </sbml>"#,
+            "note"
+        ));
+    }
+
+    /// The flat-descendant form drops the payload element *and* everything inside it, and keeps
+    /// the document order of what remains.
+    #[test]
+    fn the_descendants_outside_the_payload_are_the_model_objects() {
+        let sbml = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                 <model id="m">
+                   <annotation><parameter id="ghost" constant="true"/></annotation>
+                   <notes><parameter id="also_ghost" constant="false"/></notes>
+                   <listOfParameters>
+                     <parameter id="arr" constant="false"/>
+                     <parameter id="real" constant="true"/>
+                   </listOfParameters>
+                 </model>
+               </sbml>"#,
+        )
+        .expect("the document is well-formed XML");
+        let model = sbml.root().core_child("model").expect("the model resolves");
+
+        let identifiers: Vec<String> = model
+            .recursive_child_elements_outside_payload()
+            .into_iter()
+            .filter(|it| it.tag_name() == "parameter")
+            .filter_map(|it| it.get_attribute("id"))
+            .collect();
+        assert_eq!(
+            identifiers,
+            vec!["arr".to_string(), "real".to_string()],
+            "the two payload parameters are dropped, and the model's own keep the document order"
+        );
+        assert!(
+            !model
+                .recursive_child_elements_outside_payload()
+                .iter()
+                .any(|it| it.tag_name() == "annotation" || it.tag_name() == "notes"),
+            "the payload elements themselves are dropped as well"
+        );
+        // The unfiltered walk still holds everything, which is what the lints and the namespace
+        // declarations need: the two payload elements, their two parameters, and the model's three
+        // objects.
+        assert_eq!(model.recursive_child_elements().len(), 7);
     }
 }

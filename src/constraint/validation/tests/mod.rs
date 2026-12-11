@@ -1,5 +1,8 @@
 mod association;
+mod attribute_sets;
+mod document;
 mod fbc_reaction;
+mod flux_bounds;
 mod gene_product;
 mod objective;
 mod package_version;

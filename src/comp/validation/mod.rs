@@ -20,21 +20,32 @@
 //!
 //! The checks of this module are the rules of **comp Version 1**, the version whose tables this
 //! crate holds. A document that binds the Version 2 namespace is still a comp document on the read
-//! path, and the checks below report for it too, because the rule texts are the same in both
-//! versions with two exceptions:
+//! path, and the checks below report for it too, because a version of a package states the same
+//! rules as its predecessor except where its appendix says otherwise:
 //!
-//!  * Version 2 withdraws `comp-10304` ("the value of a `comp:id` attribute must always conform to
-//!    the syntax of `SId`"). It cannot fire on a Version 2 document anyway: the value rules match
-//!    the namespace this crate writes with, so a Version 2 document's `comp:id` is not read by them.
-//!  * Version 2 withdraws the whole "must not be empty" family (`comp-20104`, `comp-20206`,
-//!    `comp-20502`, `comp-20604`), which is why `check_content_model` gates that one check on the
-//!    modelled version.
+//!  * **Version 2 removes six rules.** `comp-10304` ("the value of a `comp:id` attribute must always
+//!    conform to the syntax of `SId`"), `comp-10311`, and the whole "must not be empty" family
+//!    (`comp-20104`, `comp-20206`, `comp-20502`, `comp-20604`) are headed "(Rule removed because it
+//!    does not apply to this version of the specification.)" in
+//!    `sbml-level-3/version-2/comp/spec/apdx-validation.tex`. The crate records those six pairs in
+//!    one table - `crate::constants::packages::is_withdrawn`, whose rows are the (version, rule)
+//!    pairs an appendix leaves out - and both places that could report one of them ask it: the value
+//!    rules (`crate::constants::package_value_rules`) and the required-children check below. A
+//!    Version 2 document is therefore clean *because* the table withdraws those rules from it, which
+//!    is a statement the corpus cannot make: no document of the corpus binds the Version 2 namespace,
+//!    so the six pairs are pinned by
+//!    `crate::constants::package_value_rules::tests::a_withdrawn_rule_does_not_reach_the_version_that_removed_it`
+//!    and by the probe documents the module's history records.
+//!  * **Everything else is stated identically in both versions**, so it is checked on both: the
+//!    attribute sets, the required attributes, the pointing classes, the resolution of
+//!    `comp:modelRef` and the single `SBaseRef` child.
 //!
-//! The other two content-model families need no gate of their own: they count only a child whose
-//! namespace is one of the modelled ones, so a Version 2 document's children are outside them.
-//! Everything else this module checks - the attribute sets, the required attributes, the pointing
-//! classes, the resolution of `comp:modelRef` and the single `SBaseRef` child - is stated identically
-//! in both versions.
+//! Which version's appendix binds a document is asked per rule and not per package: a rule the
+//! document's own version keeps is checked exactly as it was, and a rule it leaves out is not
+//! reported at all. That is the crate-wide policy
+//! (`crate::constants::packages` states it once), and it is why the value rules need no namespace
+//! comparison of their own: a package's value rules reach every published version of the package
+//! except the withdrawn ones.
 //!
 //! ## What is checked here
 //!
@@ -74,10 +85,12 @@ use std::collections::BTreeSet;
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::element::REQUIRED_ATTRIBUTES;
-use crate::constants::namespaces::{is_package_namespace_of, separate_prefix_name, NS_COMP};
-use crate::constants::packages::is_modelled_namespace;
+use crate::constants::namespaces::{
+    is_core_namespace, is_package_namespace_of, separate_prefix_name, NS_COMP,
+};
 use crate::core::validation::type_check::{
-    validate_allowed_children, validate_required_children, validate_unique_children,
+    required_children_are_withdrawn, validate_allowed_children, validate_required_children,
+    validate_unique_children,
 };
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
@@ -213,12 +226,24 @@ fn collect_model_identifiers(
     // A `modelDefinition` is a model in the comp namespace, so its identifier is the core `id`; an
     // `externalModelDefinition` is not a model and carries the package's own `comp:id`. Both rules
     // about `modelRef` name the two classes explicitly, which is why the two spellings are here.
-    let identifier = if tag.as_str() == "modelDefinition" {
+    //
+    // All three are matched on the *expanded* name: a `<foo:model>`, `<foo:modelDefinition>` or
+    // `<foo:externalModelDefinition>` of another namespace is not one of the three (the type check
+    // reports it, and it is a look-alike a document may carry for any reason), so registering its
+    // `id` would let a `comp:modelRef` name a model the document does not have - the same false
+    // pass of `comp-20615` that an annotation-embedded definition used to produce.
+    let is_a_core_model = tag.as_str() == "model"
+        && element
+            .element()
+            .namespace()
+            .is_some_and(|it| is_core_namespace(it.uri()));
+    let is_a_definition = tag.as_str() == "modelDefinition" && is_comp_element(element);
+    let is_an_external_definition =
+        tag.as_str() == "externalModelDefinition" && is_comp_element(element);
+    let identifier = if is_a_core_model || is_a_definition {
         element.get_attribute("id")
-    } else if tag.as_str() == "externalModelDefinition" {
+    } else if is_an_external_definition {
         comp_attribute(element, "id")
-    } else if tag.as_str() == "model" {
-        element.get_attribute("id")
     } else {
         None
     };
@@ -226,6 +251,12 @@ fn collect_model_identifiers(
         models.insert(identifier);
     }
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so a `modelDefinition`
+        // written there does not define a model: registering its id would let a `comp:modelRef`
+        // name a model the document does not have (rule `comp-20615`).
+        if child.is_free_form_payload() {
+            continue;
+        }
         collect_model_identifiers(&child, models, check)?;
     }
     Ok(())
@@ -257,6 +288,11 @@ fn check_rules(
         check_single_reference(element, issues);
     }
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so no comp rule speaks
+        // about the elements inside one.
+        if child.is_free_form_payload() {
+            continue;
+        }
         check_rules(&child, models, issues, check)?;
     }
     Ok(())
@@ -285,13 +321,15 @@ fn check_content_model(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     // checks look at each *child's* namespace and only count a child whose namespace is one of the
     // modelled ones, so a comp Version 2 document's children are already outside them. The
     // required-children check has no such filter - it looks for a child by name - so it is the one
-    // place where the Version 1 tables would be applied to a Version 2 document. They must not be:
-    // comp Version 2 withdraws all four rules of that family (`comp-20104`, `comp-20206`,
-    // `comp-20502` and `comp-20604` are "removed because it does not apply to this version of the
-    // specification" in `sbml-level-3/version-2/comp/spec/apdx-validation.tex`). The gate makes the
-    // three families agree: the content model of a comp element is checked against the tables of the
-    // version those tables describe.
-    if is_modelled_namespace(element.namespace_url().as_str()) {
+    // place where a Version 1 table could be applied to a Version 2 document. It must not be:
+    // comp Version 2 *removes* all four rules of that family (`comp-20104`, `comp-20206`,
+    // `comp-20502` and `comp-20604` are "(Rule removed because it does not apply to this version of
+    // the specification.)" in `sbml-level-3/version-2/comp/spec/apdx-validation.tex`), and the
+    // withdrawal table (`crate::constants::packages::is_withdrawn`) is where that is recorded. The
+    // check asks it, so the three families agree on the version whose content model is checked, and
+    // the answer is per *rule* rather than per package version: a rule the document's own version
+    // keeps is checked exactly as it was.
+    if !required_children_are_withdrawn(element) {
         validate_required_children(element, issues);
     }
 }
@@ -1145,9 +1183,11 @@ mod tests {
     /// The measurement behind the test: a Version 2 document that binds
     /// `.../level3/version2/comp/version2` and leaves `listOfModelDefinitions`,
     /// `listOfExternalModelDefinitions`, `listOfSubmodels`, `listOfPorts` and `listOfDeletions`
-    /// empty reported `comp-20206` twice, `comp-20502` and `comp-20604` before the gate. The corpus
-    /// cannot see this, because the syntactic suite holds no comp Version 2 document: the gate's only
-    /// witness is this test.
+    /// empty reported `comp-20206` twice, `comp-20502` and `comp-20604` before there was any gate at
+    /// all - the measurement that introduced it, since replaced by the withdrawal table's per-rule
+    /// answer (`crate::constants::packages::is_withdrawn`). The corpus cannot see this, because the
+    /// syntactic suite holds no comp Version 2 document: the gate's only witness is this test, which
+    /// is why it pins both directions.
     #[test]
     fn the_empty_container_rules_are_not_applied_to_comp_version_2() {
         let document = format!(
@@ -1157,6 +1197,7 @@ mod tests {
                  <comp:listOfExternalModelDefinitions/>
                  <model id="m">
                    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <comp:listOfReplacedElements/>
                    <comp:listOfSubmodels>
                      <comp:submodel comp:id="s" comp:modelRef="m">
                        <comp:listOfDeletions/>
@@ -1173,6 +1214,42 @@ mod tests {
                 "`{withdrawn}` is withdrawn in Version 2: {reported:?}"
             );
         }
+
+        // The same document in Version 1 is reported for all four, so the silence above is the
+        // withdrawal table and not a document the pass never reaches. The two documents differ in
+        // nothing but the level, the version and the two namespace URLs.
+        let version_1 = document.replace(V2_CORE, CORE).replace(V2_COMP, COMP);
+        let reported = comp_issues(&version_1.replace(
+            r#"level="3"
+                    version="2""#,
+            r#"level="3" version="1""#,
+        ));
+        for withdrawn in ["comp-20104", "comp-20206", "comp-20502", "comp-20604"] {
+            assert!(
+                reported.contains(&withdrawn.to_string()),
+                "`{withdrawn}` is stated by Version 1, so the same document reports it there: \
+                 {reported:?}"
+            );
+        }
+
+        // And a rule the version keeps is reported on the Version 2 document, so the package's pass
+        // runs for it: `comp-20615` is the resolution of a submodel's `comp:modelRef`.
+        let dangling = format!(
+            r#"<sbml xmlns="{V2_CORE}" xmlns:comp="{V2_COMP}" comp:required="true" level="3"
+                    version="2">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <comp:listOfSubmodels>
+                     <comp:submodel comp:id="s" comp:modelRef="nowhere"/>
+                   </comp:listOfSubmodels>
+                 </model>
+               </sbml>"#
+        );
+        assert!(
+            comp_issues(&dangling).contains(&"comp-20615".to_string()),
+            "a rule Version 2 keeps must be reported on a Version 2 document: {:?}",
+            comp_issues(&dangling)
+        );
 
         // The other two families are inert on such a document for a structural reason rather than a
         // version test of their own: they count only a child whose namespace is one of the modelled

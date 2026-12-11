@@ -1007,6 +1007,16 @@ RULES: list[Rule] = [
         lambda item: item.path == "VERSION",
     ),
     Rule(
+        "depth-limit",
+        "`MAX_DOCUMENT_DEPTH`",
+        "bound",
+        "module constant",
+        "The deepest element nesting the validation accepts. A caller that has to report why a "
+        "document was refused reads the number from here instead of repeating it; the error itself "
+        "(`SbmlNestingDepthError`) carries both the depth it met and the limit.",
+        lambda item: item.path == "MAX_DOCUMENT_DEPTH",
+    ),
+    Rule(
         "free-fn",
         "a free function",
         "bound",
@@ -1221,6 +1231,7 @@ ERROR_CLASSES = {
     "Cancelled": "SbmlCancelledError",
     "NotSbmlDocument": "SbmlDocumentError",
     "UnsupportedLevel": "SbmlUnsupportedLevelError",
+    "NestingTooDeep": "SbmlNestingDepthError",
     "Io": "SbmlIoError",
 }
 
@@ -1245,7 +1256,7 @@ def python_for(item: Item) -> str:
         return f"xml_dom.{name}"
     if rule == "version-const":
         return "__version__"
-    if rule in {"namespace-const", "root-namespaces", "free-fn"}:
+    if rule in {"namespace-const", "root-namespaces", "free-fn", "depth-limit"}:
         return name
     if rule in {
         "property", "math-accessor", "constructor", "lookup", "sbase", "wrapper-accessor",

@@ -24,6 +24,13 @@
 //! The Level 3 Version 1 and Version 2 documents number these rules identically, with one
 //! exception: `reaction@fast` exists only in Version 1, where its data-type rule is `21109`;
 //! Version 2 removed both the attribute and the rule.
+//!
+//! One row is not a lexical space but a *closed set of tokens*: `20410` states that the value of
+//! `unit@kind` must be one of the base units the rule enumerates. [`report_violation`] is the same
+//! for it, but the read behind it is the version-aware one
+//! ([`crate::constants::deltas::ATTRIBUTE_VALUE_DELTAS`]): the enumerated set is the same 33 units
+//! in both Level 3 versions and differs in Level 2, where Version 1 adds `Celsius` and every
+//! version of the level lacks `avogadro`.
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 
@@ -51,6 +58,14 @@ pub(crate) const ATTRIBUTE_TYPE_RULES: &[AttributeTypeRule] = &[
         element: "sbml",
         attribute: "version",
         rule: "20106",
+    },
+    AttributeTypeRule {
+        element: "unit",
+        attribute: "kind",
+        // The only row whose value space is a closed set of tokens rather than a lexical space:
+        // `20410` enumerates the base units, and the tokens a published version adds or removes
+        // are the version delta of `crate::constants::deltas::ATTRIBUTE_VALUE_DELTAS`.
+        rule: "20410",
     },
     AttributeTypeRule {
         element: "unit",
@@ -299,7 +314,7 @@ mod tests {
         // a failure; move it when a row is added or removed on purpose.
         assert_eq!(
             ATTRIBUTE_TYPE_RULES.len(),
-            23,
+            24,
             "the number of typed-attribute rule rows"
         );
         let mut seen = std::collections::BTreeSet::new();

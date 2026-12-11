@@ -74,7 +74,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{is_package_namespace_of, NS_GROUPS};
+use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of, NS_GROUPS};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -262,7 +262,15 @@ fn collect_element(
     if let Some(meta_id) = meta_id.as_ref() {
         *index.meta_ids.entry(meta_id.clone()).or_insert(0) += 1;
     }
-    if identifier_classes(element).contains(&element.tag_name().as_str()) {
+    // The class list names core elements, so the test is on the *expanded* name: a
+    // `<foo:compartment id="x"/>` of another namespace is not a `Compartment`, and counting its
+    // `id` as one made a `groups:id` of the same value a false `groups-10301`.
+    let is_a_core_class = identifier_classes(element).contains(&element.tag_name().as_str())
+        && element
+            .element()
+            .namespace()
+            .is_some_and(|it| is_core_namespace(it.uri()));
+    if is_a_core_class {
         if let Some(id) = element.get_attribute("id") {
             *index.core_ids.entry(id).or_insert(0) += 1;
         }
@@ -293,6 +301,12 @@ fn collect_element(
     }
 
     for child in element.child_elements() {
+        // The content of an `annotation` or a `notes` is not model content, so a `groups:` element
+        // written there is not a group object of the document (and its `groups:id` is not part of
+        // the identifier namespace of the model).
+        if child.is_free_form_payload() {
+            continue;
+        }
         collect_element(&child, child_parent_group, child_parent_list, index, check)?;
     }
 

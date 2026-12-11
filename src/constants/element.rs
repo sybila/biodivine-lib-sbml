@@ -22,9 +22,14 @@ use phf::{phf_map, Map};
 /// `metaid` and `sboTerm` from the `SBase` class itself, and the core `id` and `name`, which
 /// Version 2 added to the classes that had neither (every `ListOf` container and `unit`). A row
 /// built from this macro therefore states "an `SBase` with these attributes"; the elements of the
-/// packages that give their classes no core `id` or `name` (groups, multi, distrib, dyn, arrays
-/// and the two rows of req) are written out by hand instead, so that the row does not claim a
-/// core attribute the specification does not grant.
+/// packages that give their classes no core `id` or `name` (Layout, groups, multi, distrib, dyn,
+/// arrays, the Flux Balance Constraints and Qualitative Models classes, and the two rows of req) are
+/// written out by hand instead, so that the row does not claim a core attribute the specification
+/// does not grant. Layout is the largest of them: its appendix grants every class of the package the
+/// core `metaid` and `sboTerm` and nothing else, and its identifiers are `layout:id` and
+/// `layout:name`. The two Level 3 packages are the mirror image - their classes carry a *package*
+/// identifier (`fbc:id`, `qual:id`) and their Core half is those same two names - which is why the
+/// class rows of both name `metaid` and `sboTerm` explicitly.
 macro_rules! extended_sbase_attributes {
     ($($y:expr),*) => {
         &["id", "name", "sboTerm", "metaid", $($y),*]
@@ -126,8 +131,10 @@ macro_rules! model_children {
         )
     };
 }
-/// The attribute set of an `SBase` with nothing added: the base every row of [`ALLOWED_ATTRIBUTES`]
-/// starts from. See [`extended_sbase_attributes!`] for what the four names are.
+/// The attribute set of an `SBase` with nothing added: the base most rows of [`ALLOWED_ATTRIBUTES`]
+/// start from. The rows of the packages whose classes the core grants no `id` or `name` are written
+/// out by hand instead; see [`extended_sbase_attributes!`] for what the four names are and which
+/// packages those are.
 pub const ALLOWED_SBASE_ATTRIBUTES: &[&str] = extended_sbase_attributes!();
 /// The child set of an `SBase` with nothing added: the base every row of [`ALLOWED_CHILDREN`] starts
 /// from. See [`extended_sbase_children!`] for what the nine names are.
@@ -136,7 +143,10 @@ pub const ALLOWED_SBASE_CHILDREN: &[&str] = extended_sbase_children!();
 /// The attributes each element permits, by local element name.
 ///
 /// A row is the element's complete attribute set: the core names unprefixed, and a package's own
-/// names with the package prefix (`fbc:strict`, `qual:constant`). The whitelist half of rule 10102
+/// names with the package prefix (`fbc:strict`, `qual:constant`). The core half is not the same for
+/// every element — a package whose classes get their identifiers from its own namespace grants the
+/// core `metaid` and `sboTerm` only, never an `id` or a `name` — so the rows of those packages are
+/// written out by hand (see [`extended_sbase_attributes!`]). The whitelist half of rule 10102
 /// consults only the unprefixed names — an attribute a package adds lives in that package's
 /// namespace and is checked by the package's own rules — but a row still lists the prefixed ones,
 /// because the table is the crate's one statement of what an element permits. The required half of
@@ -206,67 +216,194 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfEventAssignments" => ALLOWED_SBASE_ATTRIBUTES,
     "eventAssignment" => extended_sbase_attributes!("variable"),
     // layout package
-    "layout" => extended_sbase_attributes!("layout:id", "layout:name"),
-    "listOfLayouts" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfCompartmentGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfSpeciesGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfReactionGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfAdditionalGraphicalObjects" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfTextGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
+    //  The Layout appendix states the attribute set of every one of its classes in two rules: the
+    //  core half, which is the same sentence for all of them — "A <class> object may have the
+    //  optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other attributes from the
+    //  SBML Level 3 Core namespace are permitted on a <class>" (rules `layout-20204` for a
+    //  `listOfLayouts`, `-20302` for a `layout`, `-20307` `-20309` `-20311` `-20313` `-20316` for
+    //  the five glyph lists, `-20402` `-20502` `-20602` `-20702` `-20802` `-20902` `-21002`
+    //  `-21102` for the eight glyph classes, `-20711` and `-20811` for the two nested glyph
+    //  lists, `-20813` for a `listOfSubGlyphs`, `-21202` for a `point`, `-21302` for a
+    //  `boundingBox`, `-21402` `-21405` for the curve and its list, `-21502` and `-21602` for
+    //  the two curve segments and `-21702` for a `dimensions`) — and the package half, which
+    //  names the `layout:` attributes the class requires and permits. So **no class of this
+    //  package is granted a core `id` or `name`**, and no row of this block is built from
+    //  [`extended_sbase_attributes!`]: that macro injects both, and a Layout identifier is
+    //  `layout:id`, which is the attribute the required rows below name and the typed reads read.
+    //  The rows therefore start from the two core names by hand, like the groups, multi, distrib,
+    //  dyn and arrays rows do.
+    //
+    //  The `layout:` names of a row are listed for the reason the glyph rows give below: the table
+    //  is the crate's statement of what an element permits. They are not what reports a stray
+    //  attribute of the package's own namespace — an attribute with a prefix is never checked
+    //  against this table (the whitelist half of rule 10102 consults the unprefixed names only),
+    //  and the rules that police a package attribute are the rows of
+    //  [`crate::constants::package_rules`].
+    "layout" => &["metaid", "sboTerm", "layout:id", "layout:name"],  // 20302 + 20305
+    "listOfLayouts" => &["metaid", "sboTerm"],  // 20204
+    "listOfCompartmentGlyphs" => &["metaid", "sboTerm"],  // 20307
+    "listOfSpeciesGlyphs" => &["metaid", "sboTerm"],  // 20309
+    "listOfReactionGlyphs" => &["metaid", "sboTerm"],  // 20311
+    "listOfAdditionalGraphicalObjects" => &["metaid", "sboTerm"],  // 20313
+    "listOfTextGlyphs" => &["metaid", "sboTerm"],  // 20316
     //  Every glyph class of the package carries its identifier as `layout:id` — the required row
     //  below says so, and the typed read of each class reads it — while an attribute with a
     //  prefix is never checked against this table anyway (the whitelist half of rule 10102 only
     //  consults the unprefixed names). The rows list the identifiers for the reason the req rows
     //  below give: the table is the crate's statement of what an element permits, and a row that
     //  omitted the one attribute every document writes would be read as a claim that it does not.
-    "graphicalObject" => extended_sbase_attributes!("layout:id", "layout:metaidRef"),
-    "compartmentGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:compartment", "layout:order"),
-    "speciesGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:species"),
-    "reactionGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:reaction"),
-    "listOfSpeciesReferenceGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "generalGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:reference"),
-    "listOfReferenceGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfSubGlyphs" => ALLOWED_SBASE_ATTRIBUTES,
-    "textGlyph" => extended_sbase_attributes!("layout:id", "layout:metaidRef", "layout:graphicalObject", "layout:text", "layout:originText"),
-    "speciesReferenceGlyph" => extended_sbase_attributes!("layout:id", "layout:speciesGlyph", "layout:metaidRef", "layout:speciesReference", "layout:role"),
+    "graphicalObject" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef"],  // 20402 + 20404
+    "compartmentGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:compartment", "layout:order"],  // 20502 + 20504
+    "speciesGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:species"],  // 20602 + 20604
+    "reactionGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:reaction"],  // 20702 + 20704
+    "listOfSpeciesReferenceGlyphs" => &["metaid", "sboTerm"],  // 20711
+    "generalGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:reference"],  // 20802 + 20804
+    "listOfReferenceGlyphs" => &["metaid", "sboTerm"],  // 20811
+    "listOfSubGlyphs" => &["metaid", "sboTerm"],  // 20813
+    "textGlyph" => &["metaid", "sboTerm", "layout:id", "layout:metaidRef", "layout:graphicalObject", "layout:text", "layout:originOfText"],  // 20902 + 20904
+    "speciesReferenceGlyph" => &["metaid", "sboTerm", "layout:id", "layout:speciesGlyph", "layout:metaidRef", "layout:speciesReference", "layout:role"],  // 21002 + 21004
     //  `role` is `layout:role` in the specification, like every attribute of the package: the
     //  unprefixed spelling this row carried before could never appear in a legal document, and
     //  as the one name the whitelist check actually consults it accepted the wrong one.
-    "referenceGlyph" => extended_sbase_attributes!("layout:id", "layout:glyph", "layout:metaidRef", "layout:reference", "layout:role"),
-    "position" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "start" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "end" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "basePoint1" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "basePoint2" => extended_sbase_attributes!("layout:z", "layout:x", "layout:y"),
-    "boundingBox" => ALLOWED_SBASE_ATTRIBUTES,
-    "curve" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfCurveSegments" => ALLOWED_SBASE_ATTRIBUTES,
-    "lineSegment" => ALLOWED_SBASE_ATTRIBUTES,
-    "cubicBezier" => ALLOWED_SBASE_ATTRIBUTES,
-    "curveSegment" => extended_sbase_attributes!("xsi:type"),
-    "dimensions" => extended_sbase_attributes!("layout:width", "layout:depth", "layout:height"),
+    "referenceGlyph" => &["metaid", "sboTerm", "layout:id", "layout:glyph", "layout:metaidRef", "layout:reference", "layout:role"],  // 21102 + 21104
+    //  The five names of the `point` class (`position`, and the start, end and two base points of a
+    //  curve segment): rules `layout-21202` (the core half) and `layout-21203`, which requires
+    //  `layout:x` and `layout:y` and may have the optional `layout:id` and `layout:z`.
+    "position" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "start" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "end" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "basePoint1" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "basePoint2" => &["metaid", "sboTerm", "layout:id", "layout:z", "layout:x", "layout:y"],
+    "boundingBox" => &["metaid", "sboTerm", "layout:id"],  // 21302 + 21304 (the optional `layout:id`)
+    "curve" => &["metaid", "sboTerm"],  // 21402 + 21404 (which permits no Layout attribute at all)
+    "listOfCurveSegments" => &["metaid", "sboTerm"],  // 21405
+    "lineSegment" => &["metaid", "sboTerm"],  // 21502 (+ 21504: no Layout attribute)
+    "cubicBezier" => &["metaid", "sboTerm"],  // 21602 (+ 21604: no Layout attribute)
+    //  A `<curveSegment>` is one element with two shapes: the `xsi:type` attribute says which, and
+    //  it is the only name beside the two core ones (rules `layout-21502` and `-21602` for the core
+    //  half, `layout-10401` for the discriminator).
+    "curveSegment" => &["metaid", "sboTerm", "xsi:type"],
+    "dimensions" => &["metaid", "sboTerm", "layout:width", "layout:depth", "layout:height"],  // 21702 + 21703
     // fbc package
-    "listOfObjectives" => extended_sbase_attributes!("fbc:activeObjective"),
+    //  Rule `fbc-20206` states the attribute set of a `<listOfObjectives>` in one sentence that
+    //  names both namespaces: "A `<listOfObjectives>` object may have the optional attributes
+    //  `metaid` and `sboTerm` defined by SBML Level 3 Core. Additionally the `listOfObjectives`
+    //  must contain the attribute `fbc:activeObjective`. No other attributes from the SBML Level 3
+    //  Core namespace or the Flux Balance Constraints namespace are permitted on a
+    //  `<listOfObjectives>` object." The core `id` and `name` are therefore *not* permitted on it,
+    //  so the row is written out by hand rather than built from [`extended_sbase_attributes!`] -
+    //  the same reason the `<listOfFluxBounds>` row below is, and the corpus's
+    //  `fbc-20206-fail-01-01` (Version 1) and `-01-03` (Version 2) are the two documents that write
+    //  the core `id` and expect this rule.
+    "listOfObjectives" => &["metaid", "sboTerm", "fbc:activeObjective"],
+    //  `listOfGeneProducts` and `listOfFluxObjectives` (below) keep the macro's row although their
+    //  own rules (`fbc-20212`, `fbc-20509`) refuse the Core `id` and `name` as well: neither rule is
+    //  compared, and `fbc-20509` is *gated* with two corpus expectations it misses
+    //  (`fbc-20509-fail-01-02` and `-01-05`), so tightening the rows would add two reports to a rule
+    //  that is not in the comparison set without making it clean (`review-notes.md`'s pass-up #164
+    //  has the measurement). A class row has no such excuse: each of those rules is compared.
     "listOfGeneProducts" => ALLOWED_SBASE_ATTRIBUTES,
-    "objective" => extended_sbase_attributes!("fbc:id", "fbc:type", "fbc:name"),
+    //  The four classes of the package state their Core half in a rule of its own - "An `Objective`
+    //  object may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
+    //  attributes from the SBML Level 3 Core namespaces are permitted on an `Objective`"
+    //  (`fbc-20501`, and the same sentence for a `fluxObjective`, a `geneProductRef` and a
+    //  `geneProduct`) - so the Core `id` and `name` are *not* permitted on any of them and the rows
+    //  are written out by hand rather than built from [`extended_sbase_attributes!`]. A row built
+    //  from the macro leaves those four rules with nothing to report: the whitelist check is what
+    //  reports a Core attribute the sentence refuses, and the two names the sentence refuses are
+    //  exactly the two the macro grants.
+    "objective" => &["metaid", "sboTerm", "fbc:id", "fbc:type", "fbc:name"],
     "listOfFluxObjectives" => ALLOWED_SBASE_ATTRIBUTES,
-    "fluxObjective" => extended_sbase_attributes!("fbc:reaction", "fbc:coefficient"),
+    //  Rule `fbc-20205`: a `<listOfFluxBounds>` "may have the optional attributes 'metaid' and
+    //  'sboTerm' defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
+    //  namespace or the Flux Balance Constraints namespace are permitted", so the row is written out
+    //  by hand rather than built from `extended_sbase_attributes!`, whose four names include the
+    //  core `id` and `name` the sentence refuses. Version 1 and Version 2 documents write the
+    //  element; Version 3 retired both it and the rule. The element has no typed class, so the type
+    //  check never reaches it and `crate::constraint::validation` is what calls
+    //  [`validate_allowed_attributes`](crate::core::validation::type_check) on it.
+    "listOfFluxBounds" => &["metaid", "sboTerm"],
+    "fluxObjective" => &["metaid", "sboTerm", "fbc:reaction", "fbc:coefficient"],
+    //  A `geneProductAssociation` keeps the macro's row: this crate implements no check of its Core
+    //  half (`fbc-20801`), so the Core `id` and `name` stay permitted here until that rule lands
+    //  (`review-notes.md`'s pass-up #159), and the `KnownDifference` for
+    //  `fbc-20801/fbc-20801-fail-01-01` is the record of the current answer.
     "geneProductAssociation" => extended_sbase_attributes!("fbc:id", "fbc:name"),
-    "geneProductRef" => extended_sbase_attributes!("fbc:id", "fbc:geneProduct"),
+    "geneProductRef" => &["metaid", "sboTerm", "fbc:id", "fbc:geneProduct"],
     "and" => ALLOWED_SBASE_ATTRIBUTES,
     "or" => ALLOWED_SBASE_ATTRIBUTES,
-    "geneProduct" => extended_sbase_attributes!("fbc:id", "fbc:label", "fbc:name", "fbc:associatedSpecies"),
+    "geneProduct" => &[
+        "metaid",
+        "sboTerm",
+        "fbc:id",
+        "fbc:label",
+        "fbc:name",
+        "fbc:associatedSpecies",
+    ],
     //qual package
-    "qualitativeSpecies" => extended_sbase_attributes!("qual:id", "qual:name", "qual:compartment", "qual:constant", "qual:initialLevel", "qual:maxLevel"),
-    "listOfQualitativeSpecies" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfTransitions" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfFunctionTerms" => ALLOWED_SBASE_ATTRIBUTES,
-    "transition" => ALLOWED_SBASE_ATTRIBUTES,
-    "listOfInputs" => ALLOWED_SBASE_ATTRIBUTES,
-    "input" => extended_sbase_attributes!("qual:id", "qual:name", "qual:sign", "qual:qualitativeSpecies", "qual:transitionEffect", "qual:thresholdLevel"),
-    "output" => extended_sbase_attributes!("qual:id", "qual:name", "qual:qualitativeSpecies", "qual:transitionEffect", "qual:outputLevel"),
-    "defaultTerm" => extended_sbase_attributes!("qual:resultLevel"),
-    "functionTerm" => extended_sbase_attributes!("qual:resultLevel"),
+    //  The three containers of a transition state their attribute set in one sentence each, and the
+    //  sentence names both namespaces: "A <listOfX> object may have the optional attributes
+    //  `metaid` and `sboTerm` defined by SBML Level 3 Core. No other attributes from the SBML
+    //  Level 3 Core namespace or the Qualitative Models namespace are permitted on a <listOfX>
+    //  object" (`qual-20205` for the species list, `qual-20206` for the transitions, `qual-20410`
+    //  for the inputs, `qual-20411` for the outputs and `qual-20412` for the function terms). So no
+    //  container of this package is granted a core `id` or `name`, and their rows are written out by
+    //  hand rather than built from [`extended_sbase_attributes!`]. The `listOfOutputs` row was
+    //  missing entirely until it was measured: the whitelist check returns before it consults
+    //  `tag_to_attribute_rule_id` when the element has no row, so `qual-20411` was a rule no
+    //  document could trigger.
+    //
+    //  The *classes* state the same sentence in a rule of their own ("A `QualitativeSpecies` object
+    //  may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
+    //  attributes from the SBML Level 3 Core namespaces are permitted on a `QualitativeSpecies`" -
+    //  `qual-20301`, and the same sentence for the other five), so the Core `id` and `name` are not
+    //  permitted on any of them and every class row is written out by hand. A row built from
+    //  [`extended_sbase_attributes!`] leaves those six rules with nothing to report: the whitelist
+    //  check is what reports a Core attribute the sentence refuses, and the two names the sentence
+    //  refuses are exactly the two the macro grants.
+    "qualitativeSpecies" => &[
+        "metaid",
+        "sboTerm",
+        "qual:id",
+        "qual:name",
+        "qual:compartment",
+        "qual:constant",
+        "qual:initialLevel",
+        "qual:maxLevel",
+    ],
+    "listOfQualitativeSpecies" => &["metaid", "sboTerm"],  // 20205
+    "listOfTransitions" => &["metaid", "sboTerm"],  // 20206
+    "listOfFunctionTerms" => &["metaid", "sboTerm"],  // 20412
+    "transition" => &["metaid", "sboTerm", "qual:id", "qual:name"],  // 20401 + 20403
+    "listOfInputs" => &["metaid", "sboTerm"],  // 20410
+    "listOfOutputs" => &["metaid", "sboTerm"],  // 20411
+    "input" => &[
+        "metaid",
+        "sboTerm",
+        "qual:id",
+        "qual:name",
+        "qual:sign",
+        "qual:qualitativeSpecies",
+        "qual:transitionEffect",
+        "qual:thresholdLevel",
+    ],
+    "output" => &[
+        "metaid",
+        "sboTerm",
+        "qual:id",
+        "qual:name",
+        "qual:qualitativeSpecies",
+        "qual:transitionEffect",
+        "qual:outputLevel",
+    ],
+    "defaultTerm" => &["metaid", "sboTerm", "qual:resultLevel"],
+    //  Rule `qual-20801` is the Core half of a `<functionTerm>`'s attribute set: "A `FunctionTerm`
+    //  object may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
+    //  attributes from the SBML Level 3 Core namespaces are permitted on a `FunctionTerm`." The core
+    //  `id` and `name` are therefore not permitted, so the row is written out by hand; the corpus's
+    //  `qual-20801-fail-01-01` writes the core `id` and expects this rule. `defaultTerm` keeps the
+    //  macro's row: no corpus document writes a core attribute on one.
+    "functionTerm" => &["metaid", "sboTerm", "qual:resultLevel"],
     //comp package
     "modelDefinition" => model_attributes!(),
     "listOfModelDefinitions" => ALLOWED_SBASE_ATTRIBUTES,
@@ -275,6 +412,12 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfSubmodels" => ALLOWED_SBASE_ATTRIBUTES,
     "submodel" => extended_sbase_attributes!("comp:id", "comp:name", "comp:modelRef", "comp:timeConversionFactor", "comp:extentConversionFactor"),
     "listOfPorts" => ALLOWED_SBASE_ATTRIBUTES,
+    //  `comp-20803` states Port's one-of reference set as `comp:idRef`, `comp:unitRef` and
+    //  `comp:metaIdRef` - no `comp:portRef` - but the prose the rule cites (the `SBaseRef` class a
+    //  Port derives from) and the release RelaxNG both give a Port a `comp:portRef` as well, so the
+    //  rule text diverges from the rest of its own specification. The row follows the prose and the
+    //  schema: a `comp:portRef` on a Port is accepted, which is the reading a document conforming
+    //  to the schema needs.
     "port" => extended_sbase_attributes!("comp:id", "comp:name", "comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef"),
     "listOfDeletions" => ALLOWED_SBASE_ATTRIBUTES,
     "deletion" => extended_sbase_attributes!("comp:id", "comp:name", "comp:portRef", "comp:idRef", "comp:unitRef", "comp:metaIdRef"),
@@ -360,7 +503,16 @@ pub const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  alike). The rows state the attribute sets of rules `distrib-20203`, `20301`, `20303`, `20311`,
     //  `20312`, `20401`, `20404`, `20501` and `20503`; the two schema-generation elements have no
     //  package rule at all, so their rows are the schema's content model and nothing more.
-    "listOfUncertainties" => &["metaid", "sboTerm"],
+    //
+    //  `listOfUncertainties` carries the two identifiers as well, and no rule of this table grants
+    //  them: `distrib-20203` is about the *Core* namespaces ("no other attributes from the SBML
+    //  Level 3 Core namespaces are permitted"), and rule `distrib-10301` names the class when it
+    //  says that "the `distrib:id` attribute of every `ListOfUncertainties`, `Uncertainty`,
+    //  `UncertParameter` and `UncertSpan` is added to the general SId namespace of the Model". The
+    //  row and the `PACKAGE_ATTRIBUTE_RULES` row of `distrib-20203` therefore both permit them,
+    //  which is what makes a release-legal `<distrib:listOfUncertainties distrib:id="…"
+    //  distrib:name="…">` report nothing (see `crate::distrib`).
+    "listOfUncertainties" => &["metaid", "sboTerm", "distrib:id", "distrib:name"],
     //  No core `id` or `name`: rule `distrib-20401` permits the two core attributes `metaid` and
     //  `sboTerm` and nothing else of the core, so the row is written out rather than built from
     //  `extended_sbase_attributes!`, whose first two entries are the two names this class does not
@@ -452,12 +604,26 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
         ("distrib:required", "boolean"),
     ],
     "model" => &[("fbc:strict", "boolean")],
-    "unit" => &[("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
+    //  `kind` is the one attribute of the core table whose type is a *closed set of tokens* rather
+    //  than a lexical space: rule `20410` enumerates the base units it may name. The type check
+    //  reads it as `base_unit` (`crate::core::validation::type_check`), and the tokens a published
+    //  version adds to or takes out of that set are a version delta
+    //  (`crate::constants::deltas::ATTRIBUTE_VALUE_DELTAS`): Level 2 Version 1 has `Celsius` and no
+    //  `avogadro`, and Level 2 Version 2 to Version 5 have neither.
+    "unit" => &[("kind", "base_unit"), ("exponent", "double"), ("scale", "int"), ("multiplier", "double")],
     "compartment" => &[("spatialDimensions", "double"), ("size", "double"), ("constant", "boolean"), ("multi:isType", "boolean")],
-    //  `charge` is not here: it is a Level 2 attribute (`species@charge`, deprecated in Level 2
-    //  Version 2 and absent from Level 3), so the type belongs to a version delta rather than to a
-    //  base row. See `ATTRIBUTE_TYPE_DELTAS`.
-    "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean")],
+    //  The core `charge` is not here: it is a Level 2 attribute (`species@charge`, deprecated in
+    //  Level 2 Version 2 and absent from Level 3), so the type belongs to a version delta rather
+    //  than to a base row. See `ATTRIBUTE_TYPE_DELTAS`.
+    //
+    //  `fbc:charge` is, and it is the row whose type differs between the published versions of the
+    //  package: Flux Balance Constraints Version 1 and Version 2 state an *integer*
+    //  (`fbc-20302`) and Version 3 a `double` (`fbc-20304`, whose appendix retires 20302). The
+    //  table states the wider of the two, so no value the integer rule admits is reported here; the
+    //  Version 3 rule is the one the crate checks, and `constants::package_value_rules` says which
+    //  published versions it reaches. The document's own package version decides whether this typed
+    //  read happens at all (`namespace_is_live`), exactly as for every other package row.
+    "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean"), ("fbc:charge", "double")],
     "parameter" => &[("value", "double"), ("constant", "boolean")],
     //  `lowerFluxBound` and `upperFluxBound` are attributes of the *Flux Balance Constraints*
     //  package; the rows for them here spelled them without a prefix, so they could never match an
@@ -474,7 +640,11 @@ pub const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     "fluxObjective" => &[("fbc:reaction", "sid"), ("fbc:coefficient", "double")],
     "geneProductAssociation" => &[("fbc:id", "sid")],
     "geneProductRef" => &[("fbc:id", "sid"), ("fbc:geneProduct", "sid")],
-    "geneProduct" => &[("fbc:id", "sid"), ("fbc:geneProduct", "sid")],
+    //  The `SId` attribute of the class is `fbc:associatedSpecies` (rule `fbc-21203` names it as the
+    //  fourth attribute of a GeneProduct); the row named `fbc:geneProduct` here, which is the
+    //  reference attribute of a *geneProductRef* and no attribute a document writes on a
+    //  `geneProduct`, so a malformed `fbc:associatedSpecies` was read by nothing at all.
+    "geneProduct" => &[("fbc:id", "sid"), ("fbc:associatedSpecies", "sid")],
     //qual package
     "qualitativeSpecies" => &[("qual:id", "sid"), ("qual:compartment", "sid"), ("qual:constant", "boolean"), ("qual:initialLevel", "positive_int"), ("qual:maxLevel", "positive_int")],
     "input" => &[("qual:id", "sid"), ("qual:sign", "sign"), ("qual:qualitativeSpecies", "sid"), ("qual:transitionEffect", "input_effect"), ("qual:thresholdLevel", "positive_int")],
@@ -708,10 +878,12 @@ pub const REQUIRED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
 ///
 /// The rows are the packages' statements: a container that must not be empty when present (the
 /// `listOf*` rows, each with the rule that says so in a comment), and the classes whose shape
-/// requires a child (a glyph's bounding box, a function term's `math`). The core states no row of
-/// its own: its "exactly one" requirements (a `unitDefinition`'s `listOfUnits`) are not modelled,
-/// and the requirements a *version* adds on top — Level 3 Version 1's `math` children and `model` —
-/// are rows of [`crate::constants::deltas::REQUIRED_CHILD_DELTAS`], which the validation layer
+/// requires a child (a glyph's bounding box, a function term's `math`). The core states no row
+/// of its own: its one container requirement (a Level 3 Version 1 `unitDefinition`'s
+/// `listOfUnits` must not be empty when present, rule `20413`, which the Version 2 text removed)
+/// is enforced by the unit validator rather than by a row here, and the requirements a *version*
+/// adds on top — Level 3 Version 1's `math` children and `model` — are rows of
+/// [`crate::constants::deltas::REQUIRED_CHILD_DELTAS`], which the validation layer
 /// keeps apart from this table (a row here stops the walk of the element; a version's row is a
 /// rule that does not).
 pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
@@ -741,7 +913,13 @@ pub const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
     //fbc package
     "listOfObjectives" => &["objective"],
     "listOfGeneProducts" => &["geneProduct"],
+    //  The two halves of the objective's content model, in two rules: `fbc-20506` says the object
+    //  "may contain one and only one instance of the ListOfFluxObjectives elements" (the row below,
+    //  and the uniqueness row of an objective), and `fbc-20507` says the list "within an Objective
+    //  object must not be empty" (the row of the list itself). A list that is present but empty
+    //  therefore reports `fbc-20507` on the list, not `fbc-20506` on the objective.
     "objective" => &["listOfFluxObjectives"],
+    "listOfFluxObjectives" => &["fluxObjective"],
     //qual package
     "listOfTransitions" => &["transition"],
     "listOfQualitativeSpecies" => &["qualitativeSpecies"],
@@ -1627,6 +1805,7 @@ mod tests {
         ALLOWED_ATTRIBUTES, ALLOWED_CHILDREN, ATTRIBUTE_TYPES, REQUIRED_ATTRIBUTES,
         REQUIRED_CHILDREN, UNIQUE_CHILDREN,
     };
+    use crate::constants::child_namespaces::CHILD_NAMESPACES;
 
     /// The seven children the `SBase`-extending packages add to `SBase` itself are permitted on
     /// every `SBase`-derived element, so every row of the two child tables carries them.
@@ -1705,6 +1884,28 @@ mod tests {
     /// a name the element's own permitted row carries. The layout rows once omitted the
     /// `layout:id` their required row names, which is how the two halves drifted apart before this
     /// test existed.
+    ///
+    /// The same holds for the type table, and the failure it catches is a different one: a type row
+    /// for an attribute the element does not permit names an attribute *no document can write* on
+    /// that element, so the row is a read that never fails. The `geneProduct` row typed
+    /// `fbc:geneProduct`, which is the reference attribute of a *`geneProductRef`* and not an
+    /// attribute of a `geneProduct` (rule `fbc-21203` grants `fbc:id`, `fbc:label`, `fbc:name` and
+    /// `fbc:associatedSpecies`), so the class's real `SId` attribute was read by nothing.
+    #[test]
+    fn every_typed_name_is_permitted_by_the_same_row() {
+        for (element, types) in ATTRIBUTE_TYPES.entries() {
+            let allowed = ALLOWED_ATTRIBUTES
+                .get(*element)
+                .unwrap_or_else(|| panic!("no permitted-attribute row for <{element}>"));
+            for (name, _type_name) in types.iter() {
+                assert!(
+                    allowed.contains(name),
+                    "<{element}> types the attribute `{name}` its permitted row omits"
+                );
+            }
+        }
+    }
+
     #[test]
     fn every_required_name_is_permitted_by_the_same_row() {
         for (element, required) in REQUIRED_ATTRIBUTES.entries() {
@@ -1726,6 +1927,55 @@ mod tests {
                 assert!(
                     allowed.contains(name),
                     "<{element}> requires the child <{name}> its permitted row omits"
+                );
+            }
+        }
+    }
+
+    /// No element of the Layout package permits a core `id` or a `name`.
+    ///
+    /// The appendix states the attribute set of every class of the package in two rules, and the
+    /// core half of the pair grants `metaid` and `sboTerm` and nothing else (`layout-20204` for a
+    /// `listOfLayouts`, `layout-20302` for a `layout`, `layout-20307` `-20309` `-20311` `-20313`
+    /// `-20316` for the five glyph lists, `layout-20402` `-20502` `-20602` `-20702` `-20802`
+    /// `-20902` `-21002` `-21102` for the eight glyph classes, `layout-20711`, `layout-20811` and
+    /// `layout-20813` for the nested glyph lists, `layout-21202` for a `point`, `layout-21302` for
+    /// a `boundingBox`, `layout-21402` `-21405` for the curve and its list, `layout-21502` and
+    /// `layout-21602` for the two curve segments and `layout-21702` for a `dimensions`). A Layout
+    /// identifier is `layout:id`, so the rows are written out by hand rather than built from
+    /// [`extended_sbase_attributes!`], which injects both core names.
+    ///
+    /// The rows were built from the macro until the over-permission was measured: a stray core
+    /// `id` on a `<listOfLayouts>` or a `<curve>` reported nothing, and the corpus's own fail
+    /// documents for `layout-20204`, `layout-20307` to `layout-20316` and `layout-21402` are
+    /// exactly those attributes. This test is the pin that keeps a later row from reintroducing
+    /// them, and it reads its element list from the child-namespace table rather than repeating
+    /// one, so a Layout element that gains a row is covered without an edit here.
+    #[test]
+    fn no_layout_element_permits_a_core_id_or_name() {
+        let mut elements = CHILD_NAMESPACES
+            .entries()
+            .filter(|(_name, namespace)| namespace.owners.contains(&"layout"))
+            .map(|(name, _namespace)| *name)
+            .collect::<Vec<_>>();
+        // A curve segment is written as `<curveSegment>` with the shape in its `xsi:type`, so the
+        // two element names of the shapes have no child-namespace row of their own; their rows are
+        // in the attribute table all the same (`layout-21502` and `layout-21602` state them).
+        elements.extend(["cubicBezier", "lineSegment"]);
+        assert!(
+            elements.len() >= 30,
+            "the Layout element list has shrunk to {} names",
+            elements.len()
+        );
+        for element in elements {
+            let allowed = ALLOWED_ATTRIBUTES.get(element).unwrap_or_else(|| {
+                panic!("the Layout element <{element}> has no permitted-attribute row")
+            });
+            for name in ["id", "name"] {
+                assert!(
+                    !allowed.contains(&name),
+                    "the Layout element <{element}> permits the core attribute `{name}`, which no \
+                     rule of the package grants it"
                 );
             }
         }
@@ -1754,14 +2004,15 @@ mod tests {
     /// The sizes of the six keyed tables, pinned. The consistency tests above iterate whatever the
     /// tables happen to contain, so a row that is dropped entirely is invisible to them; the pin
     /// turns a silent narrowing into a failure. When a row is added or removed on purpose, re-measure
-    /// and move the pin in the same change.
+    /// and move the pin in the same change. (The last move of the attribute count was the
+    /// `listOfFluxBounds` row, which `fbc-20205` had no way to report the core half of without.)
     #[test]
     fn the_table_sizes_are_the_measured_ones() {
-        assert_eq!(ALLOWED_ATTRIBUTES.len(), 150, "allowed-attribute rows");
+        assert_eq!(ALLOWED_ATTRIBUTES.len(), 152, "allowed-attribute rows");
         assert_eq!(REQUIRED_ATTRIBUTES.len(), 93, "required-attribute rows");
         assert_eq!(ATTRIBUTE_TYPES.len(), 49, "attribute-type rows");
         assert_eq!(ALLOWED_CHILDREN.len(), 149, "allowed-children rows");
-        assert_eq!(REQUIRED_CHILDREN.len(), 46, "required-children rows");
+        assert_eq!(REQUIRED_CHILDREN.len(), 47, "required-children rows");
         assert_eq!(UNIQUE_CHILDREN.len(), 148, "unique-children rows");
     }
 }

@@ -42,14 +42,31 @@
 //!
 //! ## Gaps
 //!
-//!  * **A rule about geometry is not checked.** The checks here are element-local: the attributes and
-//!    children each class permits, the required ones, and the `xsi:type` that decides whether a curve
-//!    segment is a line or a curve. A rule that compares positions - a glyph inside the compartment
-//!    glyph that contains it, a curve that connects the two glyphs it names - needs the diagram a
-//!    renderer would draw, and this crate does not draw one.
+//!  * **The geometry is data, and no rule of the appendix compares it.** The checks here are
+//!    element-local: the attributes and children each class permits, the required ones, and the
+//!    `xsi:type` that decides whether a curve segment is a line or a curve. The appendix states no
+//!    rule about the geometry a document describes - whether a glyph lies inside the compartment
+//!    glyph that contains it, or a curve connects the two glyphs it names - so none of its rules
+//!    needs the diagram a renderer would draw; this crate reads positions and dimensions as data
+//!    and draws nothing.
 //!  * **A `<curveSegment>` is one element with two shapes.** The crate types it as the shape its
 //!    `xsi:type` declares, so the children of the other shape are reported as elements the class does
 //!    not permit, rather than read.
+//!  * **An attribute of the Layout namespace is reported per class, by the package-attribute
+//!    table.** The element tables decide the *core* attributes an element permits, which is the
+//!    core half of every class's attribute-set rule; a `layout:` attribute is invisible to that
+//!    check (the whitelist half of rule 10102 consults the unprefixed names only), so the package
+//!    half is stated by one row per class in `constants::package_rules`: a permitted set for the
+//!    glyphs, the layout, the five point names and the dimensions (`layout-20305`, `-20404`,
+//!    `-20504`, `-20604`, `-20704`, `-20804`, `-20904`, `-21004`, `-21104`, `-21203`, `-21703`) and
+//!    an empty one for nine of the ten list containers (`layout-20204`, `-20307`, `-20309`,
+//!    `-20311`, `-20313`, `-20316`, `-20711`, `-20811`, `-20813`). Four attribute-set rules have no
+//!    row because this crate registers no id for them (`layout-21304` for a `boundingBox`,
+//!    `-21404` for a `curve`, `-21504` and `-21604` for the two curve segments), and the tenth
+//!    container (`layout-21405`) has none because no corpus document writes an attribute on one;
+//!    so a stray `layout:id` on a `<boundingBox>` or a `layout:name` on a `<curve>` is reported by
+//!    no rule although the appendix forbids it. Those five are the gated `layout` ids of
+//!    `VALIDATION.md`.
 //!
 //! ## Where to read next
 //!

@@ -31,8 +31,16 @@
   generated file by hand; regenerate it and commit the result with the source change.
 - A rule is only checked when its id is in the rule table (`src/validation/rules.rs`), the check
   emits it, and `validated-rules.txt` enables it for the corpus comparison. `check_rule_ids.py` and
-  `check_emitted_ids.py` enforce the two directions. A rule the crate cannot check stays commented
-  out in `validated-rules.txt` with the reason, and the module documentation says why.
+  `check_emitted_ids.py` enforce the two directions. `validated-rules.txt` records the comparison
+  set in three states: a bare id is compared (the crate emits it and its reports agree with the
+  suite's expectations on the whole corpus — the enabling policy `VALIDATION.md` states once for
+  every package); a `#` id is an adjudicated *not compared* (the crate cannot check the rule, or a
+  check's reports are deliberately not compared, and the module documentation or `VALIDATION.md`
+  says why); and an emitted id whose reports disagree with the suite is simply absent, which the
+  matrix records as `partial` — it joins the file in the same change set as the check fix that
+  makes its reports agree. A rule the crate cannot check may therefore appear as either a `#` line
+  or an absence: the two states mean the same thing, and which one a family uses is pinned by that
+  family's test.
 - Every number that appears in the documentation is derived from an artifact (`spec-coverage/`,
   `validated-rules.txt`, the rule table) and re-derived by a test. When a package or a rule changes,
   `docs/design/package-coverage.md` and the module documentation change in the same commit.
