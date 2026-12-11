@@ -11,13 +11,12 @@ recorded baseline in `scripts/full-corpus-baseline/`:
     python3 scripts/corpus.py diff OLD NEW       # attribute a moved snapshot line to a rule
     python3 scripts/corpus.py duplicates         # the duplicated-report diagnostic
 
-`check` and `record` run the harness exactly as the old `full_corpus_parity.sh` did - the release
-example `test-suite-syntactic` with `--dump-issues --check-roundtrip` and **no** rule filter - and
-compare three recorded files: the issue dump (`test_suite_issues.txt.sorted`, one
-`document|rule|severity` line per reported issue with its multiplicity), the round-trip report
-(`test_suite_roundtrip.txt.sorted`, empty once reading is lossless) and the corpus fingerprint
-(`fingerprint.txt`). The three mismatch reports the example also writes
-(`test_suite_{error,warning,info}.txt`) are no longer recorded: the mismatch census is a pure
+`check` and `record` run the harness - the release example `test-suite-syntactic` with
+`--dump-issues --check-roundtrip` and **no** rule filter - and compare three recorded files: the
+issue dump (`test_suite_issues.txt.sorted`, one `document|rule|severity` line per reported issue
+with its multiplicity), the round-trip report (`test_suite_roundtrip.txt.sorted`, empty once
+reading is lossless) and the corpus fingerprint (`fingerprint.txt`). The three mismatch reports the
+example also writes (`test_suite_{error,warning,info}.txt`) are no longer recorded: the mismatch census is a pure
 function of the issue dump, the expectation files of `./syntactic`, the harness's
 `KNOWN_DIFFERENCES` and the library-lint ids of the rule table, and `census --from-baseline`
 recomputes them from exactly those inputs - byte-identically. Recording them as well would keep a
