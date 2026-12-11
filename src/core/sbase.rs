@@ -573,8 +573,10 @@ pub(crate) trait SbmlUtils: SBase {
     /// The search matches the attribute on elements of every kind, and the wrapper type is not
     /// verified to fit the element found: an identifier that (against the specification, which
     /// makes the `id`s of a model unique across its objects) names an element of another kind
-    /// yields a wrapper of *that* element. The callers are the reference checks of the validation
-    /// layer, which compare identifiers and report the ones that name nothing or the wrong thing.
+    /// yields a wrapper of *that* element. The validation reference checks resolve their
+    /// references through the shared `check_reference` helper of `crate::validation` instead, so
+    /// this typed convenience serves the object model's tests.
+    #[cfg_attr(not(test), allow(dead_code))]
     fn find_by_sid<E: SBase>(&self, id: &SId) -> Option<E> {
         let element = self.find_element_by_sid(id)?;
         Some(E::from(element))

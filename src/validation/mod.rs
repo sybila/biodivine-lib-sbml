@@ -20,7 +20,11 @@
 //! document
 //! [declares the package](crate::validation::declares_package_namespace) and whether an element
 //! [belongs to it](crate::validation::is_package_element) - so that the rules a package states and
-//! the set of elements they are applied to cannot disagree.
+//! the set of elements they are applied to cannot disagree. And it holds the one check the layout,
+//! qual and fbc packages share for their reference attributes (`check_reference`, in the
+//! `references` submodule): it resolves the attribute's raw value, tests the found element's tag
+//! against the targets the rule permits and reports the ones that fail, so that the question is
+//! asked in one shape while every rule keeps its own id, targets and message.
 //!
 //! ## Specification rules and library lints
 //!
@@ -105,6 +109,7 @@ mod identifier_union;
 mod issue;
 mod model_index;
 mod package_rules;
+mod references;
 mod rules;
 mod unmodelled_level;
 mod unmodelled_package;
@@ -115,6 +120,7 @@ pub use issue::{SbmlIssue, SbmlIssueSeverity};
 pub(crate) use identifier_union::{identifier_union_conflicts, IdentifierUnion};
 pub(crate) use model_index::ModelIndex;
 pub(crate) use package_rules::validate_package_rules;
+pub(crate) use references::{check_reference, check_reference_with_message};
 pub(crate) use unmodelled_level::validate_unmodelled_level;
 pub(crate) use unmodelled_package::validate_unmodelled_packages;
 pub(crate) use unused_namespace::validate_unused_namespaces;

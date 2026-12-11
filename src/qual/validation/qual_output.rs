@@ -1,11 +1,11 @@
 use crate::cancellation::CancellationCheck;
-use crate::core::sbase::SbmlUtils;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, SId};
 use crate::qual::{QualOutput, QualitativeSpecies, TransitionOutputEffect};
-use crate::xml::{XmlProperty, XmlWrapper};
+use crate::validation::check_reference;
+use crate::xml::XmlProperty;
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -50,19 +50,26 @@ fn apply_rule_qual_20607_and_20608(
     issues: &mut Vec<SbmlIssue>,
     qualitative_species: SId,
 ) {
-    // The tag-name test is the same one `find_by_sid`'s unchecked cast needs: the identifier may
-    // belong to an object of another class, and the rule asks for a QualitativeSpecies
-    // specifically.
-    let Some(species) = element.find_by_sid::<QualitativeSpecies>(&qualitative_species) else {
-        let message = "Attribute [qualitativeSpecies] does not refer to an existing QualitativeSpecies element!";
-        issues.push(SbmlIssue::new("qual-20607", element, message));
+    // The rule asks for a QualitativeSpecies specifically: an identifier that belongs to an
+    // object of another class is as much a violation as one that belongs to nothing.
+    let found = check_reference(
+        element,
+        qualitative_species.as_str(),
+        "id",
+        &["qualitativeSpecies"],
+        "qual-20607",
+        "Attribute [qualitativeSpecies] does not refer to an existing QualitativeSpecies element!",
+        issues,
+    );
+
+    // The rule below reports on the referenced species' own `qual:constant`, so it runs only on
+    // an element that resolved to a qualitative species at all.
+    let Some(species) = found
+        .filter(|it| it.tag_name() == "qualitativeSpecies")
+        .map(QualitativeSpecies::from)
+    else {
         return;
     };
-    if species.xml_element().tag_name() != "qualitativeSpecies" {
-        let message = "Attribute [qualitativeSpecies] does not refer to an existing QualitativeSpecies element!";
-        issues.push(SbmlIssue::new("qual-20607", element, message));
-        return;
-    }
 
     // `qual:constant` is required by the rule of a qualitative species, and a species without a
     // readable one is reported by the type check of that element.
