@@ -128,18 +128,18 @@ fn sbml_error(error: biodivine_lib_xml_dom::XmlError) -> SbmlError {
 ///
 /// ## 4.1 The SBML Container
 ///
-/// <!-- A minor hack to position the UML figure nicely in the page. -->
+/// <!-- The specification's figure, sized as on every page that shows one: never wider than the page
+///      and never upscaled. The selector matches the data URI `embed_doc_image` substitutes. -->
 /// <style>
-/// img[alt=UML] {
-///     width: 80%;
+/// img[src^="data:image/svg+xml"] {
+///     max-width: 100%;
+///     height: auto;
 ///     display: block;
-///     margin: 0 auto;
-///     margin-top: 1rem;
-///     margin-bottom: 1rem;
+///     margin: 1rem auto;
 /// }
 /// </style>
 ///
-/// ![UML][sbml-container]
+/// ![UML class diagram from the SBML specification: the document element `Sbml`, which holds one `Model`][sbml-container]
 ///
 /// Following the XML declaration, the outermost portion of a model expressed in Level 3 consists
 /// of an object of class [`Sbml`]. This class contains three required attributes

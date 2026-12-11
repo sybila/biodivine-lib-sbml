@@ -12,7 +12,18 @@ use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<event>` element of the SBML core specification.
 ///
-/// ![UML][sbml-event]
+/// <!-- The specification's figure, sized as on every page that shows one: never wider than the page
+///      and never upscaled. The selector matches the data URI `embed_doc_image` substitutes. -->
+/// <style>
+/// img[src^="data:image/svg+xml"] {
+///     max-width: 100%;
+///     height: auto;
+///     display: block;
+///     margin: 1rem auto;
+/// }
+/// </style>
+///
+/// ![UML class diagram from the SBML specification: `Event`, with its trigger, delay, priority and event assignments][sbml-event]
 #[embed_doc_image("sbml-event", "docs-images/uml-event.svg")]
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "event", namespace = NS_SBML_CORE)]

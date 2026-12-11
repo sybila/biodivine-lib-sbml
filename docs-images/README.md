@@ -27,3 +27,9 @@ are gone: they showed the same two figures at a lower quality and were not the s
 files. Every figure here is embedded in the crate documentation with `embed_doc_image`, which reads
 the file at compile time - so a figure that is not in this directory is a build error, not a missing
 image at run time.
+
+Each of the nine inclusion sites also carries the same `<style>` block, and the block selects
+`img[src^="data:image/svg+xml"]`: rustdoc embeds a figure as a `data:` URI, which is the one part of
+the `<img>` tag a real alt text cannot change. The rule caps the figure at the width of the page and
+never enlarges it, because the specification's figures are drawn in `pt` and several of them are wider
+than the documentation column.

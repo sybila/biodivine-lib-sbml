@@ -1,5 +1,4 @@
-//! The core object model of SBML Level 3 Version 2: the [`Model`] of a document, and the compartments,
-//! species, parameters, reactions, rules, events and function definitions it contains.
+//! ## Overview
 //!
 //! The objects of this module are the ones every SBML document has in common. Each element type here
 //! derives from [`SBase`], which is where the attributes and children all of them share live: an `id`
@@ -43,14 +42,38 @@
 //! Version 1 documents the crate reads are the same model with the deltas those versions define,
 //! rather than a second object model; [the design page](crate::documentation::design) explains why.
 //!
+//! ## The class diagrams
+//!
+//! Nine pages of this documentation show a class diagram: [`SBase`], the seven core classes that have
+//! one (`Model`, `FunctionDefinition`, `UnitDefinition`, `AbstractRule`, `Constraint`, `Reaction` and
+//! `Event`) and the document element ([`Sbml`]). Each figure is the specification's own, reproduced from
+//! its source - the container figure is the one that is redrawn rather than copied, from the TikZ source
+//! the specification draws it with - so each shows *the specification's* model rather than this crate's
+//! API. Three differences between the two are systematic, and none of them is visible in a figure:
+//!
+//!  * **A `ListOfX` class is not a type here.** `listOfSpecies`, for instance, is the
+//!    [`XmlList`](crate::xml::XmlList) that [`Model::species`] returns, so there is no object of its
+//!    own between a parent and its children.
+//!  * **`{ use = "required" }` is not a property of the type.** An attribute the figure marks
+//!    required is read by a [`RequiredSbmlProperty`](crate::xml::RequiredSbmlProperty) accessor, and
+//!    whether it is required follows the document's level and version: the base sets are
+//!    `REQUIRED_ATTRIBUTES` (`src/constants/element.rs`), each version's difference from them is the
+//!    row of `REQUIRED_ATTRIBUTE_DELTAS` that `required_attributes()` (`src/constants/deltas.rs`)
+//!    applies, and the validation walk reports a missing required attribute before any typed read of
+//!    the element happens, while a level that makes the attribute optional answers with the
+//!    specification's default.
+//!  * **`Notes`, `Annotation` and `Message` are not classes here.** They are opaque children, as the
+//!    *Gaps* section below says of `notes`, `annotation` and `message`.
+//!
 //! ## Gaps
 //!
 //!  * **Level 1 is not modelled.** A Level 1 document is read, and named by the `unmodelled-level`
 //!    lint: it has no object model here and no rule set, because the standard ships no
 //!    machine-readable rule list for it.
-//!  * **`notes` and `annotation` are opaque.** They are handed out as raw
+//!  * **`notes`, `annotation` and `message` are opaque.** They are handed out as raw
 //!    [`XmlElement`]s, because their content is XHTML, RDF or another tool's
-//!    format, which is not the SBML object model.
+//!    format, which is not the SBML object model. The figures draw them as the classes `Notes`,
+//!    `Annotation` and `Message`.
 //!
 //! ## Where to read next
 //!
@@ -60,12 +83,6 @@
 //! [`Reaction`](crate::core::Reaction) for the objects themselves. A formula is read through
 //! [`MathNode`](crate::math::MathNode) and the XML layer is [`crate::xml`]; a package written outside
 //! this crate builds on these objects through [`crate::extension`].
-//!
-//! ## Outside this crate
-//!
-//! The book's tour of the object model is `biodivine-book/src/sbml/the-object-model.md`, the first reading
-//! of a document is `biodivine-book/src/sbml/what-is-sbml.md`, and the formulas are
-//! `biodivine-book/src/sbml/formulas.md`.
 
 mod compartment;
 mod constraint;

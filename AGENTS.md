@@ -10,10 +10,16 @@
   `docs/design/specification.md` (what SBML consists of and which module implements which part),
   `docs/design/decisions.md` (why the library is shaped the way it is) and
   `docs/design/package-coverage.md` (every SBML package, the rules checked and not checked, and the
-  reason). `VALIDATION.md` describes how the implementation is validated and what the numbers mean.
-- The book (`../biodivine-book/src/sbml/`) documents this library by example. Its maintainer chapter
-  explains the workspace layout, the gates and the steps of adding a package, so a change that a
-  maintainer has to know about belongs there as well as here.
+  reason).
+- `VALIDATION.md` is not one of them: it describes how the implementation is validated and what the
+  numbers mean, for a maintainer or a reviewer of a change rather than for a user of the crate. It is
+  not included into rustdoc and it is excluded from the package, so it ships nowhere; no gate reads its
+  content either (the packaging gate only checks that it stays out), so the facts it states are checked
+  by the commands it prints.
+- The book documents this library by example, and it is not part of this checkout: its SBML part is
+  `biodivine-book/src/sbml/`, and its maintainer chapter explains the workspace layout, the gates and
+  the steps of adding a package, so a change that a maintainer has to know about belongs there as
+  well as here.
 
 ## Instructions
 
@@ -56,9 +62,15 @@
   targets ships: `[package] exclude` names `/tests`, anchored at the crate root, so the directory
   stays out of the crate while `src/**/validation/tests/` still ships (`docs/design/decisions.md`,
   D11). `scripts/check_package_set.py` fails when that stops holding.
-- Every number that appears in the documentation is derived from an artifact (`spec-coverage/`,
-  `validated-rules.txt`, the rule table) and re-derived by a test. When a package or a rule changes,
-  `docs/design/package-coverage.md` and the module documentation change in the same commit.
+- A number that appears in the documentation is derived from an artifact (`spec-coverage/`,
+  `validated-rules.txt`, the rule table) where a test re-derives it: the rule counts of the crate root
+  and `README.md` (`the_root_rule_counts_are_the_matrix_counts`), the README roadmap's per-package
+  ratios (`the_readme_roadmap_ratios_are_the_crate_numbers`) and the coverage page's table
+  (`the_page_numbers_are_the_crate_numbers`). Two surfaces are not guarded that way today: the
+  figures the design pages state in prose (the known gap, ledger #185) and the numbers `VALIDATION.md`
+  prints from corpus snapshots, which its own commands derive rather than a test. When a package or a
+  rule changes, `docs/design/package-coverage.md` and the module documentation change in the same
+  commit.
 - Test documents for the crate come from `test-inputs/`, never from the specification checkout at
   test time. A new fixture is copied in and its provenance recorded in `test-inputs/README.md`; the
   corpus delta that a new or changed rule produces is audited by rule id and severity before the
@@ -72,5 +84,7 @@
   `src/groups` are the most complete) and follows the steps in the book's maintainer chapter: the
   module, the namespace row in `src/constants/packages.rs`, the element tables, the rule rows, the
   `for_each_object_type!` entry, the generated artifacts, the probe documents and the coverage page.
-- The workspace conventions in `../AGENTS.md` apply here, including its module layout rules, its
-  documentation rules and its "never work on `main`" rule.
+- The guide of the workspace this repository belongs to sets three more rules, and that guide is not
+  part of this checkout: a module tree that follows the domain (one concern per module, `lib.rs` as an
+  index rather than an implementation), documentation on every public item, and no work committed
+  directly on `main`.

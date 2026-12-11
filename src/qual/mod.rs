@@ -1,5 +1,4 @@
-//! The **Qualitative Models** package (`qual`): species whose level is one of a few discrete values,
-//! the transitions that assign those levels, and the terms that decide which value applies.
+//! ## Overview
 //!
 //! A core SBML model states a concentration for a [`Species`](crate::core::Species); a qualitative
 //! model states only that a species is at level 0, 1, ... up to its `maxLevel`, and that a

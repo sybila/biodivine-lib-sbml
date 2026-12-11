@@ -1,5 +1,4 @@
-//! The **Arrays** package (`arrays`): parameters and objects that stand for a whole array, and the
-//! indices that select one element of one.
+//! ## Overview
 //!
 //! A core SBML model states one number per parameter and one species per compartment. A model of a
 //! tissue, a lattice or a discretized gradient needs the same object many times over, with one formula

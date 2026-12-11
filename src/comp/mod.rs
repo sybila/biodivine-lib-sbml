@@ -1,4 +1,4 @@
-//! The **Hierarchical Model Composition** package (`comp`): one model, built from other models.
+//! ## Overview
 //!
 //! A document that uses this package contains more than one model: some are *definitions* (a
 //! [`ModelDefinition`](crate::comp::ModelDefinition), an

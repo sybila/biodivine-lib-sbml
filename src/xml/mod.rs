@@ -1,5 +1,4 @@
-//! A thin, type-safe layer over [biodivine_lib_xml_dom], the base every SBML object of this crate is
-//! built on.
+//! ## Overview
 //!
 //! The object model is a set of thin wrappers around the elements of an XML document, and this module is
 //! what makes such a wrapper convenient: an element handle with explicit accessors, one accessor surface

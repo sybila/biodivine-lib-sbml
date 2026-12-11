@@ -1,3 +1,13 @@
+//! The executable half of the "reading a value" statement of `VALIDATION.md`.
+//!
+//! That page states that a `RequiredSbmlProperty` answers with the specification's default when the
+//! document's version makes the attribute optional, and that a valid document therefore cannot panic
+//! on the read. This program is the check: it reads one Level 2 Version 4 document in which
+//! `species@constant` is omitted, and asserts that `Species::constant()` answers `false`.
+//!
+//! `VALIDATION.md` quotes the body of this file as the block above that statement, and `make
+//! examples` runs this program; the block is prose next to it, so a change here has to change that
+//! page in the same commit.
 use biodivine_lib_sbml::core::Species;
 use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty};
 use biodivine_lib_sbml::Sbml;

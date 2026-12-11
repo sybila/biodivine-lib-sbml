@@ -1,4 +1,4 @@
-//! Extension of SBML objects and of document validation by an SBML package.
+//! ## Overview
 //!
 //! SBML Level 3 is modular: a *package* adds elements and attributes of its own namespace on top of the
 //! core object model, and validation rules of its own. This module is the surface a package uses when it

@@ -1,4 +1,4 @@
-//! The **Distributions** package (`distrib`): the uncertainty of the values a model is built from.
+//! ## Overview
 //!
 //! A model states numbers: a parameter is `5.13`, a species starts at `1102`, a stoichiometry is `1`.
 //! Those numbers were measured, estimated or fitted, and this package is where a document says how sure

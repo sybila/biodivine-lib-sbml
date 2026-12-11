@@ -1,3 +1,13 @@
+//! The object every SBML object is: [`SBase`], its three identifier types ([`SId`], [`MetaId`] and
+//! [`SboTerm`]) and the utility trait the rest of the crate reaches a document through.
+//!
+//! Every wrapper type of this crate implements [`SBase`], and the type check, the object walk and the
+//! typed accessors are written against it rather than against the classes: an `id`, a `name`, a
+//! `metaid`, an `sboTerm`, the `notes` and `annotation` children and the package children every
+//! object may carry are defined once, here. The low-level accessors are unsuitable for a caller (they
+//! return the raw XML types), which is why [`SbmlUtils`] is crate-private: a user of the library reads
+//! an object through its own class, and this module is what makes that class an SBML object.
+
 use crate::arrays::{Dimension, Index};
 use crate::comp::{ReplacedBy, ReplacedElement};
 use crate::constants::namespaces::{
@@ -224,7 +234,18 @@ impl XmlPropertyType for SboTerm {
 /// Abstract class SBase that is the parent of most of the elements in SBML.
 /// Thus, there is no need to implement concrete structure.
 ///
-/// ![UML][sbml-sbase]
+/// <!-- The specification's figure, sized as on every page that shows one: never wider than the page
+///      and never upscaled. The selector matches the data URI `embed_doc_image` substitutes. -->
+/// <style>
+/// img[src^="data:image/svg+xml"] {
+///     max-width: 100%;
+///     height: auto;
+///     display: block;
+///     margin: 1rem auto;
+/// }
+/// </style>
+///
+/// ![UML class diagram from the SBML specification: `SBase` and the attributes and children every SBML object shares][sbml-sbase]
 #[embed_doc_image("sbml-sbase", "docs-images/uml-sbase.svg")]
 pub trait SBase: XmlWrapper {
     /// The `id` attribute of this object: its identifier inside the model.

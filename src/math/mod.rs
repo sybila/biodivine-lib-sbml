@@ -1,4 +1,4 @@
-//! The MathML subset that SBML uses, as a typed layer.
+//! ## Overview
 //!
 //! SBML does not define formulas itself: wherever a model needs an expression, it holds a `math` element
 //! of the MathML namespace with an expression of the subset the SBML specification fixes. This module is

@@ -1,18 +1,28 @@
 # Biodivine SBML (validation)
 
-Currently, the correctness of the implementation is ensured using two
-mechanisms:
+This page is for a maintainer or a reviewer of a change to this crate, not for a user of it: it says
+how the implementation is checked, what each number of the checks means, and how to reproduce it. A
+user of the crate reads the crate's own documentation instead.
+
+The correctness of the implementation rests on two mechanisms:
 
  - Unit tests.
  - SBML syntactic test suite.
 
-### Unit tests
+The **gates** are a second, separate layer, and the two are easy to confuse. The mechanisms above are
+what makes the library *correct*; the gates of `make verify` (`scripts/verify.sh`: formatting, clippy,
+the doc build, the generated artifacts, the examples, the tools and the corpus comparison) are what
+keeps a *change* consistent with the tree it lands in. A green gate run says the tree agrees with
+itself; it does not say the library is right, and this page is about the other question: what the
+library's correctness rests on.
+
+## Unit tests
 
 These are "straightforward" in the sense that they use standard `cargo`
 functionality, and should be thus familiar to anyone testing in the
 [Rust ecosystem](https://doc.rust-lang.org/book/ch11-01-writing-tests.html).
 
-### SBML test suite
+## SBML test suite
 
 For further validation, we compare our results to the 
 [SBML test suite](https://github.com/sbmlteam/sbml-test-suite/releases).
@@ -36,12 +46,6 @@ the one failure a comparison cannot report: a document the library cannot get th
 all, because a panic in the read or in the validation fails the test. It is not a
 coverage instrument; CI runs this crate with `--no-default-features`, so the walk does not
 run there and is not part of the run whose coverage is measured.
-
-The crate's `examples/` directory also holds the runnable examples that the documentation sends a
-reader to. `scripts/verify.sh` runs every one of them (and `make examples` does the same), except
-the `probe-*` programs, which are diagnostic tools that need a document or a corpus directory as
-their argument and are therefore reported as skipped, and `test-suite-syntactic`, which the gate runs
-separately in release mode with the enabled rule list.
 
 Second, a dedicated "example" binary (executed as 
 `cargo run --example test-suite-syntactic`) provides additional options to
@@ -69,7 +73,7 @@ suite present):
 | number | value | command |
 | --- | --- | --- |
 | enabled rules in the comparison set | **715** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
-| documented-disabled rules | **48** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10312`, `20107`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
+| documented-disabled rules (ids) | **48** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10312`, `20107`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
 | `KnownDifference` entries | **109** (83 `Reported`, 26 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` (the split: `grep -c 'direction: DifferenceDirection::Reported'` / `…::Missed` on the same file) |
 | unfiltered census | **2611 documents over 7181 events** (error side 845 documents / 892 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2611, because 244 documents appear on both sides) | `python3 scripts/corpus_census.py --baseline` |
 | duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
@@ -78,6 +82,15 @@ suite present):
 | `unused-namespace` documents | **6** | `awk -F'\|' '$2=="unused-namespace"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `not-validated` notes / documents | **170 / 170** | `awk -F'\|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted` (the count-prefixed line's first field is the multiplicity; `wc -l` on the same filter gives the documents half of the cell) |
 | `xsi:type` values in the compared halves | **1132** | `grep -rho 'xsi:type="[^"]*"' syntactic --include="*-l3v1.xml" --include="*-l3v2.xml" \| wc -l` |
+
+A cell that counts rules counts **ids** in the two `validated-rules.txt` rows and **rows** in the
+matrix the other pages quote, and the two units are not interchangeable: a rule id that exists at
+several levels and versions is several matrix rows. The 48 documented-disabled ids above are
+therefore the `disabled` rows of `spec-coverage/rules.csv` - the `disabled` cell of
+[rule coverage](docs/design/rule-coverage.md), which is generated from the matrix and gate-checked -
+with 33 of those ids occurring in more than one row, and the same pairing holds for every other
+status. It is also why the canonical four statuses (1069 + 12 + 104 + 1401) sum to 2586 rows while
+the matrix holds 2604: the other 18 rows are the `harness-only` and `not-machine-readable` ones.
 
 The census counts an *event* per mismatch line and a *document* once, so the two columns differ. The
 four informational events are the `spatial-23254` documents; the pinned census includes them, and
@@ -134,7 +147,7 @@ marked `harness-only` in the coverage matrix, because the crate reaches them onl
 harness's own levels.
 
 
-### Whole-corpus gates
+## Whole-corpus gates
 
 The rule list above filters the report down to the rules the library declares as
 checked, which means a mismatch in any *other* rule that appears in the corpus is
@@ -171,7 +184,7 @@ The two flags are removed from the rule filter, so `--dump-issues` on its own st
 the whole corpus; a run without either flag writes neither extra file, and the three
 mismatch reports are byte-identical in both modes.
 
-#### Specification rules and library lints
+### Specification rules and library lints
 
 The list of compared rules is `validated-rules.txt`, and its **format is machine-read**: every
 non-empty line is either a bare rule id (the rule is compared) or `#` followed by a rule id (the
@@ -412,7 +425,7 @@ and each module states the ids it does not report. The
 recorded number moves in one direction only, because typing a package removes its documents from the
 lint, which is why the lint reports one line per document rather than one per package.
 
-#### The package-attribute rules and the formula rule
+### The package-attribute rules and the formula rule
 
 Two mechanisms report a package rule that the element tables cannot express, and every new rule
 belongs to one of them:
@@ -448,7 +461,7 @@ stray attribute without the package prefix, where the version-agnostic package-a
 (which only reads prefixed attributes) and the typed walk (which reaches only the modelled
 Version 2 namespace) each miss one half.
 
-#### What counts as a use: the QName-valued attribute
+### What counts as a use: the QName-valued attribute
 
 The lint counts a declaration as used when an element or attribute name in its scope resolves to the
 declared URI - and also when a **prefix inside an attribute value** resolves to it. The second case
@@ -477,7 +490,7 @@ element that carries the attribute, while the report is still made once on the e
 it) and `a_value_that_merely_looks_like_a_qualified_name_hides_a_dead_declaration` (which pins the
 direction of the acceptable error). Each of the three fails when the resolution is removed.
 
-#### Package namespaces: the accepted URL set of a package version
+### Package namespaces: the accepted URL set of a package version
 
 A package is identified by the namespace URL of one of its *versions*, and a document declares the
 version it uses, so "is this the FBC package?" has one answer per published version. The sets live
@@ -581,7 +594,7 @@ fails with an explicit message instead of printing a misleading diff; re-record 
 (the reported mismatches moved) is printed line by line, so the reviewer can see exactly
 which rule changed without re-running the suite.
 
-#### Measuring the result
+### Measuring the result
 
 The comparison is per `(document, rule)` **set**: a rule reported twice for one document moves no
 number at all, so `scripts/corpus_duplicates.py` (in `make rules`) is the only place that class is
@@ -636,7 +649,7 @@ of a run in progress or against the recorded snapshots.
     exists so that this list is empty, so the tool is the evidence for that claim: run it against
     a corpus and expect zero documents, and use the messages it prints when it is not zero.
 
-#### What the object model resolves, and what it does not
+### What the object model resolves, and what it does not
 
 The object model is keyed on the **core namespace of the document's own level and version**, and
 the tables it is checked against are the tables of that level and version. The rules that decide
@@ -690,7 +703,8 @@ Two consequences are worth stating plainly.
     lines described *translated* documents and their expectation files were never compared at all.
     The library no longer needs that translation to read a Version 1 document, so the harness does
     not do it: the version a document declares is the version it is validated as. The levels the
-    crate does not model yet (Level 1) are not read at all, and the run says so - separately from
+    crate does not model yet (Level 1) are read, and resolve no object model - the `unmodelled-level`
+    lint names the pair, as the section above states - and the run says so, separately from
     the levels it *does* model but does not compare yet (Level 2), whose comparison and whose class
     dispositions are the next step, because reading a level without its dispositions would turn the
     filtered gate red.
@@ -708,10 +722,11 @@ level/package-mismatch report. The document is rejected rather than accepted sil
 property that matters; there is no lint for the level/package mismatch itself, because no corpus
 document exercises the case and no released rule id names it.
 
-##### A required property whose attribute the version makes optional
+#### A required property whose attribute the version makes optional
 
 The typed accessors of this crate are level-agnostic: `Species::constant()` is a
-`RequiredSbmlProperty<Boolean>`, and on a Level 3 document it panics when the attribute is absent,
+`RequiredSbmlProperty<'_, bool>` (`src/core/species.rs`), and on a Level 3 document it panics when
+the attribute is absent,
 which is what the required-attribute guard of the type check prevents. Level 2 does not require that
 attribute - it is *optional with a default* - so a valid Level 2 document would make such a read
 panic.
@@ -748,35 +763,16 @@ assert!(!species.constant().get());
 (The block is the body of `examples/verify-doc-example.rs`, which is compiled and run with the crate
 rather than being a doctest, because `VALIDATION.md` is not Rust documentation.)
 
-### Where the duplicate check reads from
-
-`scripts/corpus_duplicates.py` is run by `make rules` against `scripts/full-corpus-baseline`: the
-*committed snapshot* of an issue dump. The gate therefore checks the snapshot the repository carries,
-not the current report of the library, and it stays meaningful only while that snapshot is current.
-The live check is the dump comparison inside `scripts/full_corpus_parity.sh`, which runs the harness
-on the corpus and compares its dump against the same baseline.
-
-### The examples of the crate
-
-`examples/` holds the entry points a reader (or the book) starts from, and the diagnostic tools this
-document's measurements are made with. `make examples` runs the first group; the tools take an
-input and are run by hand.
-
-| example | what it is |
-| --- | --- |
-| `basic_example.rs` | the tour: read a document, validate it, edit the model, write it back |
-| `composition.rs` | a composed model walked as objects: the definitions beside the model, a submodel resolved to its definition, the ports of a definition, and the objects a replacement names |
-| `extension-example.rs` | a complete SBML package (see the extension chapter of the Biodivine Book) |
-| `verify-doc-example.rs` | the program behind the "reading a value" block above: it checks that the documented read of every defaulted attribute holds on a document of every modelled level |
-| `test-suite-syntactic.rs` | the corpus harness: it compares the library's report against the expectations of the SBML test suite for the rules of `validated-rules.txt` (`scripts/verify.sh` runs it that way) |
-| `probe-issues.rs` | prints every issue of one document, or of a corpus directory, one line per issue |
-
 The same applies to `compartment@constant` and `parameter@constant` (default `true`),
-`reaction@reversible` (`true`), `unit@exponent`/`@scale`/`@multiplier` (`1`/`0`/`1`) and the other
-rows of the table. A caller that follows the documented read therefore cannot panic on a valid
-document of any level this crate models, and the panic inventory over the whole corpus is empty.
+`reaction@reversible` (`true`) and `unit@exponent`/`@scale`/`@multiplier` (`1`/`0`/`1`), which are the
+six attributes this paragraph names; `ATTRIBUTE_DEFAULTS` (`src/constants/deltas.rs`) holds those six
+and five more (`species@hasOnlySubstanceUnits`, `species@boundaryCondition`, `species@constant`,
+`speciesReference@stoichiometry` and `event@useValuesFromTriggerTime`), eleven rows in all
+(`grep -c '=> L2_DEFAULT\|=> &\[AttributeDefault' src/constants/deltas.rs`). A caller that follows
+the documented read therefore cannot panic on a valid document of any level this crate models, and the
+panic inventory over the whole corpus is empty.
 
-##### `SANITY_CHECK` is a regression signal
+#### `SANITY_CHECK` is a regression signal
 
 The recorded issue dump holds no `SANITY_CHECK` line at all
 (`grep -c SANITY_CHECK scripts/full-corpus-baseline/test_suite_issues.txt.sorted` prints `0`), and
@@ -785,7 +781,7 @@ that no specification rule states, so a count above zero means the crate has sta
 something it cannot attribute, and `scripts/snapshot_diff.py` over two recordings names the document
 that gained it.
 
-##### `not-validated` is a regression signal
+#### `not-validated` is a regression signal
 
 `Sbml::validate` reports one `not-validated` issue (a library lint of `Info` severity) for every
 object whose typed view is unusable, and skips that object and the subtree below it; the rest of the
@@ -801,3 +797,28 @@ carries **170** of them over **170** documents
 (`awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`),
 and the guard exists so that the panic inventory
 (`scripts/corpus_panic_inventory.py`) is empty.
+
+## Where the duplicate check reads from
+
+`scripts/corpus_duplicates.py` is run by `make rules` against `scripts/full-corpus-baseline`: the
+*committed snapshot* of an issue dump. The gate therefore checks the snapshot the repository carries,
+not the current report of the library, and it stays meaningful only while that snapshot is current.
+The live check is the dump comparison inside `scripts/full_corpus_parity.sh`, which runs the harness
+on the corpus and compares its dump against the same baseline.
+
+## The examples of the crate
+
+`examples/` holds the entry points a reader starts from, and the diagnostic tools this document's
+measurements are made with. `make examples` runs the first group, and `scripts/verify.sh` runs the
+same list; the tools take an input and are run by hand, so the gate reports them as skipped, and
+`test-suite-syntactic` is run by the gate separately, in release mode, with the enabled rule list.
+
+| example | what it is |
+| --- | --- |
+| `basic_example.rs` | the tour: read a document, validate it, edit the model, write it back |
+| `composition.rs` | a composed model walked as objects: the definitions beside the model, a submodel resolved to its definition, the ports of a definition, and the objects a replacement names |
+| `extension-example.rs` | a complete SBML package (see the extension chapter of the Biodivine Book) |
+| `multi_example.rs` | the `multi` package's worked example: a species declared as a structure (a type, its components, their states) and read back as one |
+| `verify-doc-example.rs` | the program behind the "reading a value" block above: it reads one Level 2 Version 4 document and checks that the block's own read - `Species::constant()`, an attribute Level 2 makes optional - answers the specification's default |
+| `test-suite-syntactic.rs` | the corpus harness: it compares the library's report against the expectations of the SBML test suite for the rules of `validated-rules.txt` (`scripts/verify.sh` runs it that way) |
+| `probe-issues.rs` | prints every issue of one document, or of a corpus directory, one line per issue |

@@ -1,18 +1,23 @@
+//! The tour: read a document, validate it, walk the model, edit it and write it back.
+//!
+//! This is the program the front page of the crate (`README.md`) shows, and the shortest path
+//! through the parts of the API a program meets first:
+//!
+//!  1. `Sbml::read_path` reads a document - here `test-inputs/model.sbml`, a Level 3 Version 2
+//!     model of the p53-mdm2 network that declares the `qual` package.
+//!  2. `Sbml::validate` reports what the document breaks, under the specification's own rule ids.
+//!  3. The model's species, compartments and qualitative species are read through typed accessors.
+//!  4. a `Species` is created, added to the model, and the document is printed back as XML.
+//!
+//! Run it from the crate root, because the path it reads is relative to the working directory:
+//! `cargo run --example basic_example`.
 use biodivine_lib_sbml::core::{SBase, SId, Species};
 use biodivine_lib_sbml::xml::{
-    OptionalDynamicChild, OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty,
-    XmlChildDefault, XmlElement, XmlList, XmlWrapper,
+    OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlChildDefault, XmlWrapper,
 };
 use biodivine_lib_sbml::Sbml;
 
-// To run this example, execute `cargo run --example basic_example`.
-// If you want to add command line arguments, you can use
-// `cargo run --example basic_example -- ARG_1 ARG_2`.
-// Note the use of `--` to indicate that ARG_x values are meant as arguments
-// for the example binary, not for `cargo` itself.
 fn main() {
-    // let doc = Sbml::read_path("test-inputs/COVID19_immunotherapy_Mathematical_Model.xml").unwrap();
-    // let doc = Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml").unwrap();
     let path = "./test-inputs/model.sbml";
     let doc = Sbml::read_path(path).expect("The example document is readable.");
 
@@ -50,17 +55,9 @@ fn main() {
         species.len(),
     );
 
-    // We can use `DynamicProperty` and `DynamicChild` to access
-    // items that are not in the SBML core specification.
-
-    // For example, here, we are reading the list of qualitative species defined
-    // in the sbml-qual package as a "generic" list of `XmlElement` objects.
-    let qual_species: OptionalDynamicChild<XmlList<XmlElement>> =
-        OptionalDynamicChild::new(model.xml_element(), "listOfQualitativeSpecies");
-    println!(
-        "This model has {} qualitative species.",
-        qual_species.get_or_create().len(),
-    );
+    // The Qual package has its own typed list. An absent list contributes zero species.
+    let qual_count = model.qual_species().get().map_or(0, |list| list.len());
+    println!("This model has {qual_count} qualitative species.");
 
     // We can also modify the model.
 
