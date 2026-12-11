@@ -97,10 +97,9 @@ pub(crate) enum ValueConstraint {
     NegativeInteger,
     /// The value must be a floating point number.
     ///
-    /// The spellings accepted are Rust's, and they are a superset of the specification's XML Schema
-    /// `double`: the three literals that type spells `INF`, `-INF` and `NaN` are read by Rust
-    /// without a special case, and so are `inf`, `infinity` and `1e999`, which the specification
-    /// does not admit. The check can therefore under-report and never over-reports.
+    /// The check parses the raw attribute with Rust's `f64` parser. It accepts the XML Schema
+    /// literals `INF`, `-INF` and `NaN`, along with Rust spellings such as `inf` and `infinity`.
+    /// It rejects surrounding whitespace, which XML Schema collapses before validating the value.
     Double,
     /// The value must be a boolean: `true`, `false`, `1` or `0`.
     ///
@@ -1485,6 +1484,13 @@ mod tests {
         assert_one("fbc-20607", "fluxObjective", &fbc_document());
         assert_one("qual-20307", "qualitativeSpecies", &qual_document());
         assert_one("comp-20608", "submodel", &comp_document());
+    }
+
+    #[test]
+    fn the_double_constraint_accepts_the_xml_schema_special_literals() {
+        for literal in ["INF", "-INF", "NaN"] {
+            assert!(satisfies(&ValueConstraint::Double, literal), "{literal}");
+        }
     }
 
     /// A rule reaches every published version of its package except the ones whose appendix
