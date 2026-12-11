@@ -613,7 +613,10 @@ there is a policy rather than an accident:
   file-level clippy allow;
 * an intra-doc link gets an explicit target only where the bare label does not resolve - an explicit
   target on a label that resolves is itself a rustdoc error (`redundant_explicit_links`), so the crate
-  cannot drift into belt-and-braces linking;
+  cannot drift into belt-and-braces linking. The one exception is the `documentation` module, which
+  allows the lint: its page table keeps the explicit `crate::documentation::<page>` targets a test
+  pins to the module tree, and the crate root's re-export of four pages makes those labels resolve
+  on their own (the comment at the top of `src/documentation.rs` says why);
 * `#![deny(missing_docs)]` and `#![deny(rustdoc::broken_intra_doc_links)]` make an undocumented
   public item and a broken intra-doc link build failures in every build of this crate, whatever
   lint flags it passes (an attribute in the source outranks `-A`/`-W` on the command line; only the

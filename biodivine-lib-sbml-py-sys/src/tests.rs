@@ -1797,7 +1797,7 @@ fn the_xml_error_docstrings_state_that_no_position_is_reported() {
     });
 }
 
-/// #198: a validation issue does not name its object through the message; the docstring says
+/// #198: a validation issue is located through its element, not its message; the docstring says
 /// `element` is the locator, and the locator is measured end to end: the issue of an object with
 /// an `id` carries that object's element, and the element's `id` attribute is the object's id.
 #[test]
@@ -1855,8 +1855,7 @@ fn the_issue_element_is_the_locator_and_the_docstring_says_so() {
             );
             assert!(
                 !message.contains("s1"),
-                "the message embeds the object's id, so the docstring must say so instead: \
-                 {message}"
+                "the message of rule 20623 now embeds the object's id: {message}"
             );
         }
         assert!(
