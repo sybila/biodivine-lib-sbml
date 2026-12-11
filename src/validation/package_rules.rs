@@ -103,7 +103,7 @@ mod tests {
     /// content of an `annotation` or a `notes`, which is XML of some other vocabulary, and an element
     /// that only *spells* itself like a model object because it is in another namespace.
     ///
-    /// Every row is one pass-up of the review (the comp, groups, arrays, distributions, dynamic
+    /// Every row is one defect shape (the comp, groups, arrays, distributions, dynamic
     /// structures, required-elements, multi and fbc flavours, plus the two namespace-identity
     /// seats), and every row has two halves: the defective document must not report `rule`, and the
     /// twin document, which puts a real object in place of the shape, must. The twin is what keeps

@@ -367,7 +367,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     //
     // The *upper* bound states the same constraint in its own rule, `fbc-20704` ("The attribute
     // 'fbc:upperFluxBound' ... must be of the data type SIdRef"), which this crate's rule table does
-    // not hold; `review-notes.md` records the missing rule, and the corpus's `fbc-20704` directory
+    // not hold, and the corpus's `fbc-20704` directory
     // holds the two documents that expect it. The map arm in `type_check::tag_to_attribute_rule_id`
     // names the lower bound alone for the same reason.
     AttributeValueRule {
@@ -961,12 +961,11 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         requirement: "The value of the 'multi:occur' attribute on a given SpeciesFeatureType object \
                       must conform to the syntax of the SBML data type 'positiveInteger'.",
         // The lower bound stays unchecked because the package's own pass documents write
-        // `multi:occur="0"`: nine pass documents, ten occurrences, found with
-        // `grep -rl 'multi:occur="0"' --include='*-pass-*.xml' syntactic` (and five fail documents
-        // write it too). The suite's expectation files are empty for all of them, so a rule that
-        // rejected `0` would report documents the SBML test suite expects to pass. The syntax and the
-        // sign are checked, because the corpus does check the syntax (`multi-20604-fail-01-01` writes
-        // `one`) and no document writes a negative count. `crate::multi` states the bound as unchecked.
+        // `multi:occur="0"` and the suite's expectation files are empty for all of them, so a rule
+        // that rejected `0` would report documents the SBML test suite expects to pass. The syntax
+        // and the sign are checked, because the corpus does check the syntax
+        // (`multi-20604-fail-01-01` writes `one`) and no document writes a negative count.
+        // `crate::multi` states the bound as unchecked.
         constraint: ValueConstraint::UnsignedInteger,
     },
     AttributeValueRule {

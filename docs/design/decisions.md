@@ -361,7 +361,7 @@ three shapes.
 
 The three are kept rather than unified into one. Unifying them would rewrite every test file in the
 crate without changing a single assertion, and each rewritten file would then need a review that has
-nothing to review; the file count is in the review ledger, and it is what makes this a rejected
+nothing to review; that is what makes this a rejected
 option rather than an unfinished one. What the convention buys is that a new module picks its shape
 from the size of its tests instead of by imitation, and that a reader who knows the convention knows
 where to look.
@@ -381,17 +381,17 @@ The move is not cosmetic, and it is not what keeps the walk out of the published
 it buys is that the library's `src/` tree stops containing a `#[cfg(test)]` module that needs a
 dev-dependency the published manifest cannot carry. `sbml-test-suite` is `publish = false`, and a
 versionless path dependency is dropped from the published manifest, so a `src/` module that imports
-it makes the packaged crate's own tests fail to compile - which is exactly what #179 was filed
-against, and what moving the harness to `tests/` removes.
+it makes the packaged crate's own tests fail to compile - which is exactly what moving the harness to
+`tests/` removes.
 
 ## D11 - The manifest is a list of exclusions, and it decides what ships
 
 Two lists of files decide what a reader of the library receives, and they answer different questions:
 `.gitignore` decides what the *repository* tracks, and `[package] exclude` decides what the *package*
-carries. Neither is derived from the other, so both are written by hand - and the review ledger
-(`review-notes.md`) is the case that shows why both are needed (#176): it is a local record of the
-review passes, it is never committed and it is never published, so it is named in both lists, by its
-own path, because a directory or a `*.md` pattern would take a file the crate needs with it.
+carries. Neither is derived from the other, so both are written by hand - and a working file that is
+in neither is the case that shows why both are needed: a local record of the review passes, never
+committed and never published, is named in both lists by its own path, because a directory or a
+`*.md` pattern would take a file the crate needs with it.
 
 **Why the package list excludes rather than includes.** An `include` list of the files the crate
 needs is shorter than the exclusion list, and it was rejected (audit reject R7) for the shape of its
@@ -410,8 +410,8 @@ that drops a file need not be about that file at all. A bare `tests` kept the in
 of the package - and it also dropped `src/constraint/validation/tests/`,
 `src/layout/validation/tests/` and `src/qual/validation/tests/`, the three directories the validation
 modules of those packages declare with `mod tests;` and which no entry names. The packaged crate's
-own tests therefore did not compile (#85), and the two files `src/documentation/tests.rs` includes by
-name were excluded as well, so the failure survived a fix of the pattern alone (#180).
+own tests therefore did not compile, and the two files `src/documentation/tests.rs` includes by
+name were excluded as well, so the failure survived a fix of the pattern alone.
 
 The remedy is measured rather than clever, and it is three separate things:
 
@@ -434,7 +434,7 @@ The remedy is measured rather than clever, and it is three separate things:
   crate's own test run, or to make `modelled_package_prefixes` and `written_url_of` public so that
   the checks can live in an integration target - a permanent widening of the public API done for a
   test's benefit;
-* the corpus walk **left `src/`** for `tests/corpus.rs` (#179, D10). It imports `sbml-test-suite`,
+* the corpus walk **left `src/`** for `tests/corpus.rs` (D10). It imports `sbml-test-suite`,
   which is `publish = false`, and a versionless path dependency is dropped from the published
   manifest, so a `#[cfg(test)]` module in `src/` that imports it cannot compile in the package no
   matter how the `tests` entry is spelled.
@@ -468,7 +468,7 @@ is written down where a reader meets the dependency:
   `docs-images/`, one per figure, and no maintained crate does that for a rustdoc page. Its cost is
   stated rather than hidden: it is the crate's one edge to an older `syn`, so it is a dependency a
   consumer inherits without using a figure. Replacing it is a documentation change with a review of
-  its own, recorded for the re-review (#96); if it is replaced, this entry records the replacement
+  its own, recorded for the re-review; if it is replaced, this entry records the replacement
   instead.
 * `regex` is kept for the three patterns the validation engine matches identifiers, XML IDs and SBO
   terms with. Dropping it was considered and rejected (audit reject R5): the alternative is a
@@ -544,7 +544,7 @@ rewrite the test file set without changing an assertion, and the shape of the so
 already a decision (D10). What does not belong there is a test of something else, and the module was
 trimmed of exactly that: the tests of the dynamic property, child and list accessors belong beside the
 accessor machinery they exercise, and the identifier helper the rest of the crate reached for belongs
-to the module whose concept it is rather than to a module about the container (#80, #82). A reader who
+to the module whose concept it is rather than to a module about the container. A reader who
 opens the crate root therefore sees an index followed by the container's own tests, and a reader who
 wants a test of a package's accessor finds it in that package's layer.
 
@@ -708,7 +708,7 @@ MathML modules of the specification agree with that reading: `sbml-mathml-v2.rng
 `XmlList::iter` returns `impl Iterator<Item = Type> + '_` rather than a named iterator type. The
 concrete type stays a `pub` declaration in a private module, so it has no public path, and a caller
 can only write it down through the projection `<&XmlList<Type> as IntoIterator>::IntoIter`, which is
-what its documentation tells them to do (#87). The reason is that a return type is a promise: every method of a named type
+what its documentation tells them to do. The reason is that a return type is a promise: every method of a named type
 enters the public surface, has to be classified for the Python bindings, and cannot be removed without a
 breaking change - while the only thing `iter` promises is an iterator over the list's items, which is
 exactly what the signature now says.
@@ -746,7 +746,7 @@ with a Rust type parameter is not a Python call.
 The cost is a breaking change for a caller who wrote `Model::cast_from_sub(&species)`, which is now
 `species.upcast()`: no such caller exists in this crate, and the crate is unreleased, so the change
 is free today and expensive after 0.1.0 ships. That is the whole reason it is taken now rather than
-noted as a tidy-up (register #3, #26).
+noted as a tidy-up for later.
 
 ## D17 - A manifest row is a promise the wrappers must keep
 
@@ -775,7 +775,7 @@ What this buys is that the manifest is true in both directions on every commit r
 commits where somebody ran the test: a rule the table calls *bound* has a wrapper, and a member
 without a wrapper has a row that says why. The cost is that a new member the generator does not
 understand is now a failing gate instead of a line of output, which is the point - the line of output
-is what a release reads past (register #74, #154, #173).
+is what a release reads past.
 
 ## D18 - A wrapper compares by identity, a value compares by value, and only the value classes are frozen
 

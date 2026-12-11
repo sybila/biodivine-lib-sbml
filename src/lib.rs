@@ -126,7 +126,7 @@ extern crate self as biodivine_lib_sbml;
 // stay silently; that side of the set is pinned by `tests/doc_sync.rs`'s
 // `the_cfg_doc_imports_are_linked_somewhere`, and the other side - a name that is needed but no
 // longer imported - is a broken link that the crate's own `#![deny(rustdoc::broken_intra_doc_links)]`
-// fails the doc build on (ledger #193).
+// fails the doc build on.
 #[cfg(doc)]
 use crate::core::{Model, SBase};
 #[cfg(doc)]

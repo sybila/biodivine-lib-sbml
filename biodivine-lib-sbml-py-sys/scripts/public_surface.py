@@ -103,7 +103,7 @@ def ensure_public_docs(doc_root: str) -> None:
     """
     # `doc_root` is `<crate>/target/doc/<crate_name>`: three dirnames reach the crate directory,
     # the one place `cargo doc` can run from (two stop at `<crate>/target`, which exists only once
-    # a build has started and makes cargo walk up to the manifest by accident - ledger #204).
+    # a build has started and makes cargo walk up to the manifest by accident).
     crate = os.path.dirname(doc_root)
     crate = os.path.dirname(crate)
     crate = os.path.dirname(crate)
@@ -1226,8 +1226,7 @@ RULES: list[Rule] = [
 
 # The rule table is the derivation of every row, so a rule id is its key: two rules with one id
 # would print one table row under two texts and leave the manifest's rule column pointing at an
-# ambiguity (the duplicate `associated-fn-pointer` of CS-33 was exactly that). Checked at import,
-# so both generators see it.
+# ambiguity. Checked at import, so both generators see it.
 _id_counts: dict[str, int] = {}
 for _rule in RULES:
     _id_counts[_rule.ident] = _id_counts.get(_rule.ident, 0) + 1
@@ -1434,7 +1433,7 @@ EXCEPTIONS: dict[str, tuple[str, str, str]] = {
         "`Sbml.try_for_child_element()`",
         "The document of a child element.",
     ),
-    # CS-29: a second spelling of a name the binding already exposes. The library item stays
+    # A second spelling of a name the binding already exposes. The library item stays
     # public in every row; only the wrapper's duplicate is gone.
     "extension::ExtensionError": (
         "not bound",
@@ -1672,7 +1671,7 @@ def emit(items: list[Item], rules: list[Rule], rustdoc_version: str, source_coun
         lines.append(f"| `R-unclassified` | items no rule matched | **?** | - | {len(unmatched)} |")
     lines.append("")
     # The sentence states a count, so it is computed from the same list the table below renders -
-    # a hand-written count here went stale ("Two items …" over 39 rows; CS-33).
+    # a hand-written count here would go stale.
     exceptions = [
         (path, status, python, reason) for path, (status, python, reason) in sorted(EXCEPTIONS.items())
     ]
@@ -1826,8 +1825,8 @@ def main() -> int:
         raise SystemExit("the inventory is empty: the rustdoc output does not look like this crate")
     # An exception decides one row of the inventory by hand, so it can only name an item the
     # inventory contains; an entry whose item is gone (deleted from the crate, or never public)
-    # prints a row for no item - the `util::assert_docs` row CS-33 deleted. Checked here, where
-    # the inventory is known, so the derivation cannot carry a phantom again.
+    # prints a row for no item. Checked here, where the inventory is known, so the derivation
+    # cannot carry a phantom again.
     paths = {item.path for item in items}
     dangling = [path for path in sorted(EXCEPTIONS) if path not in paths]
     if dangling:

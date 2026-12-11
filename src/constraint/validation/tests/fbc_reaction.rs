@@ -425,8 +425,8 @@ fn a_flux_bound_that_is_not_an_identifier_is_reported_by_the_reference_rule() {
     let issues = Sbml::read_str(document).unwrap().validate().unwrap();
     let reported: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
     // `fbc-20703` is the data type of the *lower* bound and is reported for a value that is no
-    // `SIdRef`; the upper bound's data type is `fbc-20704`, a rule this crate's table does not hold
-    // (`VALIDATION.md` and `review-notes.md` record it), so only the lower one joins the two
+    // `SIdRef`; the upper bound's data type is `fbc-20704`, a rule this crate's rule table does
+    // not hold, so only the lower one joins the two
     // reference rules here.
     assert_eq!(
         reported,

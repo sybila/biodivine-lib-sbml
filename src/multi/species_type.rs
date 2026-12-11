@@ -13,9 +13,7 @@
 //! `<multi:speciesType>` and `<multi:bindingSiteSpeciesType>`. That is how the released
 //! specification writes them (Multi Package, Version 1 Release 2, Section 3.8 and the examples
 //! it ships), and it is how every document of the SBML syntactic corpus that binds the package
-//! writes them (`grep -rl --include='*.xml' -F
-//! 'http://www.sbml.org/sbml/level3/version1/multi/version1' syntactic | wc -l` answers 146, the
-//! whole family). The package does not use `xsi:type` anywhere: the schema of this repository
+//! writes them. The package does not use `xsi:type` anywhere: the schema of this repository
 //! (`RelaxNG/sbml-multi/sbml-multi.rng`, Version 1 Release 0.6) contains no `xsi:type` attribute at
 //! all, and neither does the released LaTeX source or its companion MathML schema.
 //!

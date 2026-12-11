@@ -33,7 +33,7 @@ repository = "https://github.com/sybila/biodivine-lib-sbml"
 # The entries follow gitignore semantics, so a bare name matches at *any* depth and a leading `/`
 # anchors it at the crate root. That distinction is not cosmetic: a bare `tests` also matched
 # `src/{constraint,layout,qual}/validation/tests/`, the three directories a shipped validation
-# module declares with `mod tests;`, so the packaged crate's own tests could not compile (#85).
+# module declares with `mod tests;`, so the packaged crate's own tests could not compile.
 # `/tests` excludes this package's integration targets and nothing under `src/`. The trap and its
 # remedy are `docs/design/decisions.md` (D11); the gate in `scripts/verify.sh` keeps the file set
 # and the sources in step.

@@ -1767,7 +1767,7 @@ fn the_manifest_lists_exactly_the_members_of_the_classes_it_describes() {
     });
 }
 
-/// #197: the XML error message carries no position in the document (no line or column — the XML
+/// The XML error message carries no position in the document (no line or column — the XML
 /// layer surfaces none), and the docstrings that a caller reads say so: the `SbmlXmlError` class
 /// docstring and the `Raises:` blocks of `Sbml.read_str`/`Sbml.read_path`.
 #[test]
@@ -1797,7 +1797,7 @@ fn the_xml_error_docstrings_state_that_no_position_is_reported() {
     });
 }
 
-/// #198: a validation issue is located through its element, not its message; the docstring says
+/// A validation issue is located through its element, not its message; the docstring says
 /// `element` is the locator, and the locator is measured end to end: the issue of an object with
 /// an `id` carries that object's element, and the element's `id` attribute is the object's id.
 #[test]

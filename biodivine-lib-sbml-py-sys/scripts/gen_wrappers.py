@@ -202,7 +202,7 @@ def ensure_public_docs(doc_root: str) -> None:
     """
     # `doc_root` is `<crate>/target/doc/<crate_name>`: three dirnames reach the crate directory,
     # the one place `cargo doc` can run from (two stop at `<crate>/target` and make cargo walk up
-    # to the manifest by accident - ledger #204).
+    # to the manifest by accident).
     crate = os.path.dirname(os.path.dirname(os.path.dirname(doc_root)))
     try:
         subprocess.run(
@@ -592,7 +592,7 @@ class Generator:
             # disagrees with its own type; the getter reports the disagreement with the `ValueError`
             # it already raises for a value that does not parse, rather than panicking across the
             # FFI boundary or inventing a spelling (`""` is a value no enum `try_get` parses). This
-            # is the layer's one failure convention for `XmlPropertyType::set` (CS-34): every
+            # is the layer's one failure convention for `XmlPropertyType::set`: every
             # generated call either propagates the failure, or - on the write side, below - applies
             # the contract's own semantics and turns `None` into a cleared attribute.
             read = (
@@ -1171,7 +1171,7 @@ class Generator:
 '''
                 return
         if returns in ENUM_VALUE_TYPES:
-            # One failure convention for `XmlPropertyType::set` (CS-34): a value the type spells
+            # One failure convention for `XmlPropertyType::set`: a value the type spells
             # as a missing attribute is reported as the `ValueError` this getter raises, not as an
             # invented empty string - `""` is a value no enum `try_get` parses, so handing it back
             # would break the class's own round-trip.
@@ -1524,7 +1524,7 @@ class Generator:
                 lines.append(f"    /// The `{variant}` value of the enumeration.")
                 lines.append("    #[classattr]")
                 lines.append(f'    #[pyo3(name = "{constant}")]')
-                # One failure convention for `XmlPropertyType::set` (CS-34): the constant reports
+                # One failure convention for `XmlPropertyType::set`: the constant reports
                 # a variant the type spells as a missing attribute instead of returning the empty
                 # string, which is a value no enum `try_get` parses and would break the class's
                 # own round-trip. The raise is unreachable for every current variant (no

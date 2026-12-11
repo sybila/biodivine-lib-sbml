@@ -28,10 +28,9 @@
 #     `.github/workflows/build.yml` runs the wrapper crate's tests in both profiles (counted), its
 #     clippy and rustdoc gates, the two path dependencies' tests and docs, the private-items doc
 #     build and `scripts/check_package_set.py`. What stays local-only: the release-profile repeats
-#     of the root gates, the examples (their CI counterpart is issue #92), and the specification
-#     gates, which need the second checkout. A full run takes 12 to 16 minutes, carried by the
-#     cargo builds rather than by the Python gates; without a specification checkout it skips two
-#     gates (29 invocations of 31).
+#     of the root gates, the examples, and the specification gates, which need the second checkout.
+#     A full run takes 12 to 16 minutes, carried by the cargo builds rather than by the Python
+#     gates; without a specification checkout it skips two gates (29 invocations of 31).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -198,11 +197,11 @@ fi
 # prepared on a dirty checkout) and holds the set to three lists and one rule: an allow list of the
 # eleven top-level entries a released crate may carry, a deny list of the repository's development
 # material, a require list derived from the sources, and the rule that no shipped source under
-# `src/` may name a `[dev-dependencies]` crate. The require list is the mechanical form of #85 and
-# #180: a bare `tests` in `[package] exclude` dropped the three shipped `validation/tests/`
-# directories, and two data files the documentation tests include were excluded by name, so the
-# packaged crate's own tests did not compile. This is the last gate, so that it reports the file set
-# of everything above it. `docs/design/decisions.md` (D11) states the decision.
+# `src/` may name a `[dev-dependencies]` crate. The require list is the mechanical form of two
+# packaging defects: a bare `tests` in `[package] exclude` dropped the three shipped
+# `validation/tests/` directories, and two data files the documentation tests include were excluded
+# by name, so the packaged crate's own tests did not compile. This is the last gate, so that it
+# reports the file set of everything above it. `docs/design/decisions.md` (D11) states the decision.
 run "$PYTHON" scripts/test_check_package_set.py
 run "$PYTHON" scripts/check_package_set.py
 

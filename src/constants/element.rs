@@ -321,8 +321,8 @@ pub(crate) const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  own rules (`fbc-20212`, `fbc-20509`) refuse the Core `id` and `name` as well: neither rule is
     //  compared, and `fbc-20509` is *gated* with two corpus expectations it misses
     //  (`fbc-20509-fail-01-02` and `-01-05`), so tightening the rows would add two reports to a rule
-    //  that is not in the comparison set without making it clean (`review-notes.md`'s pass-up #164
-    //  has the measurement). A class row has no such excuse: each of those rules is compared.
+    //  that is not in the comparison set without making it clean. A class row has no such excuse:
+    //  each of those rules is compared.
     "listOfGeneProducts" => ALLOWED_SBASE_ATTRIBUTES,
     //  The four classes of the package state their Core half in a rule of its own - "An `Objective`
     //  object may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
@@ -346,8 +346,8 @@ pub(crate) const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     "listOfFluxBounds" => &["metaid", "sboTerm"],
     "fluxObjective" => &["metaid", "sboTerm", "fbc:reaction", "fbc:coefficient"],
     //  A `geneProductAssociation` keeps the macro's row: this crate implements no check of its Core
-    //  half (`fbc-20801`), so the Core `id` and `name` stay permitted here until that rule lands
-    //  (`review-notes.md`'s pass-up #159), and the `KnownDifference` for
+    //  half (`fbc-20801`), so the Core `id` and `name` stay permitted here until that rule lands,
+    //  and the `KnownDifference` for
     //  `fbc-20801/fbc-20801-fail-01-01` is the record of the current answer.
     "geneProductAssociation" => extended_sbase_attributes!("fbc:id", "fbc:name"),
     "geneProductRef" => &["metaid", "sboTerm", "fbc:id", "fbc:geneProduct"],
@@ -2590,20 +2590,18 @@ pub(crate) struct PackageAttributeRule {
 /// ## Why the constraint is a *whitelist per element* rather than a check on every package attribute
 ///
 /// The obvious implementation - report every attribute in a package namespace that the element's row
-/// of the attribute tables does not list - was built, measured and removed. The element tables are
+/// of the attribute tables does not list - was considered and rejected. The element tables are
 /// the *crate's* summary of several specifications and of what the typed view reads, and their holes
 /// are not defects of the documents, so the wholesale form reported valid ones:
 ///
-///  * the tables have no row at all for `<fbc:fluxBound>`, an element without a typed class: 64
-///    corpus documents write it, every one of them legally
-///    (`grep -rl '<fbc:fluxBound ' syntactic --include='*.xml' | wc -l`);
+///  * the tables have no row at all for `<fbc:fluxBound>`, an element without a typed class, and
+///    the corpus documents that write it are legal;
 ///  * and a row can be one *name* out of date without anything noticing, because a prefixed
-///    attribute is never compared against it: the `textGlyph` row carried `layout:originText` where
-///    the specification's rule `layout-20904` and every other table spell `layout:originOfText`, the
-///    spelling of 827 attributes in 175 corpus documents
-///    (`grep -rho layout:originOfText syntactic --include='*.xml' | wc -l`). No report said so -
-///    the row is not consulted for a prefixed name - and a wholesale check would have made it
-///    load-bearing for exactly the question it was never maintained to answer.
+///    attribute is never compared against it: a row spelling `layout:originText` where the
+///    specification's rule `layout-20904` and every other table spell `layout:originOfText` would
+///    go unreported - the row is not consulted for a prefixed name - and a wholesale check would
+///    have made such a name load-bearing for exactly the question it was never maintained to
+///    answer.
 ///
 /// A per-rule row cannot do that: it names the element and the attributes it permits, and it is
 /// added only where the specification states the constraint and the corpus can check it.
@@ -2886,7 +2884,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     // curve segments (`-21504` for a `LineSegment`, `-21604` for a `CubicBezier`) are rules the
     // crate has no `RuleDescriptor` for, so a row would panic on the first document that reached it;
     // they belong to the change set that registers the id. `-21504` and `-21604` are unreachable for
-    // a second reason as well, because a curve segment's rules depend on its `xsi:type` (#135). The
+    // a second reason as well, because a curve segment's rules depend on its `xsi:type`. The
     // ninth container, `layout-21405` for a `listOfCurveSegments`, *has* a descriptor and the same
     // sentence as the eight above, but no corpus document writes a Layout attribute on one, so its
     // row would be a statement the corpus cannot confirm; it is owed to the change set that can.
@@ -3080,7 +3078,7 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
     // The six elements of the Version 3 appendix that have **no element-table row and no typed
     // class** in this crate are not rows of this table either, because a type-checked element gets
     // its *core* half from its element-table row and a row here would police half a sentence while
-    // the other half stayed invisible (pass-up #144 and #147):
+    // the other half stayed invisible:
     //
     //  * `listOfUserDefinedConstraints` (`fbc-20214`), `userDefinedConstraint` (`fbc-21403`),
     //    `listOfUserDefinedConstraintComponents` (`fbc-21409`) and

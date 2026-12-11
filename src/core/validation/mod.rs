@@ -254,8 +254,7 @@ pub(crate) fn matches_xml_id_pattern(value: Option<&str>) -> bool {
         // The pattern is built from the constant ranges of `xml_definitions`, so the compile
         // cannot fail. It runs once per process: this check runs for every `metaid` of every
         // element, and compiling the ranges per call was the dominant cost of validating a
-        // corpus (measured at the time of the change: the corpus walk of the release suite
-        // took ~56 s with a per-call compile and ~3 s with this one).
+        // corpus.
         Regex::new(pattern).unwrap()
     });
     matches_pattern(value, &PATTERN)
