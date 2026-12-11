@@ -897,6 +897,10 @@ fn the_list_is_a_python_sequence() {
             .get_item(py.eval(c"slice(None, None, -1)", None, None).unwrap())
             .unwrap();
         assert_eq!(ids(&reversed), ["c3", "c2", "c1"]);
+        let large_step = list.get_item(PySlice::new(py, 1, 3, isize::MAX)).unwrap();
+        assert_eq!(ids(&large_step), ["c2"]);
+        let negative_step = list.get_item(PySlice::new(py, 2, 0, isize::MIN)).unwrap();
+        assert_eq!(ids(&negative_step), ["c3"]);
         assert_eq!(
             list.get_item(PySlice::new(py, 0, 0, 1))
                 .unwrap()
@@ -922,6 +926,46 @@ fn the_list_is_a_python_sequence() {
             "the iterator is the snapshot"
         );
         assert_eq!(list.len().unwrap(), 4);
+    });
+}
+
+#[test]
+fn a_cyclic_list_edit_preserves_the_document() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let xml = xml_document(&document);
+        let association = module.getattr("Association").unwrap();
+        let operand = |class| {
+            let node = module
+                .getattr(class)
+                .unwrap()
+                .call_method1("new_empty", (&xml,))
+                .unwrap();
+            let wrapped = association
+                .call_method1("try_from_element", (node.getattr("element").unwrap(),))
+                .unwrap();
+            (node, wrapped)
+        };
+        let (outer, ancestor) = operand("Or");
+        let (inner, inner_operand) = operand("And");
+        let (_, leaf) = operand("GeneProductRef");
+        let outer_list = outer.getattr("associations").unwrap();
+        let inner_list = inner.getattr("associations").unwrap();
+        outer_list.call_method1("append", (inner_operand,)).unwrap();
+        inner_list.call_method1("append", (&leaf,)).unwrap();
+
+        for result in [
+            inner_list.set_item(0, &ancestor),
+            inner_list.call_method1("append", (&ancestor,)).map(drop),
+            inner_list.call_method1("insert", (0, &ancestor)).map(drop),
+        ] {
+            let error = result.expect_err("an ancestor cannot become an operand");
+            assert!(error.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+        }
+        assert_eq!(outer_list.len().unwrap(), 1);
+        assert_eq!(inner_list.len().unwrap(), 1);
+        assert!(inner_list.contains(&leaf).unwrap());
     });
 }
 

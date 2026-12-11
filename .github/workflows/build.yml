@@ -22,7 +22,7 @@ env:
   # removes a `#[test]` of the wrapper crate edits this line in the same commit (CS-30 of
   # `review-notes.md` raised it from 12 to 33; CS-36 raised it from 33 to 39 with the reverse
   # census and the five long-tail tests; the next unit that adds a test raises it again).
-  PY_SYS_TEST_FLOOR: "39"
+  PY_SYS_TEST_FLOOR: "40"
 
 jobs:
   # Formatting, docs, build check, tests, clippy, the minimum supported Rust version and code

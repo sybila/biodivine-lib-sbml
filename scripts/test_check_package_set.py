@@ -12,7 +12,7 @@ CHECKER = Path(__file__).with_name("check_package_set.py").resolve()
 
 
 class PackageSetTests(unittest.TestCase):
-    def test_literal_targets_must_ship(self):
+    def test_package_set_and_macros_dependency(self):
         with tempfile.TemporaryDirectory() as directory:
             crate = Path(directory)
             (crate / "src").mkdir()
@@ -32,11 +32,11 @@ class PackageSetTests(unittest.TestCase):
             )
             manifest = crate / "Cargo.toml"
             package = '[package]\nname = "package-set-test"\nversion = "0.1.0"\nedition = "2021"\n'
-            dependencies = (
-                '\n[dependencies]\n'
-                'sbml-macros = { package = "biodivine-lib-sbml-macros", '
+            macros_dependency = (
+                '{ package = "biodivine-lib-sbml-macros", '
                 'path = "sbml-macros", version = "0.1.0" }\n'
             )
+            dependencies = f"\n[dependencies]\nsbml-macros = {macros_dependency}"
             subcrates = {
                 "sbml-macros": "biodivine-lib-sbml-macros",
                 "biodivine-lib-sbml-py-sys": "biodivine-lib-sbml-py-sys",
@@ -67,6 +67,29 @@ class PackageSetTests(unittest.TestCase):
             )
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            for entry, diagnostic in (
+                ('"0.1.0"', "requires a local path"),
+                (
+                    macros_dependency.replace('path = "sbml-macros"', 'path = "sbml-test-suite"'),
+                    "requires a local path",
+                ),
+                (
+                    macros_dependency.replace(
+                        'package = "biodivine-lib-sbml-macros"', 'package = "sbml-test-suite"'
+                    ),
+                    "requires the macros package",
+                ),
+            ):
+                with self.subTest(entry=entry):
+                    manifest.write_text(
+                        f"{package}exclude = [{exclusions}]\n\n[dependencies]\n"
+                        f"sbml-macros = {entry}\n",
+                        encoding="utf-8",
+                    )
+                    result = subprocess.run(command, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn(diagnostic, result.stdout)
 
 
 if __name__ == "__main__":

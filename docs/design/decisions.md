@@ -789,9 +789,9 @@ an instance-level promise, not immutability of the type.
 What the split buys is a predictable answer to "is this the same thing?" for a user: handles are
 the same when they are the same object (or when their `.element` is), and values are the same when
 they denote the same thing. It costs one exception to learn - `MathNode` compares by element but
-cannot be hashed - which its class docstring states. The `SbmlList.__contains__` implementation
-rests on the same rule: it compares the elements of two wrappers, because comparing the wrappers
-themselves would answer `False` for an item that is in the list.
+cannot be hashed - which its class docstring states. `SbmlList.__contains__` checks whether the
+element of a wrapper has the list element as its immediate parent. That works even when the caller
+holds a different wrapper for the same element.
 
 ## D19 - The four-crate version ladder is one number, and the macros crate is published first
 
@@ -814,11 +814,8 @@ reads it, and the shared release workflow publishes only the root package, so th
 published by hand from its directory. A release that changes only the root crate reuses the
 published macros version and keeps the requirement as it is.
 
-What keeps the ladder mechanical is `scripts/check_package_set.py`: it parses the root manifest's
-`sbml-macros` requirement and the macros crate's version with `tomllib` and reports a problem that
-names both files and both numbers when they differ; it also reads `publish` from the wrapper and
-harness manifests and reports a crate that would be published. Nothing is hard-coded - a version
-bump changes the two manifests and the check follows - and the check runs in CI's `gates` job
-already (it is the packaging gate, CS-26), so the ladder is covered by the same run that covers the
-file set. The cost is that a version bump is now a two-manifest change, and the gate says which
-second manifest was forgotten rather than leaving it to a failed release.
+`scripts/check_package_set.py` verifies that the root dependency names the package declared in
+`sbml-macros/Cargo.toml` and that its path resolves to that directory. It compares the version
+requirement with the version in the macros manifest and checks `publish = false` in the wrapper
+and harness manifests. The packaging check runs in CI's `gates` job. A version bump changes both
+manifests, and the gate reports which versions differ.
