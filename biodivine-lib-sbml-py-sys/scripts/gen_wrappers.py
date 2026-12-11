@@ -1477,7 +1477,7 @@ class Generator:
             raise SystemExit(1)
 
     def render_manifest(self) -> str:
-        """The member kinds of every generated class, as a Python dictionary of the module.
+        """The member kinds of every generated class, as a static table of the module.
 
         The Python layer of `biodivine-py` generates its classes from this: the native module is the
         only input it needs, so a standalone checkout of that repository can build the same Python
@@ -1485,34 +1485,65 @@ class Generator:
         freshness gate fail rather than going unnoticed. Every name is the name the wrapper emits
         (`element`, not the Rust `xml_element`), and a `#[classattr]` is a constant rather than a
         static method.
+
+        The table is data, so it is emitted as one `ClassEntry` row per class (one line each, the
+        row exempt from `rustfmt`, which would otherwise rewrap the name lists) and the dictionary
+        is built by a short `register` loop. The loop inserts each class's category keys in
+        alphabetical order, the order the manifest has always had.
         """
         header = GENERATED_HEADER.format(
             what="the member kinds of the generated classes, as module data"
         )
+        # The struct field order and the order of the emitted rows; `register` sorts them itself.
+        categories = (
+            "attributes",
+            "children",
+            "lists",
+            "methods",
+            "static_methods",
+            "constants",
+        )
         lines = [header]
         lines.append("use pyo3::prelude::*;")
         lines.append("use pyo3::types::{PyDict, PyList};")
+        lines.append("")
+        lines.append("/// The member names of one generated class, in the six categories of")
+        lines.append("/// `__sbml_manifest__`. The field order is only the order the table below")
+        lines.append("/// writes them in; `register` inserts the dictionary keys alphabetically.")
+        lines.append("struct ClassEntry {")
+        lines.append("    class: &'static str,")
+        for category in categories:
+            lines.append(f"    {category}: &'static [&'static str],")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// The member kinds of every generated class, one row per class, sorted by the")
+        lines.append("/// Python class name. The rows are data: they are exempt from `rustfmt`,")
+        lines.append("/// which would rewrap the name lists.")
+        lines.append("#[rustfmt::skip]")
+        lines.append("static MANIFEST: &[ClassEntry] = &[")
+        for name, members in sorted(self.class_members().items()):
+            parts = [f'class: "{name}"']
+            for category in categories:
+                literal = ", ".join(f'"{value}"' for value in members[category])
+                parts.append(f"{category}: &[{literal}]")
+            lines.append("    ClassEntry { " + ", ".join(parts) + " },")
+        lines.append("];")
         lines.append("")
         lines.append("/// Adds `__sbml_manifest__` to `module`: for every generated class, its attribute")
         lines.append("/// accessors, its single-child accessors, its list accessors, its methods, its")
         lines.append("/// static methods and its constants.")
         lines.append("pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {")
         lines.append("    let py = module.py();")
-        lines.append('    let manifest = PyDict::new(py);')
-        for name, members in sorted(self.class_members().items()):
-            # The entry is built as a value and stored once, so the generated code needs no
-            # downcast of a value it just created.
-            # The binding name is derived from the class, so it is snake case.
-            binding = snake_case(name)
-            lines.append(f"    let entry_{binding} = PyDict::new(py);")
-            for key, values in sorted(members.items()):
-                # An empty list still needs its item type, so the type is spelled out.
-                literal = ", ".join(f'"{value}"' for value in values)
-                lines.append(
-                    f'    entry_{binding}.set_item("{key}", '
-                    f'PyList::new(py, vec![{literal}].into_iter().map(|it: &str| it.to_string()))?)?;'
-                )
-            lines.append(f'    manifest.set_item("{name}", entry_{binding})?;')
+        lines.append("    let manifest = PyDict::new(py);")
+        lines.append("    for entry in MANIFEST {")
+        lines.append("        let class = PyDict::new(py);")
+        for key in sorted(categories):
+            lines.append(
+                f"        class.set_item(\"{key}\", "
+                f"PyList::new(py, entry.{key}.iter().copied())?)?;"
+            )
+        lines.append("        manifest.set_item(entry.class, class)?;")
+        lines.append("    }")
         lines.append('    module.add("__sbml_manifest__", manifest)?;')
         lines.append("    Ok(())")
         lines.append("}")
