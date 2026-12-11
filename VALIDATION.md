@@ -435,10 +435,11 @@ lint, which is why the lint reports one line per document rather than one per pa
 Two mechanisms report a package rule that the element tables cannot express, and every new rule
 belongs to one of them:
 
-  * `src/constants/package_rules.rs` holds `PACKAGE_ATTRIBUTE_RULES`, one row per rule: the element,
+  * `src/constants/element.rs` holds `PACKAGE_ATTRIBUTE_RULES`, one row per rule: the element,
     the package the element belongs to, the attributes the rule permits in *that package's*
-    namespace, and the specification sentence the message comes from. One evaluator walks the rows,
-    so a rule is one row and no other file changes. The row mechanism is for the rules whose
+    namespace, and the specification sentence the message comes from; the evaluator that walks the
+    rows, `validate_package_attributes`, is in `src/constants/package_rules.rs`, so a rule is one
+    row and no other file changes. The row mechanism is for the rules whose
     violation is an attribute of the package's own namespace (a `layout:compartment` on a
     `listOfSubGlyphs`, an `fbc:spatialDimensions` on a `species`), including the case where an
     element of the *core* carries an attribute of a package.

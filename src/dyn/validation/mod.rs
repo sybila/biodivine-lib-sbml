@@ -1,8 +1,8 @@
 //! The rules of the Dynamic Structures package that a table cannot state.
 //!
 //! Most rules of the package are data: the element tables of `constants::element` state which
-//! attributes and children a class permits, `constants::package_rules` states the package-attribute
-//! sets, and `constants::package_value_rules` states the data types and value spaces. This module is
+//! attributes and children a class permits and which package attributes they permit, and
+//! `constants::package_value_rules` states the data types and value spaces. This module is
 //! the rest, and it is a **document pass**: the package's elements are reachable from
 //! [`Event::dyn_elements`](crate::core::Event::dyn_elements) and
 //! [`Compartment::spatial_components`](crate::core::Compartment::spatial_components), which nothing in

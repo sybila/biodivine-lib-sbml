@@ -361,7 +361,7 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // Rule `fbc-20703` is the data type of one bound of a reaction: "The attribute
     // 'fbc:lowerFluxBound' of a Reaction must be of the data type SIdRef." The `SIdRef` lexical
     // space is the `SId` one (`matches_sid_pattern`), which is why the row is here and not in
-    // `attribute_type_rules`: the typed read of an `SId` answers `None` for a value that does not
+    // `ATTRIBUTE_TYPE_RULES`: the typed read of an `SId` answers `None` for a value that does not
     // parse, so no accessor can tell `fbc:lowerFluxBound="64"` from an absent attribute, and the
     // corpus's `fbc-20703-fail-01-01-fbc-20705` and `-01-02-fbc-20705` are exactly that value.
     //

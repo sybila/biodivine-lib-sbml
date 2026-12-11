@@ -418,7 +418,7 @@ fn the_statistic_reading_type_covers_both_classes() {
 /// `UncertParameter`, and `UncertSpan`" to the model's identifier space, so a list may carry one,
 /// and rule `distrib-10302` then states its syntax. The regression this pins: the two tables that
 /// decide the attribute set of the list (the element table's row and the `distrib-20203` row of
-/// `constants::package_rules`) did not permit the two identifiers, so the release-legal shape
+/// `PACKAGE_ATTRIBUTE_RULES`) did not permit the two identifiers, so the release-legal shape
 /// reported `distrib-20203` twice.
 #[test]
 fn a_list_of_uncertainties_may_carry_the_distrib_id_and_name_of_the_release() {

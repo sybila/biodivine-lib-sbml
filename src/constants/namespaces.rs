@@ -980,11 +980,11 @@ mod tests {
     /// The other direction is here too, because it is the same invariant read backwards: a row of
     /// the tables that names a package prefix which is not a registered namespace describes an
     /// element the crate cannot resolve a namespace for, and `namespace_of_prefix` would panic on
-    /// it. The tests of `constants::element` and `constants::package_rules` pin the rows they own;
+    /// it. The tests of `constants::element` pin the rows of the tables it holds;
     /// this one pins the table of namespaces against them.
     #[test]
     fn every_registered_namespace_has_rows_behind_it() {
-        use crate::constants::package_rules::PACKAGE_ATTRIBUTE_RULES;
+        use crate::constants::element::PACKAGE_ATTRIBUTE_RULES;
 
         let names = mentioned_names();
         // The namespaces and prefixes of the tables, as a set, so that a stale row is reported once.

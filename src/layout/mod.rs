@@ -55,7 +55,8 @@
 //!    table.** The element tables decide the *core* attributes an element permits, which is the
 //!    core half of every class's attribute-set rule; a `layout:` attribute is invisible to that
 //!    check (the whitelist half of rule 10102 consults the unprefixed names only), so the package
-//!    half is stated by one row per class in `constants::package_rules`: a permitted set for the
+//!    half is stated by one row per class in the `PACKAGE_ATTRIBUTE_RULES` table of
+//!    `constants::element`: a permitted set for the
 //!    glyphs, the layout, the five point names and the dimensions (`layout-20305`, `-20404`,
 //!    `-20504`, `-20604`, `-20704`, `-20804`, `-20904`, `-21004`, `-21104`, `-21203`, `-21703`) and
 //!    an empty one for nine of the ten list containers (`layout-20204`, `-20307`, `-20309`,

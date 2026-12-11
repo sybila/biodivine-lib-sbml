@@ -82,7 +82,7 @@
 //! | --- | --- | --- |
 //! | the declaration of the package on the `<sbml>` container | `groups-20101` (the attribute is present) | `src/groups/validation`, because the element is the root rather than an element of the package |
 //! | the data type of `groups:required` | `groups-20102` (a boolean), `groups-20103` (the value must be `false`) | the value-rule table in `constants::package_value_rules`, applied once per element by the document pass |
-//! | the attributes a class permits, and the attributes it requires | `groups-20204`, `groups-20301`, `groups-20303`, `groups-20309`, `groups-20310`, `groups-20401`, `groups-20403` | `ALLOWED_ATTRIBUTES`, `REQUIRED_ATTRIBUTES` and the package-rule table in `constants::package_rules`, read by the type check and by the document pass |
+//! | the attributes a class permits, and the attributes it requires | `groups-20204`, `groups-20301`, `groups-20303`, `groups-20309`, `groups-20310`, `groups-20401`, `groups-20403` | `ALLOWED_ATTRIBUTES`, `REQUIRED_ATTRIBUTES` and the `PACKAGE_ATTRIBUTE_RULES` rows of `constants::element`, read by the type check and by the document pass |
 //! | the only children a class permits | `groups-20203`, `groups-20302`, `groups-20308`, `groups-20402` | `ALLOWED_CHILDREN`, with the rule id in `tag_to_allowed_child_rule_id` |
 //! | a child a class may have at most once | `groups-20201` (a model's `listOfGroups`), `groups-20304` (a group's `listOfMembers`) | `UNIQUE_CHILDREN`, with the rule id in `tag_to_unique_child_rule_id` |
 //! | a container that must not be empty | `groups-20202`, `groups-20307` | `REQUIRED_CHILDREN`, with the rule id in `tag_to_required_child_rule_id` |

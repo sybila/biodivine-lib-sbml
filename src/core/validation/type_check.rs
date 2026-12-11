@@ -88,9 +88,9 @@ fn internal_type_check(
     // attributes, so this walks the table rather than the document: a document attribute with no
     // row is not this check's business, and a row is read once however many attributes the element
     // carries. A core row reports under the specification's data-type rule for that attribute
-    // (`crate::constants::attribute_type_rules`), a package row under the package's own value rule
-    // (`crate::constants::package_value_rules`), and a row neither names keeps the library's
-    // `SANITY_CHECK` diagnostic.
+    // (`crate::constants::element::ATTRIBUTE_TYPE_RULES`), a package row under the package's own
+    // value rule (`crate::constants::package_value_rules`), and a row neither names keeps the
+    // library's `SANITY_CHECK` diagnostic.
     if let Some(types) = deltas::attribute_types(element_name.as_str(), version) {
         for (attribute, type_name) in types.iter() {
             type_check_of_attribute(
@@ -195,12 +195,7 @@ fn type_check_of_attribute(
         // that does not parse is reported under that rule rather than as the library's diagnostic.
         // A Level 2 attribute, and a row the specification says nothing about, keeps the lint:
         // Level 2 states no numbered validation rules at all.
-        if !crate::constants::attribute_type_rules::report_violation(
-            xml_element,
-            attribute,
-            &error,
-            issues,
-        ) {
+        if !crate::constants::element::report_violation(xml_element, attribute, &error, issues) {
             let message = format!("Sanity check failed: {error} On the attribute [{attribute}].");
             issues.push(SbmlIssue::new("SANITY_CHECK", xml_element, message));
         }
@@ -386,7 +381,7 @@ fn namespace_is_live(xml_element: &XmlElement, namespace: crate::xml::Namespace)
 /// an absent attribute. Which namespaces are relevant is [`namespace_is_live`]; the core namespace
 /// is always one of them, so a `<compartment id="c" size="1e"/>` reports `20515` and a
 /// `spatialDimensions="three"` on the same element reports `20514` (see
-/// [`crate::constants::attribute_type_rules`] for the rule of each typed attribute).
+/// [`crate::constants::element::ATTRIBUTE_TYPE_RULES`] for the rule of each typed attribute).
 ///
 /// The read is the typed one, so it applies the same rules a caller's accessor applies: the value
 /// is trimmed when the type collapses whitespace, the `xsd:double` special values `INF`, `-INF` and
