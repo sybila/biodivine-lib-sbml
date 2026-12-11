@@ -98,12 +98,13 @@
 //! | reason | rules |
 //! | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `groups-10101`, `groups-10102`: the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer, and `Sbml::declared_package_prefix` resolves the declaration |
-//! | the value is `xs:string`, so no XML text violates it | `groups-20306`, `groups-20311`, `groups-20404`: each states that a `groups:name` "must have a value of data type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; the three ids are not in `validated-rules.txt` at all (the module's tests pin that an unchecked id stays out of the file) |
+//! | the value is `xs:string`, so no XML text violates it | `groups-20306`, `groups-20311`, `groups-20404`: each states that a `groups:name` "must have a value of data type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; the three ids are not in `validated-rules.txt` at all |
 //! | the rule is a consistency (`should`) rule rather than a validation rule | `groups-20312`: the crate does not report consistency rules at all |
 //!
-//! The count (26 checked, 6 not, 32 defined) and the two lists are pinned by
-//! `tests::the_rule_lists_add_up`, so a rule that is wired without being moved from one list to the
-//! other fails the build. The generated coverage page ([`crate::documentation::rule_coverage`]) is
+//! The count (26 checked, 6 not, 32 defined) is stated here; the generic rule-list test of
+//! `crate::validation` (`the_rule_table_and_the_comparison_set_agree_for_every_package`) keeps the
+//! rule table and `validated-rules.txt` in agreement, so a rule that is wired without a comparison
+//! line fails the build. The generated coverage page ([`crate::documentation::rule_coverage`]) is
 //! the maintained version of the same count per level and package.
 //!
 //! ### What the declaration has to be for the package's own rules to run
@@ -165,109 +166,6 @@ mod tests {
         XmlWrapper,
     };
     use crate::Sbml;
-    use std::collections::BTreeSet;
-
-    /// The groups rules this crate checks, one id per entry.
-    ///
-    /// The list is the code's own claim about its coverage, so that the count in the module
-    /// documentation and the rule table cannot drift apart: `the_rule_lists_add_up` compares it with
-    /// the rule table and with `validated-rules.txt`, and it cannot be edited without the count
-    /// changing in the same commit.
-    const CHECKED_RULES: &[&str] = &[
-        "groups-10301",
-        "groups-10302",
-        "groups-20101",
-        "groups-20102",
-        "groups-20103",
-        "groups-20201",
-        "groups-20202",
-        "groups-20203",
-        "groups-20204",
-        "groups-20301",
-        "groups-20302",
-        "groups-20303",
-        "groups-20304",
-        "groups-20305",
-        "groups-20307",
-        "groups-20308",
-        "groups-20309",
-        "groups-20310",
-        "groups-20313",
-        "groups-20401",
-        "groups-20402",
-        "groups-20403",
-        "groups-20405",
-        "groups-20406",
-        "groups-20407",
-        "groups-20408",
-    ];
-
-    /// The groups rules this crate does not check, grouped and justified in the module documentation.
-    const UNCHECKED_RULES: &[&str] = &[
-        "groups-10101",
-        "groups-10102",
-        "groups-20306",
-        "groups-20311",
-        "groups-20312",
-        "groups-20404",
-    ];
-
-    /// The two lists are the whole package, they do not overlap, and they are the rule table.
-    #[test]
-    fn the_rule_lists_add_up() {
-        assert_eq!(CHECKED_RULES.len(), 26);
-        assert_eq!(UNCHECKED_RULES.len(), 6);
-        assert_eq!(CHECKED_RULES.len() + UNCHECKED_RULES.len(), 32);
-        let checked = CHECKED_RULES.iter().copied().collect::<BTreeSet<_>>();
-        assert_eq!(
-            checked.len(),
-            CHECKED_RULES.len(),
-            "a rule id is listed twice"
-        );
-        let unchecked = UNCHECKED_RULES.iter().copied().collect::<BTreeSet<_>>();
-        assert_eq!(
-            unchecked.len(),
-            UNCHECKED_RULES.len(),
-            "a rule id is listed twice"
-        );
-        assert!(
-            checked.is_disjoint(&unchecked),
-            "a rule is both checked and not: {:?}",
-            checked.intersection(&unchecked).collect::<Vec<_>>()
-        );
-
-        // The checked list is what the rule table describes and what the corpus gate enables.
-        let described = crate::RuleSet::CORE
-            .rules()
-            .iter()
-            .filter(|rule| rule.id.starts_with("groups-"))
-            .map(|rule| rule.id)
-            .collect::<BTreeSet<_>>();
-        assert_eq!(
-            described, checked,
-            "the rule table and the checked list differ"
-        );
-        let enabled_rules = std::fs::read_to_string("validated-rules.txt")
-            .expect("the corpus gate reads this file from the crate root");
-        let enabled = enabled_rules
-            .lines()
-            .filter(|line| line.starts_with("groups-"))
-            .collect::<BTreeSet<_>>();
-        assert_eq!(
-            enabled, checked,
-            "validated-rules.txt and the checked list differ"
-        );
-        // The rules the crate does not check are not in the comparison set either: an id in
-        // `validated-rules.txt` is one the corpus gate compares, and comparing a rule nothing
-        // reports would be an empty check. The reasons are this module's list and `VALIDATION.md`.
-        for rule in UNCHECKED_RULES {
-            assert!(
-                !enabled_rules.contains(&format!("#{rule}")),
-                "the unchecked rule {rule} is marked as documented-but-not-compared, which is the \
-                 state of a rule that is implemented and not compared against the corpus"
-            );
-        }
-    }
 
     /// Reads a document of `test-inputs/groups/`; see `test-inputs/README.md` for its provenance.
     fn fixture(name: &str) -> Sbml {
@@ -275,17 +173,7 @@ mod tests {
             .unwrap_or_else(|error| panic!("The fixture {name} is a readable document: {error}"))
     }
 
-    /// The groups rules a document reports, as a sorted set.
-    fn reported_rules(document: &str) -> BTreeSet<String> {
-        Sbml::read_str(document)
-            .expect("The document is well-formed XML.")
-            .validate()
-            .expect("Validation cannot be cancelled.")
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
-
+    use crate::test_support::rules_of;
     /// The specification's group example: one group whose two members are the two species.
     #[test]
     fn the_example_declares_one_classification_group() {
@@ -608,7 +496,7 @@ mod tests {
     /// from.
     #[test]
     fn the_document_template_is_valid() {
-        let rules = reported_rules(&document_with_model(&one_group(
+        let rules = rules_of(&document_with_model(&one_group(
             r#"<groups:listOfMembers>
                  <groups:member groups:idRef="s1"/>
                  <groups:member groups:idRef="s2"/>
@@ -629,7 +517,7 @@ mod tests {
                                 level="3" version="1">
                              <model/>
                            </sbml>"#;
-        assert!(reported_rules(document).contains("groups-20101"));
+        assert!(rules_of(document).contains("groups-20101"));
     }
 
     #[test]
@@ -637,13 +525,13 @@ mod tests {
         let base = document_with_model("");
         // A value that is not a boolean at all is the data-type rule's business.
         let garbage = base.replace(r#"groups:required="false""#, r#"groups:required="-3.4""#);
-        let rules = reported_rules(&garbage);
+        let rules = rules_of(&garbage);
         assert!(rules.contains("groups-20102"), "{rules:?}");
         assert!(!rules.contains("groups-20103"), "{rules:?}");
         // `true` is a boolean and the wrong one, so the second rule reports it and the first does
         // not: one mistake, one report.
         let wrong = base.replace(r#"groups:required="false""#, r#"groups:required="true""#);
-        let rules = reported_rules(&wrong);
+        let rules = rules_of(&wrong);
         assert!(rules.contains("groups-20103"), "{rules:?}");
         assert!(!rules.contains("groups-20102"), "{rules:?}");
     }
@@ -651,12 +539,12 @@ mod tests {
     #[test]
     fn groups_20201_reports_a_second_list_of_groups() {
         let body = format!("{}{}", one_group(""), one_group(""));
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20201"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20201"));
     }
 
     #[test]
     fn groups_20202_reports_an_empty_list_of_groups() {
-        assert!(reported_rules(&document_with_model(
+        assert!(rules_of(&document_with_model(
             "<groups:listOfGroups></groups:listOfGroups>"
         ))
         .contains("groups-20202"));
@@ -667,7 +555,7 @@ mod tests {
         let body = r#"<groups:listOfGroups>
                         <groups:member groups:idRef="s1"/>
                       </groups:listOfGroups>"#;
-        assert!(reported_rules(&document_with_model(body)).contains("groups-20203"));
+        assert!(rules_of(&document_with_model(body)).contains("groups-20203"));
     }
 
     #[test]
@@ -675,12 +563,12 @@ mod tests {
         let body = r#"<groups:listOfGroups foo="bar">
                         <groups:group groups:kind="collection"/>
                       </groups:listOfGroups>"#;
-        assert!(reported_rules(&document_with_model(body)).contains("groups-20204"));
+        assert!(rules_of(&document_with_model(body)).contains("groups-20204"));
         // The core attributes the rule permits are permitted.
         let permitted = r#"<groups:listOfGroups metaid="m" sboTerm="SBO:0000001">
                              <groups:group groups:kind="collection"/>
                            </groups:listOfGroups>"#;
-        let rules = reported_rules(&document_with_model(permitted));
+        let rules = rules_of(&document_with_model(permitted));
         assert!(!rules.contains("groups-20204"), "{rules:?}");
     }
 
@@ -690,21 +578,21 @@ mod tests {
             r#"groups:kind="collection""#,
             r#"id="x" groups:kind="collection""#,
         );
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20301"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20301"));
     }
 
     #[test]
     fn groups_20302_reports_a_child_the_group_permits_not() {
         let body = one_group(r#"<species id="s3" compartment="c" constant="false"/>"#);
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20302"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20302"));
     }
 
     #[test]
     fn groups_20303_reports_a_missing_kind_and_an_extra_package_attribute() {
         let missing = one_group("").replace(r#" groups:kind="collection""#, "");
-        assert!(reported_rules(&document_with_model(&missing)).contains("groups-20303"));
+        assert!(rules_of(&document_with_model(&missing)).contains("groups-20303"));
         let extra = one_group("").replace(r#"groups:id="g""#, r#"groups:id="g" groups:foo="bar""#);
-        assert!(reported_rules(&document_with_model(&extra)).contains("groups-20303"));
+        assert!(rules_of(&document_with_model(&extra)).contains("groups-20303"));
     }
 
     #[test]
@@ -719,20 +607,20 @@ mod tests {
                           </groups:listOfMembers>
                         </groups:group>
                       </groups:listOfGroups>"#;
-        let rules = reported_rules(&document_with_model(body));
+        let rules = rules_of(&document_with_model(body));
         assert!(rules.contains("groups-20304"), "{rules:?}");
     }
 
     #[test]
     fn groups_20305_reports_a_kind_outside_the_type() {
         let body = one_group("").replace(r#"groups:kind="collection""#, r#"groups:kind="0""#);
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20305"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20305"));
     }
 
     #[test]
     fn groups_20307_reports_an_empty_list_of_members() {
         let body = one_group("<groups:listOfMembers/>");
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20307"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20307"));
     }
 
     #[test]
@@ -741,7 +629,7 @@ mod tests {
             r#"<groups:listOfMembers><groups:group groups:kind="collection"/>
                                </groups:listOfMembers>"#,
         );
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20308"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20308"));
     }
 
     #[test]
@@ -750,7 +638,7 @@ mod tests {
             r#"<groups:listOfMembers foo="bar"><groups:member groups:idRef="s1"/>
                </groups:listOfMembers>"#,
         );
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20309"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20309"));
     }
 
     #[test]
@@ -759,7 +647,7 @@ mod tests {
             r#"<groups:listOfMembers groups:foo="bar"><groups:member groups:idRef="s1"/>
                </groups:listOfMembers>"#,
         );
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20310"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20310"));
     }
 
     #[test]
@@ -768,7 +656,7 @@ mod tests {
             r#"<groups:listOfMembers><groups:member id="m" groups:idRef="s1"/>
                </groups:listOfMembers>"#,
         );
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20401"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20401"));
     }
 
     #[test]
@@ -778,7 +666,7 @@ mod tests {
                  <groups:group groups:kind="collection"/></groups:member>
                </groups:listOfMembers>"#,
         );
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20402"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20402"));
     }
 
     #[test]
@@ -786,13 +674,13 @@ mod tests {
         let none = one_group(
             r#"<groups:listOfMembers><groups:member groups:id="m"/></groups:listOfMembers>"#,
         );
-        assert!(reported_rules(&document_with_model(&none)).contains("groups-20403"));
+        assert!(rules_of(&document_with_model(&none)).contains("groups-20403"));
         let both = one_group(&format!(
             r#"<groups:listOfMembers><groups:member groups:idRef="s1" groups:metaIdRef="{}"/>
                </groups:listOfMembers>"#,
             "m1"
         ));
-        assert!(reported_rules(&document_with_model(&both)).contains("groups-20403"));
+        assert!(rules_of(&document_with_model(&both)).contains("groups-20403"));
     }
 
     #[test]
@@ -801,12 +689,12 @@ mod tests {
             r#"<groups:listOfMembers><groups:member groups:idRef="nope"/>
                </groups:listOfMembers>"#,
         );
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20405"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20405"));
         let body = one_group(
             r#"<groups:listOfMembers><groups:member groups:metaIdRef="nope"/>
                </groups:listOfMembers>"#,
         );
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20406"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20406"));
         // A reference to an object that has only a meta identifier resolves through it.
         let body = document_with_model(&one_group(
             r#"<groups:listOfMembers><groups:member groups:metaIdRef="meta"/>
@@ -816,7 +704,7 @@ mod tests {
             r#"<parameter id="p" constant="true"/>"#,
             r#"<parameter id="p" metaid="meta" constant="true"/>"#,
         );
-        let rules = reported_rules(&body);
+        let rules = rules_of(&body);
         assert!(!rules.contains("groups-20406"), "{rules:?}");
     }
 
@@ -826,20 +714,20 @@ mod tests {
             r#"<groups:listOfMembers><groups:member groups:idRef="1s"/>
                </groups:listOfMembers>"#,
         );
-        let rules = reported_rules(&document_with_model(&body));
+        let rules = rules_of(&document_with_model(&body));
         assert!(rules.contains("groups-20407"), "{rules:?}");
         let body = one_group(
             r#"<groups:listOfMembers><groups:member groups:metaIdRef="1s"/>
                </groups:listOfMembers>"#,
         );
-        let rules = reported_rules(&document_with_model(&body));
+        let rules = rules_of(&document_with_model(&body));
         assert!(rules.contains("groups-20408"), "{rules:?}");
     }
 
     #[test]
     fn groups_10302_reports_an_identifier_that_is_no_sid() {
         let body = one_group("").replace(r#"groups:id="g""#, r#"groups:id="1g""#);
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-10302"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-10302"));
     }
 
     #[test]
@@ -847,7 +735,7 @@ mod tests {
         // A group and a parameter with the same identifier, which is the shape of the corpus's own
         // `groups-10301-fail-02-01`.
         let body = one_group("").replace(r#"groups:id="g""#, r#"groups:id="p""#);
-        let rules = reported_rules(&document_with_model(&body));
+        let rules = rules_of(&document_with_model(&body));
         assert!(rules.contains("groups-10301"), "{rules:?}");
         assert!(
             !rules.contains("10301"),
@@ -858,7 +746,7 @@ mod tests {
             r#"<parameter id="p" constant="true"/>"#,
             r#"<parameter id="s1" constant="true"/>"#,
         );
-        let rules = reported_rules(&document_with_model(&body));
+        let rules = rules_of(&document_with_model(&body));
         assert!(!rules.contains("groups-10301"), "{rules:?}");
     }
 
@@ -872,7 +760,7 @@ mod tests {
             let body = one_group(&format!(
                 r#"<groups:listOfMembers groups:id="{list}">{member}</groups:listOfMembers>"#
             ));
-            let rules = reported_rules(&document_with_model(&body));
+            let rules = rules_of(&document_with_model(&body));
             assert!(rules.contains("groups-20313"), "{member}: {rules:?}");
         }
         // A member that references its own meta identifier is the same mistake.
@@ -881,7 +769,7 @@ mod tests {
                  <groups:member metaid="mm" groups:idRef="s1" groups:metaIdRef="mm"/>
                </groups:listOfMembers>"#,
         );
-        assert!(reported_rules(&document_with_model(&body)).contains("groups-20313"));
+        assert!(rules_of(&document_with_model(&body)).contains("groups-20313"));
     }
 
     #[test]
@@ -900,7 +788,7 @@ mod tests {
                           </groups:listOfMembers>
                         </groups:group>
                       </groups:listOfGroups>"#;
-        assert!(reported_rules(&document_with_model(body)).contains("groups-20313"));
+        assert!(rules_of(&document_with_model(body)).contains("groups-20313"));
     }
 
     #[test]
@@ -919,7 +807,7 @@ mod tests {
                           </groups:listOfMembers>
                         </groups:group>
                       </groups:listOfGroups>"#;
-        let rules = reported_rules(&document_with_model(body));
+        let rules = rules_of(&document_with_model(body));
         assert!(!rules.contains("groups-20313"), "{rules:?}");
     }
 }

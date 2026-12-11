@@ -248,7 +248,7 @@ fn has_child(element: &XmlElement, name: &str) -> bool {
 /// the table of `UncertKind` values with the attributes and children each of them allows. This
 /// function is the table, and the rules are what it reports.
 fn check_parameter(element: &XmlElement, identifiers: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
-    check_reference(element, "var", "distrib-20307", identifiers, issues);
+    check_distrib_reference(element, "var", "distrib-20307", identifiers, issues);
     check_units(element, "units", "distrib-20308", identifiers, issues);
 
     let value = distrib_attribute(element, "value");
@@ -318,8 +318,8 @@ fn check_parameter(element: &XmlElement, identifiers: &ModelIndex, issues: &mut 
 /// The attributes and children a kind of `UncertSpan` permits.
 fn check_span(element: &XmlElement, identifiers: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     check_units(element, "units", "distrib-20308", identifiers, issues);
-    check_reference(element, "varLower", "distrib-20504", identifiers, issues);
-    check_reference(element, "varUpper", "distrib-20506", identifiers, issues);
+    check_distrib_reference(element, "varLower", "distrib-20504", identifiers, issues);
+    check_distrib_reference(element, "varUpper", "distrib-20506", identifiers, issues);
 
     let value_lower = distrib_attribute(element, "valueLower");
     let value_upper = distrib_attribute(element, "valueUpper");
@@ -451,7 +451,11 @@ fn uncertainties_measures(element: &XmlElement) -> Vec<XmlElement> {
 
 /// ### Rules distrib-20307, distrib-20504 and distrib-20506
 /// The value of a reference attribute names an object of the enclosing model.
-fn check_reference(
+///
+/// The name is `check_distrib_reference`, not the `check_reference` of `crate::validation`:
+/// `scripts/check_emitted_ids.py` resolves a rule-id parameter by the function name, and two
+/// functions of one name would mix up the call sites it reads.
+fn check_distrib_reference(
     element: &XmlElement,
     attribute: &str,
     rule: &str,

@@ -13,7 +13,6 @@
 //! keeps (`fbc-20505`) is still reported on it, so the silence is the withdrawal and not a document
 //! the checks never look at.
 use crate::constants::namespaces::{FBC_NAMESPACE_URLS, URL_PACKAGE_FBC_V3};
-use crate::Sbml;
 
 /// An FBC document in the version `version` (an URL of [`FBC_NAMESPACE_URLS`]) whose
 /// `<listOfFluxBounds>` carries `extra` besides the two attributes the rule permits, and whose
@@ -41,16 +40,7 @@ fn document(version: &str, extra: &str, objective_type: &str) -> String {
     )
 }
 
-/// The rule ids `document` reports.
-fn rules_of(document: &str) -> std::collections::BTreeSet<&'static str> {
-    Sbml::read_str(document)
-        .expect("well-formed XML")
-        .validate()
-        .expect("validation cannot be cancelled")
-        .into_iter()
-        .map(|issue| issue.rule())
-        .collect()
-}
+use crate::test_support::rules_of;
 
 /// The two corpus fail documents in one test: a core `id` and an `fbc:id`.
 #[test]

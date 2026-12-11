@@ -76,14 +76,8 @@ struct Header {
 }
 
 /// The rules `document` reports, on the FBC `version`.
-fn rules_of(version: &str, model_extra: &str, inject: Header) -> BTreeSet<&'static str> {
-    Sbml::read_str(&document(version, model_extra, inject))
-        .expect("well-formed XML")
-        .validate()
-        .expect("validation cannot be cancelled")
-        .into_iter()
-        .map(|issue| issue.rule())
-        .collect()
+fn rules_of(version: &str, model_extra: &str, inject: Header) -> BTreeSet<String> {
+    crate::test_support::rules_of(&document(version, model_extra, inject))
 }
 
 /// The clean document reports nothing in any version, so every report below is the injected

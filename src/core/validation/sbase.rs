@@ -269,19 +269,7 @@ pub(crate) fn apply_rule_10402(annotation: &XmlElement, issues: &mut Vec<SbmlIss
 
 #[cfg(test)]
 mod tests {
-    use crate::Sbml;
-    use std::collections::BTreeSet;
-
-    /// The rule ids of a report, so an assertion names the rule it is about.
-    fn rules_of(document: &str) -> BTreeSet<String> {
-        Sbml::read_str(document)
-            .expect("the document is well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// ### Rule 10301
     /// All the identifiers of the model must be unique across the model, for the object classes the

@@ -273,6 +273,10 @@ pub(crate) mod cancellation;
 /// **(internal)** An internal module which defines constant values relevant for SBML, such as
 /// namespace URLs or mappings assigning elements their allowed attributes.
 pub(crate) mod constants;
+/// **(internal)** The helpers the test modules of this crate share: the one answer to "which rules
+/// does this document report?", and the document header builder for the inline test documents.
+#[cfg(test)]
+pub(crate) mod test_support;
 
 /// The version of this crate, as its `Cargo.toml` declares it.
 ///
@@ -793,6 +797,9 @@ mod tests {
     }
 
     /// The rule ids of a document's report, in order.
+    ///
+    /// The local variant stays: `reported_spec_rules` below compares the report against an ordered
+    /// expected list, and a set would answer the wrong question.
     fn reported_rules(document: &Sbml) -> Vec<String> {
         document
             .validate()

@@ -333,19 +333,7 @@ pub(crate) fn apply_rule_10313(
 
 #[cfg(test)]
 mod version_tests {
-    use std::collections::BTreeSet;
-
-    use crate::Sbml;
-
-    fn rules_of(document: &str) -> BTreeSet<String> {
-        Sbml::read_str(document)
-            .expect("the document is well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// ### Rule 10202, the version difference
     /// The MathML subset of Level 3 Version 1 is the Version 2 subset without the five operators
@@ -388,19 +376,7 @@ mod version_tests {
 
 #[cfg(test)]
 mod version_applicability_tests {
-    use std::collections::BTreeSet;
-
-    use crate::Sbml;
-
-    fn rules_of(document: &str) -> BTreeSet<String> {
-        Sbml::read_str(document)
-            .expect("the document is well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// ### Rules 10223, 10224, 10225 (new in Level 3 Version 2)
     /// The specification marks the three `rateOf` rules with `\validationRuleVerTwo`, and no rule
@@ -443,23 +419,7 @@ mod version_applicability_tests {
 
 #[cfg(test)]
 mod walk_guard_tests {
-    use std::collections::BTreeSet;
-
-    use crate::Sbml;
-
-    fn issues_of(document: &str) -> Vec<crate::SbmlIssue> {
-        Sbml::read_str(document)
-            .expect("the document is well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-    }
-
-    fn rules_of(document: &str) -> BTreeSet<String> {
-        issues_of(document)
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// A content-model finding does not cost the element its remaining rules.
     ///

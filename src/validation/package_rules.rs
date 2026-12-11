@@ -78,17 +78,7 @@ fn walk_and_report(
 
 #[cfg(test)]
 mod tests {
-    use crate::Sbml;
-
-    /// The rule ids `document` is reported for, in the order of the report.
-    fn rules_of(document: &str) -> Vec<String> {
-        let sbml = Sbml::read_str(document).expect("the document is well-formed XML");
-        sbml.validate()
-            .expect("validation of a parsed document does not fail")
-            .into_iter()
-            .map(|it| it.rule().to_string())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// One flavour of the defect: a document that carries a shape which is *not* an object of the
     /// model - inside the `annotation`/`notes` payload, or in a namespace that makes it a look-alike
@@ -667,7 +657,7 @@ mod tests {
             let defective = rules_of(flavour.defective);
             if flavour.false_negative {
                 assert!(
-                    defective.contains(&flavour.rule.to_string()),
+                    defective.contains(flavour.rule),
                     "{}: the payload no longer satisfies the reference, so the model is reported \
                      for {}, but the report is {defective:?}",
                     flavour.name,
@@ -675,7 +665,7 @@ mod tests {
                 );
             } else {
                 assert!(
-                    !defective.contains(&flavour.rule.to_string()),
+                    !defective.contains(flavour.rule),
                     "{}: the defective document must not report {}, but it reports {defective:?}",
                     flavour.name,
                     flavour.rule
@@ -683,7 +673,7 @@ mod tests {
             }
             let with_the_object = rules_of(flavour.with_the_object);
             assert!(
-                with_the_object.contains(&flavour.rule.to_string()),
+                with_the_object.contains(flavour.rule),
                 "{}: the twin document puts a real object in place of the shape, so {} must fire, \
                  but it reports {with_the_object:?}",
                 flavour.name,
@@ -751,13 +741,13 @@ mod tests {
         ];
         for (name, defective, with_a_comp_definition) in registry {
             assert!(
-                rules_of(defective).contains(&"comp-20615".to_string()),
+                rules_of(defective).contains("comp-20615"),
                 "{name}: the look-alike must not be registered as a model, so comp:modelRef must \
                  not resolve, but the report is {:?}",
                 rules_of(defective)
             );
             assert!(
-                !rules_of(with_a_comp_definition).contains(&"comp-20615".to_string()),
+                !rules_of(with_a_comp_definition).contains("comp-20615"),
                 "{name}: a real <comp:modelDefinition> must still be registered, so comp:modelRef \
                  must resolve, but the report is {:?}",
                 rules_of(with_a_comp_definition)

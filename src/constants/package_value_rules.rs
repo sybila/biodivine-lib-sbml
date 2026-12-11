@@ -1582,7 +1582,7 @@ mod tests {
     /// that nothing exercises would be a rule the crate claims to check and does not.
     #[test]
     fn every_identifier_rule_fires() {
-        let reported: std::collections::BTreeSet<&str> = IDENTIFIER_DOCUMENTS
+        let reported: std::collections::BTreeSet<String> = IDENTIFIER_DOCUMENTS
             .iter()
             .flat_map(|document| rules_of(document))
             .collect();
@@ -1923,16 +1923,7 @@ mod tests {
         assert_eq!(reported[0].element().local_name().as_str(), element);
     }
 
-    /// The rule ids `document` reports.
-    fn rules_of(document: &str) -> std::collections::BTreeSet<&'static str> {
-        Sbml::read_str(document)
-            .expect("well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-            .into_iter()
-            .map(|issue| issue.rule())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// A model with a flux objective whose `fbc:coefficient` is not a double.
     fn fbc_document() -> String {

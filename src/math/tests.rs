@@ -14,11 +14,6 @@
 //!  * the **unit checks** of the value types (`MathOperator`, `MathConstant`, `MathSymbol`,
 //!    `CnType`) against the same constants.
 //!
-//! Note for a later editor: this file *is* read by the creation scans in
-//! `src/xml/xml_object/tests.rs`, which enumerate the places the crate builds an element from a
-//! name/namespace pair. The element probes here are therefore built by parsing a document (which
-//! creates no such site) rather than by `XmlElement::new_qualified`, and the nodes are built with
-//! the construction helpers of the layer itself.
 
 use crate::constants::element::{
     MATHML_ALLOWED_CHILDREN, MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES,

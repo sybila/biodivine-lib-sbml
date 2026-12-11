@@ -13,7 +13,6 @@
 //! Core half additionally needs is a row of `ALLOWED_ATTRIBUTES` that does *not* permit the core
 //! `id` and `name`. `qual-20801` is the class where that mattered: the corpus's
 //! `qual-20801-fail-01-01` writes a core `id` on a `<qual:functionTerm>`.
-use crate::Sbml;
 use std::collections::BTreeSet;
 
 /// A Qualitative Models document in the crate's own core namespace, with `body` as the content of
@@ -33,14 +32,8 @@ fn document(body: &str) -> String {
 }
 
 /// The rules `document` reports.
-fn rules_of(body: &str) -> BTreeSet<&'static str> {
-    Sbml::read_str(&document(body))
-        .expect("well-formed XML")
-        .validate()
-        .expect("validation cannot be cancelled")
-        .into_iter()
-        .map(|issue| issue.rule())
-        .collect()
+fn rules_of(body: &str) -> BTreeSet<String> {
+    crate::test_support::rules_of(&document(body))
 }
 
 /// The `<qual:listOfQualitativeSpecies>` the class tests vary.

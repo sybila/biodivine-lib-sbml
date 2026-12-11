@@ -99,20 +99,8 @@ impl UnitDefinition {
 
 #[cfg(test)]
 mod tests {
-    use crate::Sbml;
-
-    /// The rules of a document, as a sorted set.
-    fn rules_of(document: &str) -> Vec<String> {
-        let mut rules = Sbml::read_str(document)
-            .expect("the test document is well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect::<Vec<_>>();
-        rules.sort();
-        rules
-    }
+    use crate::test_support::rules_of;
+    use std::collections::BTreeSet;
 
     /// A Level 3 document of the given version whose model carries one `<unitDefinition>`.
     ///
@@ -147,7 +135,7 @@ mod tests {
             );
             assert_eq!(
                 rules_of(&litre),
-                vec!["20401".to_string()],
+                BTreeSet::from(["20401".to_string()]),
                 "version {version}: the id names the base unit `litre`"
             );
         }
@@ -164,7 +152,7 @@ mod tests {
                  <unit kind="second" exponent="1" scale="0" multiplier="1"/>
                </listOfUnits></unitDefinition>"#,
         );
-        assert_eq!(rules_of(&valid), Vec::<String>::new());
+        assert_eq!(rules_of(&valid), BTreeSet::new());
     }
 
     /// ### Rule 20413, the version difference
@@ -175,12 +163,12 @@ mod tests {
         let empty = r#"<unitDefinition id="time"><listOfUnits></listOfUnits></unitDefinition>"#;
         assert_eq!(
             rules_of(&document_with_unit_definition("1", empty)),
-            vec!["20413".to_string()],
+            BTreeSet::from(["20413".to_string()]),
             "the Version 1 rule states the container must not be empty"
         );
         assert_eq!(
             rules_of(&document_with_unit_definition("2", empty)),
-            Vec::<String>::new(),
+            BTreeSet::new(),
             "the Version 2 specification removed the rule"
         );
     }
@@ -194,7 +182,7 @@ mod tests {
         for version in ["1", "2"] {
             assert_eq!(
                 rules_of(&document_with_unit_definition(version, bare)),
-                Vec::<String>::new(),
+                BTreeSet::new(),
                 "version {version}"
             );
         }

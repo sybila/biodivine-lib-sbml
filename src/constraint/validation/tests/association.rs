@@ -194,6 +194,7 @@ fn an_association_with_two_operands_of_the_same_kind_is_reported() {
 /// pins.
 #[test]
 fn a_stray_child_is_reported_under_the_rule_of_its_namespace() {
+    // The local variant stays: the assertions below compare the exact report, not a set of ids.
     fn rules_of(list_of_gene_products: &str, reaction_body: &str) -> Vec<String> {
         let document = format!(
             r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"

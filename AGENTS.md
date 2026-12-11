@@ -49,8 +49,10 @@
   says why); and an emitted id whose reports disagree with the suite is simply absent, which the
   matrix records as `partial` — it joins the file in the same change set as the check fix that
   makes its reports agree. A rule the crate cannot check may therefore appear as either a `#` line
-  or an absence: the two states mean the same thing, and which one a family uses is pinned by that
-  family's test.
+  or an absence: the two states mean the same thing. The generic rule-list test of
+  `crate::validation` (`the_rule_table_and_the_comparison_set_agree_for_every_package`) reconciles
+  the rule table with the comparison file for every package, and its exception table records every
+  id that is not in the simple compared state, with the reason.
 - A test that needs nothing private is an integration target in `tests/`
   (`extension-example.rs`, `extension_object.rs`, `corpus.rs`, `doc_sync.rs`); a test that reaches a
   private item or a fixture is in-tree

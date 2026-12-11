@@ -213,15 +213,13 @@ fn document_with_segments(segments: &str) -> String {
 }
 
 /// The rules the document that carries `segments` is reported for.
+///
+/// The local variant stays because the table rows below assert a `Vec` of expected ids, not a
+/// set; the shared helper returns the same ids sorted, so the comparison is unchanged.
 fn rules_of_segments(segments: &str) -> Vec<String> {
-    let document = document_with_segments(segments);
-    let issues = Sbml::read_str(&document)
-        .expect("the document is well-formed XML")
-        .validate()
-        .expect("validation cannot be cancelled");
-    let mut rules: Vec<String> = issues.iter().map(|it| it.rule().to_string()).collect();
-    rules.sort();
-    rules
+    crate::test_support::rules_of(&document_with_segments(segments))
+        .into_iter()
+        .collect()
 }
 
 /// A child of a curve segment is reported **once**, under the rule of its variant.

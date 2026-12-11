@@ -1824,20 +1824,10 @@ fn tag_to_unique_child_rule_id(tag_name: &str, child_name: &str) -> Option<&'sta
 mod tests {
     use crate::core::sbase::SBase;
     use crate::core::validation::type_check_probe;
+    use crate::test_support::rules_of;
     use crate::xml::{XmlElement, XmlWrapper};
     use crate::Sbml;
     use crate::SbmlIssue;
-    use std::collections::BTreeSet;
-
-    fn rules_of(document: &str) -> BTreeSet<String> {
-        Sbml::read_str(document)
-            .expect("the document is well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
 
     /// The core attributes the element tables type are type-checked, and a bad value is reported
     /// under the specification's rule for that attribute.

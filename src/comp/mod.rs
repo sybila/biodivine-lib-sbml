@@ -100,9 +100,11 @@
 //! ### The rules this crate does not check, per id
 //!
 //! The list below is the complement of the table above, one row per rule, with the reason and the
-//! mechanism the rule would need. It is the maintained statement of the gap: the count (59 checked,
-//! 42 not, 101 defined) and the two lists are pinned by `tests::the_rule_lists_add_up`, so a rule
-//! that is wired without being moved from one list to the other fails the build.
+//! mechanism the rule would need. It is the maintained statement of the gap, and the count with it
+//! (59 checked, 42 not, 101 defined); the generic rule-list test of `crate::validation`
+//! (`the_rule_table_and_the_comparison_set_agree_for_every_package`) keeps the rule table and
+//! `validated-rules.txt` in agreement, so a rule that is wired without a comparison line fails the
+//! build.
 //!
 //! Every rule is a rule of **comp Version 1**, the version whose tables this crate holds. The two
 //! appendices are `sbml-level-3/version-1/comp/spec/apdx-validation.tex` and
@@ -206,173 +208,6 @@ mod tests {
         XmlChildDefault, XmlList, XmlSubtype, XmlWrapper,
     };
     use crate::Sbml;
-
-    /// The comp rules this crate checks, one id per entry.
-    ///
-    /// The list is the code's own claim about its coverage, so that the count in the module
-    /// documentation and the rule table cannot drift apart: `the_rule_lists_add_up` compares it with
-    /// the rule table and with `validated-rules.txt`, and it cannot be edited without the count
-    /// changing in the same commit.
-    const CHECKED_RULES: &[&str] = &[
-        "comp-10304",
-        "comp-10308",
-        "comp-10309",
-        "comp-10310",
-        "comp-20101",
-        "comp-20102",
-        "comp-20103",
-        "comp-20104",
-        "comp-20105",
-        "comp-20201",
-        "comp-20202",
-        "comp-20205",
-        "comp-20206",
-        "comp-20207",
-        "comp-20208",
-        "comp-20209",
-        "comp-20210",
-        "comp-20211",
-        "comp-20212",
-        "comp-20301",
-        "comp-20302",
-        "comp-20303",
-        "comp-20308",
-        "comp-20501",
-        "comp-20502",
-        "comp-20503",
-        "comp-20504",
-        "comp-20505",
-        "comp-20506",
-        "comp-20601",
-        "comp-20602",
-        "comp-20603",
-        "comp-20604",
-        "comp-20605",
-        "comp-20606",
-        "comp-20607",
-        "comp-20608",
-        "comp-20613",
-        "comp-20614",
-        "comp-20615",
-        "comp-20706",
-        "comp-20707",
-        "comp-20708",
-        "comp-20709",
-        "comp-20710",
-        "comp-20712",
-        "comp-20713",
-        "comp-20801",
-        "comp-20802",
-        "comp-20803",
-        "comp-20901",
-        "comp-20902",
-        "comp-20903",
-        "comp-21001",
-        "comp-21002",
-        "comp-21003",
-        "comp-21101",
-        "comp-21102",
-        "comp-21103",
-    ];
-
-    /// The comp rules this crate does not check, grouped and justified in the module documentation.
-    const UNCHECKED_RULES: &[&str] = &[
-        "comp-10101",
-        "comp-10102",
-        "comp-10301",
-        "comp-10302",
-        "comp-10303",
-        "comp-10311",
-        "comp-10501",
-        "comp-20203",
-        "comp-20204",
-        "comp-20304",
-        "comp-20305",
-        "comp-20306",
-        "comp-20307",
-        "comp-20309",
-        "comp-20310",
-        "comp-20401",
-        "comp-20616",
-        "comp-20617",
-        "comp-20622",
-        "comp-20623",
-        "comp-20701",
-        "comp-20702",
-        "comp-20703",
-        "comp-20704",
-        "comp-20705",
-        "comp-20711",
-        "comp-20714",
-        "comp-20804",
-        "comp-21004",
-        "comp-21005",
-        "comp-21006",
-        "comp-21007",
-        "comp-21008",
-        "comp-21009",
-        "comp-21010",
-        "comp-21011",
-        "comp-21104",
-        "comp-21105",
-        "comp-21201",
-        "comp-21202",
-        "comp-21203",
-        "comp-21204",
-    ];
-
-    /// The two lists are the whole package, they do not overlap, and they are the rule table.
-    #[test]
-    fn the_rule_lists_add_up() {
-        assert_eq!(CHECKED_RULES.len(), 59);
-        assert_eq!(UNCHECKED_RULES.len(), 42);
-        assert_eq!(CHECKED_RULES.len() + UNCHECKED_RULES.len(), 101);
-        let checked = CHECKED_RULES
-            .iter()
-            .copied()
-            .collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(
-            checked.len(),
-            CHECKED_RULES.len(),
-            "a rule id is listed twice"
-        );
-        let unchecked = UNCHECKED_RULES
-            .iter()
-            .copied()
-            .collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(
-            unchecked.len(),
-            UNCHECKED_RULES.len(),
-            "a rule id is listed twice"
-        );
-        assert!(
-            checked.is_disjoint(&unchecked),
-            "a rule is both checked and not: {:?}",
-            checked.intersection(&unchecked).collect::<Vec<_>>()
-        );
-
-        // The checked list is what the rule table describes and what the corpus gate enables.
-        let described = crate::RuleSet::CORE
-            .rules()
-            .iter()
-            .filter(|rule| rule.id.starts_with("comp-"))
-            .map(|rule| rule.id)
-            .collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(
-            described, checked,
-            "the rule table and the checked list differ"
-        );
-        let enabled_rules = std::fs::read_to_string("validated-rules.txt")
-            .expect("the corpus gate reads this file from the crate root");
-        let enabled = enabled_rules
-            .lines()
-            .filter(|line| line.starts_with("comp-"))
-            .collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(
-            enabled, checked,
-            "validated-rules.txt and the checked list differ"
-        );
-    }
 
     /// Reads a document of `test-inputs/comp/`; see `test-inputs/README.md` for its provenance.
     fn fixture(name: &str) -> Sbml {

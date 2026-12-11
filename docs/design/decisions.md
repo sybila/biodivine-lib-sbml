@@ -126,8 +126,8 @@ generated: `#[derive(XmlWrapper)]` with an `#[sbml_object(..)]` attribute writes
 element names, the namespace, the `xsi:type` of a discriminated type), the `matches_element` test, the
 checked conversion, and the `new_empty(document)` constructor - so the element a value is constructed
 from and the element its type recognizes cannot disagree. 108 wrapper types are declared this way; the
-scan in `src/xml/xml_object/tests.rs` pins the identity of every one of them, the creation sites and
-the element names the tables use.
+scan in `src/xml/xml_object/tests.rs` pins the identity of every one of them and the element names
+the tables use.
 
 The property and child accessors are *not* generated: a typed accessor is three lines
 (`self.optional_sbml_property("timeUnits")`), and the XML name it passes is what the doc-sentence scan
@@ -628,9 +628,9 @@ there is a policy rather than an accident:
   the typed accessors are re-derived from the code by a test, so a sentence that names the wrong
   attribute or the wrong element fails `cargo test` rather than misleading a reader.
 
-The scans that keep the declarations honest - the identity and creation-site scans, the element-name scan
-and the doc-sentence scan - all pin the number of sites they must see, because a scan that finds
-nothing would otherwise pass.
+The scans that keep the declarations honest - the identity scan, the element-name scan and the
+doc-sentence scan - each assert that they saw the sites they must see (the identity scan against
+the crate's own table, the others against numbers pinned in the test), so none passes vacuously.
 
 ## M7 - What the tests are for
 
