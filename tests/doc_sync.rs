@@ -997,8 +997,9 @@ fn stated_ratio(words: &[&str], unit: &str) -> Option<(usize, usize)> {
     None
 }
 
-/// The number the text states immediately before `marker`, as the rightmost digit-only token of
-/// the words preceding it.
+/// The number the text states immediately before `marker`: the rightmost of the words preceding it
+/// that starts with a digit, which must then be a plain number (a token such as `12)` fails rather
+/// than letting the search fall through to an earlier, unrelated number).
 fn number_before(text: &str, marker: &str, claim: &str) -> usize {
     let at = text
         .find(marker)

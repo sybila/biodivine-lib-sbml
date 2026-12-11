@@ -532,7 +532,7 @@ crate rather than about the document, and moving them would have meant a second 
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
 reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
-tests`, which holds 2 516 of the file's 2 858 lines - 88.0 % of it (`wc -l src/lib.rs` less the line
+tests`, which holds 2 516 of the file's 2 860 lines - 88.0 % of it (`wc -l src/lib.rs` less the line
 number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the opening line). It is the
 crate's end-to-end test suite. Its tests read, edit, validate and re-read whole documents, which is
 why they belong to the container and the crate. Moving that module into a file of
@@ -615,8 +615,10 @@ there is a policy rather than an accident:
   target on a label that resolves is itself a rustdoc error (`redundant_explicit_links`), so the crate
   cannot drift into belt-and-braces linking;
 * `#![deny(missing_docs)]` and `#![deny(rustdoc::broken_intra_doc_links)]` make an undocumented
-  public item and a broken intra-doc link build failures whatever flags a build passes - the
-  guarantee is a property of the crate rather than of the gate - and the doc sentences of
+  public item and a broken intra-doc link build failures in every build of this crate, whatever
+  lint flags it passes (an attribute in the source outranks `-A`/`-W` on the command line; only the
+  `--cap-lints` Cargo applies to a dependency lowers them, so a caller's build never fails on them) -
+  the guarantee is a property of the crate rather than of the gate - and the doc sentences of
   the typed accessors are re-derived from the code by a test, so a sentence that names the wrong
   attribute or the wrong element fails `cargo test` rather than misleading a reader.
 

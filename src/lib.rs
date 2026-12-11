@@ -97,8 +97,10 @@
 
 // The public surface of this crate is documented item by item, and the crate itself denies the two
 // holes that documentation can leave - an undocumented public item, a broken intra-doc link - so
-// neither is a warning a caller's build can swallow: `cargo build` fails on the first and every
-// `cargo doc` on the second, whatever flags that build passes.
+// neither is a warning a build of this crate can swallow: `cargo build` fails on the first and every
+// `cargo doc` on the second, whatever lint flags that build passes (the attribute outranks `-A`/`-W`
+// on the command line). Only `--cap-lints`, which Cargo applies when this crate is a dependency,
+// lowers them, so a caller's build never fails on a hole in this crate's documentation.
 #![deny(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
 
