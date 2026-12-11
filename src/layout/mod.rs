@@ -65,8 +65,8 @@
 //!    `-21404` for a `curve`, `-21504` and `-21604` for the two curve segments), and the tenth
 //!    container (`layout-21405`) has none because no corpus document writes an attribute on one;
 //!    so a stray `layout:id` on a `<boundingBox>` or a `layout:name` on a `<curve>` is reported by
-//!    no rule although the appendix forbids it. Those five are the gated `layout` ids of
-//!    `VALIDATION.md`.
+//!    no rule although the appendix forbids it. Those five are the `layout` attribute-set ids this
+//!    crate registers no id for ([rule coverage](crate::documentation::rule_coverage)).
 //!
 //! ## Where to read next
 //!

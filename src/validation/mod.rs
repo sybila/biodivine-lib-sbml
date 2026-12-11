@@ -851,8 +851,8 @@ mod tests {
     ///
     /// The core ids of the comparison file are not part of this test: a core id is compared as
     /// written, and some of them are reported by the corpus harness itself rather than by the crate
-    /// (VALIDATION.md's measuring section names them). Only the package ids are checked, and every
-    /// package id of the file must carry a prefix of this crate.
+    /// (VALIDATION.md's measuring section points at the command that names them). Only the package
+    /// ids are checked, and every package id of the file must carry a prefix of this crate.
     #[test]
     fn the_rule_table_and_the_comparison_set_agree_for_every_package() {
         use std::collections::{BTreeMap, BTreeSet};
@@ -898,7 +898,8 @@ mod tests {
             };
             let Some((prefix, number)) = id.split_once('-') else {
                 // A core id (five digits, no prefix): the harness's own comparison set, not the
-                // crate's rule table; VALIDATION.md's measuring section names the special ones.
+                // crate's rule table; VALIDATION.md's measuring section points at the command that
+                // names the special ones.
                 continue;
             };
             assert!(
