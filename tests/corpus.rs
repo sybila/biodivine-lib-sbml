@@ -10,11 +10,10 @@
 //! dependency the published manifest does not carry.
 //!
 //! The walk itself is run by the `sbml_test_suite` feature (see the feature's comment in
-//! `Cargo.toml`); without it the corpus test is ignored and the cancellation guard test still runs.
-//! The harness compares every document's report against
-//! its expectation file and prints the differences, and the walk discards the outcome. The run that
-//! fails on a mismatch is the `test-suite-syntactic` example, together with
-//! `scripts/full_corpus_parity.sh`; `VALIDATION.md` states the difference.
+//! `Cargo.toml`). The cancellation guard test runs with or without the feature. During the corpus
+//! walk, the harness compares every document's report against its expectation file and prints the
+//! differences. The walk discards the comparison result. The `test-suite-syntactic` example and
+//! `scripts/full_corpus_parity.sh` fail on mismatches, as described in `VALIDATION.md`.
 
 use biodivine_lib_sbml::{RuleSet, SbmlError};
 use sbml_test_suite::{test_document, test_helper, NO_CANCELLATION_TRIGGER};

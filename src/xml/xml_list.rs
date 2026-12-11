@@ -128,7 +128,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
         Type::from(element)
     }
 
-    /// Insert a new element into the list at the last position similarly as in stack.
+    /// Append an element at the end of the list, as a stack pushes.
     ///
     /// # Panics
     ///
@@ -137,7 +137,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
         self.insert(self.len(), value)
     }
 
-    /// Remove an element from the last position similarly as in stack, and return it.
+    /// Remove the element at the end of the list and return it, as a stack pops.
     ///
     /// # Panics
     ///
@@ -149,7 +149,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
         self.remove(index)
     }
 
-    /// Get an element from the last position similarly as in stack, but without removing.
+    /// Read the element at the end of the list without removing it, as a stack peeks.
     ///
     /// # Panics
     ///
@@ -215,15 +215,18 @@ impl<Type: XmlWrapper> XmlList<Type> {
 }
 
 // The blanket impl is not a shortcut: `XmlList` is one type for two kinds of list. The first is the
-// typed list of SBML objects (`XmlList<Species>`, which 68 accessors of this crate return). The
+// typed list of SBML objects (`XmlList<Species>`, which 67 accessors of this crate return). The
 // second is the *untyped payload* list of a package the crate does not type (`XmlList<XmlElement>`,
-// which `examples/basic_example.rs` and `extension::tests` build through the generic
-// `XmlChildDefault` impl above). The validation engine needs the impl as well: `core::validation`
-// walks a list as an object of its own, so `XmlList<T>: SBase` has to hold for every item type, and
-// narrowing the bound to `T: SBase` does not compile. What it costs is the fifteen `SBase`
-// accessors every list inherits (`id`, `meta_id`, `notes`, `annotation` and the several reference
-// lists), none of which means anything on a container; buying them back with a second list type
-// would re-type every list-returning signature of the crate, so the type stays one.
+// which `examples/basic_example.rs` and `extension::tests` build through the blanket
+// `XmlChildDefault` impl of `xml/xml_child.rs`). The validation engine needs the impl as well:
+// `core::validation` walks a list as an object of its own, so `XmlList<T>: SBase` has to hold for
+// every item type, and narrowing the bound to `T: SBase` does not compile. Nor are the fifteen
+// accessors a list then inherits a surface that means nothing on a container: the core derives
+// every `ListOf` class from `SBase`, rule `20232` gives a `listOfEvents` its own `id`, `name`,
+// `metaid` and `sboTerm`, and the element tables hand every list the `notes` and `annotation` of
+// any other object, which is why the validator walks a list at all. What a list does not offer is
+// the surface of its *items*: `list.id()` reads the container. Splitting the two into a second list
+// type would re-type every list-returning signature of the crate, so the type stays one.
 impl<T: XmlWrapper> SBase for XmlList<T> {}
 
 /// An iterator over the elements of a [XmlList], created by [XmlList::iter] and by the
@@ -302,7 +305,7 @@ mod tests {
         assert!(compartment1.constant().get());
         assert_eq!(compartment1.id().get().as_str(), "comp1");
 
-        // A second compartment, built in the same document, joins the list in the middle.
+        // A second compartment, built in the same document, joins the list after the first.
         let compartment2: Compartment = Compartment::default(compartment1.xml_element().document());
         compartment2
             .constant()
@@ -338,7 +341,19 @@ mod tests {
             compartment1.xml_element().element()
         );
 
-        // Popping removes the last item.
+        let expected = ["comp2", "comp1"];
+        let id = |item: Compartment| item.id().get().as_str().to_string();
+        assert_eq!(content.iter().map(id).collect::<Vec<_>>(), expected);
+        assert_eq!(
+            content.as_vec().into_iter().map(id).collect::<Vec<_>>(),
+            expected
+        );
+
+        // Popping removes the last item, and `top` reads it without taking it away.
+        assert_eq!(
+            content.top().xml_element().element(),
+            compartment1.xml_element().element()
+        );
         content.pop();
         assert_eq!(content.len(), 1);
         assert_eq!(

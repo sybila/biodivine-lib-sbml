@@ -402,8 +402,9 @@ pub(crate) const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  attributes from the SBML Level 3 Core namespaces are permitted on a `FunctionTerm`." The core
     //  `id` and `name` are therefore not permitted, so the row is written out by hand; the corpus's
     //  `qual-20801-fail-01-01` writes the core `id` and expects this rule. The `defaultTerm` row
-    //  above is hand-written for the same reason, and no corpus document writes a core `id` or
-    //  `name` on a `defaultTerm` (0 of 7,825).
+    //  above is hand-written for the same reason - rule `qual-20701` states the same sentence for a
+    //  `DefaultTerm` - and no corpus document writes a core `id` or `name` on a `defaultTerm`
+    //  (0 of 7,825).
     "functionTerm" => &["metaid", "sboTerm", "qual:resultLevel"],
     //comp package
     "modelDefinition" => model_attributes!(),

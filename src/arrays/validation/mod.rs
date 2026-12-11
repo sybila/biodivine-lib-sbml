@@ -34,7 +34,7 @@ use crate::constants::namespaces::{
     is_core_namespace, is_package_namespace_of, NS_ARRAYS, URL_MATHML,
 };
 use crate::core::validation::type_check::type_check_problems;
-use crate::validation::is_package_element;
+use crate::validation::{declares_package_namespace, is_package_element};
 use crate::xml::XmlElement;
 use crate::{SbmlIssue, SbmlResult};
 
@@ -45,7 +45,7 @@ pub(crate) fn validate_arrays(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check.tick()?;
-    if !declares_arrays(root) {
+    if !declares_package_namespace(root, NS_ARRAYS.0) {
         return Ok(());
     }
     check_arrays_declaration(root, issues);
@@ -53,20 +53,6 @@ pub(crate) fn validate_arrays(
     let model = ModelIndex::of(root);
     walk_arrays(root, &model, issues, check)?;
     Ok(())
-}
-
-/// Whether the document declares a published namespace of the package on its `<sbml>` element.
-///
-/// The question is asked of the root's namespace declarations rather than of
-/// [`Sbml::declared_package_prefix`](crate::Sbml::declared_package_prefix): that method also needs the
-/// `arrays:required` attribute, so a document that declares the package and omits the attribute would
-/// answer "not declared" and rule `arrays-10201`, which is about the omission, would never fire.
-fn declares_arrays(root: &XmlElement) -> bool {
-    root.element()
-        .namespace_declarations()
-        .into_values()
-        .flatten()
-        .any(|binding| is_package_namespace_of(binding.uri(), NS_ARRAYS.0))
 }
 
 /// The value of the package-namespaced attribute `name` of `element`, if it has one.

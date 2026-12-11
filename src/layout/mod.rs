@@ -590,7 +590,7 @@ mod test {
     use crate::Sbml;
 
     #[test]
-    fn layout_example() {
+    fn the_layout_example_is_clean_and_its_ids_are_the_ones_it_declares() {
         let doc = Sbml::read_path("test-inputs/test-layout/layout_example.xml").unwrap();
         let issues = doc.validate().unwrap();
         assert!(issues.is_empty());
@@ -614,7 +614,7 @@ mod test {
     }
 
     #[test]
-    fn compartment_glyph() {
+    fn the_compartment_glyph_carries_its_id_compartment_and_position() {
         let doc = Sbml::read_path("test-inputs/test-layout/layout_example.xml").unwrap();
         assert!(doc.validate().unwrap().is_empty());
 
@@ -638,7 +638,7 @@ mod test {
     }
 
     #[test]
-    fn reaction_glyphs() {
+    fn the_reaction_glyphs_carry_their_ids_roles_and_curve_segments() {
         let doc = Sbml::read_path("test-inputs/test-layout/layout_example.xml").unwrap();
         assert!(doc.validate().unwrap().is_empty());
 

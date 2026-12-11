@@ -1,9 +1,10 @@
-//! The package rules that constrain the *value* of an attribute, one row per specification rule.
+//! The package rules that constrain the *value* of an attribute, one row per rule and attribute.
 //!
 //! A package states a data type (or a range, or an enumeration) for the attributes it defines, and
-//! this module is where those rules live as data: one row per rule, with the constraint the rule
-//! states and the specification's sentence for it, evaluated **once per element** by
-//! [`crate::validation::validate_package_rules`], which visits each element of the document once.
+//! this module is where those rules live as data: one row per rule and attribute, with the
+//! constraint the rule states and the specification's sentence for it, evaluated **once per
+//! element** by [`crate::validation::validate_package_rules`], which visits each element of the
+//! document once.
 //!
 //! ## Why the row carries the constraint instead of reading the attribute
 //!
@@ -95,6 +96,10 @@ pub(crate) enum ValueConstraint {
     /// negative" rule is expressed: the literal values the rule forbids are the negative integers.
     NegativeInteger,
     /// The value must be a floating point number.
+    ///
+    /// The check parses the raw attribute with Rust's `f64` parser. It accepts the XML Schema
+    /// literals `INF`, `-INF` and `NaN`, along with Rust spellings such as `inf` and `infinity`.
+    /// It rejects surrounding whitespace, which XML Schema collapses before validating the value.
     Double,
     /// The value must be a boolean: `true`, `false`, `1` or `0`.
     ///
@@ -180,7 +185,11 @@ pub(crate) struct AttributeValueRule {
     pub(crate) constraint: ValueConstraint,
 }
 
-/// Every attribute-value rule of the packages, one row per specification rule.
+/// Every attribute-value rule of the packages, one row per rule and attribute.
+///
+/// The rows outnumber the rules, because two `layout` rules cover three coordinate attributes each
+/// and are written as three rows; both counts are stated, and the number of rows pinned, by the
+/// table-size test of this module rather than repeated here.
 pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // comp, the data types of the attributes the package defines. The sentences are the ones of
     // comp Version 1 (`sbml-level-3/version-1/comp/spec/apdx-validation.tex`), the version whose
@@ -1262,7 +1271,9 @@ fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
         // a value that is not an integer at all belongs to the type rule, which is why this is a
         // negative test rather than a positive one.
         ValueConstraint::NegativeInteger => !value.parse::<i64>().is_ok_and(|it| it < 0),
-        ValueConstraint::Double => value.parse::<f64>().is_ok() || spec_double(value),
+        // See the variant: Rust's parser takes the three literals of XML Schema's `double`
+        // (`INF`, `-INF`, `NaN`) along with the rest, so the one call is the whole check.
+        ValueConstraint::Double => value.parse::<f64>().is_ok(),
         ValueConstraint::Boolean => matches!(value, "true" | "false" | "1" | "0"),
         // See the variants: a non-boolean belongs to the type rule, so each of these two is
         // violated by exactly the well-formed booleans that are the wrong one.
@@ -1296,12 +1307,6 @@ fn is_sbml_namespace_url(value: &str) -> bool {
 fn is_package_namespace_url(value: &str) -> bool {
     crate::constants::namespaces::is_well_formed_sbml_namespace(value)
         && !crate::constants::namespaces::is_core_namespace(value)
-}
-
-/// The `double` literals of the specification that Rust's parser does not take: the specification's
-/// data type is XML Schema's `double`, which also admits `INF`, `-INF` and `NaN`.
-fn spec_double(value: &str) -> bool {
-    matches!(value, "INF" | "-INF" | "NaN")
 }
 
 /// Whether the document that owns `element` is bound by `rule`.
@@ -1479,6 +1484,13 @@ mod tests {
         assert_one("fbc-20607", "fluxObjective", &fbc_document());
         assert_one("qual-20307", "qualitativeSpecies", &qual_document());
         assert_one("comp-20608", "submodel", &comp_document());
+    }
+
+    #[test]
+    fn the_double_constraint_accepts_the_xml_schema_special_literals() {
+        for literal in ["INF", "-INF", "NaN"] {
+            assert!(satisfies(&ValueConstraint::Double, literal), "{literal}");
+        }
     }
 
     /// A rule reaches every published version of its package except the ones whose appendix
