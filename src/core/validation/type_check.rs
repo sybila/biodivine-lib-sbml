@@ -1,4 +1,3 @@
-use crate::constants::child_namespaces;
 use crate::constants::deltas;
 use crate::constants::namespaces::{
     is_core_namespace, is_foreign_namespace, is_well_formed_sbml_namespace, namespace_of_prefix,
@@ -586,9 +585,10 @@ pub(crate) fn validate_allowed_attributes(
 /// The name and the namespace are two separate questions, and a permission granted by name is not a
 /// permission: `element::ALLOWED_CHILDREN` is keyed by local name alone, so the row that permits a
 /// `groups:listOfGroups` also permits a core `<listOfGroups>`, which no Level 3 core namespace
-/// defines. `child_namespaces` supplies the other half of the answer, and one name can be permitted
-/// in two namespaces (`listOfSpeciesTypes` is a Level 2 core element and a multi element; the table
-/// says so).
+/// defines. The schema's namespace dimension - [`CHILD_NAMESPACES`](crate::constants::element::CHILD_NAMESPACES),
+/// keyed by (namespace, element) and answered by [`permits`](crate::constants::element::permits) -
+/// supplies the other half, and one name can be permitted in two namespaces
+/// (`listOfSpeciesTypes` is a Level 2 core element and a multi element; the table says so).
 pub(crate) fn validate_allowed_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let element_name = xml_element.tag_name();
     let version = document_level_version_or_base(xml_element);
@@ -653,7 +653,7 @@ pub(crate) fn validate_allowed_children(xml_element: &XmlElement, issues: &mut V
                 let rule_id = allowed_child_rule_id(element_name.as_str(), &child_namespace)
                     .unwrap_or("10102");
                 issues.push(SbmlIssue::new(rule_id, xml_element, message));
-            } else if !child_namespaces::permits(&child_name, &child_namespace, version) {
+            } else if !crate::constants::element::permits(&child_name, &child_namespace, version) {
                 // The name is permitted, but not in this namespace: a permission is a statement
                 // about a name, and a name is only an element in the namespace that defines it. A
                 // core `<listOfGroups>` satisfies the row that permits a `groups:listOfGroups`, and

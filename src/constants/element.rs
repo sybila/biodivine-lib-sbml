@@ -10,10 +10,11 @@
 //!
 //! A permission these tables grant is a statement about a *name*, and a name is only half of an
 //! element: the namespaces that define an element of each permitted child name are the rows of
-//! [`crate::constants::child_namespaces`], and the check that reads both halves is
-//! [`crate::core::validation::type_check`]. The specification rules behind the rows are cited in
-//! the comments beside them, and the table tests at the end of this file pin the rows against
-//! each other so a hand-written row cannot drift from the ones the macros build.
+//! [`CHILD_NAMESPACES`], the schema's namespace dimension keyed by (namespace, element), and the
+//! check that reads both halves is [`crate::core::validation::type_check`]. The specification
+//! rules behind the rows are cited in the comments beside them, and the table tests at the end of
+//! this file pin the rows against each other so a hand-written row cannot drift from the ones the
+//! macros build.
 //!
 //! The module also holds the rule-id tables ([`ATTRIBUTE_RULES`], [`CHILD_RULES`],
 //! [`REQUIRED_CHILD_RULES`], [`UNIQUE_CHILD_RULES`]): the rule every schema violation is
@@ -21,6 +22,8 @@
 //! the lookup it answers (attribute name, child namespace, child name). The five lookup
 //! functions of [`crate::core::validation::type_check`] are their only readers; adding a
 //! package means adding schema rows there and rule rows here.
+use crate::constants::namespaces::{is_core_namespace, package_of_namespace_url};
+use crate::constants::version::LevelVersion;
 use phf::{phf_map, Map};
 
 /// The attributes every `SBase`-derived element permits, plus the ones a caller adds.
@@ -994,7 +997,7 @@ pub(crate) const REQUIRED_CHILDREN: Map<&str, &[&str]> = phf_map! {
 ///
 /// A row is keyed by the child's *local* name alone, so a permission it grants is half of a
 /// statement: the namespaces that define an element of that name are the rows of
-/// [`crate::constants::child_namespaces`], and the check reads both halves (see
+/// [`CHILD_NAMESPACES`], and the check reads both halves (see
 /// [`validate_allowed_children`](crate::core::validation::type_check::validate_allowed_children)).
 /// Rows built from [`extended_sbase_children!`] carry the comp, req, distrib and arrays children of
 /// `SBase`; the rows written out by hand are the ones the macros cannot express, and each such row's
@@ -2267,6 +2270,141 @@ pub(crate) const UNIQUE_CHILD_RULES: &[(&str, &str, &str)] = &[
     ("referenceGlyph", "boundingBox", "layout-21103"),
     ("referenceGlyph", "curve", "layout-21103"),
 ];
+// ============================================================================
+// The namespace dimension of the schema (fix 11, stage 2 of the simplification
+// programme).
+//
+// The tables above are keyed by an element's local name alone, and a permission
+// they grant is a statement about a *name*: a core `<listOfGroups>` satisfies
+// the row that permits a `groups:listOfGroups`, although no Level 3 core
+// namespace defines an element of that name. The table below is the missing
+// half, keyed by (namespace, element): one row per namespace that defines an
+// element of the name, grouped by namespace, so the check reads both halves and
+// [`permits`] answers "may this name be written in this namespace in this
+// version". Its only production reader is
+// [`validate_allowed_children`](crate::core::validation::type_check::validate_allowed_children).
+//
+// The rows are derived from the schemas in the specification checkout: the core
+// row from `RelaxNG/sbml-core/*.rng` (the Level 3 Version 2 grammar, the
+// version the tables above describe), the package rows from
+// `RelaxNG/sbml-<package>/*.rng` for the ten modelled packages. Two names are
+// declared by two packages, `boundingBox` and `curve` (`layout` and `render`),
+// and appear in both rows; the render package is not modelled, so its row never
+// matches a document's namespace and is recorded rather than dropped. Six names
+// the permitted-children tables allow have no row at all, because no grammar in
+// the checkout declares them (`bindingSiteSpeciesType`, the four release-shape
+// uncertainty names, and `math`, deliberately absent: rule `10201` and the
+// special case in `validate_allowed_children` report a `math` outside the
+// MathML namespace, and a row would make one child two reports);
+// `the_exception_list_is_exact` pins the six.
+//
+// [`CORE_IN_LEVEL_2`] is the level half of the same fact: the two names the
+// Level 2 core grammar (`sbml-level-2/version-5/schema/sbml.xsd` - the checkout
+// has no Level 2 RelaxNG) also declares, which a Level 2 document may write in
+// the core namespace and a Level 3 document may not.
+
+/// The namespaces that define an element of each name the permitted-children
+/// tables permit, grouped by namespace: `""` is the core namespace, the others
+/// are package prefixes. The rows are the Level 3 Version 2 statement of which
+/// namespace defines each name; the name lists are sorted, and a name appears in
+/// two rows when two packages declare it.
+#[rustfmt::skip]
+pub(crate) const CHILD_NAMESPACES: &[(&str, &[&str])] = &[
+    ("", &[
+        "algebraicRule", "annotation", "assignmentRule", "compartment", "constraint", "delay",
+        "event", "eventAssignment", "functionDefinition", "initialAssignment", "kineticLaw",
+        "listOfCompartmentTypes", "listOfCompartments", "listOfConstraints",
+        "listOfEventAssignments", "listOfEvents", "listOfFunctionDefinitions",
+        "listOfInitialAssignments", "listOfLocalParameters", "listOfModifiers", "listOfParameters",
+        "listOfProducts", "listOfReactants", "listOfReactions", "listOfRules", "listOfSpecies",
+        "listOfUnitDefinitions", "listOfUnits", "localParameter", "message", "model",
+        "modifierSpeciesReference", "notes", "parameter", "priority", "rateRule", "reaction",
+        "species", "speciesReference", "stoichiometryMath", "trigger", "unit", "unitDefinition",
+    ]),
+    ("arrays", &["dimension", "index", "listOfDimensions", "listOfIndices"]),
+    ("comp", &[
+        "deletion", "externalModelDefinition", "listOfDeletions", "listOfExternalModelDefinitions",
+        "listOfModelDefinitions", "listOfPorts", "listOfReplacedElements", "listOfSubmodels",
+        "modelDefinition", "port", "replacedBy", "replacedElement", "sBaseRef", "sbaseRef",
+        "submodel",
+    ]),
+    ("distrib", &["distribInput", "drawFromDistribution", "listOfDistribInputs", "uncertainty"]),
+    ("dyn", &["dynElement", "listOfDynElements", "listOfSpatialComponents", "spatialComponent"]),
+    ("fbc", &[
+        "and", "fluxObjective", "geneProduct", "geneProductAssociation", "geneProductRef",
+        "listOfFluxObjectives", "listOfGeneProducts", "listOfObjectives", "objective", "or",
+    ]),
+    ("groups", &["group", "listOfGroups", "listOfMembers", "member"]),
+    ("layout", &[
+        "basePoint1", "basePoint2", "boundingBox", "compartmentGlyph", "curve", "curveSegment",
+        "dimensions", "end", "generalGlyph", "graphicalObject", "layout",
+        "listOfAdditionalGraphicalObjects", "listOfCompartmentGlyphs", "listOfCurveSegments",
+        "listOfLayouts", "listOfReactionGlyphs", "listOfReferenceGlyphs", "listOfSpeciesGlyphs",
+        "listOfSpeciesReferenceGlyphs", "listOfSubGlyphs", "listOfTextGlyphs", "position",
+        "reactionGlyph", "referenceGlyph", "speciesGlyph", "speciesReferenceGlyph", "start",
+        "textGlyph",
+    ]),
+    ("multi", &[
+        "compartmentReference", "inSpeciesTypeBond", "intraSpeciesReaction",
+        "listOfCompartmentReferences", "listOfInSpeciesTypeBonds", "listOfOutwardBindingSites",
+        "listOfPossibleSpeciesFeatureValues", "listOfSpeciesFeatureTypes",
+        "listOfSpeciesFeatureValues", "listOfSpeciesFeatures", "listOfSpeciesTypeComponentIndexes",
+        "listOfSpeciesTypeComponentMapsInProduct", "listOfSpeciesTypeInstances",
+        "listOfSpeciesTypes", "outwardBindingSite", "possibleSpeciesFeatureValue",
+        "speciesFeature", "speciesFeatureType", "speciesFeatureValue", "speciesType",
+        "speciesTypeComponentIndex", "speciesTypeComponentMapInProduct", "speciesTypeInstance",
+        "subListOfSpeciesFeatures",
+    ]),
+    ("qual", &[
+        "defaultTerm", "functionTerm", "input", "listOfFunctionTerms", "listOfInputs",
+        "listOfOutputs", "listOfQualitativeSpecies", "listOfTransitions", "output",
+        "qualitativeSpecies", "transition",
+    ]),
+    ("render", &["boundingBox", "curve"]),
+    ("req", &["changedMath", "listOfChangedMaths"]),
+];
+
+/// The two names the Level 2 core grammar also declares, beside the Level 3
+/// `multi` package element of the same name: a Level 2 document may write them
+/// in the core namespace, a Level 3 document may not. The measured pair is pinned
+/// by `the_level_two_names_are_the_measured_ones`.
+pub(crate) const CORE_IN_LEVEL_2: &[&str] = &["listOfSpeciesTypes", "speciesType"];
+
+/// Whether `name` may be written in `namespace_url` in a document of `version`.
+///
+/// The schema's namespace dimension, keyed by (namespace, element): a document
+/// may write the name in the core namespace when the core row of
+/// [`CHILD_NAMESPACES`] lists it or [`CORE_IN_LEVEL_2`] does and the document is
+/// Level 2, and in a package's namespace when the package's row lists it. A name
+/// the schema does not know at all is accepted: the check this answers for is a
+/// check on names, and a name no grammar in the specification checkout declares
+/// cannot be placed.
+pub(crate) fn permits(name: &str, namespace_url: &str, version: LevelVersion) -> bool {
+    if !namespace_defines_anywhere(name) {
+        return true;
+    }
+    if is_core_namespace(namespace_url) {
+        namespace_defines("", name) || (CORE_IN_LEVEL_2.contains(&name) && version.level() == 2)
+    } else {
+        package_of_namespace_url(namespace_url)
+            .is_some_and(|package| !package.is_empty() && namespace_defines(package, name))
+    }
+}
+
+/// Whether the row of `namespace` lists `name`.
+fn namespace_defines(namespace: &str, name: &str) -> bool {
+    CHILD_NAMESPACES
+        .iter()
+        .any(|&(ns, names)| ns == namespace && names.contains(&name))
+}
+
+/// Whether any row lists `name`: the table knows the name at all.
+fn namespace_defines_anywhere(name: &str) -> bool {
+    CHILD_NAMESPACES
+        .iter()
+        .any(|&(_, names)| names.contains(&name))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -2274,7 +2412,9 @@ mod tests {
         REQUIRED_ATTRIBUTES, REQUIRED_CHILDREN, REQUIRED_CHILD_RULES, UNIQUE_CHILDREN,
         UNIQUE_CHILD_RULES,
     };
-    use crate::constants::child_namespaces::CHILD_NAMESPACES;
+    use super::{CHILD_NAMESPACES, CORE_IN_LEVEL_2};
+    use crate::constants::deltas;
+    use std::collections::BTreeSet;
 
     /// The seven children the `SBase`-extending packages add to `SBase` itself are permitted on
     /// every `SBase`-derived element, so every row of the two child tables carries them.
@@ -2423,10 +2563,10 @@ mod tests {
     #[test]
     fn no_layout_element_permits_a_core_id_or_name() {
         let mut elements = CHILD_NAMESPACES
-            .entries()
-            .filter(|(_name, namespace)| namespace.owners.contains(&"layout"))
-            .map(|(name, _namespace)| *name)
-            .collect::<Vec<_>>();
+            .iter()
+            .find(|&&(namespace, _)| namespace == "layout")
+            .map(|&(_, names)| names.to_vec())
+            .unwrap_or_default();
         // A curve segment is written as `<curveSegment>` with the shape in its `xsi:type`, so the
         // two element names of the shapes have no child-namespace row of their own; their rows are
         // in the attribute table all the same (`layout-21502` and `layout-21602` state them).
@@ -2564,5 +2704,160 @@ mod tests {
         // tables together hold several hundred ids (the move from the five `match`
         // functions reconciled 423 `Some(..)` arms into them).
         assert!(checked > 400, "the registration scan checked {checked} ids");
+    }
+
+    /// The six names the tables permit that no grammar in the specification checkout declares.
+    const NAMES_WITHOUT_A_GRAMMAR: &[&str] = &[
+        "bindingSiteSpeciesType",
+        "listOfUncertParameters",
+        "listOfUncertainties",
+        "uncertParameter",
+        "uncertSpan",
+        "math",
+    ];
+
+    /// Every version the tables serve, so a name that only a Level 2 delta adds is included.
+    fn every_version() -> [crate::constants::version::LevelVersion; 7] {
+        use crate::constants::version::LevelVersion;
+        [
+            LevelVersion::L2V1,
+            LevelVersion::L2V2,
+            LevelVersion::L2V3,
+            LevelVersion::L2V4,
+            LevelVersion::L2V5,
+            LevelVersion::L3V1,
+            LevelVersion::L3V2,
+        ]
+    }
+
+    /// Whether the absorbed table knows `name`: a namespace row lists it.
+    fn knows(name: &str) -> bool {
+        CHILD_NAMESPACES
+            .iter()
+            .any(|&(_, names)| names.contains(&name))
+    }
+
+    /// A name a container permits must have a namespace row, or the namespace dimension of the
+    /// check silently does not apply to it. Taken over every version the tables serve, so a name
+    /// that only a Level 2 delta adds is included.
+    #[test]
+    fn every_permitted_child_name_has_an_owner() {
+        let mut missing = BTreeSet::new();
+        for version in every_version() {
+            for element in ALLOWED_CHILDREN.keys() {
+                if let Some(children) = deltas::allowed_children(element, version) {
+                    for child in children.iter() {
+                        if !knows(child) && !NAMES_WITHOUT_A_GRAMMAR.contains(child) {
+                            missing.insert(*child);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "these permitted child names have no namespace row: {missing:?}"
+        );
+    }
+
+    /// The exception list is a measurement, not a dumping ground: every name in it is really
+    /// absent from the table, and nothing else is.
+    #[test]
+    fn the_exception_list_is_exact() {
+        let actual: BTreeSet<&str> = NAMES_WITHOUT_A_GRAMMAR.iter().copied().collect();
+        assert_eq!(
+            actual.len(),
+            NAMES_WITHOUT_A_GRAMMAR.len(),
+            "duplicate entry"
+        );
+        for name in &actual {
+            assert!(
+                !knows(name),
+                "{name} has a row and does not belong in the exception list"
+            );
+        }
+    }
+
+    /// The names that are both a Level 2 core element and a Level 3 package element.
+    #[test]
+    fn the_level_two_names_are_the_measured_ones() {
+        assert_eq!(
+            CORE_IN_LEVEL_2,
+            &["listOfSpeciesTypes", "speciesType"],
+            "the Level 2 core names that a Level 3 package also declares"
+        );
+    }
+
+    /// Every name of the table is one some permitted-children row permits in some version (the
+    /// forward direction is `every_permitted_child_name_has_an_owner`). A row whose name no
+    /// table permits is dead weight that misleads a reader into thinking the name appears
+    /// somewhere, and one a package drops from its content model should go with it.
+    #[test]
+    fn every_row_names_a_permitted_child() {
+        let mut permitted: BTreeSet<&str> = BTreeSet::new();
+        for version in every_version() {
+            for element in ALLOWED_CHILDREN.keys() {
+                if let Some(children) = deltas::allowed_children(element, version) {
+                    permitted.extend(children.iter().copied());
+                }
+            }
+        }
+        for &(namespace, names) in CHILD_NAMESPACES {
+            for name in names {
+                assert!(
+                    permitted.contains(name),
+                    "`{name}` ({namespace}) has a namespace row but no permitted-children row \
+                     names it in any modelled version"
+                );
+            }
+        }
+        // The size pins, for the reason the element tables' sizes are pinned: the loops above
+        // iterate whatever the table contains, so a dropped row is invisible to them. The
+        // re-key of fix 11 stage 2 states one slot per (namespace, name) pair: the 151 owner
+        // pairs of the 149 names, in 12 namespace rows.
+        let slots: usize = CHILD_NAMESPACES.iter().map(|&(_, names)| names.len()).sum();
+        assert_eq!(CHILD_NAMESPACES.len(), 12, "the number of namespace rows");
+        assert_eq!(slots, 151, "the number of (namespace, name) slots");
+        let names: BTreeSet<&str> = CHILD_NAMESPACES
+            .iter()
+            .flat_map(|&(_, names)| names.iter().copied())
+            .collect();
+        assert_eq!(
+            names.len(),
+            149,
+            "the number of distinct child-namespace names"
+        );
+    }
+
+    /// The re-key scope of fix 11 stage 2, pinned: the six schema tables and the four rule-id
+    /// tables are keyed by the local name alone, and that is unambiguous exactly when no name
+    /// has two owners among the namespaces the crate models. The two names of
+    /// [`CORE_IN_LEVEL_2`] are level-conditional core names - `permits` resolves the level, so
+    /// they are not in the core row and are not an owner a document of the modelled level could
+    /// collide with. A package that adds an element whose local name another modelled namespace
+    /// already uses fails here, and the re-key question re-opens.
+    #[test]
+    fn no_element_name_has_two_owners_in_the_modelled_namespaces() {
+        use std::collections::BTreeMap;
+        let modelled: BTreeSet<&str> = crate::constants::packages::PACKAGE_VERSIONS
+            .iter()
+            .map(|it| it.prefix)
+            .collect();
+        let mut owners: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for &(namespace, names) in CHILD_NAMESPACES {
+            let unconditional = namespace.is_empty() || modelled.contains(namespace);
+            if unconditional {
+                for name in names {
+                    owners.entry(name).or_default().insert(namespace);
+                }
+            }
+        }
+        for (name, set) in owners {
+            assert!(
+                set.len() <= 1,
+                "<{name}> is owned by several modelled namespaces ({set:?}): the name-keyed \
+                 schema tables cannot tell its elements apart"
+            );
+        }
     }
 }
