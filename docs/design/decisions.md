@@ -341,7 +341,10 @@ fixture through the module's own constructors. The rest are integration targets 
 file per subject, where the crate is exercised the way a consumer uses it: `extension-example.rs`
 compiles and runs the extension example that the book reproduces verbatim, and `extension_object.rs`
 declares an extension *outside* the crate through the public API alone. A test that needs nothing
-private belongs in the second group, and a test that does belongs in the first.
+private belongs in the second group, and a test that does belongs in the first. A fourth target of
+that group, `doc_sync.rs`, takes the documentation as its subject: it re-derives the numbers the
+design pages state in prose (#185) and holds the README's program and install block to the example
+and the manifest (#189); it needs nothing private, so the rule above puts it here as well.
 
 Inside the source tree the crate does *not* put all of its tests in one place: a module picks one of
 three shapes.
@@ -438,13 +441,11 @@ The remedy is measured rather than clever, and it is three separate things:
 
 When this packaging change was introduced, `cargo test` in the unpacked `.crate` compiled and ran.
 Of the 680 tests at that point, 553 passed and 127 failed because they needed `test-inputs/`.
-The directory stays in the repository: `test-inputs/README.md` records the
-source and the SHA-256 of 30 of its files (27 of them verbatim copies of documents of the
-specification repository and of the syntactic test suite) and says of 37 more that they predate the
-note and carry no recorded provenance at all, and no licence grant accompanies any of them, so
-redistributing those documents is a decision this manifest cannot make on its own. The gate the
-release needs is therefore the weaker but mechanical one: every file the shipped sources name must be
-in the file set (see below), not "the unpacked crate's tests are green".
+`test-inputs/README.md` accounts for all 73 fixtures in that directory. It records the source and
+SHA-256 of 30 fixtures, including 27 verbatim copies from the specification repository and the
+syntactic test suite. Another 37 fixtures predate the provenance record, and the six top-level
+fixtures have their own section. The fixture records include no licence grant for redistribution.
+The packaging gate checks that every file referenced by the shipped sources is in the package.
 
 **What ships, and why those files ship.** `src/`, the design pages under `docs/design/`, the class
 diagrams under `docs-images/`, the coverage matrix under `spec-coverage/`, `validated-rules.txt`,
@@ -531,10 +532,10 @@ crate rather than about the document, and moving them would have meant a second 
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
 reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
-tests`, which holds 2 515 of the file's 2 845 lines - 88.4 % of it (`wc -l src/lib.rs` less the line
-number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints). It is the crate's end-to-end test
-suite, and its tests read, edit, validate and re-read whole documents, which is why they belong to
-the container and to the crate rather than to any module below it. Moving that module into a file of
+tests`, which holds 2 516 of the file's 2 860 lines - 88.0 % of it (`wc -l src/lib.rs` less the line
+number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the opening line). It is the
+crate's end-to-end test suite. Its tests read, edit, validate and re-read whole documents, which is
+why they belong to the container and the crate. Moving that module into a file of
 its own, or into `tests/`, is audit reject R1 and stays rejected: it would
 rewrite the test file set without changing an assertion, and the shape of the source tree's tests is
 already a decision (D10). What does not belong there is a test of something else, and the module was
@@ -613,7 +614,11 @@ there is a policy rather than an accident:
 * an intra-doc link gets an explicit target only where the bare label does not resolve - an explicit
   target on a label that resolves is itself a rustdoc error (`redundant_explicit_links`), so the crate
   cannot drift into belt-and-braces linking;
-* `#![warn(missing_docs)]` makes an undocumented public item a build failure, and the doc sentences of
+* `#![deny(missing_docs)]` and `#![deny(rustdoc::broken_intra_doc_links)]` make an undocumented
+  public item and a broken intra-doc link build failures in every build of this crate, whatever
+  lint flags it passes (an attribute in the source outranks `-A`/`-W` on the command line; only the
+  `--cap-lints` Cargo applies to a dependency lowers them, so a caller's build never fails on them) -
+  the guarantee is a property of the crate rather than of the gate - and the doc sentences of
   the typed accessors are re-derived from the code by a test, so a sentence that names the wrong
   attribute or the wrong element fails `cargo test` rather than misleading a reader.
 
@@ -694,8 +699,9 @@ MathML modules of the specification agree with that reading: `sbml-mathml-v2.rng
 ## D15 - The list iterator is opaque, and the list still iterates by reference
 
 `XmlList::iter` returns `impl Iterator<Item = Type> + '_` rather than a named iterator type. The
-concrete type stays a `pub` declaration in a private module, so it has no public path and no caller
-can write it down (#87). The reason is that a return type is a promise: every method of a named type
+concrete type stays a `pub` declaration in a private module, so it has no public path, and a caller
+can only write it down through the projection `<&XmlList<Type> as IntoIterator>::IntoIter`, which is
+what its documentation tells them to do (#87). The reason is that a return type is a promise: every method of a named type
 enters the public surface, has to be classified in `BINDINGS.md`, and cannot be removed without a
 breaking change - while the only thing `iter` promises is an iterator over the list's items, which is
 exactly what the signature now says.

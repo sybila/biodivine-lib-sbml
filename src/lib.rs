@@ -16,7 +16,8 @@
 //!    packages: `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` and
 //!    `req`. [Package coverage](documentation::package_coverage) states what is typed, what is not,
 //!    and why.
-//!  * Validation of the conformance rules this crate implements, under the specification's own rule
+//!  * Validation of the specification rules this crate implements - the numbered rules of the SBML
+//!    specification, as distinct from this library's own lints - under the specification's own rule
 //!    ids: 135 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
 //!    `spec-coverage/rules.csv` and 54 are not, and [rule coverage](documentation::rule_coverage)
 //!    lists every rule with the gap named. Only rules of that kind are checked; the standard's
@@ -94,9 +95,14 @@
 //! `docs-images/README.md` name the provenance of every figure, and each module page names the
 //! package specification it adapts.
 
-// The public surface of this crate is documented item by item, and the gate denies warnings, so an
-// undocumented public item is a build failure rather than a hole in the reference.
-#![warn(missing_docs)]
+// The public surface of this crate is documented item by item, and the crate itself denies the two
+// holes that documentation can leave - an undocumented public item, a broken intra-doc link - so
+// neither is a warning a build of this crate can swallow: `cargo build` fails on the first and every
+// `cargo doc` on the second, whatever lint flags that build passes (the attribute outranks `-A`/`-W`
+// on the command line). Only `--cap-lints`, which Cargo applies when this crate is a dependency,
+// lowers them, so a caller's build never fails on a hole in this crate's documentation.
+#![deny(missing_docs)]
+#![deny(rustdoc::broken_intra_doc_links)]
 
 // The derive macros of `sbml-macros` generate absolute paths into this crate, so that a type
 // declared *outside* it — an SBML extension, in particular — can use them as well: a macro that
@@ -116,6 +122,12 @@ extern crate self as biodivine_lib_sbml;
 // [`SBase`], the two names the package pages begin with) and the XML layer ([`Document`],
 // [`XmlElement`], [`XmlWrapper`], [`SbmlObject`] and the [`Namespace`] type of the namespace
 // constants below).
+//
+// rustdoc does not lint an import this build leaves unused, so a name that stops being linked would
+// stay silently; that side of the set is pinned by `tests/doc_sync.rs`'s
+// `the_cfg_doc_imports_are_linked_somewhere`, and the other side - a name that is needed but no
+// longer imported - is a broken link that the crate's own `#![deny(rustdoc::broken_intra_doc_links)]`
+// fails the doc build on (ledger #193).
 #[cfg(doc)]
 use crate::core::{Model, SBase};
 #[cfg(doc)]
@@ -292,8 +304,11 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// That is between 617 B and 655 B of stack per nesting level. The limit is stated from
 /// the other end: a document **at** the limit of 256 levels validates, for every document shape
 /// measured, on a thread stack of about 170 kB (it fails at 165 kB) - about 680 B per level - which
-/// is about one twelfth of the 2 MB a spawned thread gets by default. The depth headroom is smaller
-/// and worth naming: on a 256 kB stack the same walks survive to a depth of about 400, so the limit
+/// is about one twelfth of the 2 MB a spawned thread gets by default. The per-level figure is the
+/// larger one because it is a whole small stack divided by the levels that survive: it includes the
+/// cost the walk pays once, which the marginal band above - the extra stack one further level costs -
+/// excludes. The depth headroom is smaller and worth naming: on a 256 kB stack the same walks survive
+/// to a depth of about 400, so the limit
 /// sits at about two thirds of what the smallest stack measured can take, and a caller that hands the
 /// library a stack of 128 kB or less should not expect a document at the limit to fit.
 ///

@@ -620,11 +620,10 @@ impl<T: SBase> SbmlUtils for T {}
 /// A [`SId`] built from a value a test assumes is a valid identifier.
 ///
 /// The type check is what reports an unreadable identifier, so a test that needs one builds it
-/// with `try_from` and a panic on failure, and the test modules of the crate share that one line
-/// rather than each repeating it. It lives in the module that defines the type, and it is
+/// with `try_from` and a panic on failure. It lives in the module that defines the type, and it is
 /// `pub(crate)` because a test module is not an ancestor of the modules whose tests it serves: the
 /// root test module, the XML layer's property test and the layout module's test module all reach it
-/// here.
+/// here, and the three share that one line rather than each repeating it.
 #[cfg(test)]
 pub(crate) fn sid(value: &str) -> SId {
     SId::try_from(value).unwrap()

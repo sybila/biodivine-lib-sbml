@@ -75,5 +75,5 @@ fn main() {
     // Finally, we can print the model back as XML:
     let xml_string = doc.to_xml_string().expect("Encoding error.");
 
-    println!("{} ... ", &xml_string[..200]);
+    println!("{} ... ", xml_string.chars().take(200).collect::<String>());
 }

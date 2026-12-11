@@ -5,9 +5,10 @@
 //! on the read. This program is the check: it reads one Level 2 Version 4 document in which
 //! `species@constant` is omitted, and asserts that `Species::constant()` answers `false`.
 //!
-//! `VALIDATION.md` quotes the body of this file as the block above that statement, and `make
-//! examples` runs this program; the block is prose next to it, so a change here has to change that
-//! page in the same commit.
+//! `VALIDATION.md` quotes the read-and-assert core of this program (without its `fn main` wrapper
+//! and its two output lines) as the block above that statement, and `make examples` runs this
+//! program; the block is prose next to it, so a change here has to change that page in the same
+//! commit.
 use biodivine_lib_sbml::core::Species;
 use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty};
 use biodivine_lib_sbml::Sbml;
