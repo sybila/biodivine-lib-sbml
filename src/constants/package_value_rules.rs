@@ -16,8 +16,8 @@
 //!    value that does not parse to `Ok(None)`, the same answer as an absent attribute, so the typed
 //!    read of `fbc:id="1bad"`, `qual:id="1bad"` or `comp:modelRef="1bad"` reports nothing at all
 //!    (`src/core/sbase.rs`, `try_get` of `SId` and of `MetaId`);
-//!  * the type check does not reach every element. It walks the object model, and there is no
-//!    `CanTypeCheck` implementation under `src/comp/`, so a comp element is never type-checked: a
+//!  * the type check does not reach every element. It walks the object model, and the walk's table
+//!    holds no view of a comp element, so a comp element is never type-checked: a
 //!    `<submodel comp:modelRef="1bad" comp:timeConversionFactor="2also">` reports `comp-20615`
 //!    (which reads the raw attribute) and no data-type report and no `SANITY_CHECK`.
 //!

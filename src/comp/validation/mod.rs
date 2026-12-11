@@ -297,7 +297,7 @@ fn check_rules(
 /// The allowed, unique and required children of a comp element.
 ///
 /// Those three checks are called by the type check, and the type check never reaches an element of
-/// this package: there is no `CanTypeCheck` implementation under `src/comp`, because comp's objects
+/// this package: the type-check walk holds no view of a comp element, because comp's objects
 /// are not all reachable from the typed walk (the definitions live outside `<model>`, and the
 /// `SBase` extension lives on objects of the core and of every other package). Without this call
 /// the rows of `ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN` that describe a comp

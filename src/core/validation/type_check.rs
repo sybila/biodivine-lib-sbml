@@ -1,4 +1,3 @@
-use crate::cancellation::CancellationCheck;
 use crate::constants::child_namespaces;
 use crate::constants::deltas;
 use crate::constants::namespaces::{
@@ -14,48 +13,10 @@ use crate::core::{BaseUnit, SId};
 use crate::groups::GroupKind;
 use crate::multi::{BindingStatus, Relation};
 use crate::qual::{Sign, TransitionInputEffect, TransitionOutputEffect};
-use crate::xml::{
-    OptionalSbmlProperty, SbmlObject, SbmlProperty, XmlElement, XmlList, XmlProperty,
-    XmlPropertyType, XmlWrapper,
-};
-use crate::SbmlResult;
+use crate::xml::{OptionalSbmlProperty, SbmlProperty, XmlElement, XmlProperty, XmlPropertyType};
 use crate::{Sbml, SbmlIssue};
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
-
-/// Denotes an element that possesses a way to self-test against the most critical checks: the
-/// element-local type check of [`type_check_problems`], together with the objects it contains.
-///
-/// The implementations are the per-element validators that want the same element-local checks the
-/// walk guard performs, run as part of the document walk; the guard of
-/// [`SbmlValidable::validate`](crate::core::validation::SbmlValidable) then never reads an
-/// element whose own check has found the typed view unusable.
-///
-/// Once a document is type checked, performing only safe operations on it should always keep
-/// it in a type checked state.
-pub(crate) trait CanTypeCheck: XmlWrapper {
-    /// Type-check this object and the objects it contains.
-    ///
-    /// Every implementation accounts for itself with exactly one
-    /// [`CancellationCheck::tick`](crate::cancellation::CancellationCheck::tick) before it starts
-    /// checking (and then recurses into its children, each of which ticks for itself), so that the
-    /// type check of a large document is cancellable like the rest of
-    /// [`Sbml::validate`](crate::Sbml::validate).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of
-    /// the current thread has fired.
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        Ok(())
-    }
-}
 
 /// Implements basic integrity checks that are necessary to enable full validation.
 /// In general, these should ensure that our XML abstractions work as expected and the model
@@ -321,56 +282,6 @@ pub(crate) struct TypeCheckProbe {
     pub(crate) findings: Vec<SbmlIssue>,
     /// The findings that make the typed view of the element unusable.
     pub(crate) blocking: Vec<SbmlIssue>,
-}
-
-/// A utility function to perform a type check on an [XmlList] instance and all its valid
-/// child elements.
-///
-/// The list container is a visited object of the walk as well, so it accounts for itself here and
-/// then leaves the accounting of every child to the child's own
-/// [`CanTypeCheck::type_check`].
-///
-/// # Errors
-///
-/// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of the
-/// current thread has fired.
-pub(crate) fn type_check_of_list<T: CanTypeCheck + SbmlObject>(
-    xml_list: &XmlList<T>,
-    issues: &mut Vec<SbmlIssue>,
-    check: &mut CancellationCheck,
-) -> SbmlResult<()> {
-    check.tick()?;
-    let element = xml_list.xml_element();
-    let name = element.tag_name();
-    issues.extend(type_check_problems(element));
-
-    if let Some(allowed) =
-        deltas::allowed_children(name.as_str(), document_level_version_or_base(element))
-    {
-        // Only sanity-check the allowed children. The rest is going to be reported as an
-        // error and is probably malformed anyway.
-        for object in xml_list.iter() {
-            if !allowed.contains(&object.xml_element().tag_name().as_str()) {
-                // This is a linear-time check, which is not great, but the list of allowed
-                // children is typically very short anyway.
-                continue;
-            }
-            if !T::matches_element(object.xml_element()) {
-                // An SBase payload the container permits, or a stray element: it is not an item of
-                // this list, so the item's own checks do not describe it (the container reports the
-                // element it does not permit, and the payloads are checked by `SBase` itself).
-                continue;
-            }
-            object.type_check(issues, check)?;
-        }
-    } else {
-        // Sanity-check everyone.
-        for object in xml_list.iter() {
-            object.type_check(issues, check)?;
-        }
-    }
-
-    Ok(())
 }
 
 /// Whether a namespace URL is one that no SBML specification defines, and whose content rule 10102

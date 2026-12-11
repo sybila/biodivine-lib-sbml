@@ -6,7 +6,7 @@
 //! the rest, and it is a **document pass**: the package's elements are reachable from
 //! [`Event::dyn_elements`](crate::core::Event::dyn_elements) and
 //! [`Compartment::spatial_components`](crate::core::Compartment::spatial_components), which nothing in
-//! the typed walk visits (there is no `CanTypeCheck` implementation under `src/dyn`), so the pass
+//! the typed walk visits (the type-check walk holds no view of a `dyn:` element), so the pass
 //! walks the document once and reads the tables for each element it meets.
 //!
 //! Three kinds of check live here, and each exists for a reason the tables cannot supply:
@@ -92,9 +92,9 @@ fn walk(
     check.tick()?;
     if is_package_element(element, NS_DYN.0) {
         // The attribute and content-model half of the element's rules. The type check is the pass
-        // that applies those tables, and it never reaches an element of this package (there is no
-        // `CanTypeCheck` implementation under `src/dyn`), so calling it here is what makes the rows
-        // that describe a `dyn:` element live data. It reports the attributes the element permits,
+        // that applies those tables, and it never reaches an element of this package (the
+        // type-check walk holds no view of a `dyn:` element), so calling it here is what makes the
+        // rows that describe a `dyn:` element live data. It reports the attributes the element permits,
         // the children it permits and requires, the child it permits at most once, and the attribute
         // it requires (`dyn-20501`'s two); the package's attribute *values* are reported by the
         // value-rule table, which the same document pass applies to every element.

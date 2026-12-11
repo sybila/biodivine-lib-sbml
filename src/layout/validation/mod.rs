@@ -1,7 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::sbase::SbmlUtils;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
 use crate::core::validation::{
     matches_sid_pattern, matches_xml_id_pattern, validate_list_of_objects, SbmlValidable,
 };
@@ -89,41 +88,6 @@ impl SbmlValidable for Layout {
     }
 }
 
-impl CanTypeCheck for Layout {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.dimensions().get_raw().is_some() {
-            self.dimensions().get().type_check(issues, check)?;
-        }
-
-        if let Some(list_of_compartment_glyphs) = self.compartment_glyphs().get() {
-            type_check_of_list(&list_of_compartment_glyphs, issues, check)?;
-        }
-
-        if let Some(list_of_additional_graph_obj) = self.additional_graph_obj().get() {
-            type_check_of_list(&list_of_additional_graph_obj, issues, check)?;
-        }
-
-        if let Some(list_of_species_glyphs) = self.species_glyphs().get() {
-            type_check_of_list(&list_of_species_glyphs, issues, check)?;
-        }
-
-        if let Some(list_of_reaction_glyphs) = self.reaction_glyphs().get() {
-            type_check_of_list(&list_of_reaction_glyphs, issues, check)?;
-        }
-
-        if let Some(list_of_text_glyphs) = self.text_glyphs().get() {
-            type_check_of_list(&list_of_text_glyphs, issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for CompartmentGlyph {
     fn validate_object(
         &self,
@@ -179,22 +143,6 @@ impl SbmlValidable for CompartmentGlyph {
     }
 }
 
-impl CanTypeCheck for CompartmentGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for SpeciesGlyph {
     fn validate_object(
         &self,
@@ -244,22 +192,6 @@ impl SbmlValidable for SpeciesGlyph {
                     issues,
                 );
             }
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for SpeciesGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
         }
         Ok(())
     }
@@ -324,30 +256,6 @@ impl SbmlValidable for ReactionGlyph {
             meta_ids,
             check,
         )?;
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for ReactionGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-
-        if let Some(curve) = self.curve().get() {
-            curve.type_check(issues, check)?;
-        }
-
-        if self.species_reference_glyphs().get_raw().is_some() {
-            type_check_of_list(&self.species_reference_glyphs().get(), issues, check)?;
-        }
         Ok(())
     }
 }
@@ -450,26 +358,6 @@ impl SbmlValidable for SpeciesReferenceGlyph {
     }
 }
 
-impl CanTypeCheck for SpeciesReferenceGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-
-        if let Some(curve) = self.curve().get() {
-            curve.type_check(issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for GeneralGlyph {
     fn validate_object(
         &self,
@@ -536,34 +424,6 @@ impl SbmlValidable for GeneralGlyph {
                 meta_ids,
                 check,
             )?;
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for GeneralGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-
-        if let Some(curve) = self.curve().get() {
-            curve.type_check(issues, check)?;
-        }
-
-        if let Some(list_of_sub_glyphs) = self.sub_glyphs().get() {
-            type_check_of_list(&list_of_sub_glyphs, issues, check)?;
-        }
-
-        if let Some(list_of_reference_glyphs) = self.reference_glyphs().get() {
-            type_check_of_list(&list_of_reference_glyphs, issues, check)?;
         }
         Ok(())
     }
@@ -645,26 +505,6 @@ impl SbmlValidable for ReferenceGlyph {
     }
 }
 
-impl CanTypeCheck for ReferenceGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-
-        if let Some(curve) = self.curve().get() {
-            curve.type_check(issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for TextGlyph {
     fn validate_object(
         &self,
@@ -736,22 +576,6 @@ impl SbmlValidable for TextGlyph {
     }
 }
 
-impl CanTypeCheck for TextGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for GraphicalObject {
     fn validate_object(
         &self,
@@ -808,46 +632,6 @@ impl SbmlValidable for GraphicalObject {
             self.bounding_box()
                 .get()
                 .validate(issues, identifiers, meta_ids, check)?;
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for GraphicalObject {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        if self.bounding_box().get_raw().is_some() {
-            self.bounding_box().get().type_check(issues, check)?;
-        }
-
-        // Every typed variant of this element runs the element check itself (they are the same
-        // XML element seen through a narrower wrapper), so running it here as well would report
-        // the same element twice. The case that has no typed variant is a bare
-        // `<layout:graphicalObject>` - the item of `listOfSubGlyphs` and of
-        // `listOfAdditionalGraphicalObjects` - and its own rows of the element tables are inert
-        // without this call. The variants that can appear in those lists (rule `layout-20812`
-        // permits every glyph class in a sub-glyph list) are dispatched to their own type check,
-        // so their lists and curves are checked as well.
-        if let Some(glyph) = GeneralGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = TextGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = CompartmentGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = SpeciesGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = ReactionGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = SpeciesReferenceGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = ReferenceGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else {
-            issues.extend(type_check_problems(self.xml_element()));
         }
         Ok(())
     }

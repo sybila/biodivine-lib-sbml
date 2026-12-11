@@ -22,7 +22,7 @@ use crate::comp;
 use crate::constants;
 use crate::constants::namespaces::{Namespace, NS_COMP, NS_SBML_CORE, SBML_ROOT_NAMESPACES};
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_problems, CanTypeCheck};
+use crate::core::validation::type_check::type_check_problems;
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, Model, SBase, SId};
 use crate::extension::ExtensionValidation;
@@ -453,7 +453,12 @@ impl Sbml {
         }
 
         if let Some(model) = self.model().get() {
-            model.type_check(issues, check)?;
+            crate::core::validation::type_walk::type_check_walk(
+                model.xml_element(),
+                self,
+                issues,
+                check,
+            )?;
         }
 
         Ok(())

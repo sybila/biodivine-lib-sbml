@@ -5,9 +5,9 @@
 //! sets, and `constants::package_value_rules` states the data types and value spaces. This module is
 //! the rest, and it is a **document pass**: the package's elements are reachable from
 //! [`SBase::dimensions`](crate::core::SBase::dimensions) and
-//! [`SBase::indices`](crate::core::SBase::indices), which nothing in the typed walk visits (there is
-//! no `CanTypeCheck` implementation under `src/arrays`), so the pass walks the document once and reads
-//! the tables for each element it meets.
+//! [`SBase::indices`](crate::core::SBase::indices), which nothing in the typed walk visits (the
+//! type-check walk holds no view of an `arrays:` element), so the pass walks the document once and
+//! reads the tables for each element it meets.
 //!
 //! Four kinds of check live here, and each exists for a reason the tables cannot supply:
 //!
@@ -308,10 +308,10 @@ fn walk_arrays(
     check.tick()?;
     if is_package_element(element, NS_ARRAYS.0) {
         // The attribute and content-model half of the element's rules. The type check is the pass
-        // that applies those tables, and it never reaches an element of this package (there is no
-        // `CanTypeCheck` implementation under `src/arrays`), so calling it here is what makes the
-        // rows that describe an `arrays:` element live data. It reports the attributes the element
-        // permits and the child it requires (`arrays-20306`'s `math`), and the package's attribute
+        // that applies those tables, and it never reaches an element of this package (the
+        // type-check walk holds no view of an `arrays:` element), so calling it here is what makes
+        // the rows that describe an `arrays:` element live data. It reports the attributes the
+        // element permits and the child it requires (`arrays-20306`'s `math`), and the package's attribute
         // *values* are reported by the value-rule table, which the same document pass applies.
         issues.extend(type_check_problems(element));
 

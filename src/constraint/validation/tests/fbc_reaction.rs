@@ -354,11 +354,11 @@ fn the_strict_species_reference_rules_are_reported_separately() {
 /// A `Reaction` that casts to `FbcReaction` is type-checked once, so a finding about its own element
 /// is reported once.
 ///
-/// The regression this pins: `Reaction`'s type check reported the element and then delegated to the
-/// empty `impl CanTypeCheck for FbcReaction {}`, whose default body reports the same element again,
-/// so every `SANITY_CHECK` and every element-local rule of an FBC reaction appeared twice. The
-/// document below is a Level 3 Version 1 reaction without the `fast` attribute that Version 1
-/// requires (rule 21110).
+/// The regression this pins: the type check of a reaction reported the element through the core
+/// view and then again through the FBC view of the same element, so every `SANITY_CHECK` and every
+/// element-local rule of an FBC reaction appeared twice. The walk now reports an FBC reaction
+/// through the FBC view alone. The document below is a Level 3 Version 1 reaction without the
+/// `fast` attribute that Version 1 requires (rule 21110).
 #[test]
 fn an_fbc_reaction_is_type_checked_once() {
     let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"

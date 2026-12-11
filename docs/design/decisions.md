@@ -667,8 +667,8 @@ instead of once per rule is what makes that boundary cheap to state and to keep.
 ## M9 - Why a package's content model is checked by a document pass, not by the type check
 
 The three child checks (`ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN`) are
-called by the type check, and the type check never reaches an element of this package: there is
-no `CanTypeCheck` implementation under `src/comp/`. `comp::validation::check_content_model`
+called by the type check, and the type check never reaches an element of this package: the
+type-check walk holds no view of a comp element. `comp::validation::check_content_model`
 therefore makes the three checks for a comp element, from the pass that visits every element
 once, and the rows of the tables are live data rather than documentation. The elements of FBC,
 Layout and Qual are not checked there: the typed walk reaches them, and a second call would

@@ -1,7 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::constraint::GeneProduct;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, SId};
 use crate::validation::check_reference;
@@ -27,8 +26,6 @@ impl SbmlValidable for GeneProduct {
         Ok(())
     }
 }
-
-impl CanTypeCheck for GeneProduct {}
 
 pub(crate) fn apply_rule_fbc_21207(
     element: &GeneProduct,

@@ -1,7 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{NS_LAYOUT, URL_PACKAGE_LAYOUT};
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
 use crate::core::validation::{validate_list_of_objects, SbmlValidable};
 use crate::core::{MetaId, SId};
 use crate::layout::curve::CubicBezier;
@@ -10,7 +9,7 @@ use crate::layout::curve::{Curve, LineSegment};
 use crate::validation::is_package_element;
 use crate::xml::{
     OptionalXmlChild, RequiredXmlChild, RequiredXmlProperty, SbmlProperty, XmlChild, XmlElement,
-    XmlProperty, XmlSubtype, XmlWrapper,
+    XmlProperty, XmlSubtype,
 };
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -33,23 +32,6 @@ impl SbmlValidable for Curve {
             meta_ids,
             check,
         )?;
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for Curve {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        // The container is required, so it is checked unconditionally: `RequiredSbmlChild::get`
-        // is only reachable when the element is present, and the missing case is reported above.
-        if self.curve_segments().get_raw().is_some() {
-            type_check_of_list(&self.curve_segments().get(), issues, check)?
-        }
         Ok(())
     }
 }
@@ -94,41 +76,6 @@ impl SbmlValidable for LineSegment {
         if self.xsi_type().get() != XsiType::LineSegment {
             let message = "Attribute [xsi:type] has to be of value LineSegment";
             issues.push(SbmlIssue::new("layout-10402", self, message));
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for LineSegment {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-
-        // The discriminator decides which variant this element is, and the two variants have
-        // different requirements, so it is read first: `layout-10401` when it is missing and
-        // `layout-10402` when its value is not one of the two permitted ones. An element whose
-        // discriminator is unusable is checked as a line segment, which is also what its element
-        // name says.
-        let xsi_type = self.xsi_type().get_checked().ok().flatten();
-
-        if xsi_type == Some(XsiType::CubicBezier) {
-            if let Some(segment) = CubicBezier::try_cast_from_super(self) {
-                segment.type_check(issues, check)?;
-            }
-            return Ok(());
-        }
-
-        check_line_segment_children(self.xml_element(), issues);
-
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.start().get_raw().is_some() {
-            self.start().get().type_check(issues, check)?;
-        }
-        if self.end().get_raw().is_some() {
-            self.end().get().type_check(issues, check)?;
         }
         Ok(())
     }
@@ -269,7 +216,7 @@ fn is_layout_point(element: &XmlElement, name: &str) -> bool {
 /// ### Rule layout-21503
 /// A `LineSegment` must specify the two `Point` elements `start` and `end`. No other elements from
 /// the Layout namespace are permitted on a `LineSegment`.
-fn check_line_segment_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+pub(crate) fn check_line_segment_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     for problem in curve_segment_problems(xml_element, &["start", "end"]) {
         let (target, message) = problem.describe(xml_element);
         issues.push(SbmlIssue::new("layout-21503", target, message));
@@ -279,7 +226,7 @@ fn check_line_segment_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIs
 /// ### Rule layout-21603
 /// A `CubicBezier` must specify the four `Point` elements `start`, `basePoint1`, `basePoint2` and
 /// `end`. No other elements from the Layout namespace are permitted on a `CubicBezier`.
-fn check_cubic_bezier_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+pub(crate) fn check_cubic_bezier_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     for problem in
         curve_segment_problems(xml_element, &["start", "basePoint1", "basePoint2", "end"])
     {
@@ -329,39 +276,6 @@ impl SbmlValidable for CubicBezier {
         if self.xsi_type().get() != XsiType::CubicBezier {
             let message = "Attribute [xsi:type] has to be of value CubicBezier";
             issues.push(SbmlIssue::new("layout-10402", self, message));
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for CubicBezier {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-
-        check_cubic_bezier_children(self.xml_element(), issues);
-
-        if self.base_point1().is_set() {
-            self.base_point1()
-                .get()
-                .unwrap()
-                .type_check(issues, check)?;
-        }
-        if self.base_point2().is_set() {
-            self.base_point2()
-                .get()
-                .unwrap()
-                .type_check(issues, check)?;
-        }
-        if self.start().get_raw().is_some() {
-            self.start().get().type_check(issues, check)?;
-        }
-        if self.end().get_raw().is_some() {
-            self.end().get().type_check(issues, check)?;
         }
         Ok(())
     }

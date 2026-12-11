@@ -9,7 +9,6 @@
 
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, SId};
 use crate::groups::Member;
@@ -32,8 +31,6 @@ impl SbmlValidable for Member {
         Ok(())
     }
 }
-
-impl CanTypeCheck for Member {}
 
 /// ### Rule groups-20403
 /// "A `Member` object may have the optional attributes `groups:id` and `groups:name` and must have a

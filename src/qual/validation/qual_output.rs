@@ -1,6 +1,5 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, SId};
 use crate::qual::{QualOutput, QualitativeSpecies, TransitionOutputEffect};
@@ -42,8 +41,6 @@ impl SbmlValidable for QualOutput {
         Ok(())
     }
 }
-
-impl CanTypeCheck for QualOutput {}
 
 fn apply_rule_qual_20607_and_20608(
     element: &QualOutput,

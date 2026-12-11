@@ -1,6 +1,5 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, SId};
 use crate::qual::qual_input::QualInput;
@@ -26,8 +25,6 @@ impl SbmlValidable for QualInput {
         Ok(())
     }
 }
-
-impl CanTypeCheck for QualInput {}
 
 fn apply_rule_qual_20509_and_20508(element: &QualInput, issues: &mut Vec<SbmlIssue>) {
     // The attributes are read without the panic of `get`: a missing `qual:qualitativeSpecies` is

@@ -203,8 +203,9 @@ fn issues_of(document: &Sbml) -> Vec<String> {
 
 /// An FBC species is type-checked once, so a finding about its own element is reported once.
 ///
-/// The regression this pins is the one `an_fbc_reaction_is_type_checked_once` describes: `Species`
-/// reported the element and then delegated to the empty `impl CanTypeCheck for FbcSpecies {}`.
+/// The regression this pins is the one `an_fbc_reaction_is_type_checked_once` describes: the
+/// species element was reported once through the core view and again through the FBC view of the
+/// same element.
 #[test]
 fn an_fbc_species_is_type_checked_once() {
     let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"

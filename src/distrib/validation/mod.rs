@@ -6,7 +6,7 @@
 //! the rest, and it is a **document pass**: the package's elements are reachable from
 //! [`SBase::uncertainties`](crate::core::SBase::uncertainties) and
 //! [`SBase::uncertainty`](crate::core::SBase::uncertainty), which nothing in the typed walk visits
-//! (there is no `CanTypeCheck` implementation under `src/distrib`), so the pass walks the document
+//! (the type-check walk holds no view of a `distrib:` element), so the pass walks the document
 //! once and reads the tables for each element it meets.
 //!
 //! Four kinds of check live here, and each exists for a reason the tables cannot supply:
@@ -113,10 +113,10 @@ fn walk(
     check.tick()?;
     if is_package_element(element, NS_DISTRIB.0) {
         // The attribute and content-model half of the element's rules. The type check is the pass
-        // that applies those tables, and it never reaches an element of this package (there is no
-        // `CanTypeCheck` implementation under `src/distrib`), so calling it here is what makes the
-        // rows that describe a `distrib:` element live data. It reports the attributes the element
-        // permits, the children it permits and requires, the child it permits at most once, the
+        // that applies those tables, and it never reaches an element of this package (the
+        // type-check walk holds no view of a `distrib:` element), so calling it here is what makes
+        // the rows that describe a `distrib:` element live data. It reports the attributes the
+        // element permits, the children it permits and requires, the child it permits at most once, the
         // attribute it requires, and the value of an attribute the element tables type
         // (`distrib:index`); the package's other attribute values are reported by the value-rule
         // table, which the same document pass applies to every element.

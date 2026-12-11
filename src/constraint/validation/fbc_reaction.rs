@@ -1,6 +1,5 @@
 use crate::cancellation::CancellationCheck;
 use crate::constraint::fbc_reaction::FbcReaction;
-use crate::core::validation::type_check::{type_check_problems, CanTypeCheck};
 use crate::core::validation::SbmlValidable;
 use crate::core::{InitialAssignment, MetaId, Model, Parameter, SBase, SId, SpeciesReference};
 use crate::xml::{OptionalXmlChild, SbmlObject, XmlProperty, XmlSubtype, XmlWrapper};
@@ -202,23 +201,6 @@ fn validate_strict_references(
         }
     }
     Ok(())
-}
-
-impl CanTypeCheck for FbcReaction {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        // The element itself, once: `Reaction::type_check` delegates the element to this
-        // implementation when the reaction is an FBC one, so this is the only place it is reported.
-        issues.extend(type_check_problems(self.xml_element()));
-        if let Some(gene_product_association) = self.gene_product_association().get() {
-            gene_product_association.type_check(issues, check)?;
-        }
-        Ok(())
-    }
 }
 
 /// ### Rules fbc-20705 and fbc-20706

@@ -50,6 +50,7 @@ use crate::core::validation::type_check::type_check_probe;
 /// any discovered issues to the correct rule ID (and defaults to 10102 or other appropriate rule
 /// when an element-specific rule does not exist).
 pub(crate) mod type_check;
+pub(crate) mod type_walk;
 mod unit;
 mod unit_definition;
 mod xml_definitions;

@@ -1,6 +1,5 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
 use crate::core::validation::{validate_list_of_objects, SbmlValidable};
 use crate::core::{Delay, Event, EventAssignment, MetaId, Model, Priority, SId, Trigger};
 use crate::xml::{OptionalXmlChild, XmlList, XmlProperty, XmlWrapper};
@@ -38,31 +37,6 @@ impl SbmlValidable for Event {
             )?;
             Event::apply_rule_10305(&list_of_event_assignments, issues);
             Event::apply_rule_10306(&list_of_event_assignments, issues);
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for Event {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-
-        if let Some(trigger) = self.trigger().get() {
-            trigger.type_check(issues, check)?;
-        }
-        if let Some(priority) = self.priority().get() {
-            priority.type_check(issues, check)?;
-        }
-        if let Some(delay) = self.delay().get() {
-            delay.type_check(issues, check)?;
-        }
-        if let Some(list_of_event_assignments) = self.event_assignments().get() {
-            type_check_of_list(&list_of_event_assignments, issues, check)?;
         }
         Ok(())
     }
@@ -149,8 +123,6 @@ impl SbmlValidable for Trigger {
     }
 }
 
-impl CanTypeCheck for Trigger {}
-
 impl SbmlValidable for Priority {
     fn validate_object(
         &self,
@@ -167,8 +139,6 @@ impl SbmlValidable for Priority {
         Ok(())
     }
 }
-
-impl CanTypeCheck for Priority {}
 
 impl SbmlValidable for Delay {
     fn validate_object(
@@ -187,8 +157,6 @@ impl SbmlValidable for Delay {
     }
 }
 
-impl CanTypeCheck for Delay {}
-
 impl SbmlValidable for EventAssignment {
     fn validate_object(
         &self,
@@ -205,5 +173,3 @@ impl SbmlValidable for EventAssignment {
         Ok(())
     }
 }
-
-impl CanTypeCheck for EventAssignment {}

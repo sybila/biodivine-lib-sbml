@@ -1,6 +1,5 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
 use crate::core::validation::{
     apply_rule_10311, is_level_3_version_1, validate_list_of_objects, SbmlValidable,
 };
@@ -30,22 +29,6 @@ impl SbmlValidable for UnitDefinition {
 
         if let Some(list_of_units) = self.units().get() {
             validate_list_of_objects(&list_of_units, issues, identifiers, meta_ids, check)?;
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for UnitDefinition {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-
-        if let Some(list_of_units) = self.units().get() {
-            type_check_of_list(&list_of_units, issues, check)?;
         }
         Ok(())
     }
