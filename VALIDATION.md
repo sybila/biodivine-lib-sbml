@@ -106,12 +106,12 @@ those 715 rules. A stage that adjudicates a rule moves the denominator of the
 filtered gate, which is why the filtered metric is always reported together with the size of the
 list that produced it. A rule that moves to *disabled* leaves both: it is no longer requested from
 the harness and no longer appears in the hollow list, so the two numbers that move in that commit are
-the enabled count above and the worklist's hollow total.
+the enabled count above and the hollow total.
 
 Two properties of that list are worth stating because they are easy to mistake for progress. An
 **enabled rule the corpus never exercises** moves no event at all, so its row cannot be counted into
-a pass-rate claim. Twenty-eight *core* ids of the file are in that position, and
-`python3 scripts/corpus_worklist.py` counts **305** across every package. The reason is different per
+a pass-rate claim. Twenty-eight *core* ids of the file are in that position, and the hollow total
+across every package is wider still. The reason is different per
 group:
 
   * `10104` has no rule directory at all: the suite ships no document for it. The harness names it,
@@ -119,7 +119,7 @@ group:
     which finds **273** of the 715 enabled ids - the number the invocation above prints - because it
     looks at the rule directory names and at the expectation files: an id it finds appears in
     neither. The groups below whose ids *do* have a directory or an expectation are therefore
-    invisible to it, which is why the worklist's hollow list is the wider set;
+    invisible to it, which is why the hollow list is the wider set;
   * `10222` and `10401` have a rule directory, but every document in it is a Level 2 document
     (`l2v5` for `10222`, `l2v2`-`l2v5` for `10401`) and the comparison reads the two Level 3 halves;
   * `10208` and `10210` have documents in the compared halves, and none of them *expects* the rule:
@@ -134,15 +134,14 @@ group:
     for a document of the compared half (`21228` and `21229`, on the two `01016` documents), and the
     difference in ids is a `KnownDifference` entry; the other 21 are reported for no document at all
     (checked one id at a time with `awk -F'|' '$2=="<id>"{s+=$1} END{print s+0}'` over the dump).
-    The worklist's own definition calls an id in this position one "which the library reports for no
-    document", which is not what the script tests: it reads the expectation files, so it cannot see a
-    report the comparison suppresses. The 305 is therefore an upper bound on the unexercised set, and
-    the two `01016` ids are the measured difference.
+    The hollow list's own definition calls an id in this position one "which the library reports for
+    no document", which is wider than what its test checks: it reads the expectation files, so it
+    cannot see a report the comparison suppresses. The total is therefore an upper bound on the
+    unexercised set, and the two `01016` ids are the measured difference.
 
-The criterion `scripts/corpus_worklist.py` applies is the one that matters and it is data, not
-prose: an enabled id with **no expectation and no mismatch in either compared half**
-(`## Hollow enables`; the section's printed definition says "which the library reports for no
-document", which is wider than what the code tests, see above). `10104` and `10210` are additionally
+The criterion that matters is data, not prose: an enabled id with **no expectation and no mismatch
+in either compared half** (the hollow list's definition says "which the library reports for no
+document", which is wider than what the test checks, see above). `10104` and `10210` are additionally
 marked `harness-only` in the coverage matrix, because the crate reaches them only through the
 harness's own levels.
 
@@ -189,9 +188,9 @@ mismatch reports are byte-identical in both modes.
 The list of compared rules is `validated-rules.txt`, and its **format is machine-read**: every
 non-empty line is either a bare rule id (the rule is compared) or `#` followed by a rule id (the
 rule is documented but not compared), and nothing else. A prose line is rejected by both
-`scripts/spec_coverage.py` and `scripts/corpus_worklist.py` rather than ignored, because it used to
+`scripts/spec_coverage.py` rather than ignored, because it used to
 be read as a rule id by the loader and split into nonsense arguments by the filtered run in
-`scripts/verify.sh` — a silent weakening of two gates.
+`scripts/verify.sh` — a silent weakening of a gate.
 
 **Which rules the file compares is a policy, stated once for every package.** A rule id is enabled
 when a check of this crate emits it *and* its reports agree with the suite's expectations on the
@@ -617,16 +616,6 @@ of a run in progress or against the recorded snapshots.
     `spec-coverage/rules.csv`, never because of its digits), the per-package split of the in-scope
     events, the ids no specification defines, the cross-table between the two taxonomies and the
     converse check that no `8xxxx`/`9xxxx` id is a specification rule.
-  * `scripts/corpus_worklist.py` ranks every rule the corpus or the census mentions, twice: by
-    mismatch events and by *documents unlocked* (a rule that is a document's only remaining
-    mismatch is worth more than one that appears in a document with five others). It ranks by
-    provenance, splits the strict unlock by corpus half (`l3v1`/`l3v2`), prints one ranking per
-    package of the extension box, and prints its own sections for the ids no specification defines,
-    for the marginal count restricted to documents that in-scope work can actually clean, and for
-    the *hollow enables* (an enabled rule the corpus never exercises, which can move no event). It
-    reads `validated-rules.txt` and the crate's rule table to show, per rule, whether the id is
-    enabled, disabled or unknown, so "implemented but not compared" is distinguishable from "not
-    implemented".
   * `scripts/corpus_duplicates.py` finds a `(document, rule)` pair the library reports more often
     than the corpus expects — the class the census cannot see, because the comparison is
     per-set — and counts the library lints separately.
@@ -642,12 +631,6 @@ of a run in progress or against the recorded snapshots.
   * `scripts/corpus_lib.py` holds the shared parsing and the rule taxonomy that the tools above
     use: rule ids of a core specification, of an extension package, of libSBML (the
     `8xxxx`/`9xxxx` ranges, which no SBML specification defines), and the library's own lints.
-  * `scripts/corpus_panic_inventory.py` counts the documents whose validation *panics*, from the
-    output of a harness run in its `--report-panics` mode (which turns a panic inside the
-    validation of one document into one `PANICKED|<message>` line and keeps the run going, so the
-    whole corpus can be measured instead of stopping at the first broken document). The walk guard
-    exists so that this list is empty, so the tool is the evidence for that claim: run it against
-    a corpus and expect zero documents, and use the messages it prints when it is not zero.
 
 ### What the object model resolves, and what it does not
 
@@ -770,8 +753,8 @@ six attributes this paragraph names; `ATTRIBUTE_DEFAULTS` (`src/constants/deltas
 and five more (`species@hasOnlySubstanceUnits`, `species@boundaryCondition`, `species@constant`,
 `speciesReference@stoichiometry` and `event@useValuesFromTriggerTime`), eleven rows in all
 (`grep -c '=> L2_DEFAULT\|=> &\[AttributeDefault' src/constants/deltas.rs`). A caller that follows
-the documented read therefore cannot panic on a valid document of any level this crate models, and the
-panic inventory over the whole corpus is empty.
+the documented read therefore cannot panic on a valid document of any level this crate models, and a
+`--report-panics` run of the harness over the whole corpus reports no panic.
 
 #### `SANITY_CHECK` is a regression signal
 
@@ -796,8 +779,7 @@ each is a `KnownDifference` entry). The count is a useful signal: a jump in it m
 elements unreadable, not that the documents got worse. At the recorded baseline the whole corpus
 carries **170** of them over **170** documents
 (`awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`),
-and the guard exists so that the panic inventory
-(`scripts/corpus_panic_inventory.py`) is empty.
+and the guard exists so that a `--report-panics` run of the harness reports no document.
 
 ## Where the duplicate check reads from
 

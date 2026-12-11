@@ -240,7 +240,7 @@ jobs:
       # baseline was recorded from - its fingerprint decides), and the duplicate check pins the
       # one `(document, rule)` pair the recorded dump holds. `make tools` then smoke-runs the
       # measurement tools that derive the numbers of `VALIDATION.md`, so a tool that crashes is
-      # caught here instead of sitting broken (the worklist once did, for weeks).
+      # caught here instead of sitting broken.
       - run: scripts/full_corpus_parity.sh
       - run: python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline --expect 1
       - run: make tools

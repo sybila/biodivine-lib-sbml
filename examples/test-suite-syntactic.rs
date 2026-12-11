@@ -23,7 +23,7 @@
 //!    covers the library's own diagnostics (its lints) and the reports that go beyond an
 //!    expectation file.
 //!  - `--report-panics` keeps the run going when the validation of a document panics and prints
-//!    one `PANICKED|<message>` line for it, so `scripts/corpus_panic_inventory.py` can report which
+//!    one `PANICKED|<message>` line for it, so a whole-corpus run can report which
 //!    documents of the corpus cannot be validated at all.
 //!  - `--check-roundtrip` writes `test_suite_roundtrip.txt`, which lists every corpus document
 //!    whose text does not survive a read -> write -> read cycle unchanged.

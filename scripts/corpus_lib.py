@@ -7,14 +7,11 @@ the *measurement* tools turn its report files into numbers a change is reviewed 
   * `scripts/corpus_census.py` turns the report files of the `test-suite-syntactic` example
     into the pinned pass-rate metric (mismatch documents and mismatch events, by rule and by
     rule family);
-  * `scripts/corpus_worklist.py` ranks the rules of the corpus by how much of the metric each
-    of them accounts for;
   * `scripts/snapshot_diff.py` attributes a change of the recorded whole-corpus snapshots to a
     rule and a kind of change;
 
 and the *gates* that need the same readers and taxonomy take them from here as well
-(`scripts/corpus_duplicates.py`, which reads the issue dump and the expectation files, and
-`scripts/corpus_panic_inventory.py`, which reads the log of a `--report-panics` run).
+(`scripts/corpus_duplicates.py`, which reads the issue dump and the expectation files).
 
 Everything here is plain text handling of two file formats:
 

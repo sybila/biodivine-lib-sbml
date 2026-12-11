@@ -832,7 +832,7 @@ fn the_constructor_of_a_discriminated_type_writes_xsi_type() {
 /// This is not a tautology: the constructor and the identity are written in different places (the
 /// constructor in the type's module, the identity in its attribute), and one of them can be
 /// changed without the other. None of the thirteen types below is one of the creation-path
-/// mismatches of the worklist, so the check is meaningful.
+/// mismatches of the corpus, so the check is meaningful.
 macro_rules! check_default_identity {
     ($($type:ty),* $(,)?) => {
         $(

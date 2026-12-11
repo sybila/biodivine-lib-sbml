@@ -250,9 +250,9 @@ The alternative - an early return from `validate` on the first type-check proble
 did before this design, and it suppressed whole-document validation: 73 documents of the corpus made
 validation *panic* with the walk enabled and were reported as "no issues" without it. That count is a
 measurement of the design work rather than something the crate can re-derive now (it needs the guard
-removed); what *is* reproducible is the gate the guard exists for: the corpus panic inventory
-(`scripts/corpus_panic_inventory.py`) reports no document, and a document that made the walk panic
-again would be a failing test rather than a silent "no issues".
+removed); what *is* reproducible is the harness's `--report-panics` mode: a whole-corpus run in
+that mode reports no document, and a document that made the walk panic again would be a failing
+test rather than a silent "no issues".
 
 ## M4 - A document nested deeper than the walks can go
 
@@ -640,8 +640,8 @@ nothing would otherwise pass.
   directories) and compares the mismatch census, the issue dump and the round-trip report against
   recorded snapshots. It is the only gate that sees a rule that fires on no document of the filtered
   set, a library lint, or a change to how reading and writing treat text.
-* `scripts/corpus_census.py`, `scripts/corpus_duplicates.py`, `scripts/corpus_worklist.py` and the
-  other tools in `scripts/` turn those reports into the numbers `VALIDATION.md` quotes; each names the
+* `scripts/corpus_census.py`, `scripts/corpus_duplicates.py` and the other tools in `scripts/`
+  turn those reports into the numbers `VALIDATION.md` quotes; each names the
   command that reproduces it.
 
 ## M8 - What a package's document pass reads, and what it does not

@@ -98,19 +98,16 @@ rules:
 	python3 scripts/spec_ids_audit.py --spec "$${SPEC:-../../sbml-specifications}" --check
 	python3 scripts/gen_rule_coverage_doc.py --check
 
-# Smoke-run the corpus measurement tools against the recorded snapshots: the census, the worklist
-# and the snapshot differ derive every number `VALIDATION.md` quotes, and none of them is a gate
-# of `scripts/verify.sh` (their output is a measurement, not a pass condition), which is how the
-# worklist once stayed broken for weeks with nothing noticing. A tool that crashes here is a
-# defect of the tool, not a change of the measurement, so only the exit status is checked; the
-# tools print their reports to standard output, which this target discards. `snapshot_diff`
-# self-diffs the recorded baseline, which its own contract says must be empty. The worklist needs
-# the corpus (it reads the expectation files); without it, it reports a skip, like every gate.
+# Smoke-run the corpus measurement tools against the recorded snapshots: the census and the
+# snapshot differ derive every number `VALIDATION.md` quotes, and neither of them is a gate of
+# `scripts/verify.sh` (their output is a measurement, not a pass condition). A tool that crashes
+# here is a defect of the tool, not a change of the measurement, so only the exit status is
+# checked; the tools print their reports to standard output, which this target discards.
+# `snapshot_diff` self-diffs the recorded baseline, which its own contract says must be empty.
 tools:
 	python3 scripts/corpus_census.py --baseline > /dev/null
 	python3 scripts/snapshot_diff.py scripts/full-corpus-baseline scripts/full-corpus-baseline \
 		--check > /dev/null
-	python3 scripts/corpus_worklist.py > /dev/null
 
 # Regenerate the coverage matrix from the SBML specification sources. Pass the checkout with
 # SPEC=/path/to/sbml-specifications.

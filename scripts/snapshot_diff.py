@@ -24,8 +24,7 @@ from the change, and the report of the stage quotes both. The tool always prints
 reader can check the verdict instead of trusting it.
 
 Besides the moved lines, the tool reports, per rule, how many documents moved from "has at least
-one mismatch" to "has no mismatch" - the number the worklist ranking of `corpus_worklist.py`
-re-runs from after a change.
+one mismatch" to "has no mismatch" - the number a fresh run recomputes after a change.
 
 ## The expectation cross-check of the added lines
 
