@@ -79,7 +79,7 @@ matrix at one level only, which is why its two figures agree.
 
 The `fbc` row counts the one appendix the checkout holds, which is the Version 3 sources in
 `sbml-level-3/version-1/fbc/spec/` (`\packageVersion{Version 3, Release 1}`); the crate's tables are
-Version 2, so its 56 reported ids are the ones the two versions share, which is why its source is the
+Version 2, so its reported ids are the ones the two versions share, which is why its source is the
 rule table rather than a module page that states a per-version count. The `fbc version 3` row is the one
 row outside the matrix, and it counts nothing because the version has no schema here: see
 [its section](#package-fbc-version-3).
@@ -101,13 +101,13 @@ namespace is in the table of published versions is ever named.
 Typed: `src/arrays`, the four elements and five attributes of the package and the two `SBase`
 extensions (`listOfDimensions` with `dimension`, `listOfIndices` with `index`, both permitted on every
 object, which rules `arrays-20106` to `arrays-20108` restrict), registered under
-`http://www.sbml.org/sbml/level3/version1/arrays/version1`. 37 of its 44 rules are reported, all 37 of
-them compared, and one more, `arrays-10204`, is checked as the core rule 10201 whose sentence it
-repeats, so its report carries the core id and the count above does not include it. The 6 that no id
-reports are the two namespace-declaration rules, the permission rule `arrays-10205` (which the core
-rule 10202 extension carries), the two out-of-bounds rules (which need a MathML evaluator), and
-`arrays-20116` (a `should` rule that does not say which object it is about). The module page lists
-every id with its reason, and this page counts the appendix once.
+`http://www.sbml.org/sbml/level3/version1/arrays/version1`. The table above counts its rules; every
+reported rule is compared, and one more, `arrays-10204`, is checked as the core rule 10201 whose
+sentence it repeats, so its report carries the core id and the count above does not include it. The
+6 that no id reports are the two namespace-declaration rules, the permission rule `arrays-10205`
+(which the core rule 10202 extension carries), the two out-of-bounds rules (which need a MathML
+evaluator), and `arrays-20116` (a `should` rule that does not say which object it is about). The
+module page lists every id with its reason, and this page counts the appendix once.
 
 The package is a **draft**: the schema header says "Version 0.3 alpha XX September 2015", and its
 appendix prints each rule id from a counter rather than writing it down. The coverage matrix holds the
@@ -122,17 +122,17 @@ MathML side is typed only as far as the rules go: `vector` and `selector` are ac
 ## Package: comp
 
 Typed: `src/comp`, the 15 elements and 14 attributes of Version 1 (the 13 the release schema holds,
-plus `comp:md5`, which the schema omits and the rules state). 59 of its 101 rules are reported: the
-attribute sets, the data types, the content models, the single target of each pointing class and the
-resolution of a submodel's `comp:modelRef`. The 42 that are not need either a rule text no XML
-document can violate (three are `xs:string` or `xs:anyURI`), a rule the appendix withdraws or comments
-out, a second document the crate never opens, the composed model the package describes rather than a
-document (twelve rules), the nine reference and shape checks that name an object of the parent model
-by identifier (the same lookup `comp-20615` already runs), the identifier-uniqueness extension the
-core pass does not collect, the `comp-10101`/`comp-10102` pair about the declaration of the
-namespace itself (which the crate answers with the half of core rule 10102 it can), or a consistency
-(`should`) rule the crate reports for no package. Version 2 (98 rules of its own in the matrix, three
-of them new) has no schema in this checkout. Read
+plus `comp:md5`, which the schema omits and the rules state). The table above counts its rules; the
+reported ones are the attribute sets, the data types, the content models, the single target of each
+pointing class and the resolution of a submodel's `comp:modelRef`. The 42 that are not need either a
+rule text no XML document can violate (three are `xs:string` or `xs:anyURI`), a rule the appendix
+withdraws or comments out, a second document the crate never opens, the composed model the package
+describes rather than a document (twelve rules), the nine reference and shape checks that name an
+object of the parent model by identifier (the same lookup `comp-20615` already runs), the
+identifier-uniqueness extension the core pass does not collect, the `comp-10101`/`comp-10102` pair
+about the declaration of the namespace itself (which the crate answers with the half of core rule
+10102 it can), or a consistency (`should`) rule the crate reports for no package. Version 2 (98 rules
+of its own in the matrix, three of them new) has no schema in this checkout. Read
 [`crate::comp`](crate::comp) next.
 
 ## Package: distrib
@@ -141,9 +141,9 @@ Typed: `src/distrib`, both shapes of the package. The release (Version 1 Release
 defines `Uncertainty`, `UncertParameter` and `UncertSpan` under a `listOfUncertainties` list; the
 RelaxNG schema beside it is an older draft (Version 0.14, March 2015) with `drawFromDistribution`,
 `distribInput` and an `SBase`-level `uncertainty`, and its two classes are typed as well because the
-schema test-data of the repository uses them. 46 of the 52 rules are reported, and one more,
-`distrib-10205`, is checked as the core rule 10205 it extends, so its report carries the core id and the
-count above does not include it. The five that no id reports are the namespace-declaration pair, the
+schema test-data of the repository uses them. The table above counts its rules; one more,
+`distrib-10205`, is checked as the core rule 10205 it extends, so its report carries the core id and
+the count above does not include it. The five that no id reports are the namespace-declaration pair, the
 two `xs:string` rules, and one rule the appendix duplicates. The package adds no attribute to a core
 element and states no rule about the attributes a core element may carry, so an invented `distrib:`
 attribute on a core element is not reported; what the package's rule set constrains is the attributes
@@ -154,13 +154,13 @@ of its own classes. Read [`crate::distrib`](crate::distrib) next.
 Typed: `src/dyn`, the four elements and six attributes of the package and the three extensions of core
 classes (`dyn:cboTerm` on every `SBase`, `dyn:applyToAll` and a list of references on `event`, a list of
 spatial components on `compartment`), registered under
-`http://www.sbml.org/sbml/level3/version1/dyn/version1`. 24 of its 50 rules are reported, all 24 of them
-compared, and nothing is checked under another package's id. The 26 that no id reports are the two
-namespace rules, the 19 consistency rules (the 18 CBO recommendations for `dyn:cboTerm` and the order of a
-compartment's `spatialIndex` values), the `xs:anyURI` rule about the term's syntax, two rules whose
-sentences grant a permission no document can violate, one rule that states a meaning rather than a
-constraint, and the borrowed `comp-20101`. The module page lists every id with its reason, and this page
-counts the appendix once.
+`http://www.sbml.org/sbml/level3/version1/dyn/version1`. The table above counts its rules; every
+reported rule is compared, and nothing is checked under another package's id. The 26 that no id
+reports are the two namespace rules, the 19 consistency rules (the 18 CBO recommendations for
+`dyn:cboTerm` and the order of a compartment's `spatialIndex` values), the `xs:anyURI` rule about the
+term's syntax, two rules whose sentences grant a permission no document can violate, one rule that
+states a meaning rather than a constraint, and the borrowed `comp-20101`. The module page lists
+every id with its reason, and this page counts the appendix once.
 
 The checkout holds a draft of the package (the schema header says "Version 1 Release 0.1 XX Oct 2014", and
 the specification's introduction still asks for the URL of its own proposal), and no document of the
@@ -185,10 +185,11 @@ not a design decision.
 ## Package: fbc
 
 Typed, with a ruled boundary: `src/constraint` types the Version 2 element set (gene products,
-objectives, flux bounds) and reports 56 of the 109 ids the appendix in this checkout uses, of which
-`validated-rules.txt` compares 54. The appendix belongs to the Version 3 sources, and the ids are
-shared across the three versions, so the number mixes versions in a way the module can only
-describe: the identifier-union rule `fbc-10301` is reported by a document pass
+objectives, flux bounds) and reports a subset of the ids the appendix in this checkout uses, of
+which `validated-rules.txt` enables the compared ones; the table above states both counts. The
+appendix belongs to the Version 3 sources, and the ids are shared across the three versions, so the
+counts mix versions in a way the module can only describe: the identifier-union rule `fbc-10301` is
+reported by a document pass
 (`src/constraint/validation`), on the later element of every collision an `fbc:id` takes part in,
 and the attribute set of the Version 1 flux-bounds container (`fbc-20205`) by the same pass, because
 the container has no typed class for the type check to reach.
@@ -256,16 +257,16 @@ exists, this is a small addition to `src/constraint` rather than a new module.
 
 ## Package: groups
 
-Typed: `src/groups`, all four elements (the two classes, their two list containers). 26 of its 32 rules
-are reported; the six that are not are the
+Typed: `src/groups`, all four elements (the two classes, their two list containers). The table above
+counts its rules; the six that are not reported are the
 namespace-declaration pair, three whose value is `xs:string`, and one consistency rule (the crate does
 not report consistency rules at all). Read [`crate::groups`](crate::groups) next.
 
 ## Package: layout
 
-Typed: `src/layout`, all 28 elements. 125 of its 145 rules are reported and 116 are compared: every id
-whose reports agree with the suite's expectations on the whole corpus is enabled, which is the crate's
-comparison policy stated once. The remaining 9 reported ids are not compared: each is emitted by a
+Typed: `src/layout`, all 28 elements. The table above counts its rules and the compared subset: every
+reported id whose reports agree with the suite's expectations on the whole corpus is enabled, which is the crate's
+comparison policy stated once. The remaining reported ids that are not compared: each is emitted by a
 check whose reports disagree with the suite's expectations on the corpus (each stays out until its
 check's report shape is fixed; the families are in [rule
 coverage](crate::documentation::rule_coverage) and `VALIDATION.md`). The module's checks cover the
@@ -287,15 +288,15 @@ under the class's own attribute rule. Read [`crate::layout`](crate::layout) next
 
 ## Package: multi
 
-Typed: `src/multi`, 16 types over the 25 element names the released specification states. 147 of its
-151 rules are reported (the matrix counts 156 because it does not strip the appendix's comment lines:
-156 = 147 reported + 4 not reported + 5 commented-out ids, and the module page lists the struck and
-comment-out ids together, eleven of them). Read
+Typed: `src/multi`, 16 types over the 25 element names the released specification states. The table
+above counts its rules; the matrix counts more of them than the released specification states because
+it does not strip the appendix's comment lines - the table section above explains the difference -
+and the module page lists the struck and comment-out ids together. Read
 [`crate::multi`](crate::multi) next.
 
 ## Package: qual
 
-Typed: `src/qual`, all 11 elements. 58 of its 72 rules are reported, 55 of them compared: the module
+Typed: `src/qual`, all 11 elements. The table above counts its rules and the compared subset: the module
 checks the attribute sets, the content models, the value spaces of the enumerated attributes and the
 reference resolution, and the identifier-union rule `qual-10301` is reported by a document pass
 (`src/qual/validation`), on the later element of every collision a `qual:id` takes part in. An
@@ -325,14 +326,14 @@ coverage](crate::documentation::rule_coverage) lists every id. Read
 
 Deliberately out of scope. The package is the instruction set of a renderer: 22 elements and 58
 attributes, more attributes than any other package, and it extends Layout classes whose rules this crate
-checks only in part (116 of Layout's 145 are compared). No document of the compiled corpus exercises it and
+checks only in part (the table above counts how many of Layout's rules are compared). No document of the compiled corpus exercises it and
 the specification ships seven XML files of which six are usable, so a module would be checked against
 six hand-written examples and would tie this library's release cycle to a drawing standard. That is a
 product decision rather than a budget one, and it belongs to whoever wants rendering here.
 
 ## Package: req
 
-Typed: `src/req`, both elements. 12 of its 17 rules are reported. The package has no *released*
+Typed: `src/req`, both elements; the table above counts its rules. The package has no *released*
 specification document in this checkout: its only PDF is the draft "Version 1 Release 0.5" of 30 May
 2013, which is what the crate implements, and the module page says so. Read [`crate::req`](crate::req)
 next.

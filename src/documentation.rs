@@ -49,10 +49,10 @@
 //! re-derives every count in the table of the package coverage page from the three files, so a
 //! package commit that forgets the page fails the test run, and
 //! `tests::the_root_rule_counts_are_the_matrix_counts` holds the crate root and `README.md` to the
-//! matrix. A figure in a page's *prose* is covered where the crate can re-derive it: `tests/doc_sync.rs`
-//! re-derives the design pages' derivable prose figures from the same artifacts (it is repository
-//! tooling like the scripts named below, and is not part of the package). The figures it does not
-//! cover name their own anchor in the same sentence, and a figure that comes from the corpus names
+//! matrix. Two figures in a page's *prose* are covered by repository tooling: `tests/doc_sync.rs`
+//! holds the README's program and install block to the example and the manifest, and the
+//! specification page's core rule counts to the matrix (repository tooling like the scripts named
+//! below, not part of the package). The rest name their measuring command; a corpus figure names
 //! the tooling that produced it, with the command - that tooling, the scripts under `scripts/` and
 //! the recorded baseline beside them, is repository tooling rather than part of the package, so such
 //! a figure is reproducible in a clone of the repository rather than in a `.crate`. The few numbers

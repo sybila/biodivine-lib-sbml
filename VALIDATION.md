@@ -85,12 +85,12 @@ suite present):
 
 A cell that counts rules counts **ids** in the two `validated-rules.txt` rows and **rows** in the
 matrix the other pages quote, and the two units are not interchangeable: a rule id that exists at
-several levels and versions is several matrix rows. The 48 documented-disabled ids above are
+several levels and versions is several matrix rows. The documented-disabled ids above are
 therefore the `disabled` rows of `spec-coverage/rules.csv` - the `disabled` cell of
 [rule coverage](docs/design/rule-coverage.md), which is generated from the matrix and gate-checked -
-with 33 of those ids occurring in more than one row, and the same pairing holds for every other
-status. It is also why the canonical four statuses (1069 + 12 + 104 + 1401) sum to 2586 rows while
-the matrix holds 2604: the other 18 rows are the `harness-only` and `not-machine-readable` ones.
+with some of those ids occurring in more than one row, and the same pairing holds for every other
+status. It is also why the canonical four statuses sum to fewer rows than
+the matrix holds: the remainder are the `harness-only` and `not-machine-readable` ones.
 
 The census counts an *event* per mismatch line and a *document* once, so the two columns differ. The
 four informational events are the `spatial-23254` documents; the pinned census includes them, and

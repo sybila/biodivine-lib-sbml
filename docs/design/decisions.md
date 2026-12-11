@@ -21,8 +21,8 @@ to make a change atomic. No API of this crate needs one.
 ## D2 - One validation abstraction, and it is injectable
 
 Validation is one function per rule, associated with the specification's rule id, and the metadata of
-a rule - its kind, its severity, a one-line summary - is *data* (`RuleSet`/`RuleDescriptor`, 733 rule
-ids; `python3 scripts/check_rule_ids.py` counts them against the 1655 ids the specifications state).
+a rule - its kind, its severity, a one-line summary - is *data* (`RuleSet`/`RuleDescriptor`, one row
+per rule id; `python3 scripts/check_rule_ids.py` counts them against the 1655 ids the specifications state).
 Three things follow:
 
 * an issue cannot acquire a severity its rule does not have, because `SbmlIssue` reads it from the
@@ -240,8 +240,8 @@ Three consequences are worth knowing:
 
 * a report without a `not-validated` issue means every object of the document was walked;
 * a jump in the number of those notes is a signal that a new check made elements unreadable, not
-  that the documents got worse. At the recorded baseline the whole corpus carries **170** of them over
-  **170** documents (`awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`);
+  that the documents got worse; at the recorded baseline the whole corpus carries them over the
+  documents that carry them (measure with `awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`);
 * the typed accessors stay *unsafe* on an element with a type-check problem: the guard decides what is
   walked, not what is readable. A caller that reads a document through the typed API has to see no
   type-check issue at all.
@@ -342,9 +342,9 @@ file per subject, where the crate is exercised the way a consumer uses it: `exte
 compiles and runs the extension example that the book reproduces verbatim, and `extension_object.rs`
 declares an extension *outside* the crate through the public API alone. A test that needs nothing
 private belongs in the second group, and a test that does belongs in the first. A fourth target of
-that group, `doc_sync.rs`, takes the documentation as its subject: it re-derives the numbers the
-design pages state in prose (#185) and holds the README's program and install block to the example
-and the manifest (#189); it needs nothing private, so the rule above puts it here as well.
+that group, `doc_sync.rs`, takes the documentation as its subject: it holds the README's program and
+install block to the example and the manifest, and the specification page's core rule counts to the
+matrix; it needs nothing private, so the rule above puts it here as well.
 
 Inside the source tree the crate does *not* put all of its tests in one place: a module picks one of
 three shapes.
@@ -535,8 +535,8 @@ crate rather than about the document, and moving them would have meant a second 
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
 reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
-tests`, which holds 2 516 of the file's 2 868 lines - 87.7 % of it (`wc -l src/lib.rs` less the line
-number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the opening line). It is the
+tests`, which holds most of the file's lines (`wc -l src/lib.rs` less the line number
+`awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the opening line). It is the
 crate's end-to-end test suite. Its tests read, edit, validate and re-read whole documents, which is
 why they belong to the container and the crate. Moving that module into a file of
 its own, or into `tests/`, is audit reject R1 and stays rejected: it would
