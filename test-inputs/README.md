@@ -192,7 +192,7 @@ state, and what the commit that added each one records, is this:
 | `model.sbml` | a 19 kB Level 3 Version 2 `qual` model of the p53-mdm2 network, with a `layout` extension; the crate's most-read fixture | its own `notes` say it is "an adapted version of the logical model of the p53-mdm2 network described in Fig. 5a of Abou-Jaoudé et al.", with an RDF qualifier to `pubmed/19233211`. It entered the repository with `eb9a6f6` ("Add some example code re: reference counting and locks") and its level and version attributes were brought to Level 3 Version 2 in `29cdfa6` and `b3a68ba`. The repository records nothing further. |
 | `apoptosis_stable.sbml` | a 77 kB Level 3 Version 2 model that uses `qual` and `layout`; the document the package-declaration helpers demonstrate on | the model carries no `name`, and the document's only `notes` is a one-line note inside `qual:transition` `tr_sa79` whose text is `Signor` (the SIGNOR signalling database). Its annotations identify their objects with 62 `urn:casq:` URNs - 31 of the `cdid` kind, a component (`urn:casq:cdid:s2`), and 31 of the `function` kind, a process built from them (`urn:casq:function:FAS/FASL_complex`); 59 distinct - and their sources with 48 `urn:miriam:` resources (23 PubMed, 14 KEGG pathway, 9 NCBI taxonomy, 1 NCBI protein, 1 MeSH), both counted with `grep -o 'urn:casq:[^"]*' \| wc -l` and `grep -o 'urn:miriam:[^:"]*:[^"]*' \| cut -d: -f3 \| sort \| uniq -c`; the 110 of them are every `rdf:li` resource of the document's annotations - 109 lists under `bqbiol:isDescribedBy` and one `bqbiol:isEncodedBy` (the NCBI protein, `:521-525`). It entered the repository with `0207a2f` ("Utility methods to read/ensure package declarations, plus a little demo"), which is the whole of the *repository's* record; the source evidence is the document's own annotations. |
 | `cholesterol_metabolism_and_atherosclerosis.xml` | a 322 kB Level 3 Version 2 core model, the crate's largest: whole-body cholesterol metabolism merged with an atherosclerosis model | its own `notes` say it is the "Merged model of whole body cholesterol metabolism (BIOMD0000000434) and atherosclerosis (MODEL1002160000).", i.e. two BioModels entries; the file is a COPASI export carrying that tool's annotations and the citation `pubmed/23046614`. It entered the repository with `084d2bf` ("Add test file") and its level and version attributes were brought to Level 3 Version 2 in `29cdfa6`. |
-| `COVID19_immunotherapy_Mathematical_Model.xml` | a 159 kB Level 2 Version 4 core model of a COVID-19 immunotherapy; the directory's only document of a level the crate reads but does not resolve to an object model | an XML comment above the root element says it was "Created by COPASI version 4.36 (Build 260) on 2022-06-13 with libSBML version 5.19.4", and the model's `name` is "COVID-19 immunotherapy A mathematical model". It entered the repository with `1bb851b` ("Add input test files"). |
+| `COVID19_immunotherapy_Mathematical_Model.xml` | a 159 kB Level 2 Version 4 core model of a COVID-19 immunotherapy; the crate resolves its model through the Level 2 Version 4 namespace | an XML comment above the root element says it was "Created by COPASI version 4.36 (Build 260) on 2022-06-13 with libSBML version 5.19.4", and the model's `name` is "COVID-19 immunotherapy A mathematical model". It entered the repository with `1bb851b` ("Add input test files"). |
 | `Mukandavire2020.xml` | a 42 kB Level 3 Version 2 core model with `layout` and `render`; a package the crate types and one it does not, in one document | its annotation names `biomodels.db/BIOMD0000000978` and `MODEL2012010001`, and its model `name` is "Mukandavire2020 - SEIR model of early COVID-19 transmission in South Africa"; the file is a COPASI export. It entered the repository with `1bb851b` and its level and version attributes were brought to Level 3 Version 2 in `29cdfa6`. |
 | `untitled.xml` | a 1.5 kB Level 3 Version 2 document with no content beyond the five default `unitDefinition`s (its root declares the `layout` and `render` namespaces, each with `required="false"`, and holds no element of either); the directory's smallest | the model's `id` is `New_Model` and its `metaid` is `COPASI0`, which is what COPASI writes for a document saved as "New Model"; the file entered the repository with `c054403` ("Adds tests") beside the `layout` fixtures. No further source is recorded. |
 
@@ -208,10 +208,9 @@ Three things about the group as a whole:
     and by the tests of seven package modules (`arrays`, `comp`, `distrib`, `dyn`, `groups`, `qual`,
     `req`); `apoptosis_stable.sbml` and `cholesterol_metabolism_and_atherosclerosis.xml` by the crate
     root's test module, the latter also by the `core` module's example; `Mukandavire2020.xml` by the
-    crate root's tests and the `math` module's; `COVID19_immunotherapy_Mathematical_Model.xml` by
-    `examples/basic_example.rs` as the commented alternative fixture; and all six by the
-    directory-wide math sweep of `src/math/tests.rs`, which walks every `.xml` and `.sbml` below
-    `test-inputs`. That sweep is why `untitled.xml`, which no test names, is not dead.
+    crate root's tests and the `math` module's. The directory-wide math sweep of `src/math/tests.rs`
+    reads all six, including `COVID19_immunotherapy_Mathematical_Model.xml` and `untitled.xml`, by
+    walking every `.xml` and `.sbml` below `test-inputs`.
   * **The licence position is the one below, and it is the reason none of the six ships.** The
     documents are other people's models and no licence grant accompanies any of them; a reader who
     needs the licence question answered for a specific file gets the same answer as for the rest of
@@ -219,16 +218,11 @@ Three things about the group as a whole:
 
 ## Why the directory is not shipped
 
-`Cargo.toml` lists `test-inputs` in `exclude`, so the published crate does not contain it, while the
-tests read it by a relative path. A `cargo test` on the unpacked published crate therefore compiles
-(the packaged crate's own tests build: that is what `[package] exclude` has to guarantee, and
-`docs/design/decisions.md` D11 states why) and then fails on the tests that read a fixture — 553 of
-the library's 680 tests pass and the other 127 read a document from here. Shipping the directory
-would make those 127 run, and it is not done because the documents are other people's: this file
-records their source and their SHA-256 but no licence grant accompanies them, and redistributing them
-is not a decision `Cargo.toml` can make. The failing tests are therefore a property of this
-repository, not of one fixture; it is recorded here because a reader of this directory is the one who
-will meet it.
+`Cargo.toml` excludes `test-inputs` from the package. Its tests compile, but tests that read these
+fixtures by relative path need the repository checkout. Decision D11 in
+[`docs/design/decisions.md`](../docs/design/decisions.md) records the packaging decision and its
+original measurement. The fixture records above describe their sources and provenance. The files
+remain in the checkout because they have no accompanying licence grant for redistribution.
 
 ## The Groups fixtures
 

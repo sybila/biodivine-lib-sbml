@@ -436,9 +436,9 @@ The remedy is measured rather than clever, and it is three separate things:
   manifest, so a `#[cfg(test)]` module in `src/` that imports it cannot compile in the package no
   matter how the `tests` entry is spelled.
 
-`cargo test` in the unpacked `.crate` now compiles and runs: 553 of the library's 680 tests pass and
-127 fail, and every one of those 127 reads a document from `test-inputs/`. That directory is
-deliberately not shipped and this entry does not change it: `test-inputs/README.md` records the
+When this packaging change was introduced, `cargo test` in the unpacked `.crate` compiled and ran.
+Of the 680 tests at that point, 553 passed and 127 failed because they needed `test-inputs/`.
+The directory stays in the repository: `test-inputs/README.md` records the
 source and the SHA-256 of 30 of its files (27 of them verbatim copies of documents of the
 specification repository and of the syntactic test suite) and says of 37 more that they predate the
 note and carry no recorded provenance at all, and no licence grant accompanies any of them, so
@@ -531,7 +531,7 @@ crate rather than about the document, and moving them would have meant a second 
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
 reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
-tests`, which holds 2 501 of the file's 2 830 lines - 88.4 % of it (`wc -l src/lib.rs` less the line
+tests`, which holds 2 515 of the file's 2 845 lines - 88.4 % of it (`wc -l src/lib.rs` less the line
 number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints). It is the crate's end-to-end test
 suite, and its tests read, edit, validate and re-read whole documents, which is why they belong to
 the container and to the crate rather than to any module below it. Moving that module into a file of
