@@ -1984,10 +1984,15 @@ mod tests {
     /// A model with one species whose `fbc:charge` is `value`, in the FBC version `version` (an URL
     /// of [`FBC_NAMESPACE_URLS`]).
     fn fbc_charge_document(version: &str, value: &str) -> String {
+        let strict = if version == crate::constants::namespaces::FBC_NAMESPACE_URLS[0] {
+            ""
+        } else {
+            r#"fbc:strict="false""#
+        };
         format!(
             r#"<sbml xmlns="{core}" level="3" version="2"
                      xmlns:fbc="{version}" fbc:required="true">
-                 <model id="m">
+                 <model id="m" {strict}>
                    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
                    <listOfSpecies>
                      <species id="s" compartment="c" initialAmount="1" constant="false"

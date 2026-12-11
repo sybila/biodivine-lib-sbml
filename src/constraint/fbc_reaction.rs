@@ -12,7 +12,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// The element is a core reaction in every other respect - the wrapper exists because the
 /// package attributes live in the FBC namespace, which the core
-/// [`Reaction`](crate::core::Reaction) accessors do not read - and a reaction of any document
+/// [`Reaction`] accessors do not read - and a reaction of any document
 /// that declares the package is one of these, reached through a cast from the core type.
 #[derive(Clone, Debug, SBase, XmlWrapper)]
 #[sbml_object(name = "reaction", namespace = NS_SBML_CORE)]

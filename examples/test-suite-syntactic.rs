@@ -491,11 +491,9 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
         document: "fbc-10301/fbc-10301-fail-01-08-sev2-l3v1.xml",
         direction: DifferenceDirection::Reported,
         reason: "The document is a Flux Balance Constraints *Version 2* document that writes a \
-                 `<fbc:listOfFluxBounds>`, which that version's content model permits on a `Model` \
-                 and the crate reports as an unknown child: the container has no typed class here, so \
-                 the `model` rows of the child tables do not name it (`review-notes.md`'s pass-ups \
-                 #139 and #144 own the element table and the class). The suite's file lists no such \
-                 report. The rule the document is in the corpus for (`fbc-10301`) is reported.",
+                 Version 1 `<fbc:listOfFluxBounds>` container. Version 2 uses references to model \
+                 parameters for the bounds, so the crate reports the container as an unknown child. \
+                 The suite expects `fbc-10301` for the duplicate identifier and does not list 10102.",
     },
     KnownDifference {
         rule: "fbc-20506",
@@ -781,13 +779,6 @@ const KNOWN_DIFFERENCES: &[KnownDifference] = &[
         reason: "The document's formula refers to an entity the model does not define, which rule 10215 \
                  forbids; the suite's file lists only the rule the document is about. Adjudicated on the \
                  Level 3 Version 2 half by the earlier unit.",
-    },
-    KnownDifference {
-        rule: "20222",
-        document: "fbc-20209/fbc-20209-fail-01-01-sev2-l3v1.xml",
-        direction: DifferenceDirection::Reported,
-        reason: "The document has two `listOfEventAssignments` in one `event`, which rule 20222 forbids; \
-                 the suite's file lists only the rule the document is about.",
     },
     KnownDifference {
         rule: "21209",

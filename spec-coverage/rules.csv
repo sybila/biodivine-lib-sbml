@@ -974,7 +974,7 @@ level,version,package,rule_id,kind,status,source,in_validated_rules,in_source,no
 3,1,fbc,fbc-20206,validation,implemented,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,yes,yes,
 3,1,fbc,fbc-20207,validation,missing,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,no,no,
 3,1,fbc,fbc-20208,validation,missing,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,no,no,
-3,1,fbc,fbc-20209,validation,partial,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,no,yes,
+3,1,fbc,fbc-20209,validation,implemented,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,yes,yes,
 3,1,fbc,fbc-20210,validation,implemented,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,yes,yes,
 3,1,fbc,fbc-20211,validation,implemented,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,yes,yes,
 3,1,fbc,fbc-20212,validation,implemented,sbml-level-3/version-1/fbc/spec/apdx-validation.tex,yes,yes,
