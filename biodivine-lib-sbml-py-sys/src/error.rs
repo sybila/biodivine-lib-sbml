@@ -31,8 +31,9 @@
 //!
 //! An exception carries the message of the Rust error it was mapped from, and nothing else:
 //! `to_py_err` does not chain the error's source into Python (`__cause__` stays unset), because
-//! the sources carry no information beyond their message. `XmlError` in particular has no
-//! position of any kind — no line, no column — so a message that located a malformed document is
+//! the sources carry no information beyond their message. `XmlError` in particular has no line
+//! and no column - at most the parser's message quotes an offset inside the markup it rejected
+//! (`position 7` of a malformed attribute) - so a message that located a malformed document is
 //! not something this crate can produce, and the docstrings of `SbmlXmlError` and of
 //! `Sbml.read_str`/`Sbml.read_path` say so instead of promising a position.
 

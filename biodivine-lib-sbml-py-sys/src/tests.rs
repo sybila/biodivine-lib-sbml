@@ -593,6 +593,12 @@ fn every_package_can_be_declared_through_its_namespace_constant() {
                 .extract()
                 .unwrap();
             assert_eq!(declared, package);
+            let declares: bool = document
+                .call_method1("declares_package", ((&prefix, &url),))
+                .unwrap()
+                .extract()
+                .unwrap();
+            assert!(declares, "`{package}` is reported as declared");
             let modelled: bool = document
                 .call_method1("declares_modelled_package", ((&prefix, &url),))
                 .unwrap()
@@ -603,6 +609,27 @@ fn every_package_can_be_declared_through_its_namespace_constant() {
                 "`{package}` is reported as a modelled package once declared"
             );
         }
+
+        // The conventional tuple identifies FBC even when the document binds V3 under an alias.
+        let version_three = biodivine_lib_sbml::FBC_NAMESPACE_URLS[2];
+        let source = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core"
+                xmlns:flux="{version_three}" flux:required="false" level="3" version="2"/>"#
+        );
+        let document = read(&module, &source);
+        let namespace = (biodivine_lib_sbml::NS_FBC,);
+        let declares: bool = document
+            .call_method1("declares_package", namespace)
+            .unwrap()
+            .extract()
+            .unwrap();
+        let modelled: bool = document
+            .call_method1("declares_modelled_package", namespace)
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(declares);
+        assert!(!modelled);
     });
 }
 
@@ -870,6 +897,10 @@ fn the_list_is_a_python_sequence() {
             .get_item(py.eval(c"slice(None, None, -1)", None, None).unwrap())
             .unwrap();
         assert_eq!(ids(&reversed), ["c3", "c2", "c1"]);
+        let large_step = list.get_item(PySlice::new(py, 1, 3, isize::MAX)).unwrap();
+        assert_eq!(ids(&large_step), ["c2"]);
+        let negative_step = list.get_item(PySlice::new(py, 2, 0, isize::MIN)).unwrap();
+        assert_eq!(ids(&negative_step), ["c3"]);
         assert_eq!(
             list.get_item(PySlice::new(py, 0, 0, 1))
                 .unwrap()
@@ -895,6 +926,46 @@ fn the_list_is_a_python_sequence() {
             "the iterator is the snapshot"
         );
         assert_eq!(list.len().unwrap(), 4);
+    });
+}
+
+#[test]
+fn a_cyclic_list_edit_preserves_the_document() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let xml = xml_document(&document);
+        let association = module.getattr("Association").unwrap();
+        let operand = |class| {
+            let node = module
+                .getattr(class)
+                .unwrap()
+                .call_method1("new_empty", (&xml,))
+                .unwrap();
+            let wrapped = association
+                .call_method1("try_from_element", (node.getattr("element").unwrap(),))
+                .unwrap();
+            (node, wrapped)
+        };
+        let (outer, ancestor) = operand("Or");
+        let (inner, inner_operand) = operand("And");
+        let (_, leaf) = operand("GeneProductRef");
+        let outer_list = outer.getattr("associations").unwrap();
+        let inner_list = inner.getattr("associations").unwrap();
+        outer_list.call_method1("append", (inner_operand,)).unwrap();
+        inner_list.call_method1("append", (&leaf,)).unwrap();
+
+        for result in [
+            inner_list.set_item(0, &ancestor),
+            inner_list.call_method1("append", (&ancestor,)).map(drop),
+            inner_list.call_method1("insert", (0, &ancestor)).map(drop),
+        ] {
+            let error = result.expect_err("an ancestor cannot become an operand");
+            assert!(error.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+        }
+        assert_eq!(outer_list.len().unwrap(), 1);
+        assert_eq!(inner_list.len().unwrap(), 1);
+        assert!(inner_list.contains(&leaf).unwrap());
     });
 }
 
@@ -1726,7 +1797,7 @@ fn the_xml_error_docstrings_state_that_no_position_is_reported() {
     });
 }
 
-/// #198: a validation issue does not name its object through the message; the docstring says
+/// #198: a validation issue is located through its element, not its message; the docstring says
 /// `element` is the locator, and the locator is measured end to end: the issue of an object with
 /// an `id` carries that object's element, and the element's `id` attribute is the object's id.
 #[test]
@@ -1784,8 +1855,7 @@ fn the_issue_element_is_the_locator_and_the_docstring_says_so() {
             );
             assert!(
                 !message.contains("s1"),
-                "the message embeds the object's id, so the docstring must say so instead: \
-                 {message}"
+                "the message of rule 20623 now embeds the object's id: {message}"
             );
         }
         assert!(

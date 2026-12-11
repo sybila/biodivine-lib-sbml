@@ -439,17 +439,13 @@ The remedy is measured rather than clever, and it is three separate things:
   manifest, so a `#[cfg(test)]` module in `src/` that imports it cannot compile in the package no
   matter how the `tests` entry is spelled.
 
-`cargo test` in the unpacked `.crate` now compiles and runs: 554 of the library's 681 tests pass and
-127 fail, and every one of those 127 reads a document from `test-inputs/`. That directory is
-deliberately not shipped and this entry does not change it: `test-inputs/README.md` accounts for
-all 73 of its files: it records the source and the SHA-256 of 30 of them (27 of them verbatim
-copies of documents of the specification repository and of the syntactic test suite), says of 37
-more that they predate the note and carry no recorded provenance at all, and gives the six
-documents at the top level a section of their own, which no source in the specification checkout
-pins; no licence grant accompanies any of the 73, so redistributing those documents is a decision
-this manifest cannot make on its own. The gate the
-release needs is therefore the weaker but mechanical one: every file the shipped sources name must be
-in the file set (see below), not "the unpacked crate's tests are green".
+When this packaging change was introduced, `cargo test` in the unpacked `.crate` compiled and ran.
+Of the 680 tests at that point, 553 passed and 127 failed because they needed `test-inputs/`.
+`test-inputs/README.md` accounts for all 73 fixtures in that directory. It records the source and
+SHA-256 of 30 fixtures, including 27 verbatim copies from the specification repository and the
+syntactic test suite. Another 37 fixtures predate the provenance record, and the six top-level
+fixtures have their own section. The fixture records include no licence grant for redistribution.
+The packaging gate checks that every file referenced by the shipped sources is in the package.
 
 **What ships, and why those files ship.** `src/`, the design pages under `docs/design/`, the class
 diagrams under `docs-images/`, the coverage matrix under `spec-coverage/`, `validated-rules.txt`,
@@ -539,11 +535,10 @@ crate rather than about the document, and moving them would have meant a second 
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
 reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
-tests`, which holds 2 501 of the file's 2 851 lines - 87.7 % of it (`wc -l src/lib.rs` less the line
-number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the line the block opens
-on). It is the crate's end-to-end test
-suite, and its tests read, edit, validate and re-read whole documents, which is why they belong to
-the container and to the crate rather than to any module below it. Moving that module into a file of
+tests`, which holds 2 516 of the file's 2 868 lines - 87.7 % of it (`wc -l src/lib.rs` less the line
+number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the opening line). It is the
+crate's end-to-end test suite. Its tests read, edit, validate and re-read whole documents, which is
+why they belong to the container and the crate. Moving that module into a file of
 its own, or into `tests/`, is audit reject R1 and stays rejected: it would
 rewrite the test file set without changing an assertion, and the shape of the source tree's tests is
 already a decision (D10). What does not belong there is a test of something else, and the module was
@@ -621,10 +616,15 @@ there is a policy rather than an accident:
   file-level clippy allow;
 * an intra-doc link gets an explicit target only where the bare label does not resolve - an explicit
   target on a label that resolves is itself a rustdoc error (`redundant_explicit_links`), so the crate
-  cannot drift into belt-and-braces linking;
+  cannot drift into belt-and-braces linking. The one exception is the `documentation` module, which
+  allows the lint: its page table keeps the explicit `crate::documentation::<page>` targets a test
+  pins to the module tree, and the crate root's re-export of four pages makes those labels resolve
+  on their own (the comment at the top of `src/documentation.rs` says why);
 * `#![deny(missing_docs)]` and `#![deny(rustdoc::broken_intra_doc_links)]` make an undocumented
-  public item and a broken intra-doc link build failures whatever flags a build passes - the
-  guarantee is a property of the crate rather than of the gate - and the doc sentences of
+  public item and a broken intra-doc link build failures in every build of this crate, whatever
+  lint flags it passes (an attribute in the source outranks `-A`/`-W` on the command line; only the
+  `--cap-lints` Cargo applies to a dependency lowers them, so a caller's build never fails on them) -
+  the guarantee is a property of the crate rather than of the gate - and the doc sentences of
   the typed accessors are re-derived from the code by a test, so a sentence that names the wrong
   attribute or the wrong element fails `cargo test` rather than misleading a reader.
 
@@ -801,9 +801,9 @@ an instance-level promise, not immutability of the type.
 What the split buys is a predictable answer to "is this the same thing?" for a user: handles are
 the same when they are the same object (or when their `.element` is), and values are the same when
 they denote the same thing. It costs one exception to learn - `MathNode` compares by element but
-cannot be hashed - which its class docstring states. The `SbmlList.__contains__` implementation
-rests on the same rule: it compares the elements of two wrappers, because comparing the wrappers
-themselves would answer `False` for an item that is in the list.
+cannot be hashed - which its class docstring states. `SbmlList.__contains__` checks whether the
+element of a wrapper has the list element as its immediate parent. That works even when the caller
+holds a different wrapper for the same element.
 
 ## D19 - The four-crate version ladder is one number, and the macros crate is published first
 
@@ -826,11 +826,8 @@ reads it, and the shared release workflow publishes only the root package, so th
 published by hand from its directory. A release that changes only the root crate reuses the
 published macros version and keeps the requirement as it is.
 
-What keeps the ladder mechanical is `scripts/check_package_set.py`: it parses the root manifest's
-`sbml-macros` requirement and the macros crate's version with `tomllib` and reports a problem that
-names both files and both numbers when they differ; it also reads `publish` from the wrapper and
-harness manifests and reports a crate that would be published. Nothing is hard-coded - a version
-bump changes the two manifests and the check follows - and the check runs in CI's `gates` job
-already (it is the packaging gate, CS-26), so the ladder is covered by the same run that covers the
-file set. The cost is that a version bump is now a two-manifest change, and the gate says which
-second manifest was forgotten rather than leaving it to a failed release.
+`scripts/check_package_set.py` verifies that the root dependency names the package declared in
+`sbml-macros/Cargo.toml` and that its path resolves to that directory. It compares the version
+requirement with the version in the macros manifest and checks `publish = false` in the wrapper
+and harness manifests. The packaging check runs in CI's `gates` job. A version bump changes both
+manifests, and the gate reports which versions differ.

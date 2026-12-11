@@ -96,8 +96,10 @@
 
 // The public surface of this crate is documented item by item, and the crate itself denies the two
 // holes that documentation can leave - an undocumented public item, a broken intra-doc link - so
-// neither is a warning a caller's build can swallow: `cargo build` fails on the first and every
-// `cargo doc` on the second, whatever flags that build passes.
+// neither is a warning a build of this crate can swallow: `cargo build` fails on the first and every
+// `cargo doc` on the second, whatever lint flags that build passes (the attribute outranks `-A`/`-W`
+// on the command line). Only `--cap-lints`, which Cargo applies when this crate is a dependency,
+// lowers them, so a caller's build never fails on a hole in this crate's documentation.
 #![deny(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
 
@@ -473,19 +475,34 @@ mod tests {
         build_reactions(&model);
         build_events(&model);
 
-        // Writing the document to a file and reading it back is the file form of the same round
-        // trip: the path is outside the repository, so the test leaves nothing behind.
-        let path = std::env::temp_dir().join("sbml_build_test.sbml");
+        // Each run gets its own directory, which is cleaned up even if an assertion fails.
+        struct TestDirectory(std::path::PathBuf);
+        impl Drop for TestDirectory {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("The test runs after the Unix epoch.")
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!(
+            "sbml-build-test-{}-{timestamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir(&directory).expect("The temporary directory is created.");
+        let directory = TestDirectory(directory);
+        let path = directory.0.join("sbml_build_test.sbml");
+        let path = path.to_str().expect("The temporary path is valid UTF-8.");
         sbml_doc
-            .write_path(path.to_str().expect("a writable temporary directory"))
+            .write_path(path)
             .expect("The built document is written to the file.");
-        let from_file = Sbml::read_path(path.to_str().expect("a readable temporary directory"))
-            .expect("The written file is read back.");
+        let from_file = Sbml::read_path(path).expect("The written file is read back.");
         assert_eq!(
             from_file.to_xml_string().unwrap(),
             sbml_doc.to_xml_string().unwrap()
         );
-        std::fs::remove_file(&path).expect("The temporary file is removed.");
 
         // The built document must serialize into XML that parses back into a document with the
         // same validation outcome, and serializing it again must be byte-identical.

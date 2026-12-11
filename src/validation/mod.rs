@@ -381,7 +381,7 @@ mod tests {
 
     /// The division of labour the type's documentation states, measured end to end: the message
     /// says *what* is wrong, the element says *which* object. A real rule issue on a named
-    /// object locates it through its element, and the message does not embed the identity.
+    /// object locates it through its element, and its message names the object only by tag.
     #[test]
     fn an_issue_on_a_named_object_locates_it_through_its_element() {
         // A Level 3 species without `hasOnlySubstanceUnits`: the sanity check reports the missing
@@ -417,12 +417,11 @@ mod tests {
             .find(|(name, _)| name.local_name_str() == "id")
             .map(|(_, value)| value.as_str());
         assert_eq!(id, Some("s1"), "the issue's element is the species `s1`");
-        // …and the message does not embed the identity: it names the rule's subject by tag, not
-        // by `id`, which is why the element is the locator.
+        // …and this message, like most, names the rule's subject by tag rather than by `id`,
+        // which is why the documentation sends a reader to the element rather than the text.
         assert!(
             !issue.message().contains("s1"),
-            "the message embeds the object's id, so the documentation of `SbmlIssue` must say \
-             so instead: {}",
+            "the message of rule 20623 now embeds the object's id: {}",
             issue.message()
         );
     }

@@ -44,6 +44,7 @@ docs:
 # target. `make bindings WRITE=1` regenerates both files; without it, the target only checks that the
 # committed copies are current (which is what `scripts/verify.sh` runs).
 bindings:
+	python3 biodivine-lib-sbml-py-sys/scripts/test_public_surface.py
 	cargo doc --no-deps
 	python3 biodivine-lib-sbml-py-sys/scripts/public_surface.py $(if $(WRITE),,--check)
 	python3 biodivine-lib-sbml-py-sys/scripts/gen_wrappers.py $(if $(WRITE),,--check)
