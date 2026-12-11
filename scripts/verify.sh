@@ -13,9 +13,10 @@
 #     `-D warnings`), while their tests and their documentation need a `-p` command of their own,
 #     because `cargo test` and `cargo doc --no-deps` in the repository root cover the root package
 #     alone. The numbers this file reports stay the library's own.
-#   * The SBML syntactic test suite is not part of `cargo test`; it needs an unpacked `./syntactic`
-#     folder and is run separately (see `VALIDATION.md`). `make coverage` regenerates the
-#     specification coverage matrix and needs the specification checkout.
+#   * The SBML syntactic test suite needs an unpacked `./syntactic` folder. With the corpus present,
+#     `cargo test --all-features` walks it and the separate corpus gates compare its reports
+#     (see `VALIDATION.md`). `make coverage` regenerates the specification coverage matrix and
+#     needs the specification checkout.
 #   * A gate that cannot run in the current environment (the Python development package the wrapper
 #     crate's tests link, the specification checkout, or the unpacked test suite) is reported as
 #     skipped, not as a failure, so that the result stays honest about what actually ran.
@@ -66,8 +67,13 @@ cargo --version
 run cargo fmt --all -- --check
 run cargo clippy --all-targets --all-features -- -D warnings
 run cargo clippy --all-targets --all-features --release -- -D warnings
-run cargo test --all-features
-run cargo test --all-features --release
+test_features=--all-features
+if [ ! -d "$ROOT/syntactic" ]; then
+    # The only optional feature runs the corpus integration test.
+    test_features=--no-default-features
+fi
+run cargo test "$test_features"
+run cargo test "$test_features" --release
 # The two path dependencies are workspace members the root-scoped commands above do not test: they
 # are compiled as dependencies, but `cargo test` runs the root package alone. The macro crate's
 # compile-fail suite pins every diagnostic its derives can emit, and its README says how to
@@ -190,6 +196,7 @@ fi
 # directories, and two data files the documentation tests include were excluded by name, so the
 # packaged crate's own tests did not compile. This is the last gate, so that it reports the file set
 # of everything above it. `docs/design/decisions.md` (D11) states the decision.
+run "$PYTHON" scripts/test_check_package_set.py
 run "$PYTHON" scripts/check_package_set.py
 
 printf '\n=== summary\n'

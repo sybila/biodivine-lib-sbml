@@ -115,8 +115,12 @@ REQUIRE: list[tuple[str, str]] = [
     ("README.md", "the manifest's `readme` key and the crate documentation link it"),
 ]
 
-_INCLUDE = re.compile(r'include_str!\(\s*"([^"]+)"\s*\)')
-_EMBED_IMAGE = re.compile(r'embed_doc_image\(\s*"[^"]*"\s*,\s*"([^"]+)"\s*\)')
+# A raw string closes with a quote and the same number of hashes as its opening delimiter.
+_PATH_LITERAL = (
+    r'(?:"(?P<quoted>[^"\n]+)"|r(?P<hashes>#*)"(?P<raw>(?:(?!"(?P=hashes)).)+)"(?P=hashes))'
+)
+_INCLUDE = re.compile(r'\binclude_str!\s*\(\s*' + _PATH_LITERAL + r'\s*,?\s*\)')
+_EMBED_IMAGE = re.compile(r'\bembed_doc_image\s*\(\s*"[^"]*"\s*,\s*' + _PATH_LITERAL + r'\s*,?\s*\)')
 
 
 def identifier(name: str) -> re.Pattern[str]:
@@ -166,12 +170,13 @@ def named_paths(crate: Path, source: Path) -> list[tuple[str, str]]:
     named: list[tuple[str, str]] = []
     for pattern, base in ((_INCLUDE, source.parent), (_EMBED_IMAGE, crate)):
         for match in pattern.finditer(text):
+            literal = match.group("quoted") or match.group("raw")
             try:
-                path = (base / match.group(1)).resolve().relative_to(crate).as_posix()
+                path = (base / literal).resolve().relative_to(crate).as_posix()
             except ValueError:
                 # A target that resolves outside the crate root can never be in the file set, so it
                 # is reported by its literal and fails the check.
-                path = match.group(1)
+                path = literal
             named.append((path, f"named by `{origin}`"))
     return named
 

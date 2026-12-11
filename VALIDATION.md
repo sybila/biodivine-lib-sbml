@@ -103,7 +103,7 @@ group:
 
   * `10104` has no rule directory at all: the suite ships no document for it. The harness names it,
     with 272 other ids, in its own warning ("rules were requested but not found in the test suite"),
-    which finds **273** of the 714 enabled ids - the number the invocation above prints - because it
+    which finds **273** of the 715 enabled ids - the number the invocation above prints - because it
     looks at the rule directory names and at the expectation files: an id it finds appears in
     neither. The groups below whose ids *do* have a directory or an expectation are therefore
     invisible to it, which is why the worklist's hollow list is the wider set;
@@ -207,6 +207,7 @@ the specific documents. The gated ids, per package, are:
     package-attribute table per class states the *Layout* half of each class's attribute-set rule
     (`layout-20204` to `layout-21703`), and the *core* half was already the element table's row, so
     the ten classes and the eight glyph-list containers are compared.
+
 All emitted FBC ids are compared. `fbc-20209` covers the `<model>` attribute set and the
 `fbc:strict` requirement of Versions 2 and 3. Both corpus documents that omit `fbc:strict`
 now receive that id. The comparison also includes the ten `fbc:strict`
