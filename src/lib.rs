@@ -75,12 +75,11 @@
 //! ## The project pages
 //!
 //! [documentation] collects five pages about the project rather than the API: the map from the
-//! standard onto this crate ([specification](documentation::specification)), every package with what
-//! is typed and what is not ([package_coverage](documentation::package_coverage)), how to read a
-//! report and what is not checked ([validation](documentation::validation)), every rule with its
-//! status ([rule_coverage](documentation::rule_coverage)), and the reasoning behind the library
-//! ([design](documentation::design)). That module's own page says what each one contains, and where
-//! to start reading.
+//! standard onto this crate ([specification]), every package with what is typed and what
+//! is not ([package_coverage]), how to read a report and what is not checked
+//! ([validation](documentation::validation)), every rule with its status ([rule_coverage]),
+//! and the reasoning behind the library ([design]). That module's own page says what each one
+//! contains, and where to start reading.
 //!
 //! # The SBML specification and its authors
 //!
@@ -199,6 +198,15 @@ pub mod req;
 /// [`XmlChild`][xml::XmlChild] and other utility types or traits that can be used to safely
 /// manipulate the underlying XML document.
 pub mod xml;
+
+/// Four of the crate's five documentation pages, re-exported at the crate root: the design and the
+/// specification coverage sit one click from the index instead of one module deeper. The canonical
+/// paths stay under [`documentation`]; the names below are additional paths to the same pages, and
+/// each page's own documentation says what it contains and in which order to read them. The fifth
+/// page - the validation report's reading guide, [`documentation::validation`] - is not among
+/// them: the crate root's `validation` name is the crate's validation module, and a re-export
+/// cannot share it.
+pub use crate::documentation::{design, package_coverage, rule_coverage, specification};
 
 /// The rules this crate reports: their ids, kinds, severities and summaries, and the
 /// [`SbmlIssue`] a failed check produces.

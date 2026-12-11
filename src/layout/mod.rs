@@ -207,7 +207,6 @@ impl CompartmentGlyph {
         glyph
     }
 
-    /// The `id` attribute of this `<compartmentGlyph>` element.
     /// The `id` attribute every glyph of the Layout package carries.
     pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
@@ -246,7 +245,6 @@ impl SpeciesGlyph {
         glyph
     }
 
-    /// The `id` attribute of this `<speciesGlyph>` element.
     /// The `id` attribute every glyph of the Layout package carries.
     pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
@@ -282,7 +280,6 @@ impl ReactionGlyph {
         glyph
     }
 
-    /// The `id` attribute of this `<reactionGlyph>` element.
     /// The `id` attribute every glyph of the Layout package carries.
     pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
@@ -328,7 +325,6 @@ impl SpeciesReferenceGlyph {
         srg
     }
 
-    /// The `id` attribute of this `<speciesReferenceGlyph>` element.
     /// The `id` attribute every glyph of the Layout package carries.
     pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
@@ -456,7 +452,6 @@ impl GeneralGlyph {
         gen
     }
 
-    /// The `id` attribute of this `<generalGlyph>` element.
     /// The `id` attribute every glyph of the Layout package carries.
     pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
@@ -504,7 +499,6 @@ impl ReferenceGlyph {
         ref_g
     }
 
-    /// The `id` attribute of this `<referenceGlyph>` element.
     /// The `id` attribute every glyph of the Layout package carries.
     pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)
@@ -551,7 +545,6 @@ impl TextGlyph {
         txt
     }
 
-    /// The `id` attribute of this `<textGlyph>` element.
     /// The `id` attribute every glyph of the Layout package carries.
     pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
         self.required_package_property("id", NS_LAYOUT, NS_LAYOUT)

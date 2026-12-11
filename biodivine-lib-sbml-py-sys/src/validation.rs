@@ -147,6 +147,11 @@ impl PyIssueSeverity {
 }
 
 /// One finding of a validation pass.
+///
+/// The message says *what* is wrong; `element` says *which* object. Most messages name the object
+/// only by its tag, and the few that quote a value (a duplicated identifier, for instance) quote
+/// the value the rule is about, so `element` is the locator, not the message — for an SBML object,
+/// its `id` is readable from the element.
 #[pyclass(
     name = "SbmlIssue",
     module = "biodivine_sys.sbml",

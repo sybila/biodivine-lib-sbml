@@ -617,15 +617,19 @@ impl PyCi {
         Ok(())
     }
 
-    /// The `representation_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `representation_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn representation_type(&self) -> PyResult<Option<String>> {
         let value =
             XmlProperty::get_checked(&self.inner.representation_type()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `representation_type` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| {
+                    value_err("the value of `representation_type` has no spelling".to_string())
+                })
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `representation_type` attribute; `None` removes it.
@@ -748,14 +752,16 @@ impl PyCn {
         ))
     }
 
-    /// The `type_` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `type_` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn type_(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.type_()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `type_` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| value_err("the value of `type_` has no spelling".to_string()))
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `type_` attribute; `None` removes it.
@@ -777,10 +783,12 @@ impl PyCn {
         Ok(())
     }
 
-    /// The `number_type` of this object, as the string spelling the document uses.
+    /// The `number_type` of this object, as the string spelling the document uses; it raises
+    /// `ValueError` if the value has no spelling.
     #[getter]
-    fn number_type(&self) -> String {
-        XmlPropertyType::set(&self.inner.number_type()).unwrap_or_default()
+    fn number_type(&self) -> PyResult<String> {
+        XmlPropertyType::set(&self.inner.number_type())
+            .ok_or_else(|| value_err("the value of `number_type` has no spelling".to_string()))
     }
 
     /// The unit conversion helpers of this object.

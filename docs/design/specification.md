@@ -128,7 +128,7 @@ long validation are written down on [the design page](crate::documentation::desi
   computes a steady state or a trajectory.
 * **It does not implement every rule of the standard, and none of the `consistency` or `modeling`
   rules.** Of the `validation` rules it can report the ones
-  [`rule_coverage`](crate::documentation::rule_coverage) lists as `implemented`: 135 of the 189 core
+  [`rule_coverage`] lists as `implemented`: 135 of the 189 core
   rules of Level 3 Version 2, and part or all of ten packages, with the gap named per rule. The lints
   this library raises on its own initiative are reported with a different
   [`RuleKind`](crate::RuleKind) and never take part in a comparison against the standard.

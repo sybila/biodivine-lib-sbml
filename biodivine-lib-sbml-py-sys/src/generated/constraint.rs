@@ -4727,14 +4727,16 @@ impl PyObjective {
         Ok(())
     }
 
-    /// The `bound_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `bound_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn bound_type(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.bound_type()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `bound_type` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| value_err("the value of `bound_type` has no spelling".to_string()))
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `bound_type` attribute; `None` removes it.

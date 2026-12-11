@@ -18,11 +18,16 @@ env:
   # The release of the SBML syntactic test suite that the `sbml-test-suite` job runs.
   SBML_TEST_SUITE: "https://github.com/sbmlteam/sbml-test-suite/releases/download/3.4.0/syntactic_tests.v3.4.0.zip"
   # The minimum number of tests `biodivine-lib-sbml-py-sys` must execute, asserted in both
-  # profiles by the `gates` job. This is the ONE place the number lives: every change that adds or
-  # removes a `#[test]` of the wrapper crate edits this line in the same commit (CS-30 of
-  # `review-notes.md` raised it from 12 to 33; CS-36 raised it from 33 to 39 with the reverse
-  # census and the five long-tail tests; the next unit that adds a test raises it again).
-  PY_SYS_TEST_FLOOR: "40"
+  # profiles by the `gates` job. This is the ONE place the number lives, and the assertion is a
+  # floor, not an equality: the job fails when the suite runs FEWER tests than this, so a change
+  # that loses tests is caught even when the line is forgotten - s15's own CS-27 and CS-28 commits
+  # raised the suite from 12 to 27 without touching it and stayed green, which is the design. The
+  # unit that re-pins the suite raises the floor to the measured count (CS-30 of `review-notes.md`
+  # raised it from 12 to 33; CS-36 raised it from 33 to 39 with the reverse census and the five
+  # long-tail tests; the S15 fix raised it from 39 to 40; G18.2 added the two docstring tests
+  # of #197 and #198, and the merge of the two raised it from 40 to 42), so the floor tracks the
+  # suite instead of drifting below it.
+  PY_SYS_TEST_FLOOR: "42"
 
 jobs:
   # Formatting, docs, build check, tests, clippy, the minimum supported Rust version and code

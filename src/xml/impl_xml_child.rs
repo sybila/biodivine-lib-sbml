@@ -187,6 +187,76 @@ impl<T: XmlWrapper> OptionalXmlChild<T> for OptionalChild<'_, T> {}
 impl<T: XmlWrapper> RequiredXmlChild<T> for RequiredDynamicChild<'_, T> {}
 impl<T: XmlWrapper> RequiredXmlChild<T> for RequiredChild<'_, T> {}
 
+/// Writes the tag of the element the child is looked up on and the child's name.
+///
+/// The element itself is not printed: a child is a handle on one element of a document, and the
+/// tag plus the name identify it without walking the tree. The implementation is hand-written
+/// rather than derived: a derived one would require `T: Debug`, and `T` is the *element* type of
+/// the view, which has nothing to do with whether the accessor can be printed. The `..` that ends
+/// the output stands for the parts that were not printed.
+impl<T: XmlWrapper> std::fmt::Debug for DynamicChild<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DynamicChild")
+            .field("element", &self.parent.tag_name())
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Writes the tag of the element the child is looked up on and the child's name.
+///
+/// The namespace is not printed either: it is fixed by the accessor's declaration, while the name
+/// and the element identify the child - the same convention the property layer's hand-written
+/// implementations follow. Hand-written for the reason [`DynamicChild`]'s implementation gives.
+impl<T: XmlWrapper> std::fmt::Debug for Child<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Child")
+            .field("element", &self.parent.tag_name())
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Writes the name of the wrapper and the child view it holds.
+///
+/// See [`DynamicChild`]'s implementation for why these are hand-written.
+impl<T: XmlWrapper> std::fmt::Debug for OptionalDynamicChild<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("OptionalDynamicChild")
+            .field(&self.0)
+            .finish()
+    }
+}
+
+/// Writes the name of the wrapper and the child view it holds.
+///
+/// See [`DynamicChild`]'s implementation for why these are hand-written.
+impl<T: XmlWrapper> std::fmt::Debug for RequiredDynamicChild<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("RequiredDynamicChild")
+            .field(&self.0)
+            .finish()
+    }
+}
+
+/// Writes the name of the wrapper and the child view it holds.
+///
+/// See [`DynamicChild`]'s implementation for why these are hand-written.
+impl<T: XmlWrapper> std::fmt::Debug for OptionalChild<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("OptionalChild").field(&self.0).finish()
+    }
+}
+
+/// Writes the name of the wrapper and the child view it holds.
+///
+/// See [`DynamicChild`]'s implementation for why these are hand-written.
+impl<T: XmlWrapper> std::fmt::Debug for RequiredChild<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("RequiredChild").field(&self.0).finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::constants::namespaces::{NS_EMPTY, NS_SBML_CORE};

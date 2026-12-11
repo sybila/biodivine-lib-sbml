@@ -70,14 +70,15 @@ fails when they do not add up to the inventory.
 | `error-enum` | the error type | **bound** | exception hierarchy | `SbmlError` is how a failed read or write is reported; each variant becomes an exception class (with the XML and I/O causes as their own exceptions), because Python reports failures by raising. | 7 |
 | `error-variant` | a variant of the extension error | **not bound** | - (the class exposes the questions, not the variants) | The variants carry data and are built by the library when a cast fails; no Python value is one of them, and the cast error itself is not bound either (its failure reaches Python as the `ValueError` of `Sbml.activate_package`). | 3 |
 | `enum-variant` | a variant of a bound enumeration | **bound** | class attribute of the enumeration | One value of an enumeration that Python exposes; see the enumeration's own rule. | 175 |
-| `units-plumbing` | a property-view plumbing member of `SbmlUnits` | **not bound** | - (`SbmlUnits` performs the same call) | How the Rust view resolves its attribute (`qualified_name`, `simple_name`, `get_raw`, `set_raw`). The Python class offers `get`, `set`, `set_raw`, `get_raw`, `is_set`, `clear` and `element` instead, so nothing is lost and no namespace machinery leaks into Python. | 2 |
-| `sbml-units` | `SbmlUnits` | **bound** | `SbmlUnits` | The `units` attribute of a MathML `cn` element, as a property view: it reads the attribute by local name and writes the prefixed `sbml:units` spelling, and the class holds the element it reads. Python gets the property surface (`get`, `set`, `set_raw`, `get_raw`, `is_set`, `clear`) and that element. | 10 |
-| `extension-error` | the extension surface | **bound** | `activate_package` / `is_package_namespace_of` | The extension surface a Python caller can use: activating a package in a document and the namespace predicates. The cast error is not bound (it had no constructor and no producer, so a caller could never hold one) and the trait-based half (`ExtensionOf`, `ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rule `R-trait`/`R-blanket-cast`); `validate_with` is not bound at all (rule `R-validate-with`). | 1 |
+| `units-plumbing` | a property-view plumbing member of `SbmlUnits` | **not bound** | - (`SbmlUnits` performs the same call) | How the Rust view resolves its attribute (`qualified_name`, `simple_name`, `get_raw`, `set_raw`). The Python class offers `get`, `set`, `set_some`, `set_raw`, `get_raw`, `is_set`, `clear` and `element` instead, so nothing is lost and no namespace machinery leaks into Python. | 2 |
+| `sbml-units` | `SbmlUnits` | **bound** | `SbmlUnits` | The `units` attribute of a MathML `cn` element, as a property view: it reads the attribute by local name and writes the prefixed `sbml:units` spelling, and the class holds the element it reads. Python gets the property surface (`get`, `set`, `set_some`, `set_raw`, `get_raw`, `is_set`, `clear`) and that element. | 10 |
+| `extension-error` | the extension surface | **bound** | `activate_package` / `is_package_namespace_of` | The extension surface a Python caller can use: activating a package in a document and the namespace predicates. The cast error is not bound (it had no constructor and no producer, so a caller could never hold one) and the trait-based half (`ExtensionOf`, `ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rules `trait` and `blanket-cast`); `validate_with` is not bound at all (an explicit exception: the `R-exception` row of `Sbml::validate_with`). | 1 |
 | `cancellation` | `CancellationCheck` | **not bound** | - | The periodic cancellation check a long operation consults. It has no public constructor (`Sbml::validate` creates its own), so there is nothing for Python to hold: a Python user interrupts a long call with a signal instead, which the bindings wire to this mechanism. | 1 |
 | `math-node-type` | `MathNode` | **bound** | `MathNode` | The sum type over the node kinds of the subset: the typed formula layer the crate exists to provide. Its members are bound by the rules below; the class itself is the handle Python holds a formula node in. | 1 |
 | `structural-enum` | a structural enumeration | **not bound** | - (named classes stand in for it) | The enumeration is a Rust dispatch detail (`RuleTypes` selects the rule variant, the `SbmlObject`/`XmlWrapper` derives generate its impls); the Python surface names the concrete classes instead. | 1 |
+| `field` | a public field | **bound** | attribute of the class | A public field of a value type (`RuleDescriptor::id`, `::kind`, `::severity`, `::summary`); Python reads it as an attribute of the instance. | 4 |
 
-Two items are classified by an explicit exception rather than by a rule, because their handling is a decision about the Python API rather than a property of their signature: `R-exception` below.
+38 items are classified by an explicit exception rather than by a rule, because the handling is a decision about the Python API rather than a property of the signature: `R-exception` below.
 
 | rule | matches | status | python surface | reason | items |
 | --- | --- | --- | --- | --- | --- |
@@ -119,13 +120,12 @@ Two items are classified by an explicit exception rather than by a rule, because
 | `R-exception` | `math::MathNode::xml_element` | **bound** | MathNode.element | The Rust accessor is `xml_element` (the `XmlWrapper` name), while every object class of the bindings exposes the element as `element`; the class keeps that one spelling. | 1 |
 | `R-exception` | `math::SbmlUnits::get_checked` | **not bound** | - | The library item stays public; the binding exposed it twice: `SbmlUnits.get()` performs the same call (the two bodies were identical). | 1 |
 | `R-exception` | `qual::get_outputs_from_transition` | **not bound** | - | The library item stays public; the binding exposed it twice: `Transition.outputs` is the same list (`transition.outputs or []` when the element is absent). | 1 |
-| `R-exception` | `util::assert_docs` | **not bound** | - | A test helper; it is `pub` only for the crate's tests. | 1 |
 
 ## Inventory
 
-The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6722 items** in total, of which **3345 are bound** and **3377 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
+The inventory is the public surface as rustdoc (`rustdoc 1.99.0 (b940084d7 2026-09-28)`) describes it: **6735 items** in total, of which **3349 are bound** and **3386 are not bound**. Every row names the rule that classified it, so the reason for a `not bound` row is the reason of its rule in the table above (and the row itself states it where the item is an explicit exception).
 
-The three parts add up to that total: **6183** items are counted in the `items` column of the table above, **38** are the explicit exceptions and **539** are members of a type that is not bound, which inherit the row of their type. The three numbers count **38** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6183 + 38 + 539 - 38 = 6722.
+The three parts add up to that total: **6187** items are counted in the `items` column of the table above, **38** are the explicit exceptions and **548** are members of a type that is not bound, which inherit the row of their type. The three numbers count **38** of the exceptions twice, because the rule that classified an item before the exception took its row over still lists it: 6187 + 38 + 548 - 38 = 6735.
 
 The second, independent measure is a scan of the crate sources, which finds 649 `pub fn`, 138 `pub struct`, 22 `pub enum`, 20 `pub trait`, 53 `pub const`, 2 `pub type`. The two measures describe different things (rustdoc counts the members of inherent *and* trait impls, the source scan counts items declared with `pub`), so they are reported side by side rather than forced equal; what matters is that a missing or renamed rustdoc artifact makes the script fail instead of emitting a shorter table.
 
@@ -186,9 +186,13 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `RuleDescriptor::from` | method (From) | not bound | - | `standard` |
 | `RuleDescriptor::hash` | method (Hash) | not bound | - | `standard` |
 | `RuleDescriptor::hash_slice` | method (Hash) | not bound | - | `standard` |
+| `RuleDescriptor::id` | structfield | bound | RuleDescriptor.id | `field` |
 | `RuleDescriptor::into` | method (Into) | not bound | - | `standard` |
+| `RuleDescriptor::kind` | structfield | bound | RuleDescriptor.kind | `field` |
 | `RuleDescriptor::ne` | method (PartialEq) | not bound | - | `standard` |
 | `RuleDescriptor::new` | method | bound | RuleDescriptor.new | `constructor` |
+| `RuleDescriptor::severity` | structfield | bound | RuleDescriptor.severity | `field` |
+| `RuleDescriptor::summary` | structfield | bound | RuleDescriptor.summary | `field` |
 | `RuleDescriptor::to_owned` | method (ToOwned) | not bound | - | `standard` |
 | `RuleDescriptor::try_from` | method (TryFrom) | not bound | - | `standard` |
 | `RuleDescriptor::try_into` | method (TryInto) | not bound | - | `standard` |
@@ -6326,6 +6330,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::Child::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::Child::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::Child::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::Child::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::Child::from` | method (From) | not bound | - | `view-struct` |
 | `xml::Child::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::Child::into` | method (Into) | not bound | - | `view-struct` |
@@ -6401,6 +6406,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::DynamicChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::DynamicChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::DynamicChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::DynamicChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::DynamicChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::DynamicChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::DynamicChild::into` | method (Into) | not bound | - | `view-struct` |
@@ -6440,6 +6446,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::OptionalChild::clear` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalChild::ensure` | method (XmlChildDefault) | not bound | - | `view-struct` |
+| `xml::OptionalChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::OptionalChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::OptionalChild::get` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalChild::get_or_create` | method (XmlChildDefault) | not bound | - | `view-struct` |
@@ -6463,6 +6470,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::OptionalDynamicChild::clear` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::ensure` | method (XmlChildDefault) | not bound | - | `view-struct` |
+| `xml::OptionalDynamicChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::get` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalDynamicChild::get_or_create` | method (XmlChildDefault) | not bound | - | `view-struct` |
@@ -6530,6 +6538,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::OptionalSbmlChild::clear` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::ensure` | method (XmlChildDefault) | not bound | - | `view-struct` |
+| `xml::OptionalSbmlChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::get` | method (OptionalXmlChild) | not bound | - | `view-struct` |
 | `xml::OptionalSbmlChild::get_or_create` | method (XmlChildDefault) | not bound | - | `view-struct` |
@@ -6596,6 +6605,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::RequiredChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::RequiredChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::RequiredChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::RequiredChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::RequiredChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::RequiredChild::get` | method (RequiredXmlChild) | not bound | - | `view-struct` |
 | `xml::RequiredChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
@@ -6615,6 +6625,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::RequiredDynamicChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::RequiredDynamicChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::get` | method (RequiredXmlChild) | not bound | - | `view-struct` |
 | `xml::RequiredDynamicChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
@@ -6676,6 +6687,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::RequiredSbmlChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::RequiredSbmlChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::get` | method (RequiredXmlChild) | not bound | - | `view-struct` |
 | `xml::RequiredSbmlChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
@@ -6718,6 +6730,7 @@ The second, independent measure is a scan of the crate sources, which finds 649 
 | `xml::SbmlChild::borrow` | method (Borrow) | not bound | - | `view-struct` |
 | `xml::SbmlChild::borrow_mut` | method (BorrowMut) | not bound | - | `view-struct` |
 | `xml::SbmlChild::clear_raw` | method (XmlChild) | not bound | - | `view-struct` |
+| `xml::SbmlChild::fmt` | method (Debug) | not bound | - | `view-struct` |
 | `xml::SbmlChild::from` | method (From) | not bound | - | `view-struct` |
 | `xml::SbmlChild::get_raw` | method (XmlChild) | not bound | - | `view-struct` |
 | `xml::SbmlChild::into` | method (Into) | not bound | - | `view-struct` |
@@ -6904,5 +6917,4 @@ A few items are decided by hand rather than by a rule, because the decision is a
 | `math::MathNode::xml_element` | **bound** | MathNode.element | The Rust accessor is `xml_element` (the `XmlWrapper` name), while every object class of the bindings exposes the element as `element`; the class keeps that one spelling. |
 | `math::SbmlUnits::get_checked` | **not bound** | - | The library item stays public; the binding exposed it twice: `SbmlUnits.get()` performs the same call (the two bodies were identical). |
 | `qual::get_outputs_from_transition` | **not bound** | - | The library item stays public; the binding exposed it twice: `Transition.outputs` is the same list (`transition.outputs or []` when the element is absent). |
-| `util::assert_docs` | **not bound** | - | A test helper; it is `pub` only for the crate's tests. |
 

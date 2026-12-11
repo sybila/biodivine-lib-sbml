@@ -532,7 +532,7 @@ crate rather than about the document, and moving them would have meant a second 
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
 reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
-tests`, which holds 2 516 of the file's 2 860 lines - 88.0 % of it (`wc -l src/lib.rs` less the line
+tests`, which holds 2 516 of the file's 2 868 lines - 87.7 % of it (`wc -l src/lib.rs` less the line
 number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the opening line). It is the
 crate's end-to-end test suite. Its tests read, edit, validate and re-read whole documents, which is
 why they belong to the container and the crate. Moving that module into a file of
@@ -613,7 +613,10 @@ there is a policy rather than an accident:
   file-level clippy allow;
 * an intra-doc link gets an explicit target only where the bare label does not resolve - an explicit
   target on a label that resolves is itself a rustdoc error (`redundant_explicit_links`), so the crate
-  cannot drift into belt-and-braces linking;
+  cannot drift into belt-and-braces linking. The one exception is the `documentation` module, which
+  allows the lint: its page table keeps the explicit `crate::documentation::<page>` targets a test
+  pins to the module tree, and the crate root's re-export of four pages makes those labels resolve
+  on their own (the comment at the top of `src/documentation.rs` says why);
 * `#![deny(missing_docs)]` and `#![deny(rustdoc::broken_intra_doc_links)]` make an undocumented
   public item and a broken intra-doc link build failures in every build of this crate, whatever
   lint flags it passes (an attribute in the source outranks `-A`/`-W` on the command line; only the

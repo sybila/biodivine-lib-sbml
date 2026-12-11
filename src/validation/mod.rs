@@ -379,6 +379,53 @@ mod tests {
         SbmlIssue::new("99999", &element(), "Test message.");
     }
 
+    /// The division of labour the type's documentation states, measured end to end: the message
+    /// says *what* is wrong, the element says *which* object. A real rule issue on a named
+    /// object locates it through its element, and its message names the object only by tag.
+    #[test]
+    fn an_issue_on_a_named_object_locates_it_through_its_element() {
+        // A Level 3 species without `hasOnlySubstanceUnits`: the sanity check reports the missing
+        // required attribute on the species element itself (rule `20623`).
+        let document = crate::Sbml::read_str(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model>
+    <listOfCompartments><compartment id="c1" size="1" constant="true"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="s1" compartment="c1" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+  </model>
+</sbml>"#,
+        )
+        .expect("The test document is well formed.");
+        let issues = document
+            .validate()
+            .expect("Validation of a well-formed document runs");
+        let issue = issues
+            .iter()
+            .find(|it| it.message().contains("hasOnlySubstanceUnits"))
+            .expect("The missing required attribute is reported");
+        assert_eq!(issue.rule(), "20623", "the message is: {}", issue.message());
+        // The element is the locator: it is the species element, and its `id` is the species'.
+        assert_eq!(
+            XmlElement::new(issue.element().clone()).tag_name(),
+            "species"
+        );
+        let attributes = issue.element().attributes();
+        let id = attributes
+            .iter()
+            .find(|(name, _)| name.local_name_str() == "id")
+            .map(|(_, value)| value.as_str());
+        assert_eq!(id, Some("s1"), "the issue's element is the species `s1`");
+        // …and this message, like most, names the rule's subject by tag rather than by `id`,
+        // which is why the documentation sends a reader to the element rather than the text.
+        assert!(
+            !issue.message().contains("s1"),
+            "the message of rule 20623 now embeds the object's id: {}",
+            issue.message()
+        );
+    }
+
     #[test]
     fn rule_ids_are_unique_and_shaped_like_their_kind() {
         let mut seen = Vec::new();

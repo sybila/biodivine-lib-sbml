@@ -1766,3 +1766,101 @@ fn the_manifest_lists_exactly_the_members_of_the_classes_it_describes() {
         assert!(classes > 100, "the manifest covered only {classes} classes");
     });
 }
+
+/// #197: the XML error message carries no position in the document (no line or column — the XML
+/// layer surfaces none), and the docstrings that a caller reads say so: the `SbmlXmlError` class
+/// docstring and the `Raises:` blocks of `Sbml.read_str`/`Sbml.read_path`.
+#[test]
+fn the_xml_error_docstrings_state_that_no_position_is_reported() {
+    Python::attach(|py| {
+        let module = module(py);
+        let doc = |value: &Bound<'_, PyAny>| -> String {
+            value
+                .getattr("__doc__")
+                .expect("the item has a docstring")
+                .extract()
+                .expect("the docstring is text")
+        };
+        let xml = doc(&module.getattr("SbmlXmlError").unwrap());
+        assert!(
+            xml.contains("no position"),
+            "the SbmlXmlError docstring must name the limitation: {xml}"
+        );
+        let sbml = module.getattr("Sbml").unwrap();
+        for method in ["read_str", "read_path"] {
+            let text = doc(&sbml.getattr(method).unwrap());
+            assert!(
+                text.contains("not where"),
+                "the Sbml.{method} docstring must name the limitation: {text}"
+            );
+        }
+    });
+}
+
+/// #198: a validation issue is located through its element, not its message; the docstring says
+/// `element` is the locator, and the locator is measured end to end: the issue of an object with
+/// an `id` carries that object's element, and the element's `id` attribute is the object's id.
+#[test]
+fn the_issue_element_is_the_locator_and_the_docstring_says_so() {
+    Python::attach(|py| {
+        let module = module(py);
+        let doc: String = module
+            .getattr("SbmlIssue")
+            .unwrap()
+            .getattr("__doc__")
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(
+            doc.contains("locator"),
+            "the SbmlIssue docstring must name the locator: {doc}"
+        );
+        // A Level 3 species without `hasOnlySubstanceUnits`: the sanity check reports the missing
+        // required attribute on the species element itself (rule `20623`).
+        let source = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model>
+    <listOfCompartments><compartment id="c1" size="1" constant="true"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="s1" compartment="c1" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+  </model>
+</sbml>"#;
+        let document = module
+            .getattr("Sbml")
+            .unwrap()
+            .call_method1("read_str", (source,))
+            .expect("the document parses");
+        let issues = document.call_method0("validate").expect("validation runs");
+        let mut located = false;
+        for issue in issues.try_iter().expect("the report is iterable") {
+            let issue = issue.expect("an issue");
+            let message: String = issue.getattr("message").unwrap().extract().unwrap();
+            if !message.contains("hasOnlySubstanceUnits") {
+                continue;
+            }
+            located = true;
+            let element = issue
+                .getattr("element")
+                .expect("the issue carries its element");
+            let id: Option<String> = element
+                .call_method1("attribute_without_namespace", ("id",))
+                .unwrap()
+                .extract()
+                .unwrap();
+            assert_eq!(
+                id.as_deref(),
+                Some("s1"),
+                "the issue's element is the species `s1`: {message}"
+            );
+            assert!(
+                !message.contains("s1"),
+                "the message of rule 20623 now embeds the object's id: {message}"
+            );
+        }
+        assert!(
+            located,
+            "the missing required attribute is reported; the document is not clean"
+        );
+    });
+}

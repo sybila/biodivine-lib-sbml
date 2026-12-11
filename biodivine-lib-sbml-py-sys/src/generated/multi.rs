@@ -3420,14 +3420,18 @@ impl PyOutwardBindingSite {
         Ok(())
     }
 
-    /// The `binding_status` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `binding_status` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn binding_status(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.binding_status()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `binding_status` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| {
+                    value_err("the value of `binding_status` has no spelling".to_string())
+                })
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `binding_status` attribute; `None` removes it.
@@ -8717,14 +8721,16 @@ impl PySubListOfSpeciesFeatures {
         Ok(())
     }
 
-    /// The `relation` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `relation` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn relation(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.relation()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `relation` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| value_err("the value of `relation` has no spelling".to_string()))
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `relation` attribute; `None` removes it.

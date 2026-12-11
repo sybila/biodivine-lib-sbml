@@ -1300,14 +1300,16 @@ impl PyCubicBezier {
         ))
     }
 
-    /// The `xsi_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `xsi_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn xsi_type(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.xsi_type()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `xsi_type` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| value_err("the value of `xsi_type` has no spelling".to_string()))
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `xsi_type` attribute; `None` removes it.
@@ -5277,14 +5279,16 @@ impl PyLineSegment {
         ))
     }
 
-    /// The `xsi_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `xsi_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn xsi_type(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.xsi_type()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `xsi_type` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| value_err("the value of `xsi_type` has no spelling".to_string()))
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `xsi_type` attribute; `None` removes it.
@@ -8791,14 +8795,16 @@ impl PySpeciesReferenceGlyph {
         }
     }
 
-    /// The `role` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    /// The `role` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn role(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.role()).map_err(value_err)?;
-        Ok(value.map(|value| {
-            XmlPropertyType::set(&value)
-                .unwrap_or_else(|| panic!("the value of `role` has a spelling"))
-        }))
+        match value {
+            Some(value) => XmlPropertyType::set(&value)
+                .ok_or_else(|| value_err("the value of `role` has no spelling".to_string()))
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Sets the `role` attribute; `None` removes it.
