@@ -117,6 +117,16 @@ fn a_nested_association_tree_is_readable_through_the_operands() {
     assert!(And::try_cast_from_super(&top.get(1)).is_none());
 }
 
+#[test]
+fn an_operator_needs_two_concrete_operands_even_when_nested() {
+    let source = DEEP_ASSOCIATION.replace(
+        r#"<fbc:geneProductRef fbc:geneProduct="g3"/>"#,
+        "<notes><p/></notes>",
+    );
+    let document = Sbml::read_str(&source).unwrap();
+    assert_eq!(violated_spec_rules(&document), ["fbc-21103"]);
+}
+
 /// An association with no operand at all is reported under its own content rule (`fbc-20805`,
 /// "must have one and only one of the concrete Association objects"), which is the same rule that
 /// answers a document that writes two of them.

@@ -16,6 +16,7 @@
 use std::sync::Arc;
 
 use biodivine_lib_sbml::xml::{XmlElement, XmlList, XmlWrapper};
+use pyo3::exceptions::PyIndexError;
 use pyo3::prelude::*;
 use pyo3::types::{PyList, PySlice, PySliceMethods, PyType};
 use pyo3::PyClass;
@@ -55,8 +56,9 @@ trait AnySbmlList: Send + Sync {
     fn len(&self) -> usize;
     /// The item at `index`, or `None` when the index is out of range.
     fn get(&self, py: Python<'_>, index: usize) -> PyResult<Option<Py<PyAny>>>;
-    /// Every item, in document order.
-    fn items(&self, py: Python<'_>) -> PyResult<Vec<Py<PyAny>>>;
+    /// A snapshot of every item in document order, or the items selected by a slice.
+    fn items(&self, py: Python<'_>, slice: Option<&Bound<'_, PySlice>>)
+        -> PyResult<Vec<Py<PyAny>>>;
     /// Whether `value` is one of the items, compared by the element it describes.
     fn contains(&self, value: &Bound<'_, PyAny>) -> bool;
     /// Appends an item.
@@ -98,10 +100,24 @@ impl<T: PySbmlClass> AnySbmlList for TypedList<T> {
         }
     }
 
-    fn items(&self, py: Python<'_>) -> PyResult<Vec<Py<PyAny>>> {
-        (0..self.inner.len())
-            .filter_map(|index| self.inner.get_checked(index))
-            .map(|item| wrap::<T>(py, item))
+    fn items(
+        &self,
+        py: Python<'_>,
+        slice: Option<&Bound<'_, PySlice>>,
+    ) -> PyResult<Vec<Py<PyAny>>> {
+        let items = self.inner.as_vec();
+        let Some(slice) = slice else {
+            return items.into_iter().map(|item| wrap::<T>(py, item)).collect();
+        };
+        let len = isize::try_from(items.len()).expect("a list length fits in an isize");
+        let indices = slice.indices(len)?;
+        (0..indices.slicelength)
+            .map(|offset| {
+                // Only calculate positions the slice actually selects. Advancing past the last
+                // item could overflow when Python clips a large step to isize::MAX.
+                let position = indices.start + (offset as isize) * indices.step;
+                wrap::<T>(py, items[position as usize].clone())
+            })
             .collect()
     }
 
@@ -112,34 +128,45 @@ impl<T: PySbmlClass> AnySbmlList for TypedList<T> {
         let Ok(item) = T::extract_py(value) else {
             return false;
         };
-        let needle = item.into_rust().xml_element().element().clone();
-        (0..self.inner.len())
-            .filter_map(|index| self.inner.get_checked(index))
-            .any(|item| item.xml_element().element() == &needle)
+        let item = item.into_rust();
+        let parent = item.xml_element().element().parent_element();
+        parent.as_ref() == Some(self.inner.xml_element().element())
     }
 
     fn push(&self, py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<()> {
         let item = unwrap::<T>(py, value)?;
-        self.attach(self.inner.len(), item)
+        self.inner
+            .xml_element()
+            .element()
+            .append_child_checked(item.xml_element().element().node())
+            .map_err(|error| value_err(error.to_string()))
     }
 
     fn insert(&self, py: Python<'_>, index: usize, value: &Bound<'_, PyAny>) -> PyResult<()> {
-        if index > self.inner.len() {
-            return Err(pyo3::exceptions::PyIndexError::new_err(format!(
-                "insert index {index} is out of range for a list of {} items",
-                self.inner.len()
-            )));
-        }
         let item = unwrap::<T>(py, value)?;
-        self.attach(index, item)
+        let child = item.xml_element().element().node();
+        let parent = self.inner.xml_element().element();
+        // The DOM moves the item relative to a sibling in one operation, including when both
+        // elements are already in this list.
+        match self.inner.get_checked(index) {
+            Some(sibling) => {
+                parent.insert_before_checked(sibling.xml_element().element().node(), child)
+            }
+            None => parent.append_child_checked(child),
+        }
+        .map_err(|error| value_err(error.to_string()))
     }
 
     fn set(&self, py: Python<'_>, index: usize, value: &Bound<'_, PyAny>) -> PyResult<()> {
         let item = unwrap::<T>(py, value)?;
-        // Validate before mutating: a failed assignment leaves the list as it was.
-        self.check_document(&item)?;
-        self.inner.remove(index);
-        self.attach(index, item)
+        let old = self
+            .inner
+            .get_checked(index)
+            .ok_or_else(|| PyIndexError::new_err("list assignment index out of range"))?;
+        old.xml_element()
+            .element()
+            .replace_with_checked(item.xml_element().element().node())
+            .map_err(|error| value_err(error.to_string()))
     }
 
     fn remove(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyAny>> {
@@ -165,43 +192,6 @@ impl<T: PySbmlClass> AnySbmlList for TypedList<T> {
         while !self.inner.is_empty() {
             self.inner.remove(0);
         }
-    }
-}
-
-impl<T: PySbmlClass> TypedList<T> {
-    /// Fails unless `item` belongs to the document of this list.
-    fn check_document(&self, item: &T::Rust) -> PyResult<()> {
-        if item.xml_element().element().document() != self.inner.xml_element().element().document()
-        {
-            return Err(value_err(
-                "the item belongs to another document".to_string(),
-            ));
-        }
-        Ok(())
-    }
-
-    /// Inserts an unwrapped item, moving it when it is already in this list.
-    ///
-    /// An element is in the tree once. When the item is already here, it is taken out first: the
-    /// underlying insert computes its index after detaching the child, so passing a child that is
-    /// already in the tree would panic.
-    fn attach(&self, index: usize, item: T::Rust) -> PyResult<()> {
-        self.check_document(&item)?;
-        let needle = item.xml_element().element().clone();
-        let mut index = index.min(self.inner.len());
-        if let Some(position) = (0..self.inner.len()).find(|position| {
-            self.inner
-                .get_checked(*position)
-                .map(|item| item.xml_element().element() == &needle)
-                .unwrap_or(false)
-        }) {
-            self.inner.remove(position);
-            if position < index {
-                index -= 1;
-            }
-        }
-        self.inner.insert(index, item);
-        Ok(())
     }
 }
 
@@ -315,21 +305,7 @@ impl PySbmlList {
                 .ok_or_else(|| pyo3::exceptions::PyIndexError::new_err("list index out of range"));
         }
         if let Ok(slice) = index.cast::<PySlice>() {
-            let len = isize::try_from(self.inner.len()).expect("a list length fits in an isize");
-            let indices = slice.indices(len)?;
-            let mut items = Vec::with_capacity(indices.slicelength);
-            let mut position = indices.start;
-            for _ in 0..indices.slicelength {
-                // Every index the slice yields is in range, so the `else` only keeps the FFI path
-                // free of a panic.
-                if let Some(item) = self.inner.get(
-                    py,
-                    usize::try_from(position).expect("a slice index is in range"),
-                )? {
-                    items.push(item);
-                }
-                position += indices.step;
-            }
+            let items = self.inner.items(py, Some(slice))?;
             return Ok(PyList::new(py, items)?.into_any().unbind());
         }
         Err(pyo3::exceptions::PyTypeError::new_err(format!(
@@ -343,7 +319,7 @@ impl PySbmlList {
     }
 
     fn __iter__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let items = PyList::new(py, self.inner.items(py)?)?;
+        let items = PyList::new(py, self.inner.items(py, None)?)?;
         Ok(items.call_method0("__iter__")?.unbind())
     }
 

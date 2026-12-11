@@ -758,7 +758,8 @@ fn the_page_is_linked_from_the_crate_root_and_the_readme() {
     );
     let readme = include_str!("../../README.md");
     assert!(
-        readme.contains("documentation/package_coverage"),
+        readme.contains("](docs/design/package-coverage.md)")
+            || readme.contains("/documentation/package_coverage/index.html)"),
         "README.md does not link the package coverage page."
     );
     let specification = include_str!("../../docs/design/specification.md");

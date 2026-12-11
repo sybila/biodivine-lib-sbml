@@ -264,12 +264,9 @@ MEMBER_HEADER = re.compile(
 )
 CODE_HEADER = re.compile(r'<h[34] class="code-header">(.*?)</h[34]>', re.S)
 #: The doc comment of one member: rustdoc renders it in a `docblock` div inside the member's own
-#: `<details>` block, right after the signature. The match is anchored at the end of the member's
-#: opening tag, so the first `</section></summary>` it finds is the member's own close and the
-#: `</details>` after the div is the member's own block - a member without a doc comment therefore
-#: matches nothing instead of picking up the next member's.
+#: `<details>` block, right after the signature's closing `</section>` tag.
 MEMBER_DOCBLOCK = re.compile(
-    r'.*?</section></summary>\s*<div class="docblock">(.*?)</div>\s*</details>', re.S
+    r'</summary>\s*<div class="docblock">(.*?)</div>\s*</details>', re.S
 )
 #: One paragraph of a docblock. A docblock is a sequence of `<p>` elements; a nested block (a code
 #: example, a list) is not a paragraph and is left out, which keeps the text prose instead of an HTML
@@ -284,7 +281,10 @@ def member_doc(segment: str) -> str:
     text and loses its target: what a reader of the generated Python docstring needs is the sentence,
     not the Rust path it points at.
     """
-    match = MEMBER_DOCBLOCK.match(segment)
+    # Split at this signature's close before matching. An undocumented member can end here,
+    # and looking for a later summary would pick up a sibling's documentation.
+    _, _, after_signature = segment.partition("</section>")
+    match = MEMBER_DOCBLOCK.match(after_signature)
     if match is None:
         return ""
     paragraphs = [strip_html_lines(it) for it in DOCBLOCK_PARAGRAPH.findall(match.group(1))]

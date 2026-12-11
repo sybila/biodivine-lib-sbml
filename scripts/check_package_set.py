@@ -50,9 +50,9 @@ published manifest does not declare. `docs/design/decisions.md` (D11) states the
 enforces.
 
 One thing the check reads is not a file of the package: the **four-crate version ladder**. The root
-manifest requires `sbml-macros` by path *and* version, and the published root crate resolves that
-crate from the registry, so the requirement in `Cargo.toml` must equal the version in
-`sbml-macros/Cargo.toml` - one number written twice. The two crates that are development tooling,
+manifest's `sbml-macros` dependency must name the package in `sbml-macros/Cargo.toml` and point to
+its directory. The published root crate resolves it from the registry, so the requirement in
+`Cargo.toml` must equal the version in `sbml-macros/Cargo.toml`. The two development crates,
 `biodivine-lib-sbml-py-sys` and `sbml-test-suite`, must each keep `publish = false`, or a release
 tries to publish a crate that has no registry entry. The numbers are parsed from the manifests
 rather than written down here, so a version bump is a change to the manifests and nothing else
@@ -133,8 +133,12 @@ REQUIRE: list[tuple[str, str]] = [
     ("README.md", "the manifest's `readme` key and the crate documentation link it"),
 ]
 
-_INCLUDE = re.compile(r'include_str!\(\s*"([^"]+)"\s*\)')
-_EMBED_IMAGE = re.compile(r'embed_doc_image\(\s*"[^"]*"\s*,\s*"([^"]+)"\s*\)')
+# A raw string closes with a quote and the same number of hashes as its opening delimiter.
+_PATH_LITERAL = (
+    r'(?:"(?P<quoted>[^"\n]+)"|r(?P<hashes>#*)"(?P<raw>(?:(?!"(?P=hashes)).)+)"(?P=hashes))'
+)
+_INCLUDE = re.compile(r'\binclude_str!\s*\(\s*' + _PATH_LITERAL + r'\s*,?\s*\)')
+_EMBED_IMAGE = re.compile(r'\bembed_doc_image\s*\(\s*"[^"]*"\s*,\s*' + _PATH_LITERAL + r'\s*,?\s*\)')
 
 
 def identifier(name: str) -> re.Pattern[str]:
@@ -184,12 +188,13 @@ def named_paths(crate: Path, source: Path) -> list[tuple[str, str]]:
     named: list[tuple[str, str]] = []
     for pattern, base in ((_INCLUDE, source.parent), (_EMBED_IMAGE, crate)):
         for match in pattern.finditer(text):
+            literal = match.group("quoted") or match.group("raw")
             try:
-                path = (base / match.group(1)).resolve().relative_to(crate).as_posix()
+                path = (base / literal).resolve().relative_to(crate).as_posix()
             except ValueError:
                 # A target that resolves outside the crate root can never be in the file set, so it
                 # is reported by its literal and fails the check.
-                path = match.group(1)
+                path = literal
             named.append((path, f"named by `{origin}`"))
     return named
 
@@ -265,26 +270,36 @@ def manifest(crate: Path, relative: str) -> dict:
 def version_ladder(crate: Path) -> list[str]:
     """Every problem with the four-crate version ladder, read from the manifests themselves.
 
-    The root crate depends on `sbml-macros` by path *and* version. The path is dropped from the
-    published manifest and the requirement stays, so the version in `Cargo.toml` is what a
-    consumer of the published crate resolves from the registry: it must be the version in
-    `sbml-macros/Cargo.toml`, or a release ships a root crate tested against one macros version
-    and resolved against another. The wrapper crate and the test-suite harness have no registry
-    entry, so each must say `publish = false` - a missing line is a release that tries to publish
-    them. Nothing here is hard-coded: both numbers are parsed (`docs/design/decisions.md`, D19).
+    The root dependency must name the package in `sbml-macros/Cargo.toml` and point to its local
+    directory. The path is dropped from the published manifest, so the registry requirement must
+    match the version declared there. The wrapper crate and the test-suite harness must each say
+    `publish = false` (`docs/design/decisions.md`, D19).
     """
     problems: list[str] = []
     root = manifest(crate, "Cargo.toml")
-    macros = manifest(crate, MACROS_MANIFEST)
-    requirement = root.get("dependencies", {}).get("sbml-macros", {})
-    # A dependency is a table with a `version`, or the string shorthand `sbml-macros = "0.1"`.
-    required = requirement.get("version") if isinstance(requirement, dict) else requirement
-    declared = macros.get("package", {}).get("version")
+    macros = manifest(crate, MACROS_MANIFEST).get("package", {})
+    dependency = root.get("dependencies", {}).get("sbml-macros", {})
+    if isinstance(dependency, str):
+        dependency = {"version": dependency}
+    path = dependency.get("path")
+    macros_dir = (crate / MACROS_MANIFEST).parent
+    if not isinstance(path, str) or not path or (crate / path).resolve() != macros_dir.resolve():
+        problems.append(
+            "the version ladder requires a local path: Cargo.toml's `sbml-macros` dependency "
+            f"must point to the directory containing {MACROS_MANIFEST}"
+        )
+    if dependency.get("package", "sbml-macros") != macros.get("name"):
+        problems.append(
+            "the version ladder requires the macros package: Cargo.toml's `sbml-macros` "
+            f"dependency must name `{macros.get('name')}` as declared in {MACROS_MANIFEST}"
+        )
+    required = dependency.get("version")
+    declared = macros.get("version")
     if required is None:
         problems.append(
             "the version ladder has no requirement: Cargo.toml's `[dependencies]` declares no "
-            "`sbml-macros` entry with a `version`, so the published root crate could resolve any "
-            f"macros version  ({MACROS_MANIFEST} declares {declared})"
+            "`sbml-macros` entry with a `version`, which the published dependency requires "
+            f"({MACROS_MANIFEST} declares {declared})"
         )
     elif required != declared:
         problems.append(
@@ -362,8 +377,8 @@ def main() -> int:
         f"sources ships, every `include_str!` and `embed_doc_image` target of a shipped source is "
         f"present, none of the {len(DENY)} development paths is packaged, and no shipped source "
         f"names any of the {len(development)} `[dev-dependencies]` crates. The four-crate version "
-        f"ladder holds: the root crate requires the version `{MACROS_MANIFEST}` declares, and the "
-        f"{len(UNPUBLISHED_MANIFESTS)} crates that cannot be published say `publish = false`."
+        f"ladder holds: the root crate points to the package and version in `{MACROS_MANIFEST}`, "
+        f"and the {len(UNPUBLISHED_MANIFESTS)} development crates say `publish = false`."
     )
     return 0
 
