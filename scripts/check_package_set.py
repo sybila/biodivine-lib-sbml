@@ -49,6 +49,15 @@ nothing besides the entries it is allowed to carry, and no file it carries wants
 published manifest does not declare. `docs/design/decisions.md` (D11) states the decision this gate
 enforces.
 
+One thing the check reads is not a file of the package: the **four-crate version ladder**. The root
+manifest's `sbml-macros` dependency must name the package in `sbml-macros/Cargo.toml` and point to
+its directory. The published root crate resolves it from the registry, so the requirement in
+`Cargo.toml` must equal the version in `sbml-macros/Cargo.toml`. The two development crates,
+`biodivine-lib-sbml-py-sys` and `sbml-test-suite`, must each keep `publish = false`, or a release
+tries to publish a crate that has no registry entry. The numbers are parsed from the manifests
+rather than written down here, so a version bump is a change to the manifests and nothing else
+(`docs/design/decisions.md`, D19).
+
 Usage::
 
     python3 scripts/check_package_set.py            # check the working tree
@@ -63,9 +72,18 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 CRATE_ROOT = Path(__file__).resolve().parent.parent
+
+# The manifests of the four-crate version ladder: the root crate, the macros crate it depends on,
+# and the two crates that are never published. `docs/design/decisions.md` (D19) states the ladder.
+MACROS_MANIFEST = "sbml-macros/Cargo.toml"
+UNPUBLISHED_MANIFESTS = (
+    "biodivine-lib-sbml-py-sys/Cargo.toml",
+    "sbml-test-suite/Cargo.toml",
+)
 
 # The paths the package may carry, as top-level entries, with the reason each one is published. A
 # path whose first component is not named here is a failure: this is what makes "the package carries
@@ -238,6 +256,68 @@ def dev_dependency_mentions(
     return mentions
 
 
+def manifest(crate: Path, relative: str) -> dict:
+    """The parsed TOML of `relative`, a manifest under `crate`."""
+    path = crate / relative
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise SystemExit(f"{relative} is missing; the version ladder is not readable.")
+    except tomllib.TOMLDecodeError as error:
+        raise SystemExit(f"{relative} is not valid TOML: {error}")
+
+
+def version_ladder(crate: Path) -> list[str]:
+    """Every problem with the four-crate version ladder, read from the manifests themselves.
+
+    The root dependency must name the package in `sbml-macros/Cargo.toml` and point to its local
+    directory. The path is dropped from the published manifest, so the registry requirement must
+    match the version declared there. The wrapper crate and the test-suite harness must each say
+    `publish = false` (`docs/design/decisions.md`, D19).
+    """
+    problems: list[str] = []
+    root = manifest(crate, "Cargo.toml")
+    macros = manifest(crate, MACROS_MANIFEST).get("package", {})
+    dependency = root.get("dependencies", {}).get("sbml-macros", {})
+    if isinstance(dependency, str):
+        dependency = {"version": dependency}
+    path = dependency.get("path")
+    macros_dir = (crate / MACROS_MANIFEST).parent
+    if not isinstance(path, str) or not path or (crate / path).resolve() != macros_dir.resolve():
+        problems.append(
+            "the version ladder requires a local path: Cargo.toml's `sbml-macros` dependency "
+            f"must point to the directory containing {MACROS_MANIFEST}"
+        )
+    if dependency.get("package", "sbml-macros") != macros.get("name"):
+        problems.append(
+            "the version ladder requires the macros package: Cargo.toml's `sbml-macros` "
+            f"dependency must name `{macros.get('name')}` as declared in {MACROS_MANIFEST}"
+        )
+    required = dependency.get("version")
+    declared = macros.get("version")
+    if required is None:
+        problems.append(
+            "the version ladder has no requirement: Cargo.toml's `[dependencies]` declares no "
+            "`sbml-macros` entry with a `version`, which the published dependency requires "
+            f"({MACROS_MANIFEST} declares {declared})"
+        )
+    elif required != declared:
+        problems.append(
+            f"the version ladder is broken: Cargo.toml requires sbml-macros {required}, but "
+            f"{MACROS_MANIFEST} declares {declared}  (the published root crate resolves the "
+            f"macros crate from the registry, so the two numbers are one)"
+        )
+    for relative in UNPUBLISHED_MANIFESTS:
+        publish = manifest(crate, relative).get("package", {}).get("publish")
+        if publish is not False:
+            stated = "no `publish` key" if publish is None else f"`publish = {publish}`"
+            problems.append(
+                f"published, but must not be: {relative} declares {stated}, not "
+                f"`publish = false`  (the crate is development tooling with no registry entry)"
+            )
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -278,15 +358,16 @@ def main() -> int:
             f"which the published manifest does not carry; the code that needs it belongs in "
             f"`tests/`)"
         )
+    problems.extend(version_ladder(crate))
 
     for problem in problems:
         print(problem)
     if problems:
         print(
-            f"the packaged file set does not agree with the sources: {len(problems)} "
-            f"problem(s) over {len(shipped_list)} packaged files. The set is `cargo package "
-            f"--list`; the rules are `scripts/check_package_set.py`, and `Cargo.toml`'s "
-            f"`[package] exclude` is what moves it (`docs/design/decisions.md`, D11)."
+            f"the package does not agree with its sources: {len(problems)} problem(s) over "
+            f"{len(shipped_list)} packaged files. The file set is `cargo package --list`; the "
+            f"rules are `scripts/check_package_set.py`, and `docs/design/decisions.md` states why "
+            f"(D11 for what ships, D19 for the version ladder)."
         )
         return 1
 
@@ -295,7 +376,9 @@ def main() -> int:
         f"{len(ALLOW)} top-level entries the package may carry; every one of the {src_count} `src/` "
         f"sources ships, every `include_str!` and `embed_doc_image` target of a shipped source is "
         f"present, none of the {len(DENY)} development paths is packaged, and no shipped source "
-        f"names any of the {len(development)} `[dev-dependencies]` crates."
+        f"names any of the {len(development)} `[dev-dependencies]` crates. The four-crate version "
+        f"ladder holds: the root crate points to the package and version in `{MACROS_MANIFEST}`, "
+        f"and the {len(UNPUBLISHED_MANIFESTS)} development crates say `publish = false`."
     )
     return 0
 

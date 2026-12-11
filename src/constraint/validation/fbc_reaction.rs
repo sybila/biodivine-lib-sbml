@@ -245,7 +245,8 @@ fn resolve_flux_bound(
 ) -> Option<Parameter> {
     let parameter = SId::try_from(value).ok().and_then(|id| {
         let parameters = model.parameters().get()?;
-        parameters.iter().find(|parameter| {
+        let mut entries = parameters.iter();
+        entries.find(|parameter| {
             Parameter::matches_element(parameter.xml_element())
                 && parameter.id().get_checked().ok().flatten().as_ref() == Some(&id)
         })

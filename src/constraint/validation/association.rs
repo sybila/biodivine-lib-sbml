@@ -178,10 +178,11 @@ fn apply_rule_fbc_20908(element: &GeneProductRef, issues: &mut Vec<SbmlIssue>, s
         .ok()
         .and_then(|sid| {
             let list = element.sbml_root().model().get()?.gene_products().get()?;
-            Some(list.iter().any(|product: GeneProduct| {
+            let found = list.iter().any(|product: GeneProduct| {
                 product.xml_element().has_name("geneProduct", &namespace)
                     && product.id().get_checked().ok().flatten().as_ref() == Some(&sid)
-            }))
+            });
+            Some(found)
         })
         .unwrap_or(false);
 

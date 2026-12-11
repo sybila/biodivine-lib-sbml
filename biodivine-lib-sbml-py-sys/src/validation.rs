@@ -9,7 +9,6 @@
 use biodivine_lib_sbml::xml::XmlElement;
 use biodivine_lib_sbml::{RuleDescriptor, RuleKind, RuleSet, SbmlIssue, SbmlIssueSeverity};
 use pyo3::prelude::*;
-use pyo3::types::PyType;
 
 use crate::element::PyElement;
 use crate::error::value_err;
@@ -63,7 +62,12 @@ impl PyRuleKind {
         format!("RuleKind.{}", self.name())
     }
 
+    fn __hash__(&self) -> isize {
+        crate::py_hash(&self.inner)
+    }
+
     /// The name of this kind, as it appears in `repr`.
+    #[getter]
     fn name(&self) -> &'static str {
         match self.inner {
             RuleKind::SpecRule => "SPEC_RULE",
@@ -127,7 +131,12 @@ impl PyIssueSeverity {
         format!("SbmlIssueSeverity.{}", self.name())
     }
 
+    fn __hash__(&self) -> isize {
+        crate::py_hash(&self.inner)
+    }
+
     /// The name of this severity, as it appears in `repr`.
+    #[getter]
     fn name(&self) -> &'static str {
         match self.inner {
             SbmlIssueSeverity::Error => "ERROR",
@@ -158,9 +167,8 @@ impl PySbmlIssue {
     ///
     /// Raises:
     ///     ValueError: if the rule id is not in `RuleSet.CORE`.
-    #[staticmethod]
-    #[pyo3(signature = (rule, element, message))]
-    fn new(rule: &str, element: &PyElement, message: &str) -> PyResult<PySbmlIssue> {
+    #[new]
+    fn create(rule: &str, element: &PyElement, message: &str) -> PyResult<Self> {
         let rules = RuleSet::CORE;
         if rules.get(rule).is_none() {
             return Err(value_err(format!(
@@ -174,6 +182,13 @@ impl PySbmlIssue {
         })
     }
 
+    /// Creates an issue of a rule of the core rule set (the method spelling of the constructor).
+    #[staticmethod]
+    #[pyo3(name = "new")]
+    fn new_method(rule: &str, element: &PyElement, message: &str) -> PyResult<PySbmlIssue> {
+        Self::create(rule, element, message)
+    }
+
     /// Creates an issue that `rules` attributes to `rule`.
     ///
     /// This is the constructor for rules that are not in the core rule set: an SBML extension
@@ -182,7 +197,6 @@ impl PySbmlIssue {
     /// Raises:
     ///     ValueError: if `rules` does not describe `rule`.
     #[staticmethod]
-    #[pyo3(signature = (rules, rule, element, message))]
     fn new_in(
         rules: &PyRuleSet,
         rule: &str,
@@ -264,6 +278,11 @@ impl PySbmlIssue {
 }
 
 /// The metadata of one rule: its id, kind, severity and a one-line summary.
+///
+/// The constructor interns `id` and `summary` for the lifetime of the process: the Rust descriptor
+/// stores `&'static str`, so each construction leaks the two strings. That is bounded for the
+/// intended use (a rule set is described once, at start-up), but a caller that builds descriptors
+/// in a loop leaks two strings per iteration.
 #[pyclass(
     name = "RuleDescriptor",
     module = "biodivine_sys.sbml",
@@ -278,23 +297,37 @@ pub struct PyRuleDescriptor {
 #[pymethods]
 impl PyRuleDescriptor {
     /// Creates a descriptor from its parts (the Rust constructor).
-    #[staticmethod]
-    #[pyo3(signature = (id, kind, severity, summary))]
-    fn new(
+    ///
+    /// `id` and `summary` are interned for the lifetime of the process: the Rust descriptor stores
+    /// `&'static str`, so each call leaks the two strings. That is bounded for the intended use -
+    /// a rule set is described once, at start-up - but a caller that builds descriptors in a loop
+    /// leaks two strings per iteration.
+    #[new]
+    fn create(
         id: String,
         kind: &PyRuleKind,
         severity: &PyIssueSeverity,
         summary: String,
-    ) -> PyResult<PyRuleDescriptor> {
-        // The Rust constructor takes `&'static str`s, and a Python string is not one: the descriptor
-        // therefore interns the two strings for the lifetime of the process. A rule descriptor is
-        // created once, so this is a bounded, deliberate leak of two short strings.
+    ) -> PyResult<Self> {
+        // The Rust constructor takes `&'static str`s, and a Python string is not one.
         let id: &'static str = Box::leak(id.into_boxed_str());
         let summary: &'static str = Box::leak(summary.into_boxed_str());
         let _ = &kind.inner;
         Ok(PyRuleDescriptor {
             inner: RuleDescriptor::new(id, kind.inner, severity.inner, summary),
         })
+    }
+
+    /// Creates a descriptor from its parts (the method spelling of the constructor).
+    #[staticmethod]
+    #[pyo3(name = "new")]
+    fn new_method(
+        id: String,
+        kind: &PyRuleKind,
+        severity: &PyIssueSeverity,
+        summary: String,
+    ) -> PyResult<PyRuleDescriptor> {
+        Self::create(id, kind, severity, summary)
     }
 
     /// The rule id.
@@ -375,17 +408,6 @@ impl PyRuleSet {
         }
     }
 
-    /// Builds a rule set from a list of descriptors (the Rust constructor).
-    #[staticmethod]
-    fn new(rules: Vec<PyRuleDescriptor>) -> PyRuleSet {
-        PyRuleSet::create(rules)
-    }
-
-    /// The number of rules in this set (the Rust accessor; `len(rule_set)` is the same).
-    fn len(&self) -> usize {
-        self.inner.len()
-    }
-
     /// Whether this set describes no rules.
     fn is_empty(&self) -> bool {
         self.inner.is_empty()
@@ -426,10 +448,4 @@ impl PyRuleSet {
     fn __repr__(&self) -> String {
         format!("RuleSet({} rules)", self.inner.len())
     }
-}
-
-/// Registers the validation classes, which have no module-level functions of their own.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    let _ = module.py().get_type::<PyType>();
-    Ok(())
 }

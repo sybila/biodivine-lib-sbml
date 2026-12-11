@@ -21,6 +21,10 @@
 //! xml-dom's `Document` underneath. Python therefore sees one `Element` class rather than one per
 //! library, and passing an element from one library's API to the other's works.
 //!
+//! The crate's [`README.md`](https://github.com/sybila/biodivine-lib-sbml/blob/main/biodivine-lib-sbml-py-sys/README.md)
+//! is the short page for a consumer: what the crate is, how to read a flattened accessor and a
+//! borrowed view, and where `BINDINGS.md` and `__sbml_manifest__` live.
+//!
 //! # The rules this layer follows
 //!
 //! * **[`BINDINGS.md`](https://github.com/sybila/biodivine-lib-sbml/blob/main/biodivine-lib-sbml-py-sys/BINDINGS.md)
@@ -50,6 +54,12 @@
 //! | `Sbml.read_str`, `read_path`, `write_path`, `to_xml_string` | released | parses or serializes a whole document |
 //! | `Sbml.validate` | released | walks the whole document |
 //! | everything else | held | one lock acquisition and a bounded read or write |
+//!
+//! Releasing the GIL and being *interruptible* are two different things: the worker thread and the
+//! signal check are only set up for an operation of at least 100 000 units of work (input bytes, or
+//! nodes of the document), because a shorter one finishes before a signal could usefully interrupt
+//! it. Below that threshold the operation still runs with the GIL released, but a pending signal is
+//! handled when it returns. The threshold and its reasoning are in `interrupt::INTERRUPTIBLE_SIZE`.
 #![deny(rustdoc::broken_intra_doc_links, rustdoc::private_intra_doc_links)]
 
 mod document;
@@ -92,10 +102,7 @@ pub use crate::validation::{
 /// Fails with the Python exception raised by the interpreter when an attribute cannot be added to
 /// `module`.
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add(
-        "__doc__",
-        "Native bindings of biodivine-lib-sbml (the `_sys` layer).",
-    )?;
+    module.add("__doc__", MODULE_DOC)?;
     // The version of the library this crate wraps, read from the library's own manifest.
     module.add("__version__", biodivine_lib_sbml::VERSION)?;
     // The depth the validation accepts, so a caller can check a document before validating it
@@ -111,37 +118,68 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PySbmlList>()?;
 
     error::register(module)?;
-    validation::register(module)?;
-    document::register(module)?;
     generated::register(module)?;
     math::register(module)?;
     // The names of the MathML enumerations belong to the classes the line above adds.
     generated::math_names::register(module)?;
     extra::register(module)?;
 
-    module.add("__all__", PyList::new(module.py(), all_names())?)?;
+    // `__all__` is derived from the module itself, after every registration, so a name added to
+    // the module cannot be forgotten here. The dunders are private by convention, and
+    // `__version__` is the one dunder a `from ... import *` user wants.
+    let mut names: Vec<String> = module
+        .dict()
+        .iter()
+        .filter_map(|(name, _)| name.extract::<String>().ok())
+        .filter(|name| !is_dunder(name) || name == "__version__")
+        .collect();
+    names.sort();
+    module.add("__all__", PyList::new(module.py(), names)?)?;
     Ok(())
 }
 
-/// The names this module exports, in the order they are documented.
-fn all_names() -> Vec<&'static str> {
-    vec![
-        "__version__",
-        "Sbml",
-        "SbmlIssue",
-        "RuleKind",
-        "SbmlIssueSeverity",
-        "RuleDescriptor",
-        "RuleSet",
-        "SbmlList",
-        "SbmlError",
-        "SbmlXmlError",
-        "SbmlCancelledError",
-        "SbmlDocumentError",
-        "SbmlUnsupportedLevelError",
-        "SbmlNestingDepthError",
-        "SbmlIoError",
-        "SbmlValidationError",
-        "MAX_DOCUMENT_DEPTH",
-    ]
+/// Whether `name` has the `__name__` shape Python reserves for its own attributes.
+fn is_dunder(name: &str) -> bool {
+    name.len() > 4 && name.starts_with("__") && name.ends_with("__")
+}
+
+/// What a Python user reads as the module documentation.
+///
+/// The `//!` comments of this crate are rustdoc-only; this string is the part that reaches
+/// Python, so it carries the conventions that are not obvious from one class's docstring.
+const MODULE_DOC: &str = "\
+Native bindings of biodivine-lib-sbml (the `_sys` layer).
+
+Every class here wraps one value of the Rust library and adds no behaviour of its own: a \
+method does what the Rust method of the same name does, and a getter reads the same property.
+
+Equality and hashing follow three rules. A document handle (`Sbml`, `Math`, and the generated \
+object classes) compares and hashes by handle identity: two wrappers of the same element are \
+different objects, and `a.element == b.element` is the comparison that asks whether they \
+describe the same XML element. `MathNode` compares by its element but is not hashable, because \
+it is a live view of an element that can be edited. The small value classes (`MathOperator`, \
+`MathArity`, `RuleKind`, `SbmlIssueSeverity`, ...) compare and hash by value, so they work as \
+dictionary keys and set members.
+
+The value classes are `frozen`, so an attribute cannot be assigned on an instance; the \
+document handles are not, because they stand for an editable document. `frozen` protects the \
+instances only: it does not make the class object immutable.
+
+Building a node (`MathNode.ci`, `MathOperator.PLUS.node`, ...) creates a detached element: it \
+belongs to the document but is not in the tree until it is pushed into a parent. Reading a node \
+gives a live view of the element it stands for.
+
+Long operations release the GIL and are interruptible above 100 000 units of work; the Rust \
+documentation of the `interrupt` module states the exact rule.
+";
+
+/// The Python hash of a Rust value that implements `Hash`.
+///
+/// A class that defines `__eq__` must define `__hash__` as well, and the two must agree: every
+/// caller passes the same value its equality compares.
+pub(crate) fn py_hash<T: std::hash::Hash>(value: &T) -> isize {
+    use std::hash::Hasher;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish() as isize
 }

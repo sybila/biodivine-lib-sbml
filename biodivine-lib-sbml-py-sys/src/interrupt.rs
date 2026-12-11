@@ -18,8 +18,11 @@
 //! thread, which holds no document lock; if it raises, the trigger is cancelled, the worker stops
 //! at its next cancellation check, and the handler's own exception is propagated unchanged.
 //!
-//! Short operations, and operations on threads other than the main thread (which never run signal
-//! handlers), simply run with the GIL released.
+//! Only operations of at least [`INTERRUPTIBLE_SIZE`] units of work (input bytes, or nodes of the
+//! document) take that path: a shorter operation finishes before a signal could usefully interrupt
+//! it, so it runs with the GIL released but without a worker thread or a signal check, and a
+//! pending signal is handled when it returns. Operations on threads other than the main thread
+//! (which never run signal handlers) run with the GIL released as well.
 
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
@@ -27,6 +30,7 @@ use std::time::Duration;
 use biodivine_lib_sbml::SbmlResult;
 use cancel_this::{self, CancelAtomic};
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
 
 use crate::error::to_py_err;
 
@@ -39,8 +43,10 @@ const SIGNAL_CHECK_INTERVAL: Duration = Duration::from_millis(20);
 
 /// Runs `work` with the GIL released, letting Python signal handlers interrupt it.
 ///
-/// `size` is a rough measure of the work (input bytes, or nodes of the document), used only to
-/// decide whether the operation is long enough to run on a worker thread.
+/// `size` is a rough measure of the work (input bytes, or nodes of the document). Below
+/// [`INTERRUPTIBLE_SIZE`] the operation runs inline with the GIL released and is not
+/// interruptible; at or above it, and on the main thread, it runs on a worker thread while the
+/// calling thread checks for signals.
 ///
 /// # Errors
 ///
@@ -88,8 +94,8 @@ where
             if let Err(error) = py.check_signals() {
                 trigger.cancel();
                 // The worker stops at its next cancellation check; whatever it returns is moot.
-                let _ = py.detach(move || worker.join());
-                return Err(error);
+                let outcome = py.detach(move || worker.join());
+                return signal_outcome(error, outcome);
             }
         }
 
@@ -100,11 +106,36 @@ where
     })
 }
 
+/// The outcome of a worker that was cancelled because a signal handler raised.
+///
+/// The precedence is fixed: a panic of the worker wins over the signal exception, because a panic
+/// is a defect and is never swallowed; the signal exception wins over whatever the worker
+/// returned, because the result of a cancelled operation is moot.
+pub(crate) fn signal_outcome<T>(
+    signal: PyErr,
+    outcome: std::thread::Result<SbmlResult<T>>,
+) -> PyResult<T> {
+    match outcome {
+        Err(panic) => std::panic::resume_unwind(panic),
+        Ok(_) => Err(signal),
+    }
+}
+
+/// The `threading` module and its main-thread object.
+///
+/// Both are properties of the interpreter, not of the calling thread, so caching them is safe.
+/// The *answer* of [`is_main_thread`] is not: it depends on the thread that asks, which is why
+/// only these two objects are cached.
+static THREADING: PyOnceLock<(Py<PyAny>, Py<PyAny>)> = PyOnceLock::new();
+
 /// Whether the current thread is the main thread of the interpreter, the only one on which
 /// signal handlers run.
-fn is_main_thread(py: Python<'_>) -> PyResult<bool> {
-    let threading = py.import("threading")?;
-    let current = threading.call_method0("current_thread")?;
-    let main = threading.call_method0("main_thread")?;
-    Ok(current.is(&main))
+pub(crate) fn is_main_thread(py: Python<'_>) -> PyResult<bool> {
+    let (threading, main) = THREADING.get_or_try_init(py, || {
+        let threading = py.import("threading")?.into_any().unbind();
+        let main = threading.bind(py).call_method0("main_thread")?.unbind();
+        Ok::<_, PyErr>((threading, main))
+    })?;
+    let current = threading.bind(py).call_method0("current_thread")?;
+    Ok(current.is(main.bind(py)))
 }

@@ -241,3 +241,44 @@ impl<T: XmlPropertyType> crate::xml::RequiredXmlProperty<T> for RequiredSbmlProp
         }
     }
 }
+
+/// Writes the attribute name and the tag of the element it belongs to.
+///
+/// The value is deliberately not read: reading a property can fail (a malformed value, a prefix that
+/// is not in scope, a package the document does not declare), and a `Debug` implementation has to be
+/// infallible. The namespace pair is not printed either - it is fixed by the accessor's declaration,
+/// while the name and the element identify the attribute - so the output ends with `..`.
+///
+/// The implementation is hand-written rather than derived: a derived one would require
+/// `T: Debug`, and `T` is the *value* type of the attribute, which has nothing to do with whether
+/// the accessor can be printed.
+impl<T: XmlPropertyType> std::fmt::Debug for SbmlProperty<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SbmlProperty")
+            .field("element", &self.element.tag_name())
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Writes the name of the wrapper and the property view it holds.
+///
+/// See [`SbmlProperty`]'s implementation for why these are hand-written.
+impl<T: XmlPropertyType> std::fmt::Debug for OptionalSbmlProperty<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("OptionalSbmlProperty")
+            .field(&self.0)
+            .finish()
+    }
+}
+
+/// Writes the name of the wrapper and the property view it holds.
+///
+/// See [`SbmlProperty`]'s implementation for why these are hand-written.
+impl<T: XmlPropertyType> std::fmt::Debug for RequiredSbmlProperty<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("RequiredSbmlProperty")
+            .field(&self.0)
+            .finish()
+    }
+}

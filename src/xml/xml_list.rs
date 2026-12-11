@@ -191,7 +191,22 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// list, unlike a loop over [`XmlList::get`] positions, which reads the children for every
     /// position. A `for item in &list` loop is this iterator: a shared reference to a list
     /// implements [`IntoIterator`].
-    pub fn iter(&self) -> XmlListIterator<'_, Type> {
+    ///
+    /// The return type is opaque: the iterator type is an implementation detail, so this
+    /// signature promises an [`Iterator`] over the items and nothing about how the items are
+    /// stored. A caller who needs the exact length of an iterator (rather than of the list) reads
+    /// it from `<&XmlList<Type> as IntoIterator>::IntoIter`, which is the same iterator under the
+    /// name [`IntoIterator`] gives it.
+    pub fn iter(&self) -> impl Iterator<Item = Type> + '_ {
+        self.concrete_iter()
+    }
+
+    /// The iterator of [`XmlList::iter`], with its type written down.
+    ///
+    /// [`XmlList::iter`] returns an opaque type (D15 in `docs/design/decisions.md`), so the only
+    /// place that can name this one is the [IntoIterator] impl, whose `IntoIter` is an associated
+    /// type. The construction lives here so that the two entry points cannot drift.
+    fn concrete_iter(&self) -> XmlListIterator<'_, Type> {
         XmlListIterator {
             elements: self.element.child_elements().into_iter(),
             _marker: PhantomData,
@@ -211,11 +226,17 @@ impl<Type: XmlWrapper> XmlList<Type> {
 // would re-type every list-returning signature of the crate, so the type stays one.
 impl<T: XmlWrapper> SBase for XmlList<T> {}
 
-/// An iterator over the elements of a [XmlList], created by [XmlList::iter].
+/// An iterator over the elements of a [XmlList], created by [XmlList::iter] and by the
+/// [IntoIterator] impl of `&XmlList`.
 ///
 /// The iterator reads the child elements once, when it is created, so advancing it does not
 /// walk the document again. Every item is the typed wrapper of one child element, exactly as
 /// [`XmlList::get`] returns for the item's position.
+///
+/// The type is declared here and not exported: [`XmlList::iter`] returns an opaque [`Iterator`],
+/// and the only path to this type from outside the crate is the `IntoIter` associated type of
+/// `&XmlList` (D15 in `docs/design/decisions.md`). It is `pub` because that associated type has to
+/// be nameable by the trait's implementation, not because it is part of the crate's surface.
 pub struct XmlListIterator<'a, T: XmlWrapper> {
     elements: std::vec::IntoIter<XmlElement>,
     _marker: PhantomData<&'a XmlList<T>>,
@@ -248,7 +269,7 @@ impl<'a, Type: XmlWrapper> IntoIterator for &'a XmlList<Type> {
     type IntoIter = XmlListIterator<'a, Type>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.iter()
+        self.concrete_iter()
     }
 }
 

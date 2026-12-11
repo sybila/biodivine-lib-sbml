@@ -16,7 +16,7 @@ use biodivine_lib_sbml::{
 };
 use biodivine_lib_xml_dom_sys::PyElement;
 use pyo3::prelude::*;
-use pyo3::types::{PyTuple, PyType};
+use std::path::{Path, PathBuf};
 
 use crate::error::value_err;
 use crate::generated::arrays::{PyDimension, PyIndex};
@@ -64,7 +64,6 @@ impl PySbml {
     /// Raises:
     ///     SbmlXmlError: if the string is not a well-formed XML 1.0 document with a single root
     ///         element, or if it declares an encoding other than UTF-8.
-    ///     SbmlDocumentError: if the document has no root element.
     ///     BaseException: whatever a Python signal handler raises to interrupt a long parse.
     #[staticmethod]
     fn read_str(py: Python<'_>, source: &str) -> PyResult<PySbml> {
@@ -76,30 +75,36 @@ impl PySbml {
 
     /// Reads and parses a document from a file.
     ///
+    /// `path` is a path-like object: a `str`, a `bytes`, or anything `os.fspath` accepts (a
+    /// `pathlib.Path` included). A path that is not valid UTF-8 is refused, because the Rust
+    /// library reads file names as strings.
+    ///
     /// Raises:
+    ///     ValueError: if the path is not valid UTF-8.
     ///     SbmlXmlError: if the file is not a well-formed XML document.
-    ///     SbmlDocumentError: if the document has no root element.
     ///     SbmlIoError: if the file cannot be read.
     #[staticmethod]
-    fn read_path(py: Python<'_>, path: &str) -> PyResult<PySbml> {
+    fn read_path(py: Python<'_>, path: PathBuf) -> PyResult<PySbml> {
+        let path = path_text(&path)?;
         // The size of the file is the measure of the work; a missing or unreadable file is
         // reported by the read itself, with the same error it would have produced anyway.
-        let size = std::fs::metadata(path)
+        let size = std::fs::metadata(&path)
             .map(|it| it.len() as usize)
             .unwrap_or(0);
-        let path = path.to_string();
         let document = run_interruptible(py, size, move || Sbml::read_path(&path))?;
         Ok(document.into())
     }
 
     /// Serializes the document into a file.
     ///
+    /// `path` is a path-like object, as for `read_path`.
+    ///
     /// Raises:
+    ///     ValueError: if the path is not valid UTF-8.
     ///     SbmlIoError: if the file cannot be written.
-    #[pyo3(signature = (path))]
-    fn write_path(&self, py: Python<'_>, path: &str) -> PyResult<()> {
+    fn write_path(&self, py: Python<'_>, path: PathBuf) -> PyResult<()> {
+        let path = path_text(&path)?;
         let document = self.inner.clone();
-        let path = path.to_string();
         run_interruptible(py, self.inner.root().document().node_count(), move || {
             document.write_path(&path)
         })
@@ -335,12 +340,6 @@ impl PySbml {
 
     /// The `<sbml>` element itself: the escape hatch to the XML tree.
     #[getter]
-    fn root(&self) -> PyElement {
-        PyElement::from(self.inner.root().element().clone())
-    }
-
-    /// The element of the container, which is the same as `root`.
-    #[getter]
     fn element(&self) -> PyElement {
         PyElement::from(self.inner.root().element().clone())
     }
@@ -563,53 +562,60 @@ impl PySbml {
 
     /// Declares an SBML package in this document, so that its elements and attributes can be used.
     ///
-    /// The package is given as a `(prefix, url)` pair, which is what the namespace constants of the
-    /// module are. Declaring a package that the document already declares does nothing.
+    /// The package is given as a `(prefix, url)` pair, which is exactly what the namespace
+    /// constants of the module are: `document.activate_package(NS_FBC)`. Declaring a package that
+    /// the document already declares does nothing.
     ///
     /// Raises:
-    ///     ValueError: if the namespace cannot be declared in this document.
-    #[pyo3(signature = (prefix, url))]
-    fn activate_package(&self, prefix: &str, url: &str) -> PyResult<()> {
-        let namespace = known_namespace(prefix, url)
-            .ok_or_else(|| value_err(format!("unknown SBML namespace {prefix:?} -> {url:?}")))?;
+    ///     ValueError: if the namespace is not one this library knows, or if it cannot be declared
+    ///         in this document.
+    fn activate_package(&self, namespace: (&str, &str)) -> PyResult<()> {
+        let namespace = known_namespace(namespace)?;
         self.inner.activate_package(namespace).map_err(value_err)
     }
 
-    /// The prefix with which `url` is declared in this document, or `None` when it is not declared.
+    /// The prefix with which the package `namespace` is declared in this document.
+    ///
+    /// `namespace` is a `(prefix, url)` pair, as for `activate_package`.
     ///
     /// Raises:
-    ///     ValueError: if the namespace cannot be resolved in this document.
-    #[pyo3(signature = (prefix, url))]
-    fn declared_package_prefix(&self, prefix: &str, url: &str) -> PyResult<Option<String>> {
-        let namespace = known_namespace(prefix, url)
-            .ok_or_else(|| value_err(format!("unknown SBML namespace {prefix:?} -> {url:?}")))?;
+    ///     ValueError: if the namespace is not one this library knows, or if the document does not
+    ///         declare it.
+    fn declared_package_prefix(&self, namespace: (&str, &str)) -> PyResult<String> {
+        let namespace = known_namespace(namespace)?;
         self.inner
             .declared_package_prefix(namespace)
-            .map(Some)
             .map_err(value_err)
     }
 
-    /// Whether this document declares the package `(prefix, url)` in a version this library models.
-    #[pyo3(signature = (prefix, url))]
-    fn declares_modelled_package(&self, prefix: &str, url: &str) -> bool {
-        match known_namespace(prefix, url) {
-            Some(namespace) => self.inner.declares_modelled_package(namespace),
-            None => false,
+    /// Whether this document declares the package `namespace` in a version this library models.
+    ///
+    /// `namespace` is a `(prefix, url)` pair, as for `activate_package`.
+    ///
+    /// This is the narrower of the two declaration questions: it answers `False` both for a document
+    /// that does not use the package at all and for one that uses a published version of it that
+    /// this library does not model (FBC Version 3, for example). Use `declares_package` to tell the
+    /// two apart. An unknown namespace answers `False` rather than raising.
+    fn declares_modelled_package(&self, namespace: (&str, &str)) -> bool {
+        match known_namespace(namespace) {
+            Ok(namespace) => self.inner.declares_modelled_package(namespace),
+            Err(_) => false,
         }
     }
 
-    /// Whether this document declares the package `(prefix, url)` in any published version.
-    #[pyo3(signature = (prefix, url))]
-    fn declares_package(&self, prefix: &str, url: &str) -> bool {
-        known_namespace(prefix, url).is_some_and(|namespace| self.inner.declares_package(namespace))
-    }
-
-    /// The document a child object belongs to.
-    #[staticmethod]
-    fn try_for_child(child: &Bound<'_, PyAny>) -> PyResult<Option<PySbml>> {
-        let element = child.getattr("element")?;
-        let element: PyElement = element.extract()?;
-        Ok(PySbml::try_for_child_element(&element))
+    /// Whether this document declares the package `namespace`, in any published version and under
+    /// any prefix.
+    ///
+    /// `namespace` is a `(prefix, url)` pair, as for `activate_package`.
+    ///
+    /// The namespace and its `required` attribute identify the package on the `<sbml>` element.
+    /// `declares_modelled_package` checks the version this library models under its conventional
+    /// prefix. An unknown namespace answers `False`.
+    fn declares_package(&self, namespace: (&str, &str)) -> bool {
+        match known_namespace(namespace) {
+            Ok(namespace) => self.inner.declares_package(namespace),
+            Err(_) => false,
+        }
     }
 
     /// Validates the document against the rules of the SBML specification and returns the issues.
@@ -649,19 +655,22 @@ impl PySbml {
         Sbml::try_for_child_element(&element).map(PySbml::from)
     }
 
-    fn __repr__(&self) -> PyResult<String> {
+    fn __repr__(&self) -> String {
+        // A `repr` must never raise: an unparseable `level` is shown as it reads, not as an error.
         let level = self
-            .level()?
-            .map_or_else(|| "?".to_string(), |it| it.to_string());
+            .level()
+            .map(|it| it.map_or_else(|| "?".to_string(), |it| it.to_string()))
+            .unwrap_or_else(|_| "<invalid>".to_string());
         let version = self
-            .version()?
-            .map_or_else(|| "?".to_string(), |it| it.to_string());
+            .version()
+            .map(|it| it.map_or_else(|| "?".to_string(), |it| it.to_string()))
+            .unwrap_or_else(|_| "<invalid>".to_string());
         let model = if self.inner.model().get().is_some() {
             "model"
         } else {
             "no model"
         };
-        Ok(format!("Sbml(level={level}, version={version}, {model})"))
+        format!("Sbml(level={level}, version={version}, {model})")
     }
 }
 
@@ -686,20 +695,28 @@ const KNOWN_PREFIXES: [Namespace; 15] = [
     NS_ARRAYS,
 ];
 
-/// The namespace a `(prefix, url)` pair names, or `None` when this library does not know it.
-fn known_namespace(prefix: &str, url: &str) -> Option<Namespace> {
+/// The namespace a `(prefix, url)` pair names.
+///
+/// Raises:
+///     ValueError: if the pair is not a namespace this library writes with.
+fn known_namespace(namespace: (&str, &str)) -> PyResult<Namespace> {
+    let (prefix, url) = namespace;
     KNOWN_PREFIXES
         .iter()
         .copied()
         .find(|(known_prefix, known_url)| *known_prefix == prefix && *known_url == url)
+        .ok_or_else(|| value_err(format!("unknown SBML namespace {prefix:?} -> {url:?}")))
 }
 
-/// Registers the classes of this module (the class objects themselves are added by `lib.rs`).
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    let _ = (
-        module,
-        PyTuple::empty(module.py()),
-        module.py().get_type::<PyType>(),
-    );
-    Ok(())
+/// The UTF-8 text of a Python path argument.
+///
+/// The argument is extracted as a `PathBuf`, so a `str`, a `bytes` and any `os.PathLike` (a
+/// `pathlib.Path` included) are accepted; the Rust library takes `&str`, so a path that is not
+/// valid UTF-8 is refused here rather than mangled.
+fn path_text(path: &Path) -> PyResult<String> {
+    path.to_str().map(str::to_string).ok_or_else(|| {
+        value_err(format!(
+            "the path {path:?} is not valid UTF-8; the SBML library reads file names as strings"
+        ))
+    })
 }

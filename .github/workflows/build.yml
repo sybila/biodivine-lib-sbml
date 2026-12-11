@@ -17,6 +17,12 @@ env:
   RUST_VERSION: "1.99.0"
   # The release of the SBML syntactic test suite that the `sbml-test-suite` job runs.
   SBML_TEST_SUITE: "https://github.com/sbmlteam/sbml-test-suite/releases/download/3.4.0/syntactic_tests.v3.4.0.zip"
+  # The minimum number of tests `biodivine-lib-sbml-py-sys` must execute, asserted in both
+  # profiles by the `gates` job. This is the ONE place the number lives: every change that adds or
+  # removes a `#[test]` of the wrapper crate edits this line in the same commit (CS-30 of
+  # `review-notes.md` raised it from 12 to 33; CS-36 raised it from 33 to 39 with the reverse
+  # census and the five long-tail tests; the next unit that adds a test raises it again).
+  PY_SYS_TEST_FLOOR: "40"
 
 jobs:
   # Formatting, docs, build check, tests, clippy, the minimum supported Rust version and code
@@ -68,9 +74,8 @@ jobs:
   # The Python bindings of this repository are generated artifacts (`BINDINGS.md` and the wrapper
   # sources under `biodivine-lib-sbml-py-sys/src/generated/`), and `make bindings` checks both
   # against the public surface of the library - the same gate `scripts/verify.sh` runs locally.
-  # The wrapper crate is never published and its own tests need an embedded interpreter, so this
-  # job runs the regeneration check with rustdoc, rustfmt, and `python3`. The same toolchain
-  # checks the Rust crate's packaged file set.
+  # This job uses rustdoc, rustfmt and `python3` to check regeneration and the Rust crate's
+  # packaged file set. The `gates` job builds, tests, lints and documents the wrapper crate.
   bindings:
     name: Python bindings
     runs-on: ubuntu-latest
@@ -83,6 +88,132 @@ jobs:
       - run: make bindings
       - run: python3 scripts/test_check_package_set.py
       - run: python3 scripts/check_package_set.py
+
+  # The wrapper crate's own gates and the per-crate checks from `scripts/verify.sh`.
+  # The `bindings` and `validate` jobs operate on the root package. The subset wired here is the
+  # one `scripts/verify.sh` names as the CI split.
+  #
+  # What it proves: `biodivine-lib-sbml-py-sys` compiles and links `libpython`, its test block
+  # executes at least `PY_SYS_TEST_FLOOR` tests and all of them pass in debug and in release; its
+  # clippy and rustdoc gates are clean; the two path dependencies' tests and docs pass; the root
+  # crate's private items document cleanly; and a release's packaged file set is the one
+  # `scripts/check_package_set.py` allows.
+  # What it does NOT prove: that the `biodivine-py` extension module builds (that is the other
+  # repository's CI), nor that the interpreter the runner ships is the one a user has - the tests
+  # link whatever `python3-dev` the runner image resolves to.
+  #
+  # It fetches `biodivine-lib-xml-dom` from GitHub (tag `v0.2.0`,
+  # `biodivine-lib-sbml-py-sys/Cargo.toml`) on every run, so a GitHub outage reddens this job for a
+  # reason that is not this repository's.
+  gates:
+    name: Wrapper and library gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # `dtolnay/rust-toolchain@stable` with the same `toolchain:` input as the `bindings` job: the
+      # action ref stays `@stable` and `env.RUST_VERSION` (1.99.0) is what pins the build, so
+      # "pinned" never means `@stable` was replaced. `components: clippy` is the one addition - the
+      # action installs the toolchain with `--profile minimal` (its `action.yml`), so `cargo clippy`
+      # below would otherwise be missing; `rustdoc` ships with `rustc` and needs no component.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: clippy
+      # `python3-dev`, never a pinned `libpython3.X-dev`: the former is a meta-package that resolves
+      # to the dev package of whichever interpreter the image ships as `python3` (3.12+ on
+      # `ubuntu-latest`, 3.11 in the container these commands were measured in), while the latter
+      # installs a second interpreter that PyO3 is not building against.
+      # `actions/setup-python` is deliberately absent: the toolcache interpreter it puts on `PATH`
+      # would not match the `/usr/include/python3.X/` headers this package installs, so the probe
+      # below would (correctly) fail; and if it did not, PyO3's build script and the linker would
+      # disagree about which interpreter they build for.
+      - name: Install the Python development package
+        run: sudo apt-get update && sudo apt-get install -y python3-dev
+      # Mode (i) of a silent skip: without the headers the test block compiles away, and without
+      # the shared library the linker has nothing to link - either way `cargo test` can be green on
+      # zero tests. The `sysconfig` calls are the ones `scripts/verify.sh` uses, quoted:
+      #
+      #     python_lib=$("$PYTHON" - <<'EOF'
+      #     import os, sysconfig
+      #     directory = sysconfig.get_config_var("LIBDIR")
+      #     library = sysconfig.get_config_var("LDLIBRARY")
+      #     print(os.path.join(directory, library) if directory and library else "")
+      #     EOF
+      #     )
+      #
+      # plus the header directory PyO3's build script needs, which `verify.sh` never checks,
+      # because it wraps its tests in an `if` and reports a skip instead. Here a missing file fails
+      # the job.
+      - name: Assert the Python development files are present
+        run: |
+          python3 - <<'EOF'
+          import os, sys, sysconfig
+          include = sysconfig.get_paths()["include"]
+          directory = sysconfig.get_config_var("LIBDIR")
+          library = sysconfig.get_config_var("LDLIBRARY")
+          shared = os.path.join(directory, library) if directory and library else ""
+          missing = [path for path in (os.path.join(include, "Python.h"), shared)
+                     if not path or not os.path.exists(path)]
+          if missing:
+              print(f"::error::missing Python development files: {missing} - install python3-dev")
+              sys.exit(1)
+          print(f"python3 {sys.version.split()[0]}: headers {include}, library {shared}")
+          EOF
+      # Mode (ii) of a silent skip: the block runs but reports nothing (the `#[cfg(test)]` modules
+      # compiled away, or a filter ate them). `cargo test` is allowed to fail without aborting the
+      # step, so every assertion below runs and the log names the one that fired. Only the FIRST
+      # `running N tests` block counts: the crate prints a second one for its doctests, and that
+      # one reads 0.
+      - name: Wrapper crate tests, counted (debug and release)
+        run: |
+          set -uo pipefail
+          set +e  # the checks below assert explicitly; the shell must not abort on the first one
+          failures=0
+          for profile in "" --release; do
+            label=${profile:+release}; label=${label:-debug}
+            # Not in the working tree: the packaging gate at the end of this job reads
+            # `cargo package --list`, and a log left in the checkout would be shipped.
+            log="${RUNNER_TEMP:-/tmp}/py-sys-tests-$label.log"
+            status=0
+            # shellcheck disable=SC2086  # `$profile` is empty in debug: word splitting is the point
+            cargo test -p biodivine-lib-sbml-py-sys $profile 2>&1 | tee "$log" || status=$?
+            ran=$(sed -nE 's/^running ([0-9]+) tests?$/\1/p' "$log" | head -1)
+            passed=$(sed -nE 's/^test result: (ok|FAILED)\. ([0-9]+) passed; ([0-9]+) failed.*/\2/p' "$log" | head -1)
+            failed=$(sed -nE 's/^test result: (ok|FAILED)\. ([0-9]+) passed; ([0-9]+) failed.*/\3/p' "$log" | head -1)
+            echo "$label: ran ${ran:-0}; passed ${passed:-0}; failed ${failed:-?}; cargo exit $status"
+            if [ -z "$ran" ]; then
+              echo "::error::$label: no 'running N tests' block in the log - the test block did not execute"
+              failures=$((failures + 1))
+            elif [ "$ran" -lt "$PY_SYS_TEST_FLOOR" ]; then
+              echo "::error::$label: ran $ran tests, at least $PY_SYS_TEST_FLOOR expected - the test block did not execute, or lost tests"
+              failures=$((failures + 1))
+            elif [ "${passed:-0}" -ne "$ran" ] || [ "${failed:-1}" -ne 0 ] || [ "$status" -ne 0 ]; then
+              echo "::error::$label: tests did not pass (${passed:-0} of $ran passed, ${failed:-?} failed, cargo exit $status)"
+              failures=$((failures + 1))
+            else
+              echo "$label: $ran tests passed"
+            fi
+          done
+          exit "$failures"
+      - name: Macro crate tests
+        run: cargo test -p biodivine-lib-sbml-macros
+      - name: Test-harness crate tests
+        run: cargo test -p sbml-test-suite
+      - name: Wrapper crate lints
+        run: cargo clippy -p biodivine-lib-sbml-py-sys --all-targets -- -D warnings
+      # The per-crate docs run before the root `--document-private-items` build, which replaces
+      # `target/doc`'s copy of the root crate; nothing later in this job reads `target/doc` (the
+      # packaging check below runs `cargo package --list`), so the order is not load-bearing here.
+      # It is in `scripts/verify.sh`, where the `bindings` checks read the public inventory after.
+      - name: Per-crate documentation gates
+        run: |
+          RUSTDOCFLAGS="-D warnings" cargo doc -p biodivine-lib-sbml-py-sys --no-deps
+          RUSTDOCFLAGS="-D warnings" cargo doc -p biodivine-lib-sbml-macros --no-deps
+          RUSTDOCFLAGS="-D warnings" cargo doc -p sbml-test-suite --no-deps
+      - name: Root documentation gate, private items included
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
+      - name: Packaged file set
+        run: python3 scripts/check_package_set.py
 
   # Runs the SBML syntactic test suite with the rules this crate checks (`validated-rules.txt`):
   # the run fails when an enabled rule disagrees with the expectations of the suite. The reports

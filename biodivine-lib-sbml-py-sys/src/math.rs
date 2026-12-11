@@ -20,9 +20,11 @@ use biodivine_lib_sbml::math::{
 use biodivine_lib_sbml::xml::{SbmlObject, XmlElement, XmlProperty, XmlPropertyType, XmlWrapper};
 use biodivine_lib_xml_dom_sys::PyDocument;
 use pyo3::prelude::*;
+use pyo3::types::PyTuple;
 
 use crate::element::PyElement;
 use crate::error::value_err;
+use crate::py_hash;
 
 /// The `<math>` element: the formula of a `kineticLaw`, a rule, a constraint, an event assignment
 /// and every other formula site of the specification.
@@ -55,14 +57,6 @@ impl PyMath {
         PyMath::from(Math::new_empty(document.rust_document().clone()))
     }
 
-    /// Creates an empty `<math>` element of `document` (the `XmlDefault` constructor).
-    #[staticmethod]
-    fn default(document: &PyDocument) -> PyMath {
-        PyMath::from(<Math as biodivine_lib_sbml::xml::XmlDefault>::default(
-            document.rust_document().clone(),
-        ))
-    }
-
     /// The formula of this element as a typed node.
     ///
     /// Raises:
@@ -91,8 +85,15 @@ impl PyMath {
         self.inner.expression().map(PyMathNode::from)
     }
 
-    /// Replaces the formula of this element.
+    /// Replaces the formula of this element (the setter of the `expression` property).
+    #[setter]
     fn set_expression(&self, expression: &PyMathNode) {
+        self.inner.set_expression(expression.inner.clone());
+    }
+
+    /// Replaces the formula of this element (the method spelling of the `expression` setter).
+    #[pyo3(name = "set_expression")]
+    fn set_expression_method(&self, expression: &PyMathNode) {
         self.inner.set_expression(expression.inner.clone());
     }
 
@@ -157,6 +158,18 @@ impl PyMath {
 }
 
 /// One node of an SBML formula.
+///
+/// A node is a live view of one element of the document: reading it reads the element, and
+/// editing it (pushing a child, clearing the children) edits the document.
+///
+/// The `MathNode` constructors (`ci`, `integer`, `apply`, ...) create *detached* elements: they
+/// belong to the document but are not in the formula tree until they are pushed into a parent.
+///
+/// Two nodes compare by the element they describe, so two reads of the same element are equal
+/// while two separately built nodes with the same content are not (they are two elements). A
+/// node is deliberately **not hashable**: it is a mutable view, and a set of nodes would be a set
+/// of element handles, not a set of formulas. Compare and store `str(node)` or `node.element`
+/// instead.
 #[pyclass(name = "MathNode", module = "biodivine_sys.sbml", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyMathNode {
@@ -182,12 +195,6 @@ impl PyMathNode {
     #[getter]
     fn element(&self) -> PyElement {
         PyElement::from(self.inner.xml_element().element().clone())
-    }
-
-    /// The XML element of this node, as a new handle.
-    #[pyo3(name = "into_element")]
-    fn element_copy(&self) -> PyElement {
-        PyElement::from(self.inner.clone().into_element().element().clone())
     }
 
     /// What this node is: the element name, as a `MathNodeKind`.
@@ -255,20 +262,14 @@ impl PyMathNode {
         self.inner.element_name()
     }
 
-    /// A copy of this node (the copy is a handle to the same element).
-    fn clone(&self) -> PyMathNode {
-        PyMathNode::from(self.inner.clone())
-    }
-
     /// An `<apply>` element: `operator` applied to `arguments`.
     ///
     /// `operator` is either a built-in operator of the subset (`MathOperator.PLUS`, ...) or any
-    /// node, which is what the general `apply_with` form accepts.
+    /// node (a `csymbol`, a `ci`, ...), which is the general form of an `<apply>`.
     ///
     /// Raises:
     ///     TypeError: if `operator` is neither a `MathOperator` nor a `MathNode`.
     #[staticmethod]
-    #[pyo3(signature = (document, operator, arguments))]
     fn apply(
         document: &PyDocument,
         operator: &Bound<'_, PyAny>,
@@ -292,21 +293,6 @@ impl PyMathNode {
         }
         Err(pyo3::exceptions::PyTypeError::new_err(
             "expected a MathOperator or a MathNode as the operator of an apply",
-        ))
-    }
-
-    /// An `<apply>` element whose operator is any node (a `csymbol`, a `ci`, ...).
-    #[staticmethod]
-    #[pyo3(signature = (document, operator, arguments))]
-    fn apply_with(
-        document: &PyDocument,
-        operator: &PyMathNode,
-        arguments: Vec<PyMathNode>,
-    ) -> PyMathNode {
-        PyMathNode::from(MathNode::apply_with(
-            document.rust_document().clone(),
-            operator.inner.clone(),
-            arguments.into_iter().map(|it| it.inner.clone()),
         ))
     }
 
@@ -482,7 +468,6 @@ impl PyMathNode {
 
     /// A `<semantics>` element over `body` with the given annotations.
     #[staticmethod]
-    #[pyo3(signature = (document, body, annotations))]
     fn semantics(
         document: &PyDocument,
         body: &PyMathNode,
@@ -533,7 +518,8 @@ impl PyMathNode {
 ///
 /// The class is also the namespace of the names: every element kind of the subset is an attribute of
 /// it (`MathNodeKind.CI`, `MathNodeKind.PLUS`, ...), so a Python caller compares
-/// `node.kind == MathNodeKind.PI` instead of a string literal.
+/// `node.kind == MathNodeKind.PI` instead of a string literal. A value class: it compares by value
+/// and is hashable.
 #[pyclass(
     name = "MathNodeKind",
     module = "biodivine_sys.sbml",
@@ -582,12 +568,6 @@ impl PyMathNodeKind {
         self.is_declared
     }
 
-    /// Whether the element named `name` is one of the declared element kinds.
-    #[staticmethod]
-    fn is_declared_name(name: &str) -> bool {
-        DECLARED_KINDS.contains(&name)
-    }
-
     fn __str__(&self) -> &'static str {
         self.element_name
     }
@@ -595,13 +575,18 @@ impl PyMathNodeKind {
     fn __repr__(&self) -> String {
         format!("MathNodeKind({})", self.element_name)
     }
+
+    fn __hash__(&self) -> isize {
+        py_hash(&(self.element_name, self.is_declared))
+    }
 }
 
 /// One of the operators of the MathML subset SBML allows in an `<apply>`.
 ///
-/// The class is the namespace of the operator names (`MathOperator.PLUS` is `"plus"`), and the
-/// static methods answer the questions the Rust enumeration answers: the name, the operator of a
-/// name, and the arity.
+/// The class is the namespace of the operator names (`MathOperator.PLUS` is `"plus"`), and it
+/// answers the questions the Rust enumeration answers: `name` and `arity` are attributes, and
+/// `from_name` turns a name back into an operator. A value class: two operators with the same name
+/// are equal, and it is hashable.
 #[pyclass(
     name = "MathOperator",
     module = "biodivine_sys.sbml",
@@ -621,25 +606,22 @@ impl PyMathOperator {
         self.inner.name()
     }
 
-    /// The arity the specification gives this operator.
+    /// The arity the specification gives this operator, as a `MathArity` value.
     #[getter]
-    fn arity(&self) -> &'static str {
-        match self.inner.arity() {
-            MathArity::Unary => "unary",
-            MathArity::Binary => "binary",
-            MathArity::UnaryOrBinary => "unary_or_binary",
-            MathArity::Nary => "nary",
-        }
+    fn arity(&self) -> PyMathArity {
+        self.inner.arity().into()
     }
 
-    /// Every operator of the subset, as a list of `MathOperator` values.
+    /// Every operator of the subset, as a tuple of `MathOperator` values.
     #[classattr]
     #[pyo3(name = "ALL")]
-    fn all() -> Vec<PyMathOperator> {
-        MathOperator::ALL
-            .iter()
-            .map(|operator| PyMathOperator { inner: *operator })
-            .collect()
+    fn all(py: Python<'_>) -> PyResult<Bound<'_, PyTuple>> {
+        PyTuple::new(
+            py,
+            MathOperator::ALL
+                .iter()
+                .map(|operator| PyMathOperator { inner: *operator }),
+        )
     }
 
     /// The operator with the element name `name`, or `None` when the subset has no such operator.
@@ -664,9 +646,15 @@ impl PyMathOperator {
     fn __eq__(&self, other: &PyMathOperator) -> bool {
         self.inner == other.inner
     }
+
+    fn __hash__(&self) -> isize {
+        py_hash(&self.inner)
+    }
 }
 
 /// One of the constant elements of the MathML subset SBML allows (`<pi/>`, `<true/>`, ...).
+///
+/// A value class: two constants with the same element name are equal, and it is hashable.
 #[pyclass(
     name = "MathConstant",
     module = "biodivine_sys.sbml",
@@ -686,14 +674,16 @@ impl PyMathConstant {
         self.inner.name()
     }
 
-    /// Every constant of the subset, as a list of `MathConstant` values.
+    /// Every constant of the subset, as a tuple of `MathConstant` values.
     #[classattr]
     #[pyo3(name = "ALL")]
-    fn all() -> Vec<PyMathConstant> {
-        MathConstant::ALL
-            .iter()
-            .map(|constant| PyMathConstant { inner: *constant })
-            .collect()
+    fn all(py: Python<'_>) -> PyResult<Bound<'_, PyTuple>> {
+        PyTuple::new(
+            py,
+            MathConstant::ALL
+                .iter()
+                .map(|constant| PyMathConstant { inner: *constant }),
+        )
     }
 
     /// The constant with the element name `name`, or `None` when the subset has no such constant.
@@ -718,9 +708,15 @@ impl PyMathConstant {
     fn __eq__(&self, other: &PyMathConstant) -> bool {
         self.inner == other.inner
     }
+
+    fn __hash__(&self) -> isize {
+        py_hash(&self.inner)
+    }
 }
 
 /// One of the SBML symbols a `<csymbol>` element can refer to.
+///
+/// A value class: two symbols with the same definition URL are equal, and it is hashable.
 #[pyclass(
     name = "MathSymbol",
     module = "biodivine_sys.sbml",
@@ -740,14 +736,16 @@ impl PyMathSymbol {
         self.inner.definition_url()
     }
 
-    /// Every symbol of the subset, as a list of `MathSymbol` values.
+    /// Every symbol of the subset, as a tuple of `MathSymbol` values.
     #[classattr]
     #[pyo3(name = "ALL")]
-    fn all() -> Vec<PyMathSymbol> {
-        MathSymbol::ALL
-            .iter()
-            .map(|symbol| PyMathSymbol { inner: *symbol })
-            .collect()
+    fn all(py: Python<'_>) -> PyResult<Bound<'_, PyTuple>> {
+        PyTuple::new(
+            py,
+            MathSymbol::ALL
+                .iter()
+                .map(|symbol| PyMathSymbol { inner: *symbol }),
+        )
     }
 
     /// The symbol with the definition URL `url`, or `None` when the subset has no such symbol.
@@ -763,9 +761,16 @@ impl PyMathSymbol {
     fn __eq__(&self, other: &PyMathSymbol) -> bool {
         self.inner == other.inner
     }
+
+    fn __hash__(&self) -> isize {
+        py_hash(&self.inner)
+    }
 }
 
-/// The arity of an operator.
+/// The arity of an operator: how many arguments it takes.
+///
+/// A value class: `MathArity.UNARY == MathArity.UNARY` holds, and it is hashable, so it can be a
+/// dictionary key or a set member. `MathOperator.arity` returns one of these.
 #[pyclass(
     name = "MathArity",
     module = "biodivine_sys.sbml",
@@ -784,30 +789,28 @@ impl PyMathArity {
     #[classattr]
     #[pyo3(name = "UNARY")]
     fn unary() -> PyMathArity {
-        PyMathArity { name: "unary" }
+        MathArity::Unary.into()
     }
 
     /// An operator that takes exactly two arguments.
     #[classattr]
     #[pyo3(name = "BINARY")]
     fn binary() -> PyMathArity {
-        PyMathArity { name: "binary" }
+        MathArity::Binary.into()
     }
 
     /// An operator that takes one or two arguments.
     #[classattr]
     #[pyo3(name = "UNARY_OR_BINARY")]
     fn unary_or_binary() -> PyMathArity {
-        PyMathArity {
-            name: "unary_or_binary",
-        }
+        MathArity::UnaryOrBinary.into()
     }
 
     /// An operator that takes any number of arguments, including none.
     #[classattr]
     #[pyo3(name = "NARY")]
     fn nary() -> PyMathArity {
-        PyMathArity { name: "nary" }
+        MathArity::Nary.into()
     }
 
     fn __str__(&self) -> &'static str {
@@ -816,6 +819,22 @@ impl PyMathArity {
 
     fn __repr__(&self) -> String {
         format!("MathArity({})", self.name)
+    }
+
+    fn __hash__(&self) -> isize {
+        py_hash(&self.name)
+    }
+}
+
+impl From<MathArity> for PyMathArity {
+    fn from(arity: MathArity) -> Self {
+        let name = match arity {
+            MathArity::Unary => "unary",
+            MathArity::Binary => "binary",
+            MathArity::UnaryOrBinary => "unary_or_binary",
+            MathArity::Nary => "nary",
+        };
+        PyMathArity { name }
     }
 }
 
@@ -872,11 +891,6 @@ impl PySbmlUnits {
     /// The raw text of the `units` attribute, or `None` when it is not set.
     fn get_raw(&self) -> Option<String> {
         XmlProperty::get_raw(&self.units_view())
-    }
-
-    /// The value of the `units` attribute, or a message when it cannot be read.
-    fn get_checked(&self) -> PyResult<Option<String>> {
-        XmlProperty::get_checked(&self.units_view()).map_err(value_err)
     }
 
     /// Sets the `units` attribute from a value (the `OptionalXmlProperty` form).
@@ -939,23 +953,3 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
     Ok(())
 }
-
-/// The local names of the declared element kinds of the subset (the wrapper types of the library).
-const DECLARED_KINDS: [&str; 16] = [
-    "math",
-    "apply",
-    "bvar",
-    "ci",
-    "cn",
-    "csymbol",
-    "degree",
-    "lambda",
-    "logbase",
-    "otherwise",
-    "piece",
-    "piecewise",
-    "semantics",
-    "sep",
-    "annotation",
-    "annotation-xml",
-];

@@ -76,7 +76,9 @@ class Item:
     python: str = ""
     reason: str = ""
     rule: str = ""
-    #: Doc-comment summary line, used for the `reason` of a bound row when nothing better exists.
+    #: The item's own doc comment as plain text (paragraphs separated by a blank line), which is the
+    #: summary line of a type and the whole comment of a member. The generator renders it as the
+    #: docstring of the members it cannot describe better than the Rust API does.
     doc: str = ""
 
     @property
@@ -115,8 +117,8 @@ def read_text(path: str) -> str:
         return handle.read()
 
 
-def strip_html(text: str) -> str:
-    text = re.sub(r"<[^>]+>", "", text)
+def unescape_html(text: str) -> str:
+    """Decodes the character entities rustdoc writes into prose."""
     for entity, char in (
         ("&lt;", "<"),
         ("&gt;", ">"),
@@ -126,7 +128,26 @@ def strip_html(text: str) -> str:
         ("&nbsp;", " "),
     ):
         text = text.replace(entity, char)
+    return text
+
+
+def strip_html(text: str) -> str:
+    text = unescape_html(re.sub(r"<[^>]+>", "", text))
     return re.sub(r"\s+", " ", text).strip()
+
+
+def strip_html_lines(text: str) -> str:
+    """`strip_html`, but keeping the line breaks the doc comment was written with.
+
+    A doc comment is prose wrapped by hand, and the wrapping is the author's: a paragraph reflowed by
+    the parser would be one long line in the generated source (and would flatten a list or a fenced
+    example). Only the indentation is removed, so what comes out is the source's own line structure.
+    """
+    lines = [
+        re.sub(r"\s+", " ", line).strip()
+        for line in unescape_html(re.sub(r"<[^>]+>", "", text)).splitlines()
+    ]
+    return "\n".join(line for line in lines if line)
 
 
 def module_of(doc_root: str, directory: str) -> str:
@@ -242,6 +263,32 @@ MEMBER_HEADER = re.compile(
     r'([A-Za-z_0-9]+)"[^>]*>',
 )
 CODE_HEADER = re.compile(r'<h[34] class="code-header">(.*?)</h[34]>', re.S)
+#: The doc comment of one member: rustdoc renders it in a `docblock` div inside the member's own
+#: `<details>` block, right after the signature's closing `</section>` tag.
+MEMBER_DOCBLOCK = re.compile(
+    r'</summary>\s*<div class="docblock">(.*?)</div>\s*</details>', re.S
+)
+#: One paragraph of a docblock. A docblock is a sequence of `<p>` elements; a nested block (a code
+#: example, a list) is not a paragraph and is left out, which keeps the text prose instead of an HTML
+#: fragment.
+DOCBLOCK_PARAGRAPH = re.compile(r"<p>(.*?)</p>", re.S)
+
+
+def member_doc(segment: str) -> str:
+    """The doc comment of a member, as plain text with one paragraph per line group.
+
+    Paragraphs are separated by a blank line. The HTML is stripped, so an intra-doc link keeps its
+    text and loses its target: what a reader of the generated Python docstring needs is the sentence,
+    not the Rust path it points at.
+    """
+    # Split at this signature's close before matching. An undocumented member can end here,
+    # and looking for a later summary would pick up a sibling's documentation.
+    _, _, after_signature = segment.partition("</section>")
+    match = MEMBER_DOCBLOCK.match(after_signature)
+    if match is None:
+        return ""
+    paragraphs = [strip_html_lines(it) for it in DOCBLOCK_PARAGRAPH.findall(match.group(1))]
+    return "\n\n".join(it for it in paragraphs if it)
 
 
 def enclosing_type_name(impl_header: str) -> str:
@@ -309,6 +356,7 @@ def parse_members(doc_root: str, item: Item) -> list[Item]:
                     signature=signature,
                     impl_trait=normalize_trait(trait),
                     owner=owner,
+                    doc=member_doc(body[member.end() : member.end() + 20000]),
                 )
             )
     return members
@@ -804,10 +852,10 @@ RULES: list[Rule] = [
         "a generic subtype lookup",
         "not bound",
         "- (the subtype class carries the same cast)",
-        "`try_downcast::<Sub>()`, `downcast::<Sub>()`, `cast_from_sub::<Sub>()` and "
-        "`is_instance::<Sub>()` take the target type as a Rust type parameter, which a Python value "
-        "cannot supply. The same operations are the non-generic `try_cast_from_super` / `upcast` of "
-        "the subtype class (rule `subtype-cast`), so no capability is lost.",
+        "`try_downcast::<Sub>()`, `downcast::<Sub>()` and `is_instance::<Sub>()` take the target "
+        "type as a Rust type parameter, which a Python value cannot supply. The same operations are "
+        "the non-generic `try_cast_from_super` / `cast_from_super` / `upcast` of the subtype class "
+        "(rule `subtype-cast`), so no capability is lost.",
         lambda item: item.impl_trait == "XmlSupertype",
     ),
     Rule(
@@ -834,7 +882,7 @@ RULES: list[Rule] = [
         "<Owner>.<name>",
         "An inherent method of a type the binding exposes as a class (`MathNode`, `MathNodeKind`, "
         "`MathOperator`, `MathConstant`, `MathSymbol`, `SbmlUnits`, `RuleSet`, `RuleDescriptor`, "
-        "`SbmlIssue`, `ExtensionError`): it becomes a method or a classmethod of that class.",
+        "`SbmlIssue`): it becomes a method or a classmethod of that class.",
         lambda item: item.kind in {"method", "associatedconstant"}
         and not item.impl_trait
         and owner_is(
@@ -971,8 +1019,8 @@ RULES: list[Rule] = [
         "a namespace constant",
         "bound",
         "module constant",
-        "The namespace prefixes and URLs are data an extension needs; they are module-level "
-        "constants of the Python module, as `(prefix, url)` strings.",
+        "The namespace prefixes are data an extension needs; they are module-level constants of "
+        "the Python module, as `(prefix, url)` pairs (the URL is the pair's second element).",
         lambda item: item.kind == "constant" and item.path.rpartition("::")[2].startswith(("NS_", "URL_")),
     ),
     Rule(
@@ -1090,9 +1138,9 @@ RULES: list[Rule] = [
         "a variant of the extension error",
         "not bound",
         "- (the class exposes the questions, not the variants)",
-        "The variants carry data and are built by the library when a cast fails; a Python caller "
-        "asks `ExtensionError.package` and `ExtensionError.is_not_declared` instead of comparing "
-        "variants.",
+        "The variants carry data and are built by the library when a cast fails; no Python value "
+        "is one of them, and the cast error itself is not bound either (its failure reaches "
+        "Python as the `ValueError` of `Sbml.activate_package`).",
         lambda item: item.kind == "variant"
         and owner_is(item, "ExtensionError"),
     ),
@@ -1130,8 +1178,10 @@ RULES: list[Rule] = [
         "`SbmlUnits`",
         "bound",
         "`SbmlUnits`",
-        "The unit conversion helpers of an SBML document (`convert_to_si`, `is_consistent`), as a "
-        "class holding the element they read.",
+        "The `units` attribute of a MathML `cn` element, as a property view: it reads the attribute "
+        "by local name and writes the prefixed `sbml:units` spelling, and the class holds the "
+        "element it reads. Python gets the property surface (`get`, `set`, `set_raw`, `get_raw`, "
+        "`is_set`, `clear`) and that element.",
         lambda item: item.path.rpartition("::")[2].split("::")[0] == "SbmlUnits"
         or "::SbmlUnits::" in f"::{item.path}::",
     ),
@@ -1139,11 +1189,12 @@ RULES: list[Rule] = [
         "extension-error",
         "the extension surface",
         "bound",
-        "`ExtensionError` / `activate_package` / `is_package_namespace_of`",
-        "The published surface an SBML package needs: the cast error with its package name and "
-        "`is_not_declared`, package activation and the namespace predicates. The trait-based half "
-        "(`ExtensionOf`, `ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rule "
-        "`R-trait`/`R-blanket-cast`) and `validate_with` is not bound at all (rule `R-validate-with`).",
+        "`activate_package` / `is_package_namespace_of`",
+        "The extension surface a Python caller can use: activating a package in a document and "
+        "the namespace predicates. The cast error is not bound (it had no constructor and no "
+        "producer, so a caller could never hold one) and the trait-based half (`ExtensionOf`, "
+        "`ExtensionCast`, `ExtensionValidation`) is Rust-only by nature (rule "
+        "`R-trait`/`R-blanket-cast`); `validate_with` is not bound at all (rule `R-validate-with`).",
         lambda item: owner_is(item, "ExtensionError") or item.path.rpartition("::")[2] == "ExtensionError",
     ),
     Rule(
@@ -1413,11 +1464,178 @@ EXCEPTIONS: dict[str, tuple[str, str, str]] = {
         "The Rust accessor is `xml_element` (the `XmlWrapper` name), while every object class of "
         "the bindings exposes the element as `element`; the class keeps that one spelling.",
     ),
-    "Sbml::try_for_child": ("bound", "`Sbml.try_for_child()`", "The document of a child object."),
+    "Sbml::try_for_child": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: "
+        "`Sbml.try_for_child_element(child.element)` is the same lookup.",
+    ),
     "Sbml::try_for_child_element": (
         "bound",
         "`Sbml.try_for_child_element()`",
         "The document of a child element.",
+    ),
+    # CS-29: a second spelling of a name the binding already exposes. The library item stays
+    # public in every row; only the wrapper's duplicate is gone.
+    "extension::ExtensionError": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: the extension surface "
+        "Python can use is `Sbml.activate_package` (which raises `ValueError` for the same "
+        "failures) and `is_package_namespace_of`, and the class has neither a constructor nor "
+        "a producer, so no Python value could ever be of it.",
+    ),
+    "extension::ExtensionError::package": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `ExtensionError` itself "
+        "is not bound, and the failure it described is the `ValueError` message of "
+        "`Sbml.activate_package`.",
+    ),
+    "extension::ExtensionError::is_not_declared": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `ExtensionError` itself "
+        "is not bound, and `Sbml.declares_package` / `Sbml.declares_modelled_package` answer "
+        "the same question about a document.",
+    ),
+    "URL_SBML_CORE": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_SBML_CORE[1]` is "
+        "the same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_MATHML": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_MATHML[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_XSI": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_XSI[1]` is the same "
+        "URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_HTML": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_HTML[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_EMPTY": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_EMPTY[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_FBC": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_FBC[1]` is the same "
+        "URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_LAYOUT": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_LAYOUT[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_QUAL": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_QUAL[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_COMP": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_COMP[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_GROUPS": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_GROUPS[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_REQ": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_REQ[1]` is the same "
+        "URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_MULTI": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_MULTI[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_DISTRIB": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_DISTRIB[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_DYN": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_DYN[1]` is the same "
+        "URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_PACKAGE_ARRAYS": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_ARRAYS[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "Sbml::root": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `Sbml.element` is the "
+        "same element.",
+    ),
+    "math::MathNode::into_element": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `MathNode.element` is "
+        "the same element.",
+    ),
+    "math::Math::default": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: "
+        "`Math.new_empty(document)` is the same constructor.",
+    ),
+    "RuleSet::new": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `RuleSet(descriptors)` "
+        "is the same constructor.",
+    ),
+    "RuleSet::len": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `len(rule_set)` is the "
+        "same length.",
+    ),
+    "math::MathNode::apply_with": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: "
+        "`MathNode.apply(document, operator, arguments)` accepts a node as the operator.",
+    ),
+    "math::SbmlUnits::get_checked": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `SbmlUnits.get()` "
+        "performs the same call (the two bodies were identical).",
+    ),
+    "qual::get_outputs_from_transition": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `Transition.outputs` is "
+        "the same list (`transition.outputs or []` when the element is absent).",
     ),
     "util::assert_docs": ("not bound", "-", "A test helper; it is `pub` only for the crate's tests."),
 }

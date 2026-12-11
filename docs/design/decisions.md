@@ -4,7 +4,7 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
-The decisions are numbered `D1` to `D14`, and the other ten sections, numbered `M1` to `M10`, are
+The decisions are numbered `D1` to `D19`, and the other ten sections, numbered `M1` to `M10`, are
 the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
 can be cited by its number in a review or in a commit message.
 
@@ -690,3 +690,132 @@ The typed layer therefore describes the union, because which of the names a docu
 question about the document's version and is answered by the rules rather than by the types. The two
 MathML modules of the specification agree with that reading: `sbml-mathml-v2.rng` includes
 `mml-l3v2functions.rng`, which is where the five names are defined, and `sbml-mathml.rng` does not.
+
+## D15 - The list iterator is opaque, and the list still iterates by reference
+
+`XmlList::iter` returns `impl Iterator<Item = Type> + '_` rather than a named iterator type. The
+concrete type stays a `pub` declaration in a private module, so it has no public path and no caller
+can write it down (#87). The reason is that a return type is a promise: every method of a named type
+enters the public surface, has to be classified in `BINDINGS.md`, and cannot be removed without a
+breaking change - while the only thing `iter` promises is an iterator over the list's items, which is
+exactly what the signature now says.
+
+What the opaque type does not take away is the two things a caller needs from a list. Iteration by
+reference is unchanged: `for item in &list` goes through `IntoIterator`, whose `IntoIter` is still the
+concrete type, so the exact length of an *iterator* stays reachable as `(&list).into_iter().len()`
+(that type implements `ExactSizeIterator`), even though `list.iter().len()` no longer is. And nothing
+in the crate read the length of an iterator - only the length of a list, which is `XmlList::len` - so
+the cost falls on a caller outside the crate who named the iterator type in a signature of their own;
+such a caller returns `impl Iterator` in turn, which is what the crate now does.
+
+The alternative - name the type and re-export it - was rejected because it buys nothing. The iterator
+holds a snapshot of the child elements, and its whole behaviour is `Iterator`, `size_hint` and `len`;
+a named type that carries no capability of its own costs a manifest row, a reason, and a compatibility
+promise that the crate would have to keep.
+
+## D16 - The one convenience the supertype trait does not need
+
+`XmlSupertype` offered four provided methods: `try_downcast` and `is_instance` answer "is this value
+really a `Sub`?", `downcast` answers the same question by panicking on `None`, and `cast_from_sub`
+answered "this `Sub` as `Self`" - by calling `value.upcast()`. The last one is not a question about
+the supertype at all: it is the one direction that is always valid, and it is answered by
+`XmlSubtype::upcast`, which is where a reader who has a subtype and wants its supertype looks first.
+`cast_from_sub` was a second name for that call, reachable only through the supertype's trait, and
+nothing in the crate used it (`grep -rn cast_from_sub src/` was one hit: the definition).
+
+What removing it buys is that the two traits now say what they are. A subtype answers `upcast`, and
+a supertype answers the two questions that need a runtime check, so a reader who has a supertype and
+wants a subtype is not offered a third spelling of the direction that cannot fail. The capability is
+unchanged and stays bound in Python: every subtype class carries `upcast()`, which is what
+`cast_from_sub` computed, and the manifest loses the twelve `not bound` rows that asked why a cast
+with a Rust type parameter is not a Python call.
+
+The cost is a breaking change for a caller who wrote `Model::cast_from_sub(&species)`, which is now
+`species.upcast()`: no such caller exists in this crate, and the crate is unreleased, so the change
+is free today and expensive after 0.1.0 ships. That is the whole reason it is taken now rather than
+noted as a tidy-up (register #3, #26).
+
+## D17 - A manifest row is a promise the wrappers must keep
+
+`BINDINGS.md` and `src/generated/` are two renderings of one inventory: the table says, for every
+public item of the library, whether the bindings expose it and under which Python name, and the
+wrappers are generated from the same rows. Nothing in that pair is checked by reading it, so the two
+directions need a mechanism each. The table's direction is `public_surface.py --check` (the file is
+byte-for-byte what the inventory renders), and the wrappers' direction used to be only the crate's own
+test: a member the generator could not express was *printed* - `unsupported members: 2` - and the run
+still exited 0. A `bound` row could therefore name a Python member that no wrapper defines, and the
+only thing that noticed was `bindings_manifest::every_bound_name_resolves`, which was red on the tree
+this review found - a test that is easy to read past when the gate beside it prints `checked 16 files`
+and exits 0.
+
+The mechanism is now part of the generator: a member it cannot express stops the run before it
+writes anything, and the run says which member it is and what the two ways out are. The first is a
+shape in the generator - which is what the two `associations` accessors of `<and>` and `<or>` needed,
+a bare `XmlList<T>` return the script had no branch for while the parameter side of the same script
+already converted `XmlList<T>` and 511 generated child accessors already handed out the same
+`SbmlList`. The second is an explicit exception in `public_surface.py` with a reason, which turns the
+row into `not bound` and removes it from the generator's obligations; `--report` lists the members
+without failing, so the list can be inspected while the decision is made.
+
+What this buys is that the manifest is true in both directions on every commit rather than on the
+commits where somebody ran the test: a rule the table calls *bound* has a wrapper, and a member
+without a wrapper has a row that says why. The cost is that a new member the generator does not
+understand is now a failing gate instead of a line of output, which is the point - the line of output
+is what a release reads past (register #74, #154, #173).
+
+## D18 - A wrapper compares by identity, a value compares by value, and only the value classes are frozen
+
+The Python layer has two kinds of class, and their equality says which is which. A *document
+handle* - `Sbml`, `Math`, and every generated object class - stands for an element of an editable
+tree: it defines no `__eq__`, so Python compares and hashes it by object identity. Two reads of the
+same element are therefore two unequal wrappers, while `a.element == b.element` compares the XML
+elements themselves and is `True`. `MathNode` is the one handle that compares by its element, and
+it is deliberately not hashable: it is a mutable view, and a set of nodes would be a set of element
+handles rather than a set of formulas. The *value classes* (`MathOperator`, `MathArity`,
+`MathConstant`, `MathSymbol`, `MathNodeKind`, `RuleKind`, `SbmlIssueSeverity`) compare by the Rust
+value they wrap and are hashable, so they work as dictionary keys and set members.
+
+The `frozen` flag follows the same split, measured: of the 134 registered classes 23 are frozen,
+the 12 generated enum classes and 11 hand-written classes (`grep -rn frozen
+biodivine-lib-sbml-py-sys/src/`). Seven of the eleven are the hashable value classes above
+(`MathNodeKind`, `MathOperator`, `MathConstant`, `MathSymbol`, `MathArity`, `RuleKind`,
+`SbmlIssueSeverity`); the other four (`SbmlList`, `SbmlIssue`, `RuleDescriptor`, `RuleSet`) are
+frozen because they are immutable views or report values, not because they are hashable. `Sbml`,
+`Math`, `MathNode` and the 107 generated document-object wrappers are not frozen. A frozen class
+refuses attribute assignment on its instances, which is what a value wants. It does not protect
+the class object itself: `setattr(CnType, "AMPERE", 1)` succeeds on a frozen class, so `frozen` is
+an instance-level promise, not immutability of the type.
+
+What the split buys is a predictable answer to "is this the same thing?" for a user: handles are
+the same when they are the same object (or when their `.element` is), and values are the same when
+they denote the same thing. It costs one exception to learn - `MathNode` compares by element but
+cannot be hashed - which its class docstring states. `SbmlList.__contains__` checks whether the
+element of a wrapper has the list element as its immediate parent. That works even when the caller
+holds a different wrapper for the same element.
+
+## D19 - The four-crate version ladder is one number, and the macros crate is published first
+
+The repository is four crates: the root `biodivine-lib-sbml`, `sbml-macros` (published as
+`biodivine-lib-sbml-macros`, because the short name is taken), and the two that are development
+tooling and never published - `biodivine-lib-sbml-py-sys` and `sbml-test-suite`. The root crate
+depends on the macros crate by path *and* version (`sbml-macros = { package = ..., path =
+"sbml-macros", version = "..." }` in `[dependencies]`). The path is dropped from the published
+manifest and the requirement stays, so a consumer of the release resolves the macros crate from
+crates.io: the version in the root manifest and the version in `sbml-macros/Cargo.toml` are one
+number written twice, and a release is the only moment they are separated. If they drift, the
+published root crate was tested against the macros of this checkout and resolves another one - a
+proc-macro is compile-time code, so the failure is a build error in a downstream crate, not a
+wrong answer here.
+
+The order follows from the same edge: `sbml-macros` must be published **before** the root crate, at
+exactly the version the root crate requires, because the registry rejects a publish whose
+dependency version does not exist. `.github/workflows/release.yml` states this where a releaser
+reads it, and the shared release workflow publishes only the root package, so the macros crate is
+published by hand from its directory. A release that changes only the root crate reuses the
+published macros version and keeps the requirement as it is.
+
+`scripts/check_package_set.py` verifies that the root dependency names the package declared in
+`sbml-macros/Cargo.toml` and that its path resolves to that directory. It compares the version
+requirement with the version in the macros manifest and checks `publish = false` in the wrapper
+and harness manifests. The packaging check runs in CI's `gates` job. A version bump changes both
+manifests, and the gate reports which versions differ.

@@ -156,6 +156,76 @@ impl<T: XmlPropertyType> RequiredXmlProperty<T> for RequiredProperty<'_, T> {}
 impl<T: XmlPropertyType> OptionalXmlProperty<T> for OptionalDynamicProperty<'_, T> {}
 impl<T: XmlPropertyType> OptionalXmlProperty<T> for OptionalProperty<'_, T> {}
 
+/// Writes the attribute name and the tag of the element it belongs to.
+///
+/// The value is deliberately not read: reading a property can fail (a malformed value), and a
+/// `Debug` implementation has to be infallible. The namespace is not printed either - this accessor
+/// is always in no namespace, which is the point of the type - so the output ends with `..`.
+///
+/// The implementation is hand-written rather than derived: a derived one would require
+/// `T: Debug`, and `T` is the *value* type of the attribute, which has nothing to do with whether
+/// the accessor can be printed.
+impl<T: XmlPropertyType> std::fmt::Debug for DynamicProperty<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DynamicProperty")
+            .field("element", &self.element.tag_name())
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Writes the attribute name and the tag of the element it belongs to.
+///
+/// See [`DynamicProperty`]'s implementation for why these are hand-written.
+impl<T: XmlPropertyType> std::fmt::Debug for Property<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Property")
+            .field("element", &self.element.tag_name())
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Writes the name of the wrapper and the property view it holds.
+///
+/// See [`DynamicProperty`]'s implementation for why these are hand-written.
+impl<T: XmlPropertyType> std::fmt::Debug for OptionalDynamicProperty<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("OptionalDynamicProperty")
+            .field(&self.0)
+            .finish()
+    }
+}
+
+/// Writes the name of the wrapper and the property view it holds.
+///
+/// See [`DynamicProperty`]'s implementation for why these are hand-written.
+impl<T: XmlPropertyType> std::fmt::Debug for RequiredDynamicProperty<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("RequiredDynamicProperty")
+            .field(&self.0)
+            .finish()
+    }
+}
+
+/// Writes the name of the wrapper and the property view it holds.
+///
+/// See [`DynamicProperty`]'s implementation for why these are hand-written.
+impl<T: XmlPropertyType> std::fmt::Debug for OptionalProperty<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("OptionalProperty").field(&self.0).finish()
+    }
+}
+
+/// Writes the name of the wrapper and the property view it holds.
+///
+/// See [`DynamicProperty`]'s implementation for why these are hand-written.
+impl<T: XmlPropertyType> std::fmt::Debug for RequiredProperty<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("RequiredProperty").field(&self.0).finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::core::sbase::sid;

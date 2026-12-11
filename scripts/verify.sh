@@ -24,6 +24,14 @@
 #     `.crate` would carry instead of what the checkout contains. It needs no registry lookup and no
 #     build: `cargo package --list` resolves the set from the manifest alone, so a dirty checkout and
 #     a machine with no network are both fine.
+#   * CI runs a named subset of these gates, not this file: the `gates` job of
+#     `.github/workflows/build.yml` runs the wrapper crate's tests in both profiles (counted), its
+#     clippy and rustdoc gates, the two path dependencies' tests and docs, the private-items doc
+#     build and `scripts/check_package_set.py`. What stays local-only: the release-profile repeats
+#     of the root gates, the examples (their CI counterpart is issue #92), and the specification
+#     gates, which need the second checkout. A full run takes 12 to 16 minutes, carried by the
+#     cargo builds rather than by the Python gates; without a specification checkout it skips two
+#     gates (29 invocations of 31).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -186,7 +194,8 @@ else
 fi
 
 # --- packaged file set ------------------------------------------------------------------------
-# The `.crate` is what a reader downloads, and no other gate of this file reads its file set.
+# The `.crate` is what a reader downloads, and no other gate of this file reads its file set. The
+# `gates` job of `.github/workflows/build.yml` runs this same command in CI.
 # `scripts/check_package_set.py` runs `cargo package --list` (--allow-dirty, because a release is
 # prepared on a dirty checkout) and holds the set to three lists and one rule: an allow list of the
 # eleven top-level entries a released crate may carry, a deny list of the repository's development

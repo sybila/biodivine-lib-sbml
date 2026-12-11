@@ -5,8 +5,11 @@ The object model uses thin `XmlElement` wrapper classes whose generated members 
 shapes, including attribute accessors, child accessors, constructors, identity checks and casts.
 Writing them by hand would be thousands of near-identical
 methods whose only variation is a type name; generating them from the same inventory that
-`BINDINGS.md` is generated from keeps the two in step. Generation fails when it encounters a member
-it cannot express. Document intentional exceptions in `public_surface.py` with their reasons.
+`BINDINGS.md` is generated from keeps the two in step by construction: a member that the table calls
+*bound* is generated, and a member the generator cannot express stops the run - it is reported, and
+the exit status is non-zero until the member is either given a shape here or moved to the
+explicit-exception list of `public_surface.py`, where it carries a reason. `--report` lists the
+members it cannot express without failing, which is what a reviewer reading the inventory wants.
 
 Usage, from the repository root:
 
@@ -26,6 +29,7 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 from dataclasses import dataclass, field
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -333,6 +337,14 @@ class Generator:
         )
         SUBTYPE_SUPERS.clear()
         SUBTYPE_SUPERS.update(read_inheritance(ps.DEFAULT_SRC))
+        #: The classes with a constructor of their own (`new`/`new_empty` bound). A list over a
+        #: supertype without one accepts only the supertype object, so its docstring must say how
+        #: to write it instead of promising that appending a concrete item works.
+        self.constructor_classes = {
+            item.path.rpartition("::")[0].rpartition("::")[2]
+            for item in items
+            if item.rule == "constructor" and item.status == "bound"
+        }
 
     # -- classes -------------------------------------------------------------------------------
 
@@ -618,12 +630,20 @@ class Generator:
 '''
             return
         if is_list:
-            member.code = f'''
+            read_mostly = self.list_read_mostly(child)
+            if read_mostly is None:
+                doc = f'''
     /// The `{name}` child, as a list of [`{child}`]({rust_path(child)}) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
-    #[getter]
+'''
+            else:
+                doc = f'''
+    /// The `{name}` child, as a list of [`{child}`]({rust_path(child)}) objects.
+    ///
+''' + "".join(self.wrapped_doc(read_mostly))
+            member.code = f'''{doc}    #[getter]
     fn {name}(&self) -> Option<PySbmlList> {{
         XmlChild::get_raw(&{call})
             .map(|list| PySbmlList::new::<Py{child}>(XmlList::from(list)))
@@ -1005,9 +1025,11 @@ class Generator:
             inner = returns[len("XmlList<") : -1].strip()
             class_name = self.generated_class(inner)
             if class_name is not None:
+                doc = self.list_member_doc(member, inner, class_name)
+                # The call already answers the list, so there is no conversion to write: the
+                # `XmlList::from` a child accessor needs is for the *view* it reads through.
                 member.code = f'''
-    /// The `{name}` of this object, as a live list of `{class_name}` objects.
-    #[getter]
+{doc}    #[getter]
     fn {name}(&self) -> PySbmlList {{
         PySbmlList::new::<Py{class_name}>({call})
     }}
@@ -1043,6 +1065,53 @@ class Generator:
 '''
                     return
         member.unsupported = f"unsupported return type `{signature}`"
+
+    def list_member_doc(self, member: Member, inner: str, class_name: str) -> str:
+        """The docstring of a member whose Rust return type is a bare `XmlList<T>`.
+
+        The prose is the member's own rustdoc comment, so the generated class and the Rust API say
+        the same thing and the *specification rule* a list belongs to is named where the Rust doc
+        names it (for `And::associations`, `fbc-21003`). The last paragraph is added here, because
+        it is a fact about Python and not about Rust: see `list_doc`.
+        """
+        text = member.item.doc or f"The `{member.item.path.rpartition('::')[2]}` of this object."
+        # The rustdoc paragraph keeps the author's own line breaks; the paragraph added below is
+        # wrapped here, to the width the rest of the generated sources uses.
+        source = "".join(f"    /// {line}".rstrip() + "\n" for line in text.splitlines())
+        read_mostly = self.list_read_mostly(class_name)
+        if read_mostly is None:
+            read_mostly = (
+                "The list is a live view of the document: reading an item reads its element, and "
+                "appending or removing an item edits the document."
+            )
+        return source + "    ///\n" + "".join(self.wrapped_doc(read_mostly))
+
+    def list_read_mostly(self, class_name: str) -> str | None:
+        """The paragraph for a list over a supertype without a constructor, or `None`.
+
+        A list over a class with a constructor is freely writable, so the standard paragraph is
+        true. A list over a supertype without one is read-mostly: it only accepts the supertype
+        object, so a concrete subtype has to be converted with `try_from_element` first.
+        """
+        if class_name in self.constructor_classes:
+            return None
+        return (
+            f"The list is a live view of the document, but it is read-mostly: it holds "
+            f"`{class_name}`, the supertype of the concrete kinds, so appending a concrete "
+            f"subtype fails with `TypeError`. Convert the item first: "
+            f"`{class_name}.try_from_element(item.element)` returns the supertype object to "
+            f"append."
+        )
+
+    @staticmethod
+    def wrapped_doc(text: str) -> list[str]:
+        """`text` as `///` lines at the width the generated sources use."""
+        return [
+            f"    /// {line}".rstrip() + "\n"
+            for line in textwrap.wrap(
+                text, width=95, break_long_words=False, break_on_hyphens=False
+            )
+        ]
 
     def generated_class(self, type_name: str | None) -> str | None:
         """The Python class name of a generated wrapper type, if `type_name` is one."""
@@ -1165,7 +1234,11 @@ class Generator:
         header = GENERATED_HEADER.format(
             what="the value enumerations of the library, as classes of string constants"
         )
-        lines = [header]
+        lines = [header.rstrip("\n")]
+        lines.append("//!")
+        lines.append("//! A class here is a namespace of string constants: it has no constructor, so")
+        lines.append("//! there is no instance to represent and `__repr__` is deliberately not defined.")
+        lines.append("")
         lines.append("use pyo3::prelude::*;")
         lines.append("")
         lines.append("use biodivine_lib_sbml::xml::XmlPropertyType;")
@@ -1261,15 +1334,30 @@ class Generator:
                 found[name].append(item.path.rpartition("::")[2])
         return {name: sorted(variants) for name, variants in found.items() if variants}
 
+    @staticmethod
+    def emitted_name(member: Member) -> str:
+        """The Python name the generated code gives `member`.
+
+        It is read from `member.python`, the name the same item has in the manifest of the Rust
+        surface, so the two documents cannot drift: `xml_element` is `element` here because that
+        is what the generated getter is called. A child entry pairs the accessor with its creation
+        method (`Owner.name; Owner.create_name`); the accessor is the first name.
+        """
+        return member.python.split(";")[0].rpartition(".")[2]
+
     def class_members(self) -> dict[str, dict[str, list[str]]]:
-        """`class -> {attributes, children, lists, methods}`, from the generated members.
+        """`class -> {attributes, children, lists, methods, static_methods, constants}`.
 
         The categories are read off the *generated code* rather than off the rule names, so the
         manifest describes what the wrapper actually is: a `#[getter]` is an attribute (or, for a
-        child accessor, a child or a list of children), and anything else is a method. This is the
-        data the Python layer needs and cannot read from the native module by introspection alone:
-        whether an accessor is an attribute, a single child or a list of children is a fact of the
-        SBML object model, not of the Python class.
+        child accessor, a child or a list of children), a `#[classattr]` is a constant, and
+        anything else is a method or a static method. This is the data the Python layer needs and
+        cannot read from the native module by introspection alone: whether an accessor is an
+        attribute, a single child or a list of children is a fact of the SBML object model, not of
+        the Python class.
+
+        Names are the ones the wrappers emit, and `verify_manifest` re-reads the generated code to
+        prove it.
         """
         found: dict[str, dict[str, list[str]]] = {}
         for klass in self.classes.values():
@@ -1279,11 +1367,16 @@ class Generator:
                 "lists": [],
                 "methods": [],
                 "static_methods": [],
+                "constants": [],
             }
             for member in klass.members:
-                name = member.item.path.rpartition("::")[2]
+                name = self.emitted_name(member)
                 code = member.code
-                if "#[getter]" in code:
+                if "#[classattr]" in code:
+                    # An associated constant (`ELEMENT_NAME`, ...): it is a class attribute, not
+                    # a method, and it is never bound to an instance.
+                    members["constants"].append(name)
+                elif "#[getter]" in code:
                     parsed = (
                         child_type(member.item.signature)
                         if "Child" in member.item.signature
@@ -1306,7 +1399,50 @@ class Generator:
                     # static method, so it must not be bound to an instance.
                     members["static_methods"].append(name)
             found[klass.py_name] = {key: sorted(value) for key, value in members.items()}
+        self.verify_manifest(found)
         return found
+
+    def verify_manifest(self, manifest: dict[str, dict[str, list[str]]]) -> None:
+        """Fails when a name in `manifest` is not a name the generated classes emit.
+
+        The manifest is the machine-readable half of this crate's contract, and the one defect it
+        had was a name taken from the Rust item instead of from the emitted wrapper
+        (`xml_element` for the `element` getter). The check is therefore against the generated
+        code itself, and it states the two properties a consumer relies on: the escape-hatch
+        getter is `element` on every class, and the `#[classattr]` constants are constants.
+        """
+        problems: list[str] = []
+        constants = 0
+        for klass in self.classes.values():
+            entry = manifest[klass.py_name]
+            emitted: set[str] = set()
+            for member in klass.members:
+                emitted.update(
+                    re.findall(r"\b(?:fn|const)\s+([A-Za-z_][A-Za-z0-9_]*)", member.code)
+                )
+            for category, names in entry.items():
+                for name in names:
+                    if name not in emitted:
+                        problems.append(f"{klass.py_name}.{name} is in `{category}` but not emitted")
+            attributes = entry["attributes"]
+            if "element" not in attributes:
+                problems.append(f"{klass.py_name} does not list the emitted `element` attribute")
+            if any("xml_element" in names for names in entry.values()):
+                problems.append(f"{klass.py_name} lists `xml_element`, which is not emitted")
+            overlap = set(entry["constants"]) & set(entry["static_methods"])
+            if overlap:
+                problems.append(f"{klass.py_name} lists {sorted(overlap)} as both constant and static method")
+            constants += len(entry["constants"])
+        if constants != 3 * len(self.classes):
+            problems.append(
+                f"the manifest has {constants} constants, expected three per class "
+                f"({3 * len(self.classes)} over {len(self.classes)} classes)"
+            )
+        if problems:
+            print("the manifest does not describe the generated wrappers:", file=sys.stderr)
+            for problem in problems:
+                print(f"  {problem}", file=sys.stderr)
+            raise SystemExit(1)
 
     def render_manifest(self) -> str:
         """The member kinds of every generated class, as a Python dictionary of the module.
@@ -1314,7 +1450,9 @@ class Generator:
         The Python layer of `biodivine-py` generates its classes from this: the native module is the
         only input it needs, so a standalone checkout of that repository can build the same Python
         layer, and a class the native module gains without a Python wrapper makes the layer's
-        freshness gate fail rather than going unnoticed.
+        freshness gate fail rather than going unnoticed. Every name is the name the wrapper emits
+        (`element`, not the Rust `xml_element`), and a `#[classattr]` is a constant rather than a
+        static method.
         """
         header = GENERATED_HEADER.format(
             what="the member kinds of the generated classes, as module data"
@@ -1324,7 +1462,8 @@ class Generator:
         lines.append("use pyo3::types::{PyDict, PyList};")
         lines.append("")
         lines.append("/// Adds `__sbml_manifest__` to `module`: for every generated class, its attribute")
-        lines.append("/// accessors, its single-child accessors and its list accessors.")
+        lines.append("/// accessors, its single-child accessors, its list accessors, its methods, its")
+        lines.append("/// static methods and its constants.")
         lines.append("pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {")
         lines.append("    let py = module.py();")
         lines.append('    let manifest = PyDict::new(py);')
@@ -1501,9 +1640,9 @@ GENERATED_HEADER = """//! {what}.
 //!
 //! **Generated by `scripts/gen_wrappers.py`; do not edit by hand.** The generator reads the same
 //! inventory of the library's public surface that `BINDINGS.md` is generated from, so a member the
-//! manifest calls *bound* is generated here, and a member the generator cannot express is reported
-//! and moved to the manifest's explicit-exception list with a reason. `make bindings` regenerates
-//! and checks both.
+//! manifest calls *bound* is generated here. A member the generator cannot express is reported,
+//! and the run fails until it is either given a shape here or moved to the manifest's
+//! explicit-exception list with a reason. `make bindings` regenerates and checks both.
 """
 
 #: The imports a generated module may need, as `(path, names)` pairs. A name is imported only when
@@ -1766,6 +1905,15 @@ def conversions_to_lines(conversions: list[tuple[str, str, str, bool]]) -> list[
     return lines
 
 
+def report_unsupported(generator: Generator) -> None:
+    """Prints the members the generator cannot express, and nothing when there are none."""
+    if not generator.unsupported:
+        return
+    print(f"unsupported members: {len(generator.unsupported)}", file=sys.stderr)
+    for path, reason in generator.unsupported:
+        print(f"  !! {path}: {reason}", file=sys.stderr)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="fail when the generated files are stale")
@@ -1788,14 +1936,23 @@ def main() -> int:
         print(f"classes: {len(generator.classes)}")
         members = sum(len(klass.members) for klass in generator.classes.values())
         print(f"generated members: {members}")
-        for path, reason in generator.unsupported:
-            print(f"  !! {path}: {reason}")
+        report_unsupported(generator)
         return 0
 
+    # A member the generator cannot express would be a `bound` row of `BINDINGS.md` that no wrapper
+    # defines, which is exactly what the manifest test of this crate reports as a missing name. It
+    # is therefore a failure of the run and not a line of output: the run stops before it writes
+    # anything, so a tree whose wrappers are known to be incomplete is never produced. The two ways
+    # out are a shape in this script or an explicit exception (with a reason) in
+    # `public_surface.py`, and `--report` is how the list is inspected while deciding.
     if generator.unsupported:
-        print(f"unsupported bound members: {len(generator.unsupported)}", file=sys.stderr)
-        for path, reason in generator.unsupported:
-            print(f"  !! {path}: {reason}", file=sys.stderr)
+        report_unsupported(generator)
+        print(
+            "the wrappers would be missing a member that the manifest calls bound: teach this "
+            "script the shape, or move the member to the explicit-exception list of "
+            "`public_surface.py` with a reason (`--report` lists them without failing).",
+            file=sys.stderr,
+        )
         return 1
 
     stale: list[str] = []
