@@ -69,6 +69,11 @@ mod document;
 mod element;
 mod error;
 mod extra;
+// The `sbml_class!` macro that emits the wrapper members every class shares. `#[macro_use]` and the
+// position ahead of `generated` make it visible to the generated modules below; the macro body is
+// the single copy of those members, and `scripts/gen_wrappers.py` reads it back to check equality.
+#[macro_use]
+mod class_macro;
 mod generated;
 mod interrupt;
 mod list;
