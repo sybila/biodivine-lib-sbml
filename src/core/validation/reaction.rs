@@ -1,5 +1,5 @@
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::NS_FBC;
+use crate::constants::namespaces::{uses_modelled_package_version, NS_FBC};
 use crate::constraint::FbcReaction;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
@@ -44,8 +44,8 @@ impl SbmlValidable for Reaction {
         // the document (a bound names a parameter, a bound names a constant parameter, a strict
         // model's coefficient is finite), and each of them is the same sentence in every published
         // version of the package. The tables stay behind the narrower question, which is what the
-        // type check below still asks (`Sbml::declares_modelled_package` states the difference and
-        // the reason for it).
+        // type check below still asks. Both checks resolve the namespace independently of its
+        // prefix.
         if self.sbml_root().declares_package(NS_FBC) {
             if let Some(fbc_reaction) = FbcReaction::try_cast_from_super(self) {
                 fbc_reaction.validate(issues, identifiers, meta_ids, check)?;
@@ -66,11 +66,10 @@ impl CanTypeCheck for Reaction {
         // itself (and, instead of the element, its `geneProductAssociation` when it has one), so
         // the report happens in exactly one of the two implementations: see
         // `GraphicalObject::type_check` in `crate::layout` for the same arrangement.
-        let fbc_reaction = self
-            .sbml_root()
-            .declares_modelled_package(NS_FBC)
-            .then(|| FbcReaction::try_cast_from_super(self))
-            .flatten();
+        let fbc_reaction = (self.sbml_root().declares_package(NS_FBC)
+            && uses_modelled_package_version(self.xml_element(), NS_FBC))
+        .then(|| FbcReaction::try_cast_from_super(self))
+        .flatten();
         if fbc_reaction.is_none() {
             issues.extend(type_check_problems(self.xml_element()));
         }

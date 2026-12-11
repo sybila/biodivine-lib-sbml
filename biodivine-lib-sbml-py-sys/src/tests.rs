@@ -593,6 +593,12 @@ fn every_package_can_be_declared_through_its_namespace_constant() {
                 .extract()
                 .unwrap();
             assert_eq!(declared, package);
+            let declares: bool = document
+                .call_method1("declares_package", ((&prefix, &url),))
+                .unwrap()
+                .extract()
+                .unwrap();
+            assert!(declares, "`{package}` is reported as declared");
             let modelled: bool = document
                 .call_method1("declares_modelled_package", ((&prefix, &url),))
                 .unwrap()
@@ -603,6 +609,27 @@ fn every_package_can_be_declared_through_its_namespace_constant() {
                 "`{package}` is reported as a modelled package once declared"
             );
         }
+
+        // The conventional tuple identifies FBC even when the document binds V3 under an alias.
+        let version_three = biodivine_lib_sbml::FBC_NAMESPACE_URLS[2];
+        let source = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core"
+                xmlns:flux="{version_three}" flux:required="false" level="3" version="2"/>"#
+        );
+        let document = read(&module, &source);
+        let namespace = (biodivine_lib_sbml::NS_FBC,);
+        let declares: bool = document
+            .call_method1("declares_package", namespace)
+            .unwrap()
+            .extract()
+            .unwrap();
+        let modelled: bool = document
+            .call_method1("declares_modelled_package", namespace)
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(declares);
+        assert!(!modelled);
     });
 }
 

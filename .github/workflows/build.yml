@@ -59,12 +59,23 @@ jobs:
       # on a synthetic appendix, without the specification checkout.
       - run: python3 scripts/spec_coverage.py --self-test
 
+  # The root package's tests do not run the proc-macro crate's compile-fail cases. The diagnostic
+  # snapshots are recorded with the pinned Rust toolchain, as in scripts/verify.sh.
+  macro-diagnostics:
+    name: Macro diagnostics
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - run: cargo test -p biodivine-lib-sbml-macros
+
   # The Python bindings of this repository are generated artifacts (`BINDINGS.md` and the wrapper
   # sources under `biodivine-lib-sbml-py-sys/src/generated/`), and `make bindings` checks both
   # against the public surface of the library - the same gate `scripts/verify.sh` runs locally.
-  # The wrapper crate is never published and its own tests need an embedded interpreter, so this
-  # job runs only the regeneration check, which needs rustdoc and `python3` and nothing else. The
-  # wrapper crate's build, tests, lints and docs are the `gates` job below.
+  # This job uses rustdoc, rustfmt and `python3` to check regeneration and the Rust crate's
+  # packaged file set. The `gates` job builds, tests, lints and documents the wrapper crate.
   bindings:
     name: Python bindings
     runs-on: ubuntu-latest
@@ -73,12 +84,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ env.RUST_VERSION }}
+          components: rustfmt
       - run: make bindings
+      - run: python3 scripts/test_check_package_set.py
+      - run: python3 scripts/check_package_set.py
 
-  # The wrapper crate's own gates, and the `scripts/verify.sh` gates that no other job runs. The
-  # `bindings` job above only checks that two generated artifacts are fresh; it never builds the
-  # wrapper crate, and the `validate` job cannot either, because the root package does not depend
-  # on it. The subset wired here is the one `scripts/verify.sh`'s header names as the CI split.
+  # The wrapper crate's own gates and the per-crate checks from `scripts/verify.sh`.
+  # The `bindings` and `validate` jobs operate on the root package. The subset wired here is the
+  # one `scripts/verify.sh` names as the CI split.
   #
   # What it proves: `biodivine-lib-sbml-py-sys` compiles and links `libpython`, its test block
   # executes at least `PY_SYS_TEST_FLOOR` tests and all of them pass in debug and in release; its

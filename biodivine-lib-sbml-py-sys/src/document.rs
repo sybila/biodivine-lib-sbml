@@ -603,16 +603,14 @@ impl PySbml {
         }
     }
 
-    /// Whether this document declares the package `namespace` under its conventional prefix, in
-    /// any published version of the package.
+    /// Whether this document declares the package `namespace`, in any published version and under
+    /// any prefix.
     ///
     /// `namespace` is a `(prefix, url)` pair, as for `activate_package`.
     ///
-    /// This is the wider of the two declaration questions: it answers `True` for a document that
-    /// uses a version this library does not model, which `declares_modelled_package` answers `False`
-    /// for. A package is declared here when the `<sbml>` element binds the namespace to the prefix
-    /// the package is conventionally written with. An unknown namespace answers `False` rather than
-    /// raising.
+    /// The namespace and its `required` attribute identify the package on the `<sbml>` element.
+    /// `declares_modelled_package` checks the version this library models under its conventional
+    /// prefix. An unknown namespace answers `False`.
     fn declares_package(&self, namespace: (&str, &str)) -> bool {
         match known_namespace(namespace) {
             Ok(namespace) => self.inner.declares_package(namespace),
