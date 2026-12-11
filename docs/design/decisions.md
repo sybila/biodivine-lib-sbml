@@ -441,10 +441,10 @@ The remedy is measured rather than clever, and it is three separate things:
 
 When this packaging change was introduced, `cargo test` in the unpacked `.crate` compiled and ran.
 Of the 680 tests at that point, 553 passed and 127 failed because they needed `test-inputs/`.
-`test-inputs/README.md` accounts for all 73 fixtures in that directory. It records the source and
-SHA-256 of 30 fixtures, including 27 verbatim copies from the specification repository and the
-syntactic test suite. Another 37 fixtures predate the provenance record, and the six top-level
-fixtures have their own section. The fixture records include no licence grant for redistribution.
+`test-inputs/README.md` accounts for every fixture in that directory. It records the source and
+SHA-256 of the fixtures that have a recorded source, notes which ones predate the provenance
+record, and gives the top-level fixtures a section of their own. The fixture records include no
+licence grant for redistribution.
 The packaging gate checks that every file referenced by the shipped sources is in the package.
 
 **What ships, and why those files ship.** `src/`, the design pages under `docs/design/`, the class

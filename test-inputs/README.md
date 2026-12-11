@@ -180,10 +180,10 @@ Two facts about `test-qual/` are known and are recorded here because they are ea
     because a fixture of this repository is a document the crate should read without a report that
     is not the point of the test. The published example is left as it is.
 
-## The six documents at the top level
+## The four documents at the top level
 
-Six documents sit at the top of this directory rather than in a package's subdirectory, and they are
-the six the lists above do not account for. They are copies of published models rather than of the
+Four documents sit at the top of this directory rather than in a package's subdirectory, and they are
+the four the lists above do not account for. They are copies of published models rather than of the
 specification's example directories, so no table above names them; what the documents themselves
 state, and what the commit that added each one records, is this:
 
@@ -192,16 +192,14 @@ state, and what the commit that added each one records, is this:
 | `model.sbml` | a 19 kB Level 3 Version 2 `qual` model of the p53-mdm2 network, with a `layout` extension; the crate's most-read fixture | its own `notes` say it is "an adapted version of the logical model of the p53-mdm2 network described in Fig. 5a of Abou-Jaoudé et al.", with an RDF qualifier to `pubmed/19233211`. It entered the repository with `eb9a6f6` ("Add some example code re: reference counting and locks") and its level and version attributes were brought to Level 3 Version 2 in `29cdfa6` and `b3a68ba`. The repository records nothing further. |
 | `apoptosis_stable.sbml` | a 77 kB Level 3 Version 2 model that uses `qual` and `layout`; the document the package-declaration helpers demonstrate on | the model carries no `name`, and the document's only `notes` is a one-line note inside `qual:transition` `tr_sa79` whose text is `Signor` (the SIGNOR signalling database). Its annotations identify their objects with 62 `urn:casq:` URNs - 31 of the `cdid` kind, a component (`urn:casq:cdid:s2`), and 31 of the `function` kind, a process built from them (`urn:casq:function:FAS/FASL_complex`); 59 distinct - and their sources with 48 `urn:miriam:` resources (23 PubMed, 14 KEGG pathway, 9 NCBI taxonomy, 1 NCBI protein, 1 MeSH), both counted with `grep -o 'urn:casq:[^"]*' \| wc -l` and `grep -o 'urn:miriam:[^:"]*:[^"]*' \| cut -d: -f3 \| sort \| uniq -c`; the 110 of them are every `rdf:li` resource of the document's annotations - 109 lists under `bqbiol:isDescribedBy` and one `bqbiol:isEncodedBy` (the NCBI protein, `:521-525`). It entered the repository with `0207a2f` ("Utility methods to read/ensure package declarations, plus a little demo"), which is the whole of the *repository's* record; the source evidence is the document's own annotations. |
 | `cholesterol_metabolism_and_atherosclerosis.xml` | a 322 kB Level 3 Version 2 core model, the crate's largest: whole-body cholesterol metabolism merged with an atherosclerosis model | its own `notes` say it is the "Merged model of whole body cholesterol metabolism (BIOMD0000000434) and atherosclerosis (MODEL1002160000).", i.e. two BioModels entries; the file is a COPASI export carrying that tool's annotations and the citation `pubmed/23046614`. It entered the repository with `084d2bf` ("Add test file") and its level and version attributes were brought to Level 3 Version 2 in `29cdfa6`. |
-| `COVID19_immunotherapy_Mathematical_Model.xml` | a 159 kB Level 2 Version 4 core model of a COVID-19 immunotherapy; the crate resolves its model through the Level 2 Version 4 namespace | an XML comment above the root element says it was "Created by COPASI version 4.36 (Build 260) on 2022-06-13 with libSBML version 5.19.4", and the model's `name` is "COVID-19 immunotherapy A mathematical model". It entered the repository with `1bb851b` ("Add input test files"). |
 | `Mukandavire2020.xml` | a 42 kB Level 3 Version 2 core model with `layout` and `render`; a package the crate types and one it does not, in one document | its annotation names `biomodels.db/BIOMD0000000978` and `MODEL2012010001`, and its model `name` is "Mukandavire2020 - SEIR model of early COVID-19 transmission in South Africa"; the file is a COPASI export. It entered the repository with `1bb851b` and its level and version attributes were brought to Level 3 Version 2 in `29cdfa6`. |
-| `untitled.xml` | a 1.5 kB Level 3 Version 2 document with no content beyond the five default `unitDefinition`s (its root declares the `layout` and `render` namespaces, each with `required="false"`, and holds no element of either); the directory's smallest | the model's `id` is `New_Model` and its `metaid` is `COPASI0`, which is what COPASI writes for a document saved as "New Model"; the file entered the repository with `c054403` ("Adds tests") beside the `layout` fixtures. No further source is recorded. |
 
 Three things about the group as a whole:
 
-  * **"Copied" is a statement about the text, not about a recorded download.** For four of the six it
-    is the commit that added the file which is the evidence, and for the other two (`apoptosis_stable.sbml`,
-    `untitled.xml`) even that says only that the file was needed for a test. None of the six has a
-    SHA-256 row above, because a digest pins a copy against a *source*, and these have no source in
+  * **"Copied" is a statement about the text, not about a recorded download.** For three of the four it
+    is the commit that added the file which is the evidence, and for the remaining one
+    (`apoptosis_stable.sbml`) even that says only that the file was needed for a test. None of the
+    four has a SHA-256 row above, because a digest pins a copy against a *source*, and these have no source in
     the specification checkout to pin against.
   * **They are read.** `model.sbml` is read by the front page's own program
     (`examples/basic_example.rs`), by the seven files of the XML layer's tests, by the `math` module's
@@ -209,9 +207,8 @@ Three things about the group as a whole:
     `req`); `apoptosis_stable.sbml` and `cholesterol_metabolism_and_atherosclerosis.xml` by the crate
     root's test module, the latter also by the `core` module's example; `Mukandavire2020.xml` by the
     crate root's tests and the `math` module's. The directory-wide math sweep of `src/math/tests.rs`
-    reads all six, including `COVID19_immunotherapy_Mathematical_Model.xml` and `untitled.xml`, by
-    walking every `.xml` and `.sbml` below `test-inputs`.
-  * **The licence position is the one below, and it is the reason none of the six ships.** The
+    reads all four, by walking every `.xml` and `.sbml` below `test-inputs`.
+  * **The licence position is the one below, and it is the reason none of the four ships.** The
     documents are other people's models and no licence grant accompanies any of them; a reader who
     needs the licence question answered for a specific file gets the same answer as for the rest of
     the directory.

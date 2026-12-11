@@ -7,7 +7,11 @@ use crate::Sbml;
 /// the library's own `SANITY_CHECK`.
 #[test]
 fn an_unknown_fbc_type_is_reported_under_fbc_20505_and_not_as_a_sanity_check() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/property_type_test.xml");
+    let source = super::example_fbc_with(&[(
+        r#"<fbc:objective fbc:id="atp_consume_max" fbc:type="maximize">"#,
+        r#"<fbc:objective fbc:id="atp_consume_max" fbc:type="example">"#,
+    )]);
+    let doc = Sbml::read_str(&source);
     let issues = doc.unwrap().validate().unwrap();
 
     let reported: Vec<_> = issues
@@ -29,7 +33,17 @@ fn an_unknown_fbc_type_is_reported_under_fbc_20505_and_not_as_a_sanity_check() {
 /// read, or that a report of another rule now comes first.
 #[test]
 fn an_infinite_coefficient_of_a_strict_model_is_reported_under_fbc_20608() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/special_values.xml").unwrap();
+    let source = super::example_fbc_with(&[
+        (
+            r#"fbc:strict="false" id="tiny_example_12""#,
+            r#"fbc:strict="true" id="tiny_example_12""#,
+        ),
+        (
+            r#"fbc:coefficient="1" fbc:reaction="ATPPROD""#,
+            r#"fbc:coefficient="INF" fbc:reaction="ATPPROD""#,
+        ),
+    ]);
+    let doc = Sbml::read_str(&source).unwrap();
 
     let issues = doc.validate().unwrap();
 

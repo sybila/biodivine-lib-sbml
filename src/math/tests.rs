@@ -953,12 +953,11 @@ fn a_prefixed_binding_gets_a_declaration_where_it_is_needed() {
 /// The library guarantees the *text* of a document, not its byte layout: the serializer writes the
 /// attributes of an element in a canonical order and re-wraps its declarations, so a document that
 /// was written by another tool is not necessarily reproduced byte for byte (measured once over
-/// `test-inputs/`: 42 of its 43 documents are readable and **none** of them is reproduced byte for
-/// byte, the closest ones differing in attribute order, quoting or line wrapping). What a formula is
-/// made of, on the other hand, is text and elements, so
-/// the formula itself survives unchanged — which is what this test pins, on a document whose five
-/// formulas are all preserved. The whole-corpus counterpart of this check is the round-trip snapshot
-/// of `scripts/corpus.py check` (`test_suite_roundtrip.txt`).
+/// `test-inputs/`: none of its documents is reproduced byte for byte, the closest ones differing in
+/// attribute order, quoting or line wrapping). What a formula is made of, on the other hand, is
+/// text and elements, so the formula itself survives unchanged — which is what this test pins, on a
+/// document whose five formulas are all preserved. The whole-corpus counterpart of this check is
+/// the round-trip snapshot of `scripts/corpus.py check` (`test_suite_roundtrip.txt`).
 #[test]
 fn a_document_with_a_formula_keeps_its_formulas_byte_for_byte() {
     let path = "test-inputs/model.sbml";
@@ -1670,7 +1669,7 @@ fn the_example_documents_are_covered_by_the_typed_layer() {
     let sweep = sweep_math("test-inputs");
     println!("{sweep:?}");
     assert!(
-        sweep.documents_with_math >= 21 && sweep.formulas >= 300 && sweep.elements >= 3700,
+        sweep.documents_with_math >= 32 && sweep.formulas >= 235 && sweep.elements >= 2798,
         "The example documents lost their formulas: {sweep:?}"
     );
     assert!(
