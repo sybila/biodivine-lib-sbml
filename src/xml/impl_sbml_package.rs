@@ -137,27 +137,27 @@ impl Sbml {
         Ok(prefix)
     }
 
-    /// Whether this document declares `package` the way this crate validates a package: under the
-    /// package's conventional prefix and in the version whose tables this crate holds.
+    /// Whether this document declares `package` under its conventional prefix and in the version
+    /// whose typed tables this crate holds.
     ///
     /// [`declared_package_prefix`](Self::declared_package_prefix) answers the first half for *any*
     /// published version of the package, because a Version 1 or Version 3 FBC document declares the
     /// FBC package; this method answers the question the package *checks* need. Their tables, their
     /// requirements and their content models are those of one version, and a package versions its
-    /// own attributes - `model@fbc:strict` is required by FBC Version 2, does not exist in
-    /// Version 1 and was removed in Version 3, and FBC Version 1's `listOfFluxBounds` is an unknown
-    /// child of `<model>` in the Version 2 table. A document that declares another published version
+    /// own attributes. FBC Versions 2 and 3 require `model@fbc:strict`, and Version 1's
+    /// `listOfFluxBounds` is an unknown child of `<model>` in the Version 2 table. A document that
+    /// declares another published version
     /// of the package is therefore not validated against this version's tables; its content is that
     /// version's business, and supporting a second version is a per-version delta in the tables.
     ///
-    /// This gate and the requirement gate of the type check (`20222` and its siblings) are a pair,
+    /// This gate and the requirement gate of the type check are a pair,
     /// and that is worth knowing before relaxing either: the required *read* of a package attribute
     /// (`Model::strict`, for example) panics when the attribute is absent, and what keeps it away from
     /// such a document is the `not-validated` short-circuit that the requirement report triggers.
     /// Relaxing this gate alone therefore turns a report into a panic on the documents whose typed
     /// view the requirement report currently removes from the walk, and relaxing the tables alone
     /// reports every requirement of this version on every other version of the package. Both
-    /// directions are pinned by `a_document_that_binds_another_package_version_is_not_checked_against_these_tables`
+    /// directions are pinned by `strict_is_required_in_fbc_versions_two_and_three`
     /// in `src/constraint/validation/tests/package_version.rs`.
     ///
     /// The gate is about the *content model and the requirements*, and deliberately not about which
@@ -194,7 +194,7 @@ impl Sbml {
     /// assert!(!document.declares_modelled_package(NS_FBC));
     /// ```
     pub fn declares_modelled_package(&self, package: Namespace) -> bool {
-        self.declares_package(package)
+        self.declared_package_prefix(package) == Ok(package.0.to_string())
             && crate::constants::namespaces::document_package_namespace_for(
                 self.xml_element().element(),
                 package,
@@ -202,16 +202,13 @@ impl Sbml {
             .1 == package.1
     }
 
-    /// Whether this document declares `package` under the package's conventional prefix, in *any*
-    /// published version of it.
+    /// Whether this document declares `package`, in any published version and under any prefix.
     ///
     /// This is the question a check that reaches the documents of every version of the package asks:
     /// the package's value rules, and the object walk of the classes whose rules are statements about
     /// the document as a whole ([`declares_modelled_package`](Self::declares_modelled_package) states
-    /// which those are, and why the two questions differ). The prefix half is the same one the
-    /// modelled question asks - this crate validates a package under its conventional prefix only,
-    /// which is why a document that binds the package URL under another prefix is not validated
-    /// against it either way - so the two answers differ in the version and in nothing else.
+    /// which those are, and why the two questions differ). The namespace and its `required`
+    /// attribute identify the package even when the document uses a different prefix.
     ///
     /// # Example
     ///
@@ -220,7 +217,7 @@ impl Sbml {
     ///
     /// let document = Sbml::read_str(&format!(
     ///     r#"<?xml version="1.0" encoding="UTF-8"?>
-    ///        <sbml xmlns="{URL_SBML_CORE}" xmlns:fbc="{}" fbc:required="false"
+    ///        <sbml xmlns="{URL_SBML_CORE}" xmlns:flux="{}" flux:required="false"
     ///              level="3" version="1"/>"#,
     ///     FBC_NAMESPACE_URLS[2]
     /// ))
@@ -234,7 +231,7 @@ impl Sbml {
     /// assert!(!document.declares_package(NS_QUAL));
     /// ```
     pub fn declares_package(&self, package: Namespace) -> bool {
-        self.declared_package_prefix(package) == Ok(package.0.to_string())
+        self.declared_package_prefix(package).is_ok()
     }
 
     /// Make sure that the given SBML package is declared on the `<sbml>` element of this document.

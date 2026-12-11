@@ -1,12 +1,11 @@
 use crate::cancellation::CancellationCheck;
 use crate::constraint::association::{And, Association, GeneProductRef, Or};
 use crate::constraint::GeneProduct;
-use crate::core::sbase::SbmlUtils;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
+use crate::core::validation::type_check::{type_check_of_list, CanTypeCheck};
 use crate::core::validation::SbmlValidable;
-use crate::core::{MetaId, SId};
-use crate::xml::{XmlProperty, XmlSubtype, XmlWrapper};
+use crate::core::{MetaId, SBase, SId};
+use crate::xml::{OptionalXmlChild, SbmlObject, XmlList, XmlProperty, XmlSubtype, XmlWrapper};
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -95,11 +94,19 @@ impl SbmlValidable for And {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
-        Ok(())
+        validate_operands(&self.associations(), issues, identifiers, meta_ids, check)
     }
 }
 
-impl CanTypeCheck for And {}
+impl CanTypeCheck for And {
+    fn type_check(
+        &self,
+        issues: &mut Vec<SbmlIssue>,
+        check: &mut CancellationCheck,
+    ) -> SbmlResult<()> {
+        type_check_operands(&self.associations(), "fbc-21003", issues, check)
+    }
+}
 
 impl SbmlValidable for Or {
     fn validate_object(
@@ -111,21 +118,72 @@ impl SbmlValidable for Or {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
-        Ok(())
+        validate_operands(&self.associations(), issues, identifiers, meta_ids, check)
     }
 }
 
-impl CanTypeCheck for Or {}
+impl CanTypeCheck for Or {
+    fn type_check(
+        &self,
+        issues: &mut Vec<SbmlIssue>,
+        check: &mut CancellationCheck,
+    ) -> SbmlResult<()> {
+        type_check_operands(&self.associations(), "fbc-21103", issues, check)
+    }
+}
 
-pub(crate) fn apply_rule_fbc_20908(
-    element: &GeneProductRef,
+fn type_check_operands(
+    operands: &XmlList<Association>,
+    rule: &str,
     issues: &mut Vec<SbmlIssue>,
-    sid_ref: &str,
-) {
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
+    if association_operands(operands).take(2).count() < 2 {
+        let tag = operands.xml_element().tag_name();
+        let message =
+            format!("An <{tag}> object must have two or more concrete Association objects.");
+        issues.push(SbmlIssue::new(rule, operands, message));
+        return Ok(());
+    }
+    type_check_of_list(operands, issues, check)
+}
+
+fn association_operands(operands: &XmlList<Association>) -> impl Iterator<Item = Association> + '_ {
+    // The operator's operands use its namespace, including when that URL belongs to an FBC
+    // version whose typed table is unavailable. Leave notes and annotation out of the walk.
+    let namespace = operands.xml_element().namespace_url();
+    operands.iter().filter(move |operand| {
+        let element = operand.xml_element();
+        element.namespace_url() == namespace
+            && Association::element_names().contains(&element.tag_name().as_str())
+    })
+}
+
+fn validate_operands(
+    operands: &XmlList<Association>,
+    issues: &mut Vec<SbmlIssue>,
+    identifiers: &mut HashSet<SId>,
+    meta_ids: &mut HashSet<MetaId>,
+    check: &mut CancellationCheck,
+) -> SbmlResult<()> {
+    for operand in association_operands(operands) {
+        operand.validate(issues, identifiers, meta_ids, check)?;
+    }
+    Ok(())
+}
+
+fn apply_rule_fbc_20908(element: &GeneProductRef, issues: &mut Vec<SbmlIssue>, sid_ref: &str) {
+    let namespace = element.xml_element().namespace_url();
     let resolves = SId::try_from(sid_ref)
         .ok()
-        .and_then(|sid| element.find_by_sid::<GeneProduct>(&sid))
-        .is_some_and(|found| found.xml_element().tag_name() == "geneProduct");
+        .and_then(|sid| {
+            let list = element.sbml_root().model().get()?.gene_products().get()?;
+            Some(list.iter().any(|product: GeneProduct| {
+                product.xml_element().has_name("geneProduct", &namespace)
+                    && product.id().get_checked().ok().flatten().as_ref() == Some(&sid)
+            }))
+        })
+        .unwrap_or(false);
 
     if !resolves {
         let message = "Attribute [geneProduct] does not refer to an existing GeneProduct element!"

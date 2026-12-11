@@ -218,6 +218,43 @@ fn the_coefficient_of_a_strict_models_flux_objective_is_reported_without_the_typ
         !reported.contains(&"fbc-20608".to_string()),
         "a finite coefficient of the same shape is not the rule's: {reported:?}"
     );
+
+    let numeric_strict = objective("listOfFluxObjectives", "INF")
+        .replace(r#"fbc:strict="true""#, r#"fbc:strict="1""#);
+    assert!(rules(&numeric_strict)
+        .iter()
+        .any(|rule| rule == "fbc-20608"));
+}
+
+#[test]
+fn nested_gene_product_references_resolve_to_the_models_gene_products() {
+    let source = document(&format!(
+        r#"{}
+           <annotation><fbc:geneProduct fbc:id="other" fbc:label="decoy"/></annotation>
+           <listOfReactions>
+             <reaction id="r" reversible="false" fast="false">
+               <fbc:geneProductAssociation>
+                 <fbc:or>
+                   <fbc:geneProductRef fbc:geneProduct="present"/>
+                   <fbc:and>
+                     <fbc:geneProductRef fbc:geneProduct="present"/>
+                     <fbc:geneProductRef fbc:geneProduct="other"/>
+                   </fbc:and>
+                 </fbc:or>
+               </fbc:geneProductAssociation>
+             </reaction>
+           </listOfReactions>"#,
+        gene_product("present")
+    ));
+    for version in ["version2", "version3"] {
+        let source = source.replace("/fbc/version2", &format!("/fbc/{version}"));
+        let reported = rules(&source);
+        assert_eq!(
+            reported.iter().filter(|rule| *rule == "fbc-20908").count(),
+            1,
+            "{reported:?}"
+        );
+    }
 }
 
 /// The coefficient rule reads the package's own namespace and the model's own `fbc:strict`: a
