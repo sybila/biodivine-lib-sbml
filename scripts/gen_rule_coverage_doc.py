@@ -212,7 +212,7 @@ GAPS = {
     "**The {rules} rows counted here are not the appendix's 151**: the LaTeX reader counts the five "
     "rules the source comments out (`multi-20911`, `multi-21001` to `multi-21004`) and does not see "
     "the `\\st` wrapper of six rules that are no rules of the release, so {rules} = {implemented} + 4 + 5 "
-    "and 151 = {rules} - 5. The corpus consequence is measured by `scripts/full_corpus_parity.sh` against "
+    "and 151 = {rules} - 5. The corpus consequence is measured by `scripts/corpus.py check` against "
     "`scripts/full-corpus-baseline/`.",
     ("3", "1", "qual"): "The Qual package has a typed module (`src/qual`) and its structure is "
     "checked: the element tables decide the attributes, children and containers each class permits "

@@ -963,7 +963,7 @@ fn a_prefixed_binding_gets_a_declaration_where_it_is_needed() {
 /// made of, on the other hand, is text and elements, so
 /// the formula itself survives unchanged — which is what this test pins, on a document whose five
 /// formulas are all preserved. The whole-corpus counterpart of this check is the round-trip snapshot
-/// of `scripts/full_corpus_parity.sh` (`test_suite_roundtrip.txt`).
+/// of `scripts/corpus.py check` (`test_suite_roundtrip.txt`).
 #[test]
 fn a_document_with_a_formula_keeps_its_formulas_byte_for_byte() {
     let path = "test-inputs/model.sbml";

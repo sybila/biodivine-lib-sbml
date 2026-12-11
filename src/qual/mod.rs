@@ -87,8 +87,8 @@
 //! Multi rows do - bought: a stray Core attribute was answered under the package-half id before.
 //!
 //! The measurements behind the facts of the rule coverage section are the corpus parity
-//! snapshots of `scripts/full-corpus-baseline/`, which `scripts/full_corpus_parity.sh` re-derives,
-//! and the per-rule table of `scripts/corpus_census.py --baseline --by-rule` summarizes.
+//! snapshots of `scripts/full-corpus-baseline/`, which `scripts/corpus.py check` re-derives,
+//! and the per-rule table of `scripts/corpus.py census --from-baseline --by-rule` summarizes.
 //!
 //! ## Where to read next
 //!

@@ -75,9 +75,9 @@ suite present):
 | enabled rules in the comparison set | **715** | `grep -vE '^#' validated-rules.txt \| grep -cE '^[A-Za-z0-9_-]+$'` |
 | documented-disabled rules (ids) | **48** (`10209`, `10211`, `10212`, `10213`, `10217`, `10218`, `10223`, `10312`, `20107`, `fbc-20509`, `distrib-10101`, `distrib-10102`, `distrib-10205`, `distrib-10303`, `distrib-20309`, `distrib-20351`, `dyn-10101`, `dyn-10102`, `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20102`, `dyn-20204`, `dyn-20502`, `dyn-20505`, `dyn-20507`, `arrays-10101`, `arrays-10102`, `arrays-10204`, `arrays-10205`, `arrays-10210`, `arrays-20116`, `arrays-20308`) | `grep -E '^#\s*[A-Za-z0-9_-]+$' validated-rules.txt` |
 | `KnownDifference` entries | **109** (83 `Reported`, 26 `Missed`) | `grep -c 'KnownDifference {' examples/test-suite-syntactic.rs` (the split: `grep -c 'direction: DifferenceDirection::Reported'` / `…::Missed` on the same file) |
-| unfiltered census | **2611 documents over 7181 events** (error side 845 documents / 892 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2611, because 244 documents appear on both sides) | `python3 scripts/corpus_census.py --baseline` |
-| duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` |
-| library lints no expectation can cover | **990** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | `python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline` (the line that begins with `## Library lints`) |
+| unfiltered census | **2611 documents over 7181 events** (error side 845 documents / 892 events; warning side 2006 / 6285; info 4 / 4; the union of documents is 2611, because 244 documents appear on both sides) | `python3 scripts/corpus.py census --from-baseline` |
+| duplicated reports | **1** `(document, rule)` pair, over 1 document (`layout-21603`) | `python3 scripts/corpus.py duplicates --dir scripts/full-corpus-baseline` |
+| library lints no expectation can cover | **990** pairs (`not-validated`, `unmodelled-package`, `unused-namespace`) | `python3 scripts/corpus.py duplicates --dir scripts/full-corpus-baseline` (the line that begins with `## Library lints`) |
 | `unmodelled-package` documents | **813** | `awk -F'\|' '$2=="unmodelled-package"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `unused-namespace` documents | **6** | `awk -F'\|' '$2=="unused-namespace"' scripts/full-corpus-baseline/test_suite_issues.txt.sorted \| cut -d'\|' -f1 \| sort -u \| wc -l` |
 | `not-validated` notes / documents | **170 / 170** | `awk -F'\|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted` (the count-prefixed line's first field is the multiplicity; `wc -l` on the same filter gives the documents half of the cell) |
@@ -99,9 +99,9 @@ published specification defines as rules: the 244 `comp-90106` "Line numbers unr
 libSBML's flattening diagnostics (suite numbering 109xxxx) and the fourteen **FBC Version 1**
 fluxBound rows (`fbc-20401` and its siblings, a numbering no appendix in the specification
 repository prints). Both classes are outside the coverage matrix by design, and the filtered gate
-never sees them. `scripts/full_corpus_parity.sh` fails when the
-first three rows of the snapshot change, so the census, the duplicate count and the lint count are
-*gated*; the `xsi:type` count is documentation only. The *filtered* CI gate reports 0 mismatches over
+never sees them. The recorded issue dump gates all three: `scripts/corpus.py check` fails when
+the dump changes, and the census, the duplicate count and the lint count are derived from it, so
+they are *gated*; the `xsi:type` count is documentation only. The *filtered* CI gate reports 0 mismatches over
 those 715 rules. A stage that adjudicates a rule moves the denominator of the
 filtered gate, which is why the filtered metric is always reported together with the size of the
 list that produced it. A rule that moves to *disabled* leaves both: it is no longer requested from
@@ -151,21 +151,17 @@ harness's own levels.
 The rule list above filters the report down to the rules the library declares as
 checked, which means a mismatch in any *other* rule that appears in the corpus is
 invisible. The example therefore has two further modes, and
-`scripts/full_corpus_parity.sh` runs both of them (in a single pass over the corpus)
+`scripts/corpus.py` runs both of them (in a single pass over the corpus)
 and compares the result against snapshots in `scripts/full-corpus-baseline/`:
 
 ```
-scripts/full_corpus_parity.sh            # compare against the recorded snapshots
-scripts/full_corpus_parity.sh --record   # re-record the snapshots
+python3 scripts/corpus.py check          # compare against the recorded snapshots
+python3 scripts/corpus.py record         # re-record the snapshots
 make full-corpus                         # same as the check; RECORD=1 to re-record
 ```
 
-The three snapshots that the script compares look at three different things:
+The snapshots that the script compares look at two different things:
 
-  * `test_suite_{error,warning,info}.txt` - the *mismatch census*: which rules disagree
-    with the suite's expectations. This is what the unfiltered example prints, and it is
-    the weakest of the three, because it cannot see an issue that is added or removed
-    where the suite already expects that rule.
   * `test_suite_issues.txt` (`--dump-issues`) - every issue the library reports for every
     document of the corpus, as one `document|rule|severity` line. Every document the
     harness reads is both compared and dumped, so this file is a superset of what the
@@ -178,6 +174,13 @@ The three snapshots that the script compares look at three different things:
     reading and writing treat document text. Both sides of the comparison are parsed by
     the same XML layer, so XML-level normalization (character references, line endings)
     cancels out and only changes made by the library are reported.
+
+The three mismatch reports (`test_suite_{error,warning,info}.txt`) the example also writes are not
+recorded: the *mismatch census* they express is a pure function of the issue dump, the expectation
+files of the corpus, the harness's `KNOWN_DIFFERENCES` and the library-lint ids of the rule table,
+and `python3 scripts/corpus.py census --from-baseline` recomputes it from exactly those inputs,
+byte-identically. `check` prints the census of its run for information only; the issue dump is
+what gates it.
 
 The two flags are removed from the rule filter, so `--dump-issues` on its own still walks
 the whole corpus; a run without either flag writes neither extra file, and the three
@@ -195,7 +198,8 @@ be read as a rule id by the loader and split into nonsense arguments by the filt
 **Which rules the file compares is a policy, stated once for every package.** A rule id is enabled
 when a check of this crate emits it *and* its reports agree with the suite's expectations on the
 whole corpus: the agreement is measured per id by the unfiltered census (no `Missed issue` and no
-`Found unexpected issue` event anywhere in the recorded snapshots, counted at issue-id position),
+`Found unexpected issue` event anywhere in the census that `scripts/corpus.py census
+--from-baseline` recomputes from the recorded issue dump, counted at issue-id position),
 and the filtered gate re-verifies it and must stay at 0/0/0. An emitted id whose reports disagree
 stays out of the comparison set until the check's report shape is fixed; the matrix calls such an id
 `partial`, and it moves into the file in the same change set as the fix that makes it clean — or,
@@ -446,9 +450,10 @@ accessor that reaches it (twice for a `species` of the corpus, six times for a `
 and a type-check problem makes the element `not-validated`, which stops the walk from descending into
 it. A specification rule reported from the type check therefore risks two things the corpus cannot
 see: the same report twice for one element (the comparison of a `(document, rule)` pair is a set) and
-an inner violation hidden behind the outer element's `not-validated`. `scripts/corpus_duplicates.py`
-finds the first class (one pair today: `layout-21603`, reported 4 times against 1 expectation; the
-check is run by `scripts/verify.sh`, `make rules` and `make verify`), and the
+an inner violation hidden behind the outer element's `not-validated`. `scripts/corpus.py
+duplicates` finds the first class (one pair today: `layout-21603`, reported 4 times against 1
+expectation; it is a diagnostic - a new duplicate changes the count-prefixed issue dump and fails
+`corpus.py check` on its own), and the
 package rules of the crate are applied by the document-wide pass
 (`src/validation/package_rules.rs`) for both reasons. The type check keeps its own reports (`10102`
 and its derivatives), whose multiplicity the suite does share.
@@ -521,7 +526,7 @@ Two consequences are worth stating explicitly, because they are the boundary of 
     (`Sbml::declares_modelled_package`). Relaxing that gate without per-version deltas in the tables
     is a measured regression, and the relaxations are not interchangeable: the two below are cited
     separately for that reason, and each is repeatable by applying it in `src/validation/package_rules.rs`
-    and running `./scripts/full_corpus_parity.sh`. Relaxing the
+    and running `./scripts/corpus.py check`. Relaxing the
     *content-model* guards alone - the child predicate accepting every published version of the
     modelled packages, and the requirement gate removed - makes the corpus report **147 events the
     suite does not expect, against 0 gained** (`10102` x82 for `listOfFluxBounds`, an unknown child of
@@ -587,17 +592,17 @@ example's `test_suite_*.txt` files and restores their previous contents on exit.
 
 The snapshots are tied to a specific corpus release through the fingerprint in
 `scripts/full-corpus-baseline/fingerprint.txt` (counts of rule directories, `*.xml` files
-and XML bytes). Upgrading the test suite therefore makes the baseline stale, and the script
+and XML bytes). Upgrading the test suite therefore makes the baseline stale, and the check
 fails with an explicit message instead of printing a misleading diff; re-record it with
-`--record` and review the resulting diff rule by rule. A failure caused by a code change
-(the reported mismatches moved) is printed line by line, so the reviewer can see exactly
-which rule changed without re-running the suite.
+`corpus.py record` and review the resulting diff rule by rule (`corpus.py diff`). A failure caused
+by a code change (the reported issues moved) is printed line by line, so the reviewer can see
+exactly which rule changed without re-running the suite.
 
 ### Measuring the result
 
 The comparison is per `(document, rule)` **set**: a rule reported twice for one document moves no
-number at all, so `scripts/corpus_duplicates.py` (in `make rules`) is the only place that class is
-checked. Its sibling, a rule reported with no report of its own subtree, is the `not-validated`
+number at all, so `scripts/corpus.py duplicates` (a diagnostic) is the only place that class is
+listed; the gate still sees a new duplicate, because it changes the count-prefixed issue dump. Its sibling, a rule reported with no report of its own subtree, is the `not-validated`
 short-circuit described under the rule mechanisms.
 
 The three report files the example compares are the input of the small tools in `scripts/`
@@ -605,7 +610,8 @@ that turn them into the numbers a change is reviewed against. They are plain `py
 dependencies and they never write to the repository, so they can be run against the report files
 of a run in progress or against the recorded snapshots.
 
-  * `scripts/corpus_census.py` (`--baseline` for the snapshots, `--by-rule` for the detail,
+  * `scripts/corpus.py census` (`--from-baseline` to recompute it from the recorded issue dump
+    without a harness run, `--by-rule` for the detail,
     `--by-provenance` for the partition that decides scope) is the pinned metric: how many
     *documents* carry at least one mismatch and how many mismatch *events* there are, each
     partitioned by rule family and by direction (`Missed` versus `Found unexpected`). An event is
@@ -616,17 +622,18 @@ of a run in progress or against the recorded snapshots.
     `spec-coverage/rules.csv`, never because of its digits), the per-package split of the in-scope
     events, the ids no specification defines, the cross-table between the two taxonomies and the
     converse check that no `8xxxx`/`9xxxx` id is a specification rule.
-  * `scripts/corpus_duplicates.py` finds a `(document, rule)` pair the library reports more often
+  * `scripts/corpus.py duplicates` finds a `(document, rule)` pair the library reports more often
     than the corpus expects — the class the census cannot see, because the comparison is
-    per-set — and counts the library lints separately.
+    per-set — and counts the library lints separately. A diagnostic, not a gate: a new duplicate
+    changes the issue dump and fails `check` on its own.
   * `scripts/spec_ids_audit.py` re-derives the rule ids of the released specification documents by
     a second route and diffs them against `spec-coverage/rules.csv`, because a generator that drops
     an id silently turns real in-scope work into "no owning specification" in every table. It fails
     (`--check`) when a specification defines an id the matrix does not hold.
-  * `scripts/snapshot_diff.py` attributes a moved snapshot line to a rule and to a *shape*
-    (a missing expectation that is now reported, a spurious one that disappeared, a line that
-    only the issue dump can see, ...) and reports, per rule, how many documents moved from
-    "has a mismatch" to "clean". The shapes are what a reviewer checks; a comment or a commit
+  * `scripts/corpus.py diff OLD NEW` attributes a moved snapshot line to a rule and to a *shape*
+    (a line that only the issue dump can see, or a round-trip line that moved), recomputes the
+    mismatch census of both sides from their issue dumps, and reports the expectation cross-check
+    of the added dump lines. The shapes are what a reviewer checks; a comment or a commit
     message supplies the reason, and the two are different kinds of evidence.
   * `scripts/corpus_lib.py` holds the shared parsing and the rule taxonomy that the tools above
     use: rule ids of a core specification, of an extension package, of libSBML (the
@@ -762,7 +769,7 @@ The recorded issue dump holds no `SANITY_CHECK` line at all
 (`grep -c SANITY_CHECK scripts/full-corpus-baseline/test_suite_issues.txt.sorted` prints `0`), and
 that zero is the value the section guards: the diagnostic is the type check's fallback for a problem
 that no specification rule states, so a count above zero means the crate has started reporting
-something it cannot attribute, and `scripts/snapshot_diff.py` over two recordings names the document
+something it cannot attribute, and `scripts/corpus.py diff` over two recordings names the document
 that gained it.
 
 #### `not-validated` is a regression signal
@@ -783,11 +790,12 @@ and the guard exists so that a `--report-panics` run of the harness reports no d
 
 ## Where the duplicate check reads from
 
-`scripts/corpus_duplicates.py` is run by `make rules` against `scripts/full-corpus-baseline`: the
-*committed snapshot* of an issue dump. The gate therefore checks the snapshot the repository carries,
-not the current report of the library, and it stays meaningful only while that snapshot is current.
-The live check is the dump comparison inside `scripts/full_corpus_parity.sh`, which runs the harness
-on the corpus and compares its dump against the same baseline.
+`scripts/corpus.py duplicates` reads an issue dump and the expectation files of the corpus; the
+figures above quote it against `scripts/full-corpus-baseline`, the *committed snapshot* of an issue
+dump, and `--dir` selects any other dump. It is a diagnostic, not a gate: the live check is the
+dump comparison inside `scripts/corpus.py check`, which runs the harness on the corpus and compares
+its dump against the same baseline - and a new duplicate changes that dump, so the gate cannot miss
+it.
 
 ## The examples of the crate
 

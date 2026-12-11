@@ -74,7 +74,7 @@ fingerprint rather than by a date, because the checkout has no revision to pin:
 scripts/full-corpus-baseline/fingerprint.txt:  rule_dirs=936 xml_files=7825 xml_bytes=12652556
 ```
 
-The same three documents are also read by the corpus gate (`scripts/full_corpus_parity.sh`), which
+The same three documents are also read by the corpus gate (`scripts/corpus.py check`), which
 walks `syntactic/` itself; the copies here are for the typed tests in `src/comp/mod.rs`.
 
 | file | source in the specification | changed? |

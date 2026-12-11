@@ -387,7 +387,7 @@ mod tests {
     ///
     /// The corpus is downloaded, not part of the repository (see `VALIDATION.md`), so a test that
     /// reads a document of it has to be able to skip: it prints why and returns, which is the same
-    /// convention as `scripts/full_corpus_parity.sh` and `scripts/verify.sh` (a corpus gate reports
+    /// convention as `scripts/corpus.py` and `scripts/verify.sh` (a corpus gate reports
     /// a skip and exits successfully). A test that skips proves nothing about the corpus, but it
     /// must not make `cargo test` fail on a fresh checkout.
     fn corpus_document(name: &str) -> Option<String> {
@@ -2718,7 +2718,7 @@ mod tests {
     /// prefix of the package** on the `<sbml>` element.
     ///
     /// No document of the SBML test corpus (or of `test-inputs/`) binds a package URL under a
-    /// non-conventional prefix, so `scripts/full_corpus_parity.sh` exercises neither half of this
+    /// non-conventional prefix, so `scripts/corpus.py check` exercises neither half of this
     /// contract; this test is its tripwire. It pins the read/write asymmetry the writer is designed
     /// with - the reader accepts any prefix the document binds the package URL to, the writer always
     /// declares the conventional one - so a later change that makes the writer reuse the prefix found

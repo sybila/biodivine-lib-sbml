@@ -234,15 +234,16 @@ jobs:
           # shellcheck disable=SC2046
           cargo run --release --example test-suite-syntactic -- \
             $(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt | tr '\n' ' ')
-      # The whole-corpus gates of `scripts/verify.sh`, which need the corpus this job already
-      # downloads: the parity check runs the harness without a rule filter and compares every
-      # report against the recorded baseline (the release pinned above is the corpus that
-      # baseline was recorded from - its fingerprint decides), and the duplicate check pins the
-      # one `(document, rule)` pair the recorded dump holds. `make tools` then smoke-runs the
-      # measurement tools that derive the numbers of `VALIDATION.md`, so a tool that crashes is
-      # caught here instead of sitting broken.
-      - run: scripts/full_corpus_parity.sh
-      - run: python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline --expect 1
+      # The whole-corpus gate of `scripts/verify.sh`, which needs the corpus this job already
+      # downloads: the check runs the harness without a rule filter and compares its issue dump
+      # and round-trip report against the recorded baseline (the release pinned above is the
+      # corpus that baseline was recorded from - its fingerprint decides); the mismatch census
+      # is a function of the dump and is recomputed on demand, and the duplicated-report check
+      # is a diagnostic that is no longer a gate (a new duplicate changes the dump and fails
+      # the check on its own). `make tools` then smoke-runs the measurement tools that derive
+      # the numbers of `VALIDATION.md`, so a tool that crashes is caught here instead of
+      # sitting broken.
+      - run: python3 scripts/corpus.py check
       - run: make tools
       - run: zip test-results.zip ./test_suite_*.txt
         if: always()

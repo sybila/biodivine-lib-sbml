@@ -636,13 +636,14 @@ nothing would otherwise pass.
 
 * `cargo test` runs the unit tests and the doctests: the accessors, the declarations, the scans, the
   extension surface and one test per rule family of the validation layer.
-* `./scripts/full_corpus_parity.sh` runs the SBML syntactic test suite (7,825 documents in 936 rule
-  directories) and compares the mismatch census, the issue dump and the round-trip report against
-  recorded snapshots. It is the only gate that sees a rule that fires on no document of the filtered
-  set, a library lint, or a change to how reading and writing treat text.
-* `scripts/corpus_census.py`, `scripts/corpus_duplicates.py` and the other tools in `scripts/`
-  turn those reports into the numbers `VALIDATION.md` quotes; each names the
-  command that reproduces it.
+* `./scripts/corpus.py check` runs the SBML syntactic test suite (7,825 documents in 936 rule
+  directories) and compares the issue dump and the round-trip report against recorded snapshots;
+  the mismatch census is a function of the issue dump, and `corpus.py census` recomputes it on
+  demand. It is the only gate that sees a rule that fires on no document of the filtered set, a
+  library lint, or a change to how reading and writing treat text.
+* The `census`, `diff` and `duplicates` subcommands of `scripts/corpus.py` and the other tools in
+  `scripts/` turn those reports into the numbers `VALIDATION.md` quotes; each names the command
+  that reproduces it.
 
 ## M8 - What a package's document pass reads, and what it does not
 

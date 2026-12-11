@@ -181,15 +181,12 @@ if [ -d "$ROOT/syntactic" ]; then
     enabled_rules=$(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt | tr '\n' ' ')
     run cargo run --release --example test-suite-syntactic -- $enabled_rules
     # The filtered run above only reports the rules listed in `validated-rules.txt`; this second
-    # gate runs the same example without a filter and compares the whole-corpus mismatch, issue
-    # and round-trip reports against recorded snapshots, so rules (and documents) the filtered run
-    # cannot see are still covered.
-    run scripts/full_corpus_parity.sh
-    # The census compares a document's reported rules as a *set*, so a rule the library reports twice
-    # for one document moves no number at all. This reads the multiplicity out of the issue dump and
-    # pins it: the recorded baseline has exactly one such pair (`layout-21603`), and a new one fails
-    # here rather than hiding behind an unchanged census.
-    run "$PYTHON" scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline --expect 1
+    # gate runs the same example without a filter and compares the whole-corpus issue dump and the
+    # round-trip report against the recorded snapshots, so rules (and documents) the filtered run
+    # cannot see are still covered. The mismatch census is a function of the issue dump (the
+    # expectation files, the harness's known differences and the rule table), so recording it as
+    # well would keep a second copy of the same fact; `corpus.py census` recomputes it on demand.
+    run "$PYTHON" scripts/corpus.py check
 else
     skip "the SBML syntactic test suite is not unpacked in $ROOT/syntactic"
 fi

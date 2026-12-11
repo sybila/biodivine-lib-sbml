@@ -1695,7 +1695,7 @@ struct NameFinding {
 /// `boundingBox` rows (a point of a bounding box is `<position>`), the `curveSegments` entry of
 /// `listOfCurveSegments` (a container does not constrain its items) and the `listOfObjectives`
 /// self-entry of `listOfObjectives`. Each of those fixes was applied only after
-/// `scripts/full_corpus_parity.sh` reported the whole corpus byte-identical with it in place.
+/// `scripts/corpus.py check` reported the whole corpus byte-identical with it in place.
 ///
 /// The set is **empty** and that is the state to keep it in. Its last member was
 /// `REQUIRED_CHILDREN`/`objective`/`listOfFluxObjectives`: the value was a real list container, but

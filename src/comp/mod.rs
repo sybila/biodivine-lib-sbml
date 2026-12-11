@@ -144,7 +144,7 @@
 //! The generated coverage page ([`crate::documentation::rule_coverage`]) is the maintained version
 //! of this count, per level and package.
 //!
-//! The measurement on the syntactic corpus (`scripts/full_corpus_parity.sh` against the recorded
+//! The measurement on the syntactic corpus (`scripts/corpus.py check` against the recorded
 //! baseline) agrees rule by rule: for every one of the 59 ids the crate reports the rule on exactly
 //! the documents whose expectation file lists it (64 events over the corpus), and no document gains
 //! a report the suite does not expect - including the 3668 documents whose name says `pass`, none of

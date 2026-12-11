@@ -295,8 +295,8 @@ fn abbreviated(text: &str) -> String {
 /// with the reason and the citation for each.
 ///
 /// An entry does not disable a rule: the rule stays implemented and enabled, the *unfiltered* issue
-/// dump still contains the reported issue (which is what makes it visible in the recorded snapshot
-/// of `scripts/full_corpus_parity.sh`), and only the comparison against the suite's own list is
+/// dump still contains the reported issue (which is what makes it visible in the recorded issue
+/// dump of `scripts/corpus.py`), and only the comparison against the suite's own list is
 /// relaxed, for exactly the rule and documents named here. Every entry is a case where the library
 /// is right about the specification and the suite's reference implementation does not report the
 /// violation, so the alternative to listing it would be to weaken a correct check.
