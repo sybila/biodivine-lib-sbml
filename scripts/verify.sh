@@ -28,10 +28,9 @@
 #     `.github/workflows/build.yml` runs the wrapper crate's tests in both profiles (counted), its
 #     clippy and rustdoc gates, the two path dependencies' tests and docs, the private-items doc
 #     build and `scripts/check_package_set.py`. What stays local-only: the release-profile repeats
-#     of the root gates, the examples (their CI counterpart is issue #92), and the specification
-#     gates, which need the second checkout. A full run takes 12 to 16 minutes, carried by the
-#     cargo builds rather than by the Python gates; without a specification checkout it skips two
-#     gates (29 invocations of 31).
+#     of the root gates, the examples, and the specification gates, which need the second checkout.
+#     A full run takes 12 to 16 minutes, carried by the cargo builds rather than by the Python
+#     gates; without a specification checkout it skips two gates (29 invocations of 31).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -102,10 +101,11 @@ library = sysconfig.get_config_var("LDLIBRARY")
 print(os.path.join(directory, library) if directory and library else "")
 EOF
 )
-# `BINDINGS.md` states what every public item of the crate maps to; it is generated from rustdoc's
-# output, so it cannot lose an item silently, and this gate keeps it in step with the code. The
-# documentation is rebuilt from the public surface first: the rustdoc gate above documents private
-# items too, and both builds share `target/doc`.
+# `BINDINGS.md` keeps the classification rules and the explicit exceptions that decide what every
+# public item of the crate maps to; it is generated from rustdoc's output, so it cannot lose an
+# item silently (an item no rule matches fails the check), and this gate keeps it in step with the
+# code. The documentation is rebuilt from the public surface first: the rustdoc gate above
+# documents private items too, and both builds share `target/doc`.
 run cargo doc --no-deps
 run "$PYTHON" biodivine-lib-sbml-py-sys/scripts/public_surface.py --check
 # The wrappers are generated from the same inventory: this checks that the committed sources are
@@ -180,15 +180,12 @@ if [ -d "$ROOT/syntactic" ]; then
     enabled_rules=$(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt | tr '\n' ' ')
     run cargo run --release --example test-suite-syntactic -- $enabled_rules
     # The filtered run above only reports the rules listed in `validated-rules.txt`; this second
-    # gate runs the same example without a filter and compares the whole-corpus mismatch, issue
-    # and round-trip reports against recorded snapshots, so rules (and documents) the filtered run
-    # cannot see are still covered.
-    run scripts/full_corpus_parity.sh
-    # The census compares a document's reported rules as a *set*, so a rule the library reports twice
-    # for one document moves no number at all. This reads the multiplicity out of the issue dump and
-    # pins it: the recorded baseline has exactly one such pair (`layout-21603`), and a new one fails
-    # here rather than hiding behind an unchanged census.
-    run "$PYTHON" scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline --expect 1
+    # gate runs the same example without a filter and compares the whole-corpus issue dump and the
+    # round-trip report against the recorded snapshots, so rules (and documents) the filtered run
+    # cannot see are still covered. The mismatch census is a function of the issue dump (the
+    # expectation files, the harness's known differences and the rule table), so recording it as
+    # well would keep a second copy of the same fact; `corpus.py census` recomputes it on demand.
+    run "$PYTHON" scripts/corpus.py check
 else
     skip "the SBML syntactic test suite is not unpacked in $ROOT/syntactic"
 fi
@@ -200,11 +197,11 @@ fi
 # prepared on a dirty checkout) and holds the set to three lists and one rule: an allow list of the
 # eleven top-level entries a released crate may carry, a deny list of the repository's development
 # material, a require list derived from the sources, and the rule that no shipped source under
-# `src/` may name a `[dev-dependencies]` crate. The require list is the mechanical form of #85 and
-# #180: a bare `tests` in `[package] exclude` dropped the three shipped `validation/tests/`
-# directories, and two data files the documentation tests include were excluded by name, so the
-# packaged crate's own tests did not compile. This is the last gate, so that it reports the file set
-# of everything above it. `docs/design/decisions.md` (D11) states the decision.
+# `src/` may name a `[dev-dependencies]` crate. The require list is the mechanical form of two
+# packaging defects: a bare `tests` in `[package] exclude` dropped the three shipped
+# `validation/tests/` directories, and two data files the documentation tests include were excluded
+# by name, so the packaged crate's own tests did not compile. This is the last gate, so that it
+# reports the file set of everything above it. `docs/design/decisions.md` (D11) states the decision.
 run "$PYTHON" scripts/test_check_package_set.py
 run "$PYTHON" scripts/check_package_set.py
 

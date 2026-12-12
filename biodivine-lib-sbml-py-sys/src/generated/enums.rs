@@ -6,6 +6,12 @@
 //! and the run fails until it is either given a shape here or moved to the manifest's
 //! explicit-exception list with a reason. `make bindings` regenerates and checks both.
 //!
+//! Each class is one `sbml_class!` invocation. The members every class shares - the identity
+//! surface, and the `SBase` accessors of the classes that have them - are not repeated here: they
+//! are written once in `src/class_macro.rs`, and before emitting an invocation the generator reads
+//! that file back and compares its templates, filled in with the class's own type and name, against
+//! the old-style rendering of the same members.
+//!
 //! A class here is a namespace of string constants: it has no constructor, so
 //! there is no instance to represent and `__repr__` is deliberately not defined.
 

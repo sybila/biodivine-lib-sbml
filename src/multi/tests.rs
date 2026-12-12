@@ -579,257 +579,6 @@ fn the_accessors_are_views_of_one_document() {
     assert_eq!(element, second[0].xml_element().clone());
 }
 
-/// The rules of the package this crate reports, one id per entry.
-///
-/// The list is the code's own claim about its coverage, so that the count in the module
-/// documentation and the rule table cannot drift apart: `the_rule_lists_add_up` compares it with the
-/// rule table and with `validated-rules.txt`.
-const CHECKED_RULES: &[&str] = &[
-    "multi-10201",
-    "multi-10202",
-    "multi-10203",
-    "multi-10301",
-    "multi-10302",
-    "multi-10304",
-    "multi-10305",
-    "multi-10306",
-    "multi-10307",
-    "multi-10308",
-    "multi-10309",
-    "multi-10310",
-    "multi-10311",
-    "multi-10312",
-    "multi-10313",
-    "multi-10314",
-    "multi-10315",
-    "multi-10316",
-    "multi-10317",
-    "multi-10318",
-    "multi-10319",
-    "multi-10320",
-    "multi-10321",
-    "multi-10322",
-    "multi-10323",
-    "multi-10324",
-    "multi-10325",
-    "multi-10326",
-    "multi-10327",
-    "multi-10328",
-    "multi-10329",
-    "multi-20101",
-    "multi-20102",
-    "multi-20103",
-    "multi-20201",
-    "multi-20202",
-    "multi-20203",
-    "multi-20204",
-    "multi-20301",
-    "multi-20302",
-    "multi-20303",
-    "multi-20304",
-    "multi-20305",
-    "multi-20306",
-    "multi-20307",
-    "multi-20308",
-    "multi-20309",
-    "multi-20401",
-    "multi-20402",
-    "multi-20403",
-    "multi-20404",
-    "multi-20405",
-    "multi-20406",
-    "multi-20407",
-    "multi-20408",
-    "multi-20409",
-    "multi-20410",
-    "multi-20411",
-    "multi-20412",
-    "multi-20413",
-    "multi-20414",
-    "multi-20415",
-    "multi-20416",
-    "multi-20417",
-    "multi-20501",
-    "multi-20601",
-    "multi-20602",
-    "multi-20603",
-    "multi-20604",
-    "multi-20605",
-    "multi-20606",
-    "multi-20607",
-    "multi-20608",
-    "multi-20701",
-    "multi-20702",
-    "multi-20703",
-    "multi-20704",
-    "multi-20801",
-    "multi-20802",
-    "multi-20803",
-    "multi-20805",
-    "multi-20806",
-    "multi-20901",
-    "multi-20902",
-    "multi-20903",
-    "multi-20904",
-    "multi-20907",
-    "multi-21101",
-    "multi-21102",
-    "multi-21103",
-    "multi-21104",
-    "multi-21105",
-    "multi-21106",
-    "multi-21201",
-    "multi-21202",
-    "multi-21203",
-    "multi-21204",
-    "multi-21205",
-    "multi-21206",
-    "multi-21207",
-    "multi-21208",
-    "multi-21209",
-    "multi-21210",
-    "multi-21211",
-    "multi-21212",
-    "multi-21213",
-    "multi-21214",
-    "multi-21216",
-    "multi-21301",
-    "multi-21302",
-    "multi-21303",
-    "multi-21304",
-    "multi-21305",
-    "multi-21306",
-    "multi-21401",
-    "multi-21402",
-    "multi-21403",
-    "multi-21404",
-    "multi-21405",
-    "multi-21406",
-    "multi-21407",
-    "multi-21408",
-    "multi-21409",
-    "multi-21410",
-    "multi-21501",
-    "multi-21502",
-    "multi-21503",
-    "multi-21504",
-    "multi-21601",
-    "multi-21602",
-    "multi-21701",
-    "multi-21702",
-    "multi-21801",
-    "multi-21802",
-    "multi-21803",
-    "multi-21901",
-    "multi-21902",
-    "multi-21903",
-    "multi-21904",
-    "multi-21905",
-    "multi-21906",
-    "multi-22001",
-    "multi-22002",
-    "multi-22003",
-    "multi-22004",
-    "multi-22005",
-    "multi-22006",
-];
-
-/// The rules of the package this crate does not report, grouped and justified in the module
-/// documentation.
-const UNCHECKED_RULES: &[&str] = &["multi-10101", "multi-10102", "multi-10303", "multi-21215"];
-
-/// The ids the appendix of the released specification no longer states: struck out or commented out
-/// in its LaTeX source, and therefore no rule of the package this crate describes.
-const STRUCK_RULES: &[&str] = &[
-    "multi-20804",
-    "multi-20905",
-    "multi-20906",
-    "multi-20908",
-    "multi-20909",
-    "multi-20910",
-    "multi-20911",
-    "multi-21001",
-    "multi-21002",
-    "multi-21003",
-    "multi-21004",
-];
-
-/// The three lists are the whole appendix, they do not overlap, and the checked list is the rule
-/// table.
-#[test]
-fn the_rule_lists_add_up() {
-    assert_eq!(CHECKED_RULES.len(), 147);
-    assert_eq!(UNCHECKED_RULES.len(), 4);
-    assert_eq!(STRUCK_RULES.len(), 11);
-    assert_eq!(
-        CHECKED_RULES.len() + UNCHECKED_RULES.len(),
-        151,
-        "the appendix states 151 rules"
-    );
-    let checked = CHECKED_RULES.iter().copied().collect::<BTreeSet<_>>();
-    assert_eq!(
-        checked.len(),
-        CHECKED_RULES.len(),
-        "a rule id is listed twice"
-    );
-    let unchecked = UNCHECKED_RULES.iter().copied().collect::<BTreeSet<_>>();
-    assert_eq!(
-        unchecked.len(),
-        UNCHECKED_RULES.len(),
-        "a rule id is listed twice"
-    );
-    assert!(
-        checked.is_disjoint(&unchecked),
-        "a rule is both checked and not: {:?}",
-        checked.intersection(&unchecked).collect::<Vec<_>>()
-    );
-    let struck = STRUCK_RULES.iter().copied().collect::<BTreeSet<_>>();
-    assert!(
-        checked.is_disjoint(&struck) && unchecked.is_disjoint(&struck),
-        "a struck id is also listed as a rule of the package"
-    );
-
-    // The checked list is what the rule table describes and what the corpus gate enables.
-    let described = crate::RuleSet::CORE
-        .rules()
-        .iter()
-        .filter(|rule| rule.id.starts_with("multi-"))
-        .map(|rule| rule.id)
-        .collect::<BTreeSet<_>>();
-    assert_eq!(
-        described, checked,
-        "the rule table and the checked list differ"
-    );
-    let enabled_rules = std::fs::read_to_string("validated-rules.txt")
-        .expect("the corpus gate reads this file from the crate root");
-    let enabled = enabled_rules
-        .lines()
-        .filter(|line| line.starts_with("multi-"))
-        .collect::<BTreeSet<_>>();
-    assert_eq!(
-        enabled, checked,
-        "validated-rules.txt and the checked list differ"
-    );
-    // A rule the crate does not check is not in the comparison set either: an id in
-    // `validated-rules.txt` is one the corpus gate compares, and comparing a rule nothing reports
-    // would be an empty check.
-    for rule in UNCHECKED_RULES {
-        assert!(
-            !enabled_rules.contains(&format!("#{rule}")),
-            "the unchecked rule {rule} is marked as documented-but-not-compared"
-        );
-    }
-    // No struck id is described by the rule table: a descriptor for one would be accepted by
-    // `check_rule_ids.py` for the five ids rules.csv happens to list, and would claim a rule the
-    // released specification does not state.
-    for rule in STRUCK_RULES {
-        assert!(
-            !described.contains(rule),
-            "the struck id {rule} has a descriptor"
-        );
-    }
-}
-
 // -------------------------------------------------------------------------------------------
 // One firing document per checked rule.
 // -------------------------------------------------------------------------------------------
@@ -1908,15 +1657,21 @@ fn the_base_document_of_the_firing_table_is_valid() {
 fn every_checked_rule_fires() {
     let mut table = firing_table();
     table.extend(pass_firing_table());
-    //  Every checked rule has at least one document, and the table holds no rule that is not
-    //  checked. The row count is larger than the checked count on purpose: the two `occur` rules have
-    //  a second document for the negative count, which is the case that tells the sign check from the
-    //  syntax check.
+    //  The target set is the rule table itself: every multi rule the crate describes has at least
+    //  one document, and the table holds no rule that is not described. The row count is larger
+    //  than the checked count on purpose: the two `occur` rules have a second document for the
+    //  negative count, which is the case that tells the sign check from the syntax check.
+    let checked: BTreeSet<&str> = crate::RuleSet::CORE
+        .rules()
+        .iter()
+        .filter(|rule| rule.id.starts_with("multi-"))
+        .map(|rule| rule.id)
+        .collect();
     assert!(
-        table.len() >= CHECKED_RULES.len(),
+        table.len() >= checked.len(),
         "the firing table has {} rows for {} checked rules",
         table.len(),
-        CHECKED_RULES.len()
+        checked.len()
     );
     let mut reported = BTreeSet::new();
     let mut missing = Vec::new();
@@ -1940,9 +1695,8 @@ fn every_checked_rule_fires() {
     );
     // The other direction: the table covers the checked list, so no checked rule is untested.
     assert_eq!(
-        reported,
-        CHECKED_RULES.iter().copied().collect::<BTreeSet<_>>(),
-        "the firing table does not cover the checked list"
+        reported, checked,
+        "the firing table does not cover the checked rules"
     );
 }
 

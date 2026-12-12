@@ -1,5 +1,6 @@
-//! The tests of the Distributions module: the fixtures, the typed walk, an edit and a write, and the
-//! arithmetic of the rule inventory.
+//! The tests of the Distributions module: the fixtures, the typed walk, an edit and a write, and
+//! the reports the specification's own documents earn. The package's rule inventory is reconciled
+//! by the generic rule-list test of `crate::validation`.
 //!
 //! The documents the tests read are the ones the specification ships, copied into
 //! `test-inputs/distrib/`; `test-inputs/README.md` records the source, the SHA-256 and the
@@ -12,166 +13,7 @@ use crate::distrib::{
 };
 use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlSubtype, XmlSupertype, XmlWrapper};
 use crate::Sbml;
-
-/// The rules this crate reports under their own ids, one id per entry.
-///
-/// The list is the code's own claim about its coverage, so that the count in the module
-/// documentation and the rule table cannot drift apart: `the_rule_lists_add_up` compares it with the
-/// rule table and with `validated-rules.txt`.
-const CHECKED_RULES: &[&str] = &[
-    "distrib-10250",
-    "distrib-10251",
-    "distrib-10252",
-    "distrib-10253",
-    "distrib-10254",
-    "distrib-10301",
-    "distrib-10302",
-    "distrib-20101",
-    "distrib-20102",
-    "distrib-20103",
-    "distrib-20201",
-    "distrib-20202",
-    "distrib-20203",
-    "distrib-20301",
-    "distrib-20302",
-    "distrib-20303",
-    "distrib-20304",
-    "distrib-20305",
-    "distrib-20306",
-    "distrib-20307",
-    "distrib-20308",
-    "distrib-20310",
-    "distrib-20311",
-    "distrib-20312",
-    "distrib-20350",
-    "distrib-20352",
-    "distrib-20353",
-    "distrib-20354",
-    "distrib-20401",
-    "distrib-20402",
-    "distrib-20403",
-    "distrib-20404",
-    "distrib-20450",
-    "distrib-20451",
-    "distrib-20501",
-    "distrib-20502",
-    "distrib-20503",
-    "distrib-20504",
-    "distrib-20505",
-    "distrib-20506",
-    "distrib-20507",
-    "distrib-20550",
-    "distrib-20551",
-    "distrib-20552",
-    "distrib-20553",
-    "distrib-20554",
-];
-
-/// The rules this crate does not check, grouped and justified in the module documentation.
-const UNCHECKED_RULES: &[&str] = &[
-    "distrib-10101",
-    "distrib-10102",
-    "distrib-10303",
-    "distrib-20309",
-    "distrib-20351",
-];
-
-/// The one rule the crate checks under the id of the core rule it extends.
-///
-/// `distrib-10205` widens the permitted `definitionURL` values of core rule 10205, and the crate
-/// reports a violation under `10205` (`crate::distrib` states why). It is named here so that the
-/// three buckets of the appendix's 52 rules add up.
-const CHECKED_ELSEWHERE_RULES: &[&str] = &["distrib-10205"];
-
-/// The three buckets are the whole appendix, they do not overlap, and two of them are the tables.
-#[test]
-fn the_rule_lists_add_up() {
-    assert_eq!(CHECKED_RULES.len(), 46);
-    assert_eq!(UNCHECKED_RULES.len(), 5);
-    assert_eq!(CHECKED_ELSEWHERE_RULES.len(), 1);
-    assert_eq!(
-        CHECKED_RULES.len() + UNCHECKED_RULES.len() + CHECKED_ELSEWHERE_RULES.len(),
-        52,
-        "The package's appendix states 52 rules."
-    );
-    let checked = CHECKED_RULES
-        .iter()
-        .copied()
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        checked.len(),
-        CHECKED_RULES.len(),
-        "a rule id is listed twice"
-    );
-    let unchecked = UNCHECKED_RULES
-        .iter()
-        .copied()
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        unchecked.len(),
-        UNCHECKED_RULES.len(),
-        "a rule id is listed twice"
-    );
-    assert!(
-        checked.is_disjoint(&unchecked),
-        "a rule is both checked and not: {:?}",
-        checked.intersection(&unchecked).collect::<Vec<_>>()
-    );
-    assert!(checked.is_disjoint(&CHECKED_ELSEWHERE_RULES.iter().copied().collect()));
-
-    // The checked list is what the rule table describes and what the corpus gate enables.
-    let described = crate::RuleSet::CORE
-        .rules()
-        .iter()
-        .filter(|rule| rule.id.starts_with("distrib-"))
-        .map(|rule| rule.id)
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        described, checked,
-        "the rule table and the checked list differ"
-    );
-    let enabled = std::fs::read_to_string("validated-rules.txt")
-        .expect("the corpus gate reads this file from the crate root");
-    let enabled = enabled
-        .lines()
-        .filter(|line| line.starts_with("distrib-"))
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        enabled, checked,
-        "validated-rules.txt and the checked list differ"
-    );
-    // The id the crate checks under the core rule's id is not enabled, because the crate never emits
-    // it; the comment in `validated-rules.txt` is what says so.
-    for rule in CHECKED_ELSEWHERE_RULES {
-        assert!(
-            !enabled.contains(rule),
-            "{rule} must not be enabled on its own"
-        );
-    }
-}
-
-/// The module page names every rule the module claims to report.
-///
-/// The page is the reader's version of the rule inventory: it prints the ids in its tables, so a
-/// reader can check the count it states against them. A rule that moves into `CHECKED_RULES` without
-/// moving into a table would leave the page one id short of its own number, which is exactly the
-/// drift this test makes impossible.
-#[test]
-fn the_module_page_names_every_rule_it_claims() {
-    let page = include_str!("mod.rs");
-    for rule in CHECKED_RULES.iter().chain(CHECKED_ELSEWHERE_RULES) {
-        assert!(
-            page.contains(rule),
-            "The module page does not name `{rule}`, which the rule lists count."
-        );
-    }
-    for rule in UNCHECKED_RULES {
-        assert!(
-            page.contains(rule),
-            "The module page does not name `{rule}`, which the rule lists count as not checked."
-        );
-    }
-}
+use std::collections::BTreeSet;
 
 /// Reads a document of `test-inputs/distrib/`; see `test-inputs/README.md` for its provenance.
 fn fixture(name: &str) -> Sbml {
@@ -179,15 +21,7 @@ fn fixture(name: &str) -> Sbml {
         .unwrap_or_else(|error| panic!("The fixture {name} is a readable document: {error}"))
 }
 
-/// The rule ids a document reports.
-fn reported_rules(document: &Sbml) -> Vec<String> {
-    document
-        .validate()
-        .expect("validation cannot be cancelled")
-        .into_iter()
-        .map(|it| it.rule().to_string())
-        .collect()
-}
+use crate::test_support::rules_of_sbml;
 
 /// Every fixture validates without a report of a specification rule.
 ///
@@ -218,7 +52,7 @@ fn every_fixture_validates_without_a_report() {
             .filter(|it| it.kind() == crate::validation::RuleKind::SpecRule)
             .map(|it| it.rule().to_string())
             .chain(
-                reported_rules(&document)
+                rules_of_sbml(&document)
                     .into_iter()
                     .filter(|rule| rule == "unmodelled-package"),
             )
@@ -407,7 +241,7 @@ fn the_declared_but_unused_fixtures_carry_no_package_data() {
             })
             .unwrap_or(0);
         assert_eq!(uncertainties, 0, "{name} attaches no uncertainty");
-        assert!(reported_rules(&document).is_empty(), "{name}");
+        assert!(rules_of_sbml(&document).is_empty(), "{name}");
     }
 }
 
@@ -503,7 +337,7 @@ fn every_fixture_survives_an_edit_and_a_write() {
                     })
                 });
         assert!(has_the_edit, "{name}: the added measure survives the write");
-        let after_the_edit = reported_rules(&reread)
+        let after_the_edit = rules_of_sbml(&reread)
             .into_iter()
             .filter(|rule| rule.starts_with("distrib-") || rule == "unmodelled-package")
             .collect::<Vec<_>>();
@@ -528,7 +362,7 @@ fn a_core_document_has_no_distributions_content() {
             assert!(species.uncertainties().get().is_none());
         }
     }
-    assert!(reported_rules(&document)
+    assert!(rules_of_sbml(&document)
         .iter()
         .all(|rule| !rule.starts_with("distrib-")));
 }
@@ -584,7 +418,7 @@ fn the_statistic_reading_type_covers_both_classes() {
 /// `UncertParameter`, and `UncertSpan`" to the model's identifier space, so a list may carry one,
 /// and rule `distrib-10302` then states its syntax. The regression this pins: the two tables that
 /// decide the attribute set of the list (the element table's row and the `distrib-20203` row of
-/// `constants::package_rules`) did not permit the two identifiers, so the release-legal shape
+/// `PACKAGE_ATTRIBUTE_RULES`) did not permit the two identifiers, so the release-legal shape
 /// reported `distrib-20203` twice.
 #[test]
 fn a_list_of_uncertainties_may_carry_the_distrib_id_and_name_of_the_release() {
@@ -612,15 +446,15 @@ fn a_list_of_uncertainties_may_carry_the_distrib_id_and_name_of_the_release() {
 
     let released = Sbml::read_str(&document("lu1")).expect("the document is well formed");
     assert_eq!(
-        reported_rules(&released),
-        Vec::<String>::new(),
+        rules_of_sbml(&released),
+        BTreeSet::new(),
         "the release's own shape of the list reports nothing"
     );
 
     let malformed = Sbml::read_str(&document("1bad")).expect("the document is well formed");
     assert_eq!(
-        reported_rules(&malformed),
-        vec!["distrib-10302".to_string()],
+        rules_of_sbml(&malformed),
+        BTreeSet::from(["distrib-10302".to_string()]),
         "a distrib:id that is not an SId is reported under the rule about its syntax"
     );
 }

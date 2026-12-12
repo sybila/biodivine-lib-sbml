@@ -35,6 +35,10 @@
   (`scripts/spec_coverage.py --spec ...`, that is `make coverage`) and, in `biodivine-py`,
   `biodivine/src/biodivine/sbml/_generated.py` (`scripts/gen_sbml_module.py`). Never edit a
   generated file by hand; regenerate it and commit the result with the source change.
+  `biodivine-lib-sbml-py-sys/BINDINGS.md` keeps the classification rules and the explicit
+  exceptions; the per-item table is printed on demand with
+  `scripts/public_surface.py --report`, and the gate still fails when a new public item matches no
+  rule or moves a rule's item count.
 - A rule is only checked when its id is in the rule table (`src/validation/rules.rs`), the check
   emits it, and `validated-rules.txt` enables it for the corpus comparison. `check_rule_ids.py` and
   `check_emitted_ids.py` enforce the two directions. `validated-rules.txt` records the comparison
@@ -45,8 +49,10 @@
   says why); and an emitted id whose reports disagree with the suite is simply absent, which the
   matrix records as `partial` — it joins the file in the same change set as the check fix that
   makes its reports agree. A rule the crate cannot check may therefore appear as either a `#` line
-  or an absence: the two states mean the same thing, and which one a family uses is pinned by that
-  family's test.
+  or an absence: the two states mean the same thing. The generic rule-list test of
+  `crate::validation` (`the_rule_table_and_the_comparison_set_agree_for_every_package`) reconciles
+  the rule table with the comparison file for every package, and its exception table records every
+  id that is not in the simple compared state, with the reason.
 - A test that needs nothing private is an integration target in `tests/`
   (`extension-example.rs`, `extension_object.rs`, `corpus.rs`, `doc_sync.rs`); a test that reaches a
   private item or a fixture is in-tree
@@ -64,17 +70,17 @@
   stays out of the crate while `src/**/validation/tests/` still ships (`docs/design/decisions.md`,
   D11). `scripts/check_package_set.py` fails when that stops holding.
 - A number that appears in the documentation is derived from an artifact (`spec-coverage/`,
-  `validated-rules.txt`, the rule table, the recorded corpus baseline, the shape of the crate root)
-  where a test re-derives it: the rule counts of the crate root
+  `validated-rules.txt`, the rule table) where a test re-derives it: the rule counts of the crate root
   and `README.md` (`the_root_rule_counts_are_the_matrix_counts`), the README roadmap's per-package
   ratios (`the_readme_roadmap_ratios_are_the_crate_numbers`), the coverage page's table
-  (`the_page_numbers_are_the_crate_numbers`), and the figures the design pages state in prose
-  (`tests/doc_sync.rs`, ledger #185). Two surfaces are not guarded that way today: the numbers
-  `VALIDATION.md` prints from corpus snapshots, which its own commands derive rather than a test,
-  and the design-page figures that no command re-derives (the specification's rule-id total, the
-  unpacked crate's test tallies), which the pages state with the measurement that produced them.
-  When a package or a rule changes, `docs/design/package-coverage.md` and the module documentation
-  change in the same commit.
+  (`the_page_numbers_are_the_crate_numbers`), and the specification page's core rule counts
+  (`tests/doc_sync.rs`, which also holds the README's program and install block to the example and
+  the manifest). The other surfaces are not guarded that way today: the numbers `VALIDATION.md`
+  prints from corpus snapshots, which its own commands derive rather than a test, and the figures the
+  design pages state about the development process and that no command re-derives (the
+  specification's rule-id total, the unpacked crate's test tallies), which the pages state with the
+  measurement or command that produced them. When a package or a rule changes,
+  `docs/design/package-coverage.md` and the module documentation change in the same commit.
 - Test documents for the crate come from `test-inputs/`, never from the specification checkout at
   test time. A new fixture is copied in and its provenance recorded in `test-inputs/README.md`; the
   corpus delta that a new or changed rule produces is audited by rule id and severity before the

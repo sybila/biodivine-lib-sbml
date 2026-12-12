@@ -126,7 +126,7 @@ extern crate self as biodivine_lib_sbml;
 // stay silently; that side of the set is pinned by `tests/doc_sync.rs`'s
 // `the_cfg_doc_imports_are_linked_somewhere`, and the other side - a name that is needed but no
 // longer imported - is a broken link that the crate's own `#![deny(rustdoc::broken_intra_doc_links)]`
-// fails the doc build on (ledger #193).
+// fails the doc build on.
 #[cfg(doc)]
 use crate::core::{Model, SBase};
 #[cfg(doc)]
@@ -273,6 +273,10 @@ pub(crate) mod cancellation;
 /// **(internal)** An internal module which defines constant values relevant for SBML, such as
 /// namespace URLs or mappings assigning elements their allowed attributes.
 pub(crate) mod constants;
+/// **(internal)** The helpers the test modules of this crate share: the one answer to "which rules
+/// does this document report?", and the document header builder for the inline test documents.
+#[cfg(test)]
+pub(crate) mod test_support;
 
 /// The version of this crate, as its `Cargo.toml` declares it.
 ///
@@ -387,7 +391,7 @@ mod tests {
     ///
     /// The corpus is downloaded, not part of the repository (see `VALIDATION.md`), so a test that
     /// reads a document of it has to be able to skip: it prints why and returns, which is the same
-    /// convention as `scripts/full_corpus_parity.sh` and `scripts/verify.sh` (a corpus gate reports
+    /// convention as `scripts/corpus.py` and `scripts/verify.sh` (a corpus gate reports
     /// a skip and exits successfully). A test that skips proves nothing about the corpus, but it
     /// must not make `cargo test` fail on a fresh checkout.
     fn corpus_document(name: &str) -> Option<String> {
@@ -793,6 +797,9 @@ mod tests {
     }
 
     /// The rule ids of a document's report, in order.
+    ///
+    /// The local variant stays: `reported_spec_rules` below compares the report against an ordered
+    /// expected list, and a set would answer the wrong question.
     fn reported_rules(document: &Sbml) -> Vec<String> {
         document
             .validate()
@@ -2718,7 +2725,7 @@ mod tests {
     /// prefix of the package** on the `<sbml>` element.
     ///
     /// No document of the SBML test corpus (or of `test-inputs/`) binds a package URL under a
-    /// non-conventional prefix, so `scripts/full_corpus_parity.sh` exercises neither half of this
+    /// non-conventional prefix, so `scripts/corpus.py check` exercises neither half of this
     /// contract; this test is its tripwire. It pins the read/write asymmetry the writer is designed
     /// with - the reader accepts any prefix the document binds the package URL to, the writer always
     /// declares the conventional one - so a later change that makes the writer reuse the prefix found
@@ -2862,7 +2869,9 @@ mod tests {
 
         let csa_object = layout.find_element_by_sid(&sid("csa2"));
         assert!(csa_object.is_some());
-        let csa_glyph = layout.find_by_sid::<GeneralGlyph>(&sid("csa2_glyph"));
+        let csa_glyph = layout
+            .find_element_by_sid(&sid("csa2_glyph"))
+            .filter(GeneralGlyph::matches_element);
         assert!(csa_glyph.is_some());
     }
 }

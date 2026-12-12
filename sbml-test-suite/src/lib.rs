@@ -61,6 +61,73 @@ impl KnownDifference {
     }
 }
 
+/// Several accepted disagreements that share one rule, one direction and one reason, grouped so
+/// that the reason is written once.
+///
+/// Many documents disagree with the suite's expectation files in exactly the same way - the same
+/// rule, the same direction, and a reason that is the same word for word - so the harness records
+/// them as one group with a list of documents instead of one record per document.
+/// [`KnownDifferenceGroup::expand`] turns
+/// a group back into one [`KnownDifference`] per document, which is what [`test_helper`] consumes;
+/// the stale-entry check still reports the individual document that covered nothing.
+#[derive(Debug, Clone, Copy)]
+pub struct KnownDifferenceGroup {
+    /// The rule id the library reports.
+    pub rule: &'static str,
+    /// Which way round the disagreement is.
+    pub direction: DifferenceDirection,
+    /// Why the library is right and the suite's list does not mention it, with the citation.
+    pub reason: &'static str,
+    /// The `directory/file` ids of the documents the group applies to, each matched **exactly**
+    /// (the same rule [`KnownDifference::covers`] applies to a single document).
+    pub documents: &'static [&'static str],
+}
+
+impl KnownDifferenceGroup {
+    /// The per-document entries this group stands for, one per document, in list order.
+    pub fn expand(&self) -> Vec<KnownDifference> {
+        self.documents
+            .iter()
+            .map(|document| KnownDifference {
+                rule: self.rule,
+                document,
+                direction: self.direction,
+                reason: self.reason,
+            })
+            .collect()
+    }
+}
+
+/// Expand groups into the per-document entries [`test_helper`] consumes.
+///
+/// The order of the result is the order of the groups, each group's documents in list order.
+///
+/// # Examples
+///
+/// ```
+/// use sbml_test_suite::{
+///     expand_known_difference_groups, DifferenceDirection, KnownDifferenceGroup,
+/// };
+///
+/// let groups = [KnownDifferenceGroup {
+///     rule: "10313",
+///     direction: DifferenceDirection::Reported,
+///     reason: "the example reason",
+///     documents: &[
+///         "20205/20205-fail-01-03-sev2-l3v1.xml",
+///         "20205/20205-fail-01-04-sev2-l3v1.xml",
+///     ],
+/// }];
+/// let expanded = expand_known_difference_groups(&groups);
+/// assert_eq!(expanded.len(), 2);
+/// assert_eq!(expanded[0].document, "20205/20205-fail-01-03-sev2-l3v1.xml");
+/// assert_eq!(expanded[0].rule, "10313");
+/// assert!(expanded[1].covers("10313", "20205/20205-fail-01-04-sev2-l3v1.xml"));
+/// ```
+pub fn expand_known_difference_groups(groups: &[KnownDifferenceGroup]) -> Vec<KnownDifference> {
+    groups.iter().flat_map(|group| group.expand()).collect()
+}
+
 /// The result of a whole-corpus run of [`test_helper`].
 pub struct TestResults {
     /// Mismatches where the library reported an issue the suite does not expect, by severity.

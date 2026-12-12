@@ -1,6 +1,5 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, SId};
 use crate::qual::terms::{AbstractTerm, DefaultTerm, FunctionTerm};
@@ -27,22 +26,6 @@ impl SbmlValidable for AbstractTerm {
     }
 }
 
-impl CanTypeCheck for AbstractTerm {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        if let Some(term) = DefaultTerm::try_cast_from_super(self) {
-            term.type_check(issues, check)?;
-        } else if let Some(term) = FunctionTerm::try_cast_from_super(self) {
-            term.type_check(issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for DefaultTerm {
     fn validate_object(
         &self,
@@ -56,8 +39,6 @@ impl SbmlValidable for DefaultTerm {
         Ok(())
     }
 }
-
-impl CanTypeCheck for DefaultTerm {}
 
 impl SbmlValidable for FunctionTerm {
     fn validate_object(
@@ -78,5 +59,3 @@ impl SbmlValidable for FunctionTerm {
         Ok(())
     }
 }
-
-impl CanTypeCheck for FunctionTerm {}

@@ -13,7 +13,7 @@
 //! `Cargo.toml`). The cancellation guard test runs with or without the feature. During the corpus
 //! walk, the harness compares every document's report against its expectation file and prints the
 //! differences. The walk discards the comparison result. The `test-suite-syntactic` example and
-//! `scripts/full_corpus_parity.sh` fail on mismatches, as described in `VALIDATION.md`.
+//! `scripts/corpus.py check` fail on mismatches, as described in `VALIDATION.md`.
 
 use biodivine_lib_sbml::{RuleSet, SbmlError};
 use sbml_test_suite::{test_document, test_helper, NO_CANCELLATION_TRIGGER};

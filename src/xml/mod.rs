@@ -103,6 +103,7 @@ mod xml_inheritance;
 /// somewhat more specific than normal XML namespaces.
 mod impl_sbml_property;
 
+pub(crate) use crate::xml::impl_sbml_child::find_sbml_child;
 pub use crate::xml::impl_sbml_child::{OptionalSbmlChild, RequiredSbmlChild, SbmlChild};
 pub use crate::xml::impl_sbml_property::{
     OptionalSbmlProperty, RequiredSbmlProperty, SbmlProperty,

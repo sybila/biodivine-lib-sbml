@@ -17,8 +17,8 @@ help:
 	@echo "make tools       smoke-run the corpus measurement tools of scripts/ against the recorded"
 	@echo "                 snapshots, so a tool that crashes is caught instead of sitting broken"
 	@echo "make coverage    regenerate the specification coverage matrix"
-	@echo "make full-corpus check the whole-corpus mismatch, issue and round-trip reports"
-	@echo "                 against their recorded baselines"
+	@echo "make full-corpus check the whole-corpus issue dump and round-trip report against"
+	@echo "                 their recorded baselines (scripts/corpus.py)"
 	@echo "make verify      run every gate and report each exit code"
 	@echo ""
 	@echo "The SBML syntactic test suite needs an unpacked ./syntactic folder; see VALIDATION.md."
@@ -92,38 +92,35 @@ examples:
 # descriptor whose kind is `RuleKind::SpecRule` must name a rule the specification defines. The
 # check skips successfully when the coverage matrix is absent.
 rules:
-	python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline --expect 1
 	python3 scripts/check_rule_ids.py
 	python3 scripts/check_emitted_ids.py
 	python3 scripts/spec_ids_audit.py --spec "$${SPEC:-../../sbml-specifications}" --check
 	python3 scripts/gen_rule_coverage_doc.py --check
 
-# Smoke-run the corpus measurement tools against the recorded snapshots: the census, the worklist
-# and the snapshot differ derive every number `VALIDATION.md` quotes, and none of them is a gate
-# of `scripts/verify.sh` (their output is a measurement, not a pass condition), which is how the
-# worklist once stayed broken for weeks with nothing noticing. A tool that crashes here is a
-# defect of the tool, not a change of the measurement, so only the exit status is checked; the
-# tools print their reports to standard output, which this target discards. `snapshot_diff`
-# self-diffs the recorded baseline, which its own contract says must be empty. The worklist needs
-# the corpus (it reads the expectation files); without it, it reports a skip, like every gate.
+# Smoke-run the corpus measurement tools against the recorded baseline: the census and the
+# snapshot differ derive every number `VALIDATION.md` quotes, and neither of them is a gate of
+# `scripts/verify.sh` (their output is a measurement, not a pass condition). A tool that crashes
+# here is a defect of the tool, not a change of the measurement, so only the exit status is
+# checked; the tools print their reports to standard output, which this target discards.
+# `corpus.py diff` self-diffs the recorded baseline, which its own contract says must be empty.
 tools:
-	python3 scripts/corpus_census.py --baseline > /dev/null
-	python3 scripts/snapshot_diff.py scripts/full-corpus-baseline scripts/full-corpus-baseline \
+	python3 scripts/corpus.py census --from-baseline > /dev/null
+	python3 scripts/corpus.py diff scripts/full-corpus-baseline scripts/full-corpus-baseline \
 		--check > /dev/null
-	python3 scripts/corpus_worklist.py > /dev/null
 
 # Regenerate the coverage matrix from the SBML specification sources. Pass the checkout with
 # SPEC=/path/to/sbml-specifications.
 coverage:
 	python3 scripts/spec_coverage.py --spec "$${SPEC:-../../sbml-specifications}"
 
-# Compare the whole-corpus syntactic-test-suite report against the recorded baseline in
-# scripts/full-corpus-baseline/. Re-record with `make full-corpus RECORD=1`.
+# Compare the whole-corpus syntactic-test-suite issue dump and round-trip report against the
+# recorded baseline in scripts/full-corpus-baseline/ (scripts/corpus.py). Re-record with
+# `make full-corpus RECORD=1`.
 full-corpus:
 	@if [ "$${RECORD:-0}" = "1" ]; then \
-		scripts/full_corpus_parity.sh --record; \
+		python3 scripts/corpus.py record; \
 	else \
-		scripts/full_corpus_parity.sh; \
+		python3 scripts/corpus.py check; \
 	fi
 
 verify:

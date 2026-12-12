@@ -10,6 +10,13 @@
 //! ([`is_package_namespace_of`]), which package a URL belongs to ([`package_of_namespace_url`]), and
 //! which URL this crate writes for a prefix ([`written_url_of`]).
 //!
+//! The package rows of the table — one per published version of a package — are written once, as
+//! the `sbml_package_versions` macro table below. The public URL constants, the accepted-URL sets
+//! and the `(prefix, url)` pairs of the packages are emitted from those rows, as are the
+//! `PACKAGE_VERSIONS` rows the logic reads; the withdrawal table and the predicates the
+//! content-model checks ask live in [`crate::constants::packages`], which reads the same rows.
+//!
+//!
 //! Three invariants have a test beside the table: every registered namespace has rows of the element
 //! and package-rule tables behind it, every published version of a package is in that package's URL
 //! set, and no two namespaces share a prefix or a URL.
@@ -192,230 +199,410 @@ pub(crate) fn level_version_of_namespace(url: &str) -> (u32, Option<u32>) {
     (level, Some(version))
 }
 
-/// The namespace URL of the **Layout** package (Version 1), which this crate writes with.
-pub const URL_PACKAGE_LAYOUT: &str = "http://www.sbml.org/sbml/level3/version1/layout/version1";
-
-/// The namespace URL of the **Qual** package (Version 1), which this crate writes with.
-pub const URL_PACKAGE_QUAL: &str = "http://www.sbml.org/sbml/level3/version1/qual/version1";
-
-/// The namespace URL of the **FBC** package (Version 2), which this crate writes with.
-pub const URL_PACKAGE_FBC: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version2";
-
-/// The namespace URL of the **FBC** package, Version 3.
+/// The package-version table of the crate, stated once.
 ///
-/// The version whose validation appendix states the package's Version 3 rules, `fbc-20304` among
-/// them; the version this crate writes with is [`URL_PACKAGE_FBC`], so a row of the value-rule
-/// table that quotes a Version 3 sentence names this URL rather than [`NS_FBC`] (see
-/// [`crate::constants::package_value_rules`]).
-pub const URL_PACKAGE_FBC_V3: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version3";
+/// One row per published version of a package carries every fact the crate states about it — the
+/// conventional prefix, the namespace URL, the generation the URL names and whether the tables of
+/// this crate describe the version — and the macro turns each row into every item that used to
+/// restate the same facts: the public `URL_PACKAGE_*` constants, the public `*_NAMESPACE_URLS`
+/// sets, the public `NS_*` pairs, and the [`PACKAGE_VERSIONS`] rows the logic reads. A package
+/// version is added by adding a row here, and it cannot be added to one of those items and not to
+/// another.
+///
+/// The invocation below lists the rows grouped by package, in the order the table holds them:
+///
+/// * a package block is `<URL set constant> = "<prefix>" { <rows> }`, and the doc comment in front
+///   of the block is the doc comment of the URL set;
+/// * a row of a published version the crate writes with names its public constant and its `NS_*`
+///   pair: `<CONSTANT> = "<url>", <generation>, true`, then the doc comment of the pair and its
+///   name;
+/// * a row of a published version that also has a public constant but is not the one the crate
+///   writes with (FBC Version 3) names the constant and ends the row with `false`;
+/// * a row of a published version with no constant of its own (the versions no public item names)
+///   is just `"<url>", <generation>, false`.
+///
+/// The doc comments of the emitted constants are the doc comments of the rows, copied verbatim:
+/// `cargo doc` shows them on the constants, which are the public items of the table.
+macro_rules! sbml_package_versions {
+    // One package block at a time. `$rows_done` accumulates the `PACKAGE_VERSIONS` rows as
+    // (prefix, url, generation, modelled) tuples and `$sets` the (prefix, URL set) pairs of
+    // `PACKAGE_URL_SETS`; the last rule below emits both tables once no package block is left.
+    // The rows of one block travel as bare tokens and the remaining blocks as one bracketed
+    // group, group first: a bare repetition is unambiguous only at the end of a matcher.
+    (@packages [$($rows_done:tt)*] [$($sets:tt)*]
+        $(#[$set_attr:meta])*
+        $set:ident = $prefix:literal {
+            $($rows:tt)*
+        }
+        $($rest:tt)*
+    ) => {
+        sbml_package_versions!(
+            @rows []
+            [$($rows_done)*]
+            $(#[$set_attr])* $set, $prefix,
+            [$($sets)*]
+            [$($rest)*]
+            $($rows)*
+        );
+    };
 
-/// The accepted namespace URL set of the **FBC** package, one entry per published version.
-///
-/// A package is identified by the URL of its namespace, and a package *version* has its own URL: a
-/// document that uses FBC Version 1 or Version 3 content is as much an FBC document as one that
-/// uses Version 2, and the crate therefore has to accept all three URLs wherever it asks "is this
-/// the FBC package?".
-///
-/// Every URL is taken from the released specification document of that version in the SBML
-/// specification repository. The parenthesis names the file the URL was read from and the number of
-/// occurrences it has there:
-///
-/// | version | URL | source |
-/// | --- | --- | --- |
-/// | 1 | `…/level3/version1/fbc/version1` | `sbml-level-3/version-1/fbc/spec/sbml-fbc-version-1-release-1.pdf` (5) |
-/// | 2 | `…/level3/version1/fbc/version2` | `sbml-level-3/version-1/fbc/spec/sbml-fbc-version-2-release-1.pdf` (6) |
-/// | 3 | `…/level3/version1/fbc/version3` | `sbml-level-3/version-1/fbc/spec/sbml-fbc-version-3-release-1.pdf` (5) |
-///
-/// The two older versions are also the `ns` of the RelaxNG schemas of the package
-/// (`RelaxNG/sbml-fbc/sbml-fbc.rng` and `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng`, both on line 13).
-///
-/// Of the SBML syntactic test corpus, 65 documents bind Version 1, 120 bind Version 2 and 78 bind
-/// Version 3 (measured over the two Level 3 halves the harness compares, a document counted once).
-/// [`URL_PACKAGE_FBC`] is the version this crate *writes* with, i.e. the entry of
-/// [`NS_FBC`].
-pub const FBC_NAMESPACE_URLS: &[&str] = &[
-    "http://www.sbml.org/sbml/level3/version1/fbc/version1",
-    URL_PACKAGE_FBC,
-    URL_PACKAGE_FBC_V3,
-];
+    // A row that carries a public `URL_PACKAGE_*` constant. The modelled row of the package
+    // additionally carries the name of its `NS_*` pair after the flag, with the pair's own doc
+    // comment; the optional group is what tells a modelled row from the others.
+    (@rows [$($slice:tt),*]
+        [$($rows_done:tt)*]
+        $(#[$set_attr:meta])* $set:ident, $prefix:literal,
+        [$($sets:tt)*]
+        [$($rest:tt)*]
+        $(#[$url_attr:meta])*
+        $url_const:ident = $url:literal, $gen:ident, $modelled:tt
+        $( $(#[$ns_attr:meta])* $ns_const:ident )?
+        ,
+        $($rows:tt)*
+    ) => {
+        $(#[$url_attr])*
+        pub const $url_const: &str = $url;
+        $(
+            $(#[$ns_attr])*
+            pub const $ns_const: Namespace = ($prefix, $url_const);
+        )?
+        sbml_package_versions!(
+            @rows
+            [$($slice,)* $url_const]
+            [$($rows_done)* ( $prefix, $url, $gen, $modelled ),]
+            $(#[$set_attr])* $set, $prefix,
+            [$($sets)* ( $prefix, $set ),]
+            [$($rest)*]
+            $($rows)*
+        );
+    };
 
-/// The accepted namespace URL set of the **Layout** package.
-///
-/// Layout Version 1 is the only published version; its URL is the `ns` of every rule of the
-/// package's validation appendix (`sbml-level-3/version-1/layout/apdx-validation.tex`) and of the
-/// released specification document
-/// (`sbml-level-3/version-1/layout/sbml-layout-version-1-release-1.pdf`, 16 occurrences). 247
-/// documents of the compared corpus halves bind it.
-pub const LAYOUT_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_LAYOUT];
+    // A row without a public constant: a published version the crate never writes with and no
+    // public item names. A doc comment on such a row would have nothing to attach to, so the rule
+    // accepts and drops one rather than failing the build over it.
+    (@rows [$($slice:tt),*]
+        [$($rows_done:tt)*]
+        $(#[$set_attr:meta])* $set:ident, $prefix:literal,
+        [$($sets:tt)*]
+        [$($rest:tt)*]
+        $(#[$url_attr:meta])*
+        $url:literal, $gen:ident, $modelled:tt
+        ,
+        $($rows:tt)*
+    ) => {
+        sbml_package_versions!(
+            @rows
+            [$($slice,)* $url]
+            [$($rows_done)* ( $prefix, $url, $gen, $modelled ),]
+            $(#[$set_attr])* $set, $prefix,
+            [$($sets)* ( $prefix, $set ),]
+            [$($rest)*]
+            $($rows)*
+        );
+    };
 
-/// The accepted namespace URL set of the **Qualitative Models** package.
-///
-/// Qual Version 1 is the only published version; its URL is the `ns` of every rule of the
-/// package's validation appendix (`sbml-level-3/version-1/qual/spec/apdx-validation.tex`) and of its
-/// released specification document (`sbml-level-3/version-1/qual/spec/qual-spec.pdf`, 7
-/// occurrences). 91 documents of the compared corpus halves bind it.
-pub const QUAL_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_QUAL];
+    // No row is left in this package block: emit its URL set and hand the remaining blocks to the
+    // package muncher.
+    (@rows [$($slice:tt),*]
+        [$($rows_done:tt)*]
+        $(#[$set_attr:meta])* $set:ident, $prefix:literal,
+        [$($sets:tt)*]
+        [$($rest:tt)*]
+    ) => {
+        $(#[$set_attr])*
+        pub const $set: &[&str] = &[ $($slice),* ];
+        sbml_package_versions!(@packages [$($rows_done)*] [$($sets)*] $($rest)*);
+    };
 
-/// The namespace URL of the **Hierarchical Model Composition** package (Version 1), which this
-/// crate writes with.
-pub const URL_PACKAGE_COMP: &str = "http://www.sbml.org/sbml/level3/version1/comp/version1";
+    // The last package block is done and no package block follows it: emit the two tables.
+    (@packages [$(( $rp:literal, $ru:literal, $rg:ident, $rm:tt ),)*] [$(( $sp:literal, $s:ident ),)*]) => {
+        /// Every published namespace of every package this crate knows, one row per version.
+        pub(crate) const PACKAGE_VERSIONS: &[crate::constants::packages::PackageVersion] = &[
+            $(
+                crate::constants::packages::PackageVersion {
+                    prefix: $rp,
+                    url: $ru,
+                    generation: crate::constants::version::LevelVersion::$rg,
+                    modelled: $rm,
+                },
+            )*
+        ];
 
-/// The accepted namespace URL set of **Hierarchical Model Composition** (`comp`), one entry per
-/// published version.
-///
-/// | version | URL | source |
-/// | --- | --- | --- |
-/// | 1 | `…/level3/version1/comp/version1` | `sbml-level-3/version-1/comp/spec/sbml-l3v1-comp-v1r3.pdf` (9) |
-/// | 2 | `…/level3/version2/comp/version2` | `sbml-level-3/version-2/comp/spec/sbml-l3v2-comp-v2.pdf` (9) |
-///
-/// The Version 2 URL is the one place where the naming convention misleads: the package version is
-/// `2` and the core level/version is `level3/version2`, so the URL ends in `comp/version2`, not in
-/// `comp/version1` (the released PDF states it, which is what settles it). 246 documents of the
-/// compared corpus halves bind Version 1; **no document binds Version 2**, so that entry is pinned
-/// by its own test rather than by the corpus.
-///
-/// The content model this crate describes ([`crate::comp`]) is the Version 1 one: that is the
-/// version [`URL_PACKAGE_COMP`] names, the one the element tables are keyed on, and the one the
-/// crate writes. A document that binds the Version 2 URL is still a comp document on the read path
-/// (every child and property lookup follows the document's own URL), but its *checks* are the
-/// Version 1 ones, which the validation layer therefore keeps out of the content-model checks
-/// (see `crate::core::validation::type_check`).
-pub const COMP_NAMESPACE_URLS: &[&str] = &[
-    URL_PACKAGE_COMP,
-    "http://www.sbml.org/sbml/level3/version2/comp/version2",
-];
+        /// The accepted URL set of each package, by its conventional prefix, in the order the
+        /// table states the packages. [`package_urls_of`] reads this; the sets themselves are the
+        /// public `*_NAMESPACE_URLS` constants of the same invocation.
+        pub(crate) const PACKAGE_URL_SETS: &[(&str, &'static [&'static str])] = &[
+            $(
+                ($sp, $s),
+            )*
+        ];
+    };
 
-/// The namespace URL of the **Groups** package (Version 1), the only published version.
-pub const URL_PACKAGE_GROUPS: &str = "http://www.sbml.org/sbml/level3/version1/groups/version1";
-
-/// The accepted namespace URL set of the **Groups** package.
-///
-/// Groups Version 1 is the only published version; its URL is the `ns` of the package's RelaxNG
-/// schema (`RelaxNG/sbml-groups/sbml-groups.rng:20`) and of every rule of its validation appendix
-/// (`sbml-level-3/version-1/groups/specification/apdx-validation.tex`), and it is the URL of the
-/// released specification document
-/// (`sbml-level-3/version-1/groups/specification/sbml-groups-version-1-release-1.pdf`, 39
-/// occurrences across the package directory). 106 documents of the compared corpus halves bind it
-/// (`--include='*-l3v1.xml' --include='*-l3v2.xml'`); the corpus holds 108 in all, and the two
-/// others are Level 2 Version 5 documents outside the halves the harness compares.
-///
-/// The package directory contains one document that binds a hypothetical
-/// `groups/version2` namespace (`figs/speciestype-example-v2.xml`); that version is not published,
-/// so it has no row in the table of published namespaces
-/// (`crate::constants::packages::PACKAGE_VERSIONS`) and no entry here, exactly as a hypothetical
-/// version of any other package would not.
-pub const GROUPS_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_GROUPS];
-
-/// The namespace URL of the **Required Elements** package (`req`), Version 1.
-pub const URL_PACKAGE_REQ: &str = "http://www.sbml.org/sbml/level3/version1/req/version1";
-
-/// The accepted namespace URL set of the **Required Elements** package.
-///
-/// The package has one namespace, and no *released* specification document is available for it: the
-/// document of this checkout is `sbml-level-3/version-1/req/specification/sbml-req-draft-2013-05-30.pdf`,
-/// titled "Version 1 Release 0.5 (Draft)" and dated 30 May 2013, and the header of the RelaxNG schema
-/// says the same (`RelaxNG/sbml-req/sbml-req.rng`: "current schema reflects Req Specification Version
-/// 1 Release 0.5 XX May 2013"). The namespace URL is the `ns` of that schema and appears 12 times in
-/// the package's LaTeX sources. **No document of the compared corpus halves binds it**, and the
-/// specification ships one example (`RelaxNG/test-data/req/req_example1.xml`), so every rule of this
-/// package is checked against documents the crate's tests build rather than against the corpus.
-pub const REQ_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_REQ];
-
-/// The namespace URL of the **Multistate, Multicomponent and Multicompartment Species** package
-/// (`multi`), Version 1.
-pub const URL_PACKAGE_MULTI: &str = "http://www.sbml.org/sbml/level3/version1/multi/version1";
-
-/// The accepted namespace URL set of the **Multistate, Multicomponent and Multicompartment
-/// Species** package.
-///
-/// The package has one namespace, and the URL never changed while the specification went through
-/// the sixteen revisions of its own history: the drafts 1.0.1 to 1.0.7 (with the two minor document
-/// updates 1.0.5.1 and 1.0.6.1), the five candidates 1.1.rc1 to 1.1.rc5, and the releases 1.1.1 and
-/// 1.1.2 - the last of them, the document this crate cites as **Version 1 Release 2**. The released
-/// documents, the two RelaxNG schemas (`RelaxNG/sbml-multi/sbml-multi.rng:16` and its MathML
-/// companion `mml-multi.rng`) and every rule of the validation appendix state this one URL. 146
-/// documents of the compared corpus halves bind it, and every one of them is a Level 3 Version 1
-/// document.
-///
-/// The content model this crate describes is the Version 1 Release 2 one, because the
-/// RelaxNG schema in this checkout reflects Version 1 Release 0.6 (April 2016) and is behind the
-/// released specification in two places the corpus follows: the schema has no
-/// `bindingSiteSpeciesType` element (the released Section 3.8.7 defines the class), and its
-/// `subListOfSpeciesFeatures` carries `relation` as an *optional* attribute
-/// (`RelaxNG/sbml-multi/sbml-multi.rng`) where rule `multi-21207` of the released specification
-/// makes it required (the change came in revision 1.1.rc5 of its history, which has no release
-/// label of its own).
-/// [`crate::multi`] states which document each element's shape was read from.
-pub const MULTI_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_MULTI];
-
-/// The namespace URL of the **Distributions** package (Version 1), the only published version.
-pub const URL_PACKAGE_DISTRIB: &str = "http://www.sbml.org/sbml/level3/version1/distrib/version1";
-
-/// The accepted namespace URL set of the **Distributions** package.
-///
-/// The package has one namespace. It is the `ns` of the released specification (Version 1 Release 1,
-/// 2 April 2020, `sbml-level-3/version-1/distrib/sbml-level-3-distrib-package-proposal.pdf`, whose
-/// file name is older than its title page) and of the package's RelaxNG schema
-/// (`RelaxNG/sbml-distrib/sbml-distrib.rng:13`, whose header says the schema "reflects Distrib
-/// Specification Version 0.14 XX March 2015", so the schema is an older draft of the same package).
-/// The two documents do not describe the same element set, and the crate types both shapes;
-/// [`crate::distrib`] says which accessor belongs to which. **No document of the compiled corpus
-/// binds the package**, and the specification ships two example documents in
-/// `RelaxNG/test-data/distrib/` plus four in `sbml-level-3/version-1/distrib/examples/`, so every rule
-/// of the package is checked against documents the crate's tests read from `test-inputs/distrib/`.
-pub const DISTRIB_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_DISTRIB];
-
-/// The namespace of the **Distributions** package, as a `(prefix, url)` pair this crate writes
-/// names with.
-pub const NS_DISTRIB: Namespace = ("distrib", URL_PACKAGE_DISTRIB);
-
-/// The namespace URL of the **Dynamic Structures** package (Version 1).
-pub const URL_PACKAGE_DYN: &str = "http://www.sbml.org/sbml/level3/version1/dyn/version1";
-
-/// The accepted namespace URL set of the **Dynamic Structures** package.
-///
-/// The package has one namespace. It is the `ns` of the specification's RelaxNG schema
-/// (`RelaxNG/sbml-dyn/sbml-dyn.rng:14`, whose header says the schema "reflects Dyn Specification
-/// Version 1 Release 0.1 XX Oct 2014"), and the specification sources beside it
-/// (`sbml-level-3/version-1/dyn/spec/`) state the same URL in rule `dyn-10101`. The checkout has
-/// the same 50 rules at Level 3 Version 2 (`sbml-level-3/version-2/dyn/spec/`) and no Version 2
-/// schema and no Version 2 namespace, so one row describes both levels.
-///
-/// The package is a draft: its introduction still asks for the URL of its own proposal, and no
-/// document of the compiled corpus binds the namespace. The two documents the repository ships
-/// (`RelaxNG/test-data/dyn/dyn-example1.xml` and `dyn-example2.xml`) and the two examples of the
-/// specification are what the crate's tests read from `test-inputs/dyn/`; [`crate::dyn`] states
-/// which of them exercises what, and which one the specification itself leaves broken.
-pub const DYN_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_DYN];
-
-/// The namespace of the **Dynamic Structures** package, as a `(prefix, url)` pair this crate
-/// writes names with.
-pub const NS_DYN: Namespace = ("dyn", URL_PACKAGE_DYN);
-
-/// The namespace URL of the **Arrays** package (Version 1), the only published version.
-///
-/// It is the `ns` attribute of the specification's RelaxNG schema
-/// (`RelaxNG/sbml-arrays/sbml-arrays.rng:15`, beside the `xmlns:arrays` binding on the line above;
-/// the schema's header says it "reflects Arrays Specification Version 0.3 alpha XX September 2015")
-/// and the URL rule `arrays-10101` states. No document of the compiled corpus binds it, and the
-/// repository ships one example (`RelaxNG/test-data/arrays/arrays-example1.xml`), which the crate's
-/// tests read from `test-inputs/arrays/`.
-///
-/// The package is a draft: its appendix prints its rule ids from a counter rather than writing them
-/// down (see `scripts/spec_coverage.py`), and the crate's one check of a rule of the package outside
-/// the tables is the extension of core MathML rule 10202 with the two elements rule `arrays-10205`
-/// grants (`MATHML_PACKAGE_PERMITTED_ELEMENTS`).
-pub const URL_PACKAGE_ARRAYS: &str = "http://www.sbml.org/sbml/level3/version1/arrays/version1";
-
-/// The accepted namespace URL set of the **Arrays** package.
-///
-/// The package has one published version, so the set holds the one URL; the crate types the package,
-/// which is what makes a document that binds it a document whose package content is read rather than
-/// named by the `unmodelled-package` lint.
-pub const ARRAYS_NAMESPACE_URLS: &[&str] = &[URL_PACKAGE_ARRAYS];
-
-/// The namespace of the **Arrays** package, as a `(prefix, url)` pair this crate writes names with.
-pub const NS_ARRAYS: Namespace = ("arrays", URL_PACKAGE_ARRAYS);
+    // The entry point: hand the whole table to the package muncher. It is the last rule, so the
+    // muncher's own invocations (which begin with `@packages` or `@rows`) match their rules first.
+    ($($body:tt)*) => {
+        sbml_package_versions!(@packages [] [] $($body)*);
+    };
+}
+sbml_package_versions! {
+    // Flux Balance Constraints, whose three versions have three URLs and one set of tables
+    // (Version 2).
+    /// The accepted namespace URL set of the **FBC** package, one entry per published version.
+    ///
+    /// A package is identified by the URL of its namespace, and a package *version* has its own URL: a
+    /// document that uses FBC Version 1 or Version 3 content is as much an FBC document as one that
+    /// uses Version 2, and the crate therefore has to accept all three URLs wherever it asks "is this
+    /// the FBC package?".
+    ///
+    /// Every URL is taken from the released specification document of that version in the SBML
+    /// specification repository. The parenthesis names the file the URL was read from and the number of
+    /// occurrences it has there:
+    ///
+    /// | version | URL | source |
+    /// | --- | --- | --- |
+    /// | 1 | `…/level3/version1/fbc/version1` | `sbml-level-3/version-1/fbc/spec/sbml-fbc-version-1-release-1.pdf` (5) |
+    /// | 2 | `…/level3/version1/fbc/version2` | `sbml-level-3/version-1/fbc/spec/sbml-fbc-version-2-release-1.pdf` (6) |
+    /// | 3 | `…/level3/version1/fbc/version3` | `sbml-level-3/version-1/fbc/spec/sbml-fbc-version-3-release-1.pdf` (5) |
+    ///
+    /// The two older versions are also the `ns` of the RelaxNG schemas of the package
+    /// (`RelaxNG/sbml-fbc/sbml-fbc.rng` and `RelaxNG/sbml-fbc-v2/sbml-fbc-v2.rng`, both on line 13).
+    ///
+    /// Of the SBML syntactic test corpus, 65 documents bind Version 1, 120 bind Version 2 and 78 bind
+    /// Version 3 (measured over the two Level 3 halves the harness compares, a document counted once).
+    /// [`URL_PACKAGE_FBC`] is the version this crate *writes* with, i.e. the entry of
+    /// [`NS_FBC`].
+    FBC_NAMESPACE_URLS = "fbc" {
+        "http://www.sbml.org/sbml/level3/version1/fbc/version1", L3V1, false,
+        /// The namespace URL of the **FBC** package (Version 2), which this crate writes with.
+        URL_PACKAGE_FBC = "http://www.sbml.org/sbml/level3/version1/fbc/version2", L3V1, true
+        /// The namespace of the **FBC** package, as the `(prefix, url)` pair this crate writes names
+        /// with.
+        NS_FBC,
+        /// The namespace URL of the **FBC** package, Version 3.
+        ///
+        /// The version whose validation appendix states the package's Version 3 rules, `fbc-20304` among
+        /// them; the version this crate writes with is [`URL_PACKAGE_FBC`], so a row of the value-rule
+        /// table that quotes a Version 3 sentence names this URL rather than [`NS_FBC`] (see
+        /// [`crate::constants::package_value_rules`]).
+        URL_PACKAGE_FBC_V3 = "http://www.sbml.org/sbml/level3/version1/fbc/version3", L3V1, false,
+    }
+    // Layout and Qualitative Models: one published version each.
+    /// The accepted namespace URL set of the **Layout** package.
+    ///
+    /// Layout Version 1 is the only published version; its URL is the `ns` of every rule of the
+    /// package's validation appendix (`sbml-level-3/version-1/layout/apdx-validation.tex`) and of the
+    /// released specification document
+    /// (`sbml-level-3/version-1/layout/sbml-layout-version-1-release-1.pdf`, 16 occurrences). 247
+    /// documents of the compared corpus halves bind it.
+    LAYOUT_NAMESPACE_URLS = "layout" {
+        /// The namespace URL of the **Layout** package (Version 1), which this crate writes with.
+        URL_PACKAGE_LAYOUT = "http://www.sbml.org/sbml/level3/version1/layout/version1", L3V1, true
+        /// The namespace of the **Layout** package, as the `(prefix, url)` pair this crate writes names
+        /// with.
+        NS_LAYOUT,
+    }
+    /// The accepted namespace URL set of the **Qualitative Models** package.
+    ///
+    /// Qual Version 1 is the only published version; its URL is the `ns` of every rule of the
+    /// package's validation appendix (`sbml-level-3/version-1/qual/spec/apdx-validation.tex`) and of its
+    /// released specification document (`sbml-level-3/version-1/qual/spec/qual-spec.pdf`, 7
+    /// occurrences). 91 documents of the compared corpus halves bind it.
+    QUAL_NAMESPACE_URLS = "qual" {
+        /// The namespace URL of the **Qual** package (Version 1), which this crate writes with.
+        URL_PACKAGE_QUAL = "http://www.sbml.org/sbml/level3/version1/qual/version1", L3V1, true
+        /// The namespace of the **Qual** package, as the `(prefix, url)` pair this crate writes names
+        /// with.
+        NS_QUAL,
+    }
+    // Groups and Required Elements: one namespace each, both spelled against Level 3 Version 1.
+    // Required Elements has no *released* specification document in this checkout - the only one is
+    // the draft `sbml-req-draft-2013-05-30.pdf`, "Version 1 Release 0.5 (Draft)" - but its namespace
+    // and its rules are what that draft and `RelaxNG/sbml-req/sbml-req.rng` state.
+    /// The accepted namespace URL set of the **Groups** package.
+    ///
+    /// Groups Version 1 is the only published version; its URL is the `ns` of the package's RelaxNG
+    /// schema (`RelaxNG/sbml-groups/sbml-groups.rng:20`) and of every rule of its validation appendix
+    /// (`sbml-level-3/version-1/groups/specification/apdx-validation.tex`), and it is the URL of the
+    /// released specification document
+    /// (`sbml-level-3/version-1/groups/specification/sbml-groups-version-1-release-1.pdf`, 39
+    /// occurrences across the package directory). 106 documents of the compared corpus halves bind it
+    /// (`--include='*-l3v1.xml' --include='*-l3v2.xml'`); the corpus holds 108 in all, and the two
+    /// others are Level 2 Version 5 documents outside the halves the harness compares.
+    ///
+    /// The package directory contains one document that binds a hypothetical
+    /// `groups/version2` namespace (`figs/speciestype-example-v2.xml`); that version is not published,
+    /// so it has no row in the table of published namespaces
+    /// (`crate::constants::packages::PACKAGE_VERSIONS`) and no entry here, exactly as a hypothetical
+    /// version of any other package would not.
+    GROUPS_NAMESPACE_URLS = "groups" {
+        /// The namespace URL of the **Groups** package (Version 1), the only published version.
+        URL_PACKAGE_GROUPS = "http://www.sbml.org/sbml/level3/version1/groups/version1", L3V1, true
+        /// The namespace of the **Groups** package, as the `(prefix, url)` pair this crate writes names
+        /// with.
+        NS_GROUPS,
+    }
+    /// The accepted namespace URL set of the **Required Elements** package.
+    ///
+    /// The package has one namespace, and no *released* specification document is available for it: the
+    /// document of this checkout is `sbml-level-3/version-1/req/specification/sbml-req-draft-2013-05-30.pdf`,
+    /// titled "Version 1 Release 0.5 (Draft)" and dated 30 May 2013, and the header of the RelaxNG schema
+    /// says the same (`RelaxNG/sbml-req/sbml-req.rng`: "current schema reflects Req Specification Version
+    /// 1 Release 0.5 XX May 2013"). The namespace URL is the `ns` of that schema and appears 12 times in
+    /// the package's LaTeX sources. **No document of the compared corpus halves binds it**, and the
+    /// specification ships one example (`RelaxNG/test-data/req/req_example1.xml`), so every rule of this
+    /// package is checked against documents the crate's tests build rather than against the corpus.
+    REQ_NAMESPACE_URLS = "req" {
+        /// The namespace URL of the **Required Elements** package (`req`), Version 1.
+        URL_PACKAGE_REQ = "http://www.sbml.org/sbml/level3/version1/req/version1", L3V1, true
+        /// The namespace of the **Required Elements** package, as the `(prefix, url)` pair this crate
+        /// writes names with.
+        NS_REQ,
+    }
+    // Hierarchical Model Composition: Version 1 is the one the tables describe. Version 2 is
+    // published against Level 3 Version 2, and the naming convention misleads once here: the URL
+    // ends in `comp/version2`, not `comp/version1`.
+    /// The accepted namespace URL set of **Hierarchical Model Composition** (`comp`), one entry per
+    /// published version.
+    ///
+    /// | version | URL | source |
+    /// | --- | --- | --- |
+    /// | 1 | `…/level3/version1/comp/version1` | `sbml-level-3/version-1/comp/spec/sbml-l3v1-comp-v1r3.pdf` (9) |
+    /// | 2 | `…/level3/version2/comp/version2` | `sbml-level-3/version-2/comp/spec/sbml-l3v2-comp-v2.pdf` (9) |
+    ///
+    /// The Version 2 URL is the one place where the naming convention misleads: the package version is
+    /// `2` and the core level/version is `level3/version2`, so the URL ends in `comp/version2`, not in
+    /// `comp/version1` (the released PDF states it, which is what settles it). 246 documents of the
+    /// compared corpus halves bind Version 1; **no document binds Version 2**, so that entry is pinned
+    /// by its own test rather than by the corpus.
+    ///
+    /// The content model this crate describes ([`crate::comp`]) is the Version 1 one: that is the
+    /// version [`URL_PACKAGE_COMP`] names, the one the element tables are keyed on, and the one the
+    /// crate writes. A document that binds the Version 2 URL is still a comp document on the read path
+    /// (every child and property lookup follows the document's own URL), but its *checks* are the
+    /// Version 1 ones, which the validation layer therefore keeps out of the content-model checks
+    /// (see `crate::core::validation::type_check`).
+    COMP_NAMESPACE_URLS = "comp" {
+        /// The namespace URL of the **Hierarchical Model Composition** package (Version 1), which this
+        /// crate writes with.
+        URL_PACKAGE_COMP = "http://www.sbml.org/sbml/level3/version1/comp/version1", L3V1, true
+        /// The namespace of the **Hierarchical Model Composition** package, as the `(prefix, url)` pair
+        /// this crate writes names with.
+        ///
+        /// The package is identified by [`COMP_NAMESPACE_URLS`] on the read path; this constant is the
+        /// Version 1 URL, which is what the element tables of [`crate::comp`] describe and what a new
+        /// `comp:` element or attribute is written with.
+        NS_COMP,
+        "http://www.sbml.org/sbml/level3/version2/comp/version2", L3V2, false,
+    }
+    // Distributions: one namespace. The released specification is Version 1 Release 1 (2 April 2020),
+    // and the RelaxNG schema beside it is the older Version 0.14 draft of the same package; the two
+    // describe different element sets and the crate types both, so the row is one and both shapes
+    // answer to it. A later release that changes the namespace takes a row of its own.
+    /// The accepted namespace URL set of the **Distributions** package.
+    ///
+    /// The package has one namespace. It is the `ns` of the released specification (Version 1 Release 1,
+    /// 2 April 2020, `sbml-level-3/version-1/distrib/sbml-level-3-distrib-package-proposal.pdf`, whose
+    /// file name is older than its title page) and of the package's RelaxNG schema
+    /// (`RelaxNG/sbml-distrib/sbml-distrib.rng:13`, whose header says the schema "reflects Distrib
+    /// Specification Version 0.14 XX March 2015", so the schema is an older draft of the same package).
+    /// The two documents do not describe the same element set, and the crate types both shapes;
+    /// [`crate::distrib`] says which accessor belongs to which. **No document of the compiled corpus
+    /// binds the package**, and the specification ships two example documents in
+    /// `RelaxNG/test-data/distrib/` plus four in `sbml-level-3/version-1/distrib/examples/`, so every rule
+    /// of the package is checked against documents the crate's tests read from `test-inputs/distrib/`.
+    DISTRIB_NAMESPACE_URLS = "distrib" {
+        /// The namespace URL of the **Distributions** package (Version 1), the only published version.
+        URL_PACKAGE_DISTRIB = "http://www.sbml.org/sbml/level3/version1/distrib/version1", L3V1, true
+        /// The namespace of the **Distributions** package, as a `(prefix, url)` pair this crate writes
+        /// names with.
+        NS_DISTRIB,
+    }
+    // Dynamic Structures: one namespace, the one the specification's RelaxNG schema declares
+    // (`RelaxNG/sbml-dyn/sbml-dyn.rng:14`). The schema is a draft ("Dyn Specification Version 1
+    // Release 0.1 XX Oct 2014"), the checkout holds the same 50 rules at Level 3 Version 2 with no
+    // Version 2 schema and no Version 2 namespace, and the crate's tables are that one appendix, so
+    // one row describes both levels.
+    /// The accepted namespace URL set of the **Dynamic Structures** package.
+    ///
+    /// The package has one namespace. It is the `ns` of the specification's RelaxNG schema
+    /// (`RelaxNG/sbml-dyn/sbml-dyn.rng:14`, whose header says the schema "reflects Dyn Specification
+    /// Version 1 Release 0.1 XX Oct 2014"), and the specification sources beside it
+    /// (`sbml-level-3/version-1/dyn/spec/`) state the same URL in rule `dyn-10101`. The checkout has
+    /// the same 50 rules at Level 3 Version 2 (`sbml-level-3/version-2/dyn/spec/`) and no Version 2
+    /// schema and no Version 2 namespace, so one row describes both levels.
+    ///
+    /// The package is a draft: its introduction still asks for the URL of its own proposal, and no
+    /// document of the compiled corpus binds the namespace. The two documents the repository ships
+    /// (`RelaxNG/test-data/dyn/dyn-example1.xml` and `dyn-example2.xml`) and the two examples of the
+    /// specification are what the crate's tests read from `test-inputs/dyn/`; [`crate::dyn`] states
+    /// which of them exercises what, and which one the specification itself leaves broken.
+    DYN_NAMESPACE_URLS = "dyn" {
+        /// The namespace URL of the **Dynamic Structures** package (Version 1).
+        URL_PACKAGE_DYN = "http://www.sbml.org/sbml/level3/version1/dyn/version1", L3V1, true
+        /// The namespace of the **Dynamic Structures** package, as a `(prefix, url)` pair this crate
+        /// writes names with.
+        NS_DYN,
+    }
+    // Arrays: one namespace, the one the specification's RelaxNG schema declares
+    // (`RelaxNG/sbml-arrays/sbml-arrays.rng:15`) and the URL rule `arrays-10101` states. The package is
+    // a draft ("Arrays Specification Version 0.3 alpha XX September 2015") and no document of the
+    // compiled corpus binds it; the crate's tables are the draft's one appendix, whose 44 rule ids are
+    // positions in a counter (`scripts/spec_coverage.py`).
+    /// The accepted namespace URL set of the **Arrays** package.
+    ///
+    /// The package has one published version, so the set holds the one URL; the crate types the package,
+    /// which is what makes a document that binds it a document whose package content is read rather than
+    /// named by the `unmodelled-package` lint.
+    ARRAYS_NAMESPACE_URLS = "arrays" {
+        /// The namespace URL of the **Arrays** package (Version 1), the only published version.
+        ///
+        /// It is the `ns` attribute of the specification's RelaxNG schema
+        /// (`RelaxNG/sbml-arrays/sbml-arrays.rng:15`, beside the `xmlns:arrays` binding on the line above;
+        /// the schema's header says it "reflects Arrays Specification Version 0.3 alpha XX September 2015")
+        /// and the URL rule `arrays-10101` states. No document of the compiled corpus binds it, and the
+        /// repository ships one example (`RelaxNG/test-data/arrays/arrays-example1.xml`), which the crate's
+        /// tests read from `test-inputs/arrays/`.
+        ///
+        /// The package is a draft: its appendix prints its rule ids from a counter rather than writing them
+        /// down (see `scripts/spec_coverage.py`), and the crate's one check of a rule of the package outside
+        /// the tables is the extension of core MathML rule 10202 with the two elements rule `arrays-10205`
+        /// grants (`MATHML_PACKAGE_PERMITTED_ELEMENTS`).
+        URL_PACKAGE_ARRAYS = "http://www.sbml.org/sbml/level3/version1/arrays/version1", L3V1, true
+        /// The namespace of the **Arrays** package, as a `(prefix, url)` pair this crate writes names with.
+        NS_ARRAYS,
+    }
+    // Multistate, Multicomponent and Multicompartment Species: one namespace, shared by the sixteen
+    // released revisions of the specification (1.0.1 to 1.1.2), so one row.
+    /// The accepted namespace URL set of the **Multistate, Multicomponent and Multicompartment
+    /// Species** package.
+    ///
+    /// The package has one namespace, and the URL never changed while the specification went through
+    /// the sixteen revisions of its own history: the drafts 1.0.1 to 1.0.7 (with the two minor document
+    /// updates 1.0.5.1 and 1.0.6.1), the five candidates 1.1.rc1 to 1.1.rc5, and the releases 1.1.1 and
+    /// 1.1.2 - the last of them, the document this crate cites as **Version 1 Release 2**. The released
+    /// documents, the two RelaxNG schemas (`RelaxNG/sbml-multi/sbml-multi.rng:16` and its MathML
+    /// companion `mml-multi.rng`) and every rule of the validation appendix state this one URL. 146
+    /// documents of the compared corpus halves bind it, and every one of them is a Level 3 Version 1
+    /// document.
+    ///
+    /// The content model this crate describes is the Version 1 Release 2 one, because the
+    /// RelaxNG schema in this checkout reflects Version 1 Release 0.6 (April 2016) and is behind the
+    /// released specification in two places the corpus follows: the schema has no
+    /// `bindingSiteSpeciesType` element (the released Section 3.8.7 defines the class), and its
+    /// `subListOfSpeciesFeatures` carries `relation` as an *optional* attribute
+    /// (`RelaxNG/sbml-multi/sbml-multi.rng`) where rule `multi-21207` of the released specification
+    /// makes it required (the change came in revision 1.1.rc5 of its history, which has no release
+    /// label of its own).
+    /// [`crate::multi`] states which document each element's shape was read from.
+    MULTI_NAMESPACE_URLS = "multi" {
+        /// The namespace URL of the **Multistate, Multicomponent and Multicompartment Species** package
+        /// (`multi`), Version 1.
+        URL_PACKAGE_MULTI = "http://www.sbml.org/sbml/level3/version1/multi/version1", L3V1, true
+        /// The namespace of the **Multistate, Multicomponent and Multicompartment Species** package, as the
+        /// `(prefix, url)` pair this crate writes names with.
+        NS_MULTI,
+    }
+}
 
 /// The accepted namespace URLs of the package whose conventional prefix is `prefix`.
 ///
@@ -435,19 +622,10 @@ pub const NS_ARRAYS: Namespace = ("arrays", URL_PACKAGE_ARRAYS);
 /// ([`package_of_namespace_url`], [`is_package_namespace_of`], [`written_url_of`]) answer from the
 /// table, so a missing entry costs a test failure rather than a dropped check.
 pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
-    match prefix {
-        "arrays" => Some(ARRAYS_NAMESPACE_URLS),
-        "distrib" => Some(DISTRIB_NAMESPACE_URLS),
-        "dyn" => Some(DYN_NAMESPACE_URLS),
-        "fbc" => Some(FBC_NAMESPACE_URLS),
-        "layout" => Some(LAYOUT_NAMESPACE_URLS),
-        "qual" => Some(QUAL_NAMESPACE_URLS),
-        "comp" => Some(COMP_NAMESPACE_URLS),
-        "groups" => Some(GROUPS_NAMESPACE_URLS),
-        "req" => Some(REQ_NAMESPACE_URLS),
-        "multi" => Some(MULTI_NAMESPACE_URLS),
-        _ => None,
-    }
+    PACKAGE_URL_SETS
+        .iter()
+        .find(|(it, _)| *it == prefix)
+        .map(|(_, urls)| *urls)
 }
 
 /// The package whose accepted URL set contains `url`, as its conventional prefix.
@@ -455,7 +633,10 @@ pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
 /// This is the read-side counterpart of the crate-internal `namespace_of_prefix`: a document that
 /// binds the namespace of *any* published version of a package resolves to that package.
 pub fn package_of_namespace_url(url: &str) -> Option<&'static str> {
-    crate::constants::packages::prefix_of_namespace_url(url)
+    PACKAGE_VERSIONS
+        .iter()
+        .find(|it| it.url == url)
+        .map(|it| it.prefix)
 }
 
 /// Whether `url` is an accepted namespace URL of the package whose conventional prefix is `prefix`.
@@ -464,7 +645,9 @@ pub fn package_of_namespace_url(url: &str) -> Option<&'static str> {
 /// (`crate::constants::packages::PACKAGE_VERSIONS`), so a package that grows a second version is a
 /// row there and a code change nowhere. A prefix the crate knows no version of accepts nothing.
 pub fn is_package_namespace_of(url: &str, prefix: &str) -> bool {
-    crate::constants::packages::is_namespace_of_package(url, prefix)
+    PACKAGE_VERSIONS
+        .iter()
+        .any(|it| it.prefix == prefix && it.url == url)
 }
 
 /// The URL of the package `prefix` that the crate writes with, i.e. the URL of the *modelled*
@@ -480,7 +663,10 @@ pub fn written_url_of(prefix: &str) -> Option<&'static str> {
     if prefix.is_empty() {
         return Some(URL_SBML_CORE);
     }
-    crate::constants::packages::modelled_url_of(prefix)
+    PACKAGE_VERSIONS
+        .iter()
+        .find(|it| it.prefix == prefix && it.modelled)
+        .map(|it| it.url)
 }
 
 /// The URL of the HTML namespace.
@@ -502,22 +688,6 @@ pub const URL_EMPTY: &str = "";
 
 /// The "core" SBML namespace. Default prefix for this namespace is empty.
 pub const NS_SBML_CORE: Namespace = ("", URL_SBML_CORE);
-
-/// The namespace of the **Layout** package, as the `(prefix, url)` pair this crate writes names
-/// with.
-pub const NS_LAYOUT: Namespace = ("layout", URL_PACKAGE_LAYOUT);
-
-/// The namespace of the **Qual** package, as the `(prefix, url)` pair this crate writes names
-/// with.
-pub const NS_QUAL: Namespace = ("qual", URL_PACKAGE_QUAL);
-
-/// The namespace of the **Hierarchical Model Composition** package, as the `(prefix, url)` pair
-/// this crate writes names with.
-///
-/// The package is identified by [`COMP_NAMESPACE_URLS`] on the read path; this constant is the
-/// Version 1 URL, which is what the element tables of [`crate::comp`] describe and what a new
-/// `comp:` element or attribute is written with.
-pub const NS_COMP: Namespace = ("comp", URL_PACKAGE_COMP);
 
 /// Whether the document that owns `element` uses the package version whose *tables* this crate
 /// holds, i.e. binds one of the namespace URLs of that package whose name the tables use.
@@ -545,22 +715,6 @@ pub(crate) fn uses_modelled_package_version(
     };
     document_package_namespace_for(xml_element.element(), (prefix, modelled)).1 == modelled
 }
-
-/// The namespace of the **Groups** package, as the `(prefix, url)` pair this crate writes names
-/// with.
-pub const NS_GROUPS: Namespace = ("groups", URL_PACKAGE_GROUPS);
-
-/// The namespace of the **Required Elements** package, as the `(prefix, url)` pair this crate
-/// writes names with.
-pub const NS_REQ: Namespace = ("req", URL_PACKAGE_REQ);
-
-/// The namespace of the **Multistate, Multicomponent and Multicompartment Species** package, as the
-/// `(prefix, url)` pair this crate writes names with.
-pub const NS_MULTI: Namespace = ("multi", URL_PACKAGE_MULTI);
-
-/// The namespace of the **FBC** package, as the `(prefix, url)` pair this crate writes names
-/// with.
-pub const NS_FBC: Namespace = ("fbc", URL_PACKAGE_FBC);
 
 /// The HTML (XHTML) namespace, which an `annotation` or `notes` payload is written in. The crate
 /// writes it in the default (empty) prefix.
@@ -826,11 +980,11 @@ mod tests {
     /// The other direction is here too, because it is the same invariant read backwards: a row of
     /// the tables that names a package prefix which is not a registered namespace describes an
     /// element the crate cannot resolve a namespace for, and `namespace_of_prefix` would panic on
-    /// it. The tests of `constants::element` and `constants::package_rules` pin the rows they own;
+    /// it. The tests of `constants::element` pin the rows of the tables it holds;
     /// this one pins the table of namespaces against them.
     #[test]
     fn every_registered_namespace_has_rows_behind_it() {
-        use crate::constants::package_rules::PACKAGE_ATTRIBUTE_RULES;
+        use crate::constants::element::PACKAGE_ATTRIBUTE_RULES;
 
         let names = mentioned_names();
         // The namespaces and prefixes of the tables, as a set, so that a stale row is reported once.

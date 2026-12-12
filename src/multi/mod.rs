@@ -94,7 +94,7 @@
 //!
 //! | what the rules are about | how they are checked |
 //! | --- | --- |
-//! | the attributes a class permits, and the attributes it requires | the element tables (`ALLOWED_ATTRIBUTES`, `REQUIRED_ATTRIBUTES`) with the rule id in `tag_to_attribute_rule_id`, plus one row of `constants::package_rules` per class for the attributes of the multi namespace it permits (29 rows over 28 rule ids, because `multi-21701` has one row per species reference class) |
+//! | the attributes a class permits, and the attributes it requires | the element tables (`ALLOWED_ATTRIBUTES`, `REQUIRED_ATTRIBUTES`) with the rule id in `tag_to_attribute_rule_id`, plus one `PACKAGE_ATTRIBUTE_RULES` row of `constants::element` per class for the attributes of the multi namespace it permits (29 rows over 28 rule ids, because `multi-21701` has one row per species reference class) |
 //! | the only children a class or a container permits | `ALLOWED_CHILDREN`, with the rule id in `tag_to_allowed_child_rule_id` |
 //!
 //! | the declaration of the package on the `<sbml>` container | `REQUIRED_ATTRIBUTES` for the root, and the value rows for its two rules |

@@ -5,6 +5,12 @@
 //! manifest calls *bound* is generated here. A member the generator cannot express is reported,
 //! and the run fails until it is either given a shape here or moved to the manifest's
 //! explicit-exception list with a reason. `make bindings` regenerates and checks both.
+//!
+//! Each class is one `sbml_class!` invocation. The members every class shares - the identity
+//! surface, and the `SBase` accessors of the classes that have them - are not repeated here: they
+//! are written once in `src/class_macro.rs`, and before emitting an invocation the generator reads
+//! that file back and compares its templates, filled in with the class's own type and name, against
+//! the old-style rendering of the same members.
 
 use crate::element::PyElement;
 use crate::error::value_err;
@@ -17,44 +23,17 @@ use biodivine_lib_sbml::xml::{SbmlObject, XmlElement, XmlProperty, XmlPropertyTy
 use biodivine_lib_xml_dom_sys::PyDocument;
 use pyo3::prelude::*;
 
-/// The MathML `annotation` element: a text annotation of a `semantics` element.
-#[pyclass(name = "Annotation", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyAnnotation {
-    pub(crate) inner: biodivine_lib_sbml::math::Annotation,
-}
+sbml_class! {
+    PyAnnotation, biodivine_lib_sbml::math::Annotation, "Annotation",
+    "The MathML `annotation` element: a text annotation of a `semantics` element.",
+    sbase: none,
 
-impl PySbmlClass for PyAnnotation {
-    type Rust = biodivine_lib_sbml::math::Annotation;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Annotation'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Annotation> for PyAnnotation {
-    fn from(inner: biodivine_lib_sbml::math::Annotation) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyAnnotation {
     /// Creates a detached `<Annotation>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyAnnotation {
-        PyAnnotation::from(biodivine_lib_sbml::math::Annotation::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyAnnotation::from(biodivine_lib_sbml::math::Annotation::new_empty(document.rust_document().clone()))
     }
 
     /// The `encoding` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -94,106 +73,19 @@ impl PyAnnotation {
         self.inner.set_payload(&payload);
         Ok(())
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Annotation as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Annotation as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Annotation as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Annotation as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Annotation as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyAnnotation> {
-        <biodivine_lib_sbml::math::Annotation as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyAnnotation::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Annotation({id})"),
-            None => "Annotation()".to_string(),
-        }
-    }
 }
 
-/// The MathML `annotation-xml` element: an XML annotation of a `semantics` element.
-#[pyclass(name = "AnnotationXml", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyAnnotationXml {
-    pub(crate) inner: biodivine_lib_sbml::math::AnnotationXml,
-}
+sbml_class! {
+    PyAnnotationXml, biodivine_lib_sbml::math::AnnotationXml, "AnnotationXml",
+    "The MathML `annotation-xml` element: an XML annotation of a `semantics` element.",
+    sbase: none,
 
-impl PySbmlClass for PyAnnotationXml {
-    type Rust = biodivine_lib_sbml::math::AnnotationXml;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'AnnotationXml'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::AnnotationXml> for PyAnnotationXml {
-    fn from(inner: biodivine_lib_sbml::math::AnnotationXml) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyAnnotationXml {
     /// Creates a detached `<AnnotationXml>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyAnnotationXml {
-        PyAnnotationXml::from(biodivine_lib_sbml::math::AnnotationXml::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyAnnotationXml::from(biodivine_lib_sbml::math::AnnotationXml::new_empty(document.rust_document().clone()))
     }
 
     /// The `encoding` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -219,106 +111,19 @@ impl PyAnnotationXml {
         }
         Ok(())
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::AnnotationXml as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::AnnotationXml as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::AnnotationXml as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::AnnotationXml as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::AnnotationXml as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyAnnotationXml> {
-        <biodivine_lib_sbml::math::AnnotationXml as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyAnnotationXml::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("AnnotationXml({id})"),
-            None => "AnnotationXml()".to_string(),
-        }
-    }
 }
 
-/// The MathML `apply` element: an operator applied to its arguments.
-#[pyclass(name = "Apply", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyApply {
-    pub(crate) inner: biodivine_lib_sbml::math::Apply,
-}
+sbml_class! {
+    PyApply, biodivine_lib_sbml::math::Apply, "Apply",
+    "The MathML `apply` element: an operator applied to its arguments.",
+    sbase: none,
 
-impl PySbmlClass for PyApply {
-    type Rust = biodivine_lib_sbml::math::Apply;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Apply'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Apply> for PyApply {
-    fn from(inner: biodivine_lib_sbml::math::Apply) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyApply {
     /// Creates a detached `<Apply>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyApply {
-        PyApply::from(biodivine_lib_sbml::math::Apply::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyApply::from(biodivine_lib_sbml::math::Apply::new_empty(document.rust_document().clone()))
     }
 
     /// The MathML formula of this object as a typed node, or `None` when it has none.
@@ -330,11 +135,7 @@ impl PyApply {
     /// The `arguments` of this object as typed formula nodes.
     #[getter]
     fn arguments(&self) -> Vec<PyMathNode> {
-        self.inner
-            .arguments()
-            .into_iter()
-            .map(PyMathNode::from)
-            .collect()
+        self.inner.arguments().into_iter().map(PyMathNode::from).collect()
     }
 
     /// The `argument_count` value of this object.
@@ -342,106 +143,19 @@ impl PyApply {
     fn argument_count(&self) -> usize {
         self.inner.argument_count()
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Apply as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Apply as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Apply as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Apply as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Apply as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyApply> {
-        <biodivine_lib_sbml::math::Apply as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyApply::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Apply({id})"),
-            None => "Apply()".to_string(),
-        }
-    }
 }
 
-/// The MathML `bvar` element: the declaration of a bound variable inside a `lambda`.
-#[pyclass(name = "BVar", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyBVar {
-    pub(crate) inner: biodivine_lib_sbml::math::BVar,
-}
+sbml_class! {
+    PyBVar, biodivine_lib_sbml::math::BVar, "BVar",
+    "The MathML `bvar` element: the declaration of a bound variable inside a `lambda`.",
+    sbase: none,
 
-impl PySbmlClass for PyBVar {
-    type Rust = biodivine_lib_sbml::math::BVar;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'BVar'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::BVar> for PyBVar {
-    fn from(inner: biodivine_lib_sbml::math::BVar) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyBVar {
     /// Creates a detached `<BVar>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyBVar {
-        PyBVar::from(biodivine_lib_sbml::math::BVar::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyBVar::from(biodivine_lib_sbml::math::BVar::new_empty(document.rust_document().clone()))
     }
 
     /// The `variable` of this object, or `None`.
@@ -449,104 +163,19 @@ impl PyBVar {
     fn variable(&self) -> Option<PyCi> {
         self.inner.variable().map(PyCi::from)
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str = <biodivine_lib_sbml::math::BVar as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::BVar as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> = <biodivine_lib_sbml::math::BVar as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::BVar as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::BVar as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyBVar> {
-        <biodivine_lib_sbml::math::BVar as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyBVar::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("BVar({id})"),
-            None => "BVar()".to_string(),
-        }
-    }
 }
 
-/// The MathML `ci` element: a reference to an identifier.
-#[pyclass(name = "Ci", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyCi {
-    pub(crate) inner: biodivine_lib_sbml::math::Ci,
-}
+sbml_class! {
+    PyCi, biodivine_lib_sbml::math::Ci, "Ci",
+    "The MathML `ci` element: a reference to an identifier.",
+    sbase: none,
 
-impl PySbmlClass for PyCi {
-    type Rust = biodivine_lib_sbml::math::Ci;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value
-            .extract::<Self>()
-            .map_err(|_| pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Ci'"))
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Ci> for PyCi {
-    fn from(inner: biodivine_lib_sbml::math::Ci) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyCi {
     /// Creates a detached `<Ci>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyCi {
-        PyCi::from(biodivine_lib_sbml::math::Ci::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyCi::from(biodivine_lib_sbml::math::Ci::new_empty(document.rust_document().clone()))
     }
 
     /// The `symbol` value of this object.
@@ -620,13 +249,10 @@ impl PyCi {
     /// The `representation_type` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
     #[getter]
     fn representation_type(&self) -> PyResult<Option<String>> {
-        let value =
-            XmlProperty::get_checked(&self.inner.representation_type()).map_err(value_err)?;
+        let value = XmlProperty::get_checked(&self.inner.representation_type()).map_err(value_err)?;
         match value {
             Some(value) => XmlPropertyType::set(&value)
-                .ok_or_else(|| {
-                    value_err("the value of `representation_type` has no spelling".to_string())
-                })
+                .ok_or_else(|| value_err("the value of `representation_type` has no spelling".to_string()))
                 .map(Some),
             None => Ok(None),
         }
@@ -638,11 +264,7 @@ impl PyCi {
         let view = self.inner.representation_type();
         match value {
             Some(value) => {
-                let value = RepresentationType::try_get(Some(value))
-                    .map_err(value_err)?
-                    .ok_or_else(|| {
-                        value_err(format!("invalid value for `representation_type`: {value}"))
-                    })?;
+                let value = RepresentationType::try_get(Some(value)).map_err(value_err)?.ok_or_else(|| value_err(format!("invalid value for `representation_type`: {value}")))?;
                 match XmlPropertyType::set(&value) {
                     Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
                     None => XmlProperty::clear(&view).map_err(value_err)?,
@@ -652,104 +274,19 @@ impl PyCi {
         }
         Ok(())
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str = <biodivine_lib_sbml::math::Ci as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Ci as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> = <biodivine_lib_sbml::math::Ci as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Ci as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Ci as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyCi> {
-        <biodivine_lib_sbml::math::Ci as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyCi::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Ci({id})"),
-            None => "Ci()".to_string(),
-        }
-    }
 }
 
-/// The MathML `cn` element: a number literal.
-#[pyclass(name = "Cn", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyCn {
-    pub(crate) inner: biodivine_lib_sbml::math::Cn,
-}
+sbml_class! {
+    PyCn, biodivine_lib_sbml::math::Cn, "Cn",
+    "The MathML `cn` element: a number literal.",
+    sbase: none,
 
-impl PySbmlClass for PyCn {
-    type Rust = biodivine_lib_sbml::math::Cn;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value
-            .extract::<Self>()
-            .map_err(|_| pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Cn'"))
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Cn> for PyCn {
-    fn from(inner: biodivine_lib_sbml::math::Cn) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyCn {
     /// Creates a detached `<Cn>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyCn {
-        PyCn::from(biodivine_lib_sbml::math::Cn::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyCn::from(biodivine_lib_sbml::math::Cn::new_empty(document.rust_document().clone()))
     }
 
     /// The `type_` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
@@ -770,9 +307,7 @@ impl PyCn {
         let view = self.inner.type_();
         match value {
             Some(value) => {
-                let value = CnType::try_get(Some(value))
-                    .map_err(value_err)?
-                    .ok_or_else(|| value_err(format!("invalid value for `type_`: {value}")))?;
+                let value = CnType::try_get(Some(value)).map_err(value_err)?.ok_or_else(|| value_err(format!("invalid value for `type_`: {value}")))?;
                 match XmlPropertyType::set(&value) {
                     Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
                     None => XmlProperty::clear(&view).map_err(value_err)?,
@@ -810,104 +345,19 @@ impl PyCn {
         self.inner.set_payload(&payload);
         Ok(())
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str = <biodivine_lib_sbml::math::Cn as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Cn as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> = <biodivine_lib_sbml::math::Cn as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Cn as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Cn as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyCn> {
-        <biodivine_lib_sbml::math::Cn as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyCn::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Cn({id})"),
-            None => "Cn()".to_string(),
-        }
-    }
 }
 
-/// The MathML `csymbol` element: a symbol defined outside the formula, identified by a URL.
-#[pyclass(name = "Csymbol", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyCsymbol {
-    pub(crate) inner: biodivine_lib_sbml::math::Csymbol,
-}
+sbml_class! {
+    PyCsymbol, biodivine_lib_sbml::math::Csymbol, "Csymbol",
+    "The MathML `csymbol` element: a symbol defined outside the formula, identified by a URL.",
+    sbase: none,
 
-impl PySbmlClass for PyCsymbol {
-    type Rust = biodivine_lib_sbml::math::Csymbol;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Csymbol'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Csymbol> for PyCsymbol {
-    fn from(inner: biodivine_lib_sbml::math::Csymbol) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyCsymbol {
     /// Creates a detached `<Csymbol>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyCsymbol {
-        PyCsymbol::from(biodivine_lib_sbml::math::Csymbol::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyCsymbol::from(biodivine_lib_sbml::math::Csymbol::new_empty(document.rust_document().clone()))
     }
 
     /// The `definition_url` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -971,106 +421,19 @@ impl PyCsymbol {
         self.inner.set_symbol(&symbol);
         Ok(())
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Csymbol as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Csymbol as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Csymbol as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Csymbol as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Csymbol as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyCsymbol> {
-        <biodivine_lib_sbml::math::Csymbol as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyCsymbol::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Csymbol({id})"),
-            None => "Csymbol()".to_string(),
-        }
-    }
 }
 
-/// The MathML `degree` element: the optional degree of a `root`.
-#[pyclass(name = "Degree", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyDegree {
-    pub(crate) inner: biodivine_lib_sbml::math::Degree,
-}
+sbml_class! {
+    PyDegree, biodivine_lib_sbml::math::Degree, "Degree",
+    "The MathML `degree` element: the optional degree of a `root`.",
+    sbase: none,
 
-impl PySbmlClass for PyDegree {
-    type Rust = biodivine_lib_sbml::math::Degree;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Degree'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Degree> for PyDegree {
-    fn from(inner: biodivine_lib_sbml::math::Degree) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyDegree {
     /// Creates a detached `<Degree>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyDegree {
-        PyDegree::from(biodivine_lib_sbml::math::Degree::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyDegree::from(biodivine_lib_sbml::math::Degree::new_empty(document.rust_document().clone()))
     }
 
     /// The MathML formula of this object as a typed node, or `None` when it has none.
@@ -1078,116 +441,25 @@ impl PyDegree {
     fn value(&self) -> Option<PyMathNode> {
         self.inner.value().map(PyMathNode::from)
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Degree as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Degree as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Degree as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Degree as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Degree as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyDegree> {
-        <biodivine_lib_sbml::math::Degree as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyDegree::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Degree({id})"),
-            None => "Degree()".to_string(),
-        }
-    }
 }
 
-/// The MathML `lambda` element: the definition of a function.
-#[pyclass(name = "Lambda", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyLambda {
-    pub(crate) inner: biodivine_lib_sbml::math::Lambda,
-}
+sbml_class! {
+    PyLambda, biodivine_lib_sbml::math::Lambda, "Lambda",
+    "The MathML `lambda` element: the definition of a function.",
+    sbase: none,
 
-impl PySbmlClass for PyLambda {
-    type Rust = biodivine_lib_sbml::math::Lambda;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Lambda'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Lambda> for PyLambda {
-    fn from(inner: biodivine_lib_sbml::math::Lambda) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyLambda {
     /// Creates a detached `<Lambda>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyLambda {
-        PyLambda::from(biodivine_lib_sbml::math::Lambda::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyLambda::from(biodivine_lib_sbml::math::Lambda::new_empty(document.rust_document().clone()))
     }
 
     /// The `variables` of this object.
     #[getter]
     fn variables(&self) -> Vec<PyBVar> {
-        self.inner
-            .variables()
-            .into_iter()
-            .map(PyBVar::from)
-            .collect()
+        self.inner.variables().into_iter().map(PyBVar::from).collect()
     }
 
     /// The MathML formula of this object as a typed node, or `None` when it has none.
@@ -1195,106 +467,19 @@ impl PyLambda {
     fn body(&self) -> Option<PyMathNode> {
         self.inner.body().map(PyMathNode::from)
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Lambda as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Lambda as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Lambda as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Lambda as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Lambda as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyLambda> {
-        <biodivine_lib_sbml::math::Lambda as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyLambda::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Lambda({id})"),
-            None => "Lambda()".to_string(),
-        }
-    }
 }
 
-/// The MathML `logbase` element: the optional base of a logarithm.
-#[pyclass(name = "Logbase", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyLogbase {
-    pub(crate) inner: biodivine_lib_sbml::math::Logbase,
-}
+sbml_class! {
+    PyLogbase, biodivine_lib_sbml::math::Logbase, "Logbase",
+    "The MathML `logbase` element: the optional base of a logarithm.",
+    sbase: none,
 
-impl PySbmlClass for PyLogbase {
-    type Rust = biodivine_lib_sbml::math::Logbase;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Logbase'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Logbase> for PyLogbase {
-    fn from(inner: biodivine_lib_sbml::math::Logbase) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyLogbase {
     /// Creates a detached `<Logbase>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyLogbase {
-        PyLogbase::from(biodivine_lib_sbml::math::Logbase::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyLogbase::from(biodivine_lib_sbml::math::Logbase::new_empty(document.rust_document().clone()))
     }
 
     /// The MathML formula of this object as a typed node, or `None` when it has none.
@@ -1302,106 +487,19 @@ impl PyLogbase {
     fn value(&self) -> Option<PyMathNode> {
         self.inner.value().map(PyMathNode::from)
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Logbase as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Logbase as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Logbase as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Logbase as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Logbase as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyLogbase> {
-        <biodivine_lib_sbml::math::Logbase as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyLogbase::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Logbase({id})"),
-            None => "Logbase()".to_string(),
-        }
-    }
 }
 
-/// The MathML `otherwise` element: the default of a `piecewise`.
-#[pyclass(name = "Otherwise", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyOtherwise {
-    pub(crate) inner: biodivine_lib_sbml::math::Otherwise,
-}
+sbml_class! {
+    PyOtherwise, biodivine_lib_sbml::math::Otherwise, "Otherwise",
+    "The MathML `otherwise` element: the default of a `piecewise`.",
+    sbase: none,
 
-impl PySbmlClass for PyOtherwise {
-    type Rust = biodivine_lib_sbml::math::Otherwise;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Otherwise'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Otherwise> for PyOtherwise {
-    fn from(inner: biodivine_lib_sbml::math::Otherwise) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyOtherwise {
     /// Creates a detached `<Otherwise>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyOtherwise {
-        PyOtherwise::from(biodivine_lib_sbml::math::Otherwise::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyOtherwise::from(biodivine_lib_sbml::math::Otherwise::new_empty(document.rust_document().clone()))
     }
 
     /// The MathML formula of this object as a typed node, or `None` when it has none.
@@ -1409,106 +507,19 @@ impl PyOtherwise {
     fn value(&self) -> Option<PyMathNode> {
         self.inner.value().map(PyMathNode::from)
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Otherwise as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Otherwise as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Otherwise as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Otherwise as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Otherwise as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyOtherwise> {
-        <biodivine_lib_sbml::math::Otherwise as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyOtherwise::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Otherwise({id})"),
-            None => "Otherwise()".to_string(),
-        }
-    }
 }
 
-/// The MathML `piece` element: one case of a `piecewise`.
-#[pyclass(name = "Piece", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyPiece {
-    pub(crate) inner: biodivine_lib_sbml::math::Piece,
-}
+sbml_class! {
+    PyPiece, biodivine_lib_sbml::math::Piece, "Piece",
+    "The MathML `piece` element: one case of a `piecewise`.",
+    sbase: none,
 
-impl PySbmlClass for PyPiece {
-    type Rust = biodivine_lib_sbml::math::Piece;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Piece'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Piece> for PyPiece {
-    fn from(inner: biodivine_lib_sbml::math::Piece) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyPiece {
     /// Creates a detached `<Piece>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyPiece {
-        PyPiece::from(biodivine_lib_sbml::math::Piece::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyPiece::from(biodivine_lib_sbml::math::Piece::new_empty(document.rust_document().clone()))
     }
 
     /// The MathML formula of this object as a typed node, or `None` when it has none.
@@ -1522,106 +533,19 @@ impl PyPiece {
     fn condition(&self) -> Option<PyMathNode> {
         self.inner.condition().map(PyMathNode::from)
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Piece as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Piece as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Piece as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Piece as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Piece as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyPiece> {
-        <biodivine_lib_sbml::math::Piece as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyPiece::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Piece({id})"),
-            None => "Piece()".to_string(),
-        }
-    }
 }
 
-/// The MathML `piecewise` element: a piecewise-defined expression.
-#[pyclass(name = "Piecewise", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyPiecewise {
-    pub(crate) inner: biodivine_lib_sbml::math::Piecewise,
-}
+sbml_class! {
+    PyPiecewise, biodivine_lib_sbml::math::Piecewise, "Piecewise",
+    "The MathML `piecewise` element: a piecewise-defined expression.",
+    sbase: none,
 
-impl PySbmlClass for PyPiecewise {
-    type Rust = biodivine_lib_sbml::math::Piecewise;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Piecewise'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Piecewise> for PyPiecewise {
-    fn from(inner: biodivine_lib_sbml::math::Piecewise) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyPiecewise {
     /// Creates a detached `<Piecewise>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyPiecewise {
-        PyPiecewise::from(biodivine_lib_sbml::math::Piecewise::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyPiecewise::from(biodivine_lib_sbml::math::Piecewise::new_empty(document.rust_document().clone()))
     }
 
     /// The `pieces` of this object.
@@ -1635,106 +559,19 @@ impl PyPiecewise {
     fn otherwise(&self) -> Option<PyOtherwise> {
         self.inner.otherwise().map(PyOtherwise::from)
     }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Piecewise as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Piecewise as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Piecewise as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Piecewise as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Piecewise as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyPiecewise> {
-        <biodivine_lib_sbml::math::Piecewise as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyPiecewise::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Piecewise({id})"),
-            None => "Piecewise()".to_string(),
-        }
-    }
 }
 
-/// The MathML `semantics` element: an expression with annotations attached to it.
-#[pyclass(name = "Semantics", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PySemantics {
-    pub(crate) inner: biodivine_lib_sbml::math::Semantics,
-}
+sbml_class! {
+    PySemantics, biodivine_lib_sbml::math::Semantics, "Semantics",
+    "The MathML `semantics` element: an expression with annotations attached to it.",
+    sbase: none,
 
-impl PySbmlClass for PySemantics {
-    type Rust = biodivine_lib_sbml::math::Semantics;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Semantics'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Semantics> for PySemantics {
-    fn from(inner: biodivine_lib_sbml::math::Semantics) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PySemantics {
     /// Creates a detached `<Semantics>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PySemantics {
-        PySemantics::from(biodivine_lib_sbml::math::Semantics::new_empty(
-            document.rust_document().clone(),
-        ))
+        PySemantics::from(biodivine_lib_sbml::math::Semantics::new_empty(document.rust_document().clone()))
     }
 
     /// The `definition_url` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -1770,169 +607,20 @@ impl PySemantics {
     /// The `annotations` of this object as typed formula nodes.
     #[getter]
     fn annotations(&self) -> Vec<PyMathNode> {
-        self.inner
-            .annotations()
-            .into_iter()
-            .map(PyMathNode::from)
-            .collect()
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::math::Semantics as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Semantics as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::math::Semantics as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Semantics as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Semantics as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PySemantics> {
-        <biodivine_lib_sbml::math::Semantics as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PySemantics::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Semantics({id})"),
-            None => "Semantics()".to_string(),
-        }
+        self.inner.annotations().into_iter().map(PyMathNode::from).collect()
     }
 }
 
-/// The MathML `sep` element: the separator of a two-token `cn` payload.
-#[pyclass(name = "Sep", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PySep {
-    pub(crate) inner: biodivine_lib_sbml::math::Sep,
-}
+sbml_class! {
+    PySep, biodivine_lib_sbml::math::Sep, "Sep",
+    "The MathML `sep` element: the separator of a two-token `cn` payload.",
+    sbase: none,
 
-impl PySbmlClass for PySep {
-    type Rust = biodivine_lib_sbml::math::Sep;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Sep'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::math::Sep> for PySep {
-    fn from(inner: biodivine_lib_sbml::math::Sep) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PySep {
     /// Creates a detached `<Sep>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PySep {
-        PySep::from(biodivine_lib_sbml::math::Sep::new_empty(
-            document.rust_document().clone(),
-        ))
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str = <biodivine_lib_sbml::math::Sep as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::math::Sep as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> = <biodivine_lib_sbml::math::Sep as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::math::Sep as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::math::Sep as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PySep> {
-        <biodivine_lib_sbml::math::Sep as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PySep::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Sep({id})"),
-            None => "Sep()".to_string(),
-        }
+        PySep::from(biodivine_lib_sbml::math::Sep::new_empty(document.rust_document().clone()))
     }
 }

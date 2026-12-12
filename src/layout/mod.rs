@@ -55,7 +55,8 @@
 //!    table.** The element tables decide the *core* attributes an element permits, which is the
 //!    core half of every class's attribute-set rule; a `layout:` attribute is invisible to that
 //!    check (the whitelist half of rule 10102 consults the unprefixed names only), so the package
-//!    half is stated by one row per class in `constants::package_rules`: a permitted set for the
+//!    half is stated by one row per class in the `PACKAGE_ATTRIBUTE_RULES` table of
+//!    `constants::element`: a permitted set for the
 //!    glyphs, the layout, the five point names and the dimensions (`layout-20305`, `-20404`,
 //!    `-20504`, `-20604`, `-20704`, `-20804`, `-20904`, `-21004`, `-21104`, `-21203`, `-21703`) and
 //!    an empty one for nine of the ten list containers (`layout-20204`, `-20307`, `-20309`,
@@ -64,8 +65,8 @@
 //!    `-21404` for a `curve`, `-21504` and `-21604` for the two curve segments), and the tenth
 //!    container (`layout-21405`) has none because no corpus document writes an attribute on one;
 //!    so a stray `layout:id` on a `<boundingBox>` or a `layout:name` on a `<curve>` is reported by
-//!    no rule although the appendix forbids it. Those five are the gated `layout` ids of
-//!    `VALIDATION.md`.
+//!    no rule although the appendix forbids it. Those five are the `layout` attribute-set ids this
+//!    crate registers no id for ([rule coverage](crate::documentation::rule_coverage)).
 //!
 //! ## Where to read next
 //!

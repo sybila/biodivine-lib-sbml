@@ -322,8 +322,8 @@ mod tests {
         // `xsi:type` is a QName-valued attribute: its value names the namespace of the type, and
         // that is the only place the declaration is used. The corpus writes its `xsi:type` values
         // without a prefix, which is why it cannot exercise this case (measured: 1132 values in
-        // the compared halves, none prefixed - the count VALIDATION.md documents); the case is
-        // pinned here instead.
+        // the compared halves, none prefixed - the count VALIDATION.md's measuring command
+        // reproduces); the case is pinned here instead.
         let document = document(
             &format!(r#"xmlns:my="{LAYOUT}" xmlns:xsi="{XSI}""#),
             r#"<parameter id="p" xsi:type="my:CubicBezier"/>"#,

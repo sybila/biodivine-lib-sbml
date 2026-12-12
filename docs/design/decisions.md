@@ -21,8 +21,8 @@ to make a change atomic. No API of this crate needs one.
 ## D2 - One validation abstraction, and it is injectable
 
 Validation is one function per rule, associated with the specification's rule id, and the metadata of
-a rule - its kind, its severity, a one-line summary - is *data* (`RuleSet`/`RuleDescriptor`, 733 rule
-ids; `python3 scripts/check_rule_ids.py` counts them against the 1655 ids the specifications state).
+a rule - its kind, its severity, a one-line summary - is *data* (`RuleSet`/`RuleDescriptor`, one row
+per rule id; `python3 scripts/check_rule_ids.py` counts them against the 1655 ids the specifications state).
 Three things follow:
 
 * an issue cannot acquire a severity its rule does not have, because `SbmlIssue` reads it from the
@@ -126,8 +126,8 @@ generated: `#[derive(XmlWrapper)]` with an `#[sbml_object(..)]` attribute writes
 element names, the namespace, the `xsi:type` of a discriminated type), the `matches_element` test, the
 checked conversion, and the `new_empty(document)` constructor - so the element a value is constructed
 from and the element its type recognizes cannot disagree. 108 wrapper types are declared this way; the
-scan in `src/xml/xml_object/tests.rs` pins the identity of every one of them, the creation sites and
-the element names the tables use.
+scan in `src/xml/xml_object/tests.rs` pins the identity of every one of them and the element names
+the tables use.
 
 The property and child accessors are *not* generated: a typed accessor is three lines
 (`self.optional_sbml_property("timeUnits")`), and the XML name it passes is what the doc-sentence scan
@@ -240,8 +240,8 @@ Three consequences are worth knowing:
 
 * a report without a `not-validated` issue means every object of the document was walked;
 * a jump in the number of those notes is a signal that a new check made elements unreadable, not
-  that the documents got worse. At the recorded baseline the whole corpus carries **170** of them over
-  **170** documents (`awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`);
+  that the documents got worse; at the recorded baseline the whole corpus carries them over the
+  documents that carry them (measure with `awk -F'|' '$2=="not-validated"{s+=$1} END{print s}' scripts/full-corpus-baseline/test_suite_issues.txt.sorted`);
 * the typed accessors stay *unsafe* on an element with a type-check problem: the guard decides what is
   walked, not what is readable. A caller that reads a document through the typed API has to see no
   type-check issue at all.
@@ -250,9 +250,9 @@ The alternative - an early return from `validate` on the first type-check proble
 did before this design, and it suppressed whole-document validation: 73 documents of the corpus made
 validation *panic* with the walk enabled and were reported as "no issues" without it. That count is a
 measurement of the design work rather than something the crate can re-derive now (it needs the guard
-removed); what *is* reproducible is the gate the guard exists for: the corpus panic inventory
-(`scripts/corpus_panic_inventory.py`) reports no document, and a document that made the walk panic
-again would be a failing test rather than a silent "no issues".
+removed); what *is* reproducible is the harness's `--report-panics` mode: a whole-corpus run in
+that mode reports no document, and a document that made the walk panic again would be a failing
+test rather than a silent "no issues".
 
 ## M4 - A document nested deeper than the walks can go
 
@@ -342,9 +342,9 @@ file per subject, where the crate is exercised the way a consumer uses it: `exte
 compiles and runs the extension example that the book reproduces verbatim, and `extension_object.rs`
 declares an extension *outside* the crate through the public API alone. A test that needs nothing
 private belongs in the second group, and a test that does belongs in the first. A fourth target of
-that group, `doc_sync.rs`, takes the documentation as its subject: it re-derives the numbers the
-design pages state in prose (#185) and holds the README's program and install block to the example
-and the manifest (#189); it needs nothing private, so the rule above puts it here as well.
+that group, `doc_sync.rs`, takes the documentation as its subject: it holds the README's program and
+install block to the example and the manifest, and the specification page's core rule counts to the
+matrix; it needs nothing private, so the rule above puts it here as well.
 
 Inside the source tree the crate does *not* put all of its tests in one place: a module picks one of
 three shapes.
@@ -361,7 +361,7 @@ three shapes.
 
 The three are kept rather than unified into one. Unifying them would rewrite every test file in the
 crate without changing a single assertion, and each rewritten file would then need a review that has
-nothing to review; the file count is in the review ledger, and it is what makes this a rejected
+nothing to review; that is what makes this a rejected
 option rather than an unfinished one. What the convention buys is that a new module picks its shape
 from the size of its tests instead of by imitation, and that a reader who knows the convention knows
 where to look.
@@ -381,17 +381,17 @@ The move is not cosmetic, and it is not what keeps the walk out of the published
 it buys is that the library's `src/` tree stops containing a `#[cfg(test)]` module that needs a
 dev-dependency the published manifest cannot carry. `sbml-test-suite` is `publish = false`, and a
 versionless path dependency is dropped from the published manifest, so a `src/` module that imports
-it makes the packaged crate's own tests fail to compile - which is exactly what #179 was filed
-against, and what moving the harness to `tests/` removes.
+it makes the packaged crate's own tests fail to compile - which is exactly what moving the harness to
+`tests/` removes.
 
 ## D11 - The manifest is a list of exclusions, and it decides what ships
 
 Two lists of files decide what a reader of the library receives, and they answer different questions:
 `.gitignore` decides what the *repository* tracks, and `[package] exclude` decides what the *package*
-carries. Neither is derived from the other, so both are written by hand - and the review ledger
-(`review-notes.md`) is the case that shows why both are needed (#176): it is a local record of the
-review passes, it is never committed and it is never published, so it is named in both lists, by its
-own path, because a directory or a `*.md` pattern would take a file the crate needs with it.
+carries. Neither is derived from the other, so both are written by hand - and a working file that is
+in neither is the case that shows why both are needed: a local record of the review passes, never
+committed and never published, is named in both lists by its own path, because a directory or a
+`*.md` pattern would take a file the crate needs with it.
 
 **Why the package list excludes rather than includes.** An `include` list of the files the crate
 needs is shorter than the exclusion list, and it was rejected (audit reject R7) for the shape of its
@@ -410,8 +410,8 @@ that drops a file need not be about that file at all. A bare `tests` kept the in
 of the package - and it also dropped `src/constraint/validation/tests/`,
 `src/layout/validation/tests/` and `src/qual/validation/tests/`, the three directories the validation
 modules of those packages declare with `mod tests;` and which no entry names. The packaged crate's
-own tests therefore did not compile (#85), and the two files `src/documentation/tests.rs` includes by
-name were excluded as well, so the failure survived a fix of the pattern alone (#180).
+own tests therefore did not compile, and the two files `src/documentation/tests.rs` includes by
+name were excluded as well, so the failure survived a fix of the pattern alone.
 
 The remedy is measured rather than clever, and it is three separate things:
 
@@ -434,17 +434,17 @@ The remedy is measured rather than clever, and it is three separate things:
   crate's own test run, or to make `modelled_package_prefixes` and `written_url_of` public so that
   the checks can live in an integration target - a permanent widening of the public API done for a
   test's benefit;
-* the corpus walk **left `src/`** for `tests/corpus.rs` (#179, D10). It imports `sbml-test-suite`,
+* the corpus walk **left `src/`** for `tests/corpus.rs` (D10). It imports `sbml-test-suite`,
   which is `publish = false`, and a versionless path dependency is dropped from the published
   manifest, so a `#[cfg(test)]` module in `src/` that imports it cannot compile in the package no
   matter how the `tests` entry is spelled.
 
 When this packaging change was introduced, `cargo test` in the unpacked `.crate` compiled and ran.
 Of the 680 tests at that point, 553 passed and 127 failed because they needed `test-inputs/`.
-`test-inputs/README.md` accounts for all 73 fixtures in that directory. It records the source and
-SHA-256 of 30 fixtures, including 27 verbatim copies from the specification repository and the
-syntactic test suite. Another 37 fixtures predate the provenance record, and the six top-level
-fixtures have their own section. The fixture records include no licence grant for redistribution.
+`test-inputs/README.md` accounts for every fixture in that directory. It records the source and
+SHA-256 of the fixtures that have a recorded source, notes which ones predate the provenance
+record, and gives the top-level fixtures a section of their own. The fixture records include no
+licence grant for redistribution.
 The packaging gate checks that every file referenced by the shipped sources is in the package.
 
 **What ships, and why those files ship.** `src/`, the design pages under `docs/design/`, the class
@@ -468,7 +468,7 @@ is written down where a reader meets the dependency:
   `docs-images/`, one per figure, and no maintained crate does that for a rustdoc page. Its cost is
   stated rather than hidden: it is the crate's one edge to an older `syn`, so it is a dependency a
   consumer inherits without using a figure. Replacing it is a documentation change with a review of
-  its own, recorded for the re-review (#96); if it is replaced, this entry records the replacement
+  its own, recorded for the re-review; if it is replaced, this entry records the replacement
   instead.
 * `regex` is kept for the three patterns the validation engine matches identifiers, XML IDs and SBO
   terms with. Dropping it was considered and rejected (audit reject R5): the alternative is a
@@ -535,8 +535,8 @@ crate rather than about the document, and moving them would have meant a second 
 
 What the file still is not is *only* an index, and saying otherwise would be the kind of tidy claim a
 reader discovers to be false on opening the file. Its largest block is the root `#[cfg(test)] mod
-tests`, which holds 2 516 of the file's 2 868 lines - 87.7 % of it (`wc -l src/lib.rs` less the line
-number `awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the opening line). It is the
+tests`, which holds most of the file's lines (`wc -l src/lib.rs` less the line number
+`awk '/^mod tests \{/{print NR}' src/lib.rs` prints, plus one for the opening line). It is the
 crate's end-to-end test suite. Its tests read, edit, validate and re-read whole documents, which is
 why they belong to the container and the crate. Moving that module into a file of
 its own, or into `tests/`, is audit reject R1 and stays rejected: it would
@@ -544,7 +544,7 @@ rewrite the test file set without changing an assertion, and the shape of the so
 already a decision (D10). What does not belong there is a test of something else, and the module was
 trimmed of exactly that: the tests of the dynamic property, child and list accessors belong beside the
 accessor machinery they exercise, and the identifier helper the rest of the crate reached for belongs
-to the module whose concept it is rather than to a module about the container (#80, #82). A reader who
+to the module whose concept it is rather than to a module about the container. A reader who
 opens the crate root therefore sees an index followed by the container's own tests, and a reader who
 wants a test of a package's accessor finds it in that package's layer.
 
@@ -628,21 +628,22 @@ there is a policy rather than an accident:
   the typed accessors are re-derived from the code by a test, so a sentence that names the wrong
   attribute or the wrong element fails `cargo test` rather than misleading a reader.
 
-The scans that keep the declarations honest - the identity and creation-site scans, the element-name scan
-and the doc-sentence scan - all pin the number of sites they must see, because a scan that finds
-nothing would otherwise pass.
+The scans that keep the declarations honest - the identity scan, the element-name scan and the
+doc-sentence scan - each assert that they saw the sites they must see (the identity scan against
+the crate's own table, the others against numbers pinned in the test), so none passes vacuously.
 
 ## M7 - What the tests are for
 
 * `cargo test` runs the unit tests and the doctests: the accessors, the declarations, the scans, the
   extension surface and one test per rule family of the validation layer.
-* `./scripts/full_corpus_parity.sh` runs the SBML syntactic test suite (7,825 documents in 936 rule
-  directories) and compares the mismatch census, the issue dump and the round-trip report against
-  recorded snapshots. It is the only gate that sees a rule that fires on no document of the filtered
-  set, a library lint, or a change to how reading and writing treat text.
-* `scripts/corpus_census.py`, `scripts/corpus_duplicates.py`, `scripts/corpus_worklist.py` and the
-  other tools in `scripts/` turn those reports into the numbers `VALIDATION.md` quotes; each names the
-  command that reproduces it.
+* `./scripts/corpus.py check` runs the SBML syntactic test suite (7,825 documents in 936 rule
+  directories) and compares the issue dump and the round-trip report against recorded snapshots;
+  the mismatch census is a function of the issue dump, and `corpus.py census` recomputes it on
+  demand. It is the only gate that sees a rule that fires on no document of the filtered set, a
+  library lint, or a change to how reading and writing treat text.
+* The `census`, `diff` and `duplicates` subcommands of `scripts/corpus.py` and the other tools in
+  `scripts/` turn those reports into the numbers `VALIDATION.md` quotes; each names the command
+  that reproduces it.
 
 ## M8 - What a package's document pass reads, and what it does not
 
@@ -666,8 +667,8 @@ instead of once per rule is what makes that boundary cheap to state and to keep.
 ## M9 - Why a package's content model is checked by a document pass, not by the type check
 
 The three child checks (`ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN`) are
-called by the type check, and the type check never reaches an element of this package: there is
-no `CanTypeCheck` implementation under `src/comp/`. `comp::validation::check_content_model`
+called by the type check, and the type check never reaches an element of this package: the
+type-check walk holds no view of a comp element. `comp::validation::check_content_model`
 therefore makes the three checks for a comp element, from the pass that visits every element
 once, and the rows of the tables are live data rather than documentation. The elements of FBC,
 Layout and Qual are not checked there: the typed walk reaches them, and a second call would
@@ -707,8 +708,8 @@ MathML modules of the specification agree with that reading: `sbml-mathml-v2.rng
 `XmlList::iter` returns `impl Iterator<Item = Type> + '_` rather than a named iterator type. The
 concrete type stays a `pub` declaration in a private module, so it has no public path, and a caller
 can only write it down through the projection `<&XmlList<Type> as IntoIterator>::IntoIter`, which is
-what its documentation tells them to do (#87). The reason is that a return type is a promise: every method of a named type
-enters the public surface, has to be classified in `BINDINGS.md`, and cannot be removed without a
+what its documentation tells them to do. The reason is that a return type is a promise: every method of a named type
+enters the public surface, has to be classified for the Python bindings, and cannot be removed without a
 breaking change - while the only thing `iter` promises is an iterator over the list's items, which is
 exactly what the signature now says.
 
@@ -745,14 +746,15 @@ with a Rust type parameter is not a Python call.
 The cost is a breaking change for a caller who wrote `Model::cast_from_sub(&species)`, which is now
 `species.upcast()`: no such caller exists in this crate, and the crate is unreleased, so the change
 is free today and expensive after 0.1.0 ships. That is the whole reason it is taken now rather than
-noted as a tidy-up (register #3, #26).
+noted as a tidy-up for later.
 
 ## D17 - A manifest row is a promise the wrappers must keep
 
-`BINDINGS.md` and `src/generated/` are two renderings of one inventory: the table says, for every
-public item of the library, whether the bindings expose it and under which Python name, and the
-wrappers are generated from the same rows. Nothing in that pair is checked by reading it, so the two
-directions need a mechanism each. The table's direction is `public_surface.py --check` (the file is
+`BINDINGS.md` and `src/generated/` are two renderings of one inventory: the rules and the explicit
+exceptions say, for every public item of the library, whether the bindings expose it and under which
+Python name (the row of each item is printed by `--report`), and the wrappers are generated from the
+same inventory. Nothing in that pair is checked by reading it, so the two directions need a
+mechanism each. The table's direction is `public_surface.py --check` (the file is
 byte-for-byte what the inventory renders), and the wrappers' direction used to be only the crate's own
 test: a member the generator could not express was *printed* - `unsupported members: 2` - and the run
 still exited 0. A `bound` row could therefore name a Python member that no wrapper defines, and the
@@ -773,7 +775,7 @@ What this buys is that the manifest is true in both directions on every commit r
 commits where somebody ran the test: a rule the table calls *bound* has a wrapper, and a member
 without a wrapper has a row that says why. The cost is that a new member the generator does not
 understand is now a failing gate instead of a line of output, which is the point - the line of output
-is what a release reads past (register #74, #154, #173).
+is what a release reads past.
 
 ## D18 - A wrapper compares by identity, a value compares by value, and only the value classes are frozen
 

@@ -103,12 +103,13 @@
 //! | reason | rules | what a later batch would need |
 //! | --- | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `req-10101`, `req-10102` | nothing to add: the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer, and `Sbml::declared_package_prefix` resolves the declaration |
-//! | the value is `xs:string`, so no XML text violates it | `req-10203` (`req:name`), `req-10204` (`req:changedBy`'s type) | nothing: each states that the value "must always conform to the syntax of type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; neither id is in `validated-rules.txt`, whose req lines are the checked rules of this table (the module's tests pin that an unchecked id stays out of the file) |
+//! | the value is `xs:string`, so no XML text violates it | `req-10203` (`req:name`), `req-10204` (`req:changedBy`'s type) | nothing: each states that the value "must always conform to the syntax of type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; neither id is in `validated-rules.txt`, whose req lines are the checked rules of this table |
 //! | identifier uniqueness across the model | `req-10201` | a second identifier rule in the package's pass over the index `src/groups/validation` already builds for `groups-10301`. The mechanism exists; what it needs is the same batch that would generalize that index, not a design change. It is not wired here because the package has no corpus document to pin it and the crate's identifier rules are counted per rule id, so an untested addition would be a claim rather than a check |
 //!
-//! The count (12 checked, 5 not, 17 defined) and the two lists are pinned by
-//! `tests::the_rule_lists_add_up`, so a rule that is wired without being moved from one list to the
-//! other fails the build. The generated coverage page ([`crate::documentation::rule_coverage`]) is
+//! The count (12 checked, 5 not, 17 defined) is stated here; the generic rule-list test of
+//! `crate::validation` (`the_rule_table_and_the_comparison_set_agree_for_every_package`) keeps the
+//! rule table and `validated-rules.txt` in agreement, so a rule that is wired without a comparison
+//! line fails the build. The generated coverage page ([`crate::documentation::rule_coverage`]) is
 //! the maintained version of the same count per level and package.
 //!
 //!
@@ -174,95 +175,6 @@ mod tests {
         XmlWrapper,
     };
     use crate::Sbml;
-    use std::collections::BTreeSet;
-
-    /// The req rules this crate checks, one id per entry.
-    ///
-    /// The list is the code's own claim about its coverage, so that the count in the module
-    /// documentation and the rule table cannot drift apart: `the_rule_lists_add_up` compares it with
-    /// the rule table and with `validated-rules.txt`, and it cannot be edited without the count
-    /// changing in the same commit.
-    const CHECKED_RULES: &[&str] = &[
-        "req-10103",
-        "req-10202",
-        "req-10205",
-        "req-20101",
-        "req-20102",
-        "req-20103",
-        "req-20104",
-        "req-20201",
-        "req-20202",
-        "req-20203",
-        "req-20204",
-        "req-20205",
-    ];
-
-    /// The req rules this crate does not check, grouped and justified in the module documentation.
-    const UNCHECKED_RULES: &[&str] = &[
-        "req-10101",
-        "req-10102",
-        "req-10201",
-        "req-10203",
-        "req-10204",
-    ];
-
-    /// The two lists are the whole package, they do not overlap, and they are the rule table.
-    #[test]
-    fn the_rule_lists_add_up() {
-        assert_eq!(CHECKED_RULES.len(), 12);
-        assert_eq!(UNCHECKED_RULES.len(), 5);
-        assert_eq!(CHECKED_RULES.len() + UNCHECKED_RULES.len(), 17);
-        let checked = CHECKED_RULES.iter().copied().collect::<BTreeSet<_>>();
-        assert_eq!(
-            checked.len(),
-            CHECKED_RULES.len(),
-            "a rule id is listed twice"
-        );
-        let unchecked = UNCHECKED_RULES.iter().copied().collect::<BTreeSet<_>>();
-        assert_eq!(
-            unchecked.len(),
-            UNCHECKED_RULES.len(),
-            "a rule id is listed twice"
-        );
-        assert!(
-            checked.is_disjoint(&unchecked),
-            "a rule is both checked and not: {:?}",
-            checked.intersection(&unchecked).collect::<Vec<_>>()
-        );
-
-        // The checked list is what the rule table describes and what the corpus gate enables.
-        let described = crate::RuleSet::CORE
-            .rules()
-            .iter()
-            .filter(|rule| rule.id.starts_with("req-"))
-            .map(|rule| rule.id)
-            .collect::<BTreeSet<_>>();
-        assert_eq!(
-            described, checked,
-            "the rule table and the checked list differ"
-        );
-        let enabled_rules = std::fs::read_to_string("validated-rules.txt")
-            .expect("the corpus gate reads this file from the crate root");
-        let enabled = enabled_rules
-            .lines()
-            .filter(|line| line.starts_with("req-"))
-            .collect::<BTreeSet<_>>();
-        assert_eq!(
-            enabled, checked,
-            "validated-rules.txt and the checked list differ"
-        );
-        // An unwired id is not in the comparison set either: an id in `validated-rules.txt` is one
-        // the corpus gate compares, and there is no req document to compare against. The ids are
-        // absent rather than commented out: a `#` line would state the crate documents-but-not-
-        // compares them, which is how the `dyn` package records the same situation, not this one.
-        for rule in UNCHECKED_RULES {
-            assert!(!enabled.contains(rule));
-            assert!(
-                !enabled_rules.contains(&format!("#{rule}")),
-                "the unchecked rule {rule} is marked as documented-but-not-compared"
-            );
-        }
-    }
 
     /// Reads a document of `test-inputs/req/`; see `test-inputs/README.md` for its provenance.
     fn fixture(name: &str) -> Sbml {
@@ -270,17 +182,7 @@ mod tests {
             .unwrap_or_else(|error| panic!("The fixture {name} is a readable document: {error}"))
     }
 
-    /// The req rules a document reports, as a sorted set.
-    fn reported_rules(document: &str) -> BTreeSet<String> {
-        Sbml::read_str(document)
-            .expect("The document is well-formed XML.")
-            .validate()
-            .expect("Validation cannot be cancelled.")
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
-
+    use crate::test_support::rules_of;
     /// A Level 3 Version 1 document with the given body inside its model, declaring the package.
     fn document(body: &str) -> String {
         format!(
@@ -449,7 +351,7 @@ mod tests {
 
     #[test]
     fn the_empty_document_template_is_valid() {
-        let rules = reported_rules(&document(&one_statement()));
+        let rules = rules_of(&document(&one_statement()));
         let req_rules = rules
             .iter()
             .filter(|it| it.starts_with("req-"))
@@ -460,13 +362,13 @@ mod tests {
 
     #[test]
     fn req_10103_reports_a_document_that_declares_the_package_as_required() {
-        let rules = reported_rules(
+        let rules = rules_of(
             &document(&one_statement())
                 .replace(r#"req:required="false""#, r#"req:required="true""#),
         );
         assert!(rules.contains("req-10103"), "{rules:?}");
         // A value that is not a boolean at all is the type check's diagnostic, not the rule.
-        let garbage = reported_rules(
+        let garbage = rules_of(
             &document(&one_statement())
                 .replace(r#"req:required="false""#, r#"req:required="-3.4""#),
         );
@@ -480,7 +382,7 @@ mod tests {
             r#"<req:changedMath req:changedBy"#,
             r#"<req:changedMath req:id="1bad" req:changedBy"#,
         );
-        assert!(reported_rules(&document(&body)).contains("req-10202"));
+        assert!(rules_of(&document(&body)).contains("req-10202"));
     }
 
     #[test]
@@ -489,13 +391,13 @@ mod tests {
             r#"req:viableWithoutChange="false""#,
             r#"req:viableWithoutChange="perhaps""#,
         );
-        assert!(reported_rules(&document(&body)).contains("req-10205"));
+        assert!(rules_of(&document(&body)).contains("req-10205"));
     }
 
     #[test]
     fn req_20101_reports_a_second_list_of_statements_on_one_object() {
         let body = format!("{}{}", one_statement(), one_statement());
-        assert!(reported_rules(&document(&body)).contains("req-20101"));
+        assert!(rules_of(&document(&body)).contains("req-20101"));
     }
 
     #[test]
@@ -505,7 +407,7 @@ mod tests {
                                           req:viableWithoutChange="true"/>
                          <species id="s2" compartment="c" constant="false"/>
                        </req:listOfChangedMaths>"#;
-        assert!(reported_rules(&document(body)).contains("req-20102"));
+        assert!(rules_of(&document(body)).contains("req-20102"));
     }
 
     #[test]
@@ -514,20 +416,20 @@ mod tests {
             "<req:listOfChangedMaths>",
             r#"<req:listOfChangedMaths req:id="l">"#,
         );
-        assert!(reported_rules(&document(&body)).contains("req-20103"));
+        assert!(rules_of(&document(&body)).contains("req-20103"));
         // The two core attributes the class permits are permitted.
         let permitted = one_statement().replace(
             "<req:listOfChangedMaths>",
             r#"<req:listOfChangedMaths metaid="m" sboTerm="SBO:0000001">"#,
         );
-        let rules = reported_rules(&document(&permitted));
+        let rules = rules_of(&document(&permitted));
         assert!(!rules.contains("req-20103"), "{rules:?}");
     }
 
     #[test]
     fn req_20104_reports_an_empty_list_of_statements() {
         let body = r#"<req:listOfChangedMaths></req:listOfChangedMaths>"#;
-        assert!(reported_rules(&document(body)).contains("req-20104"));
+        assert!(rules_of(&document(body)).contains("req-20104"));
     }
 
     #[test]
@@ -536,7 +438,7 @@ mod tests {
             r#"<req:changedMath req:changedBy"#,
             r#"<req:changedMath id="x" req:changedBy"#,
         );
-        assert!(reported_rules(&document(&body)).contains("req-20201"));
+        assert!(rules_of(&document(&body)).contains("req-20201"));
     }
 
     #[test]
@@ -553,24 +455,24 @@ mod tests {
                            </req:listOfChangedMaths>
                          </req:changedMath>
                        </req:listOfChangedMaths>"#;
-        assert!(reported_rules(&document(body)).contains("req-20202"));
+        assert!(rules_of(&document(body)).contains("req-20202"));
     }
 
     #[test]
     fn req_20203_reports_a_missing_required_attribute_and_an_extra_one() {
         let missing = one_statement().replace(r#" req:viableWithoutChange="false""#, "");
-        assert!(reported_rules(&document(&missing)).contains("req-20203"));
+        assert!(rules_of(&document(&missing)).contains("req-20203"));
         let both_missing = one_statement().replace(
             r#"req:changedBy="http://www.sbml.org/sbml/level3/version1/distrib/version1""#,
             r#"req:changedBy="http://example.org/a""#,
         );
         // A well-formed statement with a custom annotation namespace is fine.
-        assert!(!reported_rules(&document(&both_missing)).contains("req-20203"));
+        assert!(!rules_of(&document(&both_missing)).contains("req-20203"));
         let extra = one_statement().replace(
             r#"<req:changedMath req:changedBy"#,
             r#"<req:changedMath req:foo="x" req:changedBy"#,
         );
-        assert!(reported_rules(&document(&extra)).contains("req-20203"));
+        assert!(rules_of(&document(&extra)).contains("req-20203"));
     }
 
     #[test]
@@ -581,7 +483,7 @@ mod tests {
             r#"http://www.sbml.org/sbml/level3/version1/distrib/version1"#,
             r#"http://www.sbml.org/sbml/level3/version1/core"#,
         );
-        assert!(reported_rules(&document(&body)).contains("req-20204"));
+        assert!(rules_of(&document(&body)).contains("req-20204"));
         // A custom annotation namespace is a legal value, and so is a package namespace the crate
         // does not model.
         for url in [
@@ -592,7 +494,7 @@ mod tests {
                 r#"http://www.sbml.org/sbml/level3/version1/distrib/version1"#,
                 url,
             );
-            let rules = reported_rules(&document(&body));
+            let rules = rules_of(&document(&body));
             assert!(!rules.contains("req-20204"), "{url}: {rules:?}");
         }
     }
@@ -612,11 +514,11 @@ mod tests {
                     xmlns:distrib="http://www.sbml.org/sbml/level3/version1/distrib/version1"
                     distrib:required="false""#,
         );
-        assert!(reported_rules(&declared).contains("req-20205"));
+        assert!(rules_of(&declared).contains("req-20205"));
         // The same document with the package declared as required is what the rule wants.
         let required =
             declared.replace(r#"distrib:required="false""#, r#"distrib:required="true""#);
-        let rules = reported_rules(&required);
+        let rules = rules_of(&required);
         assert!(!rules.contains("req-20205"), "{rules:?}");
         // A value that is not a boolean at all is not the rule's condition ("if the value of that
         // package's required attribute is false"), so the statement is left alone: the malformed
@@ -626,7 +528,7 @@ mod tests {
                 r#"distrib:required="false""#,
                 &format!(r#"distrib:required="{malformed}""#),
             );
-            let rules = reported_rules(&document_text);
+            let rules = rules_of(&document_text);
             assert!(
                 !rules.contains("req-20205"),
                 "'{malformed}' is not false, so 20205 must not report it: {rules:?}"
@@ -638,7 +540,7 @@ mod tests {
                 r#"distrib:required="false""#,
                 &format!(r#"distrib:required="{spelling}""#),
             );
-            let rules = reported_rules(&document_text);
+            let rules = rules_of(&document_text);
             assert!(
                 rules.contains("req-20205"),
                 "'{spelling}' is false, so 20205 reports it: {rules:?}"

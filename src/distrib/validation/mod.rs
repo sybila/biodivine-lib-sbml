@@ -1,12 +1,12 @@
 //! The rules of the Distributions package that a table cannot state.
 //!
 //! Most rules of the package are data: the element tables of `constants::element` state which
-//! attributes and children a class permits, `constants::package_rules` states the package-attribute
-//! sets, and `constants::package_value_rules` states the data types and value spaces. This module is
+//! attributes and children a class permits and which package attributes they permit, and
+//! `constants::package_value_rules` states the data types and value spaces. This module is
 //! the rest, and it is a **document pass**: the package's elements are reachable from
 //! [`SBase::uncertainties`](crate::core::SBase::uncertainties) and
 //! [`SBase::uncertainty`](crate::core::SBase::uncertainty), which nothing in the typed walk visits
-//! (there is no `CanTypeCheck` implementation under `src/distrib`), so the pass walks the document
+//! (the type-check walk holds no view of a `distrib:` element), so the pass walks the document
 //! once and reads the tables for each element it meets.
 //!
 //! Four kinds of check live here, and each exists for a reason the tables cannot supply:
@@ -113,10 +113,10 @@ fn walk(
     check.tick()?;
     if is_package_element(element, NS_DISTRIB.0) {
         // The attribute and content-model half of the element's rules. The type check is the pass
-        // that applies those tables, and it never reaches an element of this package (there is no
-        // `CanTypeCheck` implementation under `src/distrib`), so calling it here is what makes the
-        // rows that describe a `distrib:` element live data. It reports the attributes the element
-        // permits, the children it permits and requires, the child it permits at most once, the
+        // that applies those tables, and it never reaches an element of this package (the
+        // type-check walk holds no view of a `distrib:` element), so calling it here is what makes
+        // the rows that describe a `distrib:` element live data. It reports the attributes the
+        // element permits, the children it permits and requires, the child it permits at most once, the
         // attribute it requires, and the value of an attribute the element tables type
         // (`distrib:index`); the package's other attribute values are reported by the value-rule
         // table, which the same document pass applies to every element.
@@ -248,7 +248,7 @@ fn has_child(element: &XmlElement, name: &str) -> bool {
 /// the table of `UncertKind` values with the attributes and children each of them allows. This
 /// function is the table, and the rules are what it reports.
 fn check_parameter(element: &XmlElement, identifiers: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
-    check_reference(element, "var", "distrib-20307", identifiers, issues);
+    check_distrib_reference(element, "var", "distrib-20307", identifiers, issues);
     check_units(element, "units", "distrib-20308", identifiers, issues);
 
     let value = distrib_attribute(element, "value");
@@ -318,8 +318,8 @@ fn check_parameter(element: &XmlElement, identifiers: &ModelIndex, issues: &mut 
 /// The attributes and children a kind of `UncertSpan` permits.
 fn check_span(element: &XmlElement, identifiers: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     check_units(element, "units", "distrib-20308", identifiers, issues);
-    check_reference(element, "varLower", "distrib-20504", identifiers, issues);
-    check_reference(element, "varUpper", "distrib-20506", identifiers, issues);
+    check_distrib_reference(element, "varLower", "distrib-20504", identifiers, issues);
+    check_distrib_reference(element, "varUpper", "distrib-20506", identifiers, issues);
 
     let value_lower = distrib_attribute(element, "valueLower");
     let value_upper = distrib_attribute(element, "valueUpper");
@@ -451,7 +451,11 @@ fn uncertainties_measures(element: &XmlElement) -> Vec<XmlElement> {
 
 /// ### Rules distrib-20307, distrib-20504 and distrib-20506
 /// The value of a reference attribute names an object of the enclosing model.
-fn check_reference(
+///
+/// The name is `check_distrib_reference`, not the `check_reference` of `crate::validation`:
+/// `scripts/check_emitted_ids.py` resolves a rule-id parameter by the function name, and two
+/// functions of one name would mix up the call sites it reads.
+fn check_distrib_reference(
     element: &XmlElement,
     attribute: &str,
     rule: &str,

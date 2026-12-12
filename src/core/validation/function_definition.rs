@@ -1,6 +1,5 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::SbmlValidable;
 use crate::core::{FunctionDefinition, MetaId, SId};
 use crate::xml::OptionalXmlChild;
@@ -24,5 +23,3 @@ impl SbmlValidable for FunctionDefinition {
         Ok(())
     }
 }
-
-impl CanTypeCheck for FunctionDefinition {}

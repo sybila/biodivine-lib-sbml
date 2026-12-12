@@ -5,6 +5,12 @@
 //! manifest calls *bound* is generated here. A member the generator cannot express is reported,
 //! and the run fails until it is either given a shape here or moved to the manifest's
 //! explicit-exception list with a reason. `make bindings` regenerates and checks both.
+//!
+//! Each class is one `sbml_class!` invocation. The members every class shares - the identity
+//! surface, and the `SBase` accessors of the classes that have them - are not repeated here: they
+//! are written once in `src/class_macro.rs`, and before emitting an invocation the generator reads
+//! that file back and compares its templates, filled in with the class's own type and name, against
+//! the old-style rendering of the same members.
 
 use crate::document::PySbml;
 use crate::element::PyElement;
@@ -32,36 +38,11 @@ use biodivine_lib_sbml::Sbml;
 use biodivine_lib_xml_dom_sys::PyDocument;
 use pyo3::prelude::*;
 
-/// A rule of any kind: an `algebraicRule`, an `assignmentRule` or a `rateRule`.
-#[pyclass(name = "AbstractRule", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyAbstractRule {
-    pub(crate) inner: biodivine_lib_sbml::core::AbstractRule,
-}
+sbml_class! {
+    PyAbstractRule, biodivine_lib_sbml::core::AbstractRule, "AbstractRule",
+    "A rule of any kind: an `algebraicRule`, an `assignmentRule` or a `rateRule`.",
+    sbase: standard,
 
-impl PySbmlClass for PyAbstractRule {
-    type Rust = biodivine_lib_sbml::core::AbstractRule;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'AbstractRule'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::AbstractRule> for PyAbstractRule {
-    fn from(inner: biodivine_lib_sbml::core::AbstractRule) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyAbstractRule {
     /// This rule as its concrete type: an `AlgebraicRule`, an `AssignmentRule` or a `RateRule`.
     ///
     /// A rule that none of them recognizes is returned unchanged (the specification allows an SBML
@@ -86,19 +67,12 @@ impl PyAbstractRule {
     /// The `math` formula element, or `None` when it is absent.
     #[getter]
     fn math(&self) -> Option<PyMath> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::Rule>::math(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyMath::from(Math::from(it)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::Rule>::math(&self.inner)).map(|it| PyMath::from(Math::from(it)))
     }
 
     /// Creates the `math` formula element if it does not exist and returns it.
     fn create_math(&self) -> PyResult<PyMath> {
-        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::Rule>::math(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::Rule>::math(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PyMath::from(Math::from(existing))),
             None => {
@@ -115,30 +89,20 @@ impl PyAbstractRule {
     /// The MathML formula of this object as a typed node, or `None` when it has none.
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
-        <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::Rule>::math_node(
-            &self.inner,
-        )
-        .map(PyMathNode::from)
+        <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::Rule>::math_node(&self.inner).map(PyMathNode::from)
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::id(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -155,22 +119,14 @@ impl PyAbstractRule {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -182,279 +138,6 @@ impl PyAbstractRule {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
-    }
-
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
     }
 
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
@@ -472,10 +155,7 @@ impl PyAbstractRule {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -490,204 +170,30 @@ impl PyAbstractRule {
             }
         }
     }
-
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::AbstractRule as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::AbstractRule as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::AbstractRule as SbmlObject>::element_names().to_vec()
-    }
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::AbstractRule as SbmlObject>::XSI_TYPE;
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::AbstractRule as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyAbstractRule> {
-        <biodivine_lib_sbml::core::AbstractRule as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyAbstractRule::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("AbstractRule({id})"),
-            None => "AbstractRule()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;algebraicRule&#62;` element of the SBML core specification.
-#[pyclass(name = "AlgebraicRule", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyAlgebraicRule {
-    pub(crate) inner: biodivine_lib_sbml::core::AlgebraicRule,
-}
+sbml_class! {
+    PyAlgebraicRule, biodivine_lib_sbml::core::AlgebraicRule, "AlgebraicRule",
+    "The `&#60;algebraicRule&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyAlgebraicRule {
-    type Rust = biodivine_lib_sbml::core::AlgebraicRule;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'AlgebraicRule'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::AlgebraicRule> for PyAlgebraicRule {
-    fn from(inner: biodivine_lib_sbml::core::AlgebraicRule) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyAlgebraicRule {
     /// Creates a detached `<AlgebraicRule>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyAlgebraicRule {
-        PyAlgebraicRule::from(biodivine_lib_sbml::core::AlgebraicRule::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyAlgebraicRule::from(biodivine_lib_sbml::core::AlgebraicRule::new_empty(document.rust_document().clone()))
     }
 
     /// The `math` formula element, or `None` when it is absent.
     #[getter]
     fn math(&self) -> Option<PyMath> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::Rule>::math(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyMath::from(Math::from(it)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::Rule>::math(&self.inner)).map(|it| PyMath::from(Math::from(it)))
     }
 
     /// Creates the `math` formula element if it does not exist and returns it.
     fn create_math(&self) -> PyResult<PyMath> {
-        let view =
-            <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::Rule>::math(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::Rule>::math(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PyMath::from(Math::from(existing))),
             None => {
@@ -704,30 +210,20 @@ impl PyAlgebraicRule {
     /// The MathML formula of this object as a typed node, or `None` when it has none.
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
-        <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::Rule>::math_node(
-            &self.inner,
-        )
-        .map(PyMathNode::from)
+        <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::Rule>::math_node(&self.inner).map(PyMathNode::from)
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::id(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -744,22 +240,14 @@ impl PyAlgebraicRule {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -771,276 +259,6 @@ impl PyAlgebraicRule {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
-    }
-
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::annotation(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
     }
 
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
@@ -1074,230 +292,55 @@ impl PyAlgebraicRule {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::AlgebraicRule as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::AlgebraicRule as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::AlgebraicRule as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::AlgebraicRule as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::AlgebraicRule as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyAlgebraicRule> {
-        <biodivine_lib_sbml::core::AlgebraicRule as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyAlgebraicRule::from)
-    }
-
     /// Creates a detached `<AlgebraicRule>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyAlgebraicRule {
-        PyAlgebraicRule::from(
-            <biodivine_lib_sbml::core::AlgebraicRule as XmlDefault>::default(
-                document.rust_document().clone(),
-            ),
-        )
+        PyAlgebraicRule::from(<biodivine_lib_sbml::core::AlgebraicRule as XmlDefault>::default(
+            document.rust_document().clone(),
+        ))
     }
 
     /// The local name of the element this type recognizes.
     #[staticmethod]
     fn expected_tag_name() -> &'static str {
-        <biodivine_lib_sbml::core::AlgebraicRule as XmlNamedSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::expected_tag_name()
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
+        <biodivine_lib_sbml::core::AlgebraicRule as XmlNamedSubtype<biodivine_lib_sbml::core::AbstractRule>>::expected_tag_name()
     }
 
     /// Casts a [`core::AbstractRule`](biodivine_lib_sbml::core::AbstractRule) to this type, or `None` when the element is
     /// not one.
     #[staticmethod]
     fn try_cast_from_super(value: &PyAbstractRule) -> Option<PyAlgebraicRule> {
-        <biodivine_lib_sbml::core::AlgebraicRule as XmlSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::try_cast_from_super(&value.inner)
-        .map(PyAlgebraicRule::from)
+        <biodivine_lib_sbml::core::AlgebraicRule as XmlSubtype<biodivine_lib_sbml::core::AbstractRule>>::try_cast_from_super(&value.inner)
+            .map(PyAlgebraicRule::from)
     }
 
     /// Casts a [`core::AbstractRule`](biodivine_lib_sbml::core::AbstractRule) to this type, raising when the element is
     /// not one.
     #[staticmethod]
     fn cast_from_super(value: &PyAbstractRule) -> PyResult<PyAlgebraicRule> {
-        <biodivine_lib_sbml::core::AlgebraicRule as XmlSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::try_cast_from_super(&value.inner)
-        .map(PyAlgebraicRule::from)
-        .ok_or_else(|| value_err("the element is not of this type".to_string()))
+        <biodivine_lib_sbml::core::AlgebraicRule as XmlSubtype<biodivine_lib_sbml::core::AbstractRule>>::try_cast_from_super(&value.inner)
+            .map(PyAlgebraicRule::from)
+            .ok_or_else(|| value_err("the element is not of this type".to_string()))
     }
 
     /// This object as its supertype [`AbstractRule`](biodivine_lib_sbml::core::AbstractRule).
     fn upcast(&self) -> PyAbstractRule {
-        PyAbstractRule::from(<biodivine_lib_sbml::core::AlgebraicRule as XmlSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::upcast(&self.inner))
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("AlgebraicRule({id})"),
-            None => "AlgebraicRule()".to_string(),
-        }
+        PyAbstractRule::from(
+            <biodivine_lib_sbml::core::AlgebraicRule as XmlSubtype<biodivine_lib_sbml::core::AbstractRule>>::upcast(&self.inner))
     }
 }
 
-/// The `&#60;assignmentRule&#62;` element of the SBML core specification.
-#[pyclass(name = "AssignmentRule", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyAssignmentRule {
-    pub(crate) inner: biodivine_lib_sbml::core::AssignmentRule,
-}
+sbml_class! {
+    PyAssignmentRule, biodivine_lib_sbml::core::AssignmentRule, "AssignmentRule",
+    "The `&#60;assignmentRule&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyAssignmentRule {
-    type Rust = biodivine_lib_sbml::core::AssignmentRule;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'AssignmentRule'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::AssignmentRule> for PyAssignmentRule {
-    fn from(inner: biodivine_lib_sbml::core::AssignmentRule) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyAssignmentRule {
     /// Creates a detached `<AssignmentRule>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyAssignmentRule {
-        PyAssignmentRule::from(biodivine_lib_sbml::core::AssignmentRule::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyAssignmentRule::from(biodivine_lib_sbml::core::AssignmentRule::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -1306,9 +349,7 @@ impl PyAssignmentRule {
     fn new(document: &PyDocument, variable: &str) -> PyResult<PyAssignmentRule> {
         let document = document.rust_document().clone();
         let variable = SId::try_from(variable).map_err(value_err)?;
-        Ok(PyAssignmentRule::from(
-            biodivine_lib_sbml::core::AssignmentRule::new(document, &variable),
-        ))
+        Ok(PyAssignmentRule::from(biodivine_lib_sbml::core::AssignmentRule::new(document, &variable)))
     }
 
     /// The `variable` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -1338,20 +379,12 @@ impl PyAssignmentRule {
     /// The `math` formula element, or `None` when it is absent.
     #[getter]
     fn math(&self) -> Option<PyMath> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::Rule>::math(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyMath::from(Math::from(it)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::Rule>::math(&self.inner)).map(|it| PyMath::from(Math::from(it)))
     }
 
     /// Creates the `math` formula element if it does not exist and returns it.
     fn create_math(&self) -> PyResult<PyMath> {
-        let view =
-            <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::Rule>::math(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::Rule>::math(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PyMath::from(Math::from(existing))),
             None => {
@@ -1368,31 +401,20 @@ impl PyAssignmentRule {
     /// The MathML formula of this object as a typed node, or `None` when it has none.
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
-        <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::Rule>::math_node(
-            &self.inner,
-        )
-        .map(PyMathNode::from)
+        <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::Rule>::math_node(&self.inner).map(PyMathNode::from)
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -1409,22 +431,14 @@ impl PyAssignmentRule {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -1436,271 +450,6 @@ impl PyAssignmentRule {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
-    }
-
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::annotation(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
     }
 
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
@@ -1734,215 +483,47 @@ impl PyAssignmentRule {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::AssignmentRule as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::AssignmentRule as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::AssignmentRule as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::AssignmentRule as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::AssignmentRule as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyAssignmentRule> {
-        <biodivine_lib_sbml::core::AssignmentRule as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyAssignmentRule::from)
-    }
-
     /// The local name of the element this type recognizes.
     #[staticmethod]
     fn expected_tag_name() -> &'static str {
-        <biodivine_lib_sbml::core::AssignmentRule as XmlNamedSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::expected_tag_name()
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
+        <biodivine_lib_sbml::core::AssignmentRule as XmlNamedSubtype<biodivine_lib_sbml::core::AbstractRule>>::expected_tag_name()
     }
 
     /// Casts a [`core::AbstractRule`](biodivine_lib_sbml::core::AbstractRule) to this type, or `None` when the element is
     /// not one.
     #[staticmethod]
     fn try_cast_from_super(value: &PyAbstractRule) -> Option<PyAssignmentRule> {
-        <biodivine_lib_sbml::core::AssignmentRule as XmlSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::try_cast_from_super(&value.inner)
-        .map(PyAssignmentRule::from)
+        <biodivine_lib_sbml::core::AssignmentRule as XmlSubtype<biodivine_lib_sbml::core::AbstractRule>>::try_cast_from_super(&value.inner)
+            .map(PyAssignmentRule::from)
     }
 
     /// Casts a [`core::AbstractRule`](biodivine_lib_sbml::core::AbstractRule) to this type, raising when the element is
     /// not one.
     #[staticmethod]
     fn cast_from_super(value: &PyAbstractRule) -> PyResult<PyAssignmentRule> {
-        <biodivine_lib_sbml::core::AssignmentRule as XmlSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::try_cast_from_super(&value.inner)
-        .map(PyAssignmentRule::from)
-        .ok_or_else(|| value_err("the element is not of this type".to_string()))
+        <biodivine_lib_sbml::core::AssignmentRule as XmlSubtype<biodivine_lib_sbml::core::AbstractRule>>::try_cast_from_super(&value.inner)
+            .map(PyAssignmentRule::from)
+            .ok_or_else(|| value_err("the element is not of this type".to_string()))
     }
 
     /// This object as its supertype [`AbstractRule`](biodivine_lib_sbml::core::AbstractRule).
     fn upcast(&self) -> PyAbstractRule {
-        PyAbstractRule::from(<biodivine_lib_sbml::core::AssignmentRule as XmlSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::upcast(&self.inner))
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("AssignmentRule({id})"),
-            None => "AssignmentRule()".to_string(),
-        }
+        PyAbstractRule::from(
+            <biodivine_lib_sbml::core::AssignmentRule as XmlSubtype<biodivine_lib_sbml::core::AbstractRule>>::upcast(&self.inner))
     }
 }
 
-/// The `&#60;compartment&#62;` element of the SBML core specification.
-#[pyclass(name = "Compartment", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyCompartment {
-    pub(crate) inner: biodivine_lib_sbml::core::Compartment,
-}
+sbml_class! {
+    PyCompartment, biodivine_lib_sbml::core::Compartment, "Compartment",
+    "The `&#60;compartment&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyCompartment {
-    type Rust = biodivine_lib_sbml::core::Compartment;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Compartment'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Compartment> for PyCompartment {
-    fn from(inner: biodivine_lib_sbml::core::Compartment) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyCompartment {
     /// Creates a detached `<Compartment>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyCompartment {
-        PyCompartment::from(biodivine_lib_sbml::core::Compartment::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyCompartment::from(biodivine_lib_sbml::core::Compartment::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -1950,9 +531,7 @@ impl PyCompartment {
     #[pyo3(signature = (document, is_constant))]
     fn new(document: &PyDocument, is_constant: bool) -> PyResult<PyCompartment> {
         let document = document.rust_document().clone();
-        Ok(PyCompartment::from(
-            biodivine_lib_sbml::core::Compartment::new(document, is_constant),
-        ))
+        Ok(PyCompartment::from(biodivine_lib_sbml::core::Compartment::new(document, is_constant)))
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -1982,8 +561,7 @@ impl PyCompartment {
     /// The `spatial_dimensions` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn spatial_dimensions(&self) -> PyResult<Option<f64>> {
-        let value =
-            XmlProperty::get_checked(&self.inner.spatial_dimensions()).map_err(value_err)?;
+        let value = XmlProperty::get_checked(&self.inner.spatial_dimensions()).map_err(value_err)?;
         Ok(value)
     }
 
@@ -2084,9 +662,7 @@ impl PyCompartment {
     fn create_spatial_components(&self) -> PyResult<PySbmlList> {
         let view = self.inner.spatial_components();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PySpatialComponent>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PySpatialComponent>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -2095,9 +671,7 @@ impl PyCompartment {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PySpatialComponent>(XmlList::from(
-                    created,
-                )))
+                Ok(PySbmlList::new::<PySpatialComponent>(XmlList::from(created)))
             }
         }
     }
@@ -2164,9 +738,7 @@ impl PyCompartment {
     fn create_compartment_references(&self) -> PyResult<PySbmlList> {
         let view = self.inner.compartment_references();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyCompartmentReference>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PyCompartmentReference>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -2175,9 +747,7 @@ impl PyCompartment {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyCompartmentReference>(XmlList::from(
-                    created,
-                )))
+                Ok(PySbmlList::new::<PyCompartmentReference>(XmlList::from(created)))
             }
         }
     }
@@ -2185,21 +755,14 @@ impl PyCompartment {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::name(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -2213,301 +776,14 @@ impl PyCompartment {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -2515,10 +791,7 @@ impl PyCompartment {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -2534,194 +807,26 @@ impl PyCompartment {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Compartment as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Compartment as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Compartment as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Compartment as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Compartment as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Compartment as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyCompartment> {
-        <biodivine_lib_sbml::core::Compartment as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyCompartment::from)
-    }
-
     /// Creates a detached `<Compartment>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyCompartment {
-        PyCompartment::from(
-            <biodivine_lib_sbml::core::Compartment as XmlDefault>::default(
-                document.rust_document().clone(),
-            ),
-        )
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Compartment({id})"),
-            None => "Compartment()".to_string(),
-        }
+        PyCompartment::from(<biodivine_lib_sbml::core::Compartment as XmlDefault>::default(
+            document.rust_document().clone(),
+        ))
     }
 }
 
-/// The `&#60;constraint&#62;` element of the SBML core specification.
-#[pyclass(name = "Constraint", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyConstraint {
-    pub(crate) inner: biodivine_lib_sbml::core::Constraint,
-}
+sbml_class! {
+    PyConstraint, biodivine_lib_sbml::core::Constraint, "Constraint",
+    "The `&#60;constraint&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyConstraint {
-    type Rust = biodivine_lib_sbml::core::Constraint;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Constraint'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Constraint> for PyConstraint {
-    fn from(inner: biodivine_lib_sbml::core::Constraint) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyConstraint {
     /// Creates a detached `<Constraint>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyConstraint {
-        PyConstraint::from(biodivine_lib_sbml::core::Constraint::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyConstraint::from(biodivine_lib_sbml::core::Constraint::new_empty(document.rust_document().clone()))
     }
 
     /// The `math` formula element, or `None` when it is absent.
@@ -2758,7 +863,8 @@ impl PyConstraint {
     /// `message` is not SBML.
     #[getter]
     fn message(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&self.inner.message()).map(|it| PyElement::from(it.element().clone()))
+        XmlChild::get_raw(&self.inner.message())
+            .map(|it| PyElement::from(it.element().clone()))
     }
 
     /// Creates the `message` child element if it does not exist and returns it.
@@ -2782,21 +888,14 @@ impl PyConstraint {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::id(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -2813,21 +912,14 @@ impl PyConstraint {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::name(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -2841,308 +933,14 @@ impl PyConstraint {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -3150,10 +948,7 @@ impl PyConstraint {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -3169,194 +964,26 @@ impl PyConstraint {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Constraint as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Constraint as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Constraint as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Constraint as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Constraint as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Constraint as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyConstraint> {
-        <biodivine_lib_sbml::core::Constraint as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyConstraint::from)
-    }
-
     /// Creates a detached `<Constraint>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyConstraint {
-        PyConstraint::from(
-            <biodivine_lib_sbml::core::Constraint as XmlDefault>::default(
-                document.rust_document().clone(),
-            ),
-        )
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Constraint({id})"),
-            None => "Constraint()".to_string(),
-        }
+        PyConstraint::from(<biodivine_lib_sbml::core::Constraint as XmlDefault>::default(
+            document.rust_document().clone(),
+        ))
     }
 }
 
-/// The `&#60;delay&#62;` element of the SBML core specification.
-#[pyclass(name = "Delay", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyDelay {
-    pub(crate) inner: biodivine_lib_sbml::core::Delay,
-}
+sbml_class! {
+    PyDelay, biodivine_lib_sbml::core::Delay, "Delay",
+    "The `&#60;delay&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyDelay {
-    type Rust = biodivine_lib_sbml::core::Delay;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Delay'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Delay> for PyDelay {
-    fn from(inner: biodivine_lib_sbml::core::Delay) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyDelay {
     /// Creates a detached `<Delay>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyDelay {
-        PyDelay::from(biodivine_lib_sbml::core::Delay::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyDelay::from(biodivine_lib_sbml::core::Delay::new_empty(document.rust_document().clone()))
     }
 
     /// The `math` formula element, or `None` when it is absent.
@@ -3390,18 +1017,14 @@ impl PyDelay {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::id(&self.inner),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::id(&self.inner);
+        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -3418,20 +1041,14 @@ impl PyDelay {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::name(&self.inner);
+        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -3445,322 +1062,14 @@ impl PyDelay {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::meta_id(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::sbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::annotation(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::replaced_elements(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -3768,9 +1077,7 @@ impl PyDelay {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::dimensions(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -3786,129 +1093,6 @@ impl PyDelay {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::indices(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Delay as biodivine_lib_sbml::core::SBase>::cbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Delay as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Delay as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Delay as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Delay as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Delay as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyDelay> {
-        <biodivine_lib_sbml::core::Delay as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyDelay::from)
-    }
-
     /// Creates a detached `<Delay>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyDelay {
@@ -3916,60 +1100,19 @@ impl PyDelay {
             document.rust_document().clone(),
         ))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Delay({id})"),
-            None => "Delay()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;event&#62;` element of the SBML core specification.
-#[pyclass(name = "Event", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyEvent {
-    pub(crate) inner: biodivine_lib_sbml::core::Event,
-}
+sbml_class! {
+    PyEvent, biodivine_lib_sbml::core::Event, "Event",
+    "The `&#60;event&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyEvent {
-    type Rust = biodivine_lib_sbml::core::Event;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Event'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Event> for PyEvent {
-    fn from(inner: biodivine_lib_sbml::core::Event) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyEvent {
     /// Creates a detached `<Event>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyEvent {
-        PyEvent::from(biodivine_lib_sbml::core::Event::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyEvent::from(biodivine_lib_sbml::core::Event::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -3977,17 +1120,13 @@ impl PyEvent {
     #[pyo3(signature = (document, use_values_from_trigger_time))]
     fn new(document: &PyDocument, use_values_from_trigger_time: bool) -> PyResult<PyEvent> {
         let document = document.rust_document().clone();
-        Ok(PyEvent::from(biodivine_lib_sbml::core::Event::new(
-            document,
-            use_values_from_trigger_time,
-        )))
+        Ok(PyEvent::from(biodivine_lib_sbml::core::Event::new(document, use_values_from_trigger_time)))
     }
 
     /// The `use_values_from_trigger_time` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn use_values_from_trigger_time(&self) -> PyResult<Option<bool>> {
-        let value = XmlProperty::get_checked(&self.inner.use_values_from_trigger_time())
-            .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&self.inner.use_values_from_trigger_time()).map_err(value_err)?;
         Ok(value)
     }
 
@@ -4016,13 +1155,12 @@ impl PyEvent {
     fn create_trigger(&self) -> PyResult<PyTrigger> {
         let view = self.inner.trigger();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyTrigger::from(<biodivine_lib_sbml::core::Trigger>::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PyTrigger::from(<biodivine_lib_sbml::core::Trigger>::from(existing))),
             None => {
-                let created = <biodivine_lib_sbml::core::Trigger>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
+                let created =
+                    <biodivine_lib_sbml::core::Trigger>::new_empty(
+                        XmlWrapper::xml_element(&self.inner).document(),
+                    );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyTrigger::from(created))
             }
@@ -4040,13 +1178,12 @@ impl PyEvent {
     fn create_priority(&self) -> PyResult<PyPriority> {
         let view = self.inner.priority();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyPriority::from(
-                <biodivine_lib_sbml::core::Priority>::from(existing),
-            )),
+            Some(existing) => Ok(PyPriority::from(<biodivine_lib_sbml::core::Priority>::from(existing))),
             None => {
-                let created = <biodivine_lib_sbml::core::Priority>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
+                let created =
+                    <biodivine_lib_sbml::core::Priority>::new_empty(
+                        XmlWrapper::xml_element(&self.inner).document(),
+                    );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyPriority::from(created))
             }
@@ -4064,13 +1201,12 @@ impl PyEvent {
     fn create_delay(&self) -> PyResult<PyDelay> {
         let view = self.inner.delay();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyDelay::from(<biodivine_lib_sbml::core::Delay>::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PyDelay::from(<biodivine_lib_sbml::core::Delay>::from(existing))),
             None => {
-                let created = <biodivine_lib_sbml::core::Delay>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
+                let created =
+                    <biodivine_lib_sbml::core::Delay>::new_empty(
+                        XmlWrapper::xml_element(&self.inner).document(),
+                    );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyDelay::from(created))
             }
@@ -4094,9 +1230,7 @@ impl PyEvent {
     fn create_event_assignments(&self) -> PyResult<PySbmlList> {
         let view = self.inner.event_assignments();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyEventAssignment>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PyEventAssignment>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -4165,18 +1299,14 @@ impl PyEvent {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::id(&self.inner),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::id(&self.inner);
+        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -4193,20 +1323,14 @@ impl PyEvent {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::name(&self.inner);
+        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -4220,322 +1344,14 @@ impl PyEvent {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::meta_id(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::sbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::annotation(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::replaced_elements(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -4543,9 +1359,7 @@ impl PyEvent {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::dimensions(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -4561,129 +1375,6 @@ impl PyEvent {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::indices(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Event as biodivine_lib_sbml::core::SBase>::cbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Event as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Event as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Event as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Event as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Event as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyEvent> {
-        <biodivine_lib_sbml::core::Event as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyEvent::from)
-    }
-
     /// Creates a detached `<Event>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyEvent {
@@ -4691,64 +1382,19 @@ impl PyEvent {
             document.rust_document().clone(),
         ))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Event({id})"),
-            None => "Event()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;eventAssignment&#62;` element of the SBML core specification.
-#[pyclass(
-    name = "EventAssignment",
-    module = "biodivine_sys.sbml",
-    from_py_object
-)]
-#[derive(Debug, Clone)]
-pub struct PyEventAssignment {
-    pub(crate) inner: biodivine_lib_sbml::core::EventAssignment,
-}
+sbml_class! {
+    PyEventAssignment, biodivine_lib_sbml::core::EventAssignment, "EventAssignment",
+    "The `&#60;eventAssignment&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyEventAssignment {
-    type Rust = biodivine_lib_sbml::core::EventAssignment;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'EventAssignment'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::EventAssignment> for PyEventAssignment {
-    fn from(inner: biodivine_lib_sbml::core::EventAssignment) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyEventAssignment {
     /// Creates a detached `<EventAssignment>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyEventAssignment {
-        PyEventAssignment::from(biodivine_lib_sbml::core::EventAssignment::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyEventAssignment::from(biodivine_lib_sbml::core::EventAssignment::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -4757,9 +1403,7 @@ impl PyEventAssignment {
     fn new(document: &PyDocument, variable: &str) -> PyResult<PyEventAssignment> {
         let document = document.rust_document().clone();
         let variable = SId::try_from(variable).map_err(value_err)?;
-        Ok(PyEventAssignment::from(
-            biodivine_lib_sbml::core::EventAssignment::new(document, &variable),
-        ))
+        Ok(PyEventAssignment::from(biodivine_lib_sbml::core::EventAssignment::new(document, &variable)))
     }
 
     /// The `variable` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -4817,22 +1461,14 @@ impl PyEventAssignment {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -4849,22 +1485,14 @@ impl PyEventAssignment {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -4876,263 +1504,6 @@ impl PyEventAssignment {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
-    }
-
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::annotation(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
     }
 
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
@@ -5165,188 +1536,26 @@ impl PyEventAssignment {
             }
         }
     }
-
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::indices(&self.inner))
-            .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::EventAssignment as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::EventAssignment as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::EventAssignment as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::EventAssignment as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::EventAssignment as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::EventAssignment as SbmlObject>::matches_element(
-            &XmlElement::new(element.rust_element().clone()),
-        )
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyEventAssignment> {
-        <biodivine_lib_sbml::core::EventAssignment as SbmlObject>::try_from_element(
-            XmlElement::new(element.rust_element().clone()),
-        )
-        .map(PyEventAssignment::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("EventAssignment({id})"),
-            None => "EventAssignment()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;functionDefinition&#62;` element of the SBML core specification.
-#[pyclass(
-    name = "FunctionDefinition",
-    module = "biodivine_sys.sbml",
-    from_py_object
-)]
-#[derive(Debug, Clone)]
-pub struct PyFunctionDefinition {
-    pub(crate) inner: biodivine_lib_sbml::core::FunctionDefinition,
-}
+sbml_class! {
+    PyFunctionDefinition, biodivine_lib_sbml::core::FunctionDefinition, "FunctionDefinition",
+    "The `&#60;functionDefinition&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyFunctionDefinition {
-    type Rust = biodivine_lib_sbml::core::FunctionDefinition;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err(
-                "expected an object of class 'FunctionDefinition'",
-            )
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::FunctionDefinition> for PyFunctionDefinition {
-    fn from(inner: biodivine_lib_sbml::core::FunctionDefinition) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyFunctionDefinition {
     /// Creates a detached `<FunctionDefinition>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyFunctionDefinition {
-        PyFunctionDefinition::from(biodivine_lib_sbml::core::FunctionDefinition::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyFunctionDefinition::from(biodivine_lib_sbml::core::FunctionDefinition::new_empty(document.rust_document().clone()))
     }
 
     /// The [`FunctionDefinition`] that is a (transitive) parent of `element`, or `None`.
     #[staticmethod]
     fn for_child_element(element: &PyElement) -> Option<PyFunctionDefinition> {
-        biodivine_lib_sbml::core::FunctionDefinition::for_child_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyFunctionDefinition::from)
+        biodivine_lib_sbml::core::FunctionDefinition::for_child_element(&XmlElement::new(element.rust_element().clone()))
+            .map(PyFunctionDefinition::from)
     }
 
     /// The `math` formula element, or `None` when it is absent.
@@ -5374,24 +1583,20 @@ impl PyFunctionDefinition {
     /// The `draw_from_distribution` child object, or `None` when it is absent.
     #[getter]
     fn draw_from_distribution(&self) -> Option<PyDrawFromDistribution> {
-        XmlChild::get_raw(&self.inner.draw_from_distribution()).map(|it| {
-            PyDrawFromDistribution::from(<biodivine_lib_sbml::distrib::DrawFromDistribution>::from(
-                it,
-            ))
-        })
+        XmlChild::get_raw(&self.inner.draw_from_distribution())
+            .map(|it| PyDrawFromDistribution::from(<biodivine_lib_sbml::distrib::DrawFromDistribution>::from(it)))
     }
 
     /// Creates the `draw_from_distribution` child element if it does not exist and returns it.
     fn create_draw_from_distribution(&self) -> PyResult<PyDrawFromDistribution> {
         let view = self.inner.draw_from_distribution();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyDrawFromDistribution::from(
-                <biodivine_lib_sbml::distrib::DrawFromDistribution>::from(existing),
-            )),
+            Some(existing) => Ok(PyDrawFromDistribution::from(<biodivine_lib_sbml::distrib::DrawFromDistribution>::from(existing))),
             None => {
-                let created = <biodivine_lib_sbml::distrib::DrawFromDistribution>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
+                let created =
+                    <biodivine_lib_sbml::distrib::DrawFromDistribution>::new_empty(
+                        XmlWrapper::xml_element(&self.inner).document(),
+                    );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyDrawFromDistribution::from(created))
             }
@@ -5407,22 +1612,14 @@ impl PyFunctionDefinition {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -5446,10 +1643,7 @@ impl PyFunctionDefinition {
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -5461,253 +1655,6 @@ impl PyFunctionDefinition {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
-    }
-
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner);
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::notes(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::notes(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::annotation(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
     }
 
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
@@ -5741,185 +1688,26 @@ impl PyFunctionDefinition {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::indices(&self.inner))
-            .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::indices(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::FunctionDefinition as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::FunctionDefinition as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::FunctionDefinition as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::FunctionDefinition as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::FunctionDefinition as SbmlObject>::matches_element(
-            &XmlElement::new(element.rust_element().clone()),
-        )
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyFunctionDefinition> {
-        <biodivine_lib_sbml::core::FunctionDefinition as SbmlObject>::try_from_element(
-            XmlElement::new(element.rust_element().clone()),
-        )
-        .map(PyFunctionDefinition::from)
-    }
-
     /// Creates a detached `<FunctionDefinition>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyFunctionDefinition {
-        PyFunctionDefinition::from(
-            <biodivine_lib_sbml::core::FunctionDefinition as XmlDefault>::default(
-                document.rust_document().clone(),
-            ),
-        )
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("FunctionDefinition({id})"),
-            None => "FunctionDefinition()".to_string(),
-        }
+        PyFunctionDefinition::from(<biodivine_lib_sbml::core::FunctionDefinition as XmlDefault>::default(
+            document.rust_document().clone(),
+        ))
     }
 }
 
-/// The `&#60;initialAssignment&#62;` element of the SBML core specification.
-#[pyclass(
-    name = "InitialAssignment",
-    module = "biodivine_sys.sbml",
-    from_py_object
-)]
-#[derive(Debug, Clone)]
-pub struct PyInitialAssignment {
-    pub(crate) inner: biodivine_lib_sbml::core::InitialAssignment,
-}
+sbml_class! {
+    PyInitialAssignment, biodivine_lib_sbml::core::InitialAssignment, "InitialAssignment",
+    "The `&#60;initialAssignment&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyInitialAssignment {
-    type Rust = biodivine_lib_sbml::core::InitialAssignment;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err(
-                "expected an object of class 'InitialAssignment'",
-            )
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::InitialAssignment> for PyInitialAssignment {
-    fn from(inner: biodivine_lib_sbml::core::InitialAssignment) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyInitialAssignment {
     /// Creates a detached `<InitialAssignment>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyInitialAssignment {
-        PyInitialAssignment::from(biodivine_lib_sbml::core::InitialAssignment::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyInitialAssignment::from(biodivine_lib_sbml::core::InitialAssignment::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -5928,9 +1716,7 @@ impl PyInitialAssignment {
     fn new(document: &PyDocument, symbol: &str) -> PyResult<PyInitialAssignment> {
         let document = document.rust_document().clone();
         let symbol = SId::try_from(symbol).map_err(value_err)?;
-        Ok(PyInitialAssignment::from(
-            biodivine_lib_sbml::core::InitialAssignment::new(document, &symbol),
-        ))
+        Ok(PyInitialAssignment::from(biodivine_lib_sbml::core::InitialAssignment::new(document, &symbol)))
     }
 
     /// The `symbol` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -5988,22 +1774,14 @@ impl PyInitialAssignment {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -6020,22 +1798,14 @@ impl PyInitialAssignment {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -6047,256 +1817,6 @@ impl PyInitialAssignment {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
-    }
-
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner);
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::notes(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::annotation(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
     }
 
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
@@ -6329,179 +1849,26 @@ impl PyInitialAssignment {
             }
         }
     }
-
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::indices(&self.inner))
-            .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::indices(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::InitialAssignment as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::InitialAssignment as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::InitialAssignment as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::InitialAssignment as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::InitialAssignment as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::InitialAssignment as SbmlObject>::matches_element(
-            &XmlElement::new(element.rust_element().clone()),
-        )
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyInitialAssignment> {
-        <biodivine_lib_sbml::core::InitialAssignment as SbmlObject>::try_from_element(
-            XmlElement::new(element.rust_element().clone()),
-        )
-        .map(PyInitialAssignment::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("InitialAssignment({id})"),
-            None => "InitialAssignment()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;kineticLaw&#62;` element of the SBML core specification.
-#[pyclass(name = "KineticLaw", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyKineticLaw {
-    pub(crate) inner: biodivine_lib_sbml::core::KineticLaw,
-}
+sbml_class! {
+    PyKineticLaw, biodivine_lib_sbml::core::KineticLaw, "KineticLaw",
+    "The `&#60;kineticLaw&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyKineticLaw {
-    type Rust = biodivine_lib_sbml::core::KineticLaw;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'KineticLaw'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::KineticLaw> for PyKineticLaw {
-    fn from(inner: biodivine_lib_sbml::core::KineticLaw) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyKineticLaw {
     /// Creates a detached `<KineticLaw>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyKineticLaw {
-        PyKineticLaw::from(biodivine_lib_sbml::core::KineticLaw::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyKineticLaw::from(biodivine_lib_sbml::core::KineticLaw::new_empty(document.rust_document().clone()))
     }
 
     /// The [`KineticLaw`] that is a (transitive) parent of `element`, or `None`.
     #[staticmethod]
     fn for_child_element(element: &PyElement) -> Option<PyKineticLaw> {
-        biodivine_lib_sbml::core::KineticLaw::for_child_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyKineticLaw::from)
+        biodivine_lib_sbml::core::KineticLaw::for_child_element(&XmlElement::new(element.rust_element().clone()))
+            .map(PyKineticLaw::from)
     }
 
     /// The `math` formula element, or `None` when it is absent.
@@ -6566,21 +1933,14 @@ impl PyKineticLaw {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::id(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -6597,21 +1957,14 @@ impl PyKineticLaw {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::name(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -6625,308 +1978,14 @@ impl PyKineticLaw {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -6934,10 +1993,7 @@ impl PyKineticLaw {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -6953,194 +2009,26 @@ impl PyKineticLaw {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::KineticLaw as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::KineticLaw as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::KineticLaw as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::KineticLaw as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::KineticLaw as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::KineticLaw as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyKineticLaw> {
-        <biodivine_lib_sbml::core::KineticLaw as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyKineticLaw::from)
-    }
-
     /// Creates a detached `<KineticLaw>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyKineticLaw {
-        PyKineticLaw::from(
-            <biodivine_lib_sbml::core::KineticLaw as XmlDefault>::default(
-                document.rust_document().clone(),
-            ),
-        )
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("KineticLaw({id})"),
-            None => "KineticLaw()".to_string(),
-        }
+        PyKineticLaw::from(<biodivine_lib_sbml::core::KineticLaw as XmlDefault>::default(
+            document.rust_document().clone(),
+        ))
     }
 }
 
-/// The `&#60;localParameter&#62;` element of the SBML core specification.
-#[pyclass(name = "LocalParameter", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyLocalParameter {
-    pub(crate) inner: biodivine_lib_sbml::core::LocalParameter,
-}
+sbml_class! {
+    PyLocalParameter, biodivine_lib_sbml::core::LocalParameter, "LocalParameter",
+    "The `&#60;localParameter&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyLocalParameter {
-    type Rust = biodivine_lib_sbml::core::LocalParameter;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'LocalParameter'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::LocalParameter> for PyLocalParameter {
-    fn from(inner: biodivine_lib_sbml::core::LocalParameter) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyLocalParameter {
     /// Creates a detached `<LocalParameter>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyLocalParameter {
-        PyLocalParameter::from(biodivine_lib_sbml::core::LocalParameter::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyLocalParameter::from(biodivine_lib_sbml::core::LocalParameter::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -7149,9 +2037,7 @@ impl PyLocalParameter {
     fn new(document: &PyDocument, id: &str) -> PyResult<PyLocalParameter> {
         let document = document.rust_document().clone();
         let id = SId::try_from(id).map_err(value_err)?;
-        Ok(PyLocalParameter::from(
-            biodivine_lib_sbml::core::LocalParameter::new(document, &id),
-        ))
+        Ok(PyLocalParameter::from(biodivine_lib_sbml::core::LocalParameter::new(document, &id)))
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -7226,22 +2112,14 @@ impl PyLocalParameter {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -7253,271 +2131,6 @@ impl PyLocalParameter {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
-    }
-
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::annotation(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
     }
 
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
@@ -7550,178 +2163,17 @@ impl PyLocalParameter {
             }
         }
     }
-
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::LocalParameter as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::LocalParameter as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::LocalParameter as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::LocalParameter as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::LocalParameter as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::LocalParameter as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyLocalParameter> {
-        <biodivine_lib_sbml::core::LocalParameter as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyLocalParameter::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("LocalParameter({id})"),
-            None => "LocalParameter()".to_string(),
-        }
-    }
 }
 
-/// The SBML model object (Section 4.2; specification).
-#[pyclass(name = "Model", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyModel {
-    pub(crate) inner: biodivine_lib_sbml::core::Model,
-}
+sbml_class! {
+    PyModel, biodivine_lib_sbml::core::Model, "Model",
+    "The SBML model object (Section 4.2; specification).",
+    sbase: standard,
 
-impl PySbmlClass for PyModel {
-    type Rust = biodivine_lib_sbml::core::Model;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Model'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Model> for PyModel {
-    fn from(inner: biodivine_lib_sbml::core::Model) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyModel {
     /// The `active_objective` of this object, or `None`.
     #[getter]
     fn active_objective(&self) -> Option<String> {
-        self.inner
-            .active_objective()
-            .map(|it| it.as_str().to_string())
+        self.inner.active_objective().map(|it| it.as_str().to_string())
     }
 
     /// Sets the `active_objective` of this object.
@@ -7737,9 +2189,7 @@ impl PyModel {
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyModel {
-        PyModel::from(biodivine_lib_sbml::core::Model::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyModel::from(biodivine_lib_sbml::core::Model::new_empty(document.rust_document().clone()))
     }
 
     /// The `substance_units` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -7948,9 +2398,7 @@ impl PyModel {
     fn create_function_definitions(&self) -> PyResult<PySbmlList> {
         let view = self.inner.function_definitions();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyFunctionDefinition>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PyFunctionDefinition>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -7959,9 +2407,7 @@ impl PyModel {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyFunctionDefinition>(XmlList::from(
-                    created,
-                )))
+                Ok(PySbmlList::new::<PyFunctionDefinition>(XmlList::from(created)))
             }
         }
     }
@@ -8107,9 +2553,7 @@ impl PyModel {
     fn create_initial_assignments(&self) -> PyResult<PySbmlList> {
         let view = self.inner.initial_assignments();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyInitialAssignment>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PyInitialAssignment>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -8118,9 +2562,7 @@ impl PyModel {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyInitialAssignment>(XmlList::from(
-                    created,
-                )))
+                Ok(PySbmlList::new::<PyInitialAssignment>(XmlList::from(created)))
             }
         }
     }
@@ -8487,9 +2929,7 @@ impl PyModel {
     fn create_qual_species(&self) -> PyResult<PySbmlList> {
         let view = self.inner.qual_species();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyQualitativeSpecies>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PyQualitativeSpecies>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -8498,9 +2938,7 @@ impl PyModel {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyQualitativeSpecies>(XmlList::from(
-                    created,
-                )))
+                Ok(PySbmlList::new::<PyQualitativeSpecies>(XmlList::from(created)))
             }
         }
     }
@@ -8539,27 +2977,21 @@ impl PyModel {
     /// The [`Model`] that is a (transitive) parent of `element`, or `None`.
     #[staticmethod]
     fn for_child_element(element: &PyElement) -> Option<PyModel> {
-        biodivine_lib_sbml::core::Model::for_child_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyModel::from)
+        biodivine_lib_sbml::core::Model::for_child_element(&XmlElement::new(element.rust_element().clone()))
+            .map(PyModel::from)
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::id(&self.inner),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::id(&self.inner);
+        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -8576,20 +3008,14 @@ impl PyModel {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::name(&self.inner);
+        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -8603,322 +3029,14 @@ impl PyModel {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::meta_id(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::sbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::annotation(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::replaced_elements(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -8926,9 +3044,7 @@ impl PyModel {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::dimensions(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -8944,129 +3060,6 @@ impl PyModel {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::indices(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Model as biodivine_lib_sbml::core::SBase>::cbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Model as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Model as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Model as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Model as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Model as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyModel> {
-        <biodivine_lib_sbml::core::Model as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyModel::from)
-    }
-
     /// Creates a detached `<Model>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyModel {
@@ -9074,68 +3067,19 @@ impl PyModel {
             document.rust_document().clone(),
         ))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Model({id})"),
-            None => "Model()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;modifierSpeciesReference&#62;` element of the SBML core specification.
-#[pyclass(
-    name = "ModifierSpeciesReference",
-    module = "biodivine_sys.sbml",
-    from_py_object
-)]
-#[derive(Debug, Clone)]
-pub struct PyModifierSpeciesReference {
-    pub(crate) inner: biodivine_lib_sbml::core::ModifierSpeciesReference,
-}
+sbml_class! {
+    PyModifierSpeciesReference, biodivine_lib_sbml::core::ModifierSpeciesReference, "ModifierSpeciesReference",
+    "The `&#60;modifierSpeciesReference&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyModifierSpeciesReference {
-    type Rust = biodivine_lib_sbml::core::ModifierSpeciesReference;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err(
-                "expected an object of class 'ModifierSpeciesReference'",
-            )
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::ModifierSpeciesReference> for PyModifierSpeciesReference {
-    fn from(inner: biodivine_lib_sbml::core::ModifierSpeciesReference) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyModifierSpeciesReference {
     /// Creates a detached `<ModifierSpeciesReference>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyModifierSpeciesReference {
-        PyModifierSpeciesReference::from(
-            biodivine_lib_sbml::core::ModifierSpeciesReference::new_empty(
-                document.rust_document().clone(),
-            ),
-        )
+        PyModifierSpeciesReference::from(biodivine_lib_sbml::core::ModifierSpeciesReference::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -9144,9 +3088,7 @@ impl PyModifierSpeciesReference {
     fn new(document: &PyDocument, species: &str) -> PyResult<PyModifierSpeciesReference> {
         let document = document.rust_document().clone();
         let species = SId::try_from(species).map_err(value_err)?;
-        Ok(PyModifierSpeciesReference::from(
-            biodivine_lib_sbml::core::ModifierSpeciesReference::new(document, &species),
-        ))
+        Ok(PyModifierSpeciesReference::from(biodivine_lib_sbml::core::ModifierSpeciesReference::new(document, &species)))
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -9197,253 +3139,6 @@ impl PyModifierSpeciesReference {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner);
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::notes(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::notes(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::annotation(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
@@ -9473,116 +3168,6 @@ impl PyModifierSpeciesReference {
                 Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
             }
         }
-    }
-
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::indices(&self.inner))
-            .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::indices(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::ModifierSpeciesReference as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::ModifierSpeciesReference as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::ModifierSpeciesReference as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::ModifierSpeciesReference as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::ModifierSpeciesReference as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::ModifierSpeciesReference as SbmlObject>::matches_element(
-            &XmlElement::new(element.rust_element().clone()),
-        )
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyModifierSpeciesReference> {
-        <biodivine_lib_sbml::core::ModifierSpeciesReference as SbmlObject>::try_from_element(
-            XmlElement::new(element.rust_element().clone()),
-        )
-        .map(PyModifierSpeciesReference::from)
     }
 
     /// The `species` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -9632,60 +3217,19 @@ impl PyModifierSpeciesReference {
         }
         Ok(())
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("ModifierSpeciesReference({id})"),
-            None => "ModifierSpeciesReference()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;parameter&#62;` element of the SBML core specification.
-#[pyclass(name = "Parameter", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyParameter {
-    pub(crate) inner: biodivine_lib_sbml::core::Parameter,
-}
+sbml_class! {
+    PyParameter, biodivine_lib_sbml::core::Parameter, "Parameter",
+    "The `&#60;parameter&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyParameter {
-    type Rust = biodivine_lib_sbml::core::Parameter;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Parameter'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Parameter> for PyParameter {
-    fn from(inner: biodivine_lib_sbml::core::Parameter) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyParameter {
     /// Creates a detached `<Parameter>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyParameter {
-        PyParameter::from(biodivine_lib_sbml::core::Parameter::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyParameter::from(biodivine_lib_sbml::core::Parameter::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -9694,9 +3238,7 @@ impl PyParameter {
     fn new(document: &PyDocument, id: &str, constant: bool) -> PyResult<PyParameter> {
         let document = document.rust_document().clone();
         let id = SId::try_from(id).map_err(value_err)?;
-        Ok(PyParameter::from(biodivine_lib_sbml::core::Parameter::new(
-            document, &id, constant,
-        )))
+        Ok(PyParameter::from(biodivine_lib_sbml::core::Parameter::new(document, &id, constant)))
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -9792,21 +3334,14 @@ impl PyParameter {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::name(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -9820,314 +3355,14 @@ impl PyParameter {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -10135,10 +3370,7 @@ impl PyParameter {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -10153,185 +3385,19 @@ impl PyParameter {
             }
         }
     }
-
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Parameter as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Parameter as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Parameter as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Parameter as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Parameter as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Parameter as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyParameter> {
-        <biodivine_lib_sbml::core::Parameter as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyParameter::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Parameter({id})"),
-            None => "Parameter()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;priority&#62;` element of the SBML core specification.
-#[pyclass(name = "Priority", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyPriority {
-    pub(crate) inner: biodivine_lib_sbml::core::Priority,
-}
+sbml_class! {
+    PyPriority, biodivine_lib_sbml::core::Priority, "Priority",
+    "The `&#60;priority&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyPriority {
-    type Rust = biodivine_lib_sbml::core::Priority;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Priority'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Priority> for PyPriority {
-    fn from(inner: biodivine_lib_sbml::core::Priority) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyPriority {
     /// Creates a detached `<Priority>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyPriority {
-        PyPriority::from(biodivine_lib_sbml::core::Priority::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyPriority::from(biodivine_lib_sbml::core::Priority::new_empty(document.rust_document().clone()))
     }
 
     /// The `math` formula element, or `None` when it is absent.
@@ -10365,21 +3431,14 @@ impl PyPriority {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::id(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -10396,21 +3455,14 @@ impl PyPriority {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::name(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -10424,321 +3476,14 @@ impl PyPriority {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::meta_id(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -10746,10 +3491,7 @@ impl PyPriority {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -10765,130 +3507,6 @@ impl PyPriority {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::indices(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Priority as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Priority as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Priority as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Priority as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Priority as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Priority as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyPriority> {
-        <biodivine_lib_sbml::core::Priority as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyPriority::from)
-    }
-
     /// Creates a detached `<Priority>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyPriority {
@@ -10896,60 +3514,19 @@ impl PyPriority {
             document.rust_document().clone(),
         ))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Priority({id})"),
-            None => "Priority()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;rateRule&#62;` element of the SBML core specification.
-#[pyclass(name = "RateRule", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyRateRule {
-    pub(crate) inner: biodivine_lib_sbml::core::RateRule,
-}
+sbml_class! {
+    PyRateRule, biodivine_lib_sbml::core::RateRule, "RateRule",
+    "The `&#60;rateRule&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyRateRule {
-    type Rust = biodivine_lib_sbml::core::RateRule;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'RateRule'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::RateRule> for PyRateRule {
-    fn from(inner: biodivine_lib_sbml::core::RateRule) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyRateRule {
     /// Creates a detached `<RateRule>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyRateRule {
-        PyRateRule::from(biodivine_lib_sbml::core::RateRule::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyRateRule::from(biodivine_lib_sbml::core::RateRule::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -10958,9 +3535,7 @@ impl PyRateRule {
     fn new(document: &PyDocument, variable: &str) -> PyResult<PyRateRule> {
         let document = document.rust_document().clone();
         let variable = SId::try_from(variable).map_err(value_err)?;
-        Ok(PyRateRule::from(biodivine_lib_sbml::core::RateRule::new(
-            document, &variable,
-        )))
+        Ok(PyRateRule::from(biodivine_lib_sbml::core::RateRule::new(document, &variable)))
     }
 
     /// The `variable` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -10990,19 +3565,12 @@ impl PyRateRule {
     /// The `math` formula element, or `None` when it is absent.
     #[getter]
     fn math(&self) -> Option<PyMath> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::Rule>::math(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyMath::from(Math::from(it)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::Rule>::math(&self.inner)).map(|it| PyMath::from(Math::from(it)))
     }
 
     /// Creates the `math` formula element if it does not exist and returns it.
     fn create_math(&self) -> PyResult<PyMath> {
-        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::Rule>::math(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::Rule>::math(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PyMath::from(Math::from(existing))),
             None => {
@@ -11019,30 +3587,20 @@ impl PyRateRule {
     /// The MathML formula of this object as a typed node, or `None` when it has none.
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
-        <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::Rule>::math_node(
-            &self.inner,
-        )
-        .map(PyMathNode::from)
+        <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::Rule>::math_node(&self.inner).map(PyMathNode::from)
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::id(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -11059,21 +3617,14 @@ impl PyRateRule {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::name(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -11087,321 +3638,14 @@ impl PyRateRule {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::meta_id(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -11409,10 +3653,7 @@ impl PyRateRule {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -11428,142 +3669,10 @@ impl PyRateRule {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::indices(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::RateRule as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::RateRule as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::RateRule as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::RateRule as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::RateRule as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyRateRule> {
-        <biodivine_lib_sbml::core::RateRule as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyRateRule::from)
-    }
-
     /// The local name of the element this type recognizes.
     #[staticmethod]
     fn expected_tag_name() -> &'static str {
-        <biodivine_lib_sbml::core::RateRule as XmlNamedSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::expected_tag_name()
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
+        <biodivine_lib_sbml::core::RateRule as XmlNamedSubtype<biodivine_lib_sbml::core::AbstractRule>>::expected_tag_name()
     }
 
     /// Casts a [`core::AbstractRule`](biodivine_lib_sbml::core::AbstractRule) to this type, or `None` when the element is
@@ -11585,58 +3694,22 @@ impl PyRateRule {
 
     /// This object as its supertype [`AbstractRule`](biodivine_lib_sbml::core::AbstractRule).
     fn upcast(&self) -> PyAbstractRule {
-        PyAbstractRule::from(<biodivine_lib_sbml::core::RateRule as XmlSubtype<
-            biodivine_lib_sbml::core::AbstractRule,
-        >>::upcast(&self.inner))
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("RateRule({id})"),
-            None => "RateRule()".to_string(),
-        }
+        PyAbstractRule::from(
+            <biodivine_lib_sbml::core::RateRule as XmlSubtype<biodivine_lib_sbml::core::AbstractRule>>::upcast(&self.inner))
     }
 }
 
-/// The `&#60;reaction&#62;` element of the SBML core specification.
-#[pyclass(name = "Reaction", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyReaction {
-    pub(crate) inner: biodivine_lib_sbml::core::Reaction,
-}
+sbml_class! {
+    PyReaction, biodivine_lib_sbml::core::Reaction, "Reaction",
+    "The `&#60;reaction&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyReaction {
-    type Rust = biodivine_lib_sbml::core::Reaction;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Reaction'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Reaction> for PyReaction {
-    fn from(inner: biodivine_lib_sbml::core::Reaction) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyReaction {
     /// Creates a detached `<Reaction>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyReaction {
-        PyReaction::from(biodivine_lib_sbml::core::Reaction::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyReaction::from(biodivine_lib_sbml::core::Reaction::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -11645,9 +3718,7 @@ impl PyReaction {
     fn new(document: &PyDocument, id: &str, reversible: bool) -> PyResult<PyReaction> {
         let document = document.rust_document().clone();
         let id = SId::try_from(id).map_err(value_err)?;
-        Ok(PyReaction::from(biodivine_lib_sbml::core::Reaction::new(
-            document, &id, reversible,
-        )))
+        Ok(PyReaction::from(biodivine_lib_sbml::core::Reaction::new(document, &id, reversible)))
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -11722,8 +3793,7 @@ impl PyReaction {
     /// The `is_intra_species_reaction` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn is_intra_species_reaction(&self) -> PyResult<Option<bool>> {
-        let value =
-            XmlProperty::get_checked(&self.inner.is_intra_species_reaction()).map_err(value_err)?;
+        let value = XmlProperty::get_checked(&self.inner.is_intra_species_reaction()).map_err(value_err)?;
         Ok(value)
     }
 
@@ -11758,9 +3828,7 @@ impl PyReaction {
     fn create_reactants(&self) -> PyResult<PySbmlList> {
         let view = self.inner.reactants();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PySpeciesReference>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PySpeciesReference>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -11769,9 +3837,7 @@ impl PyReaction {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PySpeciesReference>(XmlList::from(
-                    created,
-                )))
+                Ok(PySbmlList::new::<PySpeciesReference>(XmlList::from(created)))
             }
         }
     }
@@ -11793,9 +3859,7 @@ impl PyReaction {
     fn create_products(&self) -> PyResult<PySbmlList> {
         let view = self.inner.products();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PySpeciesReference>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PySpeciesReference>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -11804,9 +3868,7 @@ impl PyReaction {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PySpeciesReference>(XmlList::from(
-                    created,
-                )))
+                Ok(PySbmlList::new::<PySpeciesReference>(XmlList::from(created)))
             }
         }
     }
@@ -11828,9 +3890,7 @@ impl PyReaction {
     fn create_modifiers(&self) -> PyResult<PySbmlList> {
         let view = self.inner.modifiers();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyModifierSpeciesReference>(
-                XmlList::from(existing),
-            )),
+            Some(existing) => Ok(PySbmlList::new::<PyModifierSpeciesReference>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -11839,9 +3899,7 @@ impl PyReaction {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyModifierSpeciesReference>(
-                    XmlList::from(created),
-                ))
+                Ok(PySbmlList::new::<PyModifierSpeciesReference>(XmlList::from(created)))
             }
         }
     }
@@ -11857,13 +3915,12 @@ impl PyReaction {
     fn create_kinetic_law(&self) -> PyResult<PyKineticLaw> {
         let view = self.inner.kinetic_law();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyKineticLaw::from(
-                <biodivine_lib_sbml::core::KineticLaw>::from(existing),
-            )),
+            Some(existing) => Ok(PyKineticLaw::from(<biodivine_lib_sbml::core::KineticLaw>::from(existing))),
             None => {
-                let created = <biodivine_lib_sbml::core::KineticLaw>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
+                let created =
+                    <biodivine_lib_sbml::core::KineticLaw>::new_empty(
+                        XmlWrapper::xml_element(&self.inner).document(),
+                    );
                 XmlChild::set_raw(&view, created.clone().into());
                 Ok(PyKineticLaw::from(created))
             }
@@ -11873,21 +3930,14 @@ impl PyReaction {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::name(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -11901,321 +3951,14 @@ impl PyReaction {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::meta_id(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -12223,10 +3966,7 @@ impl PyReaction {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -12241,184 +3981,19 @@ impl PyReaction {
             }
         }
     }
-
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::indices(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Reaction as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Reaction as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Reaction as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Reaction as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Reaction as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Reaction as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyReaction> {
-        <biodivine_lib_sbml::core::Reaction as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyReaction::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Reaction({id})"),
-            None => "Reaction()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;species&#62;` element of the SBML core specification.
-#[pyclass(name = "Species", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PySpecies {
-    pub(crate) inner: biodivine_lib_sbml::core::Species,
-}
+sbml_class! {
+    PySpecies, biodivine_lib_sbml::core::Species, "Species",
+    "The `&#60;species&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PySpecies {
-    type Rust = biodivine_lib_sbml::core::Species;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Species'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Species> for PySpecies {
-    fn from(inner: biodivine_lib_sbml::core::Species) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PySpecies {
     /// Creates a detached `<Species>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PySpecies {
-        PySpecies::from(biodivine_lib_sbml::core::Species::new_empty(
-            document.rust_document().clone(),
-        ))
+        PySpecies::from(biodivine_lib_sbml::core::Species::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -12428,11 +4003,7 @@ impl PySpecies {
         let document = document.rust_document().clone();
         let id = SId::try_from(id).map_err(value_err)?;
         let compartment = SId::try_from(compartment).map_err(value_err)?;
-        Ok(PySpecies::from(biodivine_lib_sbml::core::Species::new(
-            document,
-            &id,
-            &compartment,
-        )))
+        Ok(PySpecies::from(biodivine_lib_sbml::core::Species::new(document, &id, &compartment)))
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -12507,8 +4078,7 @@ impl PySpecies {
     /// The `initial_concentration` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn initial_concentration(&self) -> PyResult<Option<f64>> {
-        let value =
-            XmlProperty::get_checked(&self.inner.initial_concentration()).map_err(value_err)?;
+        let value = XmlProperty::get_checked(&self.inner.initial_concentration()).map_err(value_err)?;
         Ok(value)
     }
 
@@ -12553,8 +4123,7 @@ impl PySpecies {
     /// The `has_only_substance_units` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn has_only_substance_units(&self) -> PyResult<Option<bool>> {
-        let value =
-            XmlProperty::get_checked(&self.inner.has_only_substance_units()).map_err(value_err)?;
+        let value = XmlProperty::get_checked(&self.inner.has_only_substance_units()).map_err(value_err)?;
         Ok(value)
     }
 
@@ -12575,8 +4144,7 @@ impl PySpecies {
     /// The `boundary_condition` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn boundary_condition(&self) -> PyResult<Option<bool>> {
-        let value =
-            XmlProperty::get_checked(&self.inner.boundary_condition()).map_err(value_err)?;
+        let value = XmlProperty::get_checked(&self.inner.boundary_condition()).map_err(value_err)?;
         Ok(value)
     }
 
@@ -12680,9 +4248,7 @@ impl PySpecies {
     fn create_outward_binding_sites(&self) -> PyResult<PySbmlList> {
         let view = self.inner.outward_binding_sites();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyOutwardBindingSite>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PyOutwardBindingSite>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -12691,9 +4257,7 @@ impl PySpecies {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyOutwardBindingSite>(XmlList::from(
-                    created,
-                )))
+                Ok(PySbmlList::new::<PyOutwardBindingSite>(XmlList::from(created)))
             }
         }
     }
@@ -12717,9 +4281,7 @@ impl PySpecies {
     fn create_species_features(&self) -> PyResult<PySbmlList> {
         let view = self.inner.species_features();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyAbstractSpeciesFeature>(XmlList::from(
-                existing,
-            ))),
+            Some(existing) => Ok(PySbmlList::new::<PyAbstractSpeciesFeature>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -12728,9 +4290,7 @@ impl PySpecies {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyAbstractSpeciesFeature>(XmlList::from(
-                    created,
-                )))
+                Ok(PySbmlList::new::<PyAbstractSpeciesFeature>(XmlList::from(created)))
             }
         }
     }
@@ -12738,21 +4298,14 @@ impl PySpecies {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::name(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -12766,320 +4319,14 @@ impl PySpecies {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::meta_id(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::sbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -13087,10 +4334,7 @@ impl PySpecies {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -13105,187 +4349,19 @@ impl PySpecies {
             }
         }
     }
-
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::indices(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Species as biodivine_lib_sbml::core::SBase>::cbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Species as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Species as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Species as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Species as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Species as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PySpecies> {
-        <biodivine_lib_sbml::core::Species as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PySpecies::from)
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Species({id})"),
-            None => "Species()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;speciesReference&#62;` element of the SBML core specification.
-#[pyclass(
-    name = "SpeciesReference",
-    module = "biodivine_sys.sbml",
-    from_py_object
-)]
-#[derive(Debug, Clone)]
-pub struct PySpeciesReference {
-    pub(crate) inner: biodivine_lib_sbml::core::SpeciesReference,
-}
+sbml_class! {
+    PySpeciesReference, biodivine_lib_sbml::core::SpeciesReference, "SpeciesReference",
+    "The `&#60;speciesReference&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PySpeciesReference {
-    type Rust = biodivine_lib_sbml::core::SpeciesReference;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'SpeciesReference'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::SpeciesReference> for PySpeciesReference {
-    fn from(inner: biodivine_lib_sbml::core::SpeciesReference) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PySpeciesReference {
     /// Creates a detached `<SpeciesReference>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PySpeciesReference {
-        PySpeciesReference::from(biodivine_lib_sbml::core::SpeciesReference::new_empty(
-            document.rust_document().clone(),
-        ))
+        PySpeciesReference::from(biodivine_lib_sbml::core::SpeciesReference::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -13294,9 +4370,7 @@ impl PySpeciesReference {
     fn new(document: &PyDocument, species: &str, constant: bool) -> PyResult<PySpeciesReference> {
         let document = document.rust_document().clone();
         let species = SId::try_from(species).map_err(value_err)?;
-        Ok(PySpeciesReference::from(
-            biodivine_lib_sbml::core::SpeciesReference::new(document, &species, constant),
-        ))
+        Ok(PySpeciesReference::from(biodivine_lib_sbml::core::SpeciesReference::new(document, &species, constant)))
     }
 
     /// The `stoichiometry` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -13358,9 +4432,7 @@ impl PySpeciesReference {
     fn create_species_type_component_maps(&self) -> PyResult<PySbmlList> {
         let view = self.inner.species_type_component_maps();
         match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PySpeciesTypeComponentMapInProduct>(
-                XmlList::from(existing),
-            )),
+            Some(existing) => Ok(PySbmlList::new::<PySpeciesTypeComponentMapInProduct>(XmlList::from(existing))),
             None => {
                 let name = view.qualified_name(true).map_err(value_err)?;
                 let element = XmlWrapper::xml_element(&self.inner)
@@ -13369,9 +4441,7 @@ impl PySpeciesReference {
                     .create_element(name);
                 let created = XmlElement::new(element);
                 XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PySpeciesTypeComponentMapInProduct>(
-                    XmlList::from(created),
-                ))
+                Ok(PySbmlList::new::<PySpeciesTypeComponentMapInProduct>(XmlList::from(created)))
             }
         }
     }
@@ -13379,22 +4449,14 @@ impl PySpeciesReference {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -13411,22 +4473,14 @@ impl PySpeciesReference {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -13438,260 +4492,6 @@ impl PySpeciesReference {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
-    }
-
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::meta_id(&self.inner);
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::annotation(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
     }
 
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
@@ -13723,116 +4523,6 @@ impl PySpeciesReference {
                 Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
             }
         }
-    }
-
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::indices(&self.inner))
-            .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::indices(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::SpeciesReference as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner);
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::SpeciesReference as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::SpeciesReference as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::SpeciesReference as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::SpeciesReference as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::SpeciesReference as SbmlObject>::matches_element(
-            &XmlElement::new(element.rust_element().clone()),
-        )
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PySpeciesReference> {
-        <biodivine_lib_sbml::core::SpeciesReference as SbmlObject>::try_from_element(
-            XmlElement::new(element.rust_element().clone()),
-        )
-        .map(PySpeciesReference::from)
     }
 
     /// The `species` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -13882,60 +4572,19 @@ impl PySpeciesReference {
         }
         Ok(())
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("SpeciesReference({id})"),
-            None => "SpeciesReference()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;trigger&#62;` element of the SBML core specification.
-#[pyclass(name = "Trigger", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyTrigger {
-    pub(crate) inner: biodivine_lib_sbml::core::Trigger,
-}
+sbml_class! {
+    PyTrigger, biodivine_lib_sbml::core::Trigger, "Trigger",
+    "The `&#60;trigger&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyTrigger {
-    type Rust = biodivine_lib_sbml::core::Trigger;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Trigger'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Trigger> for PyTrigger {
-    fn from(inner: biodivine_lib_sbml::core::Trigger) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyTrigger {
     /// Creates a detached `<Trigger>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyTrigger {
-        PyTrigger::from(biodivine_lib_sbml::core::Trigger::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyTrigger::from(biodivine_lib_sbml::core::Trigger::new_empty(document.rust_document().clone()))
     }
 
     /// The `new` constructor of the Rust API.
@@ -13943,11 +4592,7 @@ impl PyTrigger {
     #[pyo3(signature = (document, persistent, initial_value))]
     fn new(document: &PyDocument, persistent: bool, initial_value: bool) -> PyResult<PyTrigger> {
         let document = document.rust_document().clone();
-        Ok(PyTrigger::from(biodivine_lib_sbml::core::Trigger::new(
-            document,
-            persistent,
-            initial_value,
-        )))
+        Ok(PyTrigger::from(biodivine_lib_sbml::core::Trigger::new(document, persistent, initial_value)))
     }
 
     /// The `initial_value` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -14023,20 +4668,14 @@ impl PyTrigger {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::id(&self.inner);
+        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -14053,21 +4692,14 @@ impl PyTrigger {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::name(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -14081,320 +4713,14 @@ impl PyTrigger {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::meta_id(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::sbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::notes(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view =
-            <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view =
-            <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -14402,10 +4728,7 @@ impl PyTrigger {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -14421,129 +4744,6 @@ impl PyTrigger {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::indices(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Trigger as biodivine_lib_sbml::core::SBase>::cbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::Trigger as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Trigger as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::Trigger as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Trigger as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Trigger as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyTrigger> {
-        <biodivine_lib_sbml::core::Trigger as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyTrigger::from)
-    }
-
     /// Creates a detached `<Trigger>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyTrigger {
@@ -14551,60 +4751,19 @@ impl PyTrigger {
             document.rust_document().clone(),
         ))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Trigger({id})"),
-            None => "Trigger()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;unit&#62;` element of the SBML core specification: one base unit raised to an exponent and scaled, the item of a `UnitDefinition` list.
-#[pyclass(name = "Unit", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyUnit {
-    pub(crate) inner: biodivine_lib_sbml::core::Unit,
-}
+sbml_class! {
+    PyUnit, biodivine_lib_sbml::core::Unit, "Unit",
+    "The `&#60;unit&#62;` element of the SBML core specification: one base unit raised to an exponent and scaled, the item of a `UnitDefinition` list.",
+    sbase: standard,
 
-impl PySbmlClass for PyUnit {
-    type Rust = biodivine_lib_sbml::core::Unit;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'Unit'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::Unit> for PyUnit {
-    fn from(inner: biodivine_lib_sbml::core::Unit) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyUnit {
     /// Creates a detached `<Unit>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyUnit {
-        PyUnit::from(biodivine_lib_sbml::core::Unit::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyUnit::from(biodivine_lib_sbml::core::Unit::new_empty(document.rust_document().clone()))
     }
 
     /// The `kind` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`, and so does one the type cannot spell.
@@ -14625,9 +4784,7 @@ impl PyUnit {
         let view = self.inner.kind();
         match value {
             Some(value) => {
-                let value = BaseUnit::try_get(Some(value))
-                    .map_err(value_err)?
-                    .ok_or_else(|| value_err(format!("invalid value for `kind`: {value}")))?;
+                let value = BaseUnit::try_get(Some(value)).map_err(value_err)?.ok_or_else(|| value_err(format!("invalid value for `kind`: {value}")))?;
                 match XmlPropertyType::set(&value) {
                     Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
                     None => XmlProperty::clear(&view).map_err(value_err)?,
@@ -14704,18 +4861,14 @@ impl PyUnit {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::id(&self.inner),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::id(&self.inner);
+        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -14732,18 +4885,14 @@ impl PyUnit {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::name(&self.inner),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::name(&self.inner);
+        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -14757,323 +4906,14 @@ impl PyUnit {
         Ok(())
     }
 
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::meta_id(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::sbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::notes(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::annotation(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::annotation(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::replaced_elements(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::replaced_elements(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::replaced_by(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::replaced_by(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::changed_maths(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::uncertainties(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::uncertainty(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::uncertainty(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
-    }
-
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
     /// removing an item edits the document.
     #[getter]
     fn dimensions(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::dimensions(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
+        XmlChild::get_raw(&<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner))
+            .map(|list| PySbmlList::new::<PyDimension>(XmlList::from(list)))
     }
 
     /// Creates the `dimensions` child element if it does not exist and returns it as a list.
@@ -15081,9 +4921,7 @@ impl PyUnit {
     /// The list element is written with the namespace it needs, so creating the first item of a
     /// package list declares that package in the document.
     fn create_dimensions(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::dimensions(
-            &self.inner,
-        );
+        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::dimensions(&self.inner);
         match XmlChild::get_raw(&view) {
             Some(existing) => Ok(PySbmlList::new::<PyDimension>(XmlList::from(existing))),
             None => {
@@ -15099,127 +4937,6 @@ impl PyUnit {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::indices(
-            &self.inner,
-        );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::Unit as biodivine_lib_sbml::core::SBase>::cbo_term(
-            &self.inner,
-        );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str = <biodivine_lib_sbml::core::Unit as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::Unit as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> = <biodivine_lib_sbml::core::Unit as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::Unit as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::Unit as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyUnit> {
-        <biodivine_lib_sbml::core::Unit as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyUnit::from)
-    }
-
     /// Creates a detached `<Unit>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyUnit {
@@ -15227,60 +4944,19 @@ impl PyUnit {
             document.rust_document().clone(),
         ))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("Unit({id})"),
-            None => "Unit()".to_string(),
-        }
-    }
 }
 
-/// The `&#60;unitDefinition&#62;` element of the SBML core specification.
-#[pyclass(name = "UnitDefinition", module = "biodivine_sys.sbml", from_py_object)]
-#[derive(Debug, Clone)]
-pub struct PyUnitDefinition {
-    pub(crate) inner: biodivine_lib_sbml::core::UnitDefinition,
-}
+sbml_class! {
+    PyUnitDefinition, biodivine_lib_sbml::core::UnitDefinition, "UnitDefinition",
+    "The `&#60;unitDefinition&#62;` element of the SBML core specification.",
+    sbase: standard,
 
-impl PySbmlClass for PyUnitDefinition {
-    type Rust = biodivine_lib_sbml::core::UnitDefinition;
-    fn from_rust(item: Self::Rust) -> Self {
-        Self { inner: item }
-    }
-    fn into_rust(self) -> Self::Rust {
-        self.inner
-    }
-    fn extract_py(value: &Bound<'_, PyAny>) -> PyResult<Self> {
-        value.extract::<Self>().map_err(|_| {
-            pyo3::exceptions::PyTypeError::new_err("expected an object of class 'UnitDefinition'")
-        })
-    }
-}
-
-impl From<biodivine_lib_sbml::core::UnitDefinition> for PyUnitDefinition {
-    fn from(inner: biodivine_lib_sbml::core::UnitDefinition) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl PyUnitDefinition {
     /// Creates a detached `<UnitDefinition>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.
     #[staticmethod]
     fn new_empty(document: &PyDocument) -> PyUnitDefinition {
-        PyUnitDefinition::from(biodivine_lib_sbml::core::UnitDefinition::new_empty(
-            document.rust_document().clone(),
-        ))
+        PyUnitDefinition::from(biodivine_lib_sbml::core::UnitDefinition::new_empty(document.rust_document().clone()))
     }
 
     /// The `units` child, as a list of [`Unit`](biodivine_lib_sbml::Unit) objects.
@@ -15317,22 +4993,14 @@ impl PyUnitDefinition {
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::id(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::id(&self.inner);
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -15349,22 +5017,14 @@ impl PyUnitDefinition {
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
+        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::name(&self.inner)).map_err(value_err)?;
         Ok(value)
     }
 
     /// Sets the `name` attribute; `None` removes it.
     #[setter]
     fn set_name(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::name(
-                &self.inner,
-            );
+        let view = <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::name(&self.inner);
         match value {
             Some(value) => {
                 let value = value.to_string();
@@ -15376,271 +5036,6 @@ impl PyUnitDefinition {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
-    }
-
-    /// The `meta_id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn meta_id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(
-            &<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            ),
-        )
-        .map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `meta_id` attribute; `None` removes it.
-    #[setter]
-    fn set_meta_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::meta_id(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = MetaId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `sbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn sbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::sbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `sbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_sbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::sbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = SboTerm::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `notes` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `notes` is not SBML.
-    #[getter]
-    fn notes(&self) -> Option<PyElement> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            ),
-        )
-        .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `notes` child element if it does not exist and returns it.
-    fn create_notes(&self) -> PyResult<PyElement> {
-        let view =
-            <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::notes(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `annotation` child element, or `None` when it is absent.
-    ///
-    /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
-    /// `annotation` is not SBML.
-    #[getter]
-    fn annotation(&self) -> Option<PyElement> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::annotation(&self.inner))
-            .map(|it| PyElement::from(it.element().clone()))
-    }
-
-    /// Creates the `annotation` child element if it does not exist and returns it.
-    fn create_annotation(&self) -> PyResult<PyElement> {
-        let view = <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::annotation(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyElement::from(existing.element().clone())),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PyElement::from(created.element().clone()))
-            }
-        }
-    }
-
-    /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn replaced_elements(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner))
-            .map(|list| PySbmlList::new::<PyReplacedElement>(XmlList::from(list)))
-    }
-
-    /// Creates the `replaced_elements` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_replaced_elements(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::replaced_elements(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(
-                existing,
-            ))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyReplacedElement>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `replaced_by` child object, or `None` when it is absent.
-    #[getter]
-    fn replaced_by(&self) -> Option<PyReplacedBy> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner))
-            .map(|it| PyReplacedBy::from(<biodivine_lib_sbml::comp::ReplacedBy>::from(it)))
-    }
-
-    /// Creates the `replaced_by` child element if it does not exist and returns it.
-    fn create_replaced_by(&self) -> PyResult<PyReplacedBy> {
-        let view = <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::replaced_by(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyReplacedBy::from(
-                <biodivine_lib_sbml::comp::ReplacedBy>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::comp::ReplacedBy>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyReplacedBy::from(created))
-            }
-        }
-    }
-
-    /// The `changed_maths` child, as a list of [`ChangedMath`](biodivine_lib_sbml::ChangedMath) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn changed_maths(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner))
-            .map(|list| PySbmlList::new::<PyChangedMath>(XmlList::from(list)))
-    }
-
-    /// Creates the `changed_maths` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_changed_maths(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::changed_maths(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyChangedMath>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainties` child, as a list of [`Uncertainty`](biodivine_lib_sbml::Uncertainty) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn uncertainties(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner))
-            .map(|list| PySbmlList::new::<PyUncertainty>(XmlList::from(list)))
-    }
-
-    /// Creates the `uncertainties` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_uncertainties(&self) -> PyResult<PySbmlList> {
-        let view = <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::uncertainties(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyUncertainty>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `uncertainty` child object, or `None` when it is absent.
-    #[getter]
-    fn uncertainty(&self) -> Option<PyUncertainty> {
-        XmlChild::get_raw(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner))
-            .map(|it| PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty>::from(it)))
-    }
-
-    /// Creates the `uncertainty` child element if it does not exist and returns it.
-    fn create_uncertainty(&self) -> PyResult<PyUncertainty> {
-        let view = <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::uncertainty(&self.inner);
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PyUncertainty::from(
-                <biodivine_lib_sbml::distrib::Uncertainty>::from(existing),
-            )),
-            None => {
-                let created = <biodivine_lib_sbml::distrib::Uncertainty>::new_empty(
-                    XmlWrapper::xml_element(&self.inner).document(),
-                );
-                XmlChild::set_raw(&view, created.clone().into());
-                Ok(PyUncertainty::from(created))
-            }
-        }
     }
 
     /// The `dimensions` child, as a list of [`Dimension`](biodivine_lib_sbml::Dimension) objects.
@@ -15674,147 +5069,11 @@ impl PyUnitDefinition {
         }
     }
 
-    /// The `indices` child, as a list of [`Index`](biodivine_lib_sbml::Index) objects.
-    ///
-    /// The list is a view of the document: reading an item reads the element, and appending or
-    /// removing an item edits the document.
-    #[getter]
-    fn indices(&self) -> Option<PySbmlList> {
-        XmlChild::get_raw(
-            &<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            ),
-        )
-        .map(|list| PySbmlList::new::<PyIndex>(XmlList::from(list)))
-    }
-
-    /// Creates the `indices` child element if it does not exist and returns it as a list.
-    ///
-    /// The list element is written with the namespace it needs, so creating the first item of a
-    /// package list declares that package in the document.
-    fn create_indices(&self) -> PyResult<PySbmlList> {
-        let view =
-            <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::indices(
-                &self.inner,
-            );
-        match XmlChild::get_raw(&view) {
-            Some(existing) => Ok(PySbmlList::new::<PyIndex>(XmlList::from(existing))),
-            None => {
-                let name = view.qualified_name(true).map_err(value_err)?;
-                let element = XmlWrapper::xml_element(&self.inner)
-                    .element()
-                    .document()
-                    .create_element(name);
-                let created = XmlElement::new(element);
-                XmlChild::set_raw(&view, created.clone());
-                Ok(PySbmlList::new::<PyIndex>(XmlList::from(created)))
-            }
-        }
-    }
-
-    /// The `cbo_term` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn cbo_term(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::cbo_term(&self.inner)).map_err(value_err)?;
-        Ok(value)
-    }
-
-    /// Sets the `cbo_term` attribute; `None` removes it.
-    #[setter]
-    fn set_cbo_term(&self, value: Option<&str>) -> PyResult<()> {
-        let view =
-            <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::cbo_term(
-                &self.inner,
-            );
-        match value {
-            Some(value) => {
-                let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `<sbml>` container of the document this object belongs to.
-    #[getter]
-    fn sbml_root(&self) -> PySbml {
-        PySbml::from(
-            Sbml::try_for_child_element(XmlWrapper::xml_element(&self.inner))
-                .expect("an object of a document has a container"),
-        )
-    }
-
-    /// The local name of the element this type recognizes.
-    #[classattr]
-    const ELEMENT_NAME: &'static str =
-        <biodivine_lib_sbml::core::UnitDefinition as SbmlObject>::ELEMENT_NAME;
-
-    /// The namespace of the element this type recognizes, as a `(prefix, url)` pair.
-    #[classattr]
-    const ELEMENT_NAMESPACE: (&'static str, &'static str) =
-        <biodivine_lib_sbml::core::UnitDefinition as SbmlObject>::ELEMENT_NAMESPACE;
-
-    /// The `xsi:type` value that tells this type apart from a sibling, or `None`.
-    #[classattr]
-    const XSI_TYPE: Option<&'static str> =
-        <biodivine_lib_sbml::core::UnitDefinition as SbmlObject>::XSI_TYPE;
-
-    /// Every local name this type recognizes.
-    #[staticmethod]
-    fn element_names() -> Vec<&'static str> {
-        <biodivine_lib_sbml::core::UnitDefinition as SbmlObject>::element_names().to_vec()
-    }
-
-    /// Whether `element` is an element of this type (name, namespace and `xsi:type`).
-    #[staticmethod]
-    fn matches_element(element: &PyElement) -> bool {
-        <biodivine_lib_sbml::core::UnitDefinition as SbmlObject>::matches_element(&XmlElement::new(
-            element.rust_element().clone(),
-        ))
-    }
-
-    /// Whether this object is a valid element of its declared type.
-    fn is_element(&self) -> bool {
-        SbmlObject::is_element(&self.inner)
-    }
-
-    /// This type's view of `element`, or `None` when the element is not of this type.
-    ///
-    /// This is the checked conversion: it is what turns a raw XML element (or the element of
-    /// another object) into a typed object, and it answers `None` instead of guessing.
-    #[staticmethod]
-    fn try_from_element(element: &PyElement) -> Option<PyUnitDefinition> {
-        <biodivine_lib_sbml::core::UnitDefinition as SbmlObject>::try_from_element(XmlElement::new(
-            element.rust_element().clone(),
-        ))
-        .map(PyUnitDefinition::from)
-    }
-
     /// Creates a detached `<UnitDefinition>` element of `document` (the `XmlDefault` constructor).
     #[staticmethod]
     fn default(document: &PyDocument) -> PyUnitDefinition {
-        PyUnitDefinition::from(
-            <biodivine_lib_sbml::core::UnitDefinition as XmlDefault>::default(
-                document.rust_document().clone(),
-            ),
-        )
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[getter]
-    fn element(&self) -> PyElement {
-        PyElement::from(XmlWrapper::xml_element(&self.inner).element().clone())
-    }
-
-    fn __repr__(&self) -> String {
-        let id = XmlWrapper::xml_element(&self.inner).get_attribute("id");
-        match id {
-            Some(id) => format!("UnitDefinition({id})"),
-            None => "UnitDefinition()".to_string(),
-        }
+        PyUnitDefinition::from(<biodivine_lib_sbml::core::UnitDefinition as XmlDefault>::default(
+            document.rust_document().clone(),
+        ))
     }
 }

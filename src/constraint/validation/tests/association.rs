@@ -20,14 +20,39 @@ fn violated_spec_rules(document: &Sbml) -> Vec<String> {
 
 #[test]
 fn check_fbc_21103() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_21103.xml").unwrap();
+    let source = super::example_fbc_with(&[
+        (
+            r#"fbc:coefficient="1" fbc:reaction="ATPPROD""#,
+            r#"fbc:coefficient="INF" fbc:reaction="ATPPROD""#,
+        ),
+        (
+            r#"<fbc:geneProductRef fbc:geneProduct="g2"/>
+                        <fbc:geneProductRef fbc:geneProduct="g3"/>"#,
+            r#"<fbc:geneProductRef fbc:geneProduct="g2"/>"#,
+        ),
+    ]);
+    let doc = Sbml::read_str(&source).unwrap();
 
     assert_eq!(violated_spec_rules(&doc), vec!["fbc-21103".to_string()]);
 }
 
 #[test]
 fn check_fbc_20908() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20908.xml").unwrap();
+    let source = super::example_fbc_with(&[
+        (
+            r#"fbc:coefficient="1" fbc:reaction="ATPPROD""#,
+            r#"fbc:coefficient="INF" fbc:reaction="ATPPROD""#,
+        ),
+        (
+            r#"<fbc:and>
+                        <fbc:geneProductRef fbc:geneProduct="g1"/>
+                        <fbc:geneProductRef fbc:geneProduct="g4"/>"#,
+            r#"<fbc:and>
+                        <fbc:geneProductRef fbc:geneProduct="mM"/>
+                        <fbc:geneProductRef fbc:geneProduct="g4"/>"#,
+        ),
+    ]);
+    let doc = Sbml::read_str(&source).unwrap();
 
     assert_eq!(violated_spec_rules(&doc), vec!["fbc-20908".to_string()]);
 }
@@ -194,6 +219,7 @@ fn an_association_with_two_operands_of_the_same_kind_is_reported() {
 /// pins.
 #[test]
 fn a_stray_child_is_reported_under_the_rule_of_its_namespace() {
+    // The local variant stays: the assertions below compare the exact report, not a set of ids.
     fn rules_of(list_of_gene_products: &str, reaction_body: &str) -> Vec<String> {
         let document = format!(
             r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"

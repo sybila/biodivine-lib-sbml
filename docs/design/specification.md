@@ -51,11 +51,11 @@ rule with its status.
 Typing a package does not mean validating it. The object model of a package is the set of its
 elements with typed accessors, and it is what makes a document's package content readable as objects;
 the package's *rules* are a separate body of work. Which of them the crate checks is a per-package
-list with a reason per rule rather than a rule of thumb: `comp`, for example, reports 59 of its 101
-rules - the attribute sets, the data types the package defines, the content models, the single target
-each pointing class names, and the resolution of a submodel's `modelRef` against the models the
-document defines - and its own page groups the other 42 by what each would need, from rules no XML
-document can violate to the twelve that need the composed model the package describes. [The package
+list with a reason per rule rather than a rule of thumb: `comp`, for example, reports the rules its
+typed checks cover - the attribute sets, the data types the package defines, the content models, the
+single target each pointing class names, and the resolution of a submodel's `modelRef` against the
+models the document defines - and its own page groups the rest by what each would need, from rules no
+XML document can violate to those that need the composed model the package describes. [The package
 coverage page](crate::documentation::package_coverage) counts both numbers for every package, and the
 generated [rule coverage page](crate::documentation::rule_coverage) lists every rule with the reason
 it is not reported.

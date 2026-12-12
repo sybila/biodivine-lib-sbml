@@ -1,6 +1,5 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::{apply_rule_10311, apply_rule_10313, SbmlValidable};
 use crate::core::{MetaId, Parameter, SId};
 use crate::xml::{OptionalXmlProperty, XmlProperty, XmlWrapper};
@@ -26,5 +25,3 @@ impl SbmlValidable for Parameter {
         Ok(())
     }
 }
-
-impl CanTypeCheck for Parameter {}

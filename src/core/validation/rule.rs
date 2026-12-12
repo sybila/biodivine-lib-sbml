@@ -1,6 +1,5 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::SbmlValidable;
 use crate::core::{AbstractRule, MetaId, Rule, RuleTypes, SId};
 use crate::xml::{OptionalXmlChild, XmlList, XmlProperty, XmlWrapper};
@@ -24,8 +23,6 @@ impl SbmlValidable for AbstractRule {
         Ok(())
     }
 }
-
-impl CanTypeCheck for AbstractRule {}
 
 impl AbstractRule {
     /// ### Rule 10304

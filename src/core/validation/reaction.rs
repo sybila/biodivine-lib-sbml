@@ -1,8 +1,7 @@
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{uses_modelled_package_version, NS_FBC};
+use crate::constants::namespaces::NS_FBC;
 use crate::constraint::FbcReaction;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
 use crate::core::validation::{
     apply_rule_10311, apply_rule_10313, validate_list_of_objects, SbmlValidable,
 };
@@ -55,44 +54,6 @@ impl SbmlValidable for Reaction {
     }
 }
 
-impl CanTypeCheck for Reaction {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        // An FBC reaction is this element seen through a narrower wrapper. It reports the element
-        // itself (and, instead of the element, its `geneProductAssociation` when it has one), so
-        // the report happens in exactly one of the two implementations: see
-        // `GraphicalObject::type_check` in `crate::layout` for the same arrangement.
-        let fbc_reaction = (self.sbml_root().declares_package(NS_FBC)
-            && uses_modelled_package_version(self.xml_element(), NS_FBC))
-        .then(|| FbcReaction::try_cast_from_super(self))
-        .flatten();
-        if fbc_reaction.is_none() {
-            issues.extend(type_check_problems(self.xml_element()));
-        }
-
-        if let Some(list_of_reactants) = self.reactants().get() {
-            type_check_of_list(&list_of_reactants, issues, check)?;
-        }
-        if let Some(list_of_products) = self.products().get() {
-            type_check_of_list(&list_of_products, issues, check)?;
-        }
-        if let Some(list_of_modifiers) = self.modifiers().get() {
-            type_check_of_list(&list_of_modifiers, issues, check)?;
-        }
-        if let Some(kinetic_law) = self.kinetic_law().get() {
-            kinetic_law.type_check(issues, check)?;
-        }
-        if let Some(fbc_reaction) = fbc_reaction {
-            fbc_reaction.type_check(issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for SpeciesReference {
     fn validate_object(
         &self,
@@ -105,21 +66,6 @@ impl SbmlValidable for SpeciesReference {
         validate_sbase(self, issues, identifiers, meta_ids);
         if let Some(list_of_maps) = self.species_type_component_maps().get() {
             validate_list_of_objects(&list_of_maps, issues, identifiers, meta_ids, check)?;
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for SpeciesReference {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if let Some(list_of_maps) = self.species_type_component_maps().get() {
-            type_check_of_list(&list_of_maps, issues, check)?;
         }
         Ok(())
     }
@@ -138,8 +84,6 @@ impl SbmlValidable for ModifierSpeciesReference {
         Ok(())
     }
 }
-
-impl CanTypeCheck for ModifierSpeciesReference {}
 
 impl SbmlValidable for KineticLaw {
     fn validate_object(
@@ -164,22 +108,6 @@ impl SbmlValidable for KineticLaw {
         }
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for KineticLaw {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-
-        if let Some(list_of_local_parameters) = self.local_parameters().get() {
-            type_check_of_list(&list_of_local_parameters, issues, check)?;
         }
         Ok(())
     }
@@ -236,5 +164,3 @@ impl SbmlValidable for LocalParameter {
         Ok(())
     }
 }
-
-impl CanTypeCheck for LocalParameter {}

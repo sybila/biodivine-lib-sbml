@@ -1,10 +1,9 @@
 use crate::cancellation::CancellationCheck;
-use crate::core::sbase::SbmlUtils;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::CanTypeCheck;
 use crate::core::validation::SbmlValidable;
-use crate::core::{Compartment, MetaId, Model, SId};
+use crate::core::{MetaId, Model, SId};
 use crate::qual::QualitativeSpecies;
+use crate::validation::check_reference;
 use crate::xml::{XmlProperty, XmlWrapper};
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -32,24 +31,22 @@ impl SbmlValidable for QualitativeSpecies {
     }
 }
 
-impl CanTypeCheck for QualitativeSpecies {}
-
 fn apply_rule_qual_20308(
     element: &QualitativeSpecies,
     issues: &mut Vec<SbmlIssue>,
     compartment: SId,
 ) {
-    // The tag-name test is the same one `find_by_sid`'s unchecked cast needs: the identifier may
-    // belong to an object of another class, and the rule asks for a Compartment specifically.
-    let Some(comp) = element.find_by_sid::<Compartment>(&compartment) else {
-        let message = "Attribute [compartment] does not refer to an existing Compartment element!";
-        issues.push(SbmlIssue::new("qual-20308", element, message));
-        return;
-    };
-    if comp.xml_element().tag_name() != "compartment" {
-        let message = "Attribute [compartment] does not refer to an existing Compartment element!";
-        issues.push(SbmlIssue::new("qual-20308", element, message));
-    }
+    // The rule asks for a Compartment specifically: an identifier that belongs to an object of
+    // another class is as much a violation as one that belongs to nothing.
+    check_reference(
+        element,
+        compartment.as_str(),
+        "id",
+        &["compartment"],
+        "qual-20308",
+        "Attribute [compartment] does not refer to an existing Compartment element!",
+        issues,
+    );
 }
 
 fn apply_rule_qual_20309(element: &QualitativeSpecies, issues: &mut Vec<SbmlIssue>) {

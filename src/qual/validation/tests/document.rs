@@ -21,15 +21,7 @@ fn rules(document: &str) -> Vec<String> {
 
 /// A Level 3 Version 1 document with the given body inside its model, declaring the package.
 fn document(body: &str) -> String {
-    format!(
-        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
-                xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
-                level="3" version="1" qual:required="true">
-             <model>
-               {body}
-             </model>
-           </sbml>"#
-    )
+    crate::test_support::l3_document(&[("qual", "true")], body)
 }
 
 /// A compartment with the given id, one of the core classes the rule names.

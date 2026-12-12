@@ -1,7 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::sbase::SbmlUtils;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
 use crate::core::validation::{
     matches_sid_pattern, matches_xml_id_pattern, validate_list_of_objects, SbmlValidable,
 };
@@ -10,6 +9,7 @@ use crate::layout::{
     CompartmentGlyph, GeneralGlyph, GraphicalObject, Layout, ReactionGlyph, ReferenceGlyph,
     SpeciesGlyph, SpeciesReferenceGlyph, TextGlyph,
 };
+use crate::validation::{check_reference, check_reference_with_message};
 use crate::xml::{
     OptionalSbmlProperty, OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, XmlChild,
     XmlElement, XmlProperty, XmlSubtype, XmlWrapper,
@@ -88,41 +88,6 @@ impl SbmlValidable for Layout {
     }
 }
 
-impl CanTypeCheck for Layout {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.dimensions().get_raw().is_some() {
-            self.dimensions().get().type_check(issues, check)?;
-        }
-
-        if let Some(list_of_compartment_glyphs) = self.compartment_glyphs().get() {
-            type_check_of_list(&list_of_compartment_glyphs, issues, check)?;
-        }
-
-        if let Some(list_of_additional_graph_obj) = self.additional_graph_obj().get() {
-            type_check_of_list(&list_of_additional_graph_obj, issues, check)?;
-        }
-
-        if let Some(list_of_species_glyphs) = self.species_glyphs().get() {
-            type_check_of_list(&list_of_species_glyphs, issues, check)?;
-        }
-
-        if let Some(list_of_reaction_glyphs) = self.reaction_glyphs().get() {
-            type_check_of_list(&list_of_reaction_glyphs, issues, check)?;
-        }
-
-        if let Some(list_of_text_glyphs) = self.text_glyphs().get() {
-            type_check_of_list(&list_of_text_glyphs, issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for CompartmentGlyph {
     fn validate_object(
         &self,
@@ -148,15 +113,15 @@ impl SbmlValidable for CompartmentGlyph {
 
         if let Some(raw) = compartment.get_raw() {
             apply_sid_ref_syntax(&raw, "layout-20507", "compartment", self, issues);
-            let found = self.find_element_by_attribute("id", raw.as_str());
-            if !found
-                .as_ref()
-                .is_some_and(|it| it.tag_name() == "compartment")
-            {
-                let message =
-                    "Attribute [compartment] does not refer to an existing Compartment element!";
-                issues.push(SbmlIssue::new("layout-20508", self.xml_element(), message));
-            }
+            let found = check_reference(
+                self,
+                raw.as_str(),
+                "id",
+                &["compartment"],
+                "layout-20508",
+                "Attribute [compartment] does not refer to an existing Compartment element!",
+                issues,
+            );
 
             // The same-element rule asks about two elements, so it is only asked when both
             // attributes hold values the crate can read: a value that is not a readable
@@ -173,22 +138,6 @@ impl SbmlValidable for CompartmentGlyph {
                     issues,
                 );
             }
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for CompartmentGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
         }
         Ok(())
     }
@@ -222,11 +171,15 @@ impl SbmlValidable for SpeciesGlyph {
             // The rule names the element type the reference must have (`layout-20608`: "must be
             // of the id of an existing Species in the Model"), so an id that belongs to an
             // element of another type is as much a violation as an id that belongs to nothing.
-            let found = self.find_element_by_attribute("id", raw.as_str());
-            if !found.as_ref().is_some_and(|it| it.tag_name() == "species") {
-                let message = "Attribute [species] does not refer to an existing Species element!";
-                issues.push(SbmlIssue::new("layout-20608", self.xml_element(), message));
-            }
+            let found = check_reference(
+                self,
+                raw.as_str(),
+                "id",
+                &["species"],
+                "layout-20608",
+                "Attribute [species] does not refer to an existing Species element!",
+                issues,
+            );
 
             if let Some(metaid_ref) = metaid_ref.get() {
                 let element = found.map(|it| Species::from(it.clone()));
@@ -239,22 +192,6 @@ impl SbmlValidable for SpeciesGlyph {
                     issues,
                 );
             }
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for SpeciesGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
         }
         Ok(())
     }
@@ -289,12 +226,15 @@ impl SbmlValidable for ReactionGlyph {
 
         if let Some(raw) = reaction.get_raw() {
             apply_sid_ref_syntax(&raw, "layout-20707", "reaction", self, issues);
-            let found = self.find_element_by_attribute("id", raw.as_str());
-            if !found.as_ref().is_some_and(|it| it.tag_name() == "reaction") {
-                let message =
-                    "Attribute [reaction] does not refer to an existing Reaction element!";
-                issues.push(SbmlIssue::new("layout-20708", self.xml_element(), message));
-            }
+            let found = check_reference(
+                self,
+                raw.as_str(),
+                "id",
+                &["reaction"],
+                "layout-20708",
+                "Attribute [reaction] does not refer to an existing Reaction element!",
+                issues,
+            );
 
             if let Some(metaid_ref) = metaid_ref.get() {
                 let element = found.map(|it| Reaction::from(it.clone()));
@@ -316,30 +256,6 @@ impl SbmlValidable for ReactionGlyph {
             meta_ids,
             check,
         )?;
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for ReactionGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-
-        if let Some(curve) = self.curve().get() {
-            curve.type_check(issues, check)?;
-        }
-
-        if self.species_reference_glyphs().get_raw().is_some() {
-            type_check_of_list(&self.species_reference_glyphs().get(), issues, check)?;
-        }
         Ok(())
     }
 }
@@ -383,13 +299,14 @@ impl SbmlValidable for SpeciesReferenceGlyph {
             // decides, and the message says which of the two cases it is: an id that names
             // nothing and an id that names something of another type are different modelling
             // mistakes.
-            let found = self.find_element_by_attribute("id", raw.as_str());
-            let found_name = found.as_ref().map(|it| it.tag_name());
-            if !matches!(
-                found_name.as_deref(),
-                Some("speciesReference" | "modifierSpeciesReference")
-            ) {
-                let message = match found_name {
+            let found = check_reference_with_message(
+                self,
+                raw.as_str(),
+                "id",
+                &["speciesReference", "modifierSpeciesReference"],
+                "layout-21008",
+                |raw, found_tag| {
+                    match found_tag {
                     Some(found_name) => format!(
                         "The value of the attribute [speciesReference] of a <speciesReferenceGlyph> \
                          must be the identifier of an existing <speciesReference> or \
@@ -402,9 +319,10 @@ impl SbmlValidable for SpeciesReferenceGlyph {
                          <modifierSpeciesReference> object of the enclosing <model>; \
                          '{raw}' is the identifier of no element of the document."
                     ),
-                };
-                issues.push(SbmlIssue::new("layout-21008", self.xml_element(), message));
-            }
+                }
+                },
+                issues,
+            );
 
             if let Some(metaid_ref) = metaid_ref.get() {
                 let element = found.map(|it| SpeciesReference::from(it.clone()));
@@ -426,35 +344,15 @@ impl SbmlValidable for SpeciesReferenceGlyph {
         // attribute is the type check's report (the required-attribute rule of the class).
         if let Some(raw) = species_glyph.get_raw() {
             apply_sid_ref_syntax(&raw, "layout-21010", "speciesGlyph", self, issues);
-            let found = self.find_element_by_attribute("id", raw.as_str());
-            if !found
-                .as_ref()
-                .is_some_and(|it| it.tag_name() == "speciesGlyph")
-            {
-                let message =
-                    "Attribute [speciesGlyph] does not refer to an existing SpeciesGlyph element!";
-                issues.push(SbmlIssue::new("layout-21011", self.xml_element(), message));
-            }
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for SpeciesReferenceGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-
-        if let Some(curve) = self.curve().get() {
-            curve.type_check(issues, check)?;
+            check_reference(
+                self,
+                raw.as_str(),
+                "id",
+                &["speciesGlyph"],
+                "layout-21011",
+                "Attribute [speciesGlyph] does not refer to an existing SpeciesGlyph element!",
+                issues,
+            );
         }
         Ok(())
     }
@@ -492,10 +390,15 @@ impl SbmlValidable for GeneralGlyph {
         // shape the glyphs with a typed target use.
         if let Some(raw) = reference.get_raw() {
             apply_sid_ref_syntax(&raw, "layout-20807", "reference", self, issues);
-            if self.find_element_by_attribute("id", raw.as_str()).is_none() {
-                let message = "Attribute [reference] does not refer to an existing element!";
-                issues.push(SbmlIssue::new("layout-20808", self.xml_element(), message));
-            }
+            check_reference(
+                self,
+                raw.as_str(),
+                "id",
+                &[],
+                "layout-20808",
+                "Attribute [reference] does not refer to an existing element!",
+                issues,
+            );
         }
 
         if let (Some(metaid_ref), Some(reference)) = (metaid_ref.get(), reference.get()) {
@@ -521,34 +424,6 @@ impl SbmlValidable for GeneralGlyph {
                 meta_ids,
                 check,
             )?;
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for GeneralGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-
-        if let Some(curve) = self.curve().get() {
-            curve.type_check(issues, check)?;
-        }
-
-        if let Some(list_of_sub_glyphs) = self.sub_glyphs().get() {
-            type_check_of_list(&list_of_sub_glyphs, issues, check)?;
-        }
-
-        if let Some(list_of_reference_glyphs) = self.reference_glyphs().get() {
-            type_check_of_list(&list_of_reference_glyphs, issues, check)?;
         }
         Ok(())
     }
@@ -586,10 +461,15 @@ impl SbmlValidable for ReferenceGlyph {
         // `layout-21108` demands that it name an element of the model, any element.
         if let Some(raw) = reference.get_raw() {
             apply_sid_ref_syntax(&raw, "layout-21107", "reference", self, issues);
-            if self.find_element_by_attribute("id", raw.as_str()).is_none() {
-                let message = "Attribute [reference] does not refer to an existing element!";
-                issues.push(SbmlIssue::new("layout-21108", self.xml_element(), message));
-            }
+            check_reference(
+                self,
+                raw.as_str(),
+                "id",
+                &[],
+                "layout-21108",
+                "Attribute [reference] does not refer to an existing element!",
+                issues,
+            );
         }
 
         if let (Some(metaid_ref), Some(reference)) = (metaid_ref.get(), reference.get()) {
@@ -611,36 +491,15 @@ impl SbmlValidable for ReferenceGlyph {
         // the type check's report (the required-attribute rule of the class).
         if let Some(raw) = glyph.get_raw() {
             apply_sid_ref_syntax(&raw, "layout-21110", "glyph", self, issues);
-            let found = self.find_element_by_attribute("id", raw.as_str());
-            if !found
-                .as_ref()
-                .map(|it| GLYPH_TAGS.contains(&it.tag_name().as_str()))
-                .unwrap_or(false)
-            {
-                let message =
-                    "Attribute [glyph] does not refer to an existing GraphicalObject element!";
-                issues.push(SbmlIssue::new("layout-21111", self.xml_element(), message));
-            }
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for ReferenceGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
-        }
-
-        if let Some(curve) = self.curve().get() {
-            curve.type_check(issues, check)?;
+            check_reference(
+                self,
+                raw.as_str(),
+                "id",
+                GLYPH_TAGS,
+                "layout-21111",
+                "Attribute [glyph] does not refer to an existing GraphicalObject element!",
+                issues,
+            );
         }
         Ok(())
     }
@@ -674,10 +533,15 @@ impl SbmlValidable for TextGlyph {
         // `layout-20908` demands that it name an element of the model, any element.
         if let Some(raw) = origin_of_text.get_raw() {
             apply_sid_ref_syntax(&raw, "layout-20907", "originOfText", self, issues);
-            if self.find_element_by_attribute("id", raw.as_str()).is_none() {
-                let message = "Attribute [originOfText] does not refer to an existing element!";
-                issues.push(SbmlIssue::new("layout-20908", self.xml_element(), message));
-            }
+            check_reference(
+                self,
+                raw.as_str(),
+                "id",
+                &[],
+                "layout-20908",
+                "Attribute [originOfText] does not refer to an existing element!",
+                issues,
+            );
         }
 
         if let (Some(metaid_ref), Some(origin_of_text)) = (metaid_ref.get(), origin_of_text.get()) {
@@ -698,32 +562,15 @@ impl SbmlValidable for TextGlyph {
         // rule (`layout-20910`) instead of silently reading as "no reference".
         if let Some(raw) = graphical_object.get_raw() {
             apply_sid_ref_syntax(&raw, "layout-20910", "graphicalObject", self, issues);
-            let found = self.find_element_by_attribute("id", raw.as_str());
-            if !found
-                .as_ref()
-                .map(|it| GLYPH_TAGS.contains(&it.tag_name().as_str()))
-                .unwrap_or(false)
-            {
-                let message =
-                    "Attribute [graphicalObject] does not refer to an existing GraphicalObject element!";
-                issues.push(SbmlIssue::new("layout-20911", self.xml_element(), message));
-            }
-        }
-        Ok(())
-    }
-}
-
-impl CanTypeCheck for TextGlyph {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        if self.bounding_box().is_set() {
-            let bb = self.bounding_box().get().unwrap();
-            bb.type_check(issues, check)?;
+            check_reference(
+                self,
+                raw.as_str(),
+                "id",
+                GLYPH_TAGS,
+                "layout-20911",
+                "Attribute [graphicalObject] does not refer to an existing GraphicalObject element!",
+                issues,
+            );
         }
         Ok(())
     }
@@ -790,46 +637,6 @@ impl SbmlValidable for GraphicalObject {
     }
 }
 
-impl CanTypeCheck for GraphicalObject {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        if self.bounding_box().get_raw().is_some() {
-            self.bounding_box().get().type_check(issues, check)?;
-        }
-
-        // Every typed variant of this element runs the element check itself (they are the same
-        // XML element seen through a narrower wrapper), so running it here as well would report
-        // the same element twice. The case that has no typed variant is a bare
-        // `<layout:graphicalObject>` - the item of `listOfSubGlyphs` and of
-        // `listOfAdditionalGraphicalObjects` - and its own rows of the element tables are inert
-        // without this call. The variants that can appear in those lists (rule `layout-20812`
-        // permits every glyph class in a sub-glyph list) are dispatched to their own type check,
-        // so their lists and curves are checked as well.
-        if let Some(glyph) = GeneralGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = TextGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = CompartmentGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = SpeciesGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = ReactionGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = SpeciesReferenceGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else if let Some(glyph) = ReferenceGlyph::try_cast_from_super(self) {
-            glyph.type_check(issues, check)?;
-        } else {
-            issues.extend(type_check_problems(self.xml_element()));
-        }
-        Ok(())
-    }
-}
-
 /// The tag names of the Layout package's glyph classes: the elements a `GraphicalObject` reference
 /// (`layout-20911` for a TextGlyph's `graphicalObject`, `layout-21111` for a ReferenceGlyph's
 /// `glyph`) may name, because "a GraphicalObject (or derived) element" is one of these names.
@@ -876,17 +683,15 @@ pub(crate) fn apply_metaid_ref_rules<T: SBase>(
         );
         issues.push(SbmlIssue::new(syntax_rule, element.xml_element(), message));
     }
-    if element
-        .find_element_by_attribute("metaid", raw.as_str())
-        .is_none()
-    {
-        let message = "Attribute [metaidRef] does not refer to an existing element!";
-        issues.push(SbmlIssue::new(
-            existence_rule,
-            element.xml_element(),
-            message,
-        ));
-    }
+    check_reference(
+        element,
+        raw.as_str(),
+        "metaid",
+        &[],
+        existence_rule,
+        "Attribute [metaidRef] does not refer to an existing element!",
+        issues,
+    );
 }
 
 /// The SIdRef-syntax rule of one glyph's reference attribute: the appendix types each class's

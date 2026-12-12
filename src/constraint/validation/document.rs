@@ -156,7 +156,7 @@ fn fbc_attribute(element: &XmlElement, name: &str) -> Option<String> {
 /// for every class: the Core-namespace half is the element's row of
 /// [`ALLOWED_ATTRIBUTES`](crate::constants::element::ALLOWED_ATTRIBUTES) read by
 /// `validate_allowed_attributes`, and the Flux Balance Constraints half is the element's row of
-/// [`PACKAGE_ATTRIBUTE_RULES`](crate::constants::package_rules), applied by the document-wide pass.
+/// [`PACKAGE_ATTRIBUTE_RULES`](crate::constants::element::PACKAGE_ATTRIBUTE_RULES), applied by the document-wide pass.
 /// Every other class gets the first half from the type check, which visits each typed element once;
 /// this element has no typed class in this crate (Version 1's flux-bound construct is read as raw
 /// XML - see [`crate::constraint`]), so the walk of the type check never reaches it and the call is

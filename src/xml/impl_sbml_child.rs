@@ -211,6 +211,40 @@ impl<'a, T: XmlWrapper> XmlChild<T> for SbmlChild<'a, T> {
     }
 }
 
+/// The child element a typed child accessor of the name `name` in `namespace` reads, if it is
+/// there.
+///
+/// This is the resolution [`SbmlChild::get_raw`] performs - the document's own core namespace for a
+/// core child, the version of the package *this document* binds for a package child, and the first
+/// child element with the qualified name - without the object-model flag, which only
+/// [`Sbml::model`] carries and which the type-check walk starts below. The generic type-check walk
+/// ([`crate::core::validation::type_walk`]) resolves its child slots through this instead of
+/// through the typed accessors, so the two cannot resolve a child differently.
+pub(crate) fn find_sbml_child(
+    parent: &XmlElement,
+    name: &str,
+    namespace: Namespace,
+) -> Option<XmlElement> {
+    let qualified = if namespace == NS_SBML_CORE {
+        // The core namespace of the document rather than the one this crate writes with: see
+        // `SbmlChild::qualified_name_of` for why a lookup resolves the namespace of the document.
+        let namespace =
+            crate::constants::namespaces::document_core_namespace_for(&parent.document());
+        let namespace =
+            to_xml_namespace(namespace).expect("The SBML core namespace is a valid XML namespace.");
+        QualifiedName::with_namespace(name, &namespace).ok()?
+    } else {
+        // A read follows the *document's* version of the package, exactly as the accessor does.
+        let _sbml_root = Sbml::try_for_child_element(parent)?;
+        let resolved = crate::constants::namespaces::document_package_namespace_for(
+            parent.element(),
+            namespace,
+        );
+        qualified_name(resolved, name).ok()?
+    };
+    find_child_with_name(parent, &qualified)
+}
+
 impl<T: XmlWrapper> SbmlChild<'_, T> {
     /// The expanded name of `name` in the namespace this child lives in; see
     /// [`XmlChild::qualified_name`] for what `write_doc` permits.

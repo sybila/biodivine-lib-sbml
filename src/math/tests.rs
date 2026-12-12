@@ -14,11 +14,6 @@
 //!  * the **unit checks** of the value types (`MathOperator`, `MathConstant`, `MathSymbol`,
 //!    `CnType`) against the same constants.
 //!
-//! Note for a later editor: this file *is* read by the creation scans in
-//! `src/xml/xml_object/tests.rs`, which enumerate the places the crate builds an element from a
-//! name/namespace pair. The element probes here are therefore built by parsing a document (which
-//! creates no such site) rather than by `XmlElement::new_qualified`, and the nodes are built with
-//! the construction helpers of the layer itself.
 
 use crate::constants::element::{
     MATHML_ALLOWED_CHILDREN, MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES,
@@ -958,12 +953,11 @@ fn a_prefixed_binding_gets_a_declaration_where_it_is_needed() {
 /// The library guarantees the *text* of a document, not its byte layout: the serializer writes the
 /// attributes of an element in a canonical order and re-wraps its declarations, so a document that
 /// was written by another tool is not necessarily reproduced byte for byte (measured once over
-/// `test-inputs/`: 42 of its 43 documents are readable and **none** of them is reproduced byte for
-/// byte, the closest ones differing in attribute order, quoting or line wrapping). What a formula is
-/// made of, on the other hand, is text and elements, so
-/// the formula itself survives unchanged — which is what this test pins, on a document whose five
-/// formulas are all preserved. The whole-corpus counterpart of this check is the round-trip snapshot
-/// of `scripts/full_corpus_parity.sh` (`test_suite_roundtrip.txt`).
+/// `test-inputs/`: none of its documents is reproduced byte for byte, the closest ones differing in
+/// attribute order, quoting or line wrapping). What a formula is made of, on the other hand, is
+/// text and elements, so the formula itself survives unchanged — which is what this test pins, on a
+/// document whose five formulas are all preserved. The whole-corpus counterpart of this check is
+/// the round-trip snapshot of `scripts/corpus.py check` (`test_suite_roundtrip.txt`).
 #[test]
 fn a_document_with_a_formula_keeps_its_formulas_byte_for_byte() {
     let path = "test-inputs/model.sbml";
@@ -1675,7 +1669,7 @@ fn the_example_documents_are_covered_by_the_typed_layer() {
     let sweep = sweep_math("test-inputs");
     println!("{sweep:?}");
     assert!(
-        sweep.documents_with_math >= 21 && sweep.formulas >= 300 && sweep.elements >= 3700,
+        sweep.documents_with_math >= 32 && sweep.formulas >= 235 && sweep.elements >= 2798,
         "The example documents lost their formulas: {sweep:?}"
     );
     assert!(

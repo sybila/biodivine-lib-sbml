@@ -16,8 +16,8 @@
 //!    value that does not parse to `Ok(None)`, the same answer as an absent attribute, so the typed
 //!    read of `fbc:id="1bad"`, `qual:id="1bad"` or `comp:modelRef="1bad"` reports nothing at all
 //!    (`src/core/sbase.rs`, `try_get` of `SId` and of `MetaId`);
-//!  * the type check does not reach every element. It walks the object model, and there is no
-//!    `CanTypeCheck` implementation under `src/comp/`, so a comp element is never type-checked: a
+//!  * the type check does not reach every element. It walks the object model, and the walk's table
+//!    holds no view of a comp element, so a comp element is never type-checked: a
 //!    `<submodel comp:modelRef="1bad" comp:timeConversionFactor="2also">` reports `comp-20615`
 //!    (which reads the raw attribute) and no data-type report and no `SANITY_CHECK`.
 //!
@@ -361,13 +361,13 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // Rule `fbc-20703` is the data type of one bound of a reaction: "The attribute
     // 'fbc:lowerFluxBound' of a Reaction must be of the data type SIdRef." The `SIdRef` lexical
     // space is the `SId` one (`matches_sid_pattern`), which is why the row is here and not in
-    // `attribute_type_rules`: the typed read of an `SId` answers `None` for a value that does not
+    // `ATTRIBUTE_TYPE_RULES`: the typed read of an `SId` answers `None` for a value that does not
     // parse, so no accessor can tell `fbc:lowerFluxBound="64"` from an absent attribute, and the
     // corpus's `fbc-20703-fail-01-01-fbc-20705` and `-01-02-fbc-20705` are exactly that value.
     //
     // The *upper* bound states the same constraint in its own rule, `fbc-20704` ("The attribute
     // 'fbc:upperFluxBound' ... must be of the data type SIdRef"), which this crate's rule table does
-    // not hold; `review-notes.md` records the missing rule, and the corpus's `fbc-20704` directory
+    // not hold, and the corpus's `fbc-20704` directory
     // holds the two documents that expect it. The map arm in `type_check::tag_to_attribute_rule_id`
     // names the lower bound alone for the same reason.
     AttributeValueRule {
@@ -961,12 +961,11 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         requirement: "The value of the 'multi:occur' attribute on a given SpeciesFeatureType object \
                       must conform to the syntax of the SBML data type 'positiveInteger'.",
         // The lower bound stays unchecked because the package's own pass documents write
-        // `multi:occur="0"`: nine pass documents, ten occurrences, found with
-        // `grep -rl 'multi:occur="0"' --include='*-pass-*.xml' syntactic` (and five fail documents
-        // write it too). The suite's expectation files are empty for all of them, so a rule that
-        // rejected `0` would report documents the SBML test suite expects to pass. The syntax and the
-        // sign are checked, because the corpus does check the syntax (`multi-20604-fail-01-01` writes
-        // `one`) and no document writes a negative count. `crate::multi` states the bound as unchecked.
+        // `multi:occur="0"` and the suite's expectation files are empty for all of them, so a rule
+        // that rejected `0` would report documents the SBML test suite expects to pass. The syntax
+        // and the sign are checked, because the corpus does check the syntax
+        // (`multi-20604-fail-01-01` writes `one`) and no document writes a negative count.
+        // `crate::multi` states the bound as unchecked.
         constraint: ValueConstraint::UnsignedInteger,
     },
     AttributeValueRule {
@@ -1335,7 +1334,7 @@ fn rule_applies(element: &XmlElement, rule: &AttributeValueRule) -> bool {
     // version of the package that does not leave the rule out. A document that declares no version
     // of the package at all is bound by no appendix of it either, and such a document is still
     // reported as it always was.
-    crate::constants::packages::modelled_url_of(prefix) == Some(url)
+    crate::constants::namespaces::written_url_of(prefix) == Some(url)
         || crate::constants::namespaces::document_package_namespace_for(
             element.element(),
             rule.package,
@@ -1582,7 +1581,7 @@ mod tests {
     /// that nothing exercises would be a rule the crate claims to check and does not.
     #[test]
     fn every_identifier_rule_fires() {
-        let reported: std::collections::BTreeSet<&str> = IDENTIFIER_DOCUMENTS
+        let reported: std::collections::BTreeSet<String> = IDENTIFIER_DOCUMENTS
             .iter()
             .flat_map(|document| rules_of(document))
             .collect();
@@ -1923,16 +1922,7 @@ mod tests {
         assert_eq!(reported[0].element().local_name().as_str(), element);
     }
 
-    /// The rule ids `document` reports.
-    fn rules_of(document: &str) -> std::collections::BTreeSet<&'static str> {
-        Sbml::read_str(document)
-            .expect("well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-            .into_iter()
-            .map(|issue| issue.rule())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// A model with a flux objective whose `fbc:coefficient` is not a double.
     fn fbc_document() -> String {

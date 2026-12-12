@@ -50,6 +50,7 @@ use crate::core::validation::type_check::type_check_probe;
 /// any discovered issues to the correct rule ID (and defaults to 10102 or other appropriate rule
 /// when an element-specific rule does not exist).
 pub(crate) mod type_check;
+pub(crate) mod type_walk;
 mod unit;
 mod unit_definition;
 mod xml_definitions;
@@ -253,8 +254,7 @@ pub(crate) fn matches_xml_id_pattern(value: Option<&str>) -> bool {
         // The pattern is built from the constant ranges of `xml_definitions`, so the compile
         // cannot fail. It runs once per process: this check runs for every `metaid` of every
         // element, and compiling the ranges per call was the dominant cost of validating a
-        // corpus (measured at the time of the change: the corpus walk of the release suite
-        // took ~56 s with a per-call compile and ~3 s with this one).
+        // corpus.
         Regex::new(pattern).unwrap()
     });
     matches_pattern(value, &PATTERN)
@@ -332,19 +332,7 @@ pub(crate) fn apply_rule_10313(
 
 #[cfg(test)]
 mod version_tests {
-    use std::collections::BTreeSet;
-
-    use crate::Sbml;
-
-    fn rules_of(document: &str) -> BTreeSet<String> {
-        Sbml::read_str(document)
-            .expect("the document is well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// ### Rule 10202, the version difference
     /// The MathML subset of Level 3 Version 1 is the Version 2 subset without the five operators
@@ -387,19 +375,7 @@ mod version_tests {
 
 #[cfg(test)]
 mod version_applicability_tests {
-    use std::collections::BTreeSet;
-
-    use crate::Sbml;
-
-    fn rules_of(document: &str) -> BTreeSet<String> {
-        Sbml::read_str(document)
-            .expect("the document is well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// ### Rules 10223, 10224, 10225 (new in Level 3 Version 2)
     /// The specification marks the three `rateOf` rules with `\validationRuleVerTwo`, and no rule
@@ -442,23 +418,7 @@ mod version_applicability_tests {
 
 #[cfg(test)]
 mod walk_guard_tests {
-    use std::collections::BTreeSet;
-
-    use crate::Sbml;
-
-    fn issues_of(document: &str) -> Vec<crate::SbmlIssue> {
-        Sbml::read_str(document)
-            .expect("the document is well-formed XML")
-            .validate()
-            .expect("validation cannot be cancelled")
-    }
-
-    fn rules_of(document: &str) -> BTreeSet<String> {
-        issues_of(document)
-            .into_iter()
-            .map(|issue| issue.rule().to_string())
-            .collect()
-    }
+    use crate::test_support::rules_of;
 
     /// A content-model finding does not cost the element its remaining rules.
     ///

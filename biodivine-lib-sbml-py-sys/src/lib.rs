@@ -28,10 +28,13 @@
 //! # The rules this layer follows
 //!
 //! * **[`BINDINGS.md`](https://github.com/sybila/biodivine-lib-sbml/blob/main/biodivine-lib-sbml-py-sys/BINDINGS.md)
-//!   is the contract.** Every public item of the library appears there exactly once, marked bound
-//!   (with the Python name) or not bound (with a reason), and the file is generated from rustdoc's
-//!   output. The `bindings_manifest` test reads it and checks that every bound item exists in this
-//!   crate's module, so the table cannot claim a capability the wrapper does not have.
+//!   is the contract.** Every public item of the library is classified by one of its rules (or by
+//!   one of its explicit exceptions), marked bound (with the Python name) or not bound (with a
+//!   reason), and the file is generated from rustdoc's output. The committed file keeps the rules
+//!   and the exceptions; the per-item table is printed on demand with
+//!   `scripts/public_surface.py --report`. The `bindings_manifest` test checks that every name the
+//!   contract binds exists in this crate's module, so the table cannot claim a capability the
+//!   wrapper does not have.
 //! * **No policy.** A binding does what the Rust method does, with the same name (in `snake_case`)
 //!   and the same arguments. Two shapes differ, and `BINDINGS.md` names both: a typed *accessor*
 //!   (which returns a borrowed view object in Rust) becomes a getter/setter pair on the owning
@@ -66,6 +69,11 @@ mod document;
 mod element;
 mod error;
 mod extra;
+// The `sbml_class!` macro that emits the wrapper members every class shares. `#[macro_use]` and the
+// position ahead of `generated` make it visible to the generated modules below; the macro body is
+// the single copy of those members, and `scripts/gen_wrappers.py` reads it back to check equality.
+#[macro_use]
+mod class_macro;
 mod generated;
 mod interrupt;
 mod list;

@@ -61,8 +61,8 @@ fn a_reference_is_targeted_by_its_id_and_not_by_the_species_it_points_at() {
 /// rule (fbc-20705, fbc-20706) and by nothing else: the rules about the *parameter* a bound names
 /// have no parameter to speak about.
 ///
-/// The regression this pins: the strict block used to resolve the bound with `find_by_sid` and
-/// unwrap the result, so the report of the reference rule was followed by a panic of the whole
+/// The regression this pins: the strict block used to resolve the bound by a document-wide
+/// identifier lookup and unwrap the result, so the report of the reference rule was followed by a panic of the whole
 /// validation instead of a report a caller could read.
 #[test]
 fn a_flux_bound_must_resolve_to_a_parameter_of_the_enclosing_model() {
@@ -354,11 +354,11 @@ fn the_strict_species_reference_rules_are_reported_separately() {
 /// A `Reaction` that casts to `FbcReaction` is type-checked once, so a finding about its own element
 /// is reported once.
 ///
-/// The regression this pins: `Reaction`'s type check reported the element and then delegated to the
-/// empty `impl CanTypeCheck for FbcReaction {}`, whose default body reports the same element again,
-/// so every `SANITY_CHECK` and every element-local rule of an FBC reaction appeared twice. The
-/// document below is a Level 3 Version 1 reaction without the `fast` attribute that Version 1
-/// requires (rule 21110).
+/// The regression this pins: the type check of a reaction reported the element through the core
+/// view and then again through the FBC view of the same element, so every `SANITY_CHECK` and every
+/// element-local rule of an FBC reaction appeared twice. The walk now reports an FBC reaction
+/// through the FBC view alone. The document below is a Level 3 Version 1 reaction without the
+/// `fast` attribute that Version 1 requires (rule 21110).
 #[test]
 fn an_fbc_reaction_is_type_checked_once() {
     let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3"
@@ -425,8 +425,8 @@ fn a_flux_bound_that_is_not_an_identifier_is_reported_by_the_reference_rule() {
     let issues = Sbml::read_str(document).unwrap().validate().unwrap();
     let reported: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
     // `fbc-20703` is the data type of the *lower* bound and is reported for a value that is no
-    // `SIdRef`; the upper bound's data type is `fbc-20704`, a rule this crate's table does not hold
-    // (`VALIDATION.md` and `review-notes.md` record it), so only the lower one joins the two
+    // `SIdRef`; the upper bound's data type is `fbc-20704`, a rule this crate's rule table does
+    // not hold, so only the lower one joins the two
     // reference rules here.
     assert_eq!(
         reported,
@@ -497,7 +497,7 @@ fn a_species_reference_without_a_stoichiometry_is_not_real_valued_in_a_strict_mo
 /// version of the package.
 ///
 /// `validate_strict_references` reaches a species reference through its reactant/product list and
-/// the bounds' parameters through `find_by_sid`, not through those objects' own
+/// the bounds' parameters through `resolve_flux_bound`, not through those objects' own
 /// `SbmlValidable::validate`, so the element-local guard has not run for them when the block reads
 /// their attributes. Every read there is therefore the checked one: a missing or malformed
 /// `constant`, a `value` or a `stoichiometry` that is not a number, and an `id` that is not an

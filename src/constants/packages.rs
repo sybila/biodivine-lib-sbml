@@ -1,53 +1,68 @@
-//! The published namespaces of the SBML packages, one row per package **version**.
+//! The package facts that are not the namespace table itself: which rules a published version
+//! leaves out of its appendix, and which namespaces the content-model checks accept.
 //!
-//! A package is identified by the namespace URL of the version a document uses, and one package has
-//! one accepted URL per published version, so the unit of this table is the version rather than the
-//! package. Each row answers the three questions the rest of the crate asks about a URL:
+//! The table of published namespaces — one row per package **version** — is stated once, as the
+//! `sbml_package_versions` macro table in [`crate::constants::namespaces`]; this module re-exports
+//! it as [`PACKAGE_VERSIONS`] and reads it, because a package is identified by the namespace URL of
+//! the version a document uses, and one package has one accepted URL per published version, so the
+//! unit of the table is the version rather than the package. Each row answers the three questions
+//! the rest of the crate asks about a URL:
 //!
-//!  * which package it belongs to ([`prefix_of_namespace_url`]), which is what a read path needs to
-//!    resolve the names a document writes;
+//!  * which package it belongs to
+//!    ([`package_of_namespace_url`](crate::constants::namespaces::package_of_namespace_url)), which
+//!    is what a read path needs to resolve the names a document writes;
 //!  * whether the *content model* of this crate describes it ([`is_modelled_namespace`]), which is
 //!    the question every content-model check asks before it applies a table to a document. It is a
 //!    per-version answer on purpose: the tables are the tables of one version of each package, and a
 //!    document that binds another published version keeps its content out of the checks (its own
 //!    version's rules are not the ones the tables hold);
 //!  * which URL this crate *writes*, i.e. the version whose tables it holds
-//!    ([`modelled_url_of`]).
+//!    ([`written_url_of`](crate::constants::namespaces::written_url_of)).
 //!
 //! A fourth question is about the rules rather than about the content model: which rules a version
 //! leaves out ([`is_withdrawn`]). An appendix can state that a rule "does not apply" to its version,
 //! and a rule the appendix leaves out must not be reported on a document of that version even
-//! though the crate's tables hold it. That is the table below the version table, and it is what the
-//! package checks consult instead of comparing a document's namespace URL with the one this crate
-//! writes with.
+//! though the crate's tables hold it. That is the table below, and it is what the package checks
+//! consult instead of comparing a document's namespace URL with the one this crate writes with.
 //!
 //! ## Why one table
 //!
 //! The same questions used to be answered by three hand-maintained lists: a `url == A || url == B`
 //! test in the type check, a list of package namespaces in the unique-children check, and the arms
 //! of the URL-set lookups. Adding a package meant editing all of them, and a missed entry dropped
-//! checks silently - the failure this table exists to prevent.
+//! checks silently - the failure the table exists to prevent.
 //!
 //! The public per-package URL sets ([`FBC_NAMESPACE_URLS`](crate::FBC_NAMESPACE_URLS) and the
 //! nine beside it) stay, because they are part of the crate's API and the Python bindings re-export
-//! them; they are the same URLs as the rows below, and the tests of this module fail when either
-//! side gains or loses an entry without the other. The *logic* reads only this table.
+//! them; they are the same URLs as the rows of [`PACKAGE_VERSIONS`], and the tests of this module
+//! fail when either side gains or loses an entry without the other. The *logic* reads only the
+//! table.
 //!
 //! ## Where a row comes from
 //!
 //! Every URL was read from the released specification document of its version in the
 //! [SBML specification repository](http://sbml.org/Documents/Specifications); the numeric detail
 //! (occurrence counts and corpus counts) is in the documentation of the URL sets in
-//! `crate::constants::namespaces`, which this table agrees with.
+//! `crate::constants::namespaces`, which the table agrees with.
 
 use crate::constants::version::LevelVersion;
 
+// The version table itself is stated once, as the `sbml_package_versions` macro table in
+// `crate::constants::namespaces`; the re-export keeps the path the documentation of the URL sets
+// and of the predicates below cites.
+pub(crate) use crate::constants::namespaces::PACKAGE_VERSIONS;
+
 /// The published namespace of one version of one SBML package.
+///
+/// The rows of the table are emitted by the macro table in [`crate::constants::namespaces`]; the
+/// struct stays here because the withdrawal table below and the predicates of this module are
+/// stated against it.
 pub(crate) struct PackageVersion {
     /// The prefix the crate writes this package's names with.
     ///
     /// One prefix per package, whatever version a document binds: the prefix a *document* uses is a
-    /// property of the document (see [`prefix_of_namespace_url`]), and the crate never writes with
+    /// property of the document (see [`package_of_namespace_url`](crate::constants::namespaces::package_of_namespace_url)),
+    /// and the crate never writes with
     /// the prefix of a version it does not model.
     pub(crate) prefix: &'static str,
     /// The namespace URL of this version.
@@ -70,114 +85,6 @@ pub(crate) struct PackageVersion {
     /// element tables name, and the one a new element or attribute is written with.
     pub(crate) modelled: bool,
 }
-
-/// Every published namespace of every package this crate knows, one row per version.
-pub(crate) const PACKAGE_VERSIONS: &[PackageVersion] = &[
-    // Flux Balance Constraints, whose three versions have three URLs and one set of tables
-    // (Version 2).
-    PackageVersion {
-        prefix: "fbc",
-        url: "http://www.sbml.org/sbml/level3/version1/fbc/version1",
-        generation: LevelVersion::L3V1,
-        modelled: false,
-    },
-    PackageVersion {
-        prefix: "fbc",
-        url: "http://www.sbml.org/sbml/level3/version1/fbc/version2",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-    PackageVersion {
-        prefix: "fbc",
-        url: "http://www.sbml.org/sbml/level3/version1/fbc/version3",
-        generation: LevelVersion::L3V1,
-        modelled: false,
-    },
-    // Layout and Qualitative Models: one published version each.
-    PackageVersion {
-        prefix: "layout",
-        url: "http://www.sbml.org/sbml/level3/version1/layout/version1",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-    PackageVersion {
-        prefix: "qual",
-        url: "http://www.sbml.org/sbml/level3/version1/qual/version1",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-    // Groups and Required Elements: one namespace each, both spelled against Level 3 Version 1.
-    // Required Elements has no *released* specification document in this checkout - the only one is
-    // the draft `sbml-req-draft-2013-05-30.pdf`, "Version 1 Release 0.5 (Draft)" - but its namespace
-    // and its rules are what that draft and `RelaxNG/sbml-req/sbml-req.rng` state.
-    PackageVersion {
-        prefix: "groups",
-        url: "http://www.sbml.org/sbml/level3/version1/groups/version1",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-    PackageVersion {
-        prefix: "req",
-        url: "http://www.sbml.org/sbml/level3/version1/req/version1",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-    // Hierarchical Model Composition: Version 1 is the one the tables describe. Version 2 is
-    // published against Level 3 Version 2, and the naming convention misleads once here: the URL
-    // ends in `comp/version2`, not `comp/version1`.
-    PackageVersion {
-        prefix: "comp",
-        url: "http://www.sbml.org/sbml/level3/version1/comp/version1",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-    PackageVersion {
-        prefix: "comp",
-        url: "http://www.sbml.org/sbml/level3/version2/comp/version2",
-        generation: LevelVersion::L3V2,
-        modelled: false,
-    },
-    // Distributions: one namespace. The released specification is Version 1 Release 1 (2 April 2020),
-    // and the RelaxNG schema beside it is the older Version 0.14 draft of the same package; the two
-    // describe different element sets and the crate types both, so the row is one and both shapes
-    // answer to it. A later release that changes the namespace takes a row of its own.
-    PackageVersion {
-        prefix: "distrib",
-        url: "http://www.sbml.org/sbml/level3/version1/distrib/version1",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-    // Dynamic Structures: one namespace, the one the specification's RelaxNG schema declares
-    // (`RelaxNG/sbml-dyn/sbml-dyn.rng:14`). The schema is a draft ("Dyn Specification Version 1
-    // Release 0.1 XX Oct 2014"), the checkout holds the same 50 rules at Level 3 Version 2 with no
-    // Version 2 schema and no Version 2 namespace, and the crate's tables are that one appendix, so
-    // one row describes both levels.
-    PackageVersion {
-        prefix: "dyn",
-        url: "http://www.sbml.org/sbml/level3/version1/dyn/version1",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-    // Arrays: one namespace, the one the specification's RelaxNG schema declares
-    // (`RelaxNG/sbml-arrays/sbml-arrays.rng:15`) and the URL rule `arrays-10101` states. The package is
-    // a draft ("Arrays Specification Version 0.3 alpha XX September 2015") and no document of the
-    // compiled corpus binds it; the crate's tables are the draft's one appendix, whose 44 rule ids are
-    // positions in a counter (`scripts/spec_coverage.py`).
-    PackageVersion {
-        prefix: "arrays",
-        url: "http://www.sbml.org/sbml/level3/version1/arrays/version1",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-    // Multistate, Multicomponent and Multicompartment Species: one namespace, shared by the sixteen
-    // released revisions of the specification (1.0.1 to 1.1.2), so one row.
-    PackageVersion {
-        prefix: "multi",
-        url: "http://www.sbml.org/sbml/level3/version1/multi/version1",
-        generation: LevelVersion::L3V1,
-        modelled: true,
-    },
-];
 
 /// One rule that the appendix of one published version of a package leaves out.
 ///
@@ -336,46 +243,18 @@ pub(crate) fn is_modelled_namespace(url: &str) -> bool {
 /// ([`crate::core::validation::type_check`]) only counts children by local name, and a container a
 /// package permits once is the same container in every version of it.
 pub(crate) fn is_namespace_of_a_modelled_package(url: &str) -> bool {
-    prefix_of_namespace_url(url).is_some_and(|prefix| modelled_url_of(prefix).is_some())
-}
-
-/// The package whose published namespaces contain `url`, as its conventional prefix.
-///
-/// The read-side counterpart of `namespace_of_prefix`: a document may bind any published version of
-/// a package, and every one of them resolves to the package.
-pub(crate) fn prefix_of_namespace_url(url: &str) -> Option<&'static str> {
-    PACKAGE_VERSIONS
-        .iter()
-        .find(|it| it.url == url)
-        .map(|it| it.prefix)
-}
-
-/// Whether `url` is a published namespace of the package `prefix`.
-pub(crate) fn is_namespace_of_package(url: &str, prefix: &str) -> bool {
-    PACKAGE_VERSIONS
-        .iter()
-        .any(|it| it.prefix == prefix && it.url == url)
-}
-
-/// The URL of the version of `prefix` whose tables this crate describes.
-///
-/// This is what a write needs: a new element or attribute of a package is written in the namespace
-/// of the version the tables hold, whatever version the document binds.
-pub(crate) fn modelled_url_of(prefix: &str) -> Option<&'static str> {
-    PACKAGE_VERSIONS
-        .iter()
-        .find(|it| it.prefix == prefix && it.modelled)
-        .map(|it| it.url)
+    crate::constants::namespaces::package_of_namespace_url(url)
+        .is_some_and(|prefix| crate::constants::namespaces::written_url_of(prefix).is_some())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::constants::namespaces::{
-        level_version_of_namespace, ARRAYS_NAMESPACE_URLS, COMP_NAMESPACE_URLS,
-        DISTRIB_NAMESPACE_URLS, DYN_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS,
-        KNOWN_NAMESPACES, LAYOUT_NAMESPACE_URLS, MULTI_NAMESPACE_URLS, QUAL_NAMESPACE_URLS,
-        REQ_NAMESPACE_URLS,
+        is_package_namespace_of, level_version_of_namespace, package_of_namespace_url,
+        written_url_of, ARRAYS_NAMESPACE_URLS, COMP_NAMESPACE_URLS, DISTRIB_NAMESPACE_URLS,
+        DYN_NAMESPACE_URLS, FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, KNOWN_NAMESPACES,
+        LAYOUT_NAMESPACE_URLS, MULTI_NAMESPACE_URLS, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS,
     };
     use std::collections::BTreeSet;
 
@@ -478,8 +357,8 @@ mod tests {
     #[test]
     fn every_row_is_reachable_through_the_accessors() {
         for row in PACKAGE_VERSIONS {
-            assert_eq!(prefix_of_namespace_url(row.url), Some(row.prefix));
-            assert!(is_namespace_of_package(row.url, row.prefix));
+            assert_eq!(package_of_namespace_url(row.url), Some(row.prefix));
+            assert!(is_package_namespace_of(row.url, row.prefix));
             assert_eq!(
                 is_modelled_namespace(row.url),
                 row.modelled,
@@ -494,7 +373,7 @@ mod tests {
                 .count();
             assert_eq!(modelled, 1, "`{prefix}` needs exactly one modelled version");
             assert_eq!(
-                modelled_url_of(prefix),
+                written_url_of(prefix),
                 PACKAGE_VERSIONS
                     .iter()
                     .find(|it| it.prefix == prefix && it.modelled)
@@ -502,12 +381,12 @@ mod tests {
             );
         }
         // A URL no specification defines and a prefix the crate does not know answer `None`.
-        assert_eq!(prefix_of_namespace_url("http://anything"), None);
-        assert!(!is_namespace_of_package(
+        assert_eq!(package_of_namespace_url("http://anything"), None);
+        assert!(!is_package_namespace_of(
             "http://www.sbml.org/sbml/level3/version1/fbc/version2",
             "qual"
         ));
-        assert_eq!(modelled_url_of("spatial"), None);
+        assert_eq!(written_url_of("spatial"), None);
     }
 
     /// The withdrawal table holds the ten pairs the two specifications state, and no other.
@@ -572,7 +451,7 @@ mod tests {
                     "unexpectedly not"
                 }
             );
-            let prefix = prefix_of_namespace_url(row.version).unwrap_or_else(|| {
+            let prefix = package_of_namespace_url(row.version).unwrap_or_else(|| {
                 panic!(
                     "the withdrawal names `{}`, which is no published namespace",
                     row.version

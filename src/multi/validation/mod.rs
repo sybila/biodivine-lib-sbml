@@ -26,7 +26,6 @@
 //! downcasting an item of `Model::reactions`: `try_downcast::<IntraSpeciesReaction>`.
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_of_list, type_check_problems, CanTypeCheck};
 mod pass;
 
 pub(crate) use pass::validate_multi;
@@ -40,7 +39,7 @@ use crate::multi::{
     SpeciesTypeComponentIndex, SpeciesTypeComponentMapInProduct, SpeciesTypeInstance,
     SubListOfSpeciesFeatures,
 };
-use crate::xml::{OptionalXmlChild, XmlSubtype, XmlSupertype, XmlWrapper};
+use crate::xml::{OptionalXmlChild, XmlSubtype, XmlSupertype};
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -63,21 +62,7 @@ macro_rules! validate_containers {
     };
 }
 
-/// Type-checks the containers a package object owns, once per element.
-///
-/// The counterpart of [`validate_containers`] for the type check, which is the pass that reports the
-/// attributes and the content model of each element.
-macro_rules! type_check_containers {
-    ($object:expr, $issues:ident, $check:ident, [$($child:ident),* $(,)?]) => {
-        $(
-            if let Some(list) = $object.$child().get() {
-                type_check_of_list(&list, $issues, $check)?;
-            }
-        )*
-    };
-}
-
-/// Generates the two walks of a class that owns containers.
+/// Generates the object walk of a class that owns containers.
 macro_rules! walk_with_containers {
     ($type:ty, [$($child:ident),* $(,)?]) => {
         impl SbmlValidable for $type {
@@ -95,22 +80,10 @@ macro_rules! walk_with_containers {
             }
         }
 
-        impl CanTypeCheck for $type {
-            fn type_check(
-                &self,
-                issues: &mut Vec<SbmlIssue>,
-                check: &mut CancellationCheck,
-            ) -> SbmlResult<()> {
-                check.tick()?;
-                issues.extend(type_check_problems(self.xml_element()));
-                type_check_containers!(self, issues, check, [$($child),*]);
-                Ok(())
-            }
-        }
     };
 }
 
-/// Generates the two walks of a class that owns no container.
+/// Generates the object walk of a class that owns no container.
 macro_rules! walk_without_containers {
     ($($type:ty),* $(,)?) => {
         $(
@@ -128,7 +101,6 @@ macro_rules! walk_without_containers {
                 }
             }
 
-            impl CanTypeCheck for $type {}
         )*
     };
 }
@@ -175,15 +147,6 @@ macro_rules! walk_as_the_supertype {
                 }
             }
 
-            impl CanTypeCheck for $type {
-                fn type_check(
-                    &self,
-                    issues: &mut Vec<SbmlIssue>,
-                    check: &mut CancellationCheck,
-                ) -> SbmlResult<()> {
-                    self.upcast().type_check(issues, check)
-                }
-            }
         )*
     };
 }
@@ -209,21 +172,6 @@ impl SbmlValidable for SubListOfSpeciesFeatures {
     }
 }
 
-impl CanTypeCheck for SubListOfSpeciesFeatures {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        issues.extend(type_check_problems(self.xml_element()));
-        for feature in self.species_features() {
-            feature.type_check(issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for AbstractSpeciesFeature {
     fn validate_object(
         &self,
@@ -240,28 +188,6 @@ impl SbmlValidable for AbstractSpeciesFeature {
         } else if let Some(group) = self.try_downcast::<SubListOfSpeciesFeatures>() {
             group.validate(issues, identifiers, meta_ids, check)
         } else {
-            Ok(())
-        }
-    }
-}
-
-impl CanTypeCheck for AbstractSpeciesFeature {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        // The element-local checks are the same for both names (the tables are keyed by the tag
-        // name), and the children are the ones of the concrete class: a `speciesFeature` owns a list
-        // of values and a `subListOfSpeciesFeatures` owns its features, so the walk casts and
-        // descends the way the validation walk does.
-        if let Some(feature) = self.try_downcast::<SpeciesFeature>() {
-            feature.type_check(issues, check)
-        } else if let Some(group) = self.try_downcast::<SubListOfSpeciesFeatures>() {
-            group.type_check(issues, check)
-        } else {
-            check.tick()?;
-            issues.extend(type_check_problems(self.xml_element()));
             Ok(())
         }
     }

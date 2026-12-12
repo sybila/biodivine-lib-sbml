@@ -1,5 +1,6 @@
-//! The tests of the Arrays module: the fixture, the typed walk, an edit and a write, and the three
-//! buckets of the package's rules.
+//! The tests of the Arrays module: the fixture, the typed walk, an edit and a write, and the
+//! reports the specification's own example earns. The package's rule inventory is reconciled by the
+//! generic rule-list test of `crate::validation`.
 //!
 //! The document is read from `test-inputs/arrays/`, whose provenance is stated in
 //! `test-inputs/README.md`: one verbatim copy of the specification's schema test data. The documents
@@ -10,168 +11,6 @@ use crate::core::{SBase, SId};
 use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlWrapper};
 use crate::Sbml;
 
-/// The rules this crate reports under their own ids, one id per entry.
-///
-/// The list is the code's own claim about its coverage, so that the count in the module documentation
-/// and the rule table cannot drift apart: `the_rule_lists_add_up` compares it with the rule table and
-/// with `validated-rules.txt`.
-const CHECKED_RULES: &[&str] = &[
-    "arrays-10201",
-    "arrays-10202",
-    "arrays-10203",
-    "arrays-10206",
-    "arrays-10207",
-    "arrays-10208",
-    "arrays-10209",
-    "arrays-10211",
-    "arrays-10212",
-    "arrays-10213",
-    "arrays-20101",
-    "arrays-20102",
-    "arrays-20103",
-    "arrays-20104",
-    "arrays-20105",
-    "arrays-20106",
-    "arrays-20107",
-    "arrays-20108",
-    "arrays-20109",
-    "arrays-20110",
-    "arrays-20111",
-    "arrays-20112",
-    "arrays-20113",
-    "arrays-20114",
-    "arrays-20115",
-    "arrays-20201",
-    "arrays-20202",
-    "arrays-20203",
-    "arrays-20204",
-    "arrays-20205",
-    "arrays-20301",
-    "arrays-20302",
-    "arrays-20303",
-    "arrays-20304",
-    "arrays-20305",
-    "arrays-20306",
-    "arrays-20307",
-];
-
-/// The rules this crate does not check, with the reason in the module documentation.
-const UNCHECKED_RULES: &[&str] = &[
-    "arrays-10101",
-    "arrays-10102",
-    "arrays-10205",
-    "arrays-10210",
-    "arrays-20116",
-    "arrays-20308",
-];
-
-/// The one rule the crate checks under the id of the core rule whose sentence it repeats.
-///
-/// `arrays-10204` is core rule `10201` word for word, and the crate reports a `<math>` element in the
-/// wrong namespace under `10201`. The report is not made under the package id, which is why
-/// `validated-rules.txt` carries it as a comment and the coverage page counts it as `elsewhere`.
-const CHECKED_ELSEWHERE_RULES: &[&str] = &["arrays-10204"];
-
-/// The three buckets are the whole appendix, they do not overlap, and two of them are the tables.
-#[test]
-fn the_rule_lists_add_up() {
-    assert_eq!(CHECKED_RULES.len(), 37);
-    assert_eq!(UNCHECKED_RULES.len(), 6);
-    assert_eq!(CHECKED_ELSEWHERE_RULES.len(), 1);
-    assert_eq!(
-        CHECKED_RULES.len() + UNCHECKED_RULES.len() + CHECKED_ELSEWHERE_RULES.len(),
-        44,
-        "The package's appendix states 44 rules."
-    );
-    let checked = CHECKED_RULES
-        .iter()
-        .copied()
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        checked.len(),
-        CHECKED_RULES.len(),
-        "a rule id is listed twice"
-    );
-    let unchecked = UNCHECKED_RULES
-        .iter()
-        .copied()
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        unchecked.len(),
-        UNCHECKED_RULES.len(),
-        "a rule id is listed twice"
-    );
-    assert!(
-        checked.is_disjoint(&unchecked),
-        "a rule is both checked and not: {:?}",
-        checked.intersection(&unchecked).collect::<Vec<_>>()
-    );
-    let elsewhere = CHECKED_ELSEWHERE_RULES
-        .iter()
-        .copied()
-        .collect::<std::collections::BTreeSet<_>>();
-    assert!(
-        checked.is_disjoint(&elsewhere),
-        "a rule is both reported and checked elsewhere"
-    );
-
-    // The checked list is what the rule table describes and what the corpus gate enables.
-    let described = crate::RuleSet::CORE
-        .rules()
-        .iter()
-        .filter(|rule| rule.id.starts_with("arrays-"))
-        .map(|rule| rule.id)
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        described, checked,
-        "the rule table and the checked list differ"
-    );
-    let file = std::fs::read_to_string("validated-rules.txt")
-        .expect("the corpus gate reads this file from the crate root");
-    let enabled = file
-        .lines()
-        .filter(|line| line.starts_with("arrays-"))
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        enabled, checked,
-        "validated-rules.txt and the checked list differ"
-    );
-    let disabled = file
-        .lines()
-        .filter_map(|line| line.strip_prefix('#'))
-        .filter(|line| line.starts_with("arrays-"))
-        .collect::<std::collections::BTreeSet<_>>();
-    let expected_disabled = unchecked
-        .union(&elsewhere)
-        .copied()
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        disabled, expected_disabled,
-        "the commented lines of validated-rules.txt are the unchecked rules and the one checked \
-         elsewhere"
-    );
-}
-
-/// Every id of the three buckets is printed on the module page.
-///
-/// The page states the counts and the ids, and a reader can check the count it states against them. A
-/// rule that moves into `CHECKED_RULES` without moving into the page would leave the page one id short
-/// of its own number, which is exactly the drift this test makes impossible.
-#[test]
-fn the_module_page_names_every_rule_it_claims() {
-    let page = include_str!("mod.rs");
-    for rule in CHECKED_RULES
-        .iter()
-        .chain(UNCHECKED_RULES)
-        .chain(CHECKED_ELSEWHERE_RULES)
-    {
-        assert!(
-            page.contains(rule),
-            "The module page does not name `{rule}`, which the rule lists count."
-        );
-    }
-}
-
 /// Reads the fixture; see `test-inputs/README.md` for its provenance.
 fn fixture() -> Sbml {
     Sbml::read_path("test-inputs/arrays/arrays-example1.xml")
@@ -179,6 +18,9 @@ fn fixture() -> Sbml {
 }
 
 /// The rule ids a document reports.
+///
+/// The local variant stays: `the_example_reports_the_three_references_without_an_index` below
+/// asserts the exact multiset of a report, and a set would hide the repeats.
 fn reported_rules(document: &Sbml) -> Vec<String> {
     document
         .validate()

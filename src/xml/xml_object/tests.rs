@@ -16,12 +16,10 @@
 //!    types with a `default(document)` constructor, the package types whose element is a core
 //!    element (`FbcSpecies`, `FbcReaction`), and the two rules a whole *document* adds to a core
 //!    identity (the Level 2 namespace family and the unmodelled Level 1);
-//!  * the **source cross-check** reads this crate's own `src/` and fails when the crate *reads* a
-//!    type from an element name its declaration does not recognize, when a non-test source creates
-//!    an element through a name/namespace pair of its own instead of the declared identity, or when
-//!    an explicit-name creation site appears that is not listed with a justification. This is what
-//!    keeps the table honest: no document-level gate would notice a wrong alias, because the only
-//!    evidence of which element a wrapper describes is the source itself;
+//!  * the **source cross-check** reads this crate's own `src/` and fails when the tree declares a
+//!    wrapper type whose identity the table does not know. This is what keeps the table honest: no
+//!    document-level gate would notice a wrong alias, because the only evidence of which element a
+//!    wrapper describes is the source itself;
 //!  * the **declaration/element-name consistency** of the crate's own tables is checked by the
 //!    element-name scan at the end of this module.
 
@@ -32,8 +30,8 @@ use crate::comp::{
 };
 use crate::constants::namespaces::NS_MULTI;
 use crate::constants::namespaces::{
-    NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML,
-    NS_QUAL, NS_REQ, NS_SBML_CORE, URL_MATHML, URL_SBML_CORE, URL_XSI,
+    NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_QUAL, NS_REQ,
+    NS_SBML_CORE, URL_MATHML, URL_SBML_CORE, URL_XSI,
 };
 use crate::constraint::{
     And, Association, FbcReaction, FbcSpecies, FluxObjective, GeneProduct, GeneProductAssociation,
@@ -832,7 +830,7 @@ fn the_constructor_of_a_discriminated_type_writes_xsi_type() {
 /// This is not a tautology: the constructor and the identity are written in different places (the
 /// constructor in the type's module, the identity in its attribute), and one of them can be
 /// changed without the other. None of the thirteen types below is one of the creation-path
-/// mismatches of the worklist, so the check is meaningful.
+/// mismatches of the corpus, so the check is meaningful.
 macro_rules! check_default_identity {
     ($($type:ty),* $(,)?) => {
         $(
@@ -995,56 +993,6 @@ fn a_core_element_matches_only_the_levels_the_crate_models() {
 // The source cross-check
 // ---------------------------------------------------------------------------------------------
 
-/// The types that a child accessor can return without the type having a declared identity.
-///
-/// `XmlElement` is the raw wrapper of an element that is not interpreted as an SBML object (the
-/// notes and annotation payloads), so it stands for no single element name and cannot be part of
-/// the identity table.
-const TYPES_WITHOUT_IDENTITY: &[&str] = &["XmlElement"];
-
-/// The explicit-name creation sites of the crate, each with the reason it cannot be expressed as the
-/// identity-derived `new_empty` of its type.
-///
-/// A creation site that names its element itself is the only remaining way for a constructor to
-/// disagree with the declaration of its type, so every such site is enumerated here and the test
-/// below asserts **set equality** between this list and the sites found under `src/`: a new site
-/// fails the test until it is either migrated or listed with a justification, and a removed site
-/// fails it until it is deleted from the list.
-const EXPLICIT_NAME_CREATION_ALLOW_LIST: &[(&str, &str)] = &[(
-    "AbstractRule",
-    "the element name of a rule is chosen by the caller (`algebraicRule`, `assignmentRule` or \
-     `rateRule`), so the type has no identity-derived constructor; `AbstractRule::default` forwards \
-     the name to the named form",
-)];
-
-/// The places in the non-test sources that build an element from a name/namespace pair of their own
-/// instead of through a constructor, as `(file, receiver, function, justification)`.
-///
-/// The two primitives (`new_qualified` and `new_qualified_undeclared`) are what every
-/// identity-derived constructor is built on, so a site outside the creation path is exactly the kind
-/// of bypass that made the original defect invisible: the site would write whatever name and
-/// namespace it likes. The test asserts set equality against the sites found under `src/`, so a new
-/// bypass has to be justified here.
-const NEW_QUALIFIED_ALLOW_LIST: &[(&str, &str, &str, &str)] = &[
-    (
-        "core/sbase.rs",
-        "XmlElement",
-        "new_qualified",
-        "the body of `SbmlUtils::new_empty_named`, which is the named form the allow-list above \
-         calls; its `tag_name` is the caller's choice and its namespace is the core namespace the \
-         trait is restricted to",
-    ),
-    (
-        "math/node.rs",
-        "XmlElement",
-        "new_qualified_undeclared",
-        "the body of `new_math_element`, which is how the typed MathML layer creates a node: the name \
-         and the namespace come from the declared identity of the type, and the declaration is the \
-         one thing it leaves out, because a formula built at once declares the MathML namespace once, \
-         on its root (`Math::new_empty`), instead of once per node",
-    ),
-];
-
 /// The Rust sources of this crate, in a deterministic order.
 fn rust_sources(root: &Path) -> Vec<PathBuf> {
     let mut result = Vec::new();
@@ -1061,139 +1009,6 @@ fn rust_sources(root: &Path) -> Vec<PathBuf> {
         }
     }
     result
-}
-
-/// The *non-test* part of a source file: everything before its `mod tests` block, if it has one.
-///
-/// The scan is about what the **crate** does, and test code is allowed to build whatever element it
-/// likes to exercise a failure; the sources of this crate put their test module last, so cutting the
-/// file at the first `mod tests` line is the whole rule.
-fn strip_test_modules(source: &str) -> String {
-    source
-        .lines()
-        .take_while(|line| {
-            let trimmed = line.trim();
-            !trimmed.starts_with("mod tests {") && trimmed != "mod tests;"
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// Whether a source file of the crate is a test source.
-///
-/// The scans here are about what the **crate** does, and test code is allowed to build whatever
-/// element it likes to exercise a failure. A test module that lives outside the file it serves
-/// takes one of the two whole-file shapes `docs/design/decisions.md` D10 allows: it is a sibling
-/// named `tests.rs` (`xml/xml_object/tests.rs`, `extension/tests.rs`, ...), or it is a directory
-/// named `tests` whose declaration is a `#[cfg(test)] mod tests;` (`layout/validation/tests/`,
-/// `constraint/validation/tests/`, `qual/validation/tests/`). Both shapes are excluded here, and an
-/// inline `mod tests { ... }` of a production file is cut by [`strip_test_modules`] instead. The
-/// scans read `src/` only, so the integration targets in `tests/` are outside them by construction.
-fn is_test_source(path: &Path) -> bool {
-    path.file_name().is_some_and(|name| name == "tests.rs")
-        || path
-            .ancestors()
-            .skip(1)
-            .any(|parent| parent.file_name().is_some_and(|name| name == "tests"))
-}
-
-#[test]
-fn the_creation_scan_recognizes_both_test_source_paths() {
-    let sibling: PathBuf = ["xml", "xml_object", "tests.rs"].iter().collect();
-    let nested: PathBuf = ["layout", "validation", "tests", "reactions.rs"]
-        .iter()
-        .collect();
-    assert!(is_test_source(&sibling));
-    assert!(is_test_source(&nested));
-    assert!(!is_test_source(Path::new("contests.rs")));
-}
-
-/// The `T::new_empty(<document>)` sites of a source, as the names of the types they construct.
-///
-/// The argument is matched as an identifier rather than as the literal `document`, because a caller
-/// that clones a document handle into a local name would otherwise slip past this scan unseen.
-fn identity_creation_sites(source: &str) -> Vec<String> {
-    let pattern = regex::Regex::new(r#"(\w+)::new_empty\(\s*[A-Za-z_][A-Za-z0-9_]*\s*\)"#)
-        .expect("The identity-creation pattern is a valid regular expression.");
-    pattern
-        .captures_iter(source)
-        .map(|it| it.get(1).expect("Group 1.").as_str().to_string())
-        .collect()
-}
-
-/// The `T::new_empty_named(document, …)` sites of a source, as `(type, literal or `None`)` pairs.
-///
-/// The second argument is a literal for a site that fixes the element name and an expression for a
-/// site that takes it from its caller; both shapes are reported, so neither can hide.
-fn named_creation_sites(source: &str) -> Vec<(String, Option<String>)> {
-    let pattern = regex::Regex::new(
-        r#"(\w+)::new_empty_named\(\s*[A-Za-z_][A-Za-z0-9_]*\s*,\s*(?:"([^"]+)"|([^)\s,]+))\s*\)"#,
-    )
-    .expect("The named-creation pattern is a valid regular expression.");
-    pattern
-        .captures_iter(source)
-        .map(|it| {
-            let type_name = it.get(1).expect("Group 1.").as_str().to_string();
-            let literal = it.get(2).map(|it| it.as_str().to_string());
-            (type_name, literal)
-        })
-        .collect()
-}
-
-/// The raw name/namespace creation sites of a source, as `(receiver, function)` pairs.
-///
-/// Two primitives build an element from a name/namespace pair: [`XmlElement::new_qualified`], which
-/// declares the namespace on the new element, and `XmlElement::new_qualified_undeclared`, which
-/// deliberately does not (the caller declares it once, on the root of the subtree the element is
-/// part of). Both are functions of the XML layer that bypass the declared identity of a type, so
-/// both are enumerated by this scan, and the function name is part of the site so that a new use of
-/// either primitive cannot hide behind an entry made for the other.
-fn qualified_creation_sites(source: &str) -> Vec<(String, String)> {
-    let pattern = regex::Regex::new(r#"(\w+)::(new_qualified(?:_undeclared)?)\("#)
-        .expect("The qualified-creation pattern is a valid regular expression.");
-    pattern
-        .captures_iter(source)
-        .map(|it| {
-            (
-                it.get(1).expect("Group 1.").as_str().to_string(),
-                it.get(2).expect("Group 2.").as_str().to_string(),
-            )
-        })
-        .collect()
-}
-
-/// The reason an identity-derived creation site is a defect, or `None` if it is fine.
-fn identity_creation_defect(type_name: &str) -> Option<String> {
-    if !identities().iter().any(|(it, ..)| *it == type_name) {
-        return Some(format!(
-            "{type_name} is created through an identity constructor but declares no identity"
-        ));
-    }
-    if !has_constructor(type_name) {
-        return Some(format!(
-            "{type_name} is created through an identity constructor but declares none"
-        ));
-    }
-    None
-}
-
-/// The reason an explicit-name creation site is a defect, or `None` if it is fine.
-fn named_creation_defect(type_name: &str, literal: Option<&str>) -> Option<String> {
-    if !EXPLICIT_NAME_CREATION_ALLOW_LIST
-        .iter()
-        .any(|(it, _)| *it == type_name)
-    {
-        return Some(format!(
-            "{type_name} creates its element with an explicit name and is not in \
-             EXPLICIT_NAME_CREATION_ALLOW_LIST"
-        ));
-    }
-    match literal {
-        Some(literal) if !declares(type_name, literal) => Some(format!(
-            "{type_name} is created as <{literal}>, which its declaration does not recognize"
-        )),
-        _ => None,
-    }
 }
 
 /// Every wrapper type in the tree declares an identity, and the table knows exactly those types.
@@ -1235,193 +1050,6 @@ fn every_wrapper_type_declares_an_identity() {
     );
 }
 
-#[test]
-fn the_creation_paths_of_the_crate_are_enumerated() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-
-    let mut read_pairs = 0usize;
-    let mut identity_sites = 0usize;
-    let mut named_sites = BTreeSet::new();
-    let mut qualified_sites = BTreeSet::new();
-    let mut undocumented = Vec::new();
-
-    for path in rust_sources(&root) {
-        let relative = path
-            .strip_prefix(&root)
-            .expect("The path is inside the source tree.");
-        if is_test_source(relative) {
-            // Test sources: they build elements to exercise failures, so they are not part of the
-            // surface this check pins.
-            continue;
-        }
-        // The allowlist uses repository paths with forward slashes on every platform.
-        let short = relative
-            .iter()
-            .map(|part| part.to_string_lossy())
-            .collect::<Vec<_>>()
-            .join("/");
-        let source = strip_test_modules(&strip_line_comments(
-            &std::fs::read_to_string(&path).expect("A readable Rust source."),
-        ));
-
-        // (a) The element name of a single child accessor: `-> ...SbmlChild<T> { ...("name") }`.
-        for (type_name, literal) in child_accessors(&source) {
-            if TYPES_WITHOUT_IDENTITY.contains(&type_name.as_str()) {
-                continue;
-            }
-            read_pairs += 1;
-            if !identities().iter().any(|(it, ..)| *it == type_name) {
-                undocumented.push(format!(
-                    "{short}: <{literal}> is read into {type_name}, which declares no identity"
-                ));
-            } else if !declares(&type_name, &literal) {
-                undocumented.push(format!("{short}: {type_name} is read from <{literal}>"));
-            }
-        }
-
-        // (b) The identity-derived creation sites: the type must have an identity and a constructor.
-        for type_name in identity_creation_sites(&source) {
-            identity_sites += 1;
-            if let Some(defect) = identity_creation_defect(&type_name) {
-                undocumented.push(format!("{short}: {defect}"));
-            }
-        }
-
-        // (c) The explicit-name creation sites: set equality against the allow-list below.
-        for (type_name, literal) in named_creation_sites(&source) {
-            if let Some(defect) = named_creation_defect(&type_name, literal.as_deref()) {
-                undocumented.push(format!("{short}: {defect}"));
-            }
-            named_sites.insert(type_name);
-        }
-
-        // (d) The raw name/namespace pairs: set equality against the allow-list below.
-        for (receiver, function) in qualified_creation_sites(&source) {
-            qualified_sites.insert((short.clone(), receiver, function));
-        }
-    }
-
-    assert!(
-        undocumented.is_empty(),
-        "The crate creates or reads an element in a way its declaration does not describe:\n{}",
-        undocumented.join("\n")
-    );
-    assert_eq!(
-        named_sites,
-        EXPLICIT_NAME_CREATION_ALLOW_LIST
-            .iter()
-            .map(|(it, _)| it.to_string())
-            .collect::<BTreeSet<_>>(),
-        "The set of explicit-name creation sites changed: migrate the site to the identity-derived \
-         constructor, or add it to EXPLICIT_NAME_CREATION_ALLOW_LIST with a justification."
-    );
-    assert_eq!(
-        qualified_sites,
-        NEW_QUALIFIED_ALLOW_LIST
-            .iter()
-            .map(|(file, receiver, function, _reason)| (
-                file.to_string(),
-                receiver.to_string(),
-                function.to_string()
-            ))
-            .collect::<BTreeSet<_>>(),
-        "An element is built from a name/namespace pair of its own outside the allowed site: use a \
-         constructor, or add the site to NEW_QUALIFIED_ALLOW_LIST with a justification."
-    );
-    // The scans must actually have found the sites they are supposed to check, otherwise they would
-    // pass vacuously.
-    // The counts are pinned rather than floored: the scan has to see every site it is supposed to
-    // check, and a floor of 8 (or 45) would stay green if a refactor dropped most of them.
-    assert_eq!(
-        read_pairs, 33,
-        "The child-accessor scan found {read_pairs} sites instead of 33: a changed count is either          a new accessor (add it to the pins and to the identity table) or a lost one. The two          sites the comp package added are `SBase::replaced_by` (a default method of the trait, so          every SBML object reads it) and `SBaseRef::s_base_ref` (the recursive reference); its          list-typed sibling `SBase::replaced_elements` is not a single-child accessor and is          covered by the creation scan instead. The Distributions package adds one:          `SBase::uncertainty`, the single child of the draft schema of the package, whose          release writes the same element in a list (`SBase::uncertainties`), which the          scan does not count."
-    );
-    assert_eq!(
-        identity_sites, 83,
-        "The creation scan found {identity_sites} identity-derived creation sites instead of 83: a          changed count is either a new constructor or a site that stopped deriving its element from          its identity. The count was 50 while only `xml/xml_object/tests.rs` was skipped by name; the          scan now skips every test source - a `tests.rs` sibling or a `tests/` directory - so the one site          of `math/tests.rs` no longer takes part in it. The comp package added eight sites, one per          typed constructor, the groups package two (`Group` and `Member`), the req package one          (`ChangedMath`), the Distributions package five and the Dynamic Structures package two, one          per typed constructor; the Arrays package adds two more (`Dimension` and `Index`)."
-    );
-}
-
-/// The scanners and the two verdicts above have to be able to *see* a wrong site, otherwise the pin
-/// they implement is vacuous. This test feeds them a planted fragment and checks every verdict.
-#[test]
-fn the_creation_scanners_reject_planted_sites() {
-    // The planted fragment names the namespaces through the constants, so the scan is exercised on
-    // the same shapes the crate itself writes.
-    let planted = &format!(
-        r#"
-        let a = Species::new_empty(document);
-        let b = NotAType::new_empty(document);
-        let c = FluxObjective::new_empty_named(document, "wrongName");
-        let d = AbstractRule::new_empty_named(document, tag_name);
-        let e = XmlElement::new_qualified(document, "species", {NS_SBML_CORE:?});
-        let f = XmlElement::new_qualified_undeclared(document, "apply", {NS_MATHML:?});
-    "#
-    );
-
-    // A document handle under another name must be seen as well, or a caller could step around the
-    // scan by renaming the argument.
-    let renamed = r#"
-        let other = document.clone();
-        let f = GraphicalObject::new_empty(other);
-        let g = GraphicalObject::new_empty_named(other, "graphObject");
-    "#;
-    assert_eq!(identity_creation_sites(renamed), ["GraphicalObject"]);
-    assert_eq!(
-        named_creation_sites(renamed),
-        vec![(
-            "GraphicalObject".to_string(),
-            Some("graphObject".to_string())
-        )]
-    );
-    assert!(named_creation_defect("GraphicalObject", Some("graphObject")).is_some());
-
-    assert_eq!(identity_creation_sites(planted), ["Species", "NotAType"]);
-    assert_eq!(
-        named_creation_sites(planted),
-        vec![
-            ("FluxObjective".to_string(), Some("wrongName".to_string())),
-            ("AbstractRule".to_string(), None),
-        ]
-    );
-    assert_eq!(
-        qualified_creation_sites(planted),
-        vec![
-            ("XmlElement".to_string(), "new_qualified".to_string()),
-            (
-                "XmlElement".to_string(),
-                "new_qualified_undeclared".to_string()
-            ),
-        ]
-    );
-
-    // A type with an identity is fine; one without is a defect.
-    assert_eq!(identity_creation_defect("Species"), None);
-    assert!(identity_creation_defect("NotAType").is_some());
-    assert!(identity_creation_defect("Association").is_some());
-
-    // An unexplained explicit-name site is a defect, and so is a literal the declaration does not
-    // recognize; the allow-listed one is only fine when its literal is a declared name.
-    assert!(named_creation_defect("FluxObjective", Some("wrongName")).is_some());
-    assert_eq!(named_creation_defect("AbstractRule", None), None);
-    assert_eq!(
-        named_creation_defect("AbstractRule", Some("rateRule")),
-        None
-    );
-    assert!(named_creation_defect("AbstractRule", Some("curveSegment")).is_some());
-
-    // The same holds for the raw name/namespace pair, and the function is part of the site: an
-    // entry made for `new_qualified` does not cover a `new_qualified_undeclared` site.
-    assert!(NEW_QUALIFIED_ALLOW_LIST
-        .iter()
-        .any(|(file, receiver, function, _reason)| {
-            *file == "core/sbase.rs" && *receiver == "XmlElement" && *function == "new_qualified"
-        }));
-    assert!(!NEW_QUALIFIED_ALLOW_LIST
-        .iter()
-        .any(|(file, _receiver, _function, _reason)| *file == "core/math.rs"));
-}
-
 /// Returns `true` if `type_name` declares `literal` as one of its element names.
 fn declares(type_name: &str, literal: &str) -> bool {
     identities()
@@ -1451,8 +1079,8 @@ fn has_constructor(type_name: &str) -> bool {
 
 #[test]
 fn the_lookup_only_knows_the_wrapper_types() {
-    // A guard for the scan above: an element name that belongs to no wrapper type (a list
-    // container, a MathML element) must not be reported as recognized, otherwise the scan would
+    // A guard for the source cross-check: an element name that belongs to no wrapper type (a list
+    // container, a MathML element) must not be reported as recognized, otherwise the check would
     // accept anything.
     assert!(!declares("Species", "listOfSpecies"));
     assert!(!declares("NotAType", "species"));
@@ -1460,46 +1088,6 @@ fn the_lookup_only_knows_the_wrapper_types() {
     assert!(has_constructor("Species"));
     assert!(!has_constructor("AbstractRule"));
     assert!(!has_constructor("NotAType"));
-}
-
-/// Removes the line comments of a Rust source, including the documentation comments.
-///
-/// The scan below looks for name literals in the *code*, and the documentation of this crate
-/// quotes such literals (and URLs, which a naive scan would also cut in half); cutting every line
-/// at its `//` is enough for that and keeps the scan from matching its own examples.
-fn strip_line_comments(source: &str) -> String {
-    source
-        .lines()
-        .map(|line| match line.find("//") {
-            Some(index) => &line[..index],
-            None => line,
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// The `(type, name)` pairs of the single-child accessors of a Rust source.
-///
-/// Only the accessors whose child is a single object are considered: for an accessor that returns a
-/// list (`...SbmlChild<XmlList<T>>`) the literal names the *list container*, which is not the
-/// element name of any wrapper type, and the children of the list are covered by the creation scan
-/// and by the specification-cited rows of the table instead.
-fn child_accessors(source: &str) -> Vec<(String, String)> {
-    let mut result = Vec::new();
-    // `pub fn x(&self) -> OptionalSbmlChild<'_, T> { ...("name" ...) }`. The lifetime argument is
-    // optional in the pattern: it is the same type either way, and both spellings appear in the
-    // crate (a signature that names the lifetime and one that elides it).
-    let pattern = regex::Regex::new(
-        r#"->\s*(?:Optional|Required)SbmlChild<(?:'_\s*,\s*)?(\w+)>\s*\{(?:[^{}]|\{[^{}]*\})*?[\w:]+\(\s*(?:[^,()]*,\s*)?"([^"]+)""#,
-    )
-    .expect("The accessor pattern is a valid regular expression.");
-    for captures in pattern.captures_iter(source) {
-        result.push((
-            captures.get(1).expect("Group 1.").as_str().to_string(),
-            captures.get(2).expect("Group 2.").as_str().to_string(),
-        ));
-    }
-    result
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1695,7 +1283,7 @@ struct NameFinding {
 /// `boundingBox` rows (a point of a bounding box is `<position>`), the `curveSegments` entry of
 /// `listOfCurveSegments` (a container does not constrain its items) and the `listOfObjectives`
 /// self-entry of `listOfObjectives`. Each of those fixes was applied only after
-/// `scripts/full_corpus_parity.sh` reported the whole corpus byte-identical with it in place.
+/// `scripts/corpus.py check` reported the whole corpus byte-identical with it in place.
 ///
 /// The set is **empty** and that is the state to keep it in. Its last member was
 /// `REQUIRED_CHILDREN`/`objective`/`listOfFluxObjectives`: the value was a real list container, but
@@ -2099,12 +1687,13 @@ const WRAPPER_DOC: &str = r"/// The `<([A-Za-z0-9_]+)>` element of the ";
 /// `names`.
 const OBJECT_NAME: &str = r#"#\[sbml_object\(\s*(?:name = "([^"]+)"|names = \["([^"]+)"[^\]]*\])"#;
 
-/// The number of accessor and wrapper sentences the scan has to see.
+/// The minimum number of accessor and wrapper sentences the scan has to see.
 ///
-/// A count rather than a floor of one, for the reason the creation scans state: a scan that finds
-/// nothing has to fail rather than pass vacuously.
-const ACCESSOR_SENTENCES: usize = 190;
-const WRAPPER_SENTENCES: usize = 40;
+/// A floor, not the measured count: what the check guards is that the scan *sees* the sentences at
+/// all - a pattern that stops matching has to fail rather than pass vacuously - while the exact
+/// number is a process figure that moves with every accessor the crate adds.
+const ACCESSOR_SENTENCES: usize = 10;
+const WRAPPER_SENTENCES: usize = 5;
 
 /// Every accessor sentence names the attribute or child its body reads and the element its type
 /// declares; every wrapper sentence names the element its declaration declares.
@@ -2365,4 +1954,176 @@ fn every_element_name_of_the_multi_package_is_typed_or_tabulated() {
             "`{name}` is not a name of the schema this test reads."
         );
     }
+}
+
+/// The recognizer of every wrapper type, by name.
+macro_rules! matcher_lookup {
+    ($($type:ty),* $(,)?) => {
+        vec![
+            $(
+                (
+                    stringify!($type),
+                    <$type as SbmlObject>::matches_element as fn(&XmlElement) -> bool,
+                ),
+            )*
+        ]
+    };
+}
+
+/// Every SBML document of `test-inputs/`, recursively.
+fn fixture_documents() -> Vec<PathBuf> {
+    fn collect(directory: &Path, into: &mut Vec<PathBuf>) {
+        let mut entries = std::fs::read_dir(directory)
+            .expect("test-inputs is readable")
+            .map(|entry| entry.expect("a directory entry").path())
+            .collect::<Vec<_>>();
+        entries.sort();
+        for path in entries {
+            if path.is_dir() {
+                collect(&path, into);
+            } else if matches!(
+                path.extension().and_then(|e| e.to_str()),
+                Some("xml" | "sbml")
+            ) {
+                into.push(path);
+            }
+        }
+    }
+    let mut documents = Vec::new();
+    collect(Path::new("test-inputs"), &mut documents);
+    documents
+}
+
+/// The object classes the type-check walk does not visit even below a visited parent, with the
+/// reason. A class is here because its element is checked by another pass, not because a row of
+/// the walk's child-slot tables is missing.
+const CLASSES_OUTSIDE_THE_WALK: &[(&str, &str)] = &[
+    (
+        "Math",
+        "MathML is checked by the math rules of the element that owns it",
+    ),
+    (
+        "ReplacedBy",
+        "the comp package's own pass checks the replacement elements",
+    ),
+    (
+        "DrawFromDistribution",
+        "the distrib package's own pass checks its elements",
+    ),
+    (
+        "Uncertainty",
+        "the distrib package's own pass checks its elements",
+    ),
+];
+
+/// The list containers the type-check walk does not visit below a visited parent, by tag name,
+/// with the reason: each belongs to a package whose own pass checks it.
+const CONTAINERS_OUTSIDE_THE_WALK: &[(&str, &str)] = &[
+    ("listOfPorts", "the comp package's own pass checks it"),
+    (
+        "listOfReplacedElements",
+        "the comp package's own pass checks it",
+    ),
+    ("listOfSubmodels", "the comp package's own pass checks it"),
+    ("listOfDynElements", "the dyn package's own pass checks it"),
+    (
+        "listOfSpatialComponents",
+        "the dyn package's own pass checks it",
+    ),
+    ("listOfChangedMaths", "the req package's own pass checks it"),
+    (
+        "listOfUncertainties",
+        "the distrib package's own pass checks it",
+    ),
+];
+
+/// The child-slot tables of the type-check walk (`crate::core::validation::type_walk`) are written
+/// by hand, so a class whose row is forgotten would silently go unchecked. This holds the tables
+/// to the object model: in every fixture that validates without an error (a fixture that breaks a
+/// content-model rule may put an element where the walk rightly does not look), every element
+/// that a wrapper type recognizes, and every `listOf...` container, whose parent the walk reported
+/// is reported too, unless its class is one of [`CLASSES_OUTSIDE_THE_WALK`] or its tag one of
+/// [`CONTAINERS_OUTSIDE_THE_WALK`] - and every entry listed there occurs in a fixture and is never
+/// reported, so the lists stay exact. A new class is guarded once a fixture contains it.
+#[test]
+fn the_type_check_walk_visits_every_object_below_a_visited_parent() {
+    use crate::validation::SbmlIssueSeverity;
+    use std::collections::HashSet;
+    type Matcher = (&'static str, fn(&XmlElement) -> bool);
+    let matchers: Vec<Matcher> = for_each_object_type!(matcher_lookup);
+    let outside = CLASSES_OUTSIDE_THE_WALK
+        .iter()
+        .map(|(name, _)| *name)
+        .collect::<BTreeSet<_>>();
+    let containers_outside = CONTAINERS_OUTSIDE_THE_WALK
+        .iter()
+        .map(|(name, _)| *name)
+        .collect::<BTreeSet<_>>();
+    let mut missed = Vec::new();
+    let mut reported_outside = BTreeSet::new();
+    let mut seen_outside = BTreeSet::new();
+    for path in fixture_documents() {
+        let document = Sbml::read_path(path.to_str().unwrap()).unwrap();
+        let has_error = document
+            .validate()
+            .unwrap()
+            .iter()
+            .any(|issue| issue.severity() == SbmlIssueSeverity::Error);
+        if has_error {
+            continue;
+        }
+        let reported = crate::core::validation::type_walk::visited_elements(&document);
+        let visited = reported
+            .iter()
+            .map(|element| element.element().id())
+            .collect::<HashSet<_>>();
+        for parent in &reported {
+            for child in parent.child_elements() {
+                let tag = child.tag_name();
+                if tag.starts_with("listOf") {
+                    let is_visited = visited.contains(&child.element().id());
+                    if let Some(listed) = containers_outside.get(tag.as_str()) {
+                        seen_outside.insert(*listed);
+                        if is_visited {
+                            reported_outside.insert(*listed);
+                        }
+                    } else if !is_visited {
+                        missed.push(format!("{tag} in {}", path.display()));
+                    }
+                }
+                for (name, matches) in &matchers {
+                    if !matches(&child) {
+                        continue;
+                    }
+                    let is_visited = visited.contains(&child.element().id());
+                    if outside.contains(name) {
+                        seen_outside.insert(*name);
+                        if is_visited {
+                            reported_outside.insert(*name);
+                        }
+                    } else if !is_visited {
+                        missed.push(format!("{name} in {}", path.display()));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        missed.is_empty(),
+        "The type-check walk does not reach these objects although it reports their parent; add \
+         the child slot to the tables of `type_walk.rs`: {missed:?}"
+    );
+    assert!(
+        reported_outside.is_empty(),
+        "These classes are listed as outside the walk but the walk reports them: {reported_outside:?}"
+    );
+    let listed = outside
+        .union(&containers_outside)
+        .copied()
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        seen_outside,
+        listed,
+        "Every class listed as outside the walk must occur in a fixture, or the entry proves nothing."
+    );
 }

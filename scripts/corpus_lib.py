@@ -1,20 +1,12 @@
 #!/usr/bin/env python3
 """Shared helpers for the corpus measurement tools of this crate.
 
-The tools that use this module measure the syntactic test suite from outside the Rust code:
-the *measurement* tools turn its report files into numbers a change is reviewed against
-
-  * `scripts/corpus_census.py` turns the report files of the `test-suite-syntactic` example
-    into the pinned pass-rate metric (mismatch documents and mismatch events, by rule and by
-    rule family);
-  * `scripts/corpus_worklist.py` ranks the rules of the corpus by how much of the metric each
-    of them accounts for;
-  * `scripts/snapshot_diff.py` attributes a change of the recorded whole-corpus snapshots to a
-    rule and a kind of change;
-
-and the *gates* that need the same readers and taxonomy take them from here as well
-(`scripts/corpus_duplicates.py`, which reads the issue dump and the expectation files, and
-`scripts/corpus_panic_inventory.py`, which reads the log of a `--report-panics` run).
+The tool that uses this module is `scripts/corpus.py`, the whole-corpus gate and its measurement
+tools: its `check` and `record` subcommands compare a fresh run of the `test-suite-syntactic`
+example against the recorded snapshots of `scripts/full-corpus-baseline/`, its `census` turns the
+example's report files (or the recorded issue dump, with `--from-baseline`) into the pinned
+pass-rate metric (mismatch documents and mismatch events, by rule and by rule family), and its
+`diff` and `duplicates` subcommands attribute a moved snapshot line and find duplicated reports.
 
 Everything here is plain text handling of two file formats:
 
@@ -81,9 +73,6 @@ SORTED = re.compile(r"^\s*(?P<count>\d+) (?P<line>.*)$")
 #: The rule directories of a package specification, e.g. `fbc-21207` or `qual-20406`.
 PACKAGE_ID = re.compile(r"^(?P<package>[a-z]+)-(?P<number>\d+)$")
 
-
-#: The line the harness prints before it reads and validates one document.
-TESTING_LINE = re.compile(r'^ > Testing "(?P<path>[^"]+)"')
 
 #: The value [`scope_of`] returns for an id no specification defines.
 NO_OWNING_SPECIFICATION = "no-owning-specification"

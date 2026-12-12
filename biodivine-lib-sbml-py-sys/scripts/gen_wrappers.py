@@ -17,9 +17,12 @@ Usage, from the repository root:
     python3 biodivine-lib-sbml-py-sys/scripts/gen_wrappers.py --check     # fail if it is stale
     python3 biodivine-lib-sbml-py-sys/scripts/gen_wrappers.py --report    # what would be generated
 
-The generated files carry a header that says so; they are committed, because a reviewer should be
-able to read the wrappers without running a generator, and `--check` (wired into `make bindings` and
-`scripts/verify.sh`) fails when they are stale.
+The generated files carry a header that says so; they are committed, and `--check` (wired into
+`make bindings` and `scripts/verify.sh`) fails when they are stale. The members that every class
+shares are written once, in the hand-written `src/class_macro.rs`; before emitting a class the
+generator reads that file back, checks its shared-member templates against the old-style rendering
+of the class by text, and then emits one `sbml_class!` invocation carrying only that class's own
+members. A reviewer who wants to read the shared wrapper members reads `class_macro.rs`.
 """
 
 from __future__ import annotations
@@ -199,7 +202,7 @@ def ensure_public_docs(doc_root: str) -> None:
     """
     # `doc_root` is `<crate>/target/doc/<crate_name>`: three dirnames reach the crate directory,
     # the one place `cargo doc` can run from (two stop at `<crate>/target` and make cargo walk up
-    # to the manifest by accident - ledger #204).
+    # to the manifest by accident).
     crate = os.path.dirname(os.path.dirname(os.path.dirname(doc_root)))
     try:
         subprocess.run(
@@ -269,6 +272,9 @@ class Class:
     members: list[Member] = field(default_factory=list)
     bases: list[str] = field(default_factory=list)
     doc: str = ""
+    #: Whether the class's `SBase` accessor group is emitted by the `sbml_class!` macro (its text
+    #: matched the macro's template) rather than rendered per class. Set by `classify_macros`.
+    use_sbase_macro: bool = False
 
 
 def type_of(signature: str) -> str | None:
@@ -313,6 +319,119 @@ CLASS_NAMES: set[str] = set()
 #: `Python class name -> Rust path` for the generated classes, so a bare type name written in a
 #: signature (`Reaction`, `Association`) resolves to the path the generated code spells.
 CLASS_RUST_PATHS: dict[str, str] = {}
+
+# ---------------------------------------------------------------------------------------------
+# The shared member groups that `src/class_macro.rs` emits
+# ---------------------------------------------------------------------------------------------
+#
+# Every generated class carries the same identity surface (the `SbmlObject` constants and the
+# element-matching / element-conversion helpers, plus the `element` escape hatch), and the classes
+# that implement `SBase` additionally carry the accessors `SBase` provides. The `sbml_class!` macro
+# writes those blocks once; a class invokes it and passes only its own members.
+#
+# `id`, `name` and `dimensions` are deliberately NOT part of the macro's SBase block. A number of
+# packages redeclare them as inherent properties of their own element (a Layout glyph's `id` is a
+# required package property, a core `Species`' `id` is required), so for those classes the accessor
+# is an inherent method, not the `SBase` trait method, and its rendering differs. They are emitted
+# per class instead, which keeps every call site and every message exactly as it is today.
+
+#: The rules whose members form the identity group (present on every generated class).
+IDENTITY_MEMBER_RULES = frozenset({"sbml-object-identity", "xml-wrapper"})
+
+#: The SBase accessors that are uniform across every class that implements `SBase` (never
+#: redeclared by a package), in the order `class_macro.rs` emits them.
+UNIFORM_SBASE_NAMES = (
+    "meta_id",
+    "sbo_term",
+    "notes",
+    "annotation",
+    "replaced_elements",
+    "replaced_by",
+    "changed_maths",
+    "uncertainties",
+    "uncertainty",
+    "indices",
+    "cbo_term",
+    "sbml_root",
+)
+
+#: The identity members in the order `class_macro.rs` emits them. `element` is the `xml_element`
+#: accessor (its emitted name is `element`).
+IDENTITY_ORDER = (
+    "ELEMENT_NAME",
+    "ELEMENT_NAMESPACE",
+    "XSI_TYPE",
+    "element_names",
+    "matches_element",
+    "is_element",
+    "try_from_element",
+    "element",
+)
+
+#: The hand-written macro this generator drives. The equality check reads it back, so the macro and
+#: the generated invocations cannot drift apart.
+CLASS_MACRO_PATH = os.path.join(os.path.dirname(HERE), "src", "class_macro.rs")
+
+
+def read_class_macro() -> str:
+    """The text of `src/class_macro.rs`, the single source of the shared member templates."""
+    with open(CLASS_MACRO_PATH, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def extract_macro_regions(src: str, kind: str) -> list[str]:
+    """Every region of `src` between the `sbml-<kind>-members` marker comments.
+
+    The markers are ordinary comments inside the macro body; rustfmt leaves a macro body alone, so
+    the text between them is exactly what the macro emits for that group.
+    """
+    begin = f"// === sbml-{kind}-members:begin ==="
+    end = f"// === sbml-{kind}-members:end ==="
+    lines = src.split("\n")
+    regions: list[str] = []
+    i = 0
+    while i < len(lines):
+        if lines[i].strip() == begin:
+            j = i + 1
+            region: list[str] = []
+            while j < len(lines) and lines[j].strip() != end:
+                region.append(lines[j])
+                j += 1
+            regions.append("\n".join(region))
+            i = j + 1
+        else:
+            i += 1
+    return regions
+
+
+def normalize_rust_text(text: str) -> str:
+    """A whitespace-insensitive form of a chunk of Rust: its non-blank lines, stripped, in order.
+
+    The macro body is indented to the macro's own depth while the old-style rendering is indented
+    to an `impl` block's; indentation carries no meaning here, so the comparison ignores it and
+    keeps every other character.
+    """
+    return "\n".join(line.strip() for line in text.split("\n") if line.strip())
+
+
+def substitute_macro_placeholders(template: str, rust: str, name: str, py_name: str) -> str:
+    """Fill a macro template's metavariables with one class's concrete spellings."""
+    return (
+        template.replace("$py_name", py_name)
+        .replace("$name", name)
+        .replace("$rust", rust)
+    )
+
+
+def rust_string_literal(text: str) -> str:
+    """`text` as a Rust string literal, byte-for-byte the same string at runtime.
+
+    The macro passes a class's doc comment and Python name as literals; escaping backslash and quote
+    keeps the literal's value identical to the source text (no generated doc currently contains
+    either, but the generator must not assume that forever).
+    """
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
 
 
 def trait_call(owner: str, trait: str, name: str) -> str:
@@ -473,7 +592,7 @@ class Generator:
             # disagrees with its own type; the getter reports the disagreement with the `ValueError`
             # it already raises for a value that does not parse, rather than panicking across the
             # FFI boundary or inventing a spelling (`""` is a value no enum `try_get` parses). This
-            # is the layer's one failure convention for `XmlPropertyType::set` (CS-34): every
+            # is the layer's one failure convention for `XmlPropertyType::set`: every
             # generated call either propagates the failure, or - on the write side, below - applies
             # the contract's own semantics and turns `None` into a cleared attribute.
             read = (
@@ -1052,7 +1171,7 @@ class Generator:
 '''
                 return
         if returns in ENUM_VALUE_TYPES:
-            # One failure convention for `XmlPropertyType::set` (CS-34): a value the type spells
+            # One failure convention for `XmlPropertyType::set`: a value the type spells
             # as a missing attribute is reported as the `ValueError` this getter raises, not as an
             # invented empty string - `""` is a value no enum `try_get` parses, so handing it back
             # would break the class's own round-trip.
@@ -1162,6 +1281,7 @@ class Generator:
         return items
 
     def render(self) -> dict[str, str]:
+        self.classify_macros()
         files: dict[str, str] = {}
         by_module: dict[str, list[Class]] = {}
         for klass in self.classes.values():
@@ -1183,12 +1303,14 @@ class Generator:
         )
         own = file_name[:-3]
         all_classes = all_classes if all_classes is not None else classes
-        rendered = [
-            self.render_class(klass) for klass in sorted(classes, key=lambda it: it.py_name)
-        ]
-        prelude = build_prelude(
-            "\n".join(rendered), own, all_classes, self.prelude_items()
-        )
+        sorted_classes = sorted(classes, key=lambda it: it.py_name)
+        # The prelude is derived from the full pre-macro rendering. The shared members now live in
+        # `class_macro.rs`, but the macro expands inside this module, so every name they - and the
+        # class's own members - use must be imported here even though it no longer appears in the
+        # emitted text.
+        full = [self.render_class(klass) for klass in sorted_classes]
+        prelude = build_prelude("\n".join(full), own, all_classes, self.prelude_items())
+        rendered = [self.render_invocation(klass) for klass in sorted_classes]
         return "\n".join([header, prelude, *rendered])
 
     def render_class(self, klass: Class) -> str:
@@ -1235,6 +1357,112 @@ class Generator:
         code.append("    }")
         code.append("}")
         return "\n".join(code)
+
+    # -- the sbml_class! macro -------------------------------------------------------------------
+
+    @staticmethod
+    def shared_group(member: Member) -> str | None:
+        """Which member group `class_macro.rs` emits for `member`: `identity`, `sbase`, or None.
+
+        `None` means the member belongs to the class alone and travels to the macro as one of its
+        own members. `id`, `name` and `dimensions` are never in the macro's SBase group: packages
+        redeclare them as inherent properties, so they are class-specific on every class.
+        """
+        if member.rule in IDENTITY_MEMBER_RULES:
+            return "identity"
+        if (
+            member.item.path.rpartition("::")[2] in UNIFORM_SBASE_NAMES
+            and member.item.impl_trait == "SBase"
+        ):
+            return "sbase"
+        return None
+
+    def _shared_codes_by_name(self, klass: Class) -> dict[str, str]:
+        """The class's shared-member renderings, keyed by the name `class_macro.rs` uses."""
+        by_name: dict[str, str] = {}
+        for member in klass.members:
+            if self.shared_group(member) is None:
+                continue
+            key = "element" if member.rule == "xml-wrapper" else member.item.path.rpartition("::")[2]
+            by_name[key] = member.code
+        return by_name
+
+    def classify_macros(self) -> None:
+        """Decide, per class, whether the macro emits its `SBase` group, by text equality.
+
+        The macro's shared-member templates are read back from `src/class_macro.rs` - the single
+        source of those members - filled in with each class's Rust type and Python name, and
+        compared with the old-style rendering of the same members. This is the check that keeps the
+        macro and the generated invocations in step: it runs on every generation, including
+        `--check`. A class whose identity group does not match is a defect in the macro (the
+        identity group is uniform by construction) and stops the run; a class whose `SBase` group
+        does not match falls back to `sbase: none`, keeping every one of its `SBase` members in its
+        own block, rendered the old way.
+        """
+        src = read_class_macro()
+        identity_regions = extract_macro_regions(src, "identity")
+        sbase_regions = extract_macro_regions(src, "sbase")
+        if not identity_regions:
+            raise SystemExit("class_macro.rs: no identity-member region found")
+        identity_template = identity_regions[0]
+        for region in identity_regions[1:]:
+            if normalize_rust_text(region) != normalize_rust_text(identity_template):
+                raise SystemExit(
+                    "class_macro.rs: the two arms' identity groups differ; they must be one text"
+                )
+        if len(sbase_regions) != 1:
+            raise SystemExit(
+                f"class_macro.rs: expected exactly one sbase-member region, found {len(sbase_regions)}"
+            )
+        sbase_template = sbase_regions[0]
+
+        for klass in self.classes.values():
+            rust = rust_path(klass.rust)
+            by_name = self._shared_codes_by_name(klass)
+
+            def rendered(order, by_name=by_name):
+                return "\n\n".join(by_name.get(name, "") for name in order)
+
+            def filled(template):
+                return substitute_macro_placeholders(template, rust, klass.name, klass.py_name)
+
+            if normalize_rust_text(rendered(IDENTITY_ORDER)) != normalize_rust_text(
+                filled(identity_template)
+            ):
+                raise SystemExit(
+                    f"{klass.py_name}: the identity group does not match class_macro.rs; the "
+                    "identity group is uniform, so this is a macro defect, not a class deviation"
+                )
+            present = [name for name in UNIFORM_SBASE_NAMES if name in by_name]
+            if len(present) != len(UNIFORM_SBASE_NAMES):
+                klass.use_sbase_macro = False
+                continue
+            if normalize_rust_text(rendered(UNIFORM_SBASE_NAMES)) != normalize_rust_text(
+                filled(sbase_template)
+            ):
+                klass.use_sbase_macro = False
+            else:
+                klass.use_sbase_macro = True
+
+    def render_invocation(self, klass: Class) -> str:
+        """One class as a `sbml_class!` invocation: its name, type, doc, SBase flag and own members."""
+        rust = rust_path(klass.rust)
+        sbase = "standard" if klass.use_sbase_macro else "none"
+        lines = [
+            "\nsbml_class! {",
+            f"    {klass.name}, {rust}, {rust_string_literal(klass.py_name)},",
+            f"    {rust_string_literal(klass.doc)},",
+            f"    sbase: {sbase},",
+        ]
+        for member in klass.members:
+            group = self.shared_group(member)
+            if group == "identity":
+                continue
+            if group == "sbase" and klass.use_sbase_macro:
+                continue
+            lines.append(member.code.rstrip())
+        lines.append("}")
+        return "\n".join(lines)
 
     def value_enums(self) -> dict[str, tuple[str, list[str]]]:
         """Every value enumeration of the library: `Python name -> (Rust path, variants)`."""
@@ -1296,7 +1524,7 @@ class Generator:
                 lines.append(f"    /// The `{variant}` value of the enumeration.")
                 lines.append("    #[classattr]")
                 lines.append(f'    #[pyo3(name = "{constant}")]')
-                # One failure convention for `XmlPropertyType::set` (CS-34): the constant reports
+                # One failure convention for `XmlPropertyType::set`: the constant reports
                 # a variant the type spells as a missing attribute instead of returning the empty
                 # string, which is a value no enum `try_get` parses and would break the class's
                 # own round-trip. The raise is unreachable for every current variant (no
@@ -1477,7 +1705,7 @@ class Generator:
             raise SystemExit(1)
 
     def render_manifest(self) -> str:
-        """The member kinds of every generated class, as a Python dictionary of the module.
+        """The member kinds of every generated class, as a static table of the module.
 
         The Python layer of `biodivine-py` generates its classes from this: the native module is the
         only input it needs, so a standalone checkout of that repository can build the same Python
@@ -1485,34 +1713,65 @@ class Generator:
         freshness gate fail rather than going unnoticed. Every name is the name the wrapper emits
         (`element`, not the Rust `xml_element`), and a `#[classattr]` is a constant rather than a
         static method.
+
+        The table is data, so it is emitted as one `ClassEntry` row per class (one line each, the
+        row exempt from `rustfmt`, which would otherwise rewrap the name lists) and the dictionary
+        is built by a short `register` loop. The loop inserts each class's category keys in
+        alphabetical order, the order the manifest has always had.
         """
         header = GENERATED_HEADER.format(
             what="the member kinds of the generated classes, as module data"
         )
+        # The struct field order and the order of the emitted rows; `register` sorts them itself.
+        categories = (
+            "attributes",
+            "children",
+            "lists",
+            "methods",
+            "static_methods",
+            "constants",
+        )
         lines = [header]
         lines.append("use pyo3::prelude::*;")
         lines.append("use pyo3::types::{PyDict, PyList};")
+        lines.append("")
+        lines.append("/// The member names of one generated class, in the six categories of")
+        lines.append("/// `__sbml_manifest__`. The field order is only the order the table below")
+        lines.append("/// writes them in; `register` inserts the dictionary keys alphabetically.")
+        lines.append("struct ClassEntry {")
+        lines.append("    class: &'static str,")
+        for category in categories:
+            lines.append(f"    {category}: &'static [&'static str],")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// The member kinds of every generated class, one row per class, sorted by the")
+        lines.append("/// Python class name. The rows are data: they are exempt from `rustfmt`,")
+        lines.append("/// which would rewrap the name lists.")
+        lines.append("#[rustfmt::skip]")
+        lines.append("static MANIFEST: &[ClassEntry] = &[")
+        for name, members in sorted(self.class_members().items()):
+            parts = [f'class: "{name}"']
+            for category in categories:
+                literal = ", ".join(f'"{value}"' for value in members[category])
+                parts.append(f"{category}: &[{literal}]")
+            lines.append("    ClassEntry { " + ", ".join(parts) + " },")
+        lines.append("];")
         lines.append("")
         lines.append("/// Adds `__sbml_manifest__` to `module`: for every generated class, its attribute")
         lines.append("/// accessors, its single-child accessors, its list accessors, its methods, its")
         lines.append("/// static methods and its constants.")
         lines.append("pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {")
         lines.append("    let py = module.py();")
-        lines.append('    let manifest = PyDict::new(py);')
-        for name, members in sorted(self.class_members().items()):
-            # The entry is built as a value and stored once, so the generated code needs no
-            # downcast of a value it just created.
-            # The binding name is derived from the class, so it is snake case.
-            binding = snake_case(name)
-            lines.append(f"    let entry_{binding} = PyDict::new(py);")
-            for key, values in sorted(members.items()):
-                # An empty list still needs its item type, so the type is spelled out.
-                literal = ", ".join(f'"{value}"' for value in values)
-                lines.append(
-                    f'    entry_{binding}.set_item("{key}", '
-                    f'PyList::new(py, vec![{literal}].into_iter().map(|it: &str| it.to_string()))?)?;'
-                )
-            lines.append(f'    manifest.set_item("{name}", entry_{binding})?;')
+        lines.append("    let manifest = PyDict::new(py);")
+        lines.append("    for entry in MANIFEST {")
+        lines.append("        let class = PyDict::new(py);")
+        for key in sorted(categories):
+            lines.append(
+                f"        class.set_item(\"{key}\", "
+                f"PyList::new(py, entry.{key}.iter().copied())?)?;"
+            )
+        lines.append("        manifest.set_item(entry.class, class)?;")
+        lines.append("    }")
         lines.append('    module.add("__sbml_manifest__", manifest)?;')
         lines.append("    Ok(())")
         lines.append("}")
@@ -1675,6 +1934,12 @@ GENERATED_HEADER = """//! {what}.
 //! manifest calls *bound* is generated here. A member the generator cannot express is reported,
 //! and the run fails until it is either given a shape here or moved to the manifest's
 //! explicit-exception list with a reason. `make bindings` regenerates and checks both.
+//!
+//! Each class is one `sbml_class!` invocation. The members every class shares - the identity
+//! surface, and the `SBase` accessors of the classes that have them - are not repeated here: they
+//! are written once in `src/class_macro.rs`, and before emitting an invocation the generator reads
+//! that file back and compares its templates, filled in with the class's own type and name, against
+//! the old-style rendering of the same members.
 """
 
 #: The imports a generated module may need, as `(path, names)` pairs. A name is imported only when

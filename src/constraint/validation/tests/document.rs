@@ -305,7 +305,7 @@ fn the_coefficient_rule_reads_the_packages_namespace_and_the_strict_flag() {
 /// ([`crate::constraint::validation`]), and the typed walk still reaches the same element. This
 /// document is the shape where both could fire — a Version 2 `<listOfFluxObjectives>` the typed
 /// walk descends into, with a coefficient that is not finite — so it pins the count at one. The
-/// corpus cannot: `scripts/corpus_duplicates.py` holds a single `(document, rule)` pair
+/// corpus cannot: `scripts/corpus.py duplicates` lists a single `(document, rule)` pair
 /// (`layout-21603`), and no corpus document reaches this rule through the typed walk.
 #[test]
 fn a_typed_flux_objective_reports_the_coefficient_rule_once() {

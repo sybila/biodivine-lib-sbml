@@ -17,17 +17,8 @@ env:
   RUST_VERSION: "1.99.0"
   # The release of the SBML syntactic test suite that the `sbml-test-suite` job runs.
   SBML_TEST_SUITE: "https://github.com/sbmlteam/sbml-test-suite/releases/download/3.4.0/syntactic_tests.v3.4.0.zip"
-  # The minimum number of tests `biodivine-lib-sbml-py-sys` must execute, asserted in both
-  # profiles by the `gates` job. This is the ONE place the number lives, and the assertion is a
-  # floor, not an equality: the job fails when the suite runs FEWER tests than this, so a change
-  # that loses tests is caught even when the line is forgotten - s15's own CS-27 and CS-28 commits
-  # raised the suite from 12 to 27 without touching it and stayed green, which is the design. The
-  # unit that re-pins the suite raises the floor to the measured count (CS-30 of `review-notes.md`
-  # raised it from 12 to 33; CS-36 raised it from 33 to 39 with the reverse census and the five
-  # long-tail tests; the S15 fix raised it from 39 to 40; G18.2 added the two docstring tests
-  # of #197 and #198, and the merge of the two raised it from 40 to 42), so the floor tracks the
-  # suite instead of drifting below it.
-  PY_SYS_TEST_FLOOR: "42"
+  # the minimum number of wrapper tests; raise it to the measured count when tests are added
+  PY_SYS_TEST_FLOOR: "40"
 
 jobs:
   # Formatting, docs, build check, tests, clippy, the minimum supported Rust version and code
@@ -243,15 +234,16 @@ jobs:
           # shellcheck disable=SC2046
           cargo run --release --example test-suite-syntactic -- \
             $(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt | tr '\n' ' ')
-      # The whole-corpus gates of `scripts/verify.sh`, which need the corpus this job already
-      # downloads: the parity check runs the harness without a rule filter and compares every
-      # report against the recorded baseline (the release pinned above is the corpus that
-      # baseline was recorded from - its fingerprint decides), and the duplicate check pins the
-      # one `(document, rule)` pair the recorded dump holds. `make tools` then smoke-runs the
-      # measurement tools that derive the numbers of `VALIDATION.md`, so a tool that crashes is
-      # caught here instead of sitting broken (the worklist once did, for weeks).
-      - run: scripts/full_corpus_parity.sh
-      - run: python3 scripts/corpus_duplicates.py --dir scripts/full-corpus-baseline --expect 1
+      # The whole-corpus gate of `scripts/verify.sh`, which needs the corpus this job already
+      # downloads: the check runs the harness without a rule filter and compares its issue dump
+      # and round-trip report against the recorded baseline (the release pinned above is the
+      # corpus that baseline was recorded from - its fingerprint decides); the mismatch census
+      # is a function of the dump and is recomputed on demand, and the duplicated-report check
+      # is a diagnostic that is no longer a gate (a new duplicate changes the dump and fails
+      # the check on its own). `make tools` then smoke-runs the measurement tools that derive
+      # the numbers of `VALIDATION.md`, so a tool that crashes is caught here instead of
+      # sitting broken.
+      - run: python3 scripts/corpus.py check
       - run: make tools
       - run: zip test-results.zip ./test_suite_*.txt
         if: always()

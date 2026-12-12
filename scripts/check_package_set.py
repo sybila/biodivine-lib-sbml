@@ -22,8 +22,8 @@ Three lists, and the reason each is a separate one:
   `.crate` is what a reader downloads, and it must not carry the repository's working files.
 * the **require** list is derived from the sources rather than written down, so that it cannot rot.
   Every Rust source under `src/` in the working tree must be in the set (a `src/` file that does not
-  ship is a module the packaged crate cannot compile - that is defect #85); and every path a shipped
-  source names with `include_str!` or `embed_doc_image` must be in the set (that is defect #180).
+  ship is a module the packaged crate cannot compile); and every path a shipped
+  source names with `include_str!` or `embed_doc_image` must be in the set.
   `README.md`, `LICENSE` and the design pages are required by name, because rustdoc and the
   manifest's own `readme` key need them.
 
@@ -31,8 +31,8 @@ One rule is not a list: **no shipped `src/` source may name a `[dev-dependencies
 names are read from `cargo metadata --no-deps` rather than written down, and a mention by the Rust
 identifier - the underscored form, `sbml_test_suite` - inside a file that ships fails the check. The
 published manifest drops a versionless path dev-dependency, so such a file makes the packaged
-crate's own tests fail to compile; that is defect #179, and moving the corpus walk to `tests/corpus.rs`
-is what removed the crate's one instance (#179, `docs/design/decisions.md` D10). The check is
+crate's own tests fail to compile; moving the corpus walk to `tests/corpus.rs`
+is what removed the crate's one instance (`docs/design/decisions.md` D10). The check is
 textual and therefore narrow, and the two shapes it would flag wrongly are named rather than hidden:
 a `#[cfg(test)]`-only mention in a shipped source is reported although it never compiles outside this
 repository (there is no such mention today - the check prints the count it found), and a *string*

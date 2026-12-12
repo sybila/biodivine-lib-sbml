@@ -2,7 +2,6 @@ use crate::cancellation::CancellationCheck;
 use crate::constraint::association::{And, Association, GeneProductRef, Or};
 use crate::constraint::GeneProduct;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::type_check::{type_check_of_list, CanTypeCheck};
 use crate::core::validation::SbmlValidable;
 use crate::core::{MetaId, SBase, SId};
 use crate::xml::{OptionalXmlChild, SbmlObject, XmlList, XmlProperty, XmlSubtype, XmlWrapper};
@@ -34,28 +33,6 @@ impl SbmlValidable for Association {
     }
 }
 
-impl CanTypeCheck for Association {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        check.tick()?;
-        if let Some(association) = GeneProductRef::try_cast_from_super(self) {
-            association.type_check(issues, check)?;
-        }
-
-        if let Some(association) = And::try_cast_from_super(self) {
-            association.type_check(issues, check)?;
-        }
-
-        if let Some(association) = Or::try_cast_from_super(self) {
-            association.type_check(issues, check)?;
-        }
-        Ok(())
-    }
-}
-
 impl SbmlValidable for GeneProductRef {
     fn validate_object(
         &self,
@@ -82,8 +59,6 @@ impl SbmlValidable for GeneProductRef {
     }
 }
 
-impl CanTypeCheck for GeneProductRef {}
-
 impl SbmlValidable for And {
     fn validate_object(
         &self,
@@ -95,16 +70,6 @@ impl SbmlValidable for And {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
         validate_operands(&self.associations(), issues, identifiers, meta_ids, check)
-    }
-}
-
-impl CanTypeCheck for And {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        type_check_operands(&self.associations(), "fbc-21003", issues, check)
     }
 }
 
@@ -120,32 +85,6 @@ impl SbmlValidable for Or {
         validate_sbase(self, issues, identifiers, meta_ids);
         validate_operands(&self.associations(), issues, identifiers, meta_ids, check)
     }
-}
-
-impl CanTypeCheck for Or {
-    fn type_check(
-        &self,
-        issues: &mut Vec<SbmlIssue>,
-        check: &mut CancellationCheck,
-    ) -> SbmlResult<()> {
-        type_check_operands(&self.associations(), "fbc-21103", issues, check)
-    }
-}
-
-fn type_check_operands(
-    operands: &XmlList<Association>,
-    rule: &str,
-    issues: &mut Vec<SbmlIssue>,
-    check: &mut CancellationCheck,
-) -> SbmlResult<()> {
-    if association_operands(operands).take(2).count() < 2 {
-        let tag = operands.xml_element().tag_name();
-        let message =
-            format!("An <{tag}> object must have two or more concrete Association objects.");
-        issues.push(SbmlIssue::new(rule, operands, message));
-        return Ok(());
-    }
-    type_check_of_list(operands, issues, check)
 }
 
 fn association_operands(operands: &XmlList<Association>) -> impl Iterator<Item = Association> + '_ {
