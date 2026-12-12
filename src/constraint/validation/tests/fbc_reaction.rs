@@ -61,8 +61,8 @@ fn a_reference_is_targeted_by_its_id_and_not_by_the_species_it_points_at() {
 /// rule (fbc-20705, fbc-20706) and by nothing else: the rules about the *parameter* a bound names
 /// have no parameter to speak about.
 ///
-/// The regression this pins: the strict block used to resolve the bound with `find_by_sid` and
-/// unwrap the result, so the report of the reference rule was followed by a panic of the whole
+/// The regression this pins: the strict block used to resolve the bound by a document-wide
+/// identifier lookup and unwrap the result, so the report of the reference rule was followed by a panic of the whole
 /// validation instead of a report a caller could read.
 #[test]
 fn a_flux_bound_must_resolve_to_a_parameter_of_the_enclosing_model() {
@@ -497,7 +497,7 @@ fn a_species_reference_without_a_stoichiometry_is_not_real_valued_in_a_strict_mo
 /// version of the package.
 ///
 /// `validate_strict_references` reaches a species reference through its reactant/product list and
-/// the bounds' parameters through `find_by_sid`, not through those objects' own
+/// the bounds' parameters through `resolve_flux_bound`, not through those objects' own
 /// `SbmlValidable::validate`, so the element-local guard has not run for them when the block reads
 /// their attributes. Every read there is therefore the checked one: a missing or malformed
 /// `constant`, a `value` or a `stoichiometry` that is not a number, and an `id` that is not an

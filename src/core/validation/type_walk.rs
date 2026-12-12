@@ -25,6 +25,11 @@
 //!    dispatch here, once each, because the dispatch is a fact about the element and its document,
 //!    not about a class.
 //!
+//! The child-slot tables are written by hand, so a test of the object model
+//! (`the_type_check_walk_visits_every_object_below_a_visited_parent`) holds them to it: below an
+//! element the walk reports, every object a wrapper type recognizes and every list container is
+//! reported too, except the classes and containers that test lists with the pass that checks them.
+//!
 //! The walk is cancellable exactly where the typed walk it replaces was: every object accounts for
 //! itself with one [`CancellationCheck::tick`] before its checks, the list containers tick for
 //! themselves, and a dispatch hands the tick to the view it dispatches to (or to its own fallback,
@@ -523,6 +528,39 @@ pub(crate) fn type_check_walk(
     walk(View::Model, model, root, issues, check)
 }
 
+/// Report one element of the walk: every visit of the walk goes through here.
+fn report(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    #[cfg(test)]
+    VISITED.with(|visited| {
+        if let Some(visited) = visited.borrow_mut().as_mut() {
+            visited.push(element.clone());
+        }
+    });
+    issues.extend(type_check_problems(element));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The elements the walk reported, in order, while [`visited_elements`] records them (and
+    /// `None` otherwise, so the other tests of the crate record nothing).
+    static VISITED: std::cell::RefCell<Option<Vec<XmlElement>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Run the walk over the model of `document` and return the elements it reported, in order.
+#[cfg(test)]
+pub(crate) fn visited_elements(document: &Sbml) -> Vec<XmlElement> {
+    use crate::xml::{OptionalXmlChild, XmlWrapper};
+    VISITED.with(|visited| *visited.borrow_mut() = Some(Vec::new()));
+    if let Some(model) = document.model().get() {
+        let mut check = CancellationCheck::new();
+        let _ = type_check_walk(model.xml_element(), document, &mut Vec::new(), &mut check);
+    }
+    VISITED
+        .with(|visited| visited.borrow_mut().take())
+        .unwrap_or_default()
+}
+
 /// The walk itself: one function, one element, one view.
 fn walk(
     view: View,
@@ -534,11 +572,11 @@ fn walk(
     match view {
         View::Leaf => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
         }
         View::Model => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, MODEL_CHILDREN, root, issues, check)?;
             // The multi-package reaction the typed list of reactions does not hand out: the
             // container is read once more and every child that *is* an `intraSpeciesReaction`
@@ -553,7 +591,7 @@ fn walk(
         }
         View::Compartment => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, COMPARTMENT_CHILDREN, root, issues, check)?;
         }
         View::Species => {
@@ -564,12 +602,12 @@ fn walk(
             if root.declares_modelled_package(NS_FBC) {
                 return walk(View::Leaf, element, root, issues, check);
             }
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, SPECIES_CHILDREN, root, issues, check)?;
         }
         View::Event => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, EVENT_CHILDREN, root, issues, check)?;
         }
         View::Reaction => {
@@ -580,7 +618,7 @@ fn walk(
             let fbc_reaction =
                 root.declares_package(NS_FBC) && uses_modelled_package_version(element, NS_FBC);
             if !fbc_reaction {
-                issues.extend(type_check_problems(element));
+                report(element, issues);
             }
             descend(element, REACTION_CHILDREN, root, issues, check)?;
             if fbc_reaction {
@@ -589,7 +627,7 @@ fn walk(
         }
         View::FbcReaction => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             if let Some(association) = find_sbml_child(element, "geneProductAssociation", NS_FBC) {
                 walk(
                     View::GeneProductAssociation,
@@ -602,62 +640,62 @@ fn walk(
         }
         View::KineticLaw => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, KINETIC_LAW_CHILDREN, root, issues, check)?;
         }
         View::SpeciesReference => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, SPECIES_REFERENCE_CHILDREN, root, issues, check)?;
         }
         View::UnitDefinition => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, UNIT_DEFINITION_CHILDREN, root, issues, check)?;
         }
         View::Group => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, GROUP_CHILDREN, root, issues, check)?;
         }
         View::Objective => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, OBJECTIVE_CHILDREN, root, issues, check)?;
         }
         View::Layout => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, LAYOUT_CHILDREN, root, issues, check)?;
         }
         View::BoundingBox => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, BOUNDING_BOX_CHILDREN, root, issues, check)?;
         }
         View::Curve => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, CURVE_CHILDREN, root, issues, check)?;
         }
         View::CompartmentGlyph | View::SpeciesGlyph | View::TextGlyph => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, GLYPH_CHILDREN, root, issues, check)?;
         }
         View::SpeciesReferenceGlyph | View::ReferenceGlyph => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, GLYPH_WITH_CURVE_CHILDREN, root, issues, check)?;
         }
         View::ReactionGlyph => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, REACTION_GLYPH_CHILDREN, root, issues, check)?;
         }
         View::GeneralGlyph => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, GENERAL_GLYPH_CHILDREN, root, issues, check)?;
         }
         View::GraphicalObject => {
@@ -686,7 +724,7 @@ fn walk(
             } else if tag == ReferenceGlyph::ELEMENT_NAME {
                 walk(View::ReferenceGlyph, element, root, issues, check)?
             } else {
-                issues.extend(type_check_problems(element));
+                report(element, issues);
             }
         }
         View::LineSegment => {
@@ -700,7 +738,7 @@ fn walk(
                 return walk(View::CubicBezier, element, root, issues, check);
             }
             check_line_segment_children(element, issues);
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             if let Some(start) = find_sbml_child(element, "start", NS_LAYOUT) {
                 walk(View::Leaf, &start, root, issues, check)?;
             }
@@ -710,7 +748,7 @@ fn walk(
         }
         View::CubicBezier => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             check_cubic_bezier_children(element, issues);
             for name in ["basePoint1", "basePoint2", "start", "end"] {
                 if let Some(point) = find_sbml_child(element, name, NS_LAYOUT) {
@@ -721,7 +759,7 @@ fn walk(
         View::GeneProductAssociation => {
             check.tick()?;
             // Check the <geneProductAssociation> itself before checking its operand.
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             // Rule fbc-20805 states the whole content model as a matter of cardinality ("one and
             // only one of the concrete Association objects"), so the same id answers a document
             // that writes two of them and a document that writes none.
@@ -798,7 +836,7 @@ fn walk(
         }
         View::Transition => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, TRANSITION_CHILDREN, root, issues, check)?;
         }
         View::AbstractTerm => {
@@ -824,26 +862,26 @@ fn walk(
                 return walk(View::SubListOfSpeciesFeatures, element, root, issues, check);
             }
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
         }
         View::SpeciesFeature => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, SPECIES_FEATURE_CHILDREN, root, issues, check)?;
         }
         View::SpeciesType => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, SPECIES_TYPE_CHILDREN, root, issues, check)?;
         }
         View::SpeciesFeatureType => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             descend(element, SPECIES_FEATURE_TYPE_CHILDREN, root, issues, check)?;
         }
         View::SubListOfSpeciesFeatures => {
             check.tick()?;
-            issues.extend(type_check_problems(element));
+            report(element, issues);
             // The package puts no list container here: the group holds its features as the
             // element's own children, and only the features are ones (a nested group is not).
             for child in element.child_elements() {
@@ -892,7 +930,7 @@ fn walk_list(
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check.tick()?;
-    issues.extend(type_check_problems(container));
+    report(container, issues);
     // Only sanity-check the allowed children. The rest is going to be reported as an error and is
     // probably malformed anyway; a container the element tables do not know is sanity-checked in
     // full, every child and all.

@@ -832,11 +832,10 @@ mod tests {
 
     /// The rule table, the comparison set and the module pages agree, for every package.
     ///
-    /// This is the one test that replaces the seven per-package `CHECKED_RULES`/`UNCHECKED_RULES`
-    /// lists and their `the_rule_lists_add_up` companions: it derives everything from the three
-    /// artifacts that hold the facts - the rule table, `validated-rules.txt` and the module pages -
-    /// and from [`RULE_LIST_EXCEPTIONS`], which records every id whose state deviates from the
-    /// simple one. For every package prefix of
+    /// This is the one place the per-package rule lists are reconciled: it derives everything from
+    /// the three artifacts that hold the facts - the rule table, `validated-rules.txt` and the
+    /// module pages - and from [`RULE_LIST_EXCEPTIONS`], which records every id whose state
+    /// deviates from the simple one. For every package prefix of
     /// [`PACKAGE_VERSIONS`](crate::constants::packages::PACKAGE_VERSIONS):
     ///
     ///  1. every id of the rule table is a bare (compared) id of the comparison file, a `#`

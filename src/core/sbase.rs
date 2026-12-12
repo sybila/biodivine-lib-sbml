@@ -568,21 +568,6 @@ pub(crate) trait SbmlUtils: SBase {
     }
 
     /// Find the element of the containing document whose `id` attribute holds the given
-    /// identifier, as a wrapper of the type `E`.
-    ///
-    /// The search matches the attribute on elements of every kind, and the wrapper type is not
-    /// verified to fit the element found: an identifier that (against the specification, which
-    /// makes the `id`s of a model unique across its objects) names an element of another kind
-    /// yields a wrapper of *that* element. The validation reference checks resolve their
-    /// references through the shared `check_reference` helper of `crate::validation` instead, so
-    /// this typed convenience serves the object model's tests.
-    #[cfg_attr(not(test), allow(dead_code))]
-    fn find_by_sid<E: SBase>(&self, id: &SId) -> Option<E> {
-        let element = self.find_element_by_sid(id)?;
-        Some(E::from(element))
-    }
-
-    /// Find the element of the containing document whose `id` attribute holds the given
     /// identifier, or `None` if no element has it.
     fn find_element_by_sid(&self, id: &SId) -> Option<XmlElement> {
         self.find_element_by_attribute("id", id.as_str())

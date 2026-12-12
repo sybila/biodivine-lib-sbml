@@ -1955,3 +1955,175 @@ fn every_element_name_of_the_multi_package_is_typed_or_tabulated() {
         );
     }
 }
+
+/// The recognizer of every wrapper type, by name.
+macro_rules! matcher_lookup {
+    ($($type:ty),* $(,)?) => {
+        vec![
+            $(
+                (
+                    stringify!($type),
+                    <$type as SbmlObject>::matches_element as fn(&XmlElement) -> bool,
+                ),
+            )*
+        ]
+    };
+}
+
+/// Every SBML document of `test-inputs/`, recursively.
+fn fixture_documents() -> Vec<PathBuf> {
+    fn collect(directory: &Path, into: &mut Vec<PathBuf>) {
+        let mut entries = std::fs::read_dir(directory)
+            .expect("test-inputs is readable")
+            .map(|entry| entry.expect("a directory entry").path())
+            .collect::<Vec<_>>();
+        entries.sort();
+        for path in entries {
+            if path.is_dir() {
+                collect(&path, into);
+            } else if matches!(
+                path.extension().and_then(|e| e.to_str()),
+                Some("xml" | "sbml")
+            ) {
+                into.push(path);
+            }
+        }
+    }
+    let mut documents = Vec::new();
+    collect(Path::new("test-inputs"), &mut documents);
+    documents
+}
+
+/// The object classes the type-check walk does not visit even below a visited parent, with the
+/// reason. A class is here because its element is checked by another pass, not because a row of
+/// the walk's child-slot tables is missing.
+const CLASSES_OUTSIDE_THE_WALK: &[(&str, &str)] = &[
+    (
+        "Math",
+        "MathML is checked by the math rules of the element that owns it",
+    ),
+    (
+        "ReplacedBy",
+        "the comp package's own pass checks the replacement elements",
+    ),
+    (
+        "DrawFromDistribution",
+        "the distrib package's own pass checks its elements",
+    ),
+    (
+        "Uncertainty",
+        "the distrib package's own pass checks its elements",
+    ),
+];
+
+/// The list containers the type-check walk does not visit below a visited parent, by tag name,
+/// with the reason: each belongs to a package whose own pass checks it.
+const CONTAINERS_OUTSIDE_THE_WALK: &[(&str, &str)] = &[
+    ("listOfPorts", "the comp package's own pass checks it"),
+    (
+        "listOfReplacedElements",
+        "the comp package's own pass checks it",
+    ),
+    ("listOfSubmodels", "the comp package's own pass checks it"),
+    ("listOfDynElements", "the dyn package's own pass checks it"),
+    (
+        "listOfSpatialComponents",
+        "the dyn package's own pass checks it",
+    ),
+    ("listOfChangedMaths", "the req package's own pass checks it"),
+    (
+        "listOfUncertainties",
+        "the distrib package's own pass checks it",
+    ),
+];
+
+/// The child-slot tables of the type-check walk (`crate::core::validation::type_walk`) are written
+/// by hand, so a class whose row is forgotten would silently go unchecked. This holds the tables
+/// to the object model: in every fixture that validates without an error (a fixture that breaks a
+/// content-model rule may put an element where the walk rightly does not look), every element
+/// that a wrapper type recognizes, and every `listOf...` container, whose parent the walk reported
+/// is reported too, unless its class is one of [`CLASSES_OUTSIDE_THE_WALK`] or its tag one of
+/// [`CONTAINERS_OUTSIDE_THE_WALK`] - and every entry listed there occurs in a fixture and is never
+/// reported, so the lists stay exact. A new class is guarded once a fixture contains it.
+#[test]
+fn the_type_check_walk_visits_every_object_below_a_visited_parent() {
+    use crate::validation::SbmlIssueSeverity;
+    use std::collections::HashSet;
+    type Matcher = (&'static str, fn(&XmlElement) -> bool);
+    let matchers: Vec<Matcher> = for_each_object_type!(matcher_lookup);
+    let outside = CLASSES_OUTSIDE_THE_WALK
+        .iter()
+        .map(|(name, _)| *name)
+        .collect::<BTreeSet<_>>();
+    let containers_outside = CONTAINERS_OUTSIDE_THE_WALK
+        .iter()
+        .map(|(name, _)| *name)
+        .collect::<BTreeSet<_>>();
+    let mut missed = Vec::new();
+    let mut reported_outside = BTreeSet::new();
+    let mut seen_outside = BTreeSet::new();
+    for path in fixture_documents() {
+        let document = Sbml::read_path(path.to_str().unwrap()).unwrap();
+        let has_error = document
+            .validate()
+            .unwrap()
+            .iter()
+            .any(|issue| issue.severity() == SbmlIssueSeverity::Error);
+        if has_error {
+            continue;
+        }
+        let reported = crate::core::validation::type_walk::visited_elements(&document);
+        let visited = reported
+            .iter()
+            .map(|element| element.element().id())
+            .collect::<HashSet<_>>();
+        for parent in &reported {
+            for child in parent.child_elements() {
+                let tag = child.tag_name();
+                if tag.starts_with("listOf") {
+                    let is_visited = visited.contains(&child.element().id());
+                    if let Some(listed) = containers_outside.get(tag.as_str()) {
+                        seen_outside.insert(*listed);
+                        if is_visited {
+                            reported_outside.insert(*listed);
+                        }
+                    } else if !is_visited {
+                        missed.push(format!("{tag} in {}", path.display()));
+                    }
+                }
+                for (name, matches) in &matchers {
+                    if !matches(&child) {
+                        continue;
+                    }
+                    let is_visited = visited.contains(&child.element().id());
+                    if outside.contains(name) {
+                        seen_outside.insert(*name);
+                        if is_visited {
+                            reported_outside.insert(*name);
+                        }
+                    } else if !is_visited {
+                        missed.push(format!("{name} in {}", path.display()));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        missed.is_empty(),
+        "The type-check walk does not reach these objects although it reports their parent; add \
+         the child slot to the tables of `type_walk.rs`: {missed:?}"
+    );
+    assert!(
+        reported_outside.is_empty(),
+        "These classes are listed as outside the walk but the walk reports them: {reported_outside:?}"
+    );
+    let listed = outside
+        .union(&containers_outside)
+        .copied()
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        seen_outside,
+        listed,
+        "Every class listed as outside the walk must occur in a fixture, or the entry proves nothing."
+    );
+}

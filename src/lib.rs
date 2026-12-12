@@ -2869,7 +2869,9 @@ mod tests {
 
         let csa_object = layout.find_element_by_sid(&sid("csa2"));
         assert!(csa_object.is_some());
-        let csa_glyph = layout.find_by_sid::<GeneralGlyph>(&sid("csa2_glyph"));
+        let csa_glyph = layout
+            .find_element_by_sid(&sid("csa2_glyph"))
+            .filter(GeneralGlyph::matches_element);
         assert!(csa_glyph.is_some());
     }
 }

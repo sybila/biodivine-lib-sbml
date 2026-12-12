@@ -2418,10 +2418,9 @@ fn namespace_defines_anywhere(name: &str) -> bool {
 
 // ---------------------------------------------------------------------------
 // The package-attribute rows and the data-type rules of the typed core attributes
-// are schema facts, and this module is where the schema lives: the first family
-// was absorbed from `package_rules.rs` (which keeps the pass that reads it), the
-// second from the deleted `attribute_type_rules.rs`. Adding a package means
-// adding rows to both.
+// are schema facts, and this module is where the schema lives; the pass that reads
+// the package-attribute rows is `package_rules.rs`. Adding a package means adding
+// rows to both.
 // ---------------------------------------------------------------------------
 
 /// The rule that states the data type of one attribute of one element.
