@@ -70,7 +70,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 Two things the `rules` cell does not say, and in each case another page prints the other figure.
 First, the five ids `multi`'s appendix prints inside a comment are rows of the matrix, so they are in
 its `156` here and in its `unchecked` column, while the released rules of the package - the count the
-README's roadmap prints - are the appendix's `151`; the generated [rule
+README's package table prints - are the appendix's `151`; the generated [rule
 coverage](crate::documentation::rule_coverage) page prints `156` as well, because it counts the same
 matrix rows. Second, that page's `rules` column sums a package over every level the matrix holds it
 at, where this table counts one level in a row: `comp` reads `199` there (`101` rules at Level 3
@@ -169,7 +169,7 @@ schema test data (one of which is the specification's third example with its `gr
 violates `dyn-20306`), the specification's second example (the lattice model, which is the only
 specification document that uses the spatial half and the only one that uses this package together with
 Hierarchical Model Composition), the complete form of its third example, and a hand-written document that
-is the module page's example. `test-inputs/README.md` states each one's source and checksum. Read
+the module page links to alongside its inline example. `test-inputs/README.md` states each one's source and checksum. Read
 `crate::dyn` next.
 
 The row's 50 is the rule count of Level 3 Version 1, which is the version the row of the table counts.

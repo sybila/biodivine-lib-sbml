@@ -15,26 +15,26 @@ use std::marker::PhantomData;
 ///
 /// ## Example
 ///
-/// ```
+/// ```rust
 /// use biodivine_lib_sbml::core::Compartment;
-/// use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlWrapper};
+/// use biodivine_lib_sbml::xml::{XmlChildDefault, XmlWrapper};
 /// use biodivine_lib_sbml::Sbml;
 ///
-/// let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
-/// let model = document.model().get().expect("the document has a model");
-/// let compartments = model.compartments().get().expect("a list of compartments");
+/// let document = Sbml::default();
+/// let model = document.model().get_or_create();
+/// let compartments = model.compartments().get_or_create();
+/// let xml = document.xml_element().document();
+/// compartments.push(Compartment::new(xml.clone(), true));
+/// compartments.push(Compartment::new(xml, false));
+/// assert_eq!(compartments.len(), 2);
 ///
-/// assert_eq!(compartments.len(), 1);
 /// for compartment in &compartments {
-///     // Every item is the typed wrapper of one child element.
 ///     assert_eq!(compartment.xml_element().tag_name(), "compartment");
 /// }
 ///
-/// // A new item is attached to the end of the list and can be removed again.
-/// compartments.push(Compartment::new_empty(document.xml_element().document()));
-/// assert_eq!(compartments.len(), 2);
 /// let removed = compartments.remove(1);
 /// assert_eq!(removed.xml_element().tag_name(), "compartment");
+/// assert_eq!(compartments.len(), 1);
 /// ```
 #[derive(Clone, Debug)]
 pub struct XmlList<Type: XmlWrapper> {
@@ -217,7 +217,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
 // The blanket impl is not a shortcut: `XmlList` is one type for two kinds of list. The first is the
 // typed list of SBML objects (`XmlList<Species>`, which 67 accessors of this crate return). The
 // second is the *untyped payload* list of a package the crate does not type (`XmlList<XmlElement>`,
-// which `examples/basic_example.rs` and `extension::tests` build through the blanket
+// which `extension::tests` builds through the blanket
 // `XmlChildDefault` impl of `xml/xml_child.rs`). The validation engine needs the impl as well:
 // `core::validation` walks a list as an object of its own, so `XmlList<T>: SBase` has to hold for
 // every item type, and narrowing the bound to `T: SBase` does not compile. Nor are the fifteen

@@ -21,21 +21,50 @@
 //!
 //! ## Example
 //!
-//! ```
+//! A reaction consumes one element of a species array.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/arrays/arrays-example1.xml)
+//!
+//! ```rust
 //! use biodivine_lib_sbml::arrays::{Dimension, Index};
 //! use biodivine_lib_sbml::core::SBase;
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! // The specification's example: a compartment, three species and a reaction, over one axis whose
-//! // length is the parameter `n`.
-//! let document = Sbml::read_path("test-inputs/arrays/arrays-example1.xml")
-//!     .expect("The example is a readable document.");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+//!       xmlns:arrays="http://www.sbml.org/sbml/level3/version1/arrays/version1" arrays:required="true">
+//!   <model>
+//!     <listOfCompartments><compartment id="cell" constant="true"/></listOfCompartments>
+//!     <listOfSpecies>
+//!       <species id="S" compartment="cell" constant="false"
+//!                hasOnlySubstanceUnits="true" boundaryCondition="false">
+//!         <arrays:listOfDimensions>
+//!           <arrays:dimension arrays:id="i" arrays:size="n" arrays:arrayDimension="0"/>
+//!         </arrays:listOfDimensions>
+//!       </species>
+//!     </listOfSpecies>
+//!     <listOfParameters><parameter id="n" constant="true" value="5"/></listOfParameters>
+//!     <listOfReactions>
+//!       <reaction id="consume" reversible="false" fast="false">
+//!         <listOfReactants>
+//!           <speciesReference species="S" constant="true">
+//!             <arrays:listOfIndices>
+//!               <arrays:index arrays:arrayDimension="0" arrays:referencedAttribute="species">
+//!                 <math xmlns="http://www.w3.org/1998/Math/MathML"><cn type="integer">2</cn></math>
+//!               </arrays:index>
+//!             </arrays:listOfIndices>
+//!           </speciesReference>
+//!         </listOfReactants>
+//!       </reaction>
+//!     </listOfReactions>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("The example has a model");
-//! let compartment = model.compartments().get().expect("a compartment").get(0);
+//! let species = model.species().get().unwrap().get(0);
 //!
 //! // One axis, numbered 0 and named `i`, whose length is the parameter `n`.
-//! let axis: Dimension = compartment.dimensions().get().expect("an arrayed compartment").get(0);
+//! let axis: Dimension = species.dimensions().get().expect("an arrayed species").get(0);
 //! assert_eq!(axis.array_dimension().get(), Some(0));
 //! assert_eq!(axis.size().get().expect("a length").to_string(), "n");
 //!

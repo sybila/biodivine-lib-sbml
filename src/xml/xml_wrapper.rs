@@ -15,25 +15,23 @@ use biodivine_lib_xml_dom::Document;
 /// A function that works with *any* object of the model takes the trait as its bound, and reads
 /// the XML of the object through the element:
 ///
-/// ```
+/// ```rust
 /// use biodivine_lib_sbml::core::Compartment;
-/// use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlWrapper};
+/// use biodivine_lib_sbml::xml::{RequiredXmlProperty, XmlWrapper};
 /// use biodivine_lib_sbml::Sbml;
 ///
 /// fn tag_name_of<T: XmlWrapper>(object: &T) -> String {
 ///     object.xml_element().tag_name()
 /// }
 ///
-/// let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
-/// let model = document.model().get().expect("the document has a model");
-/// let compartment = model.compartments().get().expect("a list").get(0);
+/// let document = Sbml::default();
+/// let compartment = Compartment::new(document.xml_element().document(), true);
 /// assert_eq!(tag_name_of(&compartment), "compartment");
 ///
-/// // The conversions of the trait go both ways, and they never fail: an `XmlElement` becomes
-/// // the wrapper of any type, and the wrapper gives the element back.
-/// let element = compartment.xml_element().clone();
-/// let other: Compartment = Compartment::from(element.clone());
-/// assert_eq!(tag_name_of(&other), "compartment");
+/// // Both wrappers refer to the same XML element.
+/// let other = Compartment::from(compartment.xml_element().clone());
+/// other.constant().set(&false);
+/// assert!(!compartment.constant().get());
 /// ```
 ///
 /// The type safety offered by a wrapper is checked when the properties or children of the element

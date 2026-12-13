@@ -14,23 +14,49 @@
 //!
 //! ## Example
 //!
-//! ```
+//! Inspect the canvas and the glyph for a species.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/test-layout/layout_example.xml)
+//!
+//! ```rust
 //! use biodivine_lib_sbml::layout::{Layout, SpeciesGlyph};
 //! use biodivine_lib_sbml::xml::{
 //!     OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, RequiredXmlProperty,
 //! };
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! // A model whose diagram is stored beside its objects: one layout, its glyphs and their curves.
-//! let document = Sbml::read_path("test-inputs/test-layout/layout_example.xml")
-//!     .expect("The document is a readable document.");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+//!       xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1" layout:required="false">
+//!   <model>
+//!     <listOfCompartments><compartment id="cell" constant="true"/></listOfCompartments>
+//!     <listOfSpecies>
+//!       <species id="S" compartment="cell" constant="false"
+//!                hasOnlySubstanceUnits="false" boundaryCondition="false"/>
+//!     </listOfSpecies>
+//!
+//!     <layout:listOfLayouts>
+//!       <layout:layout layout:id="diagram">
+//!         <layout:dimensions layout:width="200" layout:height="100"/>
+//!         <layout:listOfSpeciesGlyphs>
+//!           <layout:speciesGlyph layout:id="glyph" layout:species="S">
+//!             <layout:boundingBox>
+//!               <layout:position layout:x="10" layout:y="20"/>
+//!               <layout:dimensions layout:width="40" layout:height="30"/>
+//!             </layout:boundingBox>
+//!           </layout:speciesGlyph>
+//!         </layout:listOfSpeciesGlyphs>
+//!       </layout:layout>
+//!     </layout:listOfLayouts>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("The document has a model");
 //! let layout: Layout = model.layouts().get().expect("The model has a layout").get(0);
 //!
 //! // The canvas, and one glyph of a species.
-//! assert!(layout.dimensions().get().width().get() > 0.0);
+//! assert_eq!(layout.dimensions().get().width().get(), 200.0);
 //! let glyph: SpeciesGlyph = layout.species_glyphs().get().expect("glyphs").get(0);
-//! assert!(glyph.species().get().is_some());
+//! assert_eq!(glyph.species().get().unwrap().as_str(), "S");
 //! assert!(glyph.bounding_box().get().is_some());
 //! ```
 //!

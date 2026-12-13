@@ -17,12 +17,14 @@
 //!
 //! ## Example
 //!
-//! ```
+//! Read an FBC attribute through a custom view of the model.
+//!
+//! ```rust
 //! use biodivine_lib_sbml::core::Model;
-//! use biodivine_lib_sbml::xml::{OptionalSbmlProperty, OptionalXmlChild, OptionalXmlProperty};
+//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty};
 //! use biodivine_lib_sbml::{ExtensionCast, ExtensionOf, Sbml};
 //!
-//! /// A package's view of a model: the core object, read through the package namespace.
+//! // A package's view of a model: the core object, read through the package namespace.
 //! struct FbcModel(Model);
 //!
 //! impl ExtensionOf<Model> for FbcModel {
@@ -32,8 +34,12 @@
 //!     fn object(&self) -> &Model { &self.0 }
 //! }
 //!
-//! // The cast is checked against the declaration of the package, not against its data.
-//! let document = Sbml::read_path("test-inputs/test-fbc/strict_model.xml").expect("readable");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+//!       xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2" fbc:required="false">
+//!   <model fbc:strict="true"/>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("the document has a model");
 //! let view: FbcModel = model.cast().expect("the document declares the FBC package");
 //! assert_eq!(view.property::<bool>("strict").get(), Some(true));

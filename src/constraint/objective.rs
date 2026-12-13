@@ -123,15 +123,21 @@ impl Model {
     ///
     /// # Example
     ///
-    /// ```
-    /// use biodivine_lib_sbml::xml::OptionalXmlChild;
+    /// ```rust
+    /// use biodivine_lib_sbml::constraint::{FbcType, Objective};
+    /// use biodivine_lib_sbml::core::SId;
+    /// use biodivine_lib_sbml::xml::{XmlChildDefault, XmlWrapper};
     /// use biodivine_lib_sbml::Sbml;
     ///
-    /// let document = Sbml::read_path("test-inputs/test-fbc/example_fbc.xml")
-    ///     .expect("the example is a readable document");
-    /// let model = document.model().get().expect("the example has a model");
-    /// // The example's active objective is the first of its two objectives.
-    /// assert_eq!(model.active_objective().map(|it| it.to_string()), Some("atp_consume_max".to_string()));
+    /// let document = Sbml::default();
+    /// let model = document.model().get_or_create();
+    /// assert_eq!(model.active_objective(), None);
+    ///
+    /// let id = SId::try_from("growth").unwrap();
+    /// let objective = Objective::new(document.xml_element().document(), id.clone(), FbcType::Maximize);
+    /// model.objectives().get_or_create().push(objective);
+    /// model.set_active_objective(&id);
+    /// assert_eq!(model.active_objective(), Some(id));
     /// ```
     pub fn active_objective(&self) -> Option<SId> {
         let list_of_objectives = self.objectives().get_raw()?;

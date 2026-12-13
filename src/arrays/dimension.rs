@@ -18,26 +18,17 @@ use sbml_macros::{SBase, XmlWrapper};
 /// `index` names the axis it iterates over, and rule `arrays-20307` permits exactly that identifier to
 /// stand for a non-constant value in an index's formula.
 ///
-/// ```
+/// ```rust
 /// use biodivine_lib_sbml::arrays::Dimension;
-/// use biodivine_lib_sbml::core::{SBase, SId};
-/// use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, XmlList};
+/// use biodivine_lib_sbml::core::SId;
+/// use biodivine_lib_sbml::xml::{OptionalXmlProperty, XmlWrapper};
 /// use biodivine_lib_sbml::Sbml;
 ///
-/// let document = Sbml::read_path("test-inputs/arrays/arrays-example1.xml")
-///     .expect("The example is a readable document.");
-/// let model = document.model().get().expect("The example has a model");
-/// let species = model.species().get().expect("The example has species").get(0);
-/// let dimensions = species
-///     .dimensions()
-///     .get()
-///     .expect("The first species is arrayed");
-/// let axis: Dimension = dimensions.get(0);
+/// let document = Sbml::default();
+/// let size = SId::try_from("n").unwrap();
+/// let axis = Dimension::new_axis(document.xml_element().document(), &size, 0);
 /// assert_eq!(axis.array_dimension().get(), Some(0));
-/// assert_eq!(
-///     axis.size().get().expect("The axis names its size").to_string(),
-///     "n"
-/// );
+/// assert_eq!(axis.size().get(), Some(size));
 /// ```
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "dimension", namespace = NS_ARRAYS)]

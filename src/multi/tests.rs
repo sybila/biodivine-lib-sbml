@@ -541,30 +541,23 @@ fn a_valid_document_is_not_reported_and_the_package_is_typed() {
     );
 }
 
-/// The worked example of the module documentation and the example program read the same document,
-/// and state the same two values.
-///
-/// Both are prose that a change can leave behind, and neither is executed against the other: the
-/// doctest proves the walk, and this test proves that the program beside it still describes the same
-/// document. A change to the fixture that is not carried to the program fails here.
+/// The self-contained doctest shows the two states of the receptor in the linked example model.
+/// The example program reads that file and edits the receptor.
 #[test]
-fn the_worked_example_and_the_program_read_the_same_document() {
+fn the_doctest_and_the_program_describe_the_same_receptor() {
     let program = std::fs::read_to_string("examples/multi_example.rs")
         .expect("The example program is part of the repository");
-    assert!(
-        program.contains("test-inputs/multi/composed-species.sbml"),
-        "The program reads the document the module documentation walks."
-    );
-    for state in [r#"multi:value="U""#, r#"multi:value="P""#] {
-        assert!(
-            program.contains(state),
-            "The program states the two values the fixture declares: {state} is missing."
-        );
-    }
-    // And the document is the one the module documentation names.
     let module =
         std::fs::read_to_string("src/multi/mod.rs").expect("The module is part of the tree");
-    assert!(module.contains("test-inputs/multi/composed-species.sbml"));
+    for (name, source) in [("example", program), ("module", module)] {
+        for marker in [
+            "test-inputs/multi/composed-species.sbml",
+            r#"multi:value="U""#,
+            r#"multi:value="P""#,
+        ] {
+            assert!(source.contains(marker), "{name} is missing {marker}");
+        }
+    }
 }
 
 /// An element of the package that is asked for by name is found by the typed list accessors, and

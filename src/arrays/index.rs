@@ -23,34 +23,20 @@ use sbml_macros::{SBase, XmlWrapper};
 /// `arrays-20305` are what tie the attribute to the reference and the axis to the referenced object's
 /// own dimension.
 ///
-/// ```
+/// ```rust
 /// use biodivine_lib_sbml::arrays::Index;
-/// use biodivine_lib_sbml::core::{SBase, SId};
-/// use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, XmlList};
+/// use biodivine_lib_sbml::math::{Math, MathNode};
+/// use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, XmlWrapper};
 /// use biodivine_lib_sbml::Sbml;
 ///
-/// let document = Sbml::read_path("test-inputs/arrays/arrays-example1.xml")
-///     .expect("The example is a readable document.");
-/// let model = document.model().get().expect("The example has a model");
-/// let reaction = model.reactions().get().expect("The example has a reaction").get(0);
-/// let reference = reaction
-///     .reactants()
-///     .get()
-///     .expect("The reaction has reactants")
-///     .get(0);
-/// let indices = reference
-///     .indices()
-///     .get()
-///     .expect("The reference names one element of the array");
-/// let index: Index = indices.get(0);
-/// assert_eq!(
-///     index
-///         .referenced_attribute()
-///         .get()
-///         .expect("The index says which attribute it indexes"),
-///     "species"
-/// );
+/// let document = Sbml::default();
+/// let xml = document.xml_element().document();
+/// // Select element 2 along axis 0 of the referenced species.
+/// let index = Index::new_for(xml.clone(), "species", 0);
+/// index.math().set(Math::new(xml.clone(), MathNode::integer(xml, 2)));
+/// assert_eq!(index.referenced_attribute().get().as_deref(), Some("species"));
 /// assert_eq!(index.array_dimension().get(), Some(0));
+/// assert_eq!(index.math().get().unwrap().expression().unwrap().element_name(), "cn");
 /// ```
 #[derive(Clone, Debug, XmlWrapper, SBase)]
 #[sbml_object(name = "index", namespace = NS_ARRAYS)]

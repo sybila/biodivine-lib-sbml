@@ -19,17 +19,37 @@
 //!
 //! ## Example
 //!
-//! ```
+//! Only the first species declares a change to its mathematics.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/req/changed-math.sbml)
+//!
+//! ```rust
 //! use biodivine_lib_sbml::core::SBase;
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! let document = Sbml::read_path("test-inputs/req/changed-math.sbml")
-//!     .expect("The example is a readable document.");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+//!       xmlns:req="http://www.sbml.org/sbml/level3/version1/req/version1" req:required="false">
+//!   <model>
+//!     <listOfCompartments><compartment id="cell" constant="true"/></listOfCompartments>
+//!     <listOfSpecies>
+//!       <species id="x" compartment="cell" constant="false"
+//!                hasOnlySubstanceUnits="false" boundaryCondition="false">
+//!         <req:listOfChangedMaths>
+//!           <req:changedMath req:changedBy="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+//!                            req:viableWithoutChange="true"/>
+//!         </req:listOfChangedMaths>
+//!       </species>
+//!       <species id="y" compartment="cell" constant="false"
+//!                hasOnlySubstanceUnits="false" boundaryCondition="false"/>
+//!     </listOfSpecies>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("The example has a model");
 //! let species = model.species().get().expect("species").get(0);
 //!
-//! // The statements of an object, and what each of them says.
+//! // Check which package changes the interpretation of the first species.
 //! let changed = species.changed_maths().get().expect("The first species is marked");
 //! assert_eq!(changed.len(), 1);
 //! let statement = changed.get(0);
@@ -39,7 +59,7 @@
 //! );
 //! assert!(statement.viable_without_change().get());
 //!
-//! // A component that no package changes has no such child: that absence is the whole of the answer.
+//! // The second species has no such declaration.
 //! let untouched = model.species().get().expect("two species").get(1);
 //! assert!(untouched.changed_maths().get().is_none());
 //! ```
@@ -213,7 +233,7 @@ mod tests {
             .to_string()
     }
 
-    /// The document the module documentation's example reads: two species, one of which is marked.
+    /// The linked fixture marks one of two species, as in the inline example.
     #[test]
     fn the_example_marks_one_of_two_species() {
         let document = fixture("changed-math.sbml");

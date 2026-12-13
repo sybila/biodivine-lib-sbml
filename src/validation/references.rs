@@ -8,25 +8,14 @@
 //! tag test and the report have one shape, and every call keeps its own rule id, message text and
 //! set of targets.
 //!
-//! # The resolution scope, and why it is the whole document
+//! # Reference targets
 //!
-//! The lookup is the one every rule migrated here has always used: the first element of the whole
-//! document that carries an attribute of the given local name - in any namespace - whose value is
-//! the reference's raw text. The scope is deliberately **not** the one of the
-//! [`ModelIndex`](crate::validation::ModelIndex) the distributions and dynamic structures passes
-//! read: that index walks the subtree below the `<model>` and leaves the payload out, so it does
-//! not hold the model's own identifier, the identifiers of the Layout package (whose elements live
-//! below `<layout>`, a sibling of the model), elements outside the model's subtree, or the content
-//! of an `annotation` or `notes`. The Layout reference rules name that difference in their own
-//! texts: `layout-21111` and `layout-20911` demand "the id of an existing GraphicalObject (or
-//! derived) element *in the Layout*", which is content the model-wide index never sees. A rule
-//! whose specification text asks for a narrower scope - the FBC flux-bound and gene-product rules,
-//! which resolve against the model's typed lists - keeps its own resolution and is not a caller of
-//! this helper; the helper unifies the check and the report, not a lookup the rules disagree on.
-//!
-//! The module is private like its siblings: `pub(crate)` in a private `mod`, so it adds no public
-//! path.
+//! The lookup searches SBML objects in document order and skips free-form payload such as notes
+//! and annotations. Rules with typed targets check both the namespace and the local name. Layout
+//! references such as `layout-21111` can name package objects, so the lookup covers the document.
+//! Rules that resolve against a particular typed list, such as FBC flux bounds, use that list.
 
+use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of};
 use crate::core::sbase::SbmlUtils;
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
@@ -37,8 +26,9 @@ use crate::SbmlIssue;
 /// * `element` is the object the reference is an attribute of; it is the issue's element;
 /// * `raw` is the reference's raw text, exactly as the attribute holds it;
 /// * `attribute` is the local name of the attribute the reference is read through - `id` for the
-///   `SIdRef` attributes and `metaid` for a `metaidRef` - matched in any namespace;
-/// * `targets` are the tag names the rule permits the reference to name; an empty slice asks only
+///   `SIdRef` attributes and `metaid` for a `metaidRef`;
+/// * `targets` gives the conventional package prefix and permitted local names. The empty prefix
+///   selects the core namespace. `None` asks only
 ///   that the value name some element, whatever its tag (the layout rules `20808`, `20908` and
 ///   `21108` demand "an element", nothing more);
 /// * `message` is the report text, which every rule of this family states once and keeps for
@@ -56,7 +46,7 @@ pub(crate) fn check_reference<T: SbmlUtils>(
     element: &T,
     raw: &str,
     attribute: &str,
-    targets: &[&str],
+    targets: Option<(&str, &[&str])>,
     rule: &str,
     message: &str,
     issues: &mut Vec<SbmlIssue>,
@@ -80,16 +70,25 @@ pub(crate) fn check_reference_with_message<T: SbmlUtils>(
     element: &T,
     raw: &str,
     attribute: &str,
-    targets: &[&str],
+    targets: Option<(&str, &[&str])>,
     rule: &str,
     message: impl FnOnce(&str, Option<&str>) -> String,
     issues: &mut Vec<SbmlIssue>,
 ) -> Option<XmlElement> {
     let found = element.find_element_by_attribute(attribute, raw);
     let found_tag = found.as_ref().map(|found| found.tag_name());
-    let resolves = match found_tag.as_deref() {
-        Some(tag) => targets.is_empty() || targets.contains(&tag),
-        None => false,
+    let resolves = match (&found, found_tag.as_deref(), targets) {
+        (Some(_), _, None) => true,
+        (Some(target), Some(tag), Some((package, names))) => {
+            let url = target.namespace_url();
+            names.contains(&tag)
+                && if package.is_empty() {
+                    is_core_namespace(&url)
+                } else {
+                    is_package_namespace_of(&url, package)
+                }
+        }
+        _ => false,
     };
     if !resolves {
         let message = message(raw, found_tag.as_deref());
@@ -145,7 +144,7 @@ mod tests {
             &species(&sbml),
             "c",
             "id",
-            &["compartment"],
+            Some(("", &["compartment"])),
             "qual-20308",
             "Attribute [compartment] does not refer to an existing Compartment element!",
             &mut issues,
@@ -168,7 +167,7 @@ mod tests {
             &species(&sbml),
             "s",
             "id",
-            &["compartment"],
+            Some(("", &["compartment"])),
             "qual-20308",
             "Attribute [compartment] does not refer to an existing Compartment element!",
             &mut issues,
@@ -191,7 +190,7 @@ mod tests {
             &species(&sbml),
             "no_such_id",
             "id",
-            &["compartment"],
+            Some(("", &["compartment"])),
             "qual-20308",
             |raw, tag| format!("'{raw}' names {tag:?}"),
             &mut issues,
@@ -209,7 +208,7 @@ mod tests {
             &species(&sbml),
             "s",
             "id",
-            &[],
+            None,
             "layout-20808",
             "Attribute [reference] does not refer to an existing element!",
             &mut issues,
@@ -219,7 +218,7 @@ mod tests {
             &species(&sbml),
             "no_such_id",
             "id",
-            &[],
+            None,
             "layout-20808",
             "Attribute [reference] does not refer to an existing element!",
             &mut issues,

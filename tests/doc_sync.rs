@@ -151,7 +151,7 @@ fn the_readme_program_is_the_example() {
     );
 }
 
-/// The README's checkout and path dependency name the package in the manifest: the clone command
+/// The README's registry dependency and checkout instructions match the manifest: the clone command
 /// takes its URL from `repository`, and the example changes into the default checkout directory.
 #[test]
 fn the_readme_install_block_matches_the_manifest() {
@@ -165,6 +165,7 @@ fn the_readme_install_block_matches_the_manifest() {
             .unwrap_or_else(|| panic!("Cargo.toml states no `{field}`"))
     };
     let name = package_field("name");
+    let version = package_field("version");
     let repository = package_field("repository").trim_end_matches('/');
     let repository = repository.strip_suffix(".git").unwrap_or(repository);
     let checkout = repository.rsplit('/').next().unwrap();
@@ -178,8 +179,8 @@ fn the_readme_install_block_matches_the_manifest() {
     );
     assert_eq!(
         blocks[0].trim(),
-        format!("[dependencies]\n{name} = {{ path = \"../{checkout}\" }}"),
-        "the install block should name the package and use the checkout as a path dependency"
+        format!("[dependencies]\n{name} = \"{version}\""),
+        "the install block should name the published package and version"
     );
     let commands = format!("\ncd {checkout}\ncargo run --example basic_example");
     assert!(

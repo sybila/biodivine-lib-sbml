@@ -42,7 +42,7 @@ fn apply_rule_qual_20308(
         element,
         compartment.as_str(),
         "id",
-        &["compartment"],
+        Some(("", &["compartment"])),
         "qual-20308",
         "Attribute [compartment] does not refer to an existing Compartment element!",
         issues,

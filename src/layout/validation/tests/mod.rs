@@ -180,6 +180,26 @@ fn an_unreadable_metaid_ref_is_reported_not_panicked() {
     );
 }
 
+#[test]
+fn a_compartment_reference_requires_a_core_compartment_outside_payload() {
+    let source = std::fs::read_to_string("test-inputs/test-layout/layout_example.xml").unwrap();
+    let source = source.replace(
+        "layout:compartment=\"default\"",
+        "layout:compartment=\"missing_c\"",
+    );
+    for lookalike in [
+        r#"<annotation><other:compartment xmlns:other="urn:example" id="missing_c"/></annotation>"#,
+        r#"<layout:compartment layout:id="missing_c"/>"#,
+    ] {
+        let document = source.replace(
+            "<listOfCompartments>",
+            &format!("{lookalike}<listOfCompartments>"),
+        );
+        let issues = Sbml::read_str(&document).unwrap().validate().unwrap();
+        assert!(rules_of(&issues).contains("layout-20508"), "{lookalike}");
+    }
+}
+
 /// A species glyph whose `species` names an element of another type is a violation of the same
 /// rule as one that names nothing: `layout-20608` demands "the id of an existing Species", and the
 /// reference resolves to whichever element carries the id.

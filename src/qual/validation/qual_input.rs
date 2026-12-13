@@ -42,7 +42,7 @@ fn apply_rule_qual_20509_and_20508(element: &QualInput, issues: &mut Vec<SbmlIss
         element,
         species_id.as_str(),
         "id",
-        &["qualitativeSpecies"],
+        Some(("qual", &["qualitativeSpecies"])),
         "qual-20508",
         "Attribute [qualitativeSpecies] does not refer to an existing QualitativeSpecies element!",
         issues,

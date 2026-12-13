@@ -14,34 +14,45 @@
 //!
 //! ## Example
 //!
-//! ```
+//! One parameter carries both a standard deviation and a confidence interval.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/distrib/confidence-intervals.xml)
+//!
+//! ```rust
 //! use biodivine_lib_sbml::core::SBase;
 //! use biodivine_lib_sbml::distrib::{UncertParameter, UncertSpan};
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, XmlSupertype};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! let document = Sbml::read_path("test-inputs/distrib/confidence-intervals.xml")
-//!     .expect("The example is a readable document.");
-//! let model = document.model().get().expect("The example has a model");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+//!       xmlns:distrib="http://www.sbml.org/sbml/level3/version1/distrib/version1" distrib:required="true">
+//!   <model>
+//!     <listOfParameters>
+//!       <parameter id="rate" value="5.13" constant="true">
+//!         <distrib:listOfUncertainties>
+//!           <distrib:uncertainty>
+//!             <distrib:uncertParameter distrib:type="standardDeviation" distrib:value="0.3"/>
+//!             <distrib:uncertSpan distrib:type="confidenceInterval"
+//!                                 distrib:valueLower="5" distrib:valueUpper="5.32"/>
+//!           </distrib:uncertainty>
+//!         </distrib:listOfUncertainties>
+//!       </parameter>
+//!     </listOfParameters>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //!
-//! // One species carries one set of measures, and one measure is a single value.
-//! let species = model.species().get().expect("The example has species").get(0);
-//! let statistics = species.uncertainties().get().expect("an uncertainty").get(0).uncert_statistics();
-//! let deviation: UncertParameter = statistics[0].try_downcast().expect("a single value");
-//! assert_eq!(deviation.kind().get(), Some("standardDeviation".to_string()));
+//! let model = document.model().get().unwrap();
+//! let rate = model.parameters().get().unwrap().get(0);
+//! let uncertainty = rate.uncertainties().get().unwrap().get(0);
+//! let statistics = uncertainty.uncert_statistics();
+//!
+//! let deviation: UncertParameter = statistics[0].try_downcast().unwrap();
+//! assert_eq!(deviation.kind().get().as_deref(), Some("standardDeviation"));
 //! assert_eq!(deviation.value().get(), Some(0.3));
 //!
-//! // The other class of measure is a range, and it has two ends instead of one value.
-//! let parameter = model.parameters().get().expect("The example has parameters").get(0);
-//! let span: UncertSpan = parameter
-//!     .uncertainties()
-//!     .get()
-//!     .expect("an uncertainty")
-//!     .get(0)
-//!     .uncert_statistics()[0]
-//!     .try_downcast()
-//!     .expect("a confidence interval is a span");
-//! assert_eq!(span.kind().get(), Some("confidenceInterval".to_string()));
+//! let span: UncertSpan = statistics[1].try_downcast().unwrap();
+//! assert_eq!(span.kind().get().as_deref(), Some("confidenceInterval"));
 //! assert_eq!(span.value_lower().get(), Some(5.0));
 //! assert_eq!(span.value_upper().get(), Some(5.32));
 //! ```

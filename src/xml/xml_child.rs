@@ -27,17 +27,17 @@ pub(crate) fn find_child_with_name(
 /// The accessors of the object model are [XmlChild] instances: the `model` accessor of a
 /// document is an optional child, which is absent when the document has no `<model>` element.
 ///
-/// ```
-/// use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlWrapper};
+/// ```rust
+/// use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlChildDefault, XmlWrapper};
 /// use biodivine_lib_sbml::Sbml;
 ///
-/// let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
+/// let document = Sbml::default();
 /// let model = document.model();
-/// assert!(model.is_set());
-/// assert_eq!(model.get().expect("the model exists").xml_element().tag_name(), "model");
+/// assert!(!model.is_set());
 ///
-/// let empty = Sbml::default();
-/// assert!(!empty.model().is_set());
+/// model.get_or_create();
+/// assert!(model.is_set());
+/// assert_eq!(model.get().unwrap().xml_element().tag_name(), "model");
 /// ```
 ///
 /// ### Treatment of namespaces

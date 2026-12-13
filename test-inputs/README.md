@@ -150,8 +150,8 @@ What each one exercises, and the one thing a reader would not guess from its nam
     It is also the crate's only document that uses both packages at once (`comp:required="true"`, four
     `comp:modelDefinition` replacements beside the spatial components), so it is the regression test
     for the two document passes not interfering with each other.
-  * `spatial-components.xml` is the module page's example: the smallest document that uses a spatial
-    component, which the firing tests also build on.
+  * `spatial-components.xml` is the moving cell model linked from the module page. The firing tests
+    also build on it.
 
 The tests that read them are in `src/dyn/tests.rs` (the five fixture reports, the typed walk, one
 read-edit-write leg per document) and `src/dyn/validation/tests.rs` (documents built per rule, because
@@ -201,11 +201,11 @@ Three things about the group as a whole:
     (`apoptosis_stable.sbml`) even that says only that the file was needed for a test. None of the
     four has a SHA-256 row above, because a digest pins a copy against a *source*, and these have no source in
     the specification checkout to pin against.
-  * **They are read.** `model.sbml` is read by the front page's own program
-    (`examples/basic_example.rs`), by the seven files of the XML layer's tests, by the `math` module's
+  * **They are read.** `model.sbml` is read by the species example
+    (`examples/add_species.rs`), by the seven files of the XML layer's tests, by the `math` module's
     and by the tests of seven package modules (`arrays`, `comp`, `distrib`, `dyn`, `groups`, `qual`,
     `req`); `apoptosis_stable.sbml` and `cholesterol_metabolism_and_atherosclerosis.xml` by the crate
-    root's test module, the latter also by the `core` module's example; `Mukandavire2020.xml` by the
+    root's test module; `Mukandavire2020.xml` by the
     crate root's tests and the `math` module's. The directory-wide math sweep of `src/math/tests.rs`
     reads all four, by walking every `.xml` and `.sbml` below `test-inputs`.
   * **The licence position is the one below, and it is the reason none of the four ships.** The
@@ -270,7 +270,7 @@ untyped package and the crate's corpus contains no document of the package at al
 | `req/changed-math.sbml` | `9389ef46c89af5b8f217bae8360fd7844776042f592f5b9557eaafa7aeac079a` |
 
 The two are used for the two halves of the package's test: `req/changed-math.sbml` is the single-package
-document the typed tests and the module documentation's example read, and `req/req_example1.xml` is the
+document the typed tests read and the module documentation links to, and `req/req_example1.xml` is the
 preservation test, because it declares the Distributions package as well (`distrib:required="true"`,
 a `drawFromDistribution` child of the function definition the statement is about) and shows that a read,
 a typed edit and a write keep the content of the package this crate does not type.
@@ -299,8 +299,8 @@ number of its own) and from the released specification, Version 1 Release 1.1.2 
 | `multi/multi_example2.xml` | `cd5e57de485ee6d5e4d776f7b72a781835a64e69818e1686bfdb35288c2c7213` |
 | `multi/multi_example4.xml` | `572880ecd10bbff3c1f05ee970f11704a1f0d968aaba527613d510e873e9a9b6` |
 
-What each of them is for: `composed-species.sbml` is the document the module documentation, the
-example program and the rule tests read, because it is the only one whose references all resolve;
+The example program and the rule tests read `composed-species.sbml`, the only fixture whose
+references all resolve. The module documentation links to it and uses a shorter inline model.
 `multi_example1.xml` is the specification's compartment-reference example; `multi_example2.xml` is the
 one example that groups states with a `subListOfSpeciesFeatures`, and it is also a *partial* model
 (it names species types it does not declare), which makes it the negative case of the reference
