@@ -12,26 +12,48 @@
 //!
 //! ## Example
 //!
-//! ```
-//! use biodivine_lib_sbml::core::{SBase, Species};
+//! Follow a species to its compartment and inspect the reaction that consumes it.
+//!
+//! ```rust
+//! use biodivine_lib_sbml::core::{SBase, SimpleSpeciesReference, Species};
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! // A biochemical model: one model, its compartments, species and reactions.
-//! let document = Sbml::read_path("test-inputs/cholesterol_metabolism_and_atherosclerosis.xml")
-//!     .expect("The model is a readable document.");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+//!   <model id="metabolism">
+//!     <listOfCompartments>
+//!       <compartment id="cell" constant="true"/>
+//!       <compartment id="medium" constant="true"/>
+//!     </listOfCompartments>
+//!     <listOfSpecies>
+//!       <species id="glucose" compartment="cell" initialAmount="5" constant="false"
+//!                hasOnlySubstanceUnits="true" boundaryCondition="false"/>
+//!     </listOfSpecies>
+//!     <listOfReactions>
+//!       <reaction id="consumption" reversible="false">
+//!         <listOfReactants><speciesReference species="glucose" constant="true"/></listOfReactants>
+//!         <kineticLaw>
+//!           <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>glucose</ci></math>
+//!         </kineticLaw>
+//!       </reaction>
+//!     </listOfReactions>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("The document has a model");
-//! assert!(model.id().get().is_some());
+//! assert_eq!(model.id().get().unwrap().as_str(), "metabolism");
 //!
-//! // A species names the compartment it is in; every one of these is an `SBase` object.
+//! // A species refers to its compartment by identifier.
 //! let species: Species = model.species().get().expect("species").get(0);
-//! let compartment = species.compartment().get().to_string();
-//! assert!(model.compartments().get().expect("compartments").len() > 1);
+//! assert_eq!(species.compartment().get().as_str(), "cell");
+//! assert_eq!(model.compartments().get().unwrap().len(), 2);
 //!
 //! // A reaction names its reactants, its products and the formula that governs it.
 //! let reaction = model.reactions().get().expect("reactions").get(0);
+//! let reactant = reaction.reactants().get().unwrap().get(0);
+//! assert_eq!(reactant.species().get(), species.id().get());
 //! assert!(reaction.kinetic_law().get().is_some());
-//! println!("the first species of {} lives in {compartment}", model.id().get().unwrap());
 //! ```
 //!
 //! ## Where this page sits

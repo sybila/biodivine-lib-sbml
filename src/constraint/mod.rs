@@ -15,7 +15,10 @@
 //!
 //! ## Example
 //!
-//! ```
+//! Read the objective, a gene product and the lower bound on a reaction.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/test-fbc/example_fbc.xml)
+//!
+//! ```rust
 //! use biodivine_lib_sbml::constraint::{FbcReaction, FbcType, GeneProduct, Objective};
 //! use biodivine_lib_sbml::core::Reaction;
 //! use biodivine_lib_sbml::xml::{
@@ -23,22 +26,47 @@
 //! };
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! // The package's own example: a genome-scale model with genes, bounds and two objectives.
-//! let document = Sbml::read_path("test-inputs/test-fbc/example_fbc.xml")
-//!     .expect("The example is a readable document.");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+//!       xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2" fbc:required="false">
+//!   <model fbc:strict="false">
+//!     <listOfCompartments><compartment id="cell" constant="true"/></listOfCompartments>
+//!     <listOfSpecies>
+//!       <species id="S" compartment="cell" constant="false"
+//!                hasOnlySubstanceUnits="false" boundaryCondition="false"/>
+//!     </listOfSpecies>
+//!     <listOfParameters><parameter id="zero" constant="true" value="0"/></listOfParameters>
+//!     <listOfReactions>
+//!       <reaction id="uptake" reversible="false" fbc:lowerFluxBound="zero">
+//!         <listOfProducts><speciesReference species="S" constant="true"/></listOfProducts>
+//!       </reaction>
+//!     </listOfReactions>
+//!     <fbc:listOfObjectives fbc:activeObjective="growth">
+//!       <fbc:objective fbc:id="growth" fbc:type="maximize">
+//!         <fbc:listOfFluxObjectives>
+//!           <fbc:fluxObjective fbc:reaction="uptake" fbc:coefficient="1"/>
+//!         </fbc:listOfFluxObjectives>
+//!       </fbc:objective>
+//!     </fbc:listOfObjectives>
+//!     <fbc:listOfGeneProducts>
+//!       <fbc:geneProduct fbc:id="gene" fbc:label="abc"/>
+//!     </fbc:listOfGeneProducts>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("The example has a model");
 //!
 //! // An objective says whether it is maximized, and which reaction coefficients it sums.
 //! let objective: Objective = model.objectives().get().expect("objectives").get(0);
 //! assert_eq!(objective.bound_type().get(), FbcType::Maximize);
-//! assert!(objective.flux_objectives().get().len() > 0);
+//! assert_eq!(objective.flux_objectives().get().len(), 1);
 //!
-//! // A gene product carries the gene's label; a reaction's flux is bounded by two parameters.
+//! // A gene product carries a label. A flux bound refers to a parameter.
 //! let gene: GeneProduct = model.gene_products().get().expect("gene products").get(0);
-//! assert_eq!(gene.label().get(), "b3670");
+//! assert_eq!(gene.label().get(), "abc");
 //! let reaction: Reaction = model.reactions().get().expect("reactions").get(0);
 //! let bounded: FbcReaction = reaction.try_downcast().expect("a reaction of an FBC model");
-//! assert!(bounded.lower_flux_bound().get().is_some());
+//! assert_eq!(bounded.lower_flux_bound().get().unwrap().as_str(), "zero");
 //! ```
 //!
 //! ## Rule coverage

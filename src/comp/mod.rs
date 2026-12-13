@@ -19,7 +19,10 @@
 //!
 //! ## Example
 //!
-//! ```
+//! Two submodels share a definition stored alongside the main model.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/comp/comp-example1.xml)
+//!
+//! ```rust
 //! use biodivine_lib_sbml::comp::ModelDefinition;
 //! use biodivine_lib_sbml::core::SBase;
 //! use biodivine_lib_sbml::xml::{
@@ -27,14 +30,28 @@
 //! };
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! let document = Sbml::read_path("test-inputs/comp/comp-example1.xml")
-//!     .expect("The example is a readable document.");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+//!       xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true">
+//!   <comp:listOfModelDefinitions>
+//!     <comp:modelDefinition id="unit">
+//!       <listOfCompartments><compartment id="cell" constant="true"/></listOfCompartments>
+//!     </comp:modelDefinition>
+//!   </comp:listOfModelDefinitions>
+//!   <model>
+//!     <comp:listOfSubmodels>
+//!       <comp:submodel comp:id="first" comp:modelRef="unit"/>
+//!       <comp:submodel comp:id="second" comp:modelRef="unit"/>
+//!     </comp:listOfSubmodels>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let definitions = document.model_definitions();
 //! let model = document.model().get().expect("The example has a model");
 //! let submodels = model.submodels().get().expect("The example has two submodels");
 //! assert_eq!(submodels.len(), 2);
 //!
-//! // A submodel names its definition by identifier, and this crate resolves that name by hand.
+//! // Resolve the reference against the definitions in this document.
 //! let definition_id = submodels.get(0).model_ref().get();
 //! let definition: ModelDefinition = definitions
 //!     .get()
@@ -44,9 +61,9 @@
 //!     .find(|it| it.upcast().id().get() == Some(definition_id.clone()))
 //!     .expect("The submodel refers to a definition of this document");
 //!
-//! // The content of a definition is the content of a model.
-//! let enzyme = definition.upcast();
-//! assert_eq!(enzyme.species().get().expect("four species").len(), 4);
+//! // A definition exposes the same lists as a model.
+//! let unit = definition.upcast();
+//! assert_eq!(unit.compartments().get().unwrap().len(), 1);
 //! ```
 //!
 //! ## Rule coverage

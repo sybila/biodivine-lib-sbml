@@ -18,27 +18,46 @@
 //!
 //! ## Example
 //!
-//! ```
+//! Read a group and collect the identifiers of its members.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/groups/groups_example1.xml)
+//!
+//! ```rust
 //! use biodivine_lib_sbml::groups::{GroupKind, Member};
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! // The specification's example: one group of two species.
-//! let document = Sbml::read_path("test-inputs/groups/groups_example1.xml")
-//!     .expect("The example is a readable document.");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+//!       xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1" groups:required="false">
+//!   <model>
+//!     <listOfCompartments>
+//!       <compartment id="cytosol" constant="true"/>
+//!       <compartment id="nucleus" constant="true"/>
+//!     </listOfCompartments>
+//!     <groups:listOfGroups>
+//!       <groups:group groups:id="regions" groups:kind="classification">
+//!         <groups:listOfMembers>
+//!           <groups:member groups:idRef="cytosol"/>
+//!           <groups:member groups:idRef="nucleus"/>
+//!         </groups:listOfMembers>
+//!       </groups:group>
+//!     </groups:listOfGroups>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("The example has a model");
 //! let group = model.groups().get().expect("one group").get(0);
 //! assert_eq!(group.kind().get(), GroupKind::Classification);
-//! assert_eq!(group.id().get().map(String::from), Some("ATP".to_string()));
+//! assert_eq!(group.id().get().unwrap().as_str(), "regions");
 //!
-//! // A member is a reference: the crate hands out the name, and the caller relates it to the model.
+//! // A member refers to a model component by identifier.
 //! let members = group.members().get().expect("the group names its members");
 //! let names: Vec<String> = members
 //!     .as_vec()
 //!     .into_iter()
 //!     .filter_map(|it: Member| it.id_ref().get().map(String::from))
 //!     .collect();
-//! assert_eq!(names, vec!["ATPc".to_string(), "ATPm".to_string()]);
+//! assert_eq!(names, ["cytosol", "nucleus"]);
 //! ```
 //!
 //! ## Rule coverage

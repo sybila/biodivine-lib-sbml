@@ -176,7 +176,8 @@ The examples a reader starts from, which `make examples` and the examples gate r
 
 | example | what it is |
 | --- | --- |
-| `basic_example.rs` | the tour: read a document, validate it, edit the model, write it back |
+| `basic_example.rs` | the README example repairs a missing compartment attribute and validates the result |
+| `add_species.rs` | read a file, count qualitative species, add a core species and read the serialized model back |
 | `composition.rs` | a composed model walked as objects: definitions beside the model, a submodel resolved to its definition, the ports of a definition, the objects a replacement names |
 | `extension-example.rs` | a complete SBML package (see the extension chapter of the Biodivine Book) |
 | `multi_example.rs` | the `multi` package's worked example: a species declared as a structure and read back as one |

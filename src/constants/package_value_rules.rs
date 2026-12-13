@@ -97,9 +97,8 @@ pub(crate) enum ValueConstraint {
     NegativeInteger,
     /// The value must be a floating point number.
     ///
-    /// The check parses the raw attribute with Rust's `f64` parser. It accepts the XML Schema
-    /// literals `INF`, `-INF` and `NaN`, along with Rust spellings such as `inf` and `infinity`.
-    /// It rejects surrounding whitespace, which XML Schema collapses before validating the value.
+    /// The check trims surrounding whitespace before parsing with Rust's `f64` parser. It accepts
+    /// the XML Schema literals `INF`, `-INF` and `NaN`, along with Rust spellings such as `inf`.
     Double,
     /// The value must be a boolean: `true`, `false`, `1` or `0`.
     ///
@@ -1272,7 +1271,7 @@ fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
         ValueConstraint::NegativeInteger => !value.parse::<i64>().is_ok_and(|it| it < 0),
         // See the variant: Rust's parser takes the three literals of XML Schema's `double`
         // (`INF`, `-INF`, `NaN`) along with the rest, so the one call is the whole check.
-        ValueConstraint::Double => value.parse::<f64>().is_ok(),
+        ValueConstraint::Double => value.trim().parse::<f64>().is_ok(),
         ValueConstraint::Boolean => matches!(value, "true" | "false" | "1" | "0"),
         // See the variants: a non-boolean belongs to the type rule, so each of these two is
         // violated by exactly the well-formed booleans that are the wrong one.
@@ -1490,6 +1489,12 @@ mod tests {
         for literal in ["INF", "-INF", "NaN"] {
             assert!(satisfies(&ValueConstraint::Double, literal), "{literal}");
         }
+    }
+
+    #[test]
+    fn a_flux_coefficient_accepts_surrounding_whitespace() {
+        let document = fbc_document().replace("not a number", " 1.0 ");
+        assert!(!rules_of(&document).contains("fbc-20607"));
     }
 
     /// A rule reaches every published version of its package except the ones whose appendix

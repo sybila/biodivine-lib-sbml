@@ -11,26 +11,19 @@ use sbml_macros::{SBase, XmlWrapper};
 /// model of a model - which is why this type adds **no accessors of its own**. The model it wraps is
 /// reached through the supertype view:
 ///
-/// ```
+/// ```rust
 /// use biodivine_lib_sbml::comp::ModelDefinition;
-/// use biodivine_lib_sbml::core::{Model, SBase};
-/// use biodivine_lib_sbml::xml::{
-///     OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlSubtype,
-/// };
+/// use biodivine_lib_sbml::core::{Model, SBase, SId};
+/// use biodivine_lib_sbml::xml::{OptionalXmlProperty, XmlSubtype, XmlWrapper};
 /// use biodivine_lib_sbml::Sbml;
 ///
-/// let document = Sbml::read_path("test-inputs/comp/comp-example1.xml")
-///     .expect("The example is a readable document.");
-/// let definitions = document
-///     .model_definitions()
-///     .get()
-///     .expect("The example defines one model.");
-/// let enzyme = definitions.get(0);            // the `<modelDefinition id="enzyme">`
-/// let model: Model = enzyme.upcast();
-///
-/// // The core accessors of a model are the way to its content.
-/// assert_eq!(model.id().get().map(String::from), Some("enzyme".to_string()));
-/// assert_eq!(model.species().get().expect("four species").len(), 4);
+/// let document = Sbml::default();
+/// let id = SId::try_from("enzyme").unwrap();
+/// let definition = ModelDefinition::new(document.xml_element().document(), id.clone());
+/// let model: Model = definition.upcast();
+/// assert_eq!(model.id().get(), Some(id));
+/// model.name().set_some(&"Enzyme model".to_string());
+/// assert_eq!(definition.name().get().as_deref(), Some("Enzyme model"));
 /// ```
 ///
 /// The distinction the package rests on is the one between this element and

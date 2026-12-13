@@ -17,24 +17,74 @@
 //!
 //! ## Example
 //!
-//! ```
-//! use biodivine_lib_sbml::core::{SBase, Species};
+//! A receptor has two binding sites. Only the second is phosphorylated.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/multi/composed-species.sbml)
+//!
+//! ```rust
+//! use biodivine_lib_sbml::core::Species;
 //! use biodivine_lib_sbml::multi::{MultiSpeciesType, SpeciesFeature};
 //! use biodivine_lib_sbml::xml::{
 //!     OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlSubtype, XmlSupertype,
 //! };
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! // A receptor with two binding sites, one unphosphorylated and one phosphorylated.
-//! let document = Sbml::read_path("test-inputs/multi/composed-species.sbml").expect("readable");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+//!       xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1" multi:required="true">
+//!   <model>
+//!     <listOfCompartments>
+//!       <compartment id="cell" constant="true" multi:isType="false"/>
+//!     </listOfCompartments>
+//!     <listOfSpecies>
+//!       <species id="receptor_U_P" compartment="cell" multi:speciesType="receptor"
+//!                constant="false" hasOnlySubstanceUnits="false" boundaryCondition="false">
+//!         <multi:listOfSpeciesFeatures>
+//!           <multi:speciesFeature multi:component="site1" multi:speciesFeatureType="phospho"
+//!                                 multi:occur="1">
+//!             <multi:listOfSpeciesFeatureValues>
+//!               <multi:speciesFeatureValue multi:value="U"/>
+//!             </multi:listOfSpeciesFeatureValues>
+//!           </multi:speciesFeature>
+//!           <multi:speciesFeature multi:component="site2" multi:speciesFeatureType="phospho"
+//!                                 multi:occur="1">
+//!             <multi:listOfSpeciesFeatureValues>
+//!               <multi:speciesFeatureValue multi:value="P"/>
+//!             </multi:listOfSpeciesFeatureValues>
+//!           </multi:speciesFeature>
+//!         </multi:listOfSpeciesFeatures>
+//!       </species>
+//!     </listOfSpecies>
+//!     <multi:listOfSpeciesTypes>
+//!       <multi:bindingSiteSpeciesType multi:id="site_type">
+//!         <multi:listOfSpeciesFeatureTypes>
+//!           <multi:speciesFeatureType multi:id="phospho" multi:occur="1">
+//!             <multi:listOfPossibleSpeciesFeatureValues>
+//!               <multi:possibleSpeciesFeatureValue multi:id="U"/>
+//!               <multi:possibleSpeciesFeatureValue multi:id="P"/>
+//!             </multi:listOfPossibleSpeciesFeatureValues>
+//!           </multi:speciesFeatureType>
+//!         </multi:listOfSpeciesFeatureTypes>
+//!       </multi:bindingSiteSpeciesType>
+//!       <multi:speciesType multi:id="receptor">
+//!         <multi:listOfSpeciesTypeInstances>
+//!           <multi:speciesTypeInstance multi:id="site1" multi:speciesType="site_type"/>
+//!           <multi:speciesTypeInstance multi:id="site2" multi:speciesType="site_type"/>
+//!         </multi:listOfSpeciesTypeInstances>
+//!       </multi:speciesType>
+//!     </multi:listOfSpeciesTypes>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("a model");
 //! let receptor: Species = model.species().get().expect("species").as_vec().into_iter()
 //!     .find(|it| it.id().get().as_str() == "receptor_U_P").expect("the receptor");
 //!
-//! // The states it states: one feature per component, with the value it is set to.
+//! // Each feature gives the state of one binding site.
 //! let stated: Vec<SpeciesFeature> = receptor.species_features().get().expect("features").as_vec()
 //!     .into_iter().filter_map(|it| it.try_downcast()).collect();
 //! assert_eq!(stated.len(), 2);
+//! assert_eq!(stated[0].values().get().unwrap().get(0).value().get().as_str(), "U");
+//! assert_eq!(stated[1].values().get().unwrap().get(0).value().get().as_str(), "P");
 //! assert_eq!(stated[0].species_feature_type().get().as_str(), "phospho");
 //!
 //! // Its type is a structure: two instances of one binding site type.

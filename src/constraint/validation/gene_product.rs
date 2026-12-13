@@ -40,7 +40,7 @@ pub(crate) fn apply_rule_fbc_21207(
         element,
         sid_ref.as_str(),
         "id",
-        &["species"],
+        Some(("", &["species"])),
         "fbc-21207",
         "Attribute [associatedSpecies] does not refer to an existing Species element!",
         issues,

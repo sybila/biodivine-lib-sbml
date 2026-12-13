@@ -1,79 +1,30 @@
-//! The tour: read a document, validate it, walk the model, edit it and write it back.
+//! Read a small SBML document, report a missing attribute, repair it and print the updated XML.
 //!
-//! This is the program the front page of the crate (`README.md`) shows, and the shortest path
-//! through the parts of the API a program meets first:
-//!
-//!  1. `Sbml::read_path` reads a document - here `test-inputs/model.sbml`, a Level 3 Version 2
-//!     model of the p53-mdm2 network that declares the `qual` package.
-//!  2. `Sbml::validate` reports what the document breaks, under the specification's own rule ids.
-//!  3. The model's species, compartments and qualitative species are read through typed accessors.
-//!  4. a `Species` is created, added to the model, and the document is printed back as XML.
-//!
-//! Run it from the crate root, because the path it reads is relative to the working directory:
-//! `cargo run --example basic_example`.
-use biodivine_lib_sbml::core::{SBase, SId, Species};
-use biodivine_lib_sbml::xml::{
-    OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlChildDefault, XmlWrapper,
-};
-use biodivine_lib_sbml::Sbml;
+//! This is the self-contained example in the README. Run it with `cargo run --example basic_example`.
+use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty};
+use biodivine_lib_sbml::{Sbml, SbmlResult};
 
-fn main() {
-    let path = "./test-inputs/model.sbml";
-    let doc = Sbml::read_path(path).expect("The example document is readable.");
+fn main() -> SbmlResult<()> {
+    let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core"
+                   level="3" version="2">
+  <model id="example">
+    <listOfCompartments>
+      <compartment id="cell" size="1"/>
+    </listOfCompartments>
+  </model>
+</sbml>"#;
 
-    // First, we want to know if the document we
-    // just read is valid SBML. Validating can be cancelled (see the
-    // `cancel-this` crate), so it returns a `Result`; this example
-    // registers no cancellation trigger.
-    let issues = doc
-        .validate()
-        .expect("The validation cannot be cancelled here.");
-    if !issues.is_empty() {
-        // Note that these could be just warnings/notes.
-        // You can check `SbmlIssue::severity` of each item
-        // to detect fatal errors.
-        eprintln!("This document has issues:");
-        for issue in issues {
-            eprintln!("{:?}", issue);
-        }
+    let document = Sbml::read_str(source)?;
+    for issue in document.validate()? {
+        println!("{}: {}", issue.rule(), issue.message());
     }
 
-    let model = doc
-        .model()
-        .get()
-        // This is strange but allowed by the specification.
-        .expect("This document does not contain any model.");
+    // The cell has a fixed size, so we can supply the missing attribute.
+    let model = document.model().get().expect("a model");
+    let compartments = model.compartments().get().expect("a compartment list");
+    compartments.get(0).constant().set(&true);
 
-    // Note that individual lists of model components
-    // are also optional in the specification. Here,
-    // an empty list is created if it does not exist.
-    let species = model.species().get_or_create();
-    let compartments = model.compartments().get_or_create();
-    println!(
-        "This model has {} compartments and {} species.",
-        compartments.len(),
-        species.len(),
-    );
-
-    // The Qual package has its own typed list. An absent list contributes zero species.
-    let qual_count = model.qual_species().get().map_or(0, |list| list.len());
-    println!("This model has {qual_count} qualitative species.");
-
-    // We can also modify the model.
-
-    // First, create a new instance of a `Species` object.
-    let species_id = SId::try_from("sp_1").unwrap();
-    let compartment_id = compartments.get(0).id().get();
-    let s = Species::new(model.xml_element().document(), &species_id, &compartment_id);
-    let species_name = "MySpecies".to_string();
-    s.name().set_some(&species_name);
-
-    // Then, add it to the current list of species.
-    species.push(s);
-    assert_eq!(species.get(0).name().get(), Some(species_name));
-
-    // Finally, we can print the model back as XML:
-    let xml_string = doc.to_xml_string().expect("Encoding error.");
-
-    println!("{} ... ", xml_string.chars().take(200).collect::<String>());
+    assert!(document.validate()?.is_empty());
+    println!("{}", document.to_xml_string()?);
+    Ok(())
 }

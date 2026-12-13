@@ -53,7 +53,7 @@ fn apply_rule_qual_20607_and_20608(
         element,
         qualitative_species.as_str(),
         "id",
-        &["qualitativeSpecies"],
+        Some(("qual", &["qualitativeSpecies"])),
         "qual-20607",
         "Attribute [qualitativeSpecies] does not refer to an existing QualitativeSpecies element!",
         issues,

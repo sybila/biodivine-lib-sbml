@@ -579,24 +579,33 @@ pub(crate) trait SbmlUtils: SBase {
         self.find_element_by_attribute("metaid", id.as_str())
     }
 
-    /// Find the first element of the containing document whose attribute `attribute` holds
-    /// `value`, or `None` if no element has it.
+    /// Find the first SBML descendant whose attribute `attribute` holds `value`.
     ///
-    /// The attribute is matched by local name only, so it matches in every namespace: whether
-    /// an extension's attribute of the same local name should count is not a question the two
-    /// lookups above need answered, because the core `id` and `metaid` are unqualified.
+    /// Free-form payload is outside the search. Package identifiers may be qualified, while
+    /// core identifiers and `metaid` are unqualified.
     fn find_element_by_attribute(&self, attribute: &str, value: &str) -> Option<XmlElement> {
-        let root = self.xml_element().document().root()?;
+        use crate::constants::namespaces::is_well_formed_sbml_namespace;
 
-        root.descendant_elements()
+        let root = XmlElement::new(self.xml_element().document().root()?);
+        root.recursive_child_elements_outside_payload()
             .into_iter()
             .find(|child| {
-                child
-                    .attributes_with_local_name(attribute)
-                    .iter()
-                    .any(|(_name, attr)| attr.as_str() == value)
+                is_well_formed_sbml_namespace(&child.namespace_url())
+                    && child
+                        .element()
+                        .attributes_with_local_name(attribute)
+                        .iter()
+                        .any(|(name, attr)| {
+                            attr.as_str() == value
+                                && match name.namespace() {
+                                    None => true,
+                                    Some(namespace) => {
+                                        attribute != "metaid"
+                                            && is_well_formed_sbml_namespace(namespace.uri())
+                                    }
+                                }
+                        })
             })
-            .map(XmlElement::new)
     }
 }
 

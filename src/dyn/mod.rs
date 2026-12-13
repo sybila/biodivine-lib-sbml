@@ -13,15 +13,36 @@
 //!
 //! ## Example
 //!
-//! ```
+//! Read the coordinates of a moving cell.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/dyn/spatial-components.xml)
+//!
+//! ```rust
 //! use biodivine_lib_sbml::core::SBase;
 //! use biodivine_lib_sbml::r#dyn::SpatialComponent;
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! // The smallest fixture: one compartment and three axes, one per Cartesian direction.
-//! let document = Sbml::read_path("test-inputs/dyn/spatial-components.xml")
-//!     .expect("The example is a readable document.");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+//!       xmlns:dyn="http://www.sbml.org/sbml/level3/version1/dyn/version1" dyn:required="true">
+//!   <model>
+//!     <listOfCompartments>
+//!       <compartment id="cell" constant="true" dyn:cboTerm="http://example.org/cell">
+//!         <dyn:listOfSpatialComponents>
+//!           <dyn:spatialComponent dyn:spatialIndex="cartesianX" dyn:variable="posX"/>
+//!           <dyn:spatialComponent dyn:spatialIndex="cartesianY" dyn:variable="posY"/>
+//!           <dyn:spatialComponent dyn:spatialIndex="cartesianZ" dyn:variable="posZ"/>
+//!         </dyn:listOfSpatialComponents>
+//!       </compartment>
+//!     </listOfCompartments>
+//!     <listOfParameters>
+//!       <parameter id="posX" constant="false" value="0"/>
+//!       <parameter id="posY" constant="false" value="1"/>
+//!       <parameter id="posZ" constant="false" value="2"/>
+//!     </listOfParameters>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("The example has a model");
 //! let compartment = model.compartments().get().expect("compartments").get(0);
 //! let components = compartment.spatial_components().get().expect("spatial components");

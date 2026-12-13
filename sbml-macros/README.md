@@ -7,14 +7,12 @@ base class).
 **You need this crate only if you declare an SBML extension type of your own.** A program that reads,
 edits or validates documents depends on `biodivine-lib-sbml` alone, because the library's own object
 types already carry these derives. The generated code refers to `biodivine-lib-sbml` by its absolute
-name, so a package declared in another crate depends on both. While publication is pending, point
-both dependencies at the same repository checkout. Adjust the paths relative to your project's
-`Cargo.toml`.
+name. An extension package needs both dependencies:
 
 ```toml
 [dependencies]
-biodivine-lib-sbml = { path = "../biodivine-lib-sbml" }
-biodivine-lib-sbml-macros = { path = "../biodivine-lib-sbml/sbml-macros" }
+biodivine-lib-sbml = "0.1.0"
+biodivine-lib-sbml-macros = "0.1.0"
 ```
 
 That second line imports the macros as `biodivine_lib_sbml_macros`. The repository renames the

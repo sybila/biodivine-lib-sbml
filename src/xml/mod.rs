@@ -11,25 +11,27 @@
 //!
 //! ## Example
 //!
-//! ```
-//! use biodivine_lib_sbml::core::SBase;
-//! use biodivine_lib_sbml::xml::{
-//!     OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlWrapper,
-//! };
+//! ```rust
+//! use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty, XmlWrapper};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
-//! let model = document.model().get().expect("the document has a model");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+//!   <model id="example">
+//!     <listOfCompartments><compartment id="cell" constant="true"/></listOfCompartments>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //!
-//! // Every typed object gives the element behind it, and the element answers about its XML.
+//! let model = document.model().get().unwrap();
 //! let element = model.xml_element();
-//! assert_eq!(element.get_attribute("id").as_deref(), Some("model_id"));
-//! let children = element.child_elements();
-//! assert!(children.iter().any(|it| it.tag_name() == "listOfCompartments"));
+//! assert_eq!(element.get_attribute("id").as_deref(), Some("example"));
+//! assert_eq!(element.child_elements()[0].tag_name(), "listOfCompartments");
 //!
-//! // The typed accessors of the object model are thin wrappers over the same element.
-//! let compartment = model.compartments().get().expect("a compartment").get(0);
-//! assert_eq!(compartment.id().get().to_string(), "comp1");
+//! // A typed edit changes the underlying XML.
+//! let cell = model.compartments().get().unwrap().get(0);
+//! cell.constant().set(&false);
+//! assert_eq!(cell.xml_element().get_attribute("constant").as_deref(), Some("false"));
 //! ```
 //!
 //! ## Gaps

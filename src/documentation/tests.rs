@@ -911,30 +911,23 @@ fn the_page_is_a_documentation_module() {
             "The page table's `{name}` row links to `{target}`."
         );
     }
-    let included = modules
-        .iter()
-        .filter_map(|(name, included)| included.map(|target| (*name, target)))
-        .collect::<Vec<_>>();
+    let mut expected = [
+        ("specification", Some("../docs/design/specification.md")),
+        ("design", Some("../docs/design/decisions.md")),
+        (
+            "package_coverage",
+            Some("../docs/design/package-coverage.md"),
+        ),
+        ("validation", None),
+        ("rule_coverage", Some("../docs/design/rule-coverage.md")),
+    ];
+    expected.sort_unstable();
+    modules.sort_unstable();
     assert_eq!(
-        included.len(),
-        4,
-        "Four of the five pages are included documents; the module tree includes {}.",
-        included.len()
+        modules, expected,
+        "The documentation module includes changed."
     );
-    for (name, target) in &included {
-        assert_ne!(
-            *name, "validation",
-            "The validation page is written in the module, not included."
-        );
-        assert!(
-            target.starts_with("../docs/design/") && target.ends_with(".md"),
-            "The `{name}` submodule includes `{target}`, which is not a design document."
-        );
-    }
 
-    // The module this file reads is the package coverage page the table links (the two constants
-    // are the same text), and the page keeps the corpus claim it restates for a search.
-    assert!(documentation.contains("docs/design/package-coverage.md"));
     assert!(PAGE.contains("# SBML package coverage"));
     assert!(PAGE.contains("no document of the compiled corpus binds"));
 }

@@ -29,23 +29,19 @@ pub(crate) fn resolve_attribute_name(
 /// The accessors of the object model are [XmlProperty] instances: `id` of a compartment is
 /// a required property, and the accessor reads and writes the attribute behind it.
 ///
-/// ```
+/// ```rust
 /// use biodivine_lib_sbml::core::{Compartment, SId};
-/// use biodivine_lib_sbml::xml::{OptionalXmlChild, RequiredXmlProperty, XmlProperty};
+/// use biodivine_lib_sbml::xml::{RequiredXmlProperty, XmlProperty, XmlWrapper};
 /// use biodivine_lib_sbml::Sbml;
 ///
-/// let document = Sbml::read_path("test-inputs/model.sbml").expect("a readable document");
-/// let model = document.model().get().expect("the document has a model");
-/// let compartment = model.compartments().get().expect("a list").get(0);
-///
+/// let document = Sbml::default();
+/// let compartment = Compartment::new(document.xml_element().document(), true);
 /// let id = compartment.id();
-/// assert_eq!(id.get().to_string(), "comp1");
-/// assert!(id.is_set());
-/// id.clear().expect("a core attribute can always be erased");
 /// assert!(!id.is_set());
-/// let other = SId::try_from("other".to_string()).expect("a valid identifier");
-/// id.set(&other);
-/// assert_eq!(id.get().to_string(), "other");
+/// id.set(&SId::try_from("cell").unwrap());
+/// assert_eq!(id.get().as_str(), "cell");
+/// id.clear().unwrap();
+/// assert!(!id.is_set());
 /// ```
 ///
 /// Note that implementations of [XmlProperty] do not store the value of the attribute.

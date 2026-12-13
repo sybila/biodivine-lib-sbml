@@ -484,8 +484,9 @@ the *typed* list: the children of a container, each read as the wrapper of its c
 (`XmlList<Species>`, `XmlList<Reaction>`), which is what nearly every list accessor of the crate
 returns. The second is the *untyped payload* list: a list of elements the crate does not type, read
 as `XmlList<XmlElement>`, which is how a document of a package this crate has no classes for is read
-and edited without modelling it (`examples/basic_example.rs` reads a `qual` list that way, and the
-extension test of the public API builds one).
+and edited without modelling it. The example in `examples/add_species.rs` uses typed lists for both
+core and qualitative species. The extension tests in `src/extension/tests.rs` build an untyped
+list for a custom package.
 
 The blanket `impl<T: XmlWrapper> SBase for XmlList<T>` is what lets one type serve both. `XmlElement`
 is the crate's `XmlWrapper` for "an element, whatever it is", so a payload list is a list of

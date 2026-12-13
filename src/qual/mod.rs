@@ -17,25 +17,57 @@
 //!
 //! ## Example
 //!
-//! ```
+//! A signal switches the target between levels 0 and 2.
+//! [Related SBML model](https://github.com/sybila/biodivine-lib-sbml/blob/main/test-inputs/test-qual/basic_example.xml)
+//!
+//! ```rust
 //! use biodivine_lib_sbml::qual::{QualInput, QualitativeSpecies, Transition};
 //! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty};
 //! use biodivine_lib_sbml::Sbml;
 //!
-//! // A variant of the specification's phage lambda example.
-//! let document = Sbml::read_path("test-inputs/test-qual/basic_example.xml")
-//!     .expect("The specification's example is a readable document.");
+//! let document = Sbml::read_str(r#"
+//! <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+//!       xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" qual:required="true">
+//!   <model>
+//!     <listOfCompartments><compartment id="cell" constant="true"/></listOfCompartments>
+//!     <qual:listOfQualitativeSpecies>
+//!       <qual:qualitativeSpecies qual:id="target" qual:compartment="cell"
+//!                                qual:maxLevel="2" qual:constant="false"/>
+//!       <qual:qualitativeSpecies qual:id="signal" qual:compartment="cell"
+//!                                qual:maxLevel="1" qual:constant="true"/>
+//!     </qual:listOfQualitativeSpecies>
+//!     <qual:listOfTransitions>
+//!       <qual:transition qual:id="activate">
+//!         <qual:listOfInputs>
+//!           <qual:input qual:qualitativeSpecies="signal" qual:transitionEffect="none"/>
+//!         </qual:listOfInputs>
+//!         <qual:listOfOutputs>
+//!           <qual:output qual:qualitativeSpecies="target" qual:transitionEffect="assignmentLevel"/>
+//!         </qual:listOfOutputs>
+//!         <qual:listOfFunctionTerms>
+//!           <qual:defaultTerm qual:resultLevel="0"/>
+//!           <qual:functionTerm qual:resultLevel="2">
+//!             <math xmlns="http://www.w3.org/1998/Math/MathML">
+//!               <apply><gt/><ci>signal</ci><cn type="integer">0</cn></apply>
+//!             </math>
+//!           </qual:functionTerm>
+//!         </qual:listOfFunctionTerms>
+//!       </qual:transition>
+//!     </qual:listOfTransitions>
+//!   </model>
+//! </sbml>"#).unwrap();
+//! # assert!(document.validate().unwrap().is_empty());
 //! let model = document.model().get().expect("The example has a model");
 //!
 //! // A qualitative species names its compartment and the level range it may take.
 //! let species: QualitativeSpecies = model.qual_species().get().expect("species").get(0);
-//! assert_eq!(species.id().get().to_string(), "s_Cl");
+//! assert_eq!(species.id().get().to_string(), "target");
 //! assert_eq!(species.max_level().get(), Some(2));
 //!
-//! // The first transition is influenced by two species and assigns the level of one.
+//! // The transition reads the signal and assigns a level to the target.
 //! let transition: Transition = model.transitions().get().expect("transitions").get(0);
 //! let input: QualInput = transition.inputs().get().expect("inputs").get(0);
-//! assert_eq!(input.qualitative_species().get().to_string(), "s_Cro");
+//! assert_eq!(input.qualitative_species().get().to_string(), "signal");
 //! assert_eq!(transition.outputs().get().expect("outputs").len(), 1);
 //! ```
 //!
