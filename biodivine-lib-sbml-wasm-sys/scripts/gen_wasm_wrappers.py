@@ -825,6 +825,13 @@ def main() -> int:
             by_task[task] = by_task.get(task, 0) + 1
         for task, count in sorted(by_task.items()):
             print(f"  {task}: {count}")
+        # The individual members, the way `--report` of the Python generator lists what it cannot
+        # express: one row per deferred member, with the family reason and the task that picks it
+        # up. A reviewer reads this list; a bound member missing from it *and* from the shapes
+        # fails the run instead.
+        print("\ndeferral table (member, task, reason):")
+        for path, reason, task in sorted(generator.deferred):
+            print(f"  {path} [{task}]: {reason}")
         return 0
 
     stale: list[str] = []
