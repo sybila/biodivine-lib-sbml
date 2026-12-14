@@ -6,7 +6,7 @@ use crate::qual::qual_output::QualOutput;
 use crate::qual::terms::AbstractTerm;
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, RequiredSbmlChild,
-    RequiredXmlChild, XmlElement, XmlList,
+    XmlChild, XmlElement, XmlList,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -30,7 +30,7 @@ impl Transition {
     /// Creates a new `<transition>` element with the given `function_terms`.
     pub fn new(document: Document, function_terms: XmlList<AbstractTerm>) -> Transition {
         let obj = Transition::new_empty(document);
-        obj.function_terms().set(function_terms);
+        obj.function_terms().set_raw(function_terms.into());
         obj
     }
     /// The `id` attribute this `<transition>` element carries in the Qual namespace.

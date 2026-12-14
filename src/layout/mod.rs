@@ -118,7 +118,7 @@ use crate::core::sbase::SbmlUtils;
 use crate::core::{MetaId, SId};
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild, RequiredSbmlProperty,
-    RequiredXmlChild, RequiredXmlProperty, XmlElement, XmlList, XmlNamedSubtype, XmlPropertyType,
+    RequiredXmlProperty, XmlChild, XmlElement, XmlList, XmlNamedSubtype, XmlPropertyType,
     XmlSupertype,
 };
 pub use bounding_box::BoundingBox;
@@ -137,7 +137,7 @@ impl Layout {
     pub fn new(document: Document, id: SId, dimensions: Dimensions) -> Self {
         let layout = Layout::new_empty(document);
         layout.id().set(&id);
-        layout.dimensions().set(dimensions);
+        layout.dimensions().set_raw(dimensions.into());
         layout
     }
 
@@ -201,7 +201,7 @@ impl GraphicalObject {
         let obj = GraphicalObject::new_empty(document);
 
         obj.id().set(&id);
-        obj.bounding_box().set(bounding_box);
+        obj.bounding_box().set_raw(bounding_box.into());
         obj
     }
 
@@ -303,7 +303,7 @@ impl ReactionGlyph {
     pub fn new(document: Document, id: SId, list: XmlList<SpeciesReferenceGlyph>) -> Self {
         let glyph = ReactionGlyph::new_empty(document);
         glyph.id().set(&id);
-        glyph.species_reference_glyphs().set(list);
+        glyph.species_reference_glyphs().set_raw(list.into());
         glyph
     }
 

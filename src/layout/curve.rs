@@ -2,9 +2,8 @@ use crate::constants::namespaces::NS_LAYOUT;
 use crate::core::sbase::SbmlUtils;
 use crate::layout::point::Point;
 use crate::xml::{
-    Document, OptionalSbmlChild, OptionalXmlChild, RequiredSbmlChild, RequiredSbmlProperty,
-    RequiredXmlChild, RequiredXmlProperty, XmlElement, XmlList, XmlProperty, XmlPropertyType,
-    XmlSubtype, XmlSupertype, XmlWrapper,
+    Document, OptionalSbmlChild, RequiredSbmlChild, RequiredSbmlProperty, XmlChild, XmlElement,
+    XmlList, XmlProperty, XmlPropertyType, XmlSubtype, XmlSupertype, XmlWrapper,
 };
 use sbml_macros::{SBase, XmlWrapper};
 use std::fmt::Display;
@@ -18,7 +17,7 @@ impl Curve {
     /// Creates a new `<curve>` element with the given `segments`.
     pub fn new(document: Document, segments: XmlList<LineSegment>) -> Self {
         let curve = Curve::new_empty(document);
-        curve.curve_segments().set(segments);
+        curve.curve_segments().set_raw(segments.into());
         curve
     }
     /// The `listOfCurveSegments` child of this `<curve>` element, as a list of [`LineSegment`].
@@ -95,10 +94,12 @@ impl LineSegment {
         let line = LineSegment::new_empty(document);
 
         // `LineSegment` deliberately declares no `xsi:type` of its own: it is the supertype that
-        // also accepts a `CubicBezier` element, so the variant attribute is written here.
-        line.xsi_type().set(&XsiType::LineSegment);
-        line.start().set(start);
-        line.end().set(end);
+        // also accepts a `CubicBezier` element, so the variant attribute is written here. It goes
+        // through `set_xsi_type`, which declares the XML Schema instance namespace on the element
+        // first; the property setter would ask a detached element for a prefix it does not have.
+        crate::xml::set_xsi_type(line.xml_element(), &XsiType::LineSegment.to_string());
+        line.start().set_raw(start.into_slot("start"));
+        line.end().set_raw(end.into_slot("end"));
         line
     }
 
@@ -156,10 +157,12 @@ impl CubicBezier {
         // tells a cubic bezier apart from a plain line segment.
         let cub = CubicBezier::new_empty(document);
 
-        cub.start().set(start);
-        cub.end().set(end);
-        cub.base_point1().set(base_point1);
-        cub.base_point2().set(base_point2);
+        cub.start().set_raw(start.into_slot("start"));
+        cub.end().set_raw(end.into_slot("end"));
+        cub.base_point1()
+            .set_raw(base_point1.into_slot("basePoint1"));
+        cub.base_point2()
+            .set_raw(base_point2.into_slot("basePoint2"));
         cub
     }
     /// The `xsi:type` attribute of this `<curveSegment>` element.

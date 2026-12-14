@@ -2,7 +2,7 @@ use crate::constants::namespaces::{NS_MATHML, NS_QUAL};
 use crate::core::sbase::SbmlUtils;
 use crate::math::{Math, MathNode};
 use crate::xml::{
-    Document, RequiredChild, RequiredSbmlProperty, RequiredXmlChild, RequiredXmlProperty,
+    Document, RequiredChild, RequiredSbmlProperty, RequiredXmlChild, RequiredXmlProperty, XmlChild,
     XmlElement, XmlNamedSubtype, XmlSupertype, XmlWrapper,
 };
 use sbml_macros::{SBase, XmlWrapper};
@@ -52,7 +52,7 @@ impl FunctionTerm {
     pub fn new(document: Document, result_level: u32, math: Math) -> FunctionTerm {
         let obj = FunctionTerm::new_empty(document);
         obj.result_level().set(&result_level);
-        obj.math().set(math);
+        obj.math().set_raw(math.into());
         obj
     }
     /// The `resultLevel` attribute of this `<functionTerm>` element.
