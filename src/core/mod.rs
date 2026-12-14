@@ -126,7 +126,9 @@
 //! `<model>`, or `<comp:modelDefinition>` for an object of a model definition. The `SId` namespace
 //! is per model, so two models of one document (the main model and a definition, or two
 //! definitions) may use one identifier for different objects, and a reference of one of them never
-//! resolves to the other. An attribute outside every model resolves nothing.
+//! resolves to the other. That holds even for a document that writes a model definition inside
+//! the main `<model>` rather than in the `<sbml>` container: the search does not enter a nested
+//! model. An attribute outside every model resolves nothing.
 //!
 //! Within the model, [`resolve_element`](crate::xml::OptionalSbmlProperty::resolve_element) skips
 //! the objects whose identifiers belong to a namespace of their own: unit definitions (`UnitSId`),

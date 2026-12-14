@@ -15,7 +15,7 @@ use biodivine_lib_sbml::core::{
 use biodivine_lib_sbml::layout::{SpeciesGlyph, SpeciesReferenceGlyph};
 use biodivine_lib_sbml::xml::{
     OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, RequiredXmlProperty, SbmlObject,
-    XmlSubtype, XmlSupertype,
+    XmlSubtype, XmlSupertype, XmlWrapper,
 };
 use biodivine_lib_sbml::{Sbml, URL_PACKAGE_COMP, URL_PACKAGE_LAYOUT, URL_SBML_CORE};
 
@@ -218,4 +218,55 @@ fn a_reference_resolves_in_the_model_that_contains_it() {
     let rule = rule.try_downcast::<AssignmentRule>().unwrap();
     assert!(rule.variable().resolve::<Species>().is_none());
     assert!(rule.variable().resolve_element().is_none());
+}
+
+/// A model definition belongs in the `<sbml>` container, but a document may write one inside the
+/// main `<model>`. Its objects are still in an identifier space of their own: a reference of the
+/// main model does not see them, and a reference inside the definition resolves there.
+#[test]
+fn a_model_definition_nested_in_a_model_is_its_own_scope() {
+    let document = read(
+        &format!(
+            r#"{COMPARTMENTS}{SPECIES}
+            <listOfRules><assignmentRule variable="b"/></listOfRules>
+            <comp:listOfModelDefinitions>
+              <comp:modelDefinition id="inner">
+                <listOfCompartments>
+                  <compartment id="inside" constant="true"/>
+                </listOfCompartments>
+                <listOfSpecies>
+                  <species id="b" compartment="inside" hasOnlySubstanceUnits="false"
+                           boundaryCondition="false" constant="false"/>
+                  <species id="c" compartment="u" hasOnlySubstanceUnits="false"
+                           boundaryCondition="false" constant="false"/>
+                </listOfSpecies>
+              </comp:modelDefinition>
+            </comp:listOfModelDefinitions>"#
+        ),
+        "",
+    );
+    let model = model_of(&document);
+    let rule = model.rules().get().unwrap().get(0);
+    let rule = rule.try_downcast::<AssignmentRule>().unwrap();
+    assert!(rule.variable().resolve::<Species>().is_none());
+    assert!(rule.variable().resolve_element().is_none());
+
+    // The definition's species, reached through the XML layer because the typed view reads model
+    // definitions from the `<sbml>` container only.
+    let nested: Vec<Species> = model
+        .xml_element()
+        .child_elements()
+        .into_iter()
+        .filter(|it| it.tag_name() == "listOfModelDefinitions")
+        .flat_map(|it| it.child_elements())
+        .flat_map(|it| it.child_elements())
+        .filter(|it| it.tag_name() == "listOfSpecies")
+        .flat_map(|it| it.child_elements())
+        .map(Species::from)
+        .collect();
+    assert_eq!(nested.len(), 2);
+    let inside = nested[0].compartment().resolve::<Compartment>().unwrap();
+    assert_eq!(inside.id().get().as_str(), "inside");
+    // `u` is a compartment of the main model, not of the definition.
+    assert!(nested[1].compartment().resolve::<Compartment>().is_none());
 }

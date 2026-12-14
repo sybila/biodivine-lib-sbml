@@ -72,30 +72,52 @@ impl RequiredSbmlProperty<'_, SId> {
 
 fn resolve_typed<T: SbmlObject>(element: &XmlElement, raw: Option<String>) -> Option<T> {
     let raw = raw?;
-    objects_of_model(element)
-        .into_iter()
-        .find(|it| T::matches_element(it) && has_sid(it, raw.trim()))
-        .map(T::from)
+    find_in_model(element, |it| {
+        T::matches_element(it) && has_sid(it, raw.trim())
+    })
+    .map(T::from)
 }
 
 fn resolve_untyped(element: &XmlElement, raw: Option<String>) -> Option<XmlElement> {
     let raw = raw?;
-    objects_of_model(element)
-        .into_iter()
-        .find(|it| !has_own_identifier_space(it) && has_sid(it, raw.trim()))
+    find_in_model(element, |it| {
+        !has_own_identifier_space(it) && has_sid(it, raw.trim())
+    })
 }
 
-/// The SBML objects of the model that contains `element`, in document order, or nothing when
-/// `element` is outside every model.
-fn objects_of_model(element: &XmlElement) -> Vec<XmlElement> {
+/// The first SBML object, in document order, of the model that contains `element` for which
+/// `matches` holds, or `None` when there is none or `element` is outside every model.
+///
+/// The walk is lazy: it stops at the first match and holds only the pending siblings, so a
+/// reference that resolves early costs little and no list of the model's objects is built.
+/// It skips free-form payload (notes, annotations) and does not enter a nested model: a
+/// `<comp:modelDefinition>` belongs in the `<sbml>` container, but a document that writes one
+/// inside a `<model>` must still not let a reference of the outer model see the definition's
+/// objects, which have an `SId` namespace of their own.
+fn find_in_model(
+    element: &XmlElement,
+    mut matches: impl FnMut(&XmlElement) -> bool,
+) -> Option<XmlElement> {
     let mut current = Some(element.clone());
-    while let Some(candidate) = current {
+    let model = loop {
+        let candidate = current?;
         if is_model(&candidate) {
-            return candidate.recursive_child_elements_outside_payload();
+            break candidate;
         }
         current = candidate.parent();
+    };
+    // A work stack, children pushed in reverse so that it pops them in document order.
+    let mut pending: Vec<XmlElement> = model.child_elements().into_iter().rev().collect();
+    while let Some(next) = pending.pop() {
+        if next.is_free_form_payload() || is_model(&next) {
+            continue;
+        }
+        if matches(&next) {
+            return Some(next);
+        }
+        pending.extend(next.child_elements().into_iter().rev());
     }
-    Vec::new()
+    None
 }
 
 /// A core `<model>` or a `<comp:modelDefinition>`: an element that opens an `SId` namespace.
