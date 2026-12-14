@@ -77,7 +77,7 @@ members = ["biodivine-lib-sbml-py-sys"]
 # what `cargo test --all-features` — the run of `scripts/verify.sh` and the usual local loop —
 # does; CI does not enable the feature (its `validate` job tests the default configuration and
 # computes coverage there, and the dedicated `sbml-test-suite` job runs the corpus through the
-# `test-suite-syntactic` example instead). The target does not ship (`[package] exclude` keeps
+# `test_suite_syntactic` example instead). The target does not ship (`[package] exclude` keeps
 # `tests/` out of the crate), so an `--all-features` build of the published package has nothing
 # to ignore; see `docs/design/decisions.md` (D10, D11).
 sbml_test_suite = []

@@ -54,7 +54,7 @@
   the rule table with the comparison file for every package, and its exception table records every
   id that is not in the simple compared state, with the reason.
 - A test that needs nothing private is an integration target in `tests/`
-  (`extension-example.rs`, `extension_object.rs`, `corpus.rs`, `doc_sync.rs`); a test that reaches a
+  (`extension_example.rs`, `extension_object.rs`, `corpus.rs`, `doc_sync.rs`); a test that reaches a
   private item or a fixture is in-tree
   `#[cfg(test)]` code, in one of three shapes, and the shape is a decision: inline
   (`#[cfg(test)] mod tests { .. }`)
@@ -86,9 +86,9 @@
   corpus delta that a new or changed rule produces is audited by rule id and severity before the
   snapshots are re-recorded.
 - The `examples/` directory holds two kinds of program: the runnable examples the documentation
-  sends a reader to, which the examples gate runs, and the `probe-*` diagnostic tools, which need a
+  sends a reader to, which the examples gate runs, and the `probe_*` diagnostic tools, which need a
   document or a corpus directory as an argument and are therefore reported as skipped (they are
-  listed in `VALIDATION.md`). `test-suite-syntactic` is the corpus harness and the gate runs it in
+  listed in `VALIDATION.md`). `test_suite_syntactic` is the corpus harness and the gate runs it in
   release mode with the enabled rule list.
 - A new package starts from the worked example of an existing one (`src/comp`, `src/multi` and
   `src/groups` are the most complete) and follows the steps in the book's maintainer chapter: the

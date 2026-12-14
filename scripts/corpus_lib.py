@@ -2,7 +2,7 @@
 """Shared helpers for the corpus measurement tools of this crate.
 
 The tool that uses this module is `scripts/corpus.py`, the whole-corpus gate and its measurement
-tools: its `check` and `record` subcommands compare a fresh run of the `test-suite-syntactic`
+tools: its `check` and `record` subcommands compare a fresh run of the `test_suite_syntactic`
 example against the recorded snapshots of `scripts/full-corpus-baseline/`, its `census` turns the
 example's report files (or the recorded issue dump, with `--from-baseline`) into the pinned
 pass-rate metric (mismatch documents and mismatch events, by rule and by rule family), and its

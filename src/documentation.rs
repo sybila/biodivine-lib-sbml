@@ -68,8 +68,8 @@
 //! ## Outside this crate
 //!
 //! "How do I write an SBML extension" is not a page here: the reference is
-//! `examples/extension-example.rs`, which the [`extension`] module documents, and it is compiled and
-//! run by `tests/extension-example.rs`. Both are part of the repository rather than of the package.
+//! `examples/extension_example.rs`, which the [`extension`] module documents, and it is compiled and
+//! run by `tests/extension_example.rs`. Both are part of the repository rather than of the package.
 //! The Biodivine book, a repository of its own, teaches the library and the standard together in
 //! Rust and in Python. The attribution of the specification text these pages adapt is on the crate's
 //! main page and in `README.md`.

@@ -70,7 +70,7 @@
 //! the crate. A package whose author wants *first-class* support is merged in instead, which is what the
 //! `constraint` (FBC), `qual` and `layout` modules are.
 //!
-//! The worked example of a whole package is `examples/extension-example.rs`: it declares an element type,
+//! The worked example of a whole package is `examples/extension_example.rs`: it declares an element type,
 //! a package attribute and an injected rule, and round trips the document through a file.
 //!
 //! ## Where to read next

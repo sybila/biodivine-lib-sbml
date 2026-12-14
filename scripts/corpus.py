@@ -11,7 +11,7 @@ recorded baseline in `scripts/full-corpus-baseline/`:
     python3 scripts/corpus.py diff OLD NEW       # attribute a moved snapshot line to a rule
     python3 scripts/corpus.py duplicates         # the duplicated-report diagnostic
 
-`check` and `record` run the harness - the release example `test-suite-syntactic` with
+`check` and `record` run the harness - the release example `test_suite_syntactic` with
 `--dump-issues --check-roundtrip` and **no** rule filter - and compare three recorded files: the
 issue dump (`test_suite_issues.txt.sorted`, one `document|rule|severity` line per reported issue
 with its multiplicity), the round-trip report (`test_suite_roundtrip.txt.sorted`, empty once
@@ -175,7 +175,7 @@ def known_differences() -> list[tuple[str, str, str]]:
     global _known_differences
     if _known_differences is None:
         path = os.path.join(
-            ROOT, "examples", "test-suite-syntactic", "known_differences.rs"
+            ROOT, "examples", "test_suite_syntactic", "known_differences.rs"
         )
         with open(path, encoding="utf-8") as source:
             text = source.read()
@@ -384,11 +384,11 @@ def run_harness() -> dict[str, str]:
         os.replace(path, backups[name])
     try:
         print(
-            "$ cargo run --release --example test-suite-syntactic -- "
+            "$ cargo run --release --example test_suite_syntactic -- "
             "--dump-issues --check-roundtrip   # no rule filter"
         )
         completed = subprocess.run(
-            [cargo, "run", "--release", "--example", "test-suite-syntactic", "--",
+            [cargo, "run", "--release", "--example", "test_suite_syntactic", "--",
              "--dump-issues", "--check-roundtrip"],
             cwd=ROOT,
             capture_output=True,

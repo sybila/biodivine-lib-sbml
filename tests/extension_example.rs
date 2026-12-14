@@ -1,7 +1,7 @@
 //! Runs the extension example, and pins the guarantee the test-suite harness needs from an injected
 //! rule set.
 //!
-//! The example in `examples/extension-example.rs` is the reference for writing an SBML package and
+//! The example in `examples/extension_example.rs` is the reference for writing an SBML package and
 //! the part of the Biodivine book about extensions includes it verbatim. Including the *source* in a
 //! test is what keeps that reference honest: the code the book shows is compiled and run here, on
 //! every `cargo test`.
@@ -22,7 +22,7 @@
 
 // The example is a binary (`fn main`), so it is included as a module rather than imported. Its
 // items are `pub`, which is what lets this file call `main` directly.
-#[path = "../examples/extension-example.rs"]
+#[path = "../examples/extension_example.rs"]
 mod extension_example;
 
 use std::collections::HashSet;

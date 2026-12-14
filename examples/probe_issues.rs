@@ -5,8 +5,8 @@
 //! library actually report". This probe answers the second question for one document, which is
 //! what an implementation of a rule needs while it is being written:
 //!
-//!     cargo run --release --example probe-issues -- <file.xml>
-//!     cargo run --release --example probe-issues -- <directory>      # one run per *.xml
+//!     cargo run --release --example probe_issues -- <file.xml>
+//!     cargo run --release --example probe_issues -- <directory>      # one run per *.xml
 //!
 //! The output is one `path|rule|severity|element|message` line per issue, prefixed by a
 //! `model=<bool>` marker per document, so that a missing report is distinguishable from a
@@ -16,7 +16,7 @@ use biodivine_lib_sbml::Sbml;
 
 fn main() {
     let target = std::env::args().nth(1).expect(
-        "usage: probe-issues <file.xml> | <directory> (the corpus directory it recurses into)",
+        "usage: probe_issues <file.xml> | <directory> (the corpus directory it recurses into)",
     );
 
     let mut paths = Vec::new();

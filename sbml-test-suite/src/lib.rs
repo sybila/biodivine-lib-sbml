@@ -317,10 +317,10 @@ pub const NO_CANCELLATION_TRIGGER: &str =
 /// a stray trigger can never hollow out the gate.
 ///
 /// This is the callback of both corpus runs of the repository — the silent walk of the library's
-/// `tests/corpus.rs` integration target and the gate of the `test-suite-syntactic` example — so the
+/// `tests/corpus.rs` integration target and the gate of the `test_suite_syntactic` example — so the
 /// two measure the same thing. A caller with rules of its own to inject (an SBML extension, for
 /// instance) passes a callback that validates with them instead; the library's
-/// `tests/extension-example.rs` shows that variant.
+/// `tests/extension_example.rs` shows that variant.
 ///
 /// # Panics
 ///

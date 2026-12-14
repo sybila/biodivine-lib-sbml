@@ -104,7 +104,7 @@ use crate::xml::{
 ///
 /// Deciding the URL is therefore part of writing the package, and a package that is registered with
 /// the SBML project has one of the shape above. The two halves are pinned by the tests of this
-/// repository: `tests/extension-example.rs` declares a view whose URL is *not* shaped like a
+/// repository: `tests/extension_example.rs` declares a view whose URL is *not* shaped like a
 /// namespace of the standard and shows that the cast of that view still succeeds - a cast asks
 /// whether the document *declares* the package, not what its URL is shaped like - while the type
 /// check reports the content of the namespace; `tests/extension_object.rs` builds elements of a

@@ -6,7 +6,7 @@
 //! 10102, so a URL such as `http://example.org/myext` would make every element this declaration
 //! builds an "undefined SBML namespace" *when it is attached to an SBML document*. The documents
 //! here are probes that exist only to exercise the declaration, which is why the earlier form of
-//! this test could use one; `examples/extension-example.rs` is the package that adds content to a
+//! this test could use one; `examples/extension_example.rs` is the package that adds content to a
 //! real document and it uses the shape below.
 //!
 //! The point of this test is that everything an extension needs is public API: the `XmlWrapper`

@@ -12,7 +12,7 @@
 //! The walk itself is run by the `sbml_test_suite` feature (see the feature's comment in
 //! `Cargo.toml`). The cancellation guard test runs with or without the feature. During the corpus
 //! walk, the harness compares every document's report against its expectation file and prints the
-//! differences. The walk discards the comparison result. The `test-suite-syntactic` example and
+//! differences. The walk discards the comparison result. The `test_suite_syntactic` example and
 //! `scripts/corpus.py check` fail on mismatches, as described in `VALIDATION.md`.
 
 use biodivine_lib_sbml::{RuleSet, SbmlError};
@@ -22,7 +22,7 @@ use sbml_test_suite::{test_document, test_helper, NO_CANCELLATION_TRIGGER};
 /// (the run of `scripts/verify.sh` and the usual local loop).
 ///
 /// The walk needs the corpus unpacked in `./syntactic`; without the `sbml_test_suite` feature the
-/// test is ignored, and CI runs the corpus through the `test-suite-syntactic` example instead. It
+/// test is ignored, and CI runs the corpus through the `test_suite_syntactic` example instead. It
 /// is a silent walk: every document is read and validated, so a panic anywhere in the read or in
 /// the validation fails the test, while the report of every document is compared against its
 /// expectation file and the verdict is discarded — a disagreement cannot fail it. It is not a

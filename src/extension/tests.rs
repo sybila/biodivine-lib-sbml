@@ -16,7 +16,7 @@ use crate::{
 ///
 /// The element type a package adds is declared with `#[derive(XmlWrapper)]`; that declaration is
 /// exercised outside this crate (`tests/extension_object.rs`) and by the worked example
-/// (`examples/extension-example.rs`), while the tests here need only the package's *view* of a core
+/// (`examples/extension_example.rs`), while the tests here need only the package's *view* of a core
 /// object, so the items of the list below are raw elements.
 const MY_EXTENSION: (&str, &str) = (
     "myext",
