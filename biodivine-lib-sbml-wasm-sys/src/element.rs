@@ -134,18 +134,15 @@ impl XmlElement {
 
     /// Sets one attribute to `value`, declaring `namespace` (a namespace URI) when it is given.
     #[wasm_bindgen(js_name = setAttribute)]
-    pub fn set_attribute(
-        &self,
-        name: &str,
-        value: &str,
-        namespace: Option<String>,
-    ) {
+    pub fn set_attribute(&self, name: &str, value: &str, namespace: Option<String>) {
         let name = Self::attribute_name(name, namespace.as_deref())
             .unwrap_or_else(|thrown| wasm_bindgen::throw_val(thrown));
         self.this()
             .element()
             .set_attribute_checked(name, value)
-            .unwrap_or_else(|message| wasm_bindgen::throw_val(error::operation_error(format!("{message}"))));
+            .unwrap_or_else(|message| {
+                wasm_bindgen::throw_val(error::operation_error(format!("{message}")))
+            });
     }
 
     /// Removes one attribute, and returns its unparsed value when it was set.
@@ -177,9 +174,7 @@ impl XmlElement {
             .node()
             .child_elements()
             .into_iter()
-            .map(|element| {
-                XmlElement::from_rust(biodivine_lib_sbml::xml::XmlElement::new(element))
-            })
+            .map(|element| XmlElement::from_rust(biodivine_lib_sbml::xml::XmlElement::new(element)))
             .collect()
     }
 

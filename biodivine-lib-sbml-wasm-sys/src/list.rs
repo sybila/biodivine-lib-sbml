@@ -40,8 +40,8 @@ macro_rules! sbml_wasm_list {
                 }
             }
 
-            /// The library handle, cloned, or the use-after-free throw.
-            pub(crate) fn inner_typed(&self) -> $rust {
+            /// The library list handle, cloned, or the use-after-free throw.
+            pub(crate) fn inner_typed(&self) -> biodivine_lib_sbml::xml::XmlList<$rust> {
                 match &self.inner {
                     Some(inner) => inner.clone(),
                     None => $crate::class_macro::freed(stringify!($list)),
@@ -96,7 +96,7 @@ macro_rules! sbml_wasm_list {
                 // The checked read doubles as the index guard: the removal itself panics outside
                 // the list, and this is the boundary that keeps that panic inside the library.
                 match list.get_checked(index as usize) {
-                    Some(item) => <$js>::from_rust(list.remove(index as usize)),
+                    Some(_) => <$js>::from_rust(list.remove(index as usize)),
                     None => wasm_bindgen::throw_val($crate::error::operation_error(format!(
                         "No item at index {index} in a list of {} item(s).",
                         list.len()
@@ -121,7 +121,7 @@ macro_rules! sbml_wasm_list {
                     ));
                 };
                 match list.get_checked(index) {
-                    Some(item) => <$js>::from_rust(list.pop()),
+                    Some(_) => <$js>::from_rust(list.pop()),
                     None => wasm_bindgen::throw_val($crate::error::operation_error(
                         "The list changed under the call.",
                     )),

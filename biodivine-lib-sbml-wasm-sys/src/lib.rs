@@ -35,8 +35,10 @@
 //! anticipate) print before the worker dies (workbench spec, section 4.5).
 
 pub mod class_macro;
+pub mod document;
 pub mod element;
 pub mod error;
+pub mod generated;
 pub mod list;
 pub mod math;
 pub mod validation;

@@ -71,9 +71,7 @@ impl WasmValue for bool {
         match value.as_string().as_deref() {
             Some("true") => Ok(true),
             Some("false") => Ok(false),
-            _ => Err(
-                "expected a boolean value (or the string \"true\"/\"false\")".to_string()
-            ),
+            _ => Err("expected a boolean value (or the string \"true\"/\"false\")".to_string()),
         }
     }
 }
@@ -95,7 +93,10 @@ impl WasmValue for f64 {
             // A form field hands over its text: scientific notation and the other XML Schema
             // spellings of a double parse through Rust's own reader, which is the one the library
             // reads with.
-            Some(text) => text.trim().parse::<f64>().map_err(|_| format!("`{text}` is not a number")),
+            Some(text) => text
+                .trim()
+                .parse::<f64>()
+                .map_err(|_| format!("`{text}` is not a number")),
             None => Err("expected a number".to_string()),
         }
     }
@@ -175,7 +176,9 @@ macro_rules! enum_value_type {
                 // `XmlPropertyType::set` is the spelling the document uses; every enumeration of
                 // this crate spells every one of its values, so the fallback is unreachable, and
                 // `Display` is the same string anyway.
-                JsValue::from_str(&<Self as XmlPropertyType>::set(self).unwrap_or_else(|| self.to_string()))
+                JsValue::from_str(
+                    &<Self as XmlPropertyType>::set(self).unwrap_or_else(|| self.to_string()),
+                )
             }
 
             fn from_js(value: &JsValue) -> Result<Self, String> {
@@ -205,22 +208,39 @@ enum_value_type!(biodivine_lib_sbml::groups::GroupKind, "GroupKind");
 enum_value_type!(biodivine_lib_sbml::layout::Role, "Role");
 enum_value_type!(biodivine_lib_sbml::layout::XsiType, "LayoutXsiType");
 enum_value_type!(biodivine_lib_sbml::multi::Relation, "Relation");
-enum_value_type!(biodivine_lib_sbml::multi::RepresentationType, "RepresentationType");
+enum_value_type!(
+    biodivine_lib_sbml::multi::RepresentationType,
+    "RepresentationType"
+);
 enum_value_type!(biodivine_lib_sbml::multi::BindingStatus, "BindingStatus");
 enum_value_type!(biodivine_lib_sbml::qual::Sign, "Sign");
-enum_value_type!(biodivine_lib_sbml::qual::TransitionInputEffect, "TransitionInputEffect");
-enum_value_type!(biodivine_lib_sbml::qual::TransitionOutputEffect, "TransitionOutputEffect");
+enum_value_type!(
+    biodivine_lib_sbml::qual::TransitionInputEffect,
+    "TransitionInputEffect"
+);
+enum_value_type!(
+    biodivine_lib_sbml::qual::TransitionOutputEffect,
+    "TransitionOutputEffect"
+);
 
-#[cfg(test)]
+// The tests below exercise JavaScript values, and the interop has no host-target
+// runtime: they run under `wasm-pack test --node` (the the `JsValue` interop has no host-target runtime).
+#[cfg(all(test, target_arch = "wasm32"))]
 mod tests {
     use super::*;
 
     #[test]
     fn numbers_accept_both_spellings() {
-        assert_eq!(<f64 as WasmValue>::from_js(&JsValue::from_f64(2.5)).unwrap(), 2.5);
+        assert_eq!(
+            <f64 as WasmValue>::from_js(&JsValue::from_f64(2.5)).unwrap(),
+            2.5
+        );
         assert_eq!(<f64 as WasmValue>::from_js(&"1e3".into()).unwrap(), 1000.0);
         assert!(<f64 as WasmValue>::from_js(&"1 bad".into()).is_err());
-        assert_eq!(<u32 as WasmValue>::from_js(&JsValue::from_f64(7.0)).unwrap(), 7);
+        assert_eq!(
+            <u32 as WasmValue>::from_js(&JsValue::from_f64(7.0)).unwrap(),
+            7
+        );
         assert!(<u32 as WasmValue>::from_js(&JsValue::from_f64(7.5)).is_err());
     }
 

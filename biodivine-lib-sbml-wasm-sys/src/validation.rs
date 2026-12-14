@@ -6,7 +6,9 @@
 //! [`RuleInfo`] rows, so the UI can show what the validator checks — and, through the absence of
 //! any row, what it does not.
 
-use biodivine_lib_sbml::{RuleDescriptor, RuleKind, RuleSet, SbmlIssue as RustSbmlIssue, SbmlIssueSeverity};
+use biodivine_lib_sbml::{
+    RuleDescriptor, RuleKind, RuleSet, SbmlIssue as RustSbmlIssue, SbmlIssueSeverity,
+};
 use wasm_bindgen::prelude::*;
 
 use crate::class_macro;
@@ -24,6 +26,11 @@ pub struct SbmlIssue {
 }
 
 impl SbmlIssue {
+    /// Wraps a library issue.
+    pub(crate) fn from_rust(inner: RustSbmlIssue) -> Self {
+        Self { inner: Some(inner) }
+    }
+
     fn this(&self) -> &RustSbmlIssue {
         match &self.inner {
             Some(inner) => inner,
@@ -194,6 +201,8 @@ pub fn rules() -> Vec<RuleInfo> {
         .rules()
         .iter()
         .copied()
-        .map(|descriptor| RuleInfo { inner: Some(descriptor) })
+        .map(|descriptor| RuleInfo {
+            inner: Some(descriptor),
+        })
         .collect()
 }

@@ -48,7 +48,11 @@ pub struct ValueFailure {
 
 impl ValueFailure {
     /// A failure of one attribute.
-    pub fn new(attribute: impl Into<String>, raw: Option<String>, message: impl Into<String>) -> Self {
+    pub fn new(
+        attribute: impl Into<String>,
+        raw: Option<String>,
+        message: impl Into<String>,
+    ) -> Self {
         Self {
             attribute: attribute.into(),
             raw,
@@ -104,42 +108,39 @@ fn set_field(object: &JsValue, key: &str, value: &JsValue) {
     js_sys::Reflect::set(object, &key.into(), value).ok();
 }
 
-#[cfg(test)]
+// The tests below exercise JavaScript values, and the interop has no host-target
+// runtime: they run under `wasm-pack test --node` (the the JavaScript interop (`js_sys`) has no host-target runtime).
+#[cfg(all(test, target_arch = "wasm32"))]
 mod tests {
     use super::*;
+
+    /// One property of the thrown value, as a string.
+    fn field(value: &JsValue, key: &str) -> Option<String> {
+        js_sys::Reflect::get(value, &key.into())
+            .ok()
+            .and_then(|it| it.as_string())
+    }
 
     #[test]
     fn the_failure_carries_the_attribute_and_the_raw_text() {
         let failure = ValueFailure::new("initialAmount", Some("1 bad".to_string()), "not a number");
         let value = failure.into_error();
+        assert_eq!(field(&value, "name"), Some(VALUE_ERROR_NAME.to_string()));
         assert_eq!(
-            value.get("name").and_then(|it| it.as_string()),
-            Some(VALUE_ERROR_NAME.to_string())
-        );
-        assert_eq!(
-            value.get("attribute").and_then(|it| it.as_string()),
+            field(&value, "attribute"),
             Some("initialAmount".to_string())
         );
-        assert_eq!(
-            value.get("raw").and_then(|it| it.as_string()),
-            Some("1 bad".to_string())
-        );
+        assert_eq!(field(&value, "raw"), Some("1 bad".to_string()));
         // The thrown value is an `Error` instance: it has the error prototype and a string
         // message, which is what lets the workbench show it and the supervisor log it.
         assert!(value.dyn_ref::<js_sys::Object>().is_some());
-        assert!(value.get("message").and_then(|it| it.as_string()).is_some());
+        assert!(field(&value, "message").is_some());
     }
 
     #[test]
     fn the_freed_error_names_the_class() {
         let value = freed_error("Species");
-        assert_eq!(
-            value.get("name").and_then(|it| it.as_string()),
-            Some(FREED_ERROR_NAME.to_string())
-        );
-        assert_eq!(
-            value.get("class").and_then(|it| it.as_string()),
-            Some("Species".to_string())
-        );
+        assert_eq!(field(&value, "name"), Some(FREED_ERROR_NAME.to_string()));
+        assert_eq!(field(&value, "class"), Some("Species".to_string()));
     }
 }

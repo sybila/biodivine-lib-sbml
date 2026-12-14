@@ -35,6 +35,15 @@ pub fn js_result<T: ReturnWasmAbi>(result: Result<T, ValueFailure>) -> T {
     }
 }
 
+/// [`js_result`] for the helpers whose success value is nothing: the generated setter methods
+/// return `undefined` on success and throw on failure.
+pub fn js_unit(result: Result<(), ValueFailure>) {
+    match result {
+        Ok(()) => (),
+        Err(failure) => wasm_bindgen::throw_val(failure.into_error()),
+    }
+}
+
 /// Reads one property attribute into a JavaScript value.
 ///
 /// The result is `undefined` when the attribute is absent, the typed value when it is readable,
@@ -62,14 +71,16 @@ pub fn prop_get<T: WasmValue, P: XmlProperty<T>>(view: &P) -> Result<JsValue, Va
 ///
 /// `undefined` and `null` clear the attribute; any other value is converted by [`WasmValue`],
 /// which fails on anything the type does not accept.
-pub fn prop_set<T: WasmValue, P: XmlProperty<T>>(view: &P, value: &JsValue) -> Result<(), ValueFailure> {
+pub fn prop_set<T: WasmValue, P: XmlProperty<T>>(
+    view: &P,
+    value: &JsValue,
+) -> Result<(), ValueFailure> {
     if value.is_undefined() || value.is_null() {
         return prop_clear(view);
     }
     let attribute = view.simple_name().to_string();
-    let parsed = T::from_js(value).map_err(|message| {
-        ValueFailure::new(&attribute, view.get_raw(), message)
-    })?;
+    let parsed = T::from_js(value)
+        .map_err(|message| ValueFailure::new(&attribute, view.get_raw(), message))?;
     match <T as biodivine_lib_sbml::xml::XmlPropertyType>::set(&parsed) {
         Some(text) => view
             .set_raw(text)
@@ -114,18 +125,20 @@ pub fn child_get<T: XmlWrapper, C: XmlChild<T>>(
     XmlChild::get_raw(view)
 }
 
-/// Creates the child element of an optional child view if it does not exist, and returns it.
+/// Creates the list element of an optional list view if it does not exist, and returns it.
 ///
-/// This is the `get_or_create` of the Rust view. The library documents the only panic of the call
-/// (a child whose namespace cannot be declared) as out of reach for an accessor of this crate's
-/// packages, and the workbench only creates children through accessors, so the call is not
-/// guarded further.
-pub fn child_create<
-    T: biodivine_lib_sbml::xml::XmlDefault,
-    C: biodivine_lib_sbml::xml::XmlChildDefault<T>,
+/// This is the `get_or_create` of the Rust view, in the list shape: the library implements
+/// `XmlChildDefault` for every optional view over an `XmlList` (the list element is created as a
+/// bare `listOf*` element), so no empty constructor is needed. The library documents the only
+/// panic of the call (a child whose namespace cannot be declared) as out of reach for an accessor
+/// of this crate's packages, and the workbench only creates children through accessors, so the
+/// call is not guarded further.
+pub fn child_create_list<
+    E: XmlWrapper,
+    C: biodivine_lib_sbml::xml::XmlChildDefault<biodivine_lib_sbml::xml::XmlList<E>>,
 >(
     view: &C,
-) -> T {
+) -> biodivine_lib_sbml::xml::XmlList<E> {
     biodivine_lib_sbml::xml::XmlChildDefault::get_or_create(view)
 }
 
