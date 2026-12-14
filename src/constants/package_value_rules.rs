@@ -1262,23 +1262,27 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
 
 /// Whether `value` satisfies `constraint`.
 fn satisfies(constraint: &ValueConstraint, value: &str) -> bool {
+    // XML Schema collapses the whitespace around a number, a boolean and an enumeration literal
+    // before it reads the value, and core's typed accessors do the same, so a padded `" 2 "` is
+    // the integer 2 here as well. Identifiers and URLs are compared as written.
+    let trimmed = value.trim();
     match constraint {
-        ValueConstraint::Integer => value.parse::<i64>().is_ok(),
-        ValueConstraint::UnsignedInteger => value.parse::<i64>().is_ok_and(|it| it >= 0),
+        ValueConstraint::Integer => trimmed.parse::<i64>().is_ok(),
+        ValueConstraint::UnsignedInteger => trimmed.parse::<i64>().is_ok_and(|it| it >= 0),
         // "Must not be negative" is violated by the values that *are* integers and are negative;
         // a value that is not an integer at all belongs to the type rule, which is why this is a
         // negative test rather than a positive one.
-        ValueConstraint::NegativeInteger => !value.parse::<i64>().is_ok_and(|it| it < 0),
+        ValueConstraint::NegativeInteger => !trimmed.parse::<i64>().is_ok_and(|it| it < 0),
         // See the variant: Rust's parser takes the three literals of XML Schema's `double`
         // (`INF`, `-INF`, `NaN`) along with the rest, so the one call is the whole check.
-        ValueConstraint::Double => value.trim().parse::<f64>().is_ok(),
-        ValueConstraint::Boolean => matches!(value, "true" | "false" | "1" | "0"),
+        ValueConstraint::Double => trimmed.parse::<f64>().is_ok(),
+        ValueConstraint::Boolean => matches!(trimmed, "true" | "false" | "1" | "0"),
         // See the variants: a non-boolean belongs to the type rule, so each of these two is
         // violated by exactly the well-formed booleans that are the wrong one.
-        ValueConstraint::BooleanTrue => !matches!(value, "false" | "0"),
-        ValueConstraint::BooleanFalse => !matches!(value, "true" | "1"),
+        ValueConstraint::BooleanTrue => !matches!(trimmed, "false" | "0"),
+        ValueConstraint::BooleanFalse => !matches!(trimmed, "true" | "1"),
         ValueConstraint::OneOf(literals) => {
-            let value = value.to_lowercase();
+            let value = trimmed.to_lowercase();
             literals.iter().any(|it| *it == value)
         }
         ValueConstraint::SId => matches_sid_pattern(Some(value)),
@@ -1495,6 +1499,28 @@ mod tests {
     fn a_flux_coefficient_accepts_surrounding_whitespace() {
         let document = fbc_document().replace("not a number", " 1.0 ");
         assert!(!rules_of(&document).contains("fbc-20607"));
+    }
+
+    /// XML Schema collapses the whitespace around an integer and a boolean too, not only around a
+    /// double: a padded `qual:maxLevel` and `qual:constant` are the values they spell.
+    #[test]
+    fn a_padded_integer_and_boolean_are_the_values_they_spell() {
+        let document = qual_document()
+            .replace(r#"qual:maxLevel="2.5""#, r#"qual:maxLevel=" 2 ""#)
+            .replace(r#"qual:constant="false""#, r#"qual:constant=" false ""#);
+        let rules = rules_of(&document);
+        assert!(!rules.contains("qual-20307"), "{rules:?}");
+        assert!(!rules.contains("qual-20304"), "{rules:?}");
+        for (constraint, value) in [
+            (ValueConstraint::Integer, " 2 "),
+            (ValueConstraint::UnsignedInteger, "\t0\n"),
+            (ValueConstraint::Boolean, " true "),
+            (ValueConstraint::BooleanTrue, " 1 "),
+        ] {
+            assert!(satisfies(&constraint, value), "{value:?}");
+        }
+        assert!(!satisfies(&ValueConstraint::NegativeInteger, " -1 "));
+        assert!(!satisfies(&ValueConstraint::BooleanFalse, " true "));
     }
 
     /// A rule reaches every published version of its package except the ones whose appendix
