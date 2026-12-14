@@ -868,6 +868,7 @@ root and the published URL on its lists). The public `*_NAMESPACE_URLS` sets and
 keep listing the published versions only: they are indexed by version in the documentation and
 re-exported by the Python bindings, and an alias is not a version. The crate never introduces an alias
 into a document, and it does not rebind one either: a name it adds to a document that binds the alias
-of the version it writes is written in the alias, so the edit leaves one `required` attribute and one
-binding behind.
+of the version it writes is written in the alias, and when the document binds it under a prefix other
+than the conventional one, the conventional prefix is bound to the same alias URL, so the edit leaves
+one `required` attribute and one URL for the package version behind.
 

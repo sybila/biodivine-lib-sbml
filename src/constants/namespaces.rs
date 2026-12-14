@@ -1401,6 +1401,58 @@ mod tests {
         assert_eq!(layouts.get(0).id().get().as_str(), "l");
     }
 
+    /// The same holds for a document that binds the package under another prefix, in either
+    /// spelling: the conventional prefix is bound to the URL the document uses, so the output has
+    /// one binding URL and one `required` attribute for the package, and its value survives.
+    #[test]
+    fn an_edit_of_a_document_that_binds_the_package_under_another_prefix_keeps_one_required() {
+        use crate::layout::Layout;
+        use crate::xml::{OptionalXmlChild, RequiredXmlProperty, XmlChildDefault, XmlWrapper};
+        let alias = "http://www.sbml.org/sbml/level3/version2/layout/version1";
+        for url in [alias, URL_PACKAGE_LAYOUT] {
+            for required in ["false", "true"] {
+                let document = crate::Sbml::read_str(&format!(
+                    r#"<sbml xmlns="{URL_SBML_CORE}" level="3" version="2"
+                             xmlns:l="{url}" l:required="{required}"><model id="m"/></sbml>"#
+                ))
+                .unwrap();
+                let model = document.model().get().unwrap();
+                let layouts = model.layouts().get_or_create();
+                layouts.push(Layout::new_empty(model.xml_element().document()));
+                layouts
+                    .get(0)
+                    .id()
+                    .set(&crate::core::SId::try_from("l1").unwrap());
+
+                let written = document.to_xml_string().unwrap();
+                // The start tag of `<sbml>`: the document is written on one line.
+                let root = written.split("<model").next().unwrap();
+                assert_eq!(root.matches(":required=").count(), 1, "{written}");
+                assert!(
+                    root.contains(&format!(r#":required="{required}""#)),
+                    "{written}"
+                );
+                // Every binding of the package on the root names the document's own URL. (A new
+                // object is built detached, in the published URL, and keeps it below the root;
+                // that is the mixed shape `the_mixed_fixture_reads_its_qual_lists` reads.)
+                let other = if url == alias {
+                    URL_PACKAGE_LAYOUT
+                } else {
+                    alias
+                };
+                assert!(!root.contains(other), "{written}");
+                assert!(
+                    root.contains(&format!(r#"xmlns:layout="{url}""#)),
+                    "{written}"
+                );
+
+                let read = crate::Sbml::read_str(&written).unwrap();
+                let layouts = read.model().get().unwrap().layouts().get().unwrap();
+                assert_eq!(layouts.get(0).id().get().as_str(), "l1");
+            }
+        }
+    }
+
     /// The fixture the crate reads most binds the qual alias on its root and the published URL on
     /// the two lists it contains; both lists are read.
     #[test]

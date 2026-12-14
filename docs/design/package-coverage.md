@@ -92,8 +92,8 @@ that "no issues" never means "checked" for content the crate did not read. The l
 `spatial` today, and a package namespace the table of published namespaces has no modelled version of,
 which includes the invented packages the corpus uses to test a consumer (`appear`, `extra`). Typing a
 package removes it from the lint by registering its namespace, with no second list to keep in step;
-`tests::the_lint_names_exactly_the_untyped_packages` pins the set, and it also pins that no package whose
-namespace is in the table of published versions is ever named.
+`tests::the_lint_names_exactly_the_untyped_packages` pins the set, and it also pins that no package the
+crate types is ever named under one of its accepted URLs.
 
 The lint decides by the namespace **URL**, so it also names a package the crate types when the document
 binds it under a URL that is not one the crate accepts: a package version no specification publishes

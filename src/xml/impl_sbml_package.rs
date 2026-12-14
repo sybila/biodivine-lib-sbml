@@ -250,8 +250,9 @@ impl Sbml {
     /// declaration that the library introduces itself is never `required`: a document that requires
     /// a package must say so, but a document that merely carries some package content does not.
     ///
-    /// A document that already binds the package URL under a *different* prefix gains the
-    /// conventional declaration as well, which is harmless (two prefixes may bind the same URL) and
+    /// A document that already binds the package version under a *different* prefix gains the
+    /// conventional declaration as well, bound to the URL the document uses (the published URL, or
+    /// its Level 3 Version 2 alias), which is harmless (two prefixes may bind the same URL) and
     /// keeps step 2 of the module rule true. The `required` attribute is keyed by its expanded name,
     /// so an existing `<other>:required` for the same URL is found, and a `"true"` value is never
     /// downgraded to `"false"`; when such an attribute has to be written, it is written with the
@@ -309,35 +310,38 @@ impl Sbml {
             )
         })?;
 
-        // The document may already bind the version under its Level 3 Version 2 alias (the
-        // spelling libSBML writes). That binding *is* the declaration: rebinding the prefix to the
-        // published URL would move the document's own `required` attribute out of the package and
-        // leave two attributes that serialize under the same name.
-        let bound = element
+        // The document may already bind this version of the package, under any prefix and in
+        // either spelling: the published URL or its Level 3 Version 2 alias (the spelling libSBML
+        // writes). The URL it binds is the one the declaration uses, because the write path writes
+        // the package's names in that URL (`written_namespace_for`): declaring the published URL
+        // beside an alias would give the document two bindings of one package version and a
+        // second `required` attribute that can disagree with the first. A binding under the
+        // conventional prefix wins, then the published spelling; a default namespace (no prefix)
+        // cannot carry the `required` attribute, so it is not a declaration of the package.
+        let conventional = namespace.prefix().cloned();
+        let declared_url = element
             .namespace_declarations()
-            .get(&namespace.prefix().cloned())
+            .into_iter()
+            .filter_map(|(prefix, binding)| Some((prefix.clone()?, binding?)))
+            .filter_map(|(prefix, binding)| {
+                crate::constants::packages::PACKAGE_VERSIONS
+                    .iter()
+                    .find(|it| it.url == binding.uri() && it.canonical == package.1)
+                    .map(|it| (Some(prefix) != conventional, it.url != package.1, it.url))
+            })
+            .min()
+            .map(|(_, _, url)| url)
+            .unwrap_or(package.1);
+        let declared = to_xml_namespace((package.0, declared_url))
+            .expect("An accepted URL of a package is a valid XML namespace.");
+        let declared_here = element
+            .namespace_declarations()
+            .get(&conventional)
             .and_then(|binding| binding.as_ref())
-            .map(|binding| binding.uri().to_string());
-        let alias = bound.and_then(|url| {
-            crate::constants::packages::PACKAGE_VERSIONS
-                .iter()
-                .find(|it| it.url == url && it.canonical == package.1)
-                .map(|it| it.url)
-        });
-        let declared_url = match alias {
-            Some(url) => url,
-            None => {
-                let declared_here = element
-                    .namespace_declarations()
-                    .get(&namespace.prefix().cloned())
-                    .and_then(|binding| binding.as_ref())
-                    .is_some_and(|binding| binding.has_same_uri(&namespace));
-                if !declared_here {
-                    element.declare_namespace(namespace);
-                }
-                package.1
-            }
-        };
+            .is_some_and(|binding| binding.has_same_uri(&declared));
+        if !declared_here {
+            element.declare_namespace(declared);
+        }
 
         let required_name = qualified_name((package.0, declared_url), "required")?;
         if !element
