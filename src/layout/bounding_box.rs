@@ -3,7 +3,7 @@ use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::layout::dimensions::Dimensions;
 use crate::layout::point::Point;
-use crate::xml::{Document, OptionalSbmlProperty, RequiredSbmlChild, RequiredXmlChild, XmlElement};
+use crate::xml::{Document, OptionalSbmlProperty, RequiredSbmlChild, XmlChild, XmlElement};
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<boundingBox>` element of the Layout package specification.
@@ -15,8 +15,8 @@ impl BoundingBox {
     /// Creates a new `<boundingBox>` element with the given `position`, `dimensions`.
     pub fn new(document: Document, position: Point, dimensions: Dimensions) -> Self {
         let b_box = BoundingBox::new_empty(document);
-        b_box.position().set(position);
-        b_box.dimensions().set(dimensions);
+        b_box.position().set_raw(position.into());
+        b_box.dimensions().set_raw(dimensions.into());
         b_box
     }
 

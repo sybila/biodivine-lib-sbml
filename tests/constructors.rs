@@ -1,0 +1,197 @@
+//! The public constructors of objects with a *required* child.
+//!
+//! A constructor builds a fresh element and fills in what the specification requires of it. A
+//! required child cannot be filled in with `RequiredXmlChild::set`, which replaces the child that
+//! is there and panics when there is none, so these constructors insert the child instead. Each
+//! test builds an object through its constructor alone, attaches it to a document, writes the
+//! document and reads it back, so a constructor that panics, or builds an element the typed view
+//! cannot read, fails here.
+
+use biodivine_lib_sbml::core::SId;
+use biodivine_lib_sbml::layout::{
+    BoundingBox, CubicBezier, Curve, Dimensions, GraphicalObject, Layout, LineSegment, Point,
+    ReactionGlyph, SpeciesGlyph, SpeciesReferenceGlyph,
+};
+use biodivine_lib_sbml::math::{Math, MathNode};
+use biodivine_lib_sbml::qual::{AbstractTerm, DefaultTerm, FunctionTerm, Transition};
+use biodivine_lib_sbml::xml::{
+    Document, OptionalXmlChild, RequiredXmlChild, RequiredXmlProperty, XmlChildDefault, XmlElement,
+    XmlList, XmlSubtype, XmlSupertype, XmlWrapper,
+};
+use biodivine_lib_sbml::{
+    Sbml, NS_LAYOUT, NS_QUAL, URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL, URL_SBML_CORE,
+};
+
+/// A Level 3 Version 2 document that declares Layout and Qual and has an empty model.
+fn document() -> Sbml {
+    Sbml::read_str(&format!(
+        r#"<sbml xmlns="{URL_SBML_CORE}" level="3" version="2"
+                 xmlns:layout="{URL_PACKAGE_LAYOUT}" layout:required="false"
+                 xmlns:qual="{URL_PACKAGE_QUAL}" qual:required="true">
+             <model id="m">
+               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+             </model>
+           </sbml>"#
+    ))
+    .expect("The test document is well formed.")
+}
+
+fn id(value: &str) -> SId {
+    SId::try_from(value).expect("A valid identifier.")
+}
+
+/// The document written and read back, so the assertions read what a consumer would.
+fn round_trip(document: &Sbml) -> Sbml {
+    let written = document.to_xml_string().expect("The document serializes.");
+    Sbml::read_str(&written).expect("The written document reads back.")
+}
+
+/// The rule ids `document` reports.
+fn rules_of(document: &Sbml) -> Vec<String> {
+    document
+        .validate()
+        .expect("No cancellation trigger is registered.")
+        .into_iter()
+        .map(|issue| issue.rule().to_string())
+        .collect()
+}
+
+fn doc_of(sbml: &Sbml) -> Document {
+    sbml.xml_element().document()
+}
+
+#[test]
+fn the_layout_constructors_fill_their_required_children() {
+    let sbml = document();
+    let doc = doc_of(&sbml);
+    let model = sbml.model().get().unwrap();
+
+    let layout = Layout::new(
+        doc.clone(),
+        id("l"),
+        Dimensions::new(doc.clone(), 100.0, 50.0),
+    );
+    model.layouts().get_or_create().push(layout);
+    let layout = model.layouts().get().unwrap().get(0);
+
+    let bounding_box = |x: f64| {
+        BoundingBox::new(
+            doc.clone(),
+            Point::new(doc.clone(), x, 1.0),
+            Dimensions::new(doc.clone(), 3.0, 4.0),
+        )
+    };
+    layout
+        .additional_graph_obj()
+        .get_or_create()
+        .push(GraphicalObject::new(
+            doc.clone(),
+            id("g"),
+            bounding_box(2.0),
+        ));
+
+    let segments = XmlList::<LineSegment>::from(XmlElement::new_qualified(
+        doc.clone(),
+        "listOfCurveSegments",
+        NS_LAYOUT,
+    ));
+    segments.push(LineSegment::new(
+        doc.clone(),
+        Point::new(doc.clone(), 0.0, 0.0),
+        Point::new(doc.clone(), 5.0, 5.0),
+    ));
+    segments.push(LineSegment::from(
+        CubicBezier::new(
+            doc.clone(),
+            Point::new(doc.clone(), 5.0, 5.0),
+            Point::new(doc.clone(), 9.0, 9.0),
+            Point::new(doc.clone(), 6.0, 5.0),
+            Point::new(doc.clone(), 9.0, 8.0),
+        )
+        .xml_element()
+        .clone(),
+    ));
+    let glyphs = XmlList::<SpeciesReferenceGlyph>::from(XmlElement::new_qualified(
+        doc.clone(),
+        "listOfSpeciesReferenceGlyphs",
+        NS_LAYOUT,
+    ));
+    glyphs.push(SpeciesReferenceGlyph::new(doc.clone(), id("srg"), id("sg")));
+    layout
+        .species_glyphs()
+        .get_or_create()
+        .push(SpeciesGlyph::new(doc.clone(), id("sg")));
+    let reaction_glyph = ReactionGlyph::new(doc.clone(), id("rg"), glyphs);
+    reaction_glyph
+        .curve()
+        .set(Curve::new(doc.clone(), segments));
+    layout
+        .reaction_glyphs()
+        .get_or_create()
+        .push(reaction_glyph);
+
+    let read = round_trip(&sbml);
+    assert_eq!(rules_of(&read), Vec::<String>::new());
+    let layout = read.model().get().unwrap().layouts().get().unwrap().get(0);
+    assert_eq!(layout.id().get(), id("l"));
+    assert_eq!(layout.dimensions().get().width().get(), 100.0);
+
+    let object = layout.additional_graph_obj().get().unwrap().get(0);
+    assert_eq!(object.id().get(), id("g"));
+    let bounds = object.bounding_box().get();
+    assert_eq!(bounds.position().get().x().get(), 2.0);
+    assert_eq!(bounds.dimensions().get().height().get(), 4.0);
+
+    let reaction_glyph = layout.reaction_glyphs().get().unwrap().get(0);
+    assert_eq!(reaction_glyph.id().get(), id("rg"));
+    let glyphs = reaction_glyph.species_reference_glyphs().get();
+    assert_eq!(glyphs.len(), 1);
+    assert_eq!(glyphs.get(0).species_glyph().get(), id("sg"));
+    let segments = reaction_glyph.curve().get().unwrap().curve_segments().get();
+    assert_eq!(segments.len(), 2);
+    let line = segments.get(0);
+    assert_eq!(line.start().get().x().get(), 0.0);
+    assert_eq!(line.end().get().y().get(), 5.0);
+    let bezier = CubicBezier::from(segments.get(1).xml_element().clone());
+    assert_eq!(bezier.base_point1().get().unwrap().x().get(), 6.0);
+    assert_eq!(bezier.base_point2().get().unwrap().y().get(), 8.0);
+}
+
+#[test]
+fn the_qual_constructors_fill_their_required_children() {
+    let sbml = document();
+    let doc = doc_of(&sbml);
+    let model = sbml.model().get().unwrap();
+
+    let terms = XmlList::<AbstractTerm>::from(XmlElement::new_qualified(
+        doc.clone(),
+        "listOfFunctionTerms",
+        NS_QUAL,
+    ));
+    terms.push(DefaultTerm::new(doc.clone(), 0).upcast());
+    let math = Math::new(doc.clone(), MathNode::ci(doc.clone(), "s"));
+    terms.push(FunctionTerm::new(doc.clone(), 1, math).upcast());
+    model
+        .transitions()
+        .get_or_create()
+        .push(Transition::new(doc.clone(), terms));
+
+    let read = round_trip(&sbml);
+    assert_eq!(rules_of(&read), Vec::<String>::new());
+    let transition = read
+        .model()
+        .get()
+        .unwrap()
+        .transitions()
+        .get()
+        .unwrap()
+        .get(0);
+    let terms = transition.function_terms().get();
+    assert_eq!(terms.len(), 2);
+    let term = terms
+        .get(1)
+        .try_downcast::<FunctionTerm>()
+        .expect("The second term is a function term.");
+    assert_eq!(term.result_level().get(), 1);
+    assert!(term.math().get().to_string().contains("<ci>s</ci>"));
+}
