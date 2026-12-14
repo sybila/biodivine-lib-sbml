@@ -142,7 +142,7 @@ mod tests {
             .and_then(|it| it.as_string())
     }
 
-    #[test]
+    #[wasm_bindgen_test::wasm_bindgen_test]
     fn the_failure_carries_the_attribute_and_the_raw_text() {
         let failure = ValueFailure::new("initialAmount", Some("1 bad".to_string()), "not a number");
         let value = failure.into_error();
@@ -158,7 +158,7 @@ mod tests {
         assert!(field(&value, "message").is_some());
     }
 
-    #[test]
+    #[wasm_bindgen_test::wasm_bindgen_test]
     fn the_freed_failure_names_the_class() {
         let value = ValueFailure::freed("Species").into_error();
         assert_eq!(field(&value, "name"), Some(FREED_ERROR_NAME.to_string()));

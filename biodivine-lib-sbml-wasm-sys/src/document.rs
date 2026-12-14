@@ -214,11 +214,15 @@ fn declared_url(document: &Sbml, package: (&'static str, &'static str)) -> Optio
     None
 }
 
-/// The version a package URL names, when it ends in `version<N>` (the core and the layout URLs do;
-/// a URL without one reports `None`).
+/// The version a package URL names, when it ends in `version<N>` (the package URLs do; a URL
+/// without one reports `None`).
 fn version_of_url(url: &str) -> Option<String> {
-    url.rsplit_once("version/")
-        .map(|(_prefix, version)| version.to_string())
+    let (_, rest) = url.rsplit_once("version")?;
+    if !rest.is_empty() && rest.chars().all(|character| character.is_ascii_digit()) {
+        Some(rest.to_string())
+    } else {
+        None
+    }
 }
 
 /// The `<prefix>:required` attribute of the root, in the package's namespace.

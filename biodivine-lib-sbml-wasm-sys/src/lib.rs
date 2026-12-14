@@ -44,6 +44,12 @@ pub mod math;
 pub mod validation;
 pub mod values;
 
+/// The items a consumer names most often, at the crate root.
+pub use crate::document::SbmlDocument;
+pub use crate::element::XmlElement;
+pub use crate::error::ValueFailure;
+pub use crate::validation::{RuleInfo, SbmlIssue};
+
 /// Installs the panic hook of the workbench's failure model.
 ///
 /// With the `panic-hook` feature this installs [`console_error_panic_hook`], so a panic that

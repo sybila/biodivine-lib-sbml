@@ -229,7 +229,7 @@ enum_value_type!(
 mod tests {
     use super::*;
 
-    #[test]
+    #[wasm_bindgen_test::wasm_bindgen_test]
     fn numbers_accept_both_spellings() {
         assert_eq!(
             <f64 as WasmValue>::from_js(&JsValue::from_f64(2.5)).unwrap(),
@@ -244,19 +244,20 @@ mod tests {
         assert!(<u32 as WasmValue>::from_js(&JsValue::from_f64(7.5)).is_err());
     }
 
-    #[test]
+    #[wasm_bindgen_test::wasm_bindgen_test]
     fn identifiers_validate_on_the_way_in() {
         assert!(<SId as WasmValue>::from_js(&"glucose".into()).is_ok());
         assert!(<SId as WasmValue>::from_js(&"1 bad".into()).is_err());
         assert!(<MetaId as WasmValue>::from_js(&"_meta1".into()).is_ok());
-        assert!(<SboTerm as WasmValue>::from_js(&"SBML:0000000".into()).is_ok());
+        assert!(<SboTerm as WasmValue>::from_js(&"SBO:0000000".into()).is_ok());
+        assert!(<SboTerm as WasmValue>::from_js(&"SBML:0000000".into()).is_err());
     }
 
-    #[test]
+    #[wasm_bindgen_test::wasm_bindgen_test]
     fn enumerations_cross_as_the_document_spells() {
         use biodivine_lib_sbml::qual::Sign;
-        let value = <Sign as WasmValue>::from_js(&"activation".into()).unwrap();
-        assert_eq!(value.to_js().as_string().unwrap(), "activation");
+        let value = <Sign as WasmValue>::from_js(&"positive".into()).unwrap();
+        assert_eq!(value.to_js().as_string().unwrap(), "positive");
         assert!(<Sign as WasmValue>::from_js(&"nonsense".into()).is_err());
     }
 }
