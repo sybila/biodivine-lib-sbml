@@ -1,7 +1,3 @@
-// TODO:
-//      Check that escaping rules are obeyed for a "generic" string type (see specification
-//      section 3.1.1). I believe these should be handled by `biodivine-lib-xml-dom` already, but we should
-//      have a test case for this.
 use crate::xml::XmlPropertyType;
 
 /// A "trivial" conversion between an XML attribute and a `String`.
@@ -124,5 +120,34 @@ impl XmlPropertyType for f64 {
 
     fn set(&self) -> Option<String> {
         Some(format!("{}", self))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::core::SBase;
+    use crate::xml::{OptionalXmlChild, OptionalXmlProperty};
+    use crate::Sbml;
+
+    /// A `string` value keeps the characters XML has to escape (specification section 3.1.1):
+    /// written through the property and read back from the serialized document, it is unchanged,
+    /// and an escaped value in the source is read unescaped.
+    #[test]
+    fn a_string_value_survives_the_xml_escapes() {
+        let source = format!(
+            r#"<sbml xmlns="{core}" level="3" version="2">
+                 <model id="m" name="a &amp; b &lt;c&gt; &quot;d&quot; &apos;e&apos;"/>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+        );
+        let document = Sbml::read_str(&source).unwrap();
+        let model = document.model().get().unwrap();
+        assert_eq!(model.name().get().as_deref(), Some(r#"a & b <c> "d" 'e'"#));
+
+        let value = r#"<tag attr="x"> & 'y' "#.to_string();
+        model.name().set_some(&value);
+        let saved = Sbml::read_str(&document.to_xml_string().unwrap()).unwrap();
+        let name = saved.model().get().unwrap().name().get();
+        assert_eq!(name, Some(value));
     }
 }

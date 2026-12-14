@@ -745,9 +745,9 @@ unchanged and stays bound in Python: every subtype class carries `upcast()`, whi
 with a Rust type parameter is not a Python call.
 
 The cost is a breaking change for a caller who wrote `Model::cast_from_sub(&species)`, which is now
-`species.upcast()`: no such caller exists in this crate, and the crate is unreleased, so the change
-is free today and expensive after 0.1.0 ships. That is the whole reason it is taken now rather than
-noted as a tidy-up for later.
+`species.upcast()`: no such caller exists in this crate, and the crate was unreleased when this was
+decided, so the change was free then and would have been expensive after 0.1.0 shipped. That is
+the whole reason it was taken then rather than noted as a tidy-up for later.
 
 ## D17 - A manifest row is a promise the wrappers must keep
 
