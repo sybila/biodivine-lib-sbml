@@ -344,9 +344,10 @@ declares an extension *outside* the crate through the public API alone. A test t
 private belongs in the second group, and a test that does belongs in the first. A fourth target of
 that group, `doc_sync.rs`, takes the documentation as its subject: it holds the README's program and
 install block to the example and the manifest, and the specification page's core rule counts to the
-matrix; it needs nothing private, so the rule above puts it here as well. So does `constructors.rs`,
+matrix; it needs nothing private, so the rule above puts it here as well. So do `constructors.rs`,
 which builds every object whose public constructor fills a required child, attaches it to a document
-and reads the written document back.
+and reads the written document back, and `references.rs`, which reads documents and resolves their
+reference attributes to the objects they name.
 
 Inside the source tree the crate does *not* put all of its tests in one place: a module picks one of
 three shapes.

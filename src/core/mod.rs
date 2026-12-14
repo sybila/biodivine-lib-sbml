@@ -97,6 +97,52 @@
 //!    format, which is not the SBML object model. The figures draw them as the classes `Notes`,
 //!    `Annotation` and `Message`.
 //!
+//! ## Resolving references
+//!
+//! The SBML specification types a reference attribute as `SIdRef` (or `UnitSIdRef`): its value is
+//! the identifier of another object of the same model, such as the compartment of a species or the
+//! species of a species reference. This crate reads such an attribute as an `SId`, which is the
+//! value, and two methods of the property turn the value into the object:
+//!
+//! * `resolve::<T>()` returns the object of type `T` that the reference names. The caller states
+//!   the type, because the accessor alone does not always know it: `Rule::variable` may name a
+//!   compartment, a species, a parameter or a species reference, and `layout:reference` may name
+//!   almost anything. Asking for the type also selects the identifier space, so
+//!   `parameter.units().resolve::<UnitDefinition>()` finds a unit definition even where a species
+//!   carries the same identifier (`UnitSId` and `SId` are separate namespaces).
+//! * `resolve_element()` returns the element the reference names, whatever its type, in the `SId`
+//!   namespace of the model. It is the answer for a reference whose target class is not fixed; the
+//!   caller then asks the element what it is (for example with
+//!   `SbmlObject::matches_element`).
+//!
+//! Both are defined on [`OptionalSbmlProperty`](crate::xml::OptionalSbmlProperty) and
+//! [`RequiredSbmlProperty`](crate::xml::RequiredSbmlProperty) of `SId`, the type every reference
+//! accessor of the crate returns. Both answer `None` for an attribute that is not
+//! set, and for a reference that names nothing, which is what a validation rule reports.
+//!
+//! ### Scope
+//!
+//! A reference is resolved in the model that contains the attribute: the nearest enclosing core
+//! `<model>`, or `<comp:modelDefinition>` for an object of a model definition. The `SId` namespace
+//! is per model, so two models of one document (the main model and a definition, or two
+//! definitions) may use one identifier for different objects, and a reference of one of them never
+//! resolves to the other. An attribute outside every model resolves nothing.
+//!
+//! Within the model, [`resolve_element`](crate::xml::OptionalSbmlProperty::resolve_element) skips
+//! the objects whose identifiers belong to a namespace of their own: unit definitions (`UnitSId`),
+//! local parameters (scoped to their kinetic law, and never the target of a reference attribute)
+//! and Hierarchical Model Composition ports (`PortSId`). Notes, annotations and other free-form
+//! content are never searched.
+//!
+//! ### What this does not resolve
+//!
+//! References whose target is not an object of the same model are out of scope, and resolving
+//! them answers `None` or an object of the wrong model: the `modelRef` of a `comp:submodel` and a
+//! `comp:externalModelDefinition` (a model definition of the document, or of another file), the
+//! `idRef`, `portRef` and `metaIdRef` chain of a `comp:sBaseRef` (resolved against a submodel's
+//! model), and identifiers that the Multi package scopes to a species type. A `metaIdRef` names a
+//! `metaid` rather than an `id`, so it is not an `SId` property either.
+//!
 //! ## Where to read next
 //!
 //! Read [`SBase`] first: it is where the shared attributes and children are documented, and every other
@@ -114,6 +160,7 @@ mod initial_assignment;
 mod model;
 mod parameter;
 mod reaction;
+mod reference;
 mod rule;
 pub(crate) mod sbase;
 mod species;
