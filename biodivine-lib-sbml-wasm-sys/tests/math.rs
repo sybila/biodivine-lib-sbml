@@ -5,7 +5,6 @@
 //! children and the parent, the payload of the leaf kinds, and the serialisation of a subtree.
 
 use biodivine_lib_sbml_wasm_sys::{math::MathNode, SbmlDocument};
-use wasm_bindgen::JsCast;
 use wasm_bindgen_test::wasm_bindgen_test;
 
 const CHOLESTEROL: &str =

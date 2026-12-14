@@ -1,6 +1,6 @@
 # Convenience entry points for building and checking this repository. Everything here is also
 # runnable by hand; `make verify` runs every gate and prints each command with its exit code.
-.PHONY: help build test lint docs docs-check bindings examples rules tools coverage full-corpus verify
+.PHONY: help build test lint docs docs-check bindings wasm-bindings examples rules tools coverage full-corpus verify
 
 help:
 	@echo "make build       build the crate (and the workspace member crates)"
@@ -13,6 +13,8 @@ help:
 	@echo "make docs-check  check every generated artifact of the documentation against its source"
 	@echo "make bindings    regenerate (RUSTDOC=1) or check the bindings manifest of the Python"
 	@echo "                 wrappers in biodivine-lib-sbml-py-sys/BINDINGS.md"
+	@echo "make wasm-bindings  regenerate (WRITE=1) or check the generated wrapper classes and the"
+	@echo "                 bindings contract of biodivine-lib-sbml-wasm-sys"
 	@echo "make examples    run every example"
 	@echo "make tools       smoke-run the corpus measurement tools of scripts/ against the recorded"
 	@echo "                 snapshots, so a tool that crashes is caught instead of sitting broken"
@@ -48,6 +50,14 @@ bindings:
 	cargo doc --no-deps
 	python3 biodivine-lib-sbml-py-sys/scripts/public_surface.py $(if $(WRITE),,--check)
 	python3 biodivine-lib-sbml-py-sys/scripts/gen_wrappers.py $(if $(WRITE),,--check)
+
+# The `wasm-bindgen` wrappers: generated from the *same* inventory (the generator imports the
+# Python layer's `public_surface.py`), so the two layers cannot disagree about the public surface.
+# `make wasm-bindings WRITE=1` regenerates `src/generated/` and `BINDINGS.md`; without it, the
+# target only checks that the committed copies are current (which is what `scripts/verify.sh` runs).
+wasm-bindings:
+	cargo doc --no-deps
+	python3 biodivine-lib-sbml-wasm-sys/scripts/gen_wasm_wrappers.py $(if $(WRITE),,--check)
 
 # The three artifacts of this repository that are generated and must equal their committed copy: the
 # coverage matrix (from the specification sources), the documentation page rendered from it, and the
