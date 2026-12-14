@@ -1,11 +1,12 @@
 //! The package facts that are not the namespace table itself: which rules a published version
 //! leaves out of its appendix, and which namespaces the content-model checks accept.
 //!
-//! The table of published namespaces — one row per package **version** — is stated once, as the
-//! `sbml_package_versions` macro table in [`crate::constants::namespaces`]; this module re-exports
-//! it as [`PACKAGE_VERSIONS`] and reads it, because a package is identified by the namespace URL of
-//! the version a document uses, and one package has one accepted URL per published version, so the
-//! unit of the table is the version rather than the package. Each row answers the three questions
+//! The table of package namespaces — one row per package **version**, plus one row per Level 3
+//! Version 2 alias of a published URL, which names its published row in `canonical` — is stated
+//! once, as the `sbml_package_versions` macro table in [`crate::constants::namespaces`]; this
+//! module re-exports it as [`PACKAGE_VERSIONS`] and reads it, because a package is identified by
+//! the namespace URL of the version a document uses, and one package has one accepted URL per
+//! published version, so the unit of the table is the version rather than the package. Each row answers the three questions
 //! the rest of the crate asks about a URL:
 //!
 //!  * which package it belongs to

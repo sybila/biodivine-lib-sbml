@@ -10,8 +10,9 @@
 //! ([`is_package_namespace_of`]), which package a URL belongs to ([`package_of_namespace_url`]), and
 //! which URL this crate writes for a prefix ([`written_url_of`]).
 //!
-//! The package rows of the table — one per published version of a package — are written once, as
-//! the `sbml_package_versions` macro table below. The public URL constants, the accepted-URL sets
+//! The package rows of the table — one per published version of a package, and one per Level 3
+//! Version 2 alias of a published URL — are written once, as the `sbml_package_versions` macro
+//! table below. The public URL constants, the accepted-URL sets
 //! and the `(prefix, url)` pairs of the packages are emitted from those rows, as are the
 //! `PACKAGE_VERSIONS` rows the logic reads; the withdrawal table and the predicates the
 //! content-model checks ask live in [`crate::constants::packages`], which reads the same rows.
@@ -241,7 +242,11 @@ pub(crate) fn level_version_of_namespace(url: &str) -> (u32, Option<u32>) {
 /// * a row of a published version that also has a public constant but is not the one the crate
 ///   writes with (FBC Version 3) names the constant and ends the row with `false`;
 /// * a row of a published version with no constant of its own (the versions no public item names)
-///   is just `"<url>", <generation>, false`.
+///   is just `"<url>", <generation>, false`;
+/// * an alias row, `alias "<url>", L3V2, of "<published url>",`, is a URL no specification
+///   publishes but libSBML writes (the Level 3 Version 2 spelling of a Level 3 Version 1 package
+///   URL). It becomes a `PACKAGE_VERSIONS` row whose `canonical` is the published URL, and no
+///   public item: the public constants and URL sets name published versions only.
 ///
 /// The doc comments of the emitted constants are the doc comments of the rows, copied verbatim:
 /// `cargo doc` shows them on the constants, which are the public items of the table.
@@ -362,7 +367,11 @@ macro_rules! sbml_package_versions {
 
     // The last package block is done and no package block follows it: emit the two tables.
     (@packages [$(( $rp:literal, $ru:literal, $rg:ident, $rm:tt, $rc:literal ),)*] [$(( $sp:literal, $s:ident ),)*]) => {
-        /// Every published namespace of every package this crate knows, one row per version.
+        /// Every namespace URL of every package this crate knows: one row per published version,
+        /// and one row per alias of a published URL (the Level 3 Version 2 spelling libSBML
+        /// writes), which no specification publishes. An alias row is `modelled: false` and names
+        /// its published row in `canonical`; a published row is its own `canonical`. A reader that
+        /// means only the published versions filters on `canonical == url`.
         pub(crate) const PACKAGE_VERSIONS: &[crate::constants::packages::PackageVersion] = &[
             $(
                 crate::constants::packages::PackageVersion {
@@ -1401,5 +1410,44 @@ mod tests {
         let model = document.model().get().unwrap();
         assert!(model.qual_species().get().is_some_and(|it| !it.is_empty()));
         assert!(model.transitions().get().is_some_and(|it| !it.is_empty()));
+    }
+
+    /// A reference that spells the package URL one way resolves to an object that spells it the
+    /// other way: the gene product is written under the FBC alias the root binds, and the reference
+    /// to it rebinds the published URL. Neither reading is the dangling reference of `fbc-20908`.
+    #[test]
+    fn a_reference_across_an_alias_and_its_published_url_resolves() {
+        let alias = "http://www.sbml.org/sbml/level3/version2/fbc/version2";
+        for (root, reference) in [(alias, URL_PACKAGE_FBC), (URL_PACKAGE_FBC, alias)] {
+            let document = format!(
+                r#"<sbml xmlns="{URL_SBML_CORE}" level="3" version="2"
+                         xmlns:fbc="{root}" fbc:required="false">
+                     <model id="m" fbc:strict="false">
+                       <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                       <listOfReactions>
+                         <reaction id="r" reversible="false">
+                           <fbc:geneProductAssociation>
+                             <fbc:geneProductRef xmlns:fbc="{reference}" fbc:geneProduct="g"/>
+                           </fbc:geneProductAssociation>
+                         </reaction>
+                       </listOfReactions>
+                       <fbc:listOfGeneProducts>
+                         <fbc:geneProduct fbc:id="g" fbc:label="g"/>
+                       </fbc:listOfGeneProducts>
+                     </model>
+                   </sbml>"#
+            );
+            let document = crate::Sbml::read_str(&document).unwrap();
+            let rules: Vec<String> = document
+                .validate()
+                .unwrap()
+                .into_iter()
+                .map(|issue| issue.rule().to_string())
+                .collect();
+            assert!(
+                !rules.iter().any(|it| it == "fbc-20908"),
+                "{root}: {rules:?}"
+            );
+        }
     }
 }

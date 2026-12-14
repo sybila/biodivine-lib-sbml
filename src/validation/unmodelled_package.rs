@@ -124,28 +124,36 @@ pub(crate) fn validate_unmodelled_packages(
     if !untyped.is_empty() {
         // The message has to read well for one package and for several, because a document that
         // binds two of them is as common as one that binds a single one.
-        let (noun, namespace, content) = if untyped.len() == 1 {
-            ("package", "namespace", "that package")
+        let (found, count, namespaces) = names_and_urls(&untyped);
+        let (noun, content) = if count == 1 {
+            ("package", "that package")
         } else {
-            ("packages", "namespaces", "those packages")
+            ("packages", "those packages")
         };
-        let (found, namespaces) = names_and_urls(&untyped);
+        let namespace = if untyped.len() == 1 {
+            "namespace"
+        } else {
+            "namespaces"
+        };
         sentences.push(format!(
             "The document uses the SBML {noun} {found} ({namespace} {namespaces}), which this \
              library does not model, so the content of {content} is not validated."
         ));
     }
     if !unknown_urls.is_empty() {
-        let (noun, namespace, these) = if unknown_urls.len() == 1 {
-            ("package", "namespace", "that namespace is")
+        // The noun counts packages and the namespace counts URLs: one package may be bound under
+        // two unrecognised URLs.
+        let (found, count, namespaces) = names_and_urls(&unknown_urls);
+        let noun = if count == 1 { "package" } else { "packages" };
+        let (namespace, these) = if unknown_urls.len() == 1 {
+            ("namespace", "that namespace")
         } else {
-            ("packages", "namespaces", "those namespaces are")
+            ("namespaces", "those namespaces")
         };
-        let (found, namespaces) = names_and_urls(&unknown_urls);
         sentences.push(format!(
             "The document binds the SBML {noun} {found} under the {namespace} {namespaces}, which \
              this library does not recognise as a published version of the {noun}, so the content \
-             in {these} not validated."
+             in {these} is not validated."
         ));
     }
     let modelled = modelled_package_prefixes()
@@ -162,19 +170,23 @@ pub(crate) fn validate_unmodelled_packages(
     Ok(())
 }
 
-/// The quoted package names and the bracketed namespace URLs of `packages`, for a message.
-fn names_and_urls(packages: &[(&str, &str)]) -> (String, String) {
-    let mut names = packages
-        .iter()
-        .map(|(_, package)| format!("'{package}'"))
-        .collect::<Vec<_>>();
-    // One package bound under two unrecognised URLs is named once.
-    names.dedup();
+/// The quoted package names of `packages`, each named once, how many there are, and the bracketed
+/// namespace URLs, for a message.
+fn names_and_urls(packages: &[(&str, &str)]) -> (String, usize, String) {
+    // One package bound under two unrecognised URLs is named once. The entries are ordered by URL,
+    // so two URLs of one package need not be neighbours: the first mention keeps its place.
+    let mut names: Vec<String> = Vec::new();
+    for (_, package) in packages {
+        let name = format!("'{package}'");
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
     let urls = packages
         .iter()
         .map(|(url, _)| format!("[{url}]"))
         .collect::<Vec<_>>();
-    (names.join(", "), urls.join(", "))
+    (names.join(", "), names.len(), urls.join(", "))
 }
 
 /// Why the content of a package namespace is not read.
@@ -621,6 +633,36 @@ mod tests {
             "",
         );
         assert!(lint_issues(&document).is_empty());
+    }
+
+    /// A package bound under two unrecognised URLs is named once, although the URLs of another
+    /// package sort between them (the entries are ordered by URL, not by package).
+    #[test]
+    fn a_package_under_two_unknown_urls_is_named_once() {
+        let first = "http://www.sbml.org/sbml/level3/version1/layout/version2";
+        let between = "http://www.sbml.org/sbml/level3/version1/qual/version2";
+        let second = "http://www.sbml.org/sbml/level3/version2/layout/version2";
+        let document = sbml_document(
+            &format!(
+                r#"xmlns:layout="{first}" layout:required="false"
+                   xmlns:qual="{between}" qual:required="true""#
+            ),
+            &format!(r#"<listOfParameters xmlns:layout2="{second}"/>"#),
+        );
+        let issues = lint_issues(&document);
+        assert_eq!(issues.len(), 1);
+        let message = issues.first().unwrap().message();
+        // The last sentence lists every modelled package; the names of the report come before it.
+        let reported = message
+            .split("The packages this library models")
+            .next()
+            .unwrap();
+        assert_eq!(reported.matches("'layout'").count(), 1, "{message}");
+        assert_eq!(reported.matches("'qual'").count(), 1, "{message}");
+        assert!(reported.contains("packages 'layout', 'qual'"), "{message}");
+        for url in [first, between, second] {
+            assert!(message.contains(url), "{message}");
+        }
     }
 
     /// The walk of the lint consults the cancellation triggers, so a package pass over a large
