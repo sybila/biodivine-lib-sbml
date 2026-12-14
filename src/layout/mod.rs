@@ -1,10 +1,12 @@
+//! The **Layout** package: [`Layout`], the glyphs it draws and the curve segments between them.
+//!
 //! ## Overview
 //!
-//! A layout is a drawing surface with [`Dimensions`](crate::layout::Dimensions). Each object of the model gets a glyph on it - a
-//! [`CompartmentGlyph`](crate::layout::CompartmentGlyph), a [`SpeciesGlyph`](crate::layout::SpeciesGlyph) or a [`ReactionGlyph`](crate::layout::ReactionGlyph) - and a glyph has a [`BoundingBox`](crate::layout::BoundingBox)
-//! on the canvas. A [`SpeciesReferenceGlyph`](crate::layout::SpeciesReferenceGlyph) links a reaction glyph to the species it consumes or
-//! produces, through a [`Curve`](crate::layout::Curve) of [`LineSegment`](crate::layout::LineSegment)s or [`CubicBezier`](crate::layout::CubicBezier)s, and [`TextGlyph`](crate::layout::TextGlyph),
-//! [`GeneralGlyph`](crate::layout::GeneralGlyph) and [`ReferenceGlyph`](crate::layout::ReferenceGlyph) cover the rest of a diagram. The package is optional: a
+//! A layout is a drawing surface with [`Dimensions`]. Each object of the model gets a glyph on it - a
+//! [`CompartmentGlyph`], a [`SpeciesGlyph`] or a [`ReactionGlyph`] - and a glyph has a [`BoundingBox`]
+//! on the canvas. A [`SpeciesReferenceGlyph`] links a reaction glyph to the species it consumes or
+//! produces, through a [`Curve`] of [`LineSegment`]s or [`CubicBezier`]s, and [`TextGlyph`],
+//! [`GeneralGlyph`] and [`ReferenceGlyph`] cover the rest of a diagram. The package is optional: a
 //! document declares it with `layout:required="false"`, because a diagram does not change what a model
 //! computes.
 //!
@@ -96,9 +98,9 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`Layout`](crate::layout::Layout) first: it is the entry point of every diagram, and its four glyph lists are the
-//! parts of the drawing. [`GraphicalObject`](crate::layout::GraphicalObject) is the supertype the glyphs share, [`Curve`](crate::layout::Curve) is how a
-//! connection is drawn, and [`Role`](crate::layout::Role) says what a species does in the reaction its glyph belongs to.
+//! Read [`Layout`] first: it is the entry point of every diagram, and its four glyph lists are the
+//! parts of the drawing. [`GraphicalObject`] is the supertype the glyphs share, [`Curve`] is how a
+//! connection is drawn, and [`Role`] says what a species does in the reaction its glyph belongs to.
 //! The model the diagram belongs to is [`crate::core`], and a package written outside this crate is
 //! [`crate::extension`].
 //!

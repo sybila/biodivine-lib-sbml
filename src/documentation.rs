@@ -1,3 +1,6 @@
+//! The project's own documentation rather than the API's: five pages about the standard, about what
+//! this crate covers of it, and about the decisions behind the library.
+//!
 // One lint allowance, and it is a consequence of the crate root re-exporting four of the five
 // documentation pages ([`design`], [`package_coverage`], [`rule_coverage`] and [`specification`]):
 // a bare page label in this module's own documentation then resolves to the same page as the
@@ -74,6 +77,12 @@
 //! Rust and in Python. The attribution of the specification text these pages adapt is on the crate's
 //! main page and in `README.md`.
 //!
+
+// The names the documentation above links to without a path, imported for the documentation build
+// alone (see the comment on the `#[cfg(doc)]` imports of `src/lib.rs`).
+#[cfg(doc)]
+use crate::extension;
+
 /// What SBML consists of, and where this crate implements it.
 #[doc = include_str!("../docs/design/specification.md")]
 pub mod specification {}

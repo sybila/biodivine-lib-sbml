@@ -109,94 +109,41 @@
 // an extension. The alias below is what makes the absolute path name this crate from within itself.
 extern crate self as biodivine_lib_sbml;
 
-// The module pages declared below are the crate's index, and the links in their `///` text name the
-// types a reader meets first. This summary is the one the crate index prints for each module, and it
-// is followed there by the first paragraph of the module's own `//!` documentation - which is why
-// each public module opens with a heading rather than with a second summary of itself.
+// A public module documents itself: its summary - the line the crate index prints for it - is the
+// first paragraph of its own `//!` documentation, and the `pub mod` items below carry none. Rustdoc
+// resolves the intra-doc links of all of a module's documentation, outer and inner, in the module's
+// own scope (the nightly docs.rs builds with does; the stable release before it read both in the
+// scope that declares the module). A `///` summary here would therefore resolve differently in the
+// two, and no spelling of its links is correct in both: docs.rs failed on exactly that. With one
+// place per module, both read every link in the same scope.
 //
-// An intra-doc link in the documentation of a `pub mod` resolves through the scope of the module that
-// declares it - this one - so the names have to be in scope while the documentation is built. They
-// are imported for that build alone: no code of this module uses them, and an unconditional import
-// would be unused in every other build. The two groups are the object model ([`Model`] and
-// [`SBase`], the two names the package pages begin with) and the XML layer ([`Document`],
-// [`XmlElement`], [`XmlWrapper`], [`SbmlObject`] and the [`Namespace`] type of the namespace
-// constants below).
-//
-// rustdoc does not lint an import this build leaves unused, so a name that stops being linked would
-// stay silently; that side of the set is pinned by `tests/doc_sync.rs`'s
-// `the_cfg_doc_imports_are_linked_somewhere`, and the other side - a name that is needed but no
-// longer imported - is a broken link that the crate's own `#![deny(rustdoc::broken_intra_doc_links)]`
+// The intra-doc links of this file's own documentation (the crate page and the re-exported
+// constants) name a few items no code here uses. They are imported for the documentation build
+// alone, as every module does for the names its documentation links to without a path: an
+// unconditional import would be unused in every other build. rustdoc does not lint an import that
+// build leaves unused, so a name that stops being linked would stay silently; that side is pinned by
+// `tests/doc_sync.rs`'s `the_cfg_doc_imports_are_linked_somewhere`, and the other side - a name that
+// is needed but no longer imported - is a broken link that `#![deny(rustdoc::broken_intra_doc_links)]`
 // fails the doc build on.
 #[cfg(doc)]
-use crate::core::{Model, SBase};
+use crate::core::Model;
 #[cfg(doc)]
-use crate::xml::{Document, Namespace, SbmlObject, XmlElement, XmlWrapper};
+use crate::xml::{Namespace, SbmlObject};
 
-/// The **Arrays** package (`arrays`): the [`Dimension`][arrays::Dimension] axes an object can be an
-/// array over, and the [`Index`][arrays::Index] formulas with which a reference names one element of
-/// that array.
 pub mod arrays;
-/// The **Hierarchical Model Composition** package: [`Submodel`][comp::Submodel] and the model
-/// definitions it instantiates ([`ModelDefinition`][comp::ModelDefinition],
-/// [`ExternalModelDefinition`][comp::ExternalModelDefinition]), the [ports][comp::Port] a model
-/// exposes, and the [deletions][comp::Deletion] and [replacements][comp::ReplacedElement] that adapt
-/// an instantiation.
 pub mod comp;
-/// The **FBC** (Flux Balance Constraints) package: [`GeneProduct`][constraint::GeneProduct],
-/// [`Objective`][constraint::Objective], the flux bounds of a reaction and the gene-product
-/// association of FBC Version 2.
 pub mod constraint;
-/// Defines [`Model`], [`Species`][core::Species], [`Compartment`][core::Compartment],
-/// [`FunctionDefinition`][core::FunctionDefinition] and other data objects prescribed
-/// by the SBML core specification.
 pub mod core;
-
-/// The project's own documentation rather than the API's: five pages about the standard, about
-/// what this crate covers of it, and about the decisions behind the library.
-pub mod documentation;
-
-/// The **Distributions** package (`distrib`): the [`Uncertainty`][distrib::Uncertainty] of a value
-/// and the [statistics][distrib::UncertParameter] that describe it, including the
-/// [spans][distrib::UncertSpan] and the distribution symbols of the MathML layer.
 pub mod distrib;
-
-/// The **Dynamic Structures** package (`dyn`): the [`DynElement`][dyn::DynElement] references with
-/// which an event names the objects it applies to, and the [spatial
-/// components][dyn::SpatialComponent] that place a compartment's participants on a coordinate axis,
-/// plus the [`cboTerm`][core::SBase::cbo_term] every object may carry.
+pub mod documentation;
 pub mod r#dyn;
-
-/// The surface an SBML *package* written outside this crate uses: the cast of a core object to the
-/// view the package adds ([`ExtensionOf`], [`ExtensionCast`]) and the injection of the package's
-/// validation rules into a document's validation ([`ExtensionValidation`]).
 pub mod extension;
-/// The **Groups** package: the [`Group`][groups::Group] objects a model uses to say which components
-/// belong together, and the [`Member`][groups::Member] references that make them members.
 pub mod groups;
-/// The **Layout** package: [`Layout`][layout::Layout], the glyphs it draws and the curve segments
-/// between them.
 pub mod layout;
-
-/// Defines [`Math`][math::Math], the typed layer over the MathML subset that SBML formulas use:
-/// [`MathNode`][math::MathNode], the declared element types of the subset, and the closed operator
-/// and constant sets.
 pub mod math;
-/// The **Multistate, Multicomponent and Multicompartment Species** package (`multi`): the
-/// [`SpeciesType`][multi::SpeciesType] hierarchies that make a species a structure, the
-/// [`SpeciesFeature`][multi::SpeciesFeature] states its components are in, and the compartment and
-/// binding-site relationships the package adds to the core object model.
 pub mod multi;
-/// The **Qual** (Qualitative Models) package: [`QualitativeSpecies`][qual::QualitativeSpecies],
-/// [`Transition`][qual::Transition] and their inputs, outputs and terms.
 pub mod qual;
-/// The **Required Elements** package: the [`ChangedMath`][req::ChangedMath] statements with which an
-/// object says that another package or a custom annotation changes its mathematics, and whether the
-/// object is still usable without understanding that package.
 pub mod req;
-
-/// Defines [`Document`], [`XmlElement`], [`XmlWrapper`], [`XmlProperty`][xml::XmlProperty],
-/// [`XmlChild`][xml::XmlChild] and other utility types or traits that can be used to safely
-/// manipulate the underlying XML document.
 pub mod xml;
 
 /// Four of the crate's five documentation pages, re-exported at the crate root: the design and the

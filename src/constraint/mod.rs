@@ -1,11 +1,14 @@
+//! The **FBC** (Flux Balance Constraints) package: [`GeneProduct`], [`Objective`], the flux bounds
+//! of a reaction and the gene-product association of FBC Version 2.
+//!
 //! ## Overview
 //!
 //! A metabolic model is often read as a linear program: a steady state in which some objective is
 //! maximized or minimized. The package adds what such a model states beyond the reactions themselves:
-//! [`GeneProduct`](crate::constraint::GeneProduct)s and the [`GeneProductAssociation`](crate::constraint::GeneProductAssociation) that says which reactions a gene enables, the
-//! [`Objective`](crate::constraint::Objective)s and their [`FluxObjective`](crate::constraint::FluxObjective)s, the `fbc:lowerFluxBound` and `fbc:upperFluxBound`
+//! [`GeneProduct`]s and the [`GeneProductAssociation`] that says which reactions a gene enables, the
+//! [`Objective`]s and their [`FluxObjective`]s, the `fbc:lowerFluxBound` and `fbc:upperFluxBound`
 //! attributes a reaction carries, and the `fbc:charge` and `fbc:chemicalFormula` of a species. The
-//! last two are the reason [`FbcReaction`](crate::constraint::FbcReaction) and [`FbcSpecies`](crate::constraint::FbcSpecies) exist: they are views of a core
+//! last two are the reason [`FbcReaction`] and [`FbcSpecies`] exist: they are views of a core
 //! [`Reaction`](crate::core::Reaction) and [`Species`](crate::core::Species), reached through a cast.
 //!
 //! This page adapts the *SBML Level 3 Package Specification: Flux Balance Constraints (`fbc')*,
@@ -137,8 +140,8 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`Objective`](crate::constraint::Objective) first, then [`GeneProductAssociation`](crate::constraint::GeneProductAssociation): they are the two things a constraint-based
-//! model says beyond its reactions. [`FbcReaction`](crate::constraint::FbcReaction) and [`FbcSpecies`](crate::constraint::FbcSpecies) are the casts of the core
+//! Read [`Objective`] first, then [`GeneProductAssociation`]: they are the two things a constraint-based
+//! model says beyond its reactions. [`FbcReaction`] and [`FbcSpecies`] are the casts of the core
 //! objects, and [`crate::extension`] is how a package outside this crate declares such a view.
 //! [`crate::layout`] is the package that draws what the model computes, and [`crate::core`] is the
 //! object model every package extends.
@@ -147,6 +150,11 @@
 //!
 //! The book chapter on the packages of SBML is `biodivine-book/src/sbml/levels-versions-and-packages.md`, and
 //! reading a validation report is `biodivine-book/src/sbml/validation.md`.
+
+// The names the documentation above links to without a path, imported for the documentation build
+// alone (see the comment on the `#[cfg(doc)]` imports of `src/lib.rs`).
+#[cfg(doc)]
+use crate::xml::XmlElement;
 
 mod association;
 mod fbc_reaction;

@@ -1,9 +1,14 @@
+//! The **Dynamic Structures** package (`dyn`): the [`DynElement`] references with which an event
+//! names the objects it applies to, and the [spatial components](crate::dyn::SpatialComponent) that
+//! place a compartment's participants on a coordinate axis, plus the
+//! [`cboTerm`](crate::core::SBase::cbo_term) every object may carry.
+//!
 //! ## Overview
 //!
 //! An SBML event applies to the whole model unless the document says otherwise; this package says
-//! otherwise. An event names the objects it changes, one [`DynElement`](crate::dyn::DynElement) per
+//! otherwise. An event names the objects it changes, one [`DynElement`] per
 //! object, and a compartment places its participants on a grid with one
-//! [`SpatialComponent`](crate::dyn::SpatialComponent) per axis, whose value is a parameter of the
+//! [`SpatialComponent`] per axis, whose value is a parameter of the
 //! model. The package also gives every object a Cell Behavior Ontology term, which is the one part of
 //! it that any SBML object may carry.
 //!
@@ -81,8 +86,8 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`DynElement`](crate::dyn::DynElement) first, then
-//! [`SpatialComponent`](crate::dyn::SpatialComponent): they are the two halves of the package, and
+//! Read [`DynElement`] first, then
+//! [`SpatialComponent`]: they are the two halves of the package, and
 //! [`SBase::cbo_term`] is the part any object may carry.
 //! [`Event::dyn_elements`](crate::core::Event::dyn_elements) and [`Compartment`](crate::core::Compartment)
 //! are the two core classes the package extends, and [`crate::groups`] and [`crate::comp`] are the packages
@@ -202,6 +207,11 @@
 //!    `req-20205` and `dyn-10203`.
 //!
 //!
+
+// The names the documentation above links to without a path, imported for the documentation build
+// alone (see the comment on the `#[cfg(doc)]` imports of `src/lib.rs`).
+#[cfg(doc)]
+use crate::core::SBase;
 
 mod dyn_element;
 mod spatial_component;

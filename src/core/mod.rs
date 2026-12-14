@@ -1,3 +1,6 @@
+//! Defines [`Model`], [`Species`], [`Compartment`], [`FunctionDefinition`] and other data objects
+//! prescribed by the SBML core specification.
+//!
 //! ## Overview
 //!
 //! The objects of this module are the ones every SBML document has in common. Each element type here
@@ -153,10 +156,15 @@
 //!
 //! Read [`SBase`] first: it is where the shared attributes and children are documented, and every other
 //! type of this module adds only what the specification adds. Then read [`Model`] for the lists a
-//! document is made of, and [`Species`](crate::core::Species) or
-//! [`Reaction`](crate::core::Reaction) for the objects themselves. A formula is read through
+//! document is made of, and [`Species`] or
+//! [`Reaction`] for the objects themselves. A formula is read through
 //! [`MathNode`](crate::math::MathNode) and the XML layer is [`crate::xml`]; a package written outside
 //! this crate builds on these objects through [`crate::extension`].
+
+// The names the documentation above links to without a path, imported for the documentation build
+// alone (see the comment on the `#[cfg(doc)]` imports of `src/lib.rs`).
+#[cfg(doc)]
+use crate::{xml::XmlElement, Sbml};
 
 mod compartment;
 mod constraint;

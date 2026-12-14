@@ -1,3 +1,7 @@
+//! The surface an SBML *package* written outside this crate uses: the cast of a core object to the
+//! view the package adds ([`ExtensionOf`], [`ExtensionCast`]) and the injection of the package's
+//! validation rules into a document's validation ([`ExtensionValidation`]).
+//!
 //! ## Overview
 //!
 //! SBML Level 3 is modular: a *package* adds elements and attributes of its own namespace on top of the
@@ -85,6 +89,11 @@
 //! `biodivine-book/src/sbml/for-maintainers.md`, and what a
 //! package can and cannot do from Python is `biodivine-book/src/sbml/python-usage.md`.
 //!
+// The names the documentation above links to without a path, imported for the documentation build
+// alone (see the comment on the `#[cfg(doc)]` imports of `src/lib.rs`).
+#[cfg(doc)]
+use crate::{xml, xml::XmlElement, RuleSet, Sbml, SbmlIssue};
+
 mod cast;
 mod error;
 mod validation;

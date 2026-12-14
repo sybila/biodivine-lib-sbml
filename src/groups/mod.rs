@@ -1,10 +1,13 @@
+//! The **Groups** package: the [`Group`] objects a model uses to say which components belong
+//! together, and the [`Member`] references that make them members.
+//!
 //! ## Overview
 //!
 //! A model has one namespace of identifiers and no notion of a *set*: a species, a reaction and a
 //! compartment are three objects, and "which components belong to glycolysis" has no answer inside the
-//! model. This package answers it. A model declares [`Group`](crate::groups::Group) objects, each with a
-//! [`GroupKind`](crate::groups::GroupKind) that says how its members belong to it, and each member is a
-//! [`Member`](crate::groups::Member): a *reference* to one object of the model.
+//! model. This package answers it. A model declares [`Group`] objects, each with a
+//! [`GroupKind`] that says how its members belong to it, and each member is a
+//! [`Member`]: a *reference* to one object of the model.
 //!
 //! The package is deliberately semantics-free, and that is the fact to take from this page: membership
 //! changes nothing about the mathematics of the model, so an interpreter that ignores the package reads a
@@ -80,7 +83,7 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`Group`](crate::groups::Group) first, then [`Member`](crate::groups::Member): the first is the
+//! Read [`Group`] first, then [`Member`]: the first is the
 //! set, the second is the reference that makes an object a member of it. [`crate::core::Model`] is the
 //! type the package extends, and [`crate::comp`] is the other package of this crate whose references are
 //! handed out rather than resolved.
