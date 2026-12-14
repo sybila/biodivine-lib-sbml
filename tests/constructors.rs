@@ -7,19 +7,19 @@
 //! document and reads it back, so a constructor that panics, or builds an element the typed view
 //! cannot read, fails here.
 
-use biodivine_lib_sbml::core::SId;
+use biodivine_lib_sbml::core::{SBase, SId};
 use biodivine_lib_sbml::layout::{
     BoundingBox, CubicBezier, Curve, Dimensions, GraphicalObject, Layout, LineSegment, Point,
-    ReactionGlyph, SpeciesGlyph, SpeciesReferenceGlyph,
+    ReactionGlyph, SpeciesGlyph, SpeciesReferenceGlyph, XsiType,
 };
 use biodivine_lib_sbml::math::{Math, MathNode};
 use biodivine_lib_sbml::qual::{AbstractTerm, DefaultTerm, FunctionTerm, Transition};
 use biodivine_lib_sbml::xml::{
-    Document, OptionalXmlChild, RequiredXmlChild, RequiredXmlProperty, XmlChildDefault, XmlElement,
-    XmlList, XmlSubtype, XmlSupertype, XmlWrapper,
+    Document, OptionalXmlChild, OptionalXmlProperty, RequiredXmlChild, RequiredXmlProperty,
+    XmlChildDefault, XmlElement, XmlList, XmlSubtype, XmlSupertype, XmlWrapper,
 };
 use biodivine_lib_sbml::{
-    Sbml, NS_LAYOUT, NS_QUAL, URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL, URL_SBML_CORE,
+    Sbml, NS_LAYOUT, NS_QUAL, NS_SBML_CORE, URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL, URL_SBML_CORE,
 };
 
 /// A Level 3 Version 2 document that declares Layout and Qual and has an empty model.
@@ -154,6 +154,9 @@ fn the_layout_constructors_fill_their_required_children() {
     assert_eq!(line.end().get().y().get(), 5.0);
     let bezier = CubicBezier::from(segments.get(1).xml_element().clone());
     assert_eq!(bezier.base_point1().get().unwrap().x().get(), 6.0);
+    // The written variant attributes read back as the typed values.
+    assert_eq!(line.xsi_type().get(), XsiType::LineSegment);
+    assert_eq!(bezier.xsi_type().get(), XsiType::CubicBezier);
     assert_eq!(bezier.base_point2().get().unwrap().y().get(), 8.0);
 }
 
@@ -194,4 +197,51 @@ fn the_qual_constructors_fill_their_required_children() {
         .expect("The second term is a function term.");
     assert_eq!(term.result_level().get(), 1);
     assert!(term.math().get().to_string().contains("<ci>s</ci>"));
+}
+
+/// A point built by [`Point::new`] is a `<position>`; a curve segment's constructor places it under
+/// the name of its slot, and the identifier, the coordinates and the children of the point move
+/// with it. A point that already has the slot's name is placed as it is.
+#[test]
+fn a_point_takes_the_name_of_its_slot_with_its_content() {
+    let sbml = document();
+    let doc = doc_of(&sbml);
+
+    let start = Point::new(doc.clone(), 1.0, 2.0);
+    start.id().set_some(&id("p"));
+    start.annotation().set(XmlElement::new_qualified(
+        doc.clone(),
+        "annotation",
+        NS_SBML_CORE,
+    ));
+    let end = Point::from(XmlElement::new_qualified(doc.clone(), "end", NS_LAYOUT));
+    end.x().set(&3.0);
+    end.y().set(&4.0);
+    let end_element = end.xml_element().clone();
+
+    let line = LineSegment::new(doc.clone(), start, end);
+    let start = line.start().get();
+    assert_eq!(start.xml_element().tag_name(), "start");
+    assert_eq!(start.id().get(), Some(id("p")));
+    assert_eq!(start.x().get(), 1.0);
+    assert_eq!(start.y().get(), 2.0);
+    assert!(start.annotation().is_set());
+    assert_eq!(line.end().get().xml_element(), &end_element);
+
+    // The variant attribute is the one the typed view reads.
+    assert_eq!(line.xsi_type().get(), XsiType::LineSegment);
+}
+
+/// The same holds for a bounding box: a point of another name becomes its `<position>`.
+#[test]
+fn a_bounding_box_takes_its_position_under_the_slot_name() {
+    let sbml = document();
+    let doc = doc_of(&sbml);
+    let point = Point::from(XmlElement::new_qualified(doc.clone(), "start", NS_LAYOUT));
+    point.x().set(&5.0);
+    point.y().set(&6.0);
+    let bounds = BoundingBox::new(doc.clone(), point, Dimensions::new(doc.clone(), 1.0, 1.0));
+    let position = bounds.position().get();
+    assert_eq!(position.xml_element().tag_name(), "position");
+    assert_eq!(position.x().get(), 5.0);
 }

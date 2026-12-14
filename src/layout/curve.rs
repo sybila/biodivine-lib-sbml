@@ -97,9 +97,9 @@ impl LineSegment {
         // also accepts a `CubicBezier` element, so the variant attribute is written here. It goes
         // through `set_xsi_type`, which declares the XML Schema instance namespace on the element
         // first; the property setter would ask a detached element for a prefix it does not have.
-        crate::xml::set_xsi_type(line.xml_element(), "LineSegment");
-        line.start().set_raw(point_named(start, "start"));
-        line.end().set_raw(point_named(end, "end"));
+        crate::xml::set_xsi_type(line.xml_element(), &XsiType::LineSegment.to_string());
+        line.start().set_raw(start.into_slot("start"));
+        line.end().set_raw(end.into_slot("end"));
         line
     }
 
@@ -157,12 +157,12 @@ impl CubicBezier {
         // tells a cubic bezier apart from a plain line segment.
         let cub = CubicBezier::new_empty(document);
 
-        cub.start().set_raw(point_named(start, "start"));
-        cub.end().set_raw(point_named(end, "end"));
+        cub.start().set_raw(start.into_slot("start"));
+        cub.end().set_raw(end.into_slot("end"));
         cub.base_point1()
-            .set_raw(point_named(base_point1, "basePoint1"));
+            .set_raw(base_point1.into_slot("basePoint1"));
         cub.base_point2()
-            .set_raw(point_named(base_point2, "basePoint2"));
+            .set_raw(base_point2.into_slot("basePoint2"));
         cub
     }
     /// The `xsi:type` attribute of this `<curveSegment>` element.
@@ -185,29 +185,4 @@ impl CubicBezier {
     pub fn base_point2(&self) -> OptionalSbmlChild<'_, Point> {
         self.optional_package_child("basePoint2", NS_LAYOUT, false)
     }
-}
-
-/// `point` as the element of the slot `name` of a curve segment.
-///
-/// [`Point::new`] builds a `<position>`, and every point of the Layout package shares that wrapper,
-/// so a constructor that takes the points of a segment receives them under that name. The element
-/// a slot holds must carry the slot's name (`<start>`, `<end>`, `<basePoint1>`, `<basePoint2>`),
-/// so a point of another name is rebuilt under it, with its attributes and its children (`notes`,
-/// `annotation`) moved over. A point that already has the name is used as it is.
-fn point_named(point: Point, name: &str) -> XmlElement {
-    let element = point.xml_element();
-    if element.tag_name() == name {
-        return point.into();
-    }
-    let renamed = XmlElement::new_qualified(element.document(), name, NS_LAYOUT);
-    for (attribute, value) in element.element().attributes() {
-        renamed
-            .element()
-            .set_attribute_checked(attribute, value.as_str())
-            .expect("An attribute of a point is a valid attribute of the renamed point.");
-    }
-    for child in element.element().node().children() {
-        renamed.element().append_child(child);
-    }
-    renamed
 }

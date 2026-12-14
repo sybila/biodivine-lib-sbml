@@ -15,7 +15,7 @@ impl BoundingBox {
     /// Creates a new `<boundingBox>` element with the given `position`, `dimensions`.
     pub fn new(document: Document, position: Point, dimensions: Dimensions) -> Self {
         let b_box = BoundingBox::new_empty(document);
-        b_box.position().set_raw(position.into());
+        b_box.position().set_raw(position.into_slot("position"));
         b_box.dimensions().set_raw(dimensions.into());
         b_box
     }
