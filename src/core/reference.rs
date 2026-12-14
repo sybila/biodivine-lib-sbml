@@ -43,6 +43,11 @@ impl OptionalSbmlProperty<'_, SId> {
     /// The element this reference names in the `SId` namespace of the model that contains it, or
     /// `None` if the attribute is unset or names no element.
     ///
+    /// Only the `SId` namespace is searched, so this is not the lookup for a unit reference (a
+    /// `units`, `substanceUnits`, `timeUnits` or similar attribute, typed `UnitSIdRef`): it would
+    /// answer with an object that merely shares the identifier, or `None`. Use
+    /// `resolve::<UnitDefinition>()` for those.
+    ///
     /// See [the module documentation](crate::core#resolving-references) for the scope of the
     /// search and the identifier spaces it skips.
     pub fn resolve_element(&self) -> Option<XmlElement> {
@@ -63,6 +68,11 @@ impl RequiredSbmlProperty<'_, SId> {
     /// The element this reference names in the `SId` namespace of the model that contains it, or
     /// `None` if the attribute is unset or names no element.
     ///
+    /// Only the `SId` namespace is searched, so this is not the lookup for a unit reference (a
+    /// `units`, `substanceUnits`, `timeUnits` or similar attribute, typed `UnitSIdRef`): it would
+    /// answer with an object that merely shares the identifier, or `None`. Use
+    /// `resolve::<UnitDefinition>()` for those.
+    ///
     /// See [the module documentation](crate::core#resolving-references) for the scope of the
     /// search and the identifier spaces it skips.
     pub fn resolve_element(&self) -> Option<XmlElement> {
@@ -73,7 +83,7 @@ impl RequiredSbmlProperty<'_, SId> {
 fn resolve_typed<T: SbmlObject>(element: &XmlElement, raw: Option<String>) -> Option<T> {
     let raw = raw?;
     find_in_model(element, |it| {
-        T::matches_element(it) && has_sid(it, raw.trim())
+        T::matches_element(it) && !is_local_parameter(it) && has_sid(it, raw.trim())
     })
     .map(T::from)
 }
@@ -138,6 +148,14 @@ fn has_own_identifier_space(element: &XmlElement) -> bool {
         "port" => is_package_namespace_of(&namespace, "comp"),
         _ => false,
     }
+}
+
+/// A local parameter: its identifier is scoped to one kinetic law, and two kinetic laws of a model
+/// may use the same one, so a model-wide search has no single answer and neither lookup returns
+/// one. (Unit definitions and ports, the other objects with an identifier space of their own, are
+/// unique in the model, so `resolve::<UnitDefinition>()` and `resolve::<Port>()` find them.)
+fn is_local_parameter(element: &XmlElement) -> bool {
+    element.tag_name() == "localParameter" && is_core_namespace(&element.namespace_url())
 }
 
 /// `true` if the `id` attribute of `element` is `value`: the unprefixed attribute, or a

@@ -9,8 +9,8 @@
 
 use biodivine_lib_sbml::comp::ModelDefinition;
 use biodivine_lib_sbml::core::{
-    AssignmentRule, Compartment, Model, Parameter, SBase, SimpleSpeciesReference, Species,
-    UnitDefinition,
+    AssignmentRule, Compartment, LocalParameter, Model, Parameter, SBase, SimpleSpeciesReference,
+    Species, UnitDefinition,
 };
 use biodivine_lib_sbml::layout::{SpeciesGlyph, SpeciesReferenceGlyph};
 use biodivine_lib_sbml::xml::{
@@ -131,6 +131,8 @@ fn a_local_parameter_is_not_a_target() {
     let rule = model.rules().get().unwrap().get(0);
     let rule = rule.try_downcast::<AssignmentRule>().unwrap();
     assert!(rule.variable().resolve_element().is_none());
+    // Not even when asked for by type: a local identifier is scoped to its kinetic law.
+    assert!(rule.variable().resolve::<LocalParameter>().is_none());
 
     let reaction = model.reactions().get().unwrap().get(0);
     let reactant = reaction.reactants().get().unwrap().get(0);

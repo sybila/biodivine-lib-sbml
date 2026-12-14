@@ -133,8 +133,12 @@
 //! Within the model, [`resolve_element`](crate::xml::OptionalSbmlProperty::resolve_element) skips
 //! the objects whose identifiers belong to a namespace of their own: unit definitions (`UnitSId`),
 //! local parameters (scoped to their kinetic law, and never the target of a reference attribute)
-//! and Hierarchical Model Composition ports (`PortSId`). Notes, annotations and other free-form
-//! content are never searched.
+//! and Hierarchical Model Composition ports (`PortSId`). It is therefore not the lookup for a unit
+//! reference, which `resolve::<UnitDefinition>()` answers. `resolve::<T>()` searches the identifier
+//! space of `T`, so it finds a unit definition or a port when asked for one; it never returns a
+//! local parameter, because two kinetic laws of a model may use the same local identifier and a
+//! model-wide search has no single answer. Notes, annotations and other free-form content are
+//! never searched.
 //!
 //! ### What this does not resolve
 //!
