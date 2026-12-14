@@ -24,7 +24,7 @@ the MIT licence.
 
 An extension type is declared with the `#[sbml_object(..)]` attribute, whose contract is documented on
 the macros themselves and in the `xml` module of `biodivine-lib-sbml`. The worked example is
-`examples/extension-example.rs` of the main repository: a complete package, with an attribute, an
+`examples/extension_example.rs` of the main repository: a complete package, with an attribute, an
 element type, two rules and the validation hook, declared in a few dozen lines.
 
 For a crates.io release, publish this crate **before** the main crate, at the version the main

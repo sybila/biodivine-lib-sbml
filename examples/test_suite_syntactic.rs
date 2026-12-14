@@ -45,7 +45,7 @@ use sbml_test_suite::{
 };
 use std::collections::HashSet;
 
-#[path = "test-suite-syntactic/known_differences.rs"]
+#[path = "test_suite_syntactic/known_differences.rs"]
 mod known_differences;
 use known_differences::KNOWN_DIFFERENCES;
 
@@ -55,7 +55,7 @@ fn main() {
     let check_roundtrip = args.iter().any(|it| it == "--check-roundtrip");
     if args.iter().any(|it| it == "--help" || it == "-h") {
         println!(
-            "usage: test-suite-syntactic [--dump-issues] [--check-roundtrip] [--report-panics] [RULE ...]"
+            "usage: test_suite_syntactic [--dump-issues] [--check-roundtrip] [--report-panics] [RULE ...]"
         );
         return;
     }

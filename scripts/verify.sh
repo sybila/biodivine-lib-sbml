@@ -124,16 +124,16 @@ fi
 # The examples are the code the crate's documentation sends a reader to, so they are *run* here and
 # not only built: a module guide that points at an example which panics would otherwise pass every
 # gate. Two kinds of example are excluded, and the Makefile's `examples` target applies the same
-# rule: the `probe-*` programs are diagnostic tools that need a document or a corpus directory as an
-# argument (they are listed in VALIDATION.md), and `test-suite-syntactic` is the corpus harness,
+# rule: the `probe_*` programs are diagnostic tools that need a document or a corpus directory as an
+# argument (they are listed in VALIDATION.md), and `test_suite_syntactic` is the corpus harness,
 # which the gates below run in release mode with the enabled rule list.
 run cargo build --examples
 for example in $(ls examples/*.rs | sed 's|examples/||; s|\.rs||'); do
     case "$example" in
-        probe-*)
+        probe_*)
             printf '\n--- SKIPPED (diagnostic tool, needs an input): examples/%s.rs\n' "$example"
             ;;
-        test-suite-syntactic)
+        test_suite_syntactic)
             printf '\n--- SKIPPED (run below, in release mode): examples/%s.rs\n' "$example"
             ;;
         *)
@@ -178,7 +178,7 @@ if [ -d "$ROOT/syntactic" ]; then
     # shell treating a `#id` word as a comment, so any other line in the file silently became a
     # nonsense argument and the gate degraded instead of failing.
     enabled_rules=$(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt | tr '\n' ' ')
-    run cargo run --release --example test-suite-syntactic -- $enabled_rules
+    run cargo run --release --example test_suite_syntactic -- $enabled_rules
     # The filtered run above only reports the rules listed in `validated-rules.txt`; this second
     # gate runs the same example without a filter and compares the whole-corpus issue dump and the
     # round-trip report against the recorded snapshots, so rules (and documents) the filtered run

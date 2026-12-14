@@ -106,8 +106,8 @@ cargo run --example basic_example
 | [Count qualitative species and add a core species](examples/add_species.rs) | `cargo run --example add_species` |
 | [Follow submodels, ports and replacements](examples/composition.rs) | `cargo run --example composition` |
 | [Inspect and change a receptor's phosphorylation state](examples/multi_example.rs) | `cargo run --example multi_example` |
-| [Define a custom package and its validation rules](examples/extension-example.rs) | `cargo run --example extension-example` |
-| [Print issues for a file](examples/probe-issues.rs) | `cargo run --example probe-issues -- test-inputs/model.sbml` |
+| [Define a custom package and its validation rules](examples/extension_example.rs) | `cargo run --example extension_example` |
+| [Print issues for a file](examples/probe_issues.rs) | `cargo run --example probe_issues -- test-inputs/model.sbml` |
 
 ## SBML support
 

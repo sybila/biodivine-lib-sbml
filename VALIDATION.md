@@ -24,12 +24,12 @@ skipped gates has not proven what a full run has.
 | documentation | `gen_rule_coverage_doc.py --check`, `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items` (and for the two path dependencies) | the coverage page is current; rustdoc is warning-free | — |
 | rule table | `check_rule_ids.py`, `check_emitted_ids.py` | every specification rule id in the table is a real rule; every id the sources emit is registered | — |
 | specification coverage | `spec_coverage.py --spec "$SPEC" --check`, `spec_ids_audit.py --spec "$SPEC" --check` | the coverage matrix matches the specification checkout, in both directions | `SPEC` |
-| corpus, filtered | `cargo run --release --example test-suite-syntactic -- <enabled rules>` | the enabled rules agree with the suite's expectations, 0 mismatches | `./syntactic` |
+| corpus, filtered | `cargo run --release --example test_suite_syntactic -- <enabled rules>` | the enabled rules agree with the suite's expectations, 0 mismatches | `./syntactic` |
 | corpus, whole | `python3 scripts/corpus.py check` | the whole-corpus issue dump and round-trip report match the recorded baseline | `./syntactic` |
 | packaged file set | `test_check_package_set.py`, `check_package_set.py` | the published `.crate` carries the right file set | — |
 
-The two `--- SKIPPED` notes a baseline run prints for `examples/probe-issues.rs` (a diagnostic that
-needs an input) and `examples/test-suite-syntactic.rs` (run above in release mode) are informational,
+The two `--- SKIPPED` notes a baseline run prints for `examples/probe_issues.rs` (a diagnostic that
+needs an input) and `examples/test_suite_syntactic.rs` (run above in release mode) are informational,
 not skipped gates.
 
 ## The corpus comparison
@@ -40,7 +40,7 @@ not skipped gates.
 non-empty line is either a bare rule id or `#` followed by one, and nothing else (a prose line fails
 `scripts/spec_coverage.py` rather than being ignored). The enabled list is the bare ids:
 
-    cargo run --release --example test-suite-syntactic -- $(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt)
+    cargo run --release --example test_suite_syntactic -- $(sed -nE '/^[A-Za-z0-9_-]+$/p' validated-rules.txt)
 
 A rule is in one of three states. A **bare id** is *compared*: a check of this crate emits it and
 its reports agree with the suite's expectations on the whole corpus, which is the enabling policy
@@ -101,11 +101,11 @@ red without anything being wrong: the document does violate the rule, the suite'
 simply does not list it. Such a case is recorded as a `KnownDifference` — the rule stays implemented
 and enabled, the unfiltered issue dump still contains the reported issue, and an issue an entry
 covers is not counted in the mismatch reports. The entries are grouped by rule, direction and reason
-in `examples/test-suite-syntactic/known_differences.rs`, so each reason is written once:
+in `examples/test_suite_syntactic/known_differences.rs`, so each reason is written once:
 
 | number | value | command |
 | --- | --- | --- |
-| `KnownDifference` entries | **109** (83 `Reported`, 26 `Missed`), recorded as **47** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test-suite-syntactic/known_differences.rs`) |
+| `KnownDifference` entries | **109** (83 `Reported`, 26 `Missed`), recorded as **47** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test_suite_syntactic/known_differences.rs`) |
 
 Adding or removing a known difference requires bumping `KNOWN_DIFFERENCE_DOCUMENTS` in
 `scripts/corpus.py` in the same commit, so a shape change fails loudly instead of dropping a
@@ -160,8 +160,8 @@ that case is pinned by tests instead (`src/validation/unused_namespace.rs`).
 
 ## Diagnostic tools
 
-  * `examples/probe-issues.rs` — prints every issue of one document or of a corpus directory, one
-    `path|rule|severity|element|message` line per issue (`cargo run --release --example probe-issues
+  * `examples/probe_issues.rs` — prints every issue of one document or of a corpus directory, one
+    `path|rule|severity|element|message` line per issue (`cargo run --release --example probe_issues
     -- <file.xml>`); the gate reports it as skipped because it needs an input.
   * `python3 scripts/corpus.py census` — the mismatch census: documents and events by severity and
     direction, `--by-rule` for the per-rule detail, `--by-provenance` for the scope partition.
@@ -179,10 +179,10 @@ The examples a reader starts from, which `make examples` and the examples gate r
 | `basic_example.rs` | the README example repairs a missing compartment attribute and validates the result |
 | `add_species.rs` | read a file, count qualitative species, add a core species and read the serialized model back |
 | `composition.rs` | a composed model walked as objects: definitions beside the model, a submodel resolved to its definition, the ports of a definition, the objects a replacement names |
-| `extension-example.rs` | a complete SBML package (see the extension chapter of the Biodivine Book) |
+| `extension_example.rs` | a complete SBML package (see the extension chapter of the Biodivine Book) |
 | `multi_example.rs` | the `multi` package's worked example: a species declared as a structure and read back as one |
-| `verify-doc-example.rs` | the program behind the "reading a value" block below: it reads one Level 2 Version 4 document and checks that `Species::constant()`, an attribute Level 2 makes optional, answers the specification's default |
-| `test-suite-syntactic.rs` | the corpus harness: it compares the library's report against the expectations of the SBML test suite for the rules of `validated-rules.txt` |
+| `verify_doc_example.rs` | the program behind the "reading a value" block below: it reads one Level 2 Version 4 document and checks that `Species::constant()`, an attribute Level 2 makes optional, answers the specification's default |
+| `test_suite_syntactic.rs` | the corpus harness: it compares the library's report against the expectations of the SBML test suite for the rules of `validated-rules.txt` |
 
 ## What the object model resolves
 
@@ -244,4 +244,4 @@ The same applies to `compartment@constant` and `parameter@constant` (default `tr
 `event@useValuesFromTriggerTime`). A caller that follows the documented read therefore cannot panic
 on a valid document of any level this crate models, and a `--report-panics` run of the harness over
 the whole corpus reports no panic. The block above is the read-and-assert core of
-`examples/verify-doc-example.rs`, which `make examples` and the examples gate run.
+`examples/verify_doc_example.rs`, which `make examples` and the examples gate run.

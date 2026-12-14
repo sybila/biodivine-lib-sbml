@@ -114,8 +114,8 @@ reaches it through a checked cast (`ExtensionCast`). Two design points matter:
 
 A package's *rules* are injected the same way as its data: `ExtensionValidation` carries a `RuleSet`
 and the checks, and `Sbml::validate_with` runs them after the library's own phases. See
-[`extension`](crate::extension) and `examples/extension-example.rs`, which is the reference for
-writing a package; `tests/extension-example.rs` runs it and pins the guarantee the test-suite harness
+[`extension`](crate::extension) and `examples/extension_example.rs`, which is the reference for
+writing a package; `tests/extension_example.rs` runs it and pins the guarantee the test-suite harness
 needs (a package's specification rule is visible to the comparison, its lint is not, and the unfiltered
 dump keeps both).
 
@@ -338,7 +338,7 @@ supersedes the schema makes one shape the answer, and the other's types go with 
 Most of the crate's tests are ordinary `#[cfg(test)]` code in the source tree, beside what they
 test, because the test that matters is often the one that can reach a private helper or read a
 fixture through the module's own constructors. The rest are integration targets in `tests/`, one
-file per subject, where the crate is exercised the way a consumer uses it: `extension-example.rs`
+file per subject, where the crate is exercised the way a consumer uses it: `extension_example.rs`
 compiles and runs the extension example that the book reproduces verbatim, and `extension_object.rs`
 declares an extension *outside* the crate through the public API alone. A test that needs nothing
 private belongs in the second group, and a test that does belongs in the first. A fourth target of
@@ -374,7 +374,7 @@ The corpus walk - the syntactic SBML test suite - was the one integration-shaped
 source tree: it walks a downloaded corpus, validates every document through the public API, and needs
 nothing private, so it was an integration test wearing a unit test's clothes. It is now
 `tests/corpus.rs`, beside the two targets the crate already keeps there, one of which
-(`extension-example.rs`) already drives the same harness over a one-document corpus.
+(`extension_example.rs`) already drives the same harness over a one-document corpus.
 
 The move is not cosmetic, and it is not what keeps the walk out of the published package:
 `[package] exclude` keeps a top level `tests/` directory out of the `.crate` either way (D11). What

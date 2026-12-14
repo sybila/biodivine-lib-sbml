@@ -27,7 +27,7 @@
 //!  5. the document is written to a file and read back, and the package data survives the **round
 //!     trip**.
 //!
-//! Run it with `cargo run --example extension-example`. `tests/extension-example.rs` includes this
+//! Run it with `cargo run --example extension_example`. `tests/extension_example.rs` includes this
 //! file and runs the same code path, so the example cannot rot, and the Biodivine book includes it
 //! verbatim.
 //!
@@ -36,7 +36,7 @@
 //! the injection from `ExtensionValidation`.
 //!
 //! The items of the package are `pub` because this file is also compiled as a module by
-//! `tests/extension-example.rs`, which calls `main()` and reaches the view and the rule set; a
+//! `tests/extension_example.rs`, which calls `main()` and reaches the view and the rule set; a
 //! package of its own would not need that, and nothing in the crate requires it.
 
 use std::error::Error;
@@ -354,7 +354,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     // 5. The document is written to a file and read back: the declaration the editing cast
     //    introduced, the package attribute and the package element all survive the round trip.
-    let path = std::env::temp_dir().join("biodivine-lib-sbml-extension-example.xml");
+    let path = std::env::temp_dir().join("biodivine-lib-sbml-extension_example.xml");
     let path = path.to_str().expect("The temporary path is valid UTF-8.");
     document.write_path(path)?;
     let read_back = Sbml::read_path(path)?;
@@ -390,7 +390,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// The entry point of the example; `tests/extension-example.rs` calls it as well, so that the code
+/// The entry point of the example; `tests/extension_example.rs` calls it as well, so that the code
 /// the book includes is the code the test runs.
 pub fn main() {
     run().expect("The example runs on the documents it builds.");
