@@ -4,7 +4,7 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
-The decisions are numbered `D1` to `D19`, and the other ten sections, numbered `M1` to `M10`, are
+The decisions are numbered `D1` to `D20`, and the other ten sections, numbered `M1` to `M10`, are
 the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
 can be cited by its number in a review or in a commit message.
 
@@ -834,3 +834,41 @@ published macros version and keeps the requirement as it is.
 requirement with the version in the macros manifest and checks `publish = false` in the wrapper
 and harness manifests. The packaging check runs in CI's `gates` job. A version bump changes both
 manifests, and the gate reports which versions differ.
+
+## D20 - libSBML's Level 3 Version 2 package URLs are read as aliases of the published ones
+
+Every package this crate types publishes its namespace against Level 3 Version 1
+(`http://www.sbml.org/sbml/level3/version1/layout/version1`), and the packages say that they are used
+unchanged in a Level 3 Version 2 document, under that URL. libSBML, however, builds a package URL
+from the document's level and version, so a Level 3 Version 2 document written by a libSBML-based
+tool binds `http://www.sbml.org/sbml/level3/version2/layout/version1`, a URL no specification
+defines. Such documents are common outside the test suite (two of the fixtures carry one, one of them
+a BioModels export), and the test suite has none.
+
+Before this decision the crate accepted only the published URLs, and a document that bound the other
+spelling got the worst of both answers: its package content was neither read nor validated, and the
+`unmodelled-package` lint stayed silent because it decided by the package *name*, which the crate
+does type. A clean report then said "checked" about content nobody had looked at.
+
+Two answers were possible. The strict one keeps accepting only published URLs and makes the lint
+decide by URL, so the content is at least reported as unread. The lenient one, taken here, accepts
+the Level 3 Version 2 spelling of every Level 3 Version 1 URL as an **alias** of the version it spells,
+and makes the lint decide by URL as well, so the strict answer still holds for every URL that is
+neither published nor an alias (an unpublished package version, an unknown core level). The lenient
+answer is the one a user of these documents needs, it costs nothing for a document that binds the
+published URL, and it could be withdrawn later only as a breaking change, which is why the alias is
+limited to the one spelling libSBML is known to write rather than to any level and version.
+
+The aliases are rows of the namespace table (`sbml_package_versions!`), each carrying the published
+URL it stands for (`PackageVersion::canonical`), so the questions the crate asks about a *version*
+- whether its tables describe it, whether its appendix withdraws a rule, which FBC version a document
+binds - are asked about the published URL. Element matching and child lookup compare the published
+URL too, because a document may mix the two spellings (`test-inputs/model.sbml` binds the alias on its
+root and the published URL on its lists). The public `*_NAMESPACE_URLS` sets and `package_urls_of`
+keep listing the published versions only: they are indexed by version in the documentation and
+re-exported by the Python bindings, and an alias is not a version. The crate never introduces an alias
+into a document, and it does not rebind one either: a name it adds to a document that binds the alias
+of the version it writes is written in the alias, and when the document binds it under a prefix other
+than the conventional one, the conventional prefix is bound to the same alias URL, so the edit leaves
+one `required` attribute and one URL for the package version behind.
+

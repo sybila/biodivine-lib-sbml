@@ -1,4 +1,4 @@
-use crate::constants::namespaces::Namespace;
+use crate::constants::namespaces::{canonical_package_url, Namespace};
 use crate::xml::{XmlDefault, XmlElement, XmlList, XmlWrapper};
 use biodivine_lib_xml_dom::QualifiedName;
 
@@ -10,10 +10,22 @@ pub(crate) fn find_child_with_name(
     parent: &XmlElement,
     name: &QualifiedName,
 ) -> Option<XmlElement> {
-    parent
-        .child_elements()
-        .into_iter()
-        .find(|it| it.qualified_name() == *name)
+    let children = parent.child_elements();
+    if let Some(child) = children.iter().find(|it| it.qualified_name() == *name) {
+        return Some(child.clone());
+    }
+    // A package URL and its Level 3 Version 2 alias (the spelling libSBML writes) name the same
+    // version of the package, and a document may mix the two: `test-inputs/model.sbml` binds the
+    // alias on its root and the published URL on the lists it contains. A child in the other
+    // spelling is the child the name asks for.
+    let canonical = canonical_package_url(name.namespace()?.uri());
+    children.into_iter().find(|it| {
+        let child = it.qualified_name();
+        child.local_name_str() == name.local_name_str()
+            && child
+                .namespace()
+                .is_some_and(|namespace| canonical_package_url(namespace.uri()) == canonical)
+    })
 }
 
 /// [XmlChild] implements a reference to a singleton child element `T`. That is, an element

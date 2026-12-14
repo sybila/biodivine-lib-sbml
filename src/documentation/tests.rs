@@ -724,8 +724,10 @@ fn the_lint_names_exactly_the_untyped_packages() {
     );
 
     // The other direction, which is the property G3 and G4 cannot change: a package whose namespace is
-    // in the table of published versions and whose tables the crate holds is never named, whatever
-    // the page says. The lint decides by `written_url_of`, so this is the same question the lint asks.
+    // in the table of published versions and whose tables the crate holds is never named under an
+    // accepted URL of it, whatever the page says. The lint names a package the crate does not type by
+    // `written_url_of`, so this is the same question the lint asks; a typed package is named only
+    // under a URL that is none of its accepted ones, which the lint's own tests pin.
     for package in modelled_packages() {
         assert!(
             crate::written_url_of(package).is_some(),

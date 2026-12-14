@@ -9,8 +9,8 @@
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{
-    document_package_namespace_for, is_package_namespace_of, uses_modelled_package_version, NS_FBC,
-    URL_PACKAGE_FBC_V3,
+    canonical_package_url, document_package_namespace_for, is_package_namespace_of,
+    uses_modelled_package_version, NS_FBC, URL_PACKAGE_FBC_V3,
 };
 use crate::core::validation::type_check::{
     report_missing_required_package_attributes, validate_allowed_attributes_of,
@@ -83,7 +83,8 @@ pub(crate) fn validate_fbc(
         report_repeated_flux_bounds_container(&model, issues);
         // The Version 2 type check reports this requirement for its own namespace. Version 3
         // imposes the same requirement even though the library does not use its typed tables.
-        if document_package_namespace_for(root.element(), NS_FBC).1 == URL_PACKAGE_FBC_V3
+        if canonical_package_url(document_package_namespace_for(root.element(), NS_FBC).1)
+            == URL_PACKAGE_FBC_V3
             && fbc_attribute(&model, "strict").is_none()
         {
             issues.push(SbmlIssue::new(

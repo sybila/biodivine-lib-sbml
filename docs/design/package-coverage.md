@@ -92,8 +92,28 @@ that "no issues" never means "checked" for content the crate did not read. The l
 `spatial` today, and a package namespace the table of published namespaces has no modelled version of,
 which includes the invented packages the corpus uses to test a consumer (`appear`, `extra`). Typing a
 package removes it from the lint by registering its namespace, with no second list to keep in step;
-`tests::the_lint_names_exactly_the_untyped_packages` pins the set, and it also pins that no package whose
-namespace is in the table of published versions is ever named.
+`tests::the_lint_names_exactly_the_untyped_packages` pins the set, and the lint's own test
+`a_typed_package_is_reported_only_under_a_url_it_does_not_accept` pins that no package the crate types
+is ever named under one of its accepted URLs.
+
+The lint decides by the namespace **URL**, so it also names a package the crate types when the document
+binds it under a URL that is not one the crate accepts: a package version no specification publishes
+(`.../layout/version2`) or a core level and version the crate does not know
+(`.../level3/version3/layout/version1`). The crate's readers look for that package's names in its accepted
+URLs, so such content is as unread as an untyped package's, and the message says which of the two cases
+it is.
+
+The accepted URLs of a package are its published ones and, for every URL published against Level 3
+Version 1, its **Level 3 Version 2 spelling** (`.../level3/version2/layout/version1`). No specification
+defines that spelling - a package is used unchanged, under its Level 3 Version 1 URL, in a Level 3
+Version 2 document - but libSBML builds a package URL from the document's level and version, so documents
+written by libSBML-based tools carry it (`test-inputs/model.sbml` and `test-inputs/Mukandavire2020.xml`
+are two). The crate reads such a URL as an alias of the published version it spells: the content is
+typed and validated exactly as under the published URL (the whole test corpus validates to the same
+reports with every package URL rewritten to its alias), the public `*_NAMESPACE_URLS` sets keep listing
+the published versions only, and a name the crate adds to such a document follows the document's binding
+rather than rebinding its prefix. [The design decisions](crate::documentation::design) record why,
+as D20.
 
 
 ## Package: arrays

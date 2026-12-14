@@ -1,11 +1,12 @@
 //! The package facts that are not the namespace table itself: which rules a published version
 //! leaves out of its appendix, and which namespaces the content-model checks accept.
 //!
-//! The table of published namespaces — one row per package **version** — is stated once, as the
-//! `sbml_package_versions` macro table in [`crate::constants::namespaces`]; this module re-exports
-//! it as [`PACKAGE_VERSIONS`] and reads it, because a package is identified by the namespace URL of
-//! the version a document uses, and one package has one accepted URL per published version, so the
-//! unit of the table is the version rather than the package. Each row answers the three questions
+//! The table of package namespaces — one row per package **version**, plus one row per Level 3
+//! Version 2 alias of a published URL, which names its published row in `canonical` — is stated
+//! once, as the `sbml_package_versions` macro table in [`crate::constants::namespaces`]; this
+//! module re-exports it as [`PACKAGE_VERSIONS`] and reads it, because a package is identified by
+//! the namespace URL of the version a document uses, and one package has one accepted URL per
+//! published version, so the unit of the table is the version rather than the package. Each row answers the three questions
 //! the rest of the crate asks about a URL:
 //!
 //!  * which package it belongs to
@@ -84,6 +85,22 @@ pub(crate) struct PackageVersion {
     /// True for exactly one row of each package: the version the crate's namespace constant and
     /// element tables name, and the one a new element or attribute is written with.
     pub(crate) modelled: bool,
+    /// The published URL this row stands for: its own URL for a published version, and the URL of
+    /// the published version it spells for an *alias* row.
+    ///
+    /// An alias is the Level 3 Version 2 spelling of a URL that a package publishes against Level 3
+    /// Version 1 (`.../level3/version2/layout/version1` for `.../level3/version1/layout/version1`).
+    /// No specification defines it: the packages state that their Level 3 Version 1 URL is used
+    /// unchanged in a Level 3 Version 2 document. libSBML, however, builds a package URL from the
+    /// document's level and version, so documents written by libSBML-based tools bind the alias, and
+    /// the crate reads one as the version it spells rather than leaving its content unread and
+    /// unreported. The crate never *writes* an alias ([`written_url_of`] answers the published URL),
+    /// and every question about a version ([`is_modelled_namespace`], [`is_withdrawn`]) is asked
+    /// about the canonical URL ([`canonical_package_url`]).
+    ///
+    /// [`written_url_of`]: crate::constants::namespaces::written_url_of
+    /// [`canonical_package_url`]: crate::constants::namespaces::canonical_package_url
+    pub(crate) canonical: &'static str,
 }
 
 /// One rule that the appendix of one published version of a package leaves out.
@@ -198,6 +215,7 @@ pub(crate) const WITHDRAWN_RULES: &[WithdrawnRule] = &[
 /// specification defines - leaves every rule in place, so a caller that cannot resolve a version
 /// keeps the behaviour of a single-version package.
 pub(crate) fn is_withdrawn(url: &str, rule: &str) -> bool {
+    let url = crate::constants::namespaces::canonical_package_url(url);
     WITHDRAWN_RULES
         .iter()
         .any(|it| it.version == url && it.rule == rule)
@@ -229,6 +247,7 @@ pub(crate) fn is_withdrawn_for_element(
 /// version would report that version's legal content as unknown (FBC Version 1's
 /// `listOfFluxBounds` is the measured example).
 pub(crate) fn is_modelled_namespace(url: &str) -> bool {
+    let url = crate::constants::namespaces::canonical_package_url(url);
     PACKAGE_VERSIONS
         .iter()
         .any(|it| it.modelled && it.url == url)
@@ -274,13 +293,14 @@ mod tests {
         ]
     }
 
-    /// The table and the public URL sets of the packages agree in both directions.
+    /// The table and the public URL sets of the packages agree in both directions: a set lists the
+    /// published rows of its package, and the alias rows are not in it.
     #[test]
     fn the_table_and_the_public_url_sets_agree() {
         for (prefix, urls) in public_url_sets() {
             let rows = PACKAGE_VERSIONS
                 .iter()
-                .filter(|it| it.prefix == prefix)
+                .filter(|it| it.prefix == prefix && it.canonical == it.url)
                 .map(|it| it.url)
                 .collect::<Vec<_>>();
             assert_eq!(
@@ -359,10 +379,15 @@ mod tests {
         for row in PACKAGE_VERSIONS {
             assert_eq!(package_of_namespace_url(row.url), Some(row.prefix));
             assert!(is_package_namespace_of(row.url, row.prefix));
+            // An alias is modelled exactly when the published version it stands for is.
+            let published = PACKAGE_VERSIONS
+                .iter()
+                .find(|it| it.url == row.canonical)
+                .expect("An alias names a published row.");
             assert_eq!(
                 is_modelled_namespace(row.url),
-                row.modelled,
-                "`{}` is modelled iff its row says so",
+                published.modelled,
+                "`{}` is modelled iff its published row says so",
                 row.url
             );
         }
@@ -387,6 +412,51 @@ mod tests {
             "qual"
         ));
         assert_eq!(written_url_of("spatial"), None);
+    }
+
+    /// Every alias is the Level 3 Version 2 spelling of a published Level 3 Version 1 row of the
+    /// same package, every such row has exactly one alias, and an alias is never written.
+    #[test]
+    fn every_level_3_version_1_row_has_its_level_3_version_2_alias() {
+        let level_3_version_1 = "/level3/version1/";
+        let level_3_version_2 = "/level3/version2/";
+        for row in PACKAGE_VERSIONS.iter().filter(|it| it.canonical != it.url) {
+            let published = PACKAGE_VERSIONS
+                .iter()
+                .find(|it| it.url == row.canonical)
+                .unwrap_or_else(|| panic!("`{}` stands for no published row", row.url));
+            assert_eq!(published.canonical, published.url, "an alias of an alias");
+            assert_eq!(published.prefix, row.prefix);
+            assert_eq!(
+                row.url,
+                published.url.replace(level_3_version_1, level_3_version_2),
+                "`{}` is not the Level 3 Version 2 spelling of `{}`",
+                row.url,
+                published.url
+            );
+            assert!(!row.modelled, "an alias is never the written URL");
+        }
+        for published in PACKAGE_VERSIONS
+            .iter()
+            .filter(|it| it.canonical == it.url && it.url.contains(level_3_version_1))
+        {
+            let aliases = PACKAGE_VERSIONS
+                .iter()
+                .filter(|it| it.canonical == published.url && it.url != published.url)
+                .count();
+            assert_eq!(aliases, 1, "`{}` needs exactly one alias", published.url);
+        }
+        // Comp Version 2 is published against Level 3 Version 2 and is not an alias of anything.
+        let comp_v2 = "http://www.sbml.org/sbml/level3/version2/comp/version2";
+        assert_eq!(
+            crate::constants::namespaces::canonical_package_url(comp_v2),
+            comp_v2
+        );
+        // The alias of a withdrawing version withdraws the same rules.
+        assert!(is_withdrawn(
+            "http://www.sbml.org/sbml/level3/version2/fbc/version3",
+            "fbc-20205"
+        ));
     }
 
     /// The withdrawal table holds the ten pairs the two specifications state, and no other.

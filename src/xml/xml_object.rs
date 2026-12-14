@@ -226,7 +226,11 @@ pub trait SbmlObject: XmlWrapper {
                 // condition with the `unmodelled-level` lint.
                 return false;
             }
-        } else if namespace != Self::ELEMENT_NAMESPACE.1 {
+        } else if crate::constants::namespaces::canonical_package_url(&namespace)
+            != Self::ELEMENT_NAMESPACE.1
+        {
+            // A package element matches in the URL the type is declared in, or in an alias of it
+            // (the Level 3 Version 2 spelling libSBML writes), which stands for the same version.
             return false;
         }
         if !Self::element_names().contains(&element.tag_name().as_str()) {

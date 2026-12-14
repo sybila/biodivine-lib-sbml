@@ -122,6 +122,8 @@ Simulation and conversion between SBML levels are outside the library's scope.
 - **Packages.** Ten Level 3 packages have typed APIs, including Flux Balance Constraints
   (`fbc`), Layout and Qualitative Models. Rendering and Spatial Processes are accessible as
   XML. The validator flags these packages with `unmodelled-package` and skips package-specific checks.
+  Documents that bind a package under the Level 3 Version 2 URL libSBML writes
+  (`.../level3/version2/layout/version1`) are read and validated as the published version.
 - **XML.** Use [`XmlWrapper::xml_element()`](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/xml/trait.XmlWrapper.html#tymethod.xml_element)
   to access the [XML tree](https://github.com/sybila/biodivine-lib-xml-dom) behind any object.
   You can edit an attribute while preserving the text of notes, annotations and MathML.

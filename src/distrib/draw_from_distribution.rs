@@ -55,7 +55,9 @@ impl DrawFromDistribution {
             .into_iter()
             .filter(|child| {
                 let url = child.namespace_url();
-                !is_core_namespace(url.as_str()) && url.as_str() != NS_DISTRIB.1
+                !is_core_namespace(url.as_str())
+                    && crate::constants::namespaces::canonical_package_url(url.as_str())
+                        != NS_DISTRIB.1
             })
             .collect()
     }

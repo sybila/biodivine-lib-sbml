@@ -285,9 +285,12 @@ impl<T: XmlWrapper> SbmlChild<'_, T> {
 
         // A read follows the *document's* version of the package, exactly as the property layer
         // does and for the same reason (see `impl_sbml_property.rs`); a write uses the crate's own
-        // URL.
+        // URL (or the document's alias of it, see `written_namespace_for`).
         let resolved = if write_doc {
-            self.element_namespace
+            crate::constants::namespaces::written_namespace_for(
+                self.parent.element(),
+                self.element_namespace,
+            )
         } else {
             crate::constants::namespaces::document_package_namespace_for(
                 self.parent.element(),
