@@ -13,6 +13,8 @@
 
 use crate::error::ValueFailure;
 use crate::generated::comp::ReplacedBy;
+use crate::generated::core::Reaction;
+use crate::generated::core::Species;
 use crate::generated::distrib::Uncertainty;
 use crate::generated::groups::ChangedMathList;
 use crate::generated::groups::DimensionList;
@@ -28,6 +30,26 @@ pub struct And {
 }
 
 impl And {
+    /// Wraps a library handle.
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::And) -> Self {
+        Self { inner: Some(inner) }
+    }
+
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::constraint::And as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
+    /// The library handle, cloned, or the failure of a freed object.
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::constraint::And, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("And")),
+        }
+    }
+
     /// The library handle, or the failure of a freed object.
     fn this(&self) -> Result<&biodivine_lib_sbml::constraint::And, ValueFailure> {
         match &self.inner {
@@ -40,9 +62,30 @@ impl And {
 #[wasm_bindgen]
 impl And {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
+            .to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -62,6 +105,38 @@ impl And {
             ),
         );
         Ok(())
+    }
+
+    /// The operands of this <and> element, as a list of Association.
+    ///
+    /// An <and> relates two or more associations (rule fbc-21003), and the specification writes them as its direct child elements, whatever their kind: a list over the <and> itself is the whole content model, the same view the three operand accessors of GeneProductAssociation hand out for the single operand of the association. Each item is one operand, and try_cast_from_super on it says which of the three kinds it is; the operands of a nested operator are reached the same way from the cast of that item.
+    #[wasm_bindgen]
+    pub fn associations(&self) -> Result<Vec<Association>, ValueFailure> {
+        Ok(self
+            .this()?
+            .associations()
+            .as_vec()
+            .into_iter()
+            .map(Association::from_rust)
+            .collect())
+    }
+
+    /// Casts a supertype object to this type, throwing when the element is of
+    /// another subtype; use `tryCastFromSuper` to test first.
+    #[wasm_bindgen(js_name = castFromSuper)]
+    pub fn cast_from_super(value: &Association) -> Result<And, ValueFailure> {
+        let handle = value.inner_typed()?;
+        <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::XmlSubtype<
+            biodivine_lib_sbml::constraint::Association,
+        >>::try_cast_from_super(&handle)
+        .map(And::from_rust)
+        .ok_or_else(|| {
+            ValueFailure::new(
+                "",
+                None,
+                "the element is not a `And`; test it with `tryCastFromSuper` first",
+            )
+        })
     }
 
     /// The `cbo_term` attribute.
@@ -137,6 +212,25 @@ impl And {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::SbmlObject>::element_names(
+        )
+        .iter()
+        .map(|name| name.to_string())
+        .collect()
+    }
+
+    /// The tag name the supertype element is written with.
+    #[wasm_bindgen(js_name = expectedTagName)]
+    pub fn expected_tag_name() -> String {
+        <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::XmlNamedSubtype<
+            biodivine_lib_sbml::constraint::Association,
+        >>::expected_tag_name()
+        .to_string()
+    }
+
     /// The `id` attribute.
     #[wasm_bindgen(js_name = getId)]
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -190,6 +284,20 @@ impl And {
             ),
         );
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -346,6 +454,27 @@ impl And {
         )
     }
 
+    /// Casts a supertype object to this type, or `None` when the element is of
+    /// another subtype (the checked way to ask "is this really the subtype?").
+    #[wasm_bindgen(js_name = tryCastFromSuper)]
+    pub fn try_cast_from_super(value: &Association) -> Result<Option<And>, ValueFailure> {
+        Ok(
+            <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::constraint::Association,
+            >>::try_cast_from_super(&value.inner_typed()?)
+            .map(And::from_rust),
+        )
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<And>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(And::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -404,6 +533,16 @@ impl And {
         Ok(())
     }
 
+    /// This object as its supertype class.
+    #[wasm_bindgen(js_name = upcast)]
+    pub fn upcast(&self) -> Result<Association, ValueFailure> {
+        Ok(Association::from_rust(
+            <biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::constraint::Association,
+            >>::upcast(&self.inner_typed()?),
+        ))
+    }
+
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
     pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
@@ -421,14 +560,19 @@ pub struct Association {
 
 impl Association {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::constraint::Association) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::Association) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::constraint::Association as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(
-        &self,
-    ) -> Result<biodivine_lib_sbml::constraint::Association, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::constraint::Association, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("Association")),
@@ -447,9 +591,28 @@ impl Association {
 #[wasm_bindgen]
 impl Association {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -514,6 +677,12 @@ impl Association {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The `id` attribute.
     #[wasm_bindgen(js_name = getId)]
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -556,6 +725,20 @@ impl Association {
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -673,6 +856,15 @@ impl Association {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<Association>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Association::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -734,6 +926,26 @@ pub struct FbcReaction {
 }
 
 impl FbcReaction {
+    /// Wraps a library handle.
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::FbcReaction) -> Self {
+        Self { inner: Some(inner) }
+    }
+
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::constraint::FbcReaction as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
+    /// The library handle, cloned, or the failure of a freed object.
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::constraint::FbcReaction, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("FbcReaction")),
+        }
+    }
+
     /// The library handle, or the failure of a freed object.
     fn this(&self) -> Result<&biodivine_lib_sbml::constraint::FbcReaction, ValueFailure> {
         match &self.inner {
@@ -746,9 +958,28 @@ impl FbcReaction {
 #[wasm_bindgen]
 impl FbcReaction {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -761,6 +992,24 @@ impl FbcReaction {
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
         Ok(())
+    }
+
+    /// Casts a supertype object to this type, throwing when the element is of
+    /// another subtype; use `tryCastFromSuper` to test first.
+    #[wasm_bindgen(js_name = castFromSuper)]
+    pub fn cast_from_super(value: &Reaction) -> Result<FbcReaction, ValueFailure> {
+        let handle = value.inner_typed()?;
+        <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::XmlSubtype<
+            biodivine_lib_sbml::core::Reaction,
+        >>::try_cast_from_super(&handle)
+        .map(FbcReaction::from_rust)
+        .ok_or_else(|| {
+            ValueFailure::new(
+                "",
+                None,
+                "the element is not a `FbcReaction`; test it with `tryCastFromSuper` first",
+            )
+        })
     }
 
     /// The `cbo_term` attribute.
@@ -811,6 +1060,21 @@ impl FbcReaction {
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?));
         Ok(())
+    }
+
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
+    /// The tag name the supertype element is written with.
+    #[wasm_bindgen(js_name = expectedTagName)]
+    pub fn expected_tag_name() -> String {
+        <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::XmlNamedSubtype<
+            biodivine_lib_sbml::core::Reaction,
+        >>::expected_tag_name()
+        .to_string()
     }
 
     /// The geneProductAssociation child of this <reaction> element.
@@ -886,6 +1150,13 @@ impl FbcReaction {
         Ok(())
     }
 
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
     /// The lowerFluxBound attribute of this <reaction> element.
     #[wasm_bindgen(js_name = getLowerFluxBound)]
     pub fn get_lower_flux_bound(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -898,6 +1169,13 @@ impl FbcReaction {
     #[wasm_bindgen(js_name = clearLowerFluxBound)]
     pub fn clear_lower_flux_bound(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.lower_flux_bound())
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -1015,6 +1293,27 @@ impl FbcReaction {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Casts a supertype object to this type, or `None` when the element is of
+    /// another subtype (the checked way to ask "is this really the subtype?").
+    #[wasm_bindgen(js_name = tryCastFromSuper)]
+    pub fn try_cast_from_super(value: &Reaction) -> Result<Option<FbcReaction>, ValueFailure> {
+        Ok(
+            <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::core::Reaction,
+            >>::try_cast_from_super(&value.inner_typed()?)
+            .map(FbcReaction::from_rust),
+        )
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<FbcReaction>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(FbcReaction::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -1060,6 +1359,16 @@ impl FbcReaction {
         Ok(())
     }
 
+    /// This object as its supertype class.
+    #[wasm_bindgen(js_name = upcast)]
+    pub fn upcast(&self) -> Result<Reaction, ValueFailure> {
+        Ok(Reaction::from_rust(
+            <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::core::Reaction,
+            >>::upcast(&self.inner_typed()?),
+        ))
+    }
+
     /// The upperFluxBound attribute of this <reaction> element.
     #[wasm_bindgen(js_name = getUpperFluxBound)]
     pub fn get_upper_flux_bound(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -1090,6 +1399,26 @@ pub struct FbcSpecies {
 }
 
 impl FbcSpecies {
+    /// Wraps a library handle.
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::FbcSpecies) -> Self {
+        Self { inner: Some(inner) }
+    }
+
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::constraint::FbcSpecies as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
+    /// The library handle, cloned, or the failure of a freed object.
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::constraint::FbcSpecies, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("FbcSpecies")),
+        }
+    }
+
     /// The library handle, or the failure of a freed object.
     fn this(&self) -> Result<&biodivine_lib_sbml::constraint::FbcSpecies, ValueFailure> {
         match &self.inner {
@@ -1102,9 +1431,28 @@ impl FbcSpecies {
 #[wasm_bindgen]
 impl FbcSpecies {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -1117,6 +1465,24 @@ impl FbcSpecies {
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
         Ok(())
+    }
+
+    /// Casts a supertype object to this type, throwing when the element is of
+    /// another subtype; use `tryCastFromSuper` to test first.
+    #[wasm_bindgen(js_name = castFromSuper)]
+    pub fn cast_from_super(value: &Species) -> Result<FbcSpecies, ValueFailure> {
+        let handle = value.inner_typed()?;
+        <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::XmlSubtype<
+            biodivine_lib_sbml::core::Species,
+        >>::try_cast_from_super(&handle)
+        .map(FbcSpecies::from_rust)
+        .ok_or_else(|| {
+            ValueFailure::new(
+                "",
+                None,
+                "the element is not a `FbcSpecies`; test it with `tryCastFromSuper` first",
+            )
+        })
     }
 
     /// The `cbo_term` attribute.
@@ -1183,6 +1549,21 @@ impl FbcSpecies {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
+    /// The tag name the supertype element is written with.
+    #[wasm_bindgen(js_name = expectedTagName)]
+    pub fn expected_tag_name() -> String {
+        <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::XmlNamedSubtype<
+            biodivine_lib_sbml::core::Species,
+        >>::expected_tag_name()
+        .to_string()
+    }
+
     /// The chemicalFormula attribute of this <species> element.
     #[wasm_bindgen(js_name = getFormula)]
     pub fn get_formula(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -1239,6 +1620,20 @@ impl FbcSpecies {
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -1360,6 +1755,27 @@ impl FbcSpecies {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Casts a supertype object to this type, or `None` when the element is of
+    /// another subtype (the checked way to ask "is this really the subtype?").
+    #[wasm_bindgen(js_name = tryCastFromSuper)]
+    pub fn try_cast_from_super(value: &Species) -> Result<Option<FbcSpecies>, ValueFailure> {
+        Ok(
+            <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::core::Species,
+            >>::try_cast_from_super(&value.inner_typed()?)
+            .map(FbcSpecies::from_rust),
+        )
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<FbcSpecies>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(FbcSpecies::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -1405,6 +1821,16 @@ impl FbcSpecies {
         Ok(())
     }
 
+    /// This object as its supertype class.
+    #[wasm_bindgen(js_name = upcast)]
+    pub fn upcast(&self) -> Result<Species, ValueFailure> {
+        Ok(Species::from_rust(
+            <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::core::Species,
+            >>::upcast(&self.inner_typed()?),
+        ))
+    }
+
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
     pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
@@ -1422,12 +1848,19 @@ pub struct FluxObjective {
 
 impl FluxObjective {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::constraint::FluxObjective) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::FluxObjective) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::constraint::FluxObjective as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(
+    pub fn inner_typed(
         &self,
     ) -> Result<biodivine_lib_sbml::constraint::FluxObjective, ValueFailure> {
         match &self.inner {
@@ -1448,9 +1881,28 @@ impl FluxObjective {
 #[wasm_bindgen]
 impl FluxObjective {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -1529,6 +1981,12 @@ impl FluxObjective {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The id attribute of this <fluxObjective> element.
     #[wasm_bindgen(js_name = getId)]
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -1558,6 +2016,20 @@ impl FluxObjective {
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -1673,6 +2145,15 @@ impl FluxObjective {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<FluxObjective>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(FluxObjective::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -1735,14 +2216,19 @@ pub struct GeneProduct {
 
 impl GeneProduct {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::constraint::GeneProduct) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::GeneProduct) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::constraint::GeneProduct as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(
-        &self,
-    ) -> Result<biodivine_lib_sbml::constraint::GeneProduct, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::constraint::GeneProduct, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("GeneProduct")),
@@ -1761,9 +2247,28 @@ impl GeneProduct {
 #[wasm_bindgen]
 impl GeneProduct {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -1845,6 +2350,12 @@ impl GeneProduct {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The id attribute of this <geneProduct> element.
     #[wasm_bindgen(js_name = getId)]
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -1876,6 +2387,13 @@ impl GeneProduct {
         Ok(())
     }
 
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
     /// The label attribute of this <geneProduct> element.
     #[wasm_bindgen(js_name = getLabel)]
     pub fn get_label(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -1888,6 +2406,13 @@ impl GeneProduct {
     #[wasm_bindgen(js_name = clearLabel)]
     pub fn clear_label(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.label())
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -1992,6 +2517,15 @@ impl GeneProduct {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<GeneProduct>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(GeneProduct::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -2054,17 +2588,27 @@ pub struct GeneProductAssociation {
 
 impl GeneProductAssociation {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::constraint::GeneProductAssociation) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::GeneProductAssociation) -> Self {
         Self { inner: Some(inner) }
     }
 
     /// Wraps a library element handle.
-    pub(crate) fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
         Self::from_rust(
             <biodivine_lib_sbml::constraint::GeneProductAssociation as From<
                 biodivine_lib_sbml::xml::XmlElement,
             >>::from(element),
         )
+    }
+
+    /// The library handle, cloned, or the failure of a freed object.
+    pub fn inner_typed(
+        &self,
+    ) -> Result<biodivine_lib_sbml::constraint::GeneProductAssociation, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("GeneProductAssociation")),
+        }
     }
 
     /// The library handle, or the failure of a freed object.
@@ -2081,9 +2625,28 @@ impl GeneProductAssociation {
 #[wasm_bindgen]
 impl GeneProductAssociation {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
     }
 
     /// The and child of this <geneProductAssociation> element, as a list of Association.
@@ -2168,6 +2731,12 @@ impl GeneProductAssociation {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The geneProductRef child of this <geneProductAssociation> element.
     #[wasm_bindgen(js_name = getGeneProductRef)]
     pub fn get_gene_product_ref(&self) -> Result<Option<GeneProductRef>, ValueFailure> {
@@ -2224,6 +2793,20 @@ impl GeneProductAssociation {
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -2345,6 +2928,15 @@ impl GeneProductAssociation {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<GeneProductAssociation>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(GeneProductAssociation::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -2407,15 +2999,25 @@ pub struct GeneProductRef {
 
 impl GeneProductRef {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::constraint::GeneProductRef) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::GeneProductRef) -> Self {
         Self { inner: Some(inner) }
     }
 
     /// Wraps a library element handle.
-    pub(crate) fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
         Self::from_rust(<biodivine_lib_sbml::constraint::GeneProductRef as From<
             biodivine_lib_sbml::xml::XmlElement,
         >>::from(element))
+    }
+
+    /// The library handle, cloned, or the failure of a freed object.
+    pub fn inner_typed(
+        &self,
+    ) -> Result<biodivine_lib_sbml::constraint::GeneProductRef, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("GeneProductRef")),
+        }
     }
 
     /// The library handle, or the failure of a freed object.
@@ -2430,9 +3032,28 @@ impl GeneProductRef {
 #[wasm_bindgen]
 impl GeneProductRef {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -2445,6 +3066,24 @@ impl GeneProductRef {
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
         Ok(())
+    }
+
+    /// Casts a supertype object to this type, throwing when the element is of
+    /// another subtype; use `tryCastFromSuper` to test first.
+    #[wasm_bindgen(js_name = castFromSuper)]
+    pub fn cast_from_super(value: &Association) -> Result<GeneProductRef, ValueFailure> {
+        let handle = value.inner_typed()?;
+        <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::XmlSubtype<
+            biodivine_lib_sbml::constraint::Association,
+        >>::try_cast_from_super(&handle)
+        .map(GeneProductRef::from_rust)
+        .ok_or_else(|| {
+            ValueFailure::new(
+                "",
+                None,
+                "the element is not a `GeneProductRef`; test it with `tryCastFromSuper` first",
+            )
+        })
     }
 
     /// The `cbo_term` attribute.
@@ -2497,6 +3136,18 @@ impl GeneProductRef {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
+    /// The tag name the supertype element is written with.
+    #[wasm_bindgen(js_name = expectedTagName)]
+    pub fn expected_tag_name() -> String {
+        <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::XmlNamedSubtype<biodivine_lib_sbml::constraint::Association>>::expected_tag_name().to_string()
+    }
+
     /// The geneProduct attribute of this <geneProductRef> element.
     #[wasm_bindgen(js_name = getGeneProduct)]
     pub fn get_gene_product(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -2540,6 +3191,20 @@ impl GeneProductRef {
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -2641,6 +3306,24 @@ impl GeneProductRef {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Casts a supertype object to this type, or `None` when the element is of
+    /// another subtype (the checked way to ask "is this really the subtype?").
+    #[wasm_bindgen(js_name = tryCastFromSuper)]
+    pub fn try_cast_from_super(
+        value: &Association,
+    ) -> Result<Option<GeneProductRef>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::XmlSubtype<biodivine_lib_sbml::constraint::Association>>::try_cast_from_super(&value.inner_typed()?).map(GeneProductRef::from_rust))
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<GeneProductRef>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(GeneProductRef::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -2686,6 +3369,12 @@ impl GeneProductRef {
         Ok(())
     }
 
+    /// This object as its supertype class.
+    #[wasm_bindgen(js_name = upcast)]
+    pub fn upcast(&self) -> Result<Association, ValueFailure> {
+        Ok(Association::from_rust(<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::xml::XmlSubtype<biodivine_lib_sbml::constraint::Association>>::upcast(&self.inner_typed()?)))
+    }
+
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
     pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
@@ -2703,14 +3392,19 @@ pub struct Objective {
 
 impl Objective {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::constraint::Objective) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::Objective) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::constraint::Objective as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(
-        &self,
-    ) -> Result<biodivine_lib_sbml::constraint::Objective, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::constraint::Objective, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("Objective")),
@@ -2729,9 +3423,29 @@ impl Objective {
 #[wasm_bindgen]
 impl Objective {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -2810,6 +3524,12 @@ impl Objective {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The listOfFluxObjectives child of this <objective> element, as a list of FluxObjective.
     #[wasm_bindgen(js_name = getFluxObjectivesList)]
     pub fn get_flux_objectives_list(&self) -> Result<Option<FluxObjectiveList>, ValueFailure> {
@@ -2851,6 +3571,20 @@ impl Objective {
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -2959,6 +3693,15 @@ impl Objective {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<Objective>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Objective::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -3020,6 +3763,26 @@ pub struct Or {
 }
 
 impl Or {
+    /// Wraps a library handle.
+    pub fn from_rust(inner: biodivine_lib_sbml::constraint::Or) -> Self {
+        Self { inner: Some(inner) }
+    }
+
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::constraint::Or as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
+    /// The library handle, cloned, or the failure of a freed object.
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::constraint::Or, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("Or")),
+        }
+    }
+
     /// The library handle, or the failure of a freed object.
     fn this(&self) -> Result<&biodivine_lib_sbml::constraint::Or, ValueFailure> {
         match &self.inner {
@@ -3032,9 +3795,30 @@ impl Or {
 #[wasm_bindgen]
 impl Or {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
+            .to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -3054,6 +3838,38 @@ impl Or {
             ),
         );
         Ok(())
+    }
+
+    /// The operands of this <or> element, as a list of Association.
+    ///
+    /// An <or> relates two or more associations (rule fbc-21103), and the specification writes them as its direct child elements, whatever their kind: a list over the <or> itself is the whole content model, the same view the three operand accessors of GeneProductAssociation hand out for the single operand of the association. Each item is one operand, and try_cast_from_super on it says which of the three kinds it is; the operands of a nested operator are reached the same way from the cast of that item.
+    #[wasm_bindgen]
+    pub fn associations(&self) -> Result<Vec<Association>, ValueFailure> {
+        Ok(self
+            .this()?
+            .associations()
+            .as_vec()
+            .into_iter()
+            .map(Association::from_rust)
+            .collect())
+    }
+
+    /// Casts a supertype object to this type, throwing when the element is of
+    /// another subtype; use `tryCastFromSuper` to test first.
+    #[wasm_bindgen(js_name = castFromSuper)]
+    pub fn cast_from_super(value: &Association) -> Result<Or, ValueFailure> {
+        let handle = value.inner_typed()?;
+        <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::XmlSubtype<
+            biodivine_lib_sbml::constraint::Association,
+        >>::try_cast_from_super(&handle)
+        .map(Or::from_rust)
+        .ok_or_else(|| {
+            ValueFailure::new(
+                "",
+                None,
+                "the element is not a `Or`; test it with `tryCastFromSuper` first",
+            )
+        })
     }
 
     /// The `cbo_term` attribute.
@@ -3133,6 +3949,24 @@ impl Or {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::SbmlObject>::element_names()
+            .iter()
+            .map(|name| name.to_string())
+            .collect()
+    }
+
+    /// The tag name the supertype element is written with.
+    #[wasm_bindgen(js_name = expectedTagName)]
+    pub fn expected_tag_name() -> String {
+        <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::XmlNamedSubtype<
+            biodivine_lib_sbml::constraint::Association,
+        >>::expected_tag_name()
+        .to_string()
+    }
+
     /// The `id` attribute.
     #[wasm_bindgen(js_name = getId)]
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -3185,6 +4019,24 @@ impl Or {
             ),
         );
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(
+            <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::SbmlObject>::is_element(
+                &value,
+            ),
+        )
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -3341,6 +4193,27 @@ impl Or {
         )
     }
 
+    /// Casts a supertype object to this type, or `None` when the element is of
+    /// another subtype (the checked way to ask "is this really the subtype?").
+    #[wasm_bindgen(js_name = tryCastFromSuper)]
+    pub fn try_cast_from_super(value: &Association) -> Result<Option<Or>, ValueFailure> {
+        Ok(
+            <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::constraint::Association,
+            >>::try_cast_from_super(&value.inner_typed()?)
+            .map(Or::from_rust),
+        )
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<Or>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Or::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -3401,6 +4274,16 @@ impl Or {
             ),
         );
         Ok(())
+    }
+
+    /// This object as its supertype class.
+    #[wasm_bindgen(js_name = upcast)]
+    pub fn upcast(&self) -> Result<Association, ValueFailure> {
+        Ok(Association::from_rust(
+            <biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::constraint::Association,
+            >>::upcast(&self.inner_typed()?),
+        ))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.

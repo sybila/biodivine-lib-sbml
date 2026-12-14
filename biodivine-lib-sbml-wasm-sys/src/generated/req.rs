@@ -29,12 +29,19 @@ pub struct ChangedMath {
 
 impl ChangedMath {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::req::ChangedMath) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::req::ChangedMath) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::req::ChangedMath as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(&self) -> Result<biodivine_lib_sbml::req::ChangedMath, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::req::ChangedMath, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("ChangedMath")),
@@ -53,9 +60,30 @@ impl ChangedMath {
 #[wasm_bindgen]
 impl ChangedMath {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::req::ChangedMath as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
+            .to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::req::ChangedMath as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::req::ChangedMath as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -170,6 +198,12 @@ impl ChangedMath {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::req::ChangedMath as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The id attribute of this <changedMath> element: the identifier of the statement.
     ///
     /// It is an SId of the containing model and carries no mathematical meaning; the specification
@@ -213,6 +247,20 @@ impl ChangedMath {
             ),
         );
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::req::ChangedMath as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::req::ChangedMath as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -354,6 +402,15 @@ impl ChangedMath {
                 self.this()?,
             ),
         )
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<ChangedMath>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::req::ChangedMath as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(ChangedMath::from_rust))
     }
 
     /// The `uncertainties` list, as a `UncertaintyList`.

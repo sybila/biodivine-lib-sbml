@@ -29,14 +29,19 @@ pub struct DistribInput {
 
 impl DistribInput {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::distrib::DistribInput) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::distrib::DistribInput) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::distrib::DistribInput as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(
-        &self,
-    ) -> Result<biodivine_lib_sbml::distrib::DistribInput, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::distrib::DistribInput, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("DistribInput")),
@@ -55,9 +60,29 @@ impl DistribInput {
 #[wasm_bindgen]
 impl DistribInput {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -122,6 +147,12 @@ impl DistribInput {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The distrib:id attribute: the identifier the UncertML payload of the enclosing
     /// <distrib:drawFromDistribution> refers to.
     ///
@@ -178,6 +209,20 @@ impl DistribInput {
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -287,6 +332,15 @@ impl DistribInput {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<DistribInput>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::DistribInput as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(DistribInput::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -349,17 +403,27 @@ pub struct DrawFromDistribution {
 
 impl DrawFromDistribution {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::distrib::DrawFromDistribution) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::distrib::DrawFromDistribution) -> Self {
         Self { inner: Some(inner) }
     }
 
     /// Wraps a library element handle.
-    pub(crate) fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
         Self::from_rust(
             <biodivine_lib_sbml::distrib::DrawFromDistribution as From<
                 biodivine_lib_sbml::xml::XmlElement,
             >>::from(element),
         )
+    }
+
+    /// The library handle, cloned, or the failure of a freed object.
+    pub fn inner_typed(
+        &self,
+    ) -> Result<biodivine_lib_sbml::distrib::DrawFromDistribution, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("DrawFromDistribution")),
+        }
     }
 
     /// The library handle, or the failure of a freed object.
@@ -374,9 +438,28 @@ impl DrawFromDistribution {
 #[wasm_bindgen]
 impl DrawFromDistribution {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -465,6 +548,12 @@ impl DrawFromDistribution {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The `id` attribute.
     #[wasm_bindgen(js_name = getId)]
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -494,6 +583,20 @@ impl DrawFromDistribution {
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -534,6 +637,22 @@ impl DrawFromDistribution {
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::notes(self.this()?));
         Ok(())
+    }
+
+    /// The UncertML payload of this element: the child elements in a namespace that is neither the
+    /// SBML core namespace nor the Distributions namespace.
+    ///
+    /// The vector is empty for an element that carries no payload, and it holds the payload root
+    /// (<UncertML>, or the distribution element directly) otherwise. The elements are raw XML: the
+    /// crate does not interpret them.
+    #[wasm_bindgen]
+    pub fn payload(&self) -> Result<Vec<crate::element::XmlElement>, ValueFailure> {
+        Ok(self
+            .this()?
+            .payload()
+            .into_iter()
+            .map(crate::element::XmlElement::from_rust)
+            .collect())
     }
 
     /// The `replaced_by` child element.
@@ -593,6 +712,15 @@ impl DrawFromDistribution {
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<DrawFromDistribution>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::DrawFromDistribution as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(DrawFromDistribution::from_rust))
     }
 
     /// The `uncertainties` list, as a `UncertaintyList`.
@@ -656,6 +784,28 @@ pub struct UncertParameter {
 }
 
 impl UncertParameter {
+    /// Wraps a library handle.
+    pub fn from_rust(inner: biodivine_lib_sbml::distrib::UncertParameter) -> Self {
+        Self { inner: Some(inner) }
+    }
+
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::distrib::UncertParameter as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
+    /// The library handle, cloned, or the failure of a freed object.
+    pub fn inner_typed(
+        &self,
+    ) -> Result<biodivine_lib_sbml::distrib::UncertParameter, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("UncertParameter")),
+        }
+    }
+
     /// The library handle, or the failure of a freed object.
     fn this(&self) -> Result<&biodivine_lib_sbml::distrib::UncertParameter, ValueFailure> {
         match &self.inner {
@@ -668,9 +818,28 @@ impl UncertParameter {
 #[wasm_bindgen]
 impl UncertParameter {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -683,6 +852,24 @@ impl UncertParameter {
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
         Ok(())
+    }
+
+    /// Casts a supertype object to this type, throwing when the element is of
+    /// another subtype; use `tryCastFromSuper` to test first.
+    #[wasm_bindgen(js_name = castFromSuper)]
+    pub fn cast_from_super(value: &UncertStatistic) -> Result<UncertParameter, ValueFailure> {
+        let handle = value.inner_typed()?;
+        <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::XmlSubtype<
+            biodivine_lib_sbml::distrib::UncertStatistic,
+        >>::try_cast_from_super(&handle)
+        .map(UncertParameter::from_rust)
+        .ok_or_else(|| {
+            ValueFailure::new(
+                "",
+                None,
+                "the element is not a `UncertParameter`; test it with `tryCastFromSuper` first",
+            )
+        })
     }
 
     /// The `cbo_term` attribute.
@@ -754,6 +941,21 @@ impl UncertParameter {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
+    /// The tag name the supertype element is written with.
+    #[wasm_bindgen(js_name = expectedTagName)]
+    pub fn expected_tag_name() -> String {
+        <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::XmlNamedSubtype<
+            biodivine_lib_sbml::distrib::UncertStatistic,
+        >>::expected_tag_name()
+        .to_string()
+    }
+
     /// The distrib:id attribute: an identifier for the statistic, in the package’s identifier
     /// space.
     ///
@@ -792,6 +994,13 @@ impl UncertParameter {
         Ok(())
     }
 
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
     /// The distrib:type attribute: which statistic this element defines.
     ///
     /// The value is an UncertKind: one of the ten single-value kinds (mean, median, mode,
@@ -813,6 +1022,13 @@ impl UncertParameter {
     #[wasm_bindgen(js_name = clearKind)]
     pub fn clear_kind(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.kind())
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The math child of this element: the MathML formula that defines the distribution.
@@ -945,6 +1161,29 @@ impl UncertParameter {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Casts a supertype object to this type, or `None` when the element is of
+    /// another subtype (the checked way to ask "is this really the subtype?").
+    #[wasm_bindgen(js_name = tryCastFromSuper)]
+    pub fn try_cast_from_super(
+        value: &UncertStatistic,
+    ) -> Result<Option<UncertParameter>, ValueFailure> {
+        Ok(
+            <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::distrib::UncertStatistic,
+            >>::try_cast_from_super(&value.inner_typed()?)
+            .map(UncertParameter::from_rust),
+        )
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<UncertParameter>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(UncertParameter::from_rust))
+    }
+
     /// The distrib:listOfUncertParameters child, as a list of UncertStatistic.
     ///
     /// A distribution or externalParameter statistic is defined by its parameters, and this is
@@ -1037,6 +1276,16 @@ impl UncertParameter {
         crate::class_macro::prop_clear(&self.this()?.units())
     }
 
+    /// This object as its supertype class.
+    #[wasm_bindgen(js_name = upcast)]
+    pub fn upcast(&self) -> Result<UncertStatistic, ValueFailure> {
+        Ok(UncertStatistic::from_rust(
+            <biodivine_lib_sbml::distrib::UncertParameter as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::distrib::UncertStatistic,
+            >>::upcast(&self.inner_typed()?),
+        ))
+    }
+
     /// The distrib:value attribute: the number the statistic equals.
     ///
     /// It is a double (rule distrib-20306), and it may not be combined with
@@ -1088,6 +1337,26 @@ pub struct UncertSpan {
 }
 
 impl UncertSpan {
+    /// Wraps a library handle.
+    pub fn from_rust(inner: biodivine_lib_sbml::distrib::UncertSpan) -> Self {
+        Self { inner: Some(inner) }
+    }
+
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::distrib::UncertSpan as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
+    /// The library handle, cloned, or the failure of a freed object.
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::distrib::UncertSpan, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("UncertSpan")),
+        }
+    }
+
     /// The library handle, or the failure of a freed object.
     fn this(&self) -> Result<&biodivine_lib_sbml::distrib::UncertSpan, ValueFailure> {
         match &self.inner {
@@ -1100,9 +1369,29 @@ impl UncertSpan {
 #[wasm_bindgen]
 impl UncertSpan {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -1115,6 +1404,24 @@ impl UncertSpan {
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
         Ok(())
+    }
+
+    /// Casts a supertype object to this type, throwing when the element is of
+    /// another subtype; use `tryCastFromSuper` to test first.
+    #[wasm_bindgen(js_name = castFromSuper)]
+    pub fn cast_from_super(value: &UncertStatistic) -> Result<UncertSpan, ValueFailure> {
+        let handle = value.inner_typed()?;
+        <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::XmlSubtype<
+            biodivine_lib_sbml::distrib::UncertStatistic,
+        >>::try_cast_from_super(&handle)
+        .map(UncertSpan::from_rust)
+        .ok_or_else(|| {
+            ValueFailure::new(
+                "",
+                None,
+                "the element is not a `UncertSpan`; test it with `tryCastFromSuper` first",
+            )
+        })
     }
 
     /// The `cbo_term` attribute.
@@ -1195,6 +1502,21 @@ impl UncertSpan {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
+    /// The tag name the supertype element is written with.
+    #[wasm_bindgen(js_name = expectedTagName)]
+    pub fn expected_tag_name() -> String {
+        <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::XmlNamedSubtype<
+            biodivine_lib_sbml::distrib::UncertStatistic,
+        >>::expected_tag_name()
+        .to_string()
+    }
+
     /// The distrib:id attribute, in the identifier space of the package (rules distrib-10301
     /// and distrib-10302).
     #[wasm_bindgen(js_name = getId)]
@@ -1238,6 +1560,13 @@ impl UncertSpan {
         Ok(())
     }
 
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
     /// The distrib:type attribute: which span statistic this element defines.
     ///
     /// The permitted values are confidenceInterval, credibleInterval, interquartileRange,
@@ -1254,6 +1583,13 @@ impl UncertSpan {
     #[wasm_bindgen(js_name = clearKind)]
     pub fn clear_kind(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.kind())
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The math child of this element: the MathML formula that defines the distribution the span
@@ -1422,6 +1758,29 @@ impl UncertSpan {
         )
     }
 
+    /// Casts a supertype object to this type, or `None` when the element is of
+    /// another subtype (the checked way to ask "is this really the subtype?").
+    #[wasm_bindgen(js_name = tryCastFromSuper)]
+    pub fn try_cast_from_super(
+        value: &UncertStatistic,
+    ) -> Result<Option<UncertSpan>, ValueFailure> {
+        Ok(
+            <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::distrib::UncertStatistic,
+            >>::try_cast_from_super(&value.inner_typed()?)
+            .map(UncertSpan::from_rust),
+        )
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<UncertSpan>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(UncertSpan::from_rust))
+    }
+
     /// The distrib:listOfUncertParameters child inherited from UncertParameter, as a list of
     /// UncertStatistic.
     ///
@@ -1504,6 +1863,16 @@ impl UncertSpan {
     #[wasm_bindgen(js_name = clearUnits)]
     pub fn clear_units(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.units())
+    }
+
+    /// This object as its supertype class.
+    #[wasm_bindgen(js_name = upcast)]
+    pub fn upcast(&self) -> Result<UncertStatistic, ValueFailure> {
+        Ok(UncertStatistic::from_rust(
+            <biodivine_lib_sbml::distrib::UncertSpan as biodivine_lib_sbml::xml::XmlSubtype<
+                biodivine_lib_sbml::distrib::UncertStatistic,
+            >>::upcast(&self.inner_typed()?),
+        ))
     }
 
     /// The distrib:value attribute inherited from UncertParameter.
@@ -1616,12 +1985,19 @@ pub struct UncertStatistic {
 
 impl UncertStatistic {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::distrib::UncertStatistic) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::distrib::UncertStatistic) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::distrib::UncertStatistic as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(
+    pub fn inner_typed(
         &self,
     ) -> Result<biodivine_lib_sbml::distrib::UncertStatistic, ValueFailure> {
         match &self.inner {
@@ -1642,9 +2018,57 @@ impl UncertStatistic {
 #[wasm_bindgen]
 impl UncertStatistic {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::distrib::UncertStatistic as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::distrib::UncertStatistic as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::distrib::UncertStatistic as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE.map(|value| value.to_string())
+    }
+
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::distrib::UncertStatistic as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::distrib::UncertStatistic as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::UncertStatistic as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<UncertStatistic>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::UncertStatistic as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(UncertStatistic::from_rust))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
@@ -1664,21 +2088,19 @@ pub struct Uncertainty {
 
 impl Uncertainty {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::distrib::Uncertainty) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::distrib::Uncertainty) -> Self {
         Self { inner: Some(inner) }
     }
 
     /// Wraps a library element handle.
-    pub(crate) fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
         Self::from_rust(<biodivine_lib_sbml::distrib::Uncertainty as From<
             biodivine_lib_sbml::xml::XmlElement,
         >>::from(element))
     }
 
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(
-        &self,
-    ) -> Result<biodivine_lib_sbml::distrib::Uncertainty, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::distrib::Uncertainty, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("Uncertainty")),
@@ -1697,9 +2119,29 @@ impl Uncertainty {
 #[wasm_bindgen]
 impl Uncertainty {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -1764,6 +2206,12 @@ impl Uncertainty {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The distrib:id attribute: an identifier for this set of measures, in the identifier space of
     /// the package (rules distrib-10301 and distrib-10302). The identifier has no mathematical
     /// meaning.
@@ -1806,6 +2254,20 @@ impl Uncertainty {
             ),
         );
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -1869,6 +2331,19 @@ impl Uncertainty {
         Ok(())
     }
 
+    /// Appends value to this element as its last child.
+    ///
+    /// The crate’s other lists are edited through the list they return; this one has no container
+    /// element of its own, so the append is a method. The element becomes the last child of the
+    /// uncertainty, after any notes or annotation child the document already has.
+    ///
+    /// Panics if value belongs to another document than this element.
+    #[wasm_bindgen]
+    pub fn push_uncert_statistic(&self, value: &UncertStatistic) -> Result<(), ValueFailure> {
+        self.this()?.push_uncert_statistic(value.inner_typed()?);
+        Ok(())
+    }
+
     /// The `replaced_by` child element.
     #[wasm_bindgen(js_name = getReplacedBy)]
     pub fn get_replaced_by(&self) -> Result<Option<ReplacedBy>, ValueFailure> {
@@ -1928,6 +2403,15 @@ impl Uncertainty {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
 
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<Uncertainty>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::distrib::Uncertainty as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Uncertainty::from_rust))
+    }
+
     /// The distrib:listOfUncertParameters child, as a list of UncertStatistic.
     ///
     /// This is the container shape of the statistics; see the type documentation for how it relates
@@ -1951,6 +2435,23 @@ impl Uncertainty {
     pub fn clear_uncert_parameters_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&self.this()?.uncert_parameters());
         Ok(())
+    }
+
+    /// The statistics written as direct children of this element, in document order.
+    ///
+    /// The vector holds the <distrib:uncertParameter> and <distrib:uncertSpan> children and
+    /// nothing else, so notes, annotation and the container of the other shape are not in it.
+    /// An item is an UncertParameter or an
+    /// UncertSpan; try_downcast says which, and
+    /// try_downcast::<UncertParameter> is true for both, because a span is a parameter.
+    #[wasm_bindgen]
+    pub fn uncert_statistics(&self) -> Result<Vec<UncertStatistic>, ValueFailure> {
+        Ok(self
+            .this()?
+            .uncert_statistics()
+            .into_iter()
+            .map(UncertStatistic::from_rust)
+            .collect())
     }
 
     /// The `uncertainties` list, as a `UncertaintyList`.

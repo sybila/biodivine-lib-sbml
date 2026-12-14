@@ -6,8 +6,9 @@
 //! shows and repairs for broken documents), its position in the tree, its serialisation, and the
 //! structural [`path`](XmlElement::path) that addresses it from the root.
 //!
-//! [`typed`](XmlElement::typed) dispatches an element to its typed class; the dispatch table is
-//! generated in task A2, and until it lands `typed()` answers `undefined` for every element.
+//! [`typed`](XmlElement::typed) dispatches an element to its typed class through the generated
+//! dispatch table (`src/generated/dispatch.rs`, workbench spec section 5.2); an element no typed
+//! class matches stays with this generic wrapper (`typed()` answers `undefined`).
 
 use biodivine_lib_xml_dom::{Namespace, QualifiedName};
 use wasm_bindgen::prelude::*;
@@ -28,7 +29,7 @@ pub struct XmlElement {
 
 impl XmlElement {
     /// Wraps a library element handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::xml::XmlElement) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::xml::XmlElement) -> Self {
         Self { inner: Some(inner) }
     }
 
@@ -40,8 +41,8 @@ impl XmlElement {
         }
     }
 
-    /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn rust(&self) -> Result<biodivine_lib_sbml::xml::XmlElement, ValueFailure> {
+    /// The library handle, or the failure of a freed object.
+    pub fn rust(&self) -> Result<biodivine_lib_sbml::xml::XmlElement, ValueFailure> {
         Ok(self.this()?.clone())
     }
 
@@ -261,14 +262,16 @@ impl XmlElement {
     }
 
     /// The typed class of this element (`Species`, `Reaction`, ...), or `undefined` when the
-    /// element is not a typed object, and — until the dispatch table of task A2 lands — for every
-    /// element.
+    /// element is not a typed object: a render-package element, a `<listOf*>` container, a
+    /// fabricated tag — those stay with this generic wrapper.
+    ///
+    /// The dispatch table is generated (`src/generated/dispatch.rs`, workbench spec section 5.2):
+    /// the library's own identity check (`SbmlObject::matches_element`) applied most-specific
+    /// first, so a `<layout:curveSegment xsi:type="CubicBezier">` answers the `CubicBezier`
+    /// class and a `<rateRule>` the `RateRule` class, never their supertypes.
     #[wasm_bindgen]
-    pub fn typed(&self) -> JsValue {
-        // Task A2 generates `dispatch.rs`: given an element, the typed class for its tag and
-        // namespace. Until it exists there is no table to consult, and answering `undefined` (the
-        // same answer an untyped element gets) is the honest one.
-        JsValue::UNDEFINED
+    pub fn typed(&self) -> Result<JsValue, ValueFailure> {
+        Ok(crate::generated::dispatch::dispatch(&self.rust()?).unwrap_or(JsValue::UNDEFINED))
     }
 }
 

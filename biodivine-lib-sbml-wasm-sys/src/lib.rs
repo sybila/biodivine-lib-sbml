@@ -22,8 +22,10 @@
 //!   * [`values`] — how an attribute value crosses the boundary (`WasmValue`);
 //!   * [`error`] — the error translation (`SbmlValueError`, the use-after-free throw);
 //!   * [`class_macro`] — the shared members of every generated wrapper class;
-//!   * `generated` — the generated wrapper classes, one file per library module, from
-//!     `scripts/gen_wasm_wrappers.py`. Never edit them by hand.
+//!   * `generated` — the generated wrapper classes, one file per library module, plus the
+//!     dispatch table (`dispatch.rs`, the typed class of a generic element) and the manifest
+//!     (`manifest.rs`, `sbmlManifest()`), from `scripts/gen_wasm_wrappers.py`. Never edit them
+//!     by hand.
 //!
 //! # The failure model
 //!
@@ -48,6 +50,7 @@ pub mod values;
 pub use crate::document::SbmlDocument;
 pub use crate::element::XmlElement;
 pub use crate::error::ValueFailure;
+pub use crate::generated::manifest::sbml_manifest;
 pub use crate::validation::{RuleInfo, SbmlIssue};
 
 /// Installs the panic hook of the workbench's failure model.
