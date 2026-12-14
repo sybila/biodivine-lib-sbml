@@ -30,14 +30,19 @@ pub struct Dimension {
 
 impl Dimension {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::arrays::Dimension) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::arrays::Dimension) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::arrays::Dimension as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(
-        &self,
-    ) -> Result<biodivine_lib_sbml::arrays::Dimension, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::arrays::Dimension, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("Dimension")),
@@ -56,9 +61,30 @@ impl Dimension {
 #[wasm_bindgen]
 impl Dimension {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::arrays::Dimension as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
+            .to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::arrays::Dimension as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::arrays::Dimension as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -175,6 +201,12 @@ impl Dimension {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::arrays::Dimension as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
+    }
+
     /// The arrays:id attribute: an optional identifier for the axis, usable in a formula.
     ///
     /// Rule arrays-20202 permits it, and rule arrays-20307 is what lets an index’s formula name it:
@@ -219,6 +251,20 @@ impl Dimension {
             ),
         );
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(<biodivine_lib_sbml::arrays::Dimension as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::arrays::Dimension as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -379,6 +425,15 @@ impl Dimension {
         crate::class_macro::prop_clear(&self.this()?.size())
     }
 
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<Dimension>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::arrays::Dimension as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Dimension::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -447,12 +502,19 @@ pub struct Index {
 
 impl Index {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::arrays::Index) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::arrays::Index) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::arrays::Index as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(&self) -> Result<biodivine_lib_sbml::arrays::Index, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::arrays::Index, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("Index")),
@@ -471,9 +533,30 @@ impl Index {
 #[wasm_bindgen]
 impl Index {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::arrays::Index as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
+            .to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::arrays::Index as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::arrays::Index as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -597,6 +680,15 @@ impl Index {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::arrays::Index as biodivine_lib_sbml::xml::SbmlObject>::element_names()
+            .iter()
+            .map(|name| name.to_string())
+            .collect()
+    }
+
     /// The arrays:id attribute: an optional identifier for the index itself (rule arrays-20302).
     #[wasm_bindgen(js_name = getId)]
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -636,6 +728,24 @@ impl Index {
             ),
         );
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(
+            <biodivine_lib_sbml::arrays::Index as biodivine_lib_sbml::xml::SbmlObject>::is_element(
+                &value,
+            ),
+        )
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::arrays::Index as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The math child: the formula that computes the position along this axis.
@@ -845,6 +955,15 @@ impl Index {
                 self.this()?,
             ),
         )
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<Index>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::arrays::Index as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Index::from_rust))
     }
 
     /// The `uncertainties` list, as a `UncertaintyList`.

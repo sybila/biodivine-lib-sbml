@@ -7,7 +7,7 @@ The generator consumes the *same* inventory as the Python wrappers: it imports
 the way it fails the Python gates, and the two layers can never disagree about what the public
 surface is. The Python layer's behaviour is untouched: this script only imports its scripts.
 
-What is generated (workbench spec, task A1):
+What is generated (workbench spec, tasks A1 and A2):
 
   * one `#[wasm_bindgen]` class per `#[sbml_object]` wrapper type of the library, with the
     flattened accessors of section 5.1: a property becomes `getFoo()` / `setFoo(value)` /
@@ -15,15 +15,18 @@ What is generated (workbench spec, task A1):
     `FooList` class (the `sbml_wasm_list!` macro of `src/list.rs`);
   * the shared member implementations live in the hand-written `src/class_macro.rs`; this script
     emits one small method per member that calls a helper, so the failure model is written once;
-  * `BINDINGS.md`: the contract of the layer — the rules, the deferral table of what task A1 does
-    not express yet (and the task that will), and the inventory counts.
+  * the dispatch table (`src/generated/dispatch.rs`): given a generic element, the typed class
+    for its tag and namespace, most specific first, falling back to the generic `XmlElement`;
+  * the manifest (`src/generated/manifest.rs`): `sbmlManifest()`, the section 5.5 schema with
+    the per-member package of origin (`refTargets` is task A4 and is deliberately absent);
+  * `BINDINGS.md`: the contract of the layer — the rules, the deferral table of what is not
+    expressed yet (and the task that will), and the inventory counts.
 
 What is deliberately **not** generated yet, and why (the deferral table in the script): the
-constructors and the identity surface arrive with the dispatch table (A2) and the editing work
-(C4), the casts arrive with the dispatch table (A2), and the infix bridge with A3. A member the
-generator cannot express is *not* silently skipped: it either has a shape here, or it belongs to a
-deferral family with a written reason, or the run fails — the same contract as the Python
-generator.
+constructors and the document-handle plumbing arrive with the editing work (C4), and the infix
+bridge with A3. A member the generator cannot express is *not* silently skipped: it either has a
+shape here, or it belongs to a deferral family with a written reason, or the run fails — the same
+contract as the Python generator.
 
 Usage, from the repository root:
 
@@ -42,6 +45,7 @@ import argparse
 import os
 import re
 import sys
+from dataclasses import dataclass, field
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CRATE_DIR = os.path.dirname(HERE)  # biodivine-lib-sbml-wasm-sys/
@@ -132,6 +136,98 @@ DEFERRALS = {
     ),
 }
 
+#: --------------------------------------------------------------------------------------------
+#: The task A2 tables: the source facts the dispatch table and the manifest are generated from.
+#:
+#: The dispatch table and the manifest need facts the rustdoc inventory does not carry: the
+#: *declared* element identity of every wrapper type (`ELEMENT_NAME`, `ELEMENT_NAMESPACE`,
+#: `XSI_TYPE` live as Rust constants, and rustdoc renders a constant without its value), the
+#: package a package-extended attribute or child belongs to (it is written as an `NS_*` constant
+#: in the accessor body), and the values an enumeration spells (they live in a `Display`
+#: implementation or in `strum` attributes). The Python layer reads the same kind of source fact
+#: (`public_surface.py` marks the wrapper types and reads the inheritance declarations from the
+#: source for exactly this reason), so this generator reads them the same way. Every fact that
+#: cannot be read fails the run: nothing here is allowed to fall back to a guess.
+#: --------------------------------------------------------------------------------------------
+
+#: The library module of a generated class and the package the manifest names it by. Almost every
+#: module is its package; the two exceptions are data with a reason: the library module
+#: `constraint` *is* the `fbc` package (the module page says so), and `math` is the MathML element
+#: layer, which is not an SBML package at all — the manifest names it `mathml`, and a consumer
+#: gates only the SBML package names on package declarations (this crate's `BINDINGS.md`).
+PACKAGE_BY_MODULE = {
+    "core": "core",
+    "layout": "layout",
+    "qual": "qual",
+    "constraint": "fbc",
+    "comp": "comp",
+    "groups": "groups",
+    "multi": "multi",
+    "req": "req",
+    "distrib": "distrib",
+    "arrays": "arrays",
+    "dyn": "dyn",
+    "math": "mathml",
+}
+
+#: The `NS_*` constant a declaration or an accessor body names, and the package it denotes. The
+#: rule is the constant's own name (`NS_QUAL` is the `qual` package) with the two exceptions the
+#: constant's name does not spell: the core namespace and MathML.
+NS_PACKAGE = {
+    "NS_SBML_CORE": "core",
+    "NS_MATHML": "mathml",
+    "NS_QUAL": "qual",
+    "NS_FBC": "fbc",
+    "NS_LAYOUT": "layout",
+    "NS_COMP": "comp",
+    "NS_GROUPS": "groups",
+    "NS_REQ": "req",
+    "NS_MULTI": "multi",
+    "NS_DISTRIB": "distrib",
+    "NS_DYN": "dyn",
+    "NS_ARRAYS": "arrays",
+}
+
+#: The enumeration value types (the enum members of `KNOWN_VALUE_TYPES`): the Rust type name maps
+#: to (library module, manifest type name). The manifest type name is the one
+#: `src/values.rs` spells the type in its error messages, so the manifest and the boundary agree
+#: on the name of every type. `XsiType` is spelled `LayoutXsiType` there because the bare name
+#: collides with the XML Schema instance type in the documentation.
+ENUM_VALUE_TYPES = {
+    "BaseUnit": ("core", "BaseUnit"),
+    "CnType": ("math", "CnType"),
+    "FbcType": ("constraint", "FbcType"),
+    "GroupKind": ("groups", "GroupKind"),
+    "Role": ("layout", "Role"),
+    "XsiType": ("layout", "LayoutXsiType"),
+    "Relation": ("multi", "Relation"),
+    "RepresentationType": ("multi", "RepresentationType"),
+    "BindingStatus": ("multi", "BindingStatus"),
+    "Sign": ("qual", "Sign"),
+    "TransitionInputEffect": ("qual", "TransitionInputEffect"),
+    "TransitionOutputEffect": ("qual", "TransitionOutputEffect"),
+}
+
+#: The `wrapper-accessor` members that stay deferred even in task A2, with the reason and the task
+#: that would pick them up. `--report` lists them; they are *not* silently skipped.
+ACCESSOR_DEFERRALS = {
+    "math::Cn::number_type": (
+        "The convenience getter panics on a malformed `type` attribute (its own documentation "
+        "says so), and the no-panic rule of section 5.1 forbids exposing it. The safe form is "
+        "the `type` property, which the generator already expresses with the checked semantics; "
+        "a caller that wants the missing-means-real default applies it (`?? \"real\"`).",
+        "none",
+    ),
+    "core::AbstractRule::cast": (
+        "The cast returns the `RuleTypes` Rust enum (a sum of the three rule wrappers and an "
+        "`Other` arm), which has no JavaScript value of its own yet. The workbench reaches the "
+        "same answer through the dispatch: `typed()` on a `<rateRule>` element answers the "
+        "`RateRule` class. Binding `RuleTypes` as a tagged value is only worth it when a "
+        "consumer asks for it.",
+        "none",
+    ),
+}
+
 #: The members of a wrapper class whose rule is `sbase` but whose return is not a property or a
 #: child view (`sbml_root`): deferred as one family.
 SBML_ROOT_DEFERRAL = (
@@ -181,6 +277,12 @@ def camel(name: str) -> str:
     return head + "".join(word[:1].upper() + word[1:] for word in rest)
 
 
+def rust_str(value: str) -> str:
+    """A Rust string literal: `repr` would use single quotes, which Rust 2021 rejects."""
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
 def rust_doc_lines(doc: str) -> list[str]:
     """The doc comment of an inventory item as `///` lines (empty when the item has none)."""
     lines = []
@@ -196,16 +298,415 @@ def rust_doc_lines(doc: str) -> list[str]:
     return lines
 
 
+# ---------------------------------------------------------------------------------------------
+# The source facts of task A2 (see the tables above): declared identity, member package, enum
+# values. Every reader here fails loudly: a fact the generator cannot read stops the run.
+# ---------------------------------------------------------------------------------------------
+
+
+def read_text(path: str) -> str:
+    cache = read_text.__dict__.setdefault("cache", {})
+    if path not in cache:
+        with open(path, encoding="utf-8") as handle:
+            cache[path] = handle.read()
+    return cache[path]
+
+
+def rust_files(root: str) -> list[str]:
+    """Every `.rs` file under `root`, in a deterministic order (the walk is cached)."""
+    cache = rust_files.__dict__.setdefault("cache", {})
+    if root not in cache:
+        found = []
+        for directory, dirs, files in os.walk(root):
+            dirs.sort()
+            for name in sorted(files):
+                if name.endswith(".rs"):
+                    found.append(os.path.join(directory, name))
+        cache[root] = sorted(found)
+    return cache[root]
+
+
+@dataclass
+class SbmlObjectDecl:
+    """One `#[sbml_object(..)]` declaration: the identity a wrapper type writes with."""
+
+    type_name: str
+    #: The library module the type is declared in (the first path segment of its rustdoc path).
+    module: str
+    #: The primary element local name.
+    name: str
+    #: Every local name the type recognizes, primary first.
+    names: list[str] = field(default_factory=list)
+    #: The `NS_*` constant of the element's namespace.
+    namespace: str = ""
+    #: The written value of `xsi:type`, when the type is told apart that way.
+    xsi_type: str | None = None
+
+
+def scan_sbml_objects(src_root: str) -> dict[str, SbmlObjectDecl]:
+    """The `#[sbml_object(..)]` declarations of the crate, keyed by the struct's name.
+
+    The declaration may span several lines (a `names = [..]` list does) and is followed by further
+    attributes before the `pub struct`, so the scan looks for the declaration, reads its balanced
+    parentheses, and then finds the next `pub struct` — the same rule `public_surface.py` uses to
+    mark the wrapper types.
+    """
+    declarations: dict[str, SbmlObjectDecl] = {}
+    struct_after = re.compile(r"pub struct ([A-Za-z_0-9]+)")
+    for path in rust_files(src_root):
+        text = read_text(path)
+        position = 0
+        while True:
+            start = text.find("#[sbml_object(", position)
+            if start < 0:
+                break
+            position = start + 1
+            # The balanced close of the declaration's argument list.
+            depth = 0
+            index = text.index("(", start)
+            open_at = index
+            while index < len(text):
+                if text[index] == "(":
+                    depth += 1
+                elif text[index] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                index += 1
+            arguments = text[open_at + 1 : index]
+            found = struct_after.search(text, index)
+            if found is None or found.start() - index > 1200:
+                # A documentation example or a macro expansion, not a declaration of a type of
+                # this crate: the scan skips it (the same rule `public_surface.py` applies when
+                # it marks the wrapper types). A generated class whose real declaration went
+                # unread fails below, when its identity is looked up.
+                continue
+            type_name = found.group(1)
+            name_match = re.search(r'\bname\s*=\s*"([^"]+)"', arguments)
+            names_match = re.search(r"\bnames\s*=\s*\[(.*?)\]", arguments, re.S)
+            namespace_match = re.search(r"\bnamespace\s*=\s*(NS_[A-Z_]+)", arguments)
+            xsi_match = re.search(r'\bxsi_type\s*=\s*"([^"]+)"', arguments)
+            names = re.findall(r'"([^"]+)"', names_match.group(1)) if names_match else []
+            primary = name_match.group(1) if name_match else (names[0] if names else None)
+            if (
+                primary is None
+                or namespace_match is None
+                # A declaration that does not name a plain `NS_*` constant is a documentation
+                # example (the trait's own docs build one with a path expression); the scan skips
+                # it, and a generated class whose real declaration went unread fails when its
+                # identity is looked up.
+                or namespace_match.group(1) not in NS_PACKAGE
+            ):
+                continue
+            if not names:
+                names = [primary]
+            elif primary not in names:
+                names = [primary, *names]
+            declarations[type_name] = SbmlObjectDecl(
+                type_name=type_name,
+                module="",
+                name=primary,
+                names=names,
+                namespace=namespace_match.group(1),
+                xsi_type=xsi_match.group(1) if xsi_match else None,
+            )
+    return declarations
+
+
+def fn_bodies(text: str, fn_name: str) -> list[str]:
+    """The bodies of every `fn <fn_name>(` in `text`, brace-matched (bodies are small accessors)."""
+    bodies = []
+    for match in re.finditer(rf"\b(?:pub )?fn {re.escape(fn_name)}\(", text):
+        start = text.index("{", match.end())
+        depth = 0
+        index = start
+        while index < len(text):
+            if text[index] == "{":
+                depth += 1
+            elif text[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            index += 1
+        body = text[start + 1 : index]
+        if len(body) > 4000:
+            raise SystemExit(
+                f"a `fn {fn_name}` body of {len(body)} characters is not an accessor; "
+                "the brace matching lost the plot"
+            )
+        bodies.append(body)
+    return bodies
+
+
+def impl_blocks(text: str, type_name: str) -> list[str]:
+    """The bodies of the inherent `impl <Type>` blocks of one type (not trait implementations)."""
+    blocks = []
+    for match in re.finditer(rf"\bimpl\s+{re.escape(type_name)}\s*\{{", text):
+        start = text.index("{", match.start())
+        depth = 0
+        index = start
+        while index < len(text):
+            if text[index] == "{":
+                depth += 1
+            elif text[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            index += 1
+        blocks.append(text[start + 1 : index])
+    return blocks
+
+
+def trait_block(text: str, trait_name: str) -> str | None:
+    """The body of `pub trait <Name> { .. }`, when the text declares it."""
+    match = re.search(rf"\bpub trait {re.escape(trait_name)}\b[^{{]*\{{", text)
+    if match is None:
+        return None
+    start = text.index("{", match.start())
+    depth = 0
+    index = start
+    while index < len(text):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        index += 1
+    return text[start + 1 : index]
+
+
+#: The helper calls an accessor body can be built from, and what they say: the document name of
+#: the attribute or child element, and the `NS_*` constant of the package it belongs to (when the
+#: call names one). The order matters only for reporting; every pattern is tried on every body.
+BODY_PATTERNS = (
+    re.compile(
+        r'\b(?:optional|required)_package_(?:child_spelled|child|property)\(\s*"([^"]+)"'
+        r'(?:\s*,\s*&\[[^\]]*\])?\s*,\s*(?:[A-Za-z_0-9]+::)*(NS_[A-Z_]+)'
+    ),
+    re.compile(r'\b(?:optional|required)_sbml_(?:child|property)\(\s*"([^"]+)"'),
+    re.compile(
+        r'\b(?:optional|required)_(?:math|html|xml)_child(?:_spelled)?\(\s*"([^"]+)"'
+    ),
+    re.compile(
+        r'\b(?:Optional|Required)(?:Sbml|Xml)?(?:Property|Child)::new\(\s*[^,]+,\s*"([^"]+)"'
+        r'(?:\s*,\s*(?:[A-Za-z_0-9]+::)*(NS_[A-Z_]+))?'
+    ),
+)
+
+
+def member_facts(
+    src_root: str, type_name: str, module: str, accessor: str, impl_trait: str
+) -> tuple[str, str | None]:
+    """The (document name, `NS_*` constant) one accessor writes with, read from its body.
+
+    An inherent accessor is read from the `impl <Type>` blocks of its type in its module; a
+    trait-provided one from the trait's own block (the three traits the layer binds — `SBase`,
+    `SimpleSpeciesReference` and `Rule` — are declared once, and their bodies are the shared ones).
+    The name is the document spelling of the attribute or element; the constant is `None` for a
+    member no package extends (a core attribute, the `notes`/`annotation` children, a MathML
+    property).
+    """
+    if impl_trait:
+        for path in rust_files(src_root):
+            block = trait_block(read_text(path), impl_trait)
+            if block is None:
+                continue
+            bodies = fn_bodies(block, accessor)
+            if len(bodies) == 1:
+                return fact_of(bodies[0], accessor, path)
+            if len(bodies) > 1:
+                raise SystemExit(
+                    f"trait `{impl_trait}` declares `fn {accessor}` more than once in {path}"
+                )
+        raise SystemExit(f"trait `{impl_trait}` does not declare `fn {accessor}`")
+    module_dir = os.path.join(src_root, module)
+    if not os.path.isdir(module_dir):
+        raise SystemExit(f"the library has no module directory `{module}`")
+    # The inherent accessors live in the `impl <Type>` blocks of the type: in its own module in
+    # almost every case, but a package that extends a core type writes an `impl` of its own (the
+    # multi package adds `Ci::representation_type` in its own module), so the whole tree is the
+    # fallback.
+    for search_root in (module_dir, src_root):
+        facts = []
+        for path in rust_files(search_root):
+            text = read_text(path)
+            for block in impl_blocks(text, type_name):
+                for body in fn_bodies(block, accessor):
+                    facts.append((path, *fact_of(body, accessor, path)))
+        if facts:
+            break
+    if not facts:
+        raise SystemExit(
+            f"`impl {type_name}` declares no `fn {accessor}` anywhere in the library"
+        )
+    unique = sorted(set((name, constant or "") for _path, name, constant in facts))
+    if len(unique) > 1:
+        raise SystemExit(
+            f"`fn {accessor}` of `{type_name}` writes more than one name or package: {unique}"
+        )
+    name, constant = unique[0]
+    return name, constant or None
+
+
+def fact_of(body: str, accessor: str, path: str) -> tuple[str, str | None]:
+    """The (name, namespace constant) one accessor body writes with."""
+    for pattern in BODY_PATTERNS:
+        match = pattern.search(body)
+        if match is not None:
+            constant = match.group(2) if match.re.groups >= 2 else None
+            return match.group(1), constant
+    raise SystemExit(
+        f"the body of `fn {accessor}` in {path} names no attribute or element the generator "
+        "recognises; teach `BODY_PATTERNS` the helper it uses"
+    )
+
+
+def enum_values(src_root: str, module: str, enum_name: str) -> list[str]:
+    """The values an enumeration spells, as the document writes them.
+
+    Two spellings exist in the library and both are read: the `strum` serialize attributes of the
+    declaration (`BaseUnit`), and the `Enum::Variant => "spelling"` arms of the `Display`
+    (or `name`) implementation (every other enumeration). A file that carries neither fails the
+    run: the manifest must list the values the document spells, not a guess.
+    """
+    module_dir = os.path.join(src_root, module)
+    for path in rust_files(module_dir):
+        text = read_text(path)
+        declaration = re.search(rf"\bpub enum {re.escape(enum_name)}\b", text)
+        if declaration is None:
+            continue
+        # The `strum` spellings of the declaration itself.
+        end = text.find("\n}", declaration.end())
+        block = text[declaration.end() : end if end >= 0 else len(text)]
+        values = re.findall(r'#\[strum\(serialize\s*=\s*"([^"]+)"\)\]', block)
+        if values:
+            return values
+        # The written spellings: every `Enum::Variant => "spelling"` arm in the file, in order.
+        values = []
+        for match in re.finditer(
+            rf'\b{re.escape(enum_name)}::([A-Za-z_0-9]+)\s*=>\s*"([^"]+)"', text
+        ):
+            if match.group(2) not in values:
+                values.append(match.group(2))
+        if not values:
+            raise SystemExit(
+                f"`pub enum {enum_name}` in {path} spells no values (no strum attributes, no "
+                "`Display` arms the generator recognises)"
+            )
+        return values
+    raise SystemExit(f"`pub enum {enum_name}` is not declared in the `{module}` module")
+
+
+
 class MemberPlan:
     """One generated method group: what the generator will emit for one bound member."""
 
     def __init__(self, item: ps.Item, kind: str, detail: dict | None = None):
         self.item = item
-        self.kind = kind  # property | child | list | math-node | math-nodes | element
+        # property | child | list | math-node | math-nodes | element
+        # identity-* | cast-*            (the `SbmlObject` identity surface and the subtype casts)
+        # value-get | value-optional-get | value-set | node-param | class-param | class-list |
+        # class-optional | xml-list | xml-node-list | void
+        #   (the inherent members of the `wrapper-accessor` family, by return/parameter shape)
+        self.kind = kind
         self.detail = detail or {}
 
 
-def plan_member(item: ps.Item, class_names: set[str]) -> MemberPlan | tuple[bool, str]:
+def plan_identity(item: ps.Item, name: str) -> MemberPlan | tuple[bool, str]:
+    """The shape of one member of the `SbmlObject` identity surface (rule `sbml-object-identity`).
+
+    The seven members py-sys generates for every class (`ELEMENT_NAME`, `ELEMENT_NAMESPACE`,
+    `XSI_TYPE`, `element_names`, `matches_element`, `is_element`, `try_from_element`) become the
+    JavaScript surface named in this crate's `BINDINGS.md`: static methods `elementName()`,
+    `elementNamespace()`, `xsiType()`, `elementNames()`, `matchesElement(element)`,
+    `tryFromElement(element)`, and the instance method `isElement()`.
+    """
+    shapes = {
+        "ELEMENT_NAME": ("identity-name", {}),
+        "ELEMENT_NAMESPACE": ("identity-namespace", {}),
+        "XSI_TYPE": ("identity-xsi", {}),
+        "element_names": ("identity-names", {}),
+        "matches_element": ("identity-matches", {}),
+        "is_element": ("identity-is", {}),
+        "try_from_element": ("identity-try-from", {}),
+    }
+    if name not in shapes:
+        raise UnknownMember(item.path, f"unknown identity member `{name}`")
+    kind, detail = shapes[name]
+    return MemberPlan(item, kind, detail)
+
+
+def plan_subtype_cast(item: ps.Item, name: str, supers: dict[str, str]) -> MemberPlan:
+    """The shape of one member of the subtype-cast family (rule `subtype-cast`).
+
+    The concrete supertype is only in the source (`impl XmlSubtype<Super> for Sub`), which is the
+    map `public_surface.read_inheritance` reads; the signatures rustdoc renders name the trait's
+    own type parameters.
+    """
+    sub = item.path.rpartition("::")[0].rpartition("::")[2]
+    if sub not in supers:
+        raise UnknownMember(
+            item.path, f"`{sub}` declares no supertype, so `{name}` has no target"
+        )
+    return MemberPlan(item, f"cast-{name}", {"super": supers[sub]})
+
+
+def plan_accessor(item: ps.Item, class_names: set[str]) -> MemberPlan | tuple[bool, str]:
+    """The shape of one inherent member of the `wrapper-accessor` family, by its signature.
+
+    Task A2 expresses the shapes the workbench needs (the formula and package conveniences the
+    manifest and the editors reach through); the two members that stay deferred are recorded in
+    `ACCESSOR_DEFERRALS` with their reasons.
+    """
+    signature = item.signature
+    name = item.path.rpartition("::")[2]
+    if re.search(r"->\s*Vec<MathNode>", signature):
+        return MemberPlan(item, "math-nodes")
+    if re.search(r"->\s*Vec<XmlElement>", signature):
+        return MemberPlan(item, "xml-node-list")
+    match = re.search(r"->\s*XmlList<([A-Za-z_0-9]+)>", signature)
+    if match is not None and match.group(1) in class_names:
+        return MemberPlan(item, "class-list", {"inner": match.group(1), "source": "xml-list"})
+    match = re.search(r"->\s*Vec<([A-Za-z_0-9]+)>", signature)
+    if match is not None and match.group(1) in class_names:
+        return MemberPlan(item, "class-list", {"inner": match.group(1), "source": "vec"})
+    match = re.search(r"->\s*Option<([A-Za-z_0-9]+)>", signature)
+    if match is not None and match.group(1) in class_names:
+        return MemberPlan(item, "class-optional", {"inner": match.group(1)})
+    value = gw.value_type(signature)
+    if value is not None and value in KNOWN_VALUE_TYPES:
+        return MemberPlan(item, "value-get", {"value": value})
+    match = re.search(r"->\s*Option<([A-Za-z_0-9]+)>", signature)
+    if match is not None and match.group(1) in {"String", "SId", "MetaId", "SboTerm"}:
+        return MemberPlan(item, "value-optional-get", {"value": match.group(1)})
+    if re.search(r"->\s*usize\b", signature):
+        return MemberPlan(item, "value-count")
+    match = re.search(r"->\s*([A-Za-z_0-9]+)\s*$", signature)
+    if match is not None and match.group(1) in {"String", "SId", "MetaId", "SboTerm"}:
+        # A plain value getter (a `ci` symbol, a `cn` payload): the value crosses through its
+        # `WasmValue` implementation like every property value does.
+        return MemberPlan(item, "value-get", {"value": match.group(1)})
+    parameters = gw.parse_parameters(signature) or []
+    if len(parameters) == 1:
+        parameter = parameters[0]
+        parameter_type = parameter.partition(":")[2].strip().lstrip("&").strip()
+        if parameter_type == "str":
+            return MemberPlan(item, "value-set", {"value": "String", "rust": "&str"})
+        if parameter_type in KNOWN_VALUE_TYPES:
+            return MemberPlan(item, "value-set", {"value": parameter_type, "rust": f"&{parameter_type}"})
+        if parameter_type == "MathNode":
+            return MemberPlan(item, "node-param")
+        if parameter_type in class_names:
+            return MemberPlan(item, "class-param", {"inner": parameter_type})
+    if not parameters and "->" not in signature:
+        return MemberPlan(item, "void")
+    raise UnknownMember(item.path, f"cannot read the shape of `{signature}`")
+
+
+def plan_member(
+    item: ps.Item, class_names: set[str], supers: dict[str, str]
+) -> MemberPlan | tuple[bool, str]:
     """The shape of one bound member of a wrapper class.
 
     Returns a [`MemberPlan`], or `(False, reason)` when the member is deferred, or raises
@@ -272,6 +773,17 @@ def plan_member(item: ps.Item, class_names: set[str]) -> MemberPlan | tuple[bool
             return False, SBML_ROOT_DEFERRAL
         raise UnknownMember(item.path, f"cannot read the return of `{signature}`")
 
+    if rule == "sbml-object-identity":
+        return plan_identity(item, name)
+
+    if rule == "subtype-cast":
+        return plan_subtype_cast(item, name, supers)
+
+    if rule == "wrapper-accessor":
+        if item.path in ACCESSOR_DEFERRALS:
+            return False, ACCESSOR_DEFERRALS[item.path]
+        return plan_accessor(item, class_names)
+
     if rule in DEFERRALS:
         reason, task = DEFERRALS[rule]
         return False, (reason, task)
@@ -288,8 +800,46 @@ class UnknownMember(Exception):
         self.reason = reason
 
 
+class ClassInfo:
+    """The generated facts of one wrapper class: identity, module and package, dispatch order."""
+
+    def __init__(self, js_name: str, path: str, decl: SbmlObjectDecl, depth: int):
+        #: The JavaScript class name.
+        self.js_name = js_name
+        #: The rustdoc path of the library type.
+        self.path = path
+        #: The library module of the type (the first path segment).
+        self.module = path.split("::")[0]
+        #: The package the manifest names the class by (`PACKAGE_BY_MODULE`).
+        self.package = PACKAGE_BY_MODULE[self.module]
+        #: The declared identity.
+        self.decl = decl
+        #: How deep the type sits in its subtype chain (leaves are 0): the dispatch order.
+        self.depth = depth
+
+    @property
+    def type_name(self) -> str:
+        """The Rust type name (the last path segment)."""
+        return self.path.rpartition("::")[2]
+
+    @property
+    def namespace_constant(self) -> str:
+        """The `NS_*` constant of the element's namespace."""
+        return self.decl.namespace
+
+    @property
+    def namespace_package(self) -> str:
+        """The package the element namespace denotes (must be in `NS_PACKAGE`)."""
+        if self.decl.namespace not in NS_PACKAGE:
+            raise SystemExit(
+                f"`{self.type_name}` is declared in the namespace `{self.decl.namespace}`, "
+                "which the generator does not know; teach it `NS_PACKAGE`"
+            )
+        return NS_PACKAGE[self.decl.namespace]
+
+
 class WasmGenerator:
-    """Plans and renders the generated layer from the Python inventory."""
+    """Plans and renders the generated layer from the Python inventory and the library source."""
 
     def __init__(self, items: list[ps.Item]):
         self.items = items
@@ -305,6 +855,53 @@ class WasmGenerator:
                     )
                 self.classes[item.path] = name
         self.class_names = set(self.classes.values())
+        #: The subtype-to-supertype map of the crate, read from the same source declarations the
+        #: Python layer reads (rustdoc renders the trait's type parameters, not the concrete
+        #: supertypes).
+        raw_supers = ps.read_inheritance(ps.DEFAULT_SRC)
+        by_type_name = {path.rpartition("::")[2]: path for path in self.classes}
+        self.supers: dict[str, str] = {}  # subtype JS name -> supertype JS name
+        for sub, super_ in raw_supers.items():
+            if sub not in by_type_name:
+                continue  # a subtype of a type the layer does not generate: nothing to cast
+            target = super_.rpartition("::")[2]
+            if target not in by_type_name:
+                raise SystemExit(
+                    f"`{sub}` is a subtype of `{target}`, which the generator does not generate; "
+                    "the cast has no target class"
+                )
+            self.supers[self.classes[by_type_name[sub]]] = self.classes[by_type_name[target]]
+        #: The declared identity of every class, and the per-class facts built from it.
+        declarations = scan_sbml_objects(ps.DEFAULT_SRC)
+        self.info: dict[str, ClassInfo] = {}
+        for path, js_name in self.classes.items():
+            type_name = path.rpartition("::")[2]
+            decl = declarations.get(type_name)
+            if decl is None:
+                raise SystemExit(
+                    f"`{type_name}` is generated but carries no `#[sbml_object(..)]` declaration"
+                )
+            module = path.split("::")[0]
+            decl.module = module
+            if module not in PACKAGE_BY_MODULE:
+                raise SystemExit(
+                    f"the library module `{module}` is not in `PACKAGE_BY_MODULE`; teach the "
+                    "generator which package the manifest names it by"
+                )
+            self.info[js_name] = ClassInfo(js_name, path, decl, 0)
+        #: The subtype depth of every class (leaves 0), from the supertype map; a cycle is a bug
+        #: in the declarations and stops the run.
+        for js_name in self.info:
+            self.info[js_name].depth = self._depth(js_name, set())
+        #: The dispatch order: the most specific class first (a subtype always precedes its
+        #: supertypes), alphabetical inside one depth.
+        self.chain_order = sorted(self.info, key=lambda js: (-self.info[js].depth, js))
+        #: Which classes claim each element tag, in dispatch order.
+        self.tag_claimants: dict[str, list[str]] = {}
+        for js_name in self.chain_order:
+            for tag in self.info[js_name].decl.names:
+                self.tag_claimants.setdefault(tag, []).append(js_name)
+        self._check_tag_claims()
         #: The wrapper types whose derive generated an empty constructor (`new_empty`): the
         #: supertypes without one (a bare `<rule>` is not what a caller wants) are out. A child
         #: get-or-create uses it, which is wider than the library's `XmlDefault` blanket impl
@@ -330,7 +927,44 @@ class WasmGenerator:
         self.list_names: set[str] = set()
         self.unknown: list[tuple[str, str]] = []
         self.expressed = 0
+        #: The (document name, package) of every manifest member, read from the accessor body.
+        self._fact_cache: dict[tuple[str, str, str], tuple[str, str]] = {}
+        #: The values every enumeration used in the manifest spells, by Rust type name.
+        self._enum_cache: dict[str, list[str]] = {}
         self.generate()
+
+    def _depth(self, js_name: str, seen: set[str]) -> int:
+        """The subtype depth: one plus the deepest supertype's, or 0 for a leaf."""
+        if js_name in seen:
+            raise SystemExit(f"the subtype declarations have a cycle at `{js_name}`")
+        super_ = self.supers.get(js_name)
+        if super_ is None:
+            return 0
+        return 1 + self._depth(super_, seen | {js_name})
+
+    def _check_tag_claims(self) -> None:
+        """Every tag may be claimed by several classes only along one subtype chain.
+
+        Two classes that claim the same tag without being related as subtype and supertype would
+        make the dispatch order a coin toss; the run fails so the ambiguity becomes a decision.
+        """
+        ancestors = {}
+        for js_name in self.info:
+            chain = []
+            current = self.supers.get(js_name)
+            while current is not None:
+                chain.append(current)
+                current = self.supers.get(current)
+            ancestors[js_name] = set(chain)
+        for tag, claimants in self.tag_claimants.items():
+            for index, first in enumerate(claimants):
+                for second in claimants[index + 1 :]:
+                    if second not in ancestors[first] and first not in ancestors[second]:
+                        raise SystemExit(
+                            f"the tag `{tag}` is claimed by `{first}` and `{second}`, which are "
+                            "not related as subtype and supertype: the dispatch order would be a "
+                            "guess"
+                        )
 
     def owner(self, path: str) -> str | None:
         owner = path.rpartition("::")[0]
@@ -354,7 +988,7 @@ class WasmGenerator:
             inherent = [it for it in candidates if not it.impl_trait]
             chosen = inherent[0] if inherent else candidates[0]
             try:
-                plan = plan_member(chosen, self.class_names)
+                plan = plan_member(chosen, self.class_names, self.supers)
             except UnknownMember as error:
                 self.unknown.append((error.path, error.reason))
                 continue
@@ -401,6 +1035,49 @@ class WasmGenerator:
         module = class_path.split("::")[0]
         return gw.MODULE_FILES.get(module, f"{module}.rs")[:-3]
 
+    def rust_path_of(self, js_name: str) -> str:
+        """The library path of a class, as the generated code spells it."""
+        path = next(path for path, name in self.classes.items() if name == js_name)
+        return gw.rust_path(path)
+
+    def member_fact(self, plan: MemberPlan, owner: str) -> tuple[str, str]:
+        """The (document name, manifest package) of one manifest member of one class.
+
+        The name is the document spelling the accessor body writes (`"initialAmount"`, not
+        `initial_amount`); the package is the one the body's `NS_*` constant denotes, or — when
+        the body names none — the provenance the member has by declaration: a trait-provided
+        member comes from the core trait (`SBase`, `SimpleSpeciesReference`, `Rule`), an inherent
+        one from the module of its class.
+        """
+        item = plan.item
+        owner_js = self.classes[owner]
+        info = self.info[owner_js]
+        accessor = item.path.rpartition("::")[2]
+        key = (owner, accessor, item.impl_trait)
+        if key not in self._fact_cache:
+            name, constant = member_facts(
+                ps.DEFAULT_SRC, info.type_name, info.module, accessor, item.impl_trait
+            )
+            # The MathML namespace is not a package origin: a `math` child a package introduces
+            # (the required one of a qual `functionTerm`) carries that package, and the MathML
+            # attributes of the MathML element classes carry the package of their class (`mathml`
+            # below), exactly as an unprefixed member does.
+            if constant is not None and constant != "NS_MATHML":
+                package = NS_PACKAGE[constant]
+            elif item.impl_trait:
+                package = "core"
+            else:
+                package = info.package
+            self._fact_cache[key] = (name, package)
+        return self._fact_cache[key]
+
+    def enum_spelling(self, value: str) -> list[str]:
+        """The values an enumeration value type spells, read from the library source."""
+        if value not in self._enum_cache:
+            module, _manifest_name = ENUM_VALUE_TYPES[value]
+            self._enum_cache[value] = enum_values(ps.DEFAULT_SRC, module, value)
+        return self._enum_cache[value]
+
     # -- rendering -------------------------------------------------------------------------------
 
     def render_class(self, path: str) -> str:
@@ -414,38 +1091,33 @@ class WasmGenerator:
         lines.append("}")
         lines.append("")
         lines.append(f"impl {js_name} {{")
-        plans = self.plans[path]
-        is_child_inner = js_name in self.child_inners
-        is_list_item = js_name in self.list_item_names
-        # The wrapping helpers are emitted only for the classes that need them: a typed child
-        # getter wraps an element (`from_library`), a list class wraps its items (`from_rust`),
-        # and a list `push`/`insert` reads an item's library handle (`inner_typed`). An unused
-        # helper is a warning, and this repository is warning-free.
-        if is_child_inner or is_list_item:
-            lines.append("    /// Wraps a library handle.")
-            lines.append(f"    pub(crate) fn from_rust(inner: {gw.rust_path(path)}) -> Self {{")
-            lines.append("        Self { inner: Some(inner) }")
-            lines.append("    }")
-            lines.append("")
-        if is_child_inner:
-            lines.append("    /// Wraps a library element handle.")
-            lines.append(
-                f"    pub(crate) fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {{"
-            )
-            lines.append(
-                f"        Self::from_rust(<{gw.rust_path(path)} as From<biodivine_lib_sbml::xml::XmlElement>>::from(element))"
-            )
-            lines.append("    }")
-            lines.append("")
-        if is_list_item:
-            lines.append("    /// The library handle, cloned, or the failure of a freed object.")
-            lines.append(f"    pub(crate) fn inner_typed(&self) -> Result<{gw.rust_path(path)}, ValueFailure> {{")
-            lines.append("        match &self.inner {")
-            lines.append("            Some(inner) => Ok(inner.clone()),")
-            lines.append(f"            None => Err(ValueFailure::freed(\"{js_name}\")),")
-            lines.append("        }")
-            lines.append("    }")
-            lines.append("")
+        # The three handle helpers every class carries: the dispatch table wraps any element into
+        # any class (`from_library`), the cast and push members read another object's handle
+        # (`inner_typed`), and the lists wrap their items (`from_rust`). They are plain Rust API
+        # (not `#[wasm_bindgen]` methods), so a consumer in Rust can convert without the JS
+        # boundary.
+        lines.append("    /// Wraps a library handle.")
+        lines.append(f"    pub fn from_rust(inner: {gw.rust_path(path)}) -> Self {{")
+        lines.append("        Self { inner: Some(inner) }")
+        lines.append("    }")
+        lines.append("")
+        lines.append("    /// Wraps a library element handle.")
+        lines.append(
+            f"    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {{"
+        )
+        lines.append(
+            f"        Self::from_rust(<{gw.rust_path(path)} as From<biodivine_lib_sbml::xml::XmlElement>>::from(element))"
+        )
+        lines.append("    }")
+        lines.append("")
+        lines.append("    /// The library handle, cloned, or the failure of a freed object.")
+        lines.append(f"    pub fn inner_typed(&self) -> Result<{gw.rust_path(path)}, ValueFailure> {{")
+        lines.append("        match &self.inner {")
+        lines.append("            Some(inner) => Ok(inner.clone()),")
+        lines.append(f"            None => Err(ValueFailure::freed(\"{js_name}\")),")
+        lines.append("        }")
+        lines.append("    }")
+        lines.append("")
         lines.append("    /// The library handle, or the failure of a freed object.")
         lines.append(f"    fn this(&self) -> Result<&{gw.rust_path(path)}, ValueFailure> {{")
         lines.append("        match &self.inner {")
@@ -458,7 +1130,8 @@ class WasmGenerator:
         lines.append("#[wasm_bindgen]")
         lines.append(f"impl {js_name} {{")
         lines.append("    /// Empties the handle. Every method of a freed object fails with the")
-        lines.append("    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).")
+        lines.append("    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,")
+        lines.append("    /// rule 6).")
         lines.append("    pub fn free(&mut self) {")
         lines.append("        self.inner = None;")
         lines.append("    }")
@@ -485,6 +1158,7 @@ class WasmGenerator:
         js_get = f"get{js[0].upper() + js[1:]}"
         js_set = f"set{js[0].upper() + js[1:]}"
         js_clear = f"clear{js[0].upper() + js[1:]}"
+        rust_path = gw.rust_path(item.path.rpartition("::")[0])
         docs = rust_doc_lines(item.doc)
         if plan.kind == "element":
             return docs + [
@@ -496,6 +1170,10 @@ class WasmGenerator:
                 "    ))",
                 "}",
             ]
+        if plan.kind.startswith("identity-"):
+            return self.render_identity(plan, js_name, rust_path, docs)
+        if plan.kind.startswith("cast-"):
+            return self.render_cast(plan, js_name, rust_path, docs)
         if plan.kind == "property":
             required = plan.detail["required"]
             setter = "prop_set_required" if required else "prop_set"
@@ -608,9 +1286,11 @@ class WasmGenerator:
             return lines
         if plan.kind == "math-nodes":
             lines = docs or [f"/// The typed formula nodes of the `{name}` field."]
+            # An accessor that is already plural keeps its name; a singular one gets the `s`.
+            plural = js if js.endswith("s") else f"{js}s"
             lines += [
-                f"#[wasm_bindgen(js_name = {js}s)]",
-                f"pub fn {name}s(&self) -> Result<Vec<crate::math::MathNode>, ValueFailure> {{",
+                f"#[wasm_bindgen(js_name = {plural})]",
+                f"pub fn {name}(&self) -> Result<Vec<crate::math::MathNode>, ValueFailure> {{",
                 f"    Ok({self.call(item)}",
                 "        .into_iter()",
                 "        .map(crate::math::MathNode::from_rust)",
@@ -618,12 +1298,283 @@ class WasmGenerator:
                 "}",
             ]
             return lines
+        if plan.kind in {"value-get", "value-optional-get", "value-count", "value-set"}:
+            return self.render_value_member(plan, js_name, js, docs)
+        if plan.kind in {"class-list", "class-optional", "class-param", "xml-node-list", "node-param", "void"}:
+            return self.render_typed_member(plan, js_name, js, docs)
         raise UnknownMember(item.path, f"cannot render the plan kind `{plan.kind}`")
+
+    def render_identity(self, plan: MemberPlan, js_name: str, rust_path: str, docs: list[str]) -> list[str]:
+        """One member of the `SbmlObject` identity surface (see `plan_identity`)."""
+        kind = plan.kind
+        trait = "<{p} as biodivine_lib_sbml::xml::SbmlObject>".format(p=rust_path)
+        if kind == "identity-name":
+            return (docs or ["/// The primary local name of the element this type stands for."]) + [
+                "#[wasm_bindgen(js_name = elementName)]",
+                f"pub fn identity_element_name() -> String {{",
+                f"    {trait}::ELEMENT_NAME.to_string()",
+                "}",
+            ]
+        if kind == "identity-namespace":
+            return (
+                docs
+                or ["/// The URL of the element namespace this type stands for (the one the crate writes)."]
+            ) + [
+                "#[wasm_bindgen(js_name = elementNamespace)]",
+                f"pub fn identity_element_namespace() -> String {{",
+                f"    {trait}::ELEMENT_NAMESPACE.1.to_string()",
+                "}",
+            ]
+        if kind == "identity-xsi":
+            return (
+                docs
+                or ["/// The written value of `xsi:type` this type is told apart by, when it is."]
+            ) + [
+                "#[wasm_bindgen(js_name = xsiType)]",
+                f"pub fn identity_xsi_type() -> Option<String> {{",
+                f"    {trait}::XSI_TYPE.map(|value| value.to_string())",
+                "}",
+            ]
+        if kind == "identity-names":
+            return (
+                docs or ["/// Every local name this type recognizes, primary first."]
+            ) + [
+                "#[wasm_bindgen(js_name = elementNames)]",
+                f"pub fn identity_element_names() -> Vec<String> {{",
+                f"    {trait}::element_names().iter().map(|name| name.to_string()).collect()",
+                "}",
+            ]
+        if kind == "identity-matches":
+            return (
+                docs
+                or [
+                    "/// Whether an element is an element of this type, by the library's own",
+                    "/// identity check (namespace family, local name and `xsi:type`).",
+                ]
+            ) + [
+                "#[wasm_bindgen(js_name = matchesElement)]",
+                "pub fn matches_element(",
+                "    element: &crate::element::XmlElement,",
+                ") -> Result<bool, ValueFailure> {",
+                f"    Ok({trait}::matches_element(&element.rust()?))",
+                "}",
+            ]
+        if kind == "identity-is":
+            return (
+                docs or ["/// Whether this object really is an instance of its type."]
+            ) + [
+                "#[wasm_bindgen(js_name = isElement)]",
+                "pub fn is_element(&self) -> Result<bool, ValueFailure> {",
+                "    let value = self.inner_typed()?;",
+                f"    Ok({trait}::is_element(&value))",
+                "}",
+            ]
+        if kind == "identity-try-from":
+            return (
+                docs
+                or [
+                    "/// Views an element as this type, checking the identity instead of trusting",
+                    "/// the caller; `None` when the element is of another type.",
+                ]
+            ) + [
+                "#[wasm_bindgen(js_name = tryFromElement)]",
+                "pub fn try_from_element(",
+                "    element: &crate::element::XmlElement,",
+                f") -> Result<Option<{js_name}>, ValueFailure> {{",
+                f"    Ok({trait}::try_from_element(element.rust()?).map({js_name}::from_rust))",
+                "}",
+            ]
+        raise UnknownMember(plan.item.path, f"cannot render the identity kind `{kind}`")
+
+    def render_cast(self, plan: MemberPlan, js_name: str, rust_path: str, docs: list[str]) -> list[str]:
+        """One member of the subtype-cast family (see `plan_subtype_cast`)."""
+        super_js = plan.detail["super"]
+        super_path = self.rust_path_of(super_js)
+        trait = plan.item.impl_trait  # `XmlSubtype` or `XmlNamedSubtype`
+        qualified = "<{p} as biodivine_lib_sbml::xml::{t}<{s}>>".format(
+            p=rust_path, t=trait, s=super_path
+        )
+        if plan.kind == "cast-expected_tag_name":
+            return (
+                docs or ["/// The tag name the supertype element is written with."]
+            ) + [
+                "#[wasm_bindgen(js_name = expectedTagName)]",
+                f"pub fn expected_tag_name() -> String {{",
+                f"    {qualified}::expected_tag_name().to_string()",
+                "}",
+            ]
+        if plan.kind == "cast-try_cast_from_super":
+            return (
+                docs
+                or [
+                    "/// Casts a supertype object to this type, or `None` when the element is of",
+                    "/// another subtype (the checked way to ask \"is this really the subtype?\").",
+                ]
+            ) + [
+                "#[wasm_bindgen(js_name = tryCastFromSuper)]",
+                f"pub fn try_cast_from_super(value: &{super_js}) -> Result<Option<{js_name}>, ValueFailure> {{",
+                f"    Ok({qualified}::try_cast_from_super(&value.inner_typed()?).map({js_name}::from_rust))",
+                "}",
+            ]
+        if plan.kind == "cast-cast_from_super":
+            return (
+                docs
+                or [
+                    "/// Casts a supertype object to this type, throwing when the element is of",
+                    "/// another subtype; use `tryCastFromSuper` to test first.",
+                ]
+            ) + [
+                "#[wasm_bindgen(js_name = castFromSuper)]",
+                f"pub fn cast_from_super(value: &{super_js}) -> Result<{js_name}, ValueFailure> {{",
+                "    let handle = value.inner_typed()?;",
+                f"    {qualified}::try_cast_from_super(&handle)",
+                f"        .map({js_name}::from_rust)",
+                "        .ok_or_else(|| ValueFailure::new(",
+                "            \"\",",
+                "            None,",
+                f"            \"the element is not a `{js_name}`; test it with `tryCastFromSuper` first\",",
+                "        ))",
+                "}",
+            ]
+        if plan.kind == "cast-upcast":
+            return (
+                docs or ["/// This object as its supertype class."]
+            ) + [
+                "#[wasm_bindgen(js_name = upcast)]",
+                f"pub fn upcast(&self) -> Result<{super_js}, ValueFailure> {{",
+                f"    Ok({super_js}::from_rust({qualified}::upcast(&self.inner_typed()?)))",
+                "}",
+            ]
+        raise UnknownMember(plan.item.path, f"cannot render the cast kind `{plan.kind}`")
+
+    def render_value_member(self, plan: MemberPlan, js_name: str, js: str, docs: list[str]) -> list[str]:
+        """The value-shaped `wrapper-accessor` members: plain getters, count and validated setters."""
+        item = plan.item
+        name = item.path.rpartition("::")[2]
+        if plan.kind == "value-get":
+            value = plan.detail["value"]
+            return (docs or [f"/// The `{name}` value, as the type crosses the boundary."]) + [
+                "#[wasm_bindgen]",
+                f"pub fn {name}(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {{",
+                f"    Ok(<{value_type_path(value)} as crate::values::WasmValue>::to_js(&self.this()?.{name}()))",
+                "}",
+            ]
+        if plan.kind == "value-optional-get":
+            value = plan.detail["value"]
+            return (docs or [f"/// The `{name}` value, or `undefined` when it is absent."]) + [
+                "#[wasm_bindgen]",
+                f"pub fn {name}(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {{",
+                f"    Ok(match self.this()?.{name}() {{",
+                f"        Some(value) => <{value_type_path(value)} as crate::values::WasmValue>::to_js(&value),",
+                "        None => wasm_bindgen::JsValue::UNDEFINED,",
+                "    })",
+                "}",
+            ]
+        if plan.kind == "value-count":
+            return (docs or [f"/// The `{name}` count, as a number."]) + [
+                "#[wasm_bindgen]",
+                f"pub fn {name}(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {{",
+                f"    Ok(wasm_bindgen::JsValue::from_f64(self.this()?.{name}() as f64))",
+                "}",
+            ]
+        # value-set: the parameter crosses as a JavaScript value and is validated by `WasmValue`,
+        # so an identifier setter carries the syntax message of section 5.1 rule 5.
+        value = plan.detail["value"]
+        return (docs or [f"/// Sets the `{name}` value."]) + [
+            "#[wasm_bindgen]",
+            f"pub fn {name}(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {{",
+            f"    let parsed = <{value_type_path(value)} as crate::values::WasmValue>::from_js(value)",
+            f"        .map_err(|message| ValueFailure::new(\"{js}\", None, message))?;",
+            f"    self.this()?.{name}(&parsed);",
+            "    Ok(())",
+            "}",
+        ]
+
+    def render_typed_member(self, plan: MemberPlan, js_name: str, js: str, docs: list[str]) -> list[str]:
+        """The typed-shaped `wrapper-accessor` members: object lists, optional objects, pushes."""
+        item = plan.item
+        name = item.path.rpartition("::")[2]
+        if plan.kind == "class-list":
+            inner = plan.detail["inner"]
+            source = plan.detail.get("source", "vec")
+            read = (
+                f"self.this()?.{name}()"
+                if source == "vec"
+                else f"self.this()?.{name}().as_vec()"
+            )
+            return (docs or [f"/// The `{name}` items, as objects of the `{inner}` class."]) + [
+                "#[wasm_bindgen]",
+                f"pub fn {name}(&self) -> Result<Vec<{inner}>, ValueFailure> {{",
+                f"    Ok({read}.into_iter()",
+                f"        .map({inner}::from_rust)",
+                "        .collect())",
+                "}",
+            ]
+        if plan.kind == "class-optional":
+            inner = plan.detail["inner"]
+            return (docs or [f"/// The `{name}` object, or `null` when it is absent."]) + [
+                "#[wasm_bindgen]",
+                f"pub fn {name}(&self) -> Result<Option<{inner}>, ValueFailure> {{",
+                f"    Ok(self.this()?.{name}().map({inner}::from_rust))",
+                "}",
+            ]
+        if plan.kind == "class-param":
+            inner = plan.detail["inner"]
+            return (docs or [f"/// Appends one `{inner}` object."]) + [
+                "#[wasm_bindgen]",
+                f"pub fn {name}(&self, value: &{inner}) -> Result<(), ValueFailure> {{",
+                f"    self.this()?.{name}(value.inner_typed()?);",
+                "    Ok(())",
+                "}",
+            ]
+        if plan.kind == "xml-node-list":
+            return (docs or [f"/// The `{name}` elements, as generic element handles."]) + [
+                "#[wasm_bindgen]",
+                f"pub fn {name}(&self) -> Result<Vec<crate::element::XmlElement>, ValueFailure> {{",
+                f"    Ok(self.this()?.{name}()",
+                "        .into_iter()",
+                "        .map(crate::element::XmlElement::from_rust)",
+                "        .collect())",
+                "}",
+            ]
+        if plan.kind == "node-param":
+            return (docs or [f"/// Sets or appends the formula node of the `{name}` field."]) + [
+                "#[wasm_bindgen]",
+                f"pub fn {name}(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {{",
+                f"    self.this()?.{name}(node.rust()?);",
+                "    Ok(())",
+                "}",
+            ]
+        if plan.kind == "void":
+            return (docs or [f"/// The `{name}` operation."]) + [
+                "#[wasm_bindgen]",
+                f"pub fn {name}(&self) -> Result<(), ValueFailure> {{",
+                f"    self.this()?.{name}();",
+                "    Ok(())",
+                "}",
+            ]
+        raise UnknownMember(item.path, f"cannot render the typed kind `{plan.kind}`")
 
     def stem_of_class(self, js_name: str) -> str:
         """The generated file a class lives in, by its JavaScript name."""
         path = next(path for path, name in self.classes.items() if name == js_name)
         return self.file_stem(path)
+
+    def referenced_classes(self, plan: MemberPlan) -> set[str]:
+        """The generated classes a member's signature names (for the import list of its file).
+
+        A list plan names its *list* class, not its item class: the getter wraps the element in
+        the list class, and the item class belongs to the file the list macro is emitted in.
+        """
+        referenced = set()
+        if plan.kind == "child" and plan.detail.get("inner") not in (None, "XmlElement"):
+            referenced.add(plan.detail["inner"])
+        if plan.kind in {"class-list", "class-optional", "class-param"}:
+            referenced.add(plan.detail["inner"])
+        if plan.kind.startswith("cast-"):
+            referenced.add(plan.detail["super"])
+        return referenced
+
     def render_file(self, stem: str) -> str:
         paths = sorted(
             path
@@ -640,9 +1591,8 @@ class WasmGenerator:
         list_stem = {list_name: stem for stem, entries in self.lists.items() for list_name, _r, _i in entries}
         for path in paths:
             for plan in self.plans[path]:
-                if plan.kind == "child":
-                    inner = plan.detail["inner"]
-                    if inner != "XmlElement" and self.stem_of_class(inner) != stem:
+                for inner in self.referenced_classes(plan):
+                    if self.stem_of_class(inner) != stem:
                         uses.add((self.stem_of_class(inner), inner))
                 if plan.kind == "list":
                     list_name = f"{plan.detail['item']}List"
@@ -661,13 +1611,503 @@ class WasmGenerator:
             lines.append(f"crate::sbml_wasm_list!({list_name}, {item_rust}, {item_js});")
         return "\n".join(lines)
 
+    # -- the dispatch table and the manifest (task A2) -------------------------------------------
+
+    def render_dispatch(self) -> str:
+        """`src/generated/dispatch.rs`: the element-to-class table and the test fixtures."""
+        lines = [
+            GENERATED_HEADER.format(
+                what="the dispatch table of the layer (workbench spec, section 5.2)"
+            ),
+            "//!",
+            "//! Given a generic element, [`dispatch_class`] answers the JavaScript class its element",
+            "//! is an instance of, and [`dispatch`] wraps it. The table is the library's own identity",
+            "//! check (`SbmlObject::matches_element`) applied in the generated order: for one element",
+            "//! tag the most specific class first — a subtype always precedes its supertypes, and the",
+            "//! `xsi:type` discrimination of the layout package falls out of the same order — so the",
+            "//! first class that matches is the most specific one. An element no class matches (a",
+            "//! render-package element, a `<listOf*>` container, a fabricated tag) resolves to the",
+            "//! generic `XmlElement` wrapper: [`dispatch`] answers `None` and `XmlElement.typed()`",
+            "//! answers `undefined`.",
+            "//!",
+            "//! The order is derived, not hand-written: the subtype map comes from the crate's own",
+            "//! `impl XmlSubtype<Super> for Sub` declarations (the same source the Python layer",
+            "//! reads), and the tag-to-classes map from the `#[sbml_object(..)]` declarations. A tag",
+            "//! two unrelated classes claim fails the generator run rather than guessing.",
+            "//!",
+            "//! The fixture table at the bottom is data for the test suite (workbench spec, section",
+            "//! 5.6): one row per class and element tag, each with the element to build and the class",
+            "//! dispatch must resolve it to. The dispatch test walks the rows, so a class added to",
+            "//! the library joins the coverage without an edit to the test.",
+        ]
+        lines.append("")
+        lines.append("use biodivine_lib_sbml::xml::SbmlObject;")
+        lines.append("use wasm_bindgen::prelude::*;")
+        for js in sorted(self.info):
+            stem = self.file_stem(next(p for p, n in self.classes.items() if n == js))
+            if stem != "dispatch":
+                lines.append(f"use crate::generated::{gw.rust_module(stem)}::{js};")
+        lines.append("")
+        lines.append(
+            "// The arm shape is uniform on purpose: every claimed tag runs the same identity"
+        )
+        lines.append("// checks in dispatch order, and a single-candidate tag is not special-cased.")
+        lines.append("#[allow(clippy::collapsible_match)]")
+        lines.append(
+            "/// The class an element is an instance of, as the JavaScript class name, or `None`"
+        )
+        lines.append("/// when the element is not a typed object (the generic `XmlElement` case).")
+        lines.append("pub fn dispatch_class(element: &biodivine_lib_sbml::xml::XmlElement) -> Option<&'static str> {")
+        lines.append("    let tag = element.tag_name();")
+        lines.append("    match tag.as_str() {")
+        for tag in sorted(self.tag_claimants):
+            claimants = self.tag_claimants[tag]
+            lines.append(f"        {rust_str(tag)} => {{")
+            for js in claimants:
+                rust_path = gw.rust_path(self.info[js].path)
+                lines.append(f"            if <{rust_path} as SbmlObject>::matches_element(element) {{")
+                lines.append(f"                return Some({rust_str(js)});")
+                lines.append("            }")
+            lines.append("        }")
+        lines.append("        _ => {}")
+        lines.append("    }")
+        lines.append("    None")
+        lines.append("}")
+        lines.append("")
+        lines.append(
+            "/// The element as an instance of its typed class, or `None` when the element is not"
+        )
+        lines.append("/// a typed object. The identity was checked by `dispatch_class`; the wrap is")
+        lines.append("/// the library's own `From` conversion.")
+        lines.append("pub fn dispatch(element: &biodivine_lib_sbml::xml::XmlElement) -> Option<JsValue> {")
+        lines.append("    match dispatch_class(element)? {")
+        for js in sorted(self.info):
+            lines.append(f"        {rust_str(js)} => Some({js}::from_library(element.clone()).into()),")
+        lines.append("        _ => None,")
+        lines.append("    }")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// One dispatch test fixture: the element to build, and the class dispatch")
+        lines.append("/// must resolve it to.")
+        lines.append("pub struct DispatchFixture {")
+        lines.append("    /// The manifest class the row stands for (the class it was generated from).")
+        lines.append("    pub class: &'static str,")
+        lines.append("    /// The element local name to build.")
+        lines.append("    pub tag: &'static str,")
+        lines.append("    /// The namespace to build it in, as the `(prefix, url)` pair the crate writes.")
+        lines.append("    pub namespace: (&'static str, &'static str),")
+        lines.append("    /// The `xsi:type` to write, when the class is told apart that way.")
+        lines.append("    pub xsi_type: Option<&'static str>,")
+        lines.append("    /// The class `dispatch_class` must answer: the fixture class itself for a")
+        lines.append("    /// concrete class, and the most specific subtype for a supertype row (the")
+        lines.append("    /// dispatch answers the most specific class, by design).")
+        lines.append("    pub expected: Option<&'static str>,")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// Every class of the manifest, once per element tag it recognizes (generated).")
+        lines.append("pub const DISPATCH_FIXTURES: &[DispatchFixture] = &[")
+        for js in sorted(self.info):
+            info = self.info[js]
+            for tag in info.decl.names:
+                expected = self.winner(tag, info.decl.xsi_type)
+                xsi_literal = "None" if info.decl.xsi_type is None else f"Some({rust_str(info.decl.xsi_type)})"
+                expected_literal = "None" if expected is None else f"Some({rust_str(expected)})"
+                lines.append("    DispatchFixture {")
+                lines.append(f"        class: {rust_str(js)},")
+                lines.append(f"        tag: {rust_str(tag)},")
+                lines.append(f"        namespace: biodivine_lib_sbml::{info.namespace_constant},")
+                lines.append(f"        xsi_type: {xsi_literal},")
+                lines.append(f"        expected: {expected_literal},")
+                lines.append("    },")
+        lines.append("];")
+        return "\n".join(lines)
+
+    def winner(self, tag: str, xsi_type: str | None) -> str | None:
+        """The class dispatch answers for a fresh element of `tag` (and `xsi_type`), simulated.
+
+        The simulation mirrors `SbmlObject::matches_element`: the local name must be recognized,
+        and a class that declares an `xsi:type` matches only an element carrying that value. The
+        chain order puts every subtype before its supertypes, so the first match is the most
+        specific. `None` (no class claims the tag) cannot happen for a declared tag but is
+        answered honestly if it ever does.
+        """
+        for js in self.chain_order:
+            info = self.info[js]
+            if tag not in info.decl.names:
+                continue
+            if info.decl.xsi_type is None or info.decl.xsi_type == xsi_type:
+                return js
+        return None
+
+    def render_manifest(self) -> str:
+        """`src/generated/manifest.rs`: `sbmlManifest()` of the workbench spec section 5.5."""
+        lines = [
+            GENERATED_HEADER.format(what="the manifest of the layer (workbench spec, section 5.5)"),
+            "//!",
+            "//! `sbmlManifest()` describes every generated class as plain JSON data: the package of",
+            "//! origin, the element identity (name, every recognized name, the namespaces of every",
+            "//! level and version the library reads, the `xsi:type` when there is one), the",
+            "//! attributes with their JavaScript name, type, required flag and the package each",
+            "//! member comes from, the children and the lists. The per-member package is what lets",
+            "//! the workbench show package attributes **only when the document declares that",
+            "//! package** — the py-sys manifest merges every package's attributes into one class,",
+            "//! this one keeps the origin.",
+            "//!",
+            "//! The facts are read, not hand-written: the identity from the `#[sbml_object(..)]",
+            "//! declarations, the member package from the `NS_*` constant the accessor body writes,",
+            "//! the enumeration values from the `Display` implementation or the `strum` attributes.",
+            "//! A fact the generator cannot read fails the run.",
+            "//!",
+            "//! **`refTargets` is deliberately absent**: the reference table that distinguishes an",
+            "//! `SId` attribute that is a reference (`SIdRef`) from one that is not is task A4 (the",
+            "//! library's `references` module, workbench spec section 6.2). Until then every",
+            "//! SId-valued attribute is typed `SId`, and this crate's `BINDINGS.md` records the",
+            "//! convention A4 must honour.",
+        ]
+        lines.append("")
+        lines.append("use wasm_bindgen::prelude::*;")
+        lines.append("")
+        lines.append("/// How an attribute value crosses the boundary, as the manifest spells it.")
+        lines.append("pub enum ManifestType {")
+        lines.append("    /// A scalar type: `bool`, `double`, `u32`, `String`, `SId`, `MetaId`,")
+        lines.append("    /// `SboTerm`.")
+        lines.append("    Plain(&'static str),")
+        lines.append("    /// An enumeration: its name and the values the document spells, in the")
+        lines.append("    /// order the library declares them.")
+        lines.append("    Enum(&'static str, &'static [&'static str]),")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// The namespaces an element's identity spans, and how to resolve them.")
+        lines.append("pub enum ManifestNamespaces {")
+        lines.append("    /// The core namespace: every published SBML root namespace, the family")
+        lines.append("    /// the library's core identity check accepts.")
+        lines.append("    Core,")
+        lines.append("    /// A package: every published version URL of the package.")
+        lines.append("    Package(&'static str),")
+        lines.append("    /// One fixed URL (MathML).")
+        lines.append("    Fixed(&'static str),")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// One attribute of one class.")
+        lines.append("pub struct ManifestAttribute {")
+        lines.append("    /// The document spelling of the attribute (`initialAmount`).")
+        lines.append("    pub name: &'static str,")
+        lines.append("    /// The JavaScript accessor base (`initialAmount`).")
+        lines.append("    pub js: &'static str,")
+        lines.append("    /// The value type.")
+        lines.append("    pub type_: ManifestType,")
+        lines.append("    /// Whether the specification requires the attribute.")
+        lines.append("    pub required: bool,")
+        lines.append("    /// The package the member comes from (the origin the UI gates on).")
+        lines.append("    pub package: &'static str,")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// One child element of one class.")
+        lines.append("pub struct ManifestChild {")
+        lines.append("    /// The document spelling of the child element (`kineticLaw`).")
+        lines.append("    pub name: &'static str,")
+        lines.append("    /// The class of the child (`KineticLaw`), or `XmlElement` for the")
+        lines.append("    /// generic wrapper (notes, annotation).")
+        lines.append("    pub class: &'static str,")
+        lines.append("    /// The package the member comes from.")
+        lines.append("    pub package: &'static str,")
+        lines.append("    /// Whether the specification requires the child.")
+        lines.append("    pub required: bool,")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// One list child of one class.")
+        lines.append("pub struct ManifestList {")
+        lines.append("    /// The document spelling of the list element (`listOfReactants`).")
+        lines.append("    pub name: &'static str,")
+        lines.append("    /// The JavaScript name the workbench addresses the list by (`reactants`).")
+        lines.append("    pub js: &'static str,")
+        lines.append("    /// The class of the items (`SpeciesReference`).")
+        lines.append("    pub item_class: &'static str,")
+        lines.append("    /// The package the member comes from.")
+        lines.append("    pub package: &'static str,")
+        lines.append("    /// Whether the specification requires the list.")
+        lines.append("    pub required: bool,")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// The element identity of one class.")
+        lines.append("pub struct ManifestElement {")
+        lines.append("    /// The primary local name (`species`).")
+        lines.append("    pub name: &'static str,")
+        lines.append("    /// Every local name the class recognizes, primary first.")
+        lines.append("    pub names: &'static [&'static str],")
+        lines.append("    /// The namespaces the identity spans.")
+        lines.append("    pub namespaces: ManifestNamespaces,")
+        lines.append("    /// The `xsi:type` the class is told apart by, when it is.")
+        lines.append("    pub xsi_type: Option<&'static str>,")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// One class of the manifest.")
+        lines.append("pub struct ManifestClass {")
+        lines.append("    /// The JavaScript class name (`Species`).")
+        lines.append("    pub class: &'static str,")
+        lines.append("    /// The package of origin (`core`, `qual`, `fbc`, ..., `mathml`).")
+        lines.append("    pub package: &'static str,")
+        lines.append("    /// The element identity.")
+        lines.append("    pub element: ManifestElement,")
+        lines.append("    /// The attributes of the class, in emission order.")
+        lines.append("    pub attributes: &'static [ManifestAttribute],")
+        lines.append("    /// The child elements of the class.")
+        lines.append("    pub children: &'static [ManifestChild],")
+        lines.append("    /// The list children of the class.")
+        lines.append("    pub lists: &'static [ManifestList],")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// The manifest: every generated class, sorted by class name (generated).")
+        lines.append("pub static MANIFEST: &[ManifestClass] = &[")
+        for js in sorted(self.info):
+            lines.extend(self.render_manifest_class(js))
+        lines.append("];")
+        lines.append("")
+        lines.append("/// The namespace URLs one identity spans, resolved from the library's own")
+        lines.append("/// tables (the published roots, the per-package version URLs).")
+        lines.append("fn namespace_urls(plan: &ManifestNamespaces) -> Vec<String> {")
+        lines.append("    match plan {")
+        lines.append("        ManifestNamespaces::Core => biodivine_lib_sbml::SBML_ROOT_NAMESPACES")
+        lines.append("            .iter()")
+        lines.append("            .map(|url| url.to_string())")
+        lines.append("            .collect(),")
+        lines.append("        ManifestNamespaces::Package(prefix) => biodivine_lib_sbml::package_urls_of(prefix)")
+        lines.append("            .map(|urls| urls.iter().map(|url| url.to_string()).collect())")
+        lines.append("            .unwrap_or_default(),")
+        lines.append("        ManifestNamespaces::Fixed(url) => vec![url.to_string()],")
+        lines.append("    }")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// One property of a plain JavaScript object (the calls cannot fail).")
+        lines.append("fn set(object: &js_sys::Object, key: &str, value: &JsValue) {")
+        lines.append("    js_sys::Reflect::set(&object.into(), &key.into(), value).ok();")
+        lines.append("}")
+        lines.append("")
+        lines.append("/// The manifest of the layer, as an array of class objects (generated).")
+        lines.append("///")
+        lines.append("/// The schema is workbench spec section 5.5. Every entry carries the package")
+        lines.append("/// of origin, so a consumer shows package attributes only when the document")
+        lines.append("/// declares that package; `refTargets` arrives with task A4 and is absent")
+        lines.append("/// until then.")
+        lines.append("#[wasm_bindgen(js_name = sbmlManifest)]")
+        lines.append("pub fn sbml_manifest() -> js_sys::Array {")
+        lines.append("    let array = js_sys::Array::new();")
+        lines.append("    for row in MANIFEST {")
+        lines.append("        let class = js_sys::Object::new();")
+        lines.append("        set(&class, \"class\", &JsValue::from_str(row.class));")
+        lines.append("        set(&class, \"package\", &JsValue::from_str(row.package));")
+        lines.append("        let element = js_sys::Object::new();")
+        lines.append("        set(&element, \"name\", &JsValue::from_str(row.element.name));")
+        lines.append("        let names = js_sys::Array::new();")
+        lines.append("        for name in row.element.names {")
+        lines.append("            names.push(&JsValue::from_str(name));")
+        lines.append("        }")
+        lines.append("        set(&element, \"names\", &names.into());")
+        lines.append("        let namespaces = js_sys::Array::new();")
+        lines.append("        for url in namespace_urls(&row.element.namespaces) {")
+        lines.append("            namespaces.push(&JsValue::from_str(&url));")
+        lines.append("        }")
+        lines.append("        set(&element, \"namespaces\", &namespaces.into());")
+        lines.append("        set(")
+        lines.append("            &element,")
+        lines.append("            \"xsiType\",")
+        lines.append("            &match row.element.xsi_type {")
+        lines.append("                Some(value) => JsValue::from_str(value),")
+        lines.append("                None => JsValue::NULL,")
+        lines.append("            },")
+        lines.append("        );")
+        lines.append("        set(&class, \"element\", &element.into());")
+        lines.append("        let attributes = js_sys::Array::new();")
+        lines.append("        for attribute in row.attributes {")
+        lines.append("            let entry = js_sys::Object::new();")
+        lines.append("            set(&entry, \"name\", &JsValue::from_str(attribute.name));")
+        lines.append("            set(&entry, \"js\", &JsValue::from_str(attribute.js));")
+        lines.append("            let type_ = match &attribute.type_ {")
+        lines.append("                ManifestType::Plain(name) => JsValue::from_str(name),")
+        lines.append("                ManifestType::Enum(name, values) => {")
+        lines.append("                    let object = js_sys::Object::new();")
+        lines.append("                    set(&object, \"type\", &JsValue::from_str(\"enum\"));")
+        lines.append("                    let list = js_sys::Array::new();")
+        lines.append("                    for value in *values {")
+        lines.append("                        list.push(&JsValue::from_str(value));")
+        lines.append("                    }")
+        lines.append("                    set(&object, \"name\", &JsValue::from_str(name));")
+        lines.append("                    set(&object, \"values\", &list.into());")
+        lines.append("                    object.into()")
+        lines.append("                }")
+        lines.append("            };")
+        lines.append("            set(&entry, \"type\", &type_);")
+        lines.append("            set(&entry, \"required\", &JsValue::from_bool(attribute.required));")
+        lines.append("            set(&entry, \"package\", &JsValue::from_str(attribute.package));")
+        lines.append("            attributes.push(&entry.into());")
+        lines.append("        }")
+        lines.append("        set(&class, \"attributes\", &attributes.into());")
+        lines.append("        let children = js_sys::Array::new();")
+        lines.append("        for child in row.children {")
+        lines.append("            let entry = js_sys::Object::new();")
+        lines.append("            set(&entry, \"name\", &JsValue::from_str(child.name));")
+        lines.append("            set(&entry, \"class\", &JsValue::from_str(child.class));")
+        lines.append("            set(&entry, \"package\", &JsValue::from_str(child.package));")
+        lines.append("            set(&entry, \"required\", &JsValue::from_bool(child.required));")
+        lines.append("            children.push(&entry.into());")
+        lines.append("        }")
+        lines.append("        set(&class, \"children\", &children.into());")
+        lines.append("        let lists = js_sys::Array::new();")
+        lines.append("        for list in row.lists {")
+        lines.append("            let entry = js_sys::Object::new();")
+        lines.append("            set(&entry, \"name\", &JsValue::from_str(list.name));")
+        lines.append("            set(&entry, \"js\", &JsValue::from_str(list.js));")
+        lines.append("            set(&entry, \"itemClass\", &JsValue::from_str(list.item_class));")
+        lines.append("            set(&entry, \"package\", &JsValue::from_str(list.package));")
+        lines.append("            set(&entry, \"required\", &JsValue::from_bool(list.required));")
+        lines.append("            lists.push(&entry.into());")
+        lines.append("        }")
+        lines.append("        set(&class, \"lists\", &lists.into());")
+        lines.append("        array.push(&class.into());")
+        lines.append("    }")
+        lines.append("    array")
+        lines.append("}")
+        return "\n".join(lines)
+
+    def render_manifest_class(self, js: str) -> list[str]:
+        """One `ManifestClass` row: the identity plus every manifest member of the class."""
+        info = self.info[js]
+        path = next(path for path, name in self.classes.items() if name == js)
+        attributes = []
+        children = []
+        lists = []
+        for plan in self.plans[path]:
+            if plan.kind == "property":
+                name, package = self.member_fact(plan, path)
+                value = plan.detail["value"]
+                if value in ENUM_VALUE_TYPES:
+                    _module, manifest_name = ENUM_VALUE_TYPES[value]
+                    values = self.enum_spelling(value)
+                    type_ = f"ManifestType::Enum({rust_str(manifest_name)}, &[{', '.join(rust_str(v) for v in values)}])"
+                else:
+                    type_ = f"ManifestType::Plain({rust_str(manifest_type_of(value))})"
+                attributes.append(
+                    "    ManifestAttribute { "
+                    f"name: {rust_str(name)}, js: {rust_str(camel(plan.item.path.rpartition('::')[2]))}, "
+                    f"type_: {type_}, required: {str(plan.detail['required']).lower()}, "
+                    f"package: {rust_str(package)} }},"
+                )
+            elif plan.kind == "child":
+                name, package = self.member_fact(plan, path)
+                inner = plan.detail["inner"]
+                children.append(
+                    "    ManifestChild { "
+                    f"name: {rust_str(name)}, class: {rust_str(inner)}, "
+                    f"package: {rust_str(package)}, required: {str(plan.detail['required']).lower()} }},"
+                )
+            elif plan.kind == "list":
+                name, package = self.member_fact(plan, path)
+                js_name = camel(plan.item.path.rpartition("::")[2])
+                # The workbench addresses a list by its content name: `listOfReactants` is
+                # `reactants` (workbench spec, section 5.5); an accessor without the `listOf`
+                # prefix keeps its own name.
+                short = js_name[len("listOf") :] if js_name.startswith("listOf") else js_name
+                short = short[:1].lower() + short[1:] if short else short
+                lists.append(
+                    "    ManifestList { "
+                    f"name: {rust_str(name)}, js: {rust_str(short)}, item_class: {rust_str(plan.detail['item'])}, "
+                    f"package: {rust_str(package)}, required: {str(plan.detail['required']).lower()} }},"
+                )
+        namespaces = namespace_plan_of(info)
+        xsi_literal = (
+            "None" if info.decl.xsi_type is None else f"Some({rust_str(info.decl.xsi_type)})"
+        )
+        lines = [
+            "    ManifestClass {",
+            f"        class: {rust_str(js)},",
+            f"        package: {rust_str(info.package)},",
+            "        element: ManifestElement {",
+            f"            name: {rust_str(info.decl.name)},",
+            f"            names: &[{', '.join(rust_str(name) for name in info.decl.names)}],",
+            f"            namespaces: {namespaces},",
+            f"            xsi_type: {xsi_literal},",
+            "        },",
+        ]
+        for kind, rows in (
+            ("attributes", attributes),
+            ("children", children),
+            ("lists", lists),
+        ):
+            if rows:
+                lines.append(f"        {kind}: &[")
+                lines.extend(rows)
+                lines.append("        ],")
+            else:
+                lines.append(f"        {kind}: &[],")
+        lines.append("    },")
+        return lines
+
     def render_mod(self, stems: list[str]) -> str:
         lines = [GENERATED_HEADER.format(what="The generated wrapper modules of the layer.")]
         lines.append("")
-        for stem in sorted(stems):
+        for stem in sorted(stems) + ["dispatch", "manifest"]:
             module = gw.rust_module(stem)
             lines.append(f"pub mod {module};")
         return "\n".join(lines)
+
+
+#: The manifest type name of a scalar value type: the name the workbench spec section 5.5 uses
+#: (`f64` crosses as a JS number, so the manifest calls it `double`).
+MANIFEST_PLAIN_TYPES = {
+    "String": "String",
+    "bool": "bool",
+    "f64": "double",
+    "u32": "u32",
+    "SId": "SId",
+    "MetaId": "MetaId",
+    "SboTerm": "SboTerm",
+}
+
+
+def manifest_type_of(value: str) -> str:
+    """The manifest type name of a scalar value type."""
+    if value not in MANIFEST_PLAIN_TYPES:
+        raise SystemExit(
+            f"the value type `{value}` has no manifest type name; teach `MANIFEST_PLAIN_TYPES` "
+            "or `ENUM_VALUE_TYPES`"
+        )
+    return MANIFEST_PLAIN_TYPES[value]
+
+
+def namespace_plan_of(info: ClassInfo) -> str:
+    """The `ManifestNamespaces` expression of one class's element namespace."""
+    if info.namespace_constant == "NS_SBML_CORE":
+        return "ManifestNamespaces::Core"
+    if info.namespace_constant == "NS_MATHML":
+        return "ManifestNamespaces::Fixed(biodivine_lib_sbml::URL_MATHML)"
+    package = info.namespace_package
+    return f"ManifestNamespaces::Package({rust_str(package)})"
+
+
+#: The Rust paths of the value types that are not built-ins, as the generated code names them
+#: (the same paths `src/values.rs` implements `WasmValue` for).
+VALUE_TYPE_PATHS = {
+    "SId": "biodivine_lib_sbml::core::SId",
+    "MetaId": "biodivine_lib_sbml::core::MetaId",
+    "SboTerm": "biodivine_lib_sbml::core::SboTerm",
+    "BaseUnit": "biodivine_lib_sbml::core::BaseUnit",
+    "CnType": "biodivine_lib_sbml::math::CnType",
+    "FbcType": "biodivine_lib_sbml::constraint::FbcType",
+    "GroupKind": "biodivine_lib_sbml::groups::GroupKind",
+    "Role": "biodivine_lib_sbml::layout::Role",
+    "XsiType": "biodivine_lib_sbml::layout::XsiType",
+    "Relation": "biodivine_lib_sbml::multi::Relation",
+    "RepresentationType": "biodivine_lib_sbml::multi::RepresentationType",
+    "BindingStatus": "biodivine_lib_sbml::multi::BindingStatus",
+    "Sign": "biodivine_lib_sbml::qual::Sign",
+    "TransitionInputEffect": "biodivine_lib_sbml::qual::TransitionInputEffect",
+    "TransitionOutputEffect": "biodivine_lib_sbml::qual::TransitionOutputEffect",
+}
+
+
+def value_type_path(value: str) -> str:
+    """The Rust path the generated code writes a value type as."""
+    return VALUE_TYPE_PATHS.get(value, value)
 
 
 def collect_and_classify() -> list[ps.Item]:
@@ -700,7 +2140,7 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "# Bindings contract",
         "",
         "The contract of the `wasm-bindgen` layer (`biodivine-lib-sbml-wasm-sys`): what the layer",
-        "exposes, how a value crosses the boundary, and what task A1 deliberately defers. The file",
+        "exposes, how a value crosses the boundary, and what is deliberately deferred. The file",
         "is generated from rustdoc's own output by `scripts/gen_wasm_wrappers.py`, which imports",
         "the Python layer's `public_surface.py`: the classification of every public item is the",
         "Python layer's, and an item no rule matches fails the run there and here alike.",
@@ -730,8 +2170,9 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "   `SbmlValueError`, carrying `attribute` (the attribute name) and `raw` (the unparsed",
         "   text). `XmlElement.attribute(name)` returns the unparsed string, so the UI can show",
         "   and repair broken values.",
-        "4. **Enumerations as strings**, exactly as the document spells them; the manifest (task",
-        "   A2) will list the allowed values.",
+        "4. **Enumerations as strings**, exactly as the document spells them; the manifest lists",
+        "   the allowed values of every enumeration, read from the library's own `Display`",
+        "   implementations and `strum` attributes (task A2).",
         "5. **Value types.** `SId`, `MetaId` and `SboTerm` cross as strings and are validated on",
         "   the way in; an invalid value throws, with a message that explains the syntax. Numbers",
         "   cross as JS `number` (a numeric string is accepted too), booleans as `boolean`.",
@@ -746,7 +2187,80 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "(`src/validation.rs`), the generic `XmlElement` (`src/element.rs`) and the `MathNode`",
         "tree (`src/math.rs`). The list classes are generated from one macro (`src/list.rs`).",
         "",
-        "## What task A1 defers",
+        "## The manifest and the dispatch table (task A2)",
+        "",
+        "`sbmlManifest()` (generated `src/generated/manifest.rs`) returns one object per",
+        "generated class, in the schema of workbench spec section 5.5:",
+        "",
+        "```jsonc",
+        "{",
+        "  \"class\": \"Species\",          // the JavaScript class name",
+        "  \"package\": \"core\",          // the package of origin (see below)",
+        "  \"element\": {",
+        "    \"name\": \"species\",         // the primary local name",
+        "    \"names\": [\"species\"],      // every local name the class recognizes",
+        "    \"namespaces\": [\"…\"],       // every level/version namespace the library reads",
+        "    \"xsiType\": null            // the `xsi:type` the class is told apart by, when there is one",
+        "  },",
+        "  \"attributes\": [",
+        "    { \"name\": \"compartment\", \"js\": \"compartment\", \"type\": \"SId\", \"required\": true,",
+        "      \"package\": \"core\" },",
+        "    { \"name\": \"speciesType\", \"js\": \"speciesType\", \"type\": \"SId\", \"required\": false,",
+        "      \"package\": \"multi\" }    // the origin: this attribute comes from the multi package",
+        "    // an enumeration: { \"type\": { \"type\": \"enum\", \"name\": \"Sign\", \"values\": [\"…\"] } }",
+        "  ],",
+        "  \"children\": [ { \"name\": \"kineticLaw\", \"class\": \"KineticLaw\", \"package\": \"core\",",
+        "                   \"required\": false } ],",
+        "  \"lists\":    [ { \"name\": \"listOfReactants\", \"js\": \"reactants\",",
+        "                  \"itemClass\": \"SpeciesReference\", \"package\": \"core\", \"required\": false } ]",
+        "}",
+        "```",
+        "",
+        "The conventions the workbench manifest consumers must honour:",
+        "",
+        "* **Per-member `package` is the origin**, read from the `NS_*` constant the accessor body",
+        "  writes; a member no package extends carries the package of its declaring context (a",
+        "  core-trait member is `core`, an inherent member of a package class is that package). The",
+        "  MathML namespace is not an origin of its own: a `math` child a package introduces (the",
+        "  required one of a qual `functionTerm`) carries that package. The",
+        "  py-sys manifest merges every package's attributes into one class; this one keeps the",
+        "  origin, which is what lets the UI show package attributes only when the document",
+        "  declares that package. The package names are the SBML package identifiers (`core`,",
+        "  `qual`, `fbc`, `comp`, `groups`, `layout`, `multi`, `req`, `distrib`, `arrays`, `dyn`)",
+        "  plus `mathml` for the MathML element layer — `mathml` is not an SBML package, so a",
+        "  consumer gates only the SBML names on package declarations and shows `mathml` members",
+        "  unconditionally.",
+        "* **`SIdRef` is deferred to task A4.** Section 5.5 distinguishes an `SId` attribute that",
+        "  is a reference (`SIdRef`, with `refTargets`) from one that is not; the reference table",
+        "  is the library's `references` module (spec section 6.2, task B2/A4). Until it lands,",
+        "  **every SId-valued attribute is typed `SId` and no entry carries `refTargets`** — the",
+        "  field is absent, not null. A4 upgrades reference attributes to `SIdRef` and adds",
+        "  `refTargets`; consumers must treat a plain `SId` as \"possibly a reference\" until then.",
+        "* **`element.namespaces`** is resolved from the library's own tables: the core identity",
+        "  spans every published SBML root namespace (`SBML_ROOT_NAMESPACES`), a package identity",
+        "  spans every published version URL of that package (`package_urls_of`), MathML is the",
+        "  one MathML URL.",
+        "* **Math fields are not manifest members.** The `math`/`math_node` accessors return the",
+        "  `MathNode` tree, which the workbench fetches through its `math(handle, field)` protocol",
+        "  request; the manifest describes the attributes, children and lists only.",
+        "* **List `js` names** drop the `listOf` prefix (`listOfReactants` is `reactants`); the",
+        "  binding methods of a list member are `get{Camel(name)}List()` and friends, with the",
+        "  full accessor name.",
+        "",
+        "The dispatch table (generated `src/generated/dispatch.rs`) answers the typed class of a",
+        "generic element: `XmlElement.typed()` returns the instance, or `undefined` when the",
+        "element is not a typed object (a render-package element, a `<listOf*>` container, a",
+        "fabricated tag) — those stay with the generic `XmlElement` wrapper. The order is the",
+        "library's own `SbmlObject::matches_element` applied most-specific-first (a subtype always",
+        "precedes its supertypes; `xsi:type` discrimination falls out of the same order), derived",
+        "from the crate's `impl XmlSubtype<Super> for Sub` and `#[sbml_object(..)]` declarations.",
+        "Every generated class also carries its identity surface as static and instance methods:",
+        "`elementName()`, `elementNamespace()`, `xsiType()`, `elementNames()`,",
+        "`matchesElement(element)`, `isElement()`, `tryFromElement(element)`, and the subtype",
+        "casts `expectedTagName()`, `tryCastFromSuper(super)`, `castFromSuper(super)`,",
+        "`upcast()`.",
+        "",
+        "## What is deferred",
         "",
         "A bound member of a wrapper class that this generator does not express yet belongs to one",
         "of these families, each with the task that picks it up. A member that belongs to no",
@@ -757,9 +2271,9 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "| --- | --- | --- |",
     ]
     task_notes = {
-        "A2": "the manifest and the dispatch table (`XmlElement.typed()`, `refTargets`)",
         "A3": "the infix formula bridge (`math::infix`, task B1)",
         "C4": "the editing work: constructors, create/delete, the document handle",
+        "none": "no task planned; the member is recorded here so the gap is visible",
     }
     for task in sorted(deferred_by_task):
         members = deferred_by_task[task]
@@ -813,6 +2327,8 @@ def main() -> int:
     stems = sorted({generator.file_stem(path) for path in generator.classes})
     files = {f"{stem}.rs": generator.render_file(stem) for stem in stems}
     files["mod.rs"] = generator.render_mod(stems)
+    files["dispatch.rs"] = generator.render_dispatch()
+    files["manifest.rs"] = generator.render_manifest()
     bindings = emit_bindings(generator, items)
 
     if args.report:

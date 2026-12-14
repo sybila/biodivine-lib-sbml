@@ -28,12 +28,19 @@ pub struct Group {
 
 impl Group {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::groups::Group) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::groups::Group) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::groups::Group as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(&self) -> Result<biodivine_lib_sbml::groups::Group, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::groups::Group, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("Group")),
@@ -52,9 +59,30 @@ impl Group {
 #[wasm_bindgen]
 impl Group {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::groups::Group as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
+            .to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::groups::Group as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::groups::Group as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -159,6 +187,15 @@ impl Group {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::groups::Group as biodivine_lib_sbml::xml::SbmlObject>::element_names()
+            .iter()
+            .map(|name| name.to_string())
+            .collect()
+    }
+
     /// The id attribute of this <group> element: the identifier of the group.
     ///
     /// The identifier is an SId of the containing model, and it carries no mathematical meaning: a
@@ -204,6 +241,17 @@ impl Group {
         Ok(())
     }
 
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(
+            <biodivine_lib_sbml::groups::Group as biodivine_lib_sbml::xml::SbmlObject>::is_element(
+                &value,
+            ),
+        )
+    }
+
     /// The kind attribute of this <group> element: how the members belong to the group.
     ///
     /// The attribute is required, so the typed read of a document that states no kind panics; a
@@ -219,6 +267,42 @@ impl Group {
     #[wasm_bindgen(js_name = clearKind)]
     pub fn clear_kind(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.kind())
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::groups::Group as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
+    }
+
+    /// The groups:id of this group’s listOfMembers child, if the group has one.
+    ///
+    /// The value is a value accessor rather than a property handle for the reason
+    /// Model::active_objective gives: the attribute
+    /// belongs to the container, and Group::members hands out the XmlList over it rather than a
+    /// type of its own, so a handle cannot borrow the element. None means either that the group has
+    /// no listOfMembers child or that the container carries no identifier, and a value that is not
+    /// a valid SId also reads as None.
+    #[wasm_bindgen]
+    pub fn member_list_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        Ok(match self.this()?.member_list_id() {
+            Some(value) => {
+                <biodivine_lib_sbml::core::SId as crate::values::WasmValue>::to_js(&value)
+            }
+            None => wasm_bindgen::JsValue::UNDEFINED,
+        })
+    }
+
+    /// The groups:name of this group’s listOfMembers child, if the group has one.
+    ///
+    /// The counterpart of Group::member_list_id, with the same two meanings of None.
+    #[wasm_bindgen]
+    pub fn member_list_name(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        Ok(match self.this()?.member_list_name() {
+            Some(value) => <String as crate::values::WasmValue>::to_js(&value),
+            None => wasm_bindgen::JsValue::UNDEFINED,
+        })
     }
 
     /// The listOfMembers child of this <group> element, as a list of Member.
@@ -387,6 +471,15 @@ impl Group {
         )
     }
 
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<Group>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::groups::Group as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Group::from_rust))
+    }
+
     /// The `uncertainties` list, as a `UncertaintyList`.
     #[wasm_bindgen(js_name = getUncertaintiesList)]
     pub fn get_uncertainties_list(&self) -> Result<Option<UncertaintyList>, ValueFailure> {
@@ -466,12 +559,19 @@ pub struct Member {
 
 impl Member {
     /// Wraps a library handle.
-    pub(crate) fn from_rust(inner: biodivine_lib_sbml::groups::Member) -> Self {
+    pub fn from_rust(inner: biodivine_lib_sbml::groups::Member) -> Self {
         Self { inner: Some(inner) }
     }
 
+    /// Wraps a library element handle.
+    pub fn from_library(element: biodivine_lib_sbml::xml::XmlElement) -> Self {
+        Self::from_rust(<biodivine_lib_sbml::groups::Member as From<
+            biodivine_lib_sbml::xml::XmlElement,
+        >>::from(element))
+    }
+
     /// The library handle, cloned, or the failure of a freed object.
-    pub(crate) fn inner_typed(&self) -> Result<biodivine_lib_sbml::groups::Member, ValueFailure> {
+    pub fn inner_typed(&self) -> Result<biodivine_lib_sbml::groups::Member, ValueFailure> {
         match &self.inner {
             Some(inner) => Ok(inner.clone()),
             None => Err(ValueFailure::freed("Member")),
@@ -490,9 +590,30 @@ impl Member {
 #[wasm_bindgen]
 impl Member {
     /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
+    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
+    /// rule 6).
     pub fn free(&mut self) {
         self.inner = None;
+    }
+
+    /// The primary local name of the element this type stands for.
+    #[wasm_bindgen(js_name = elementName)]
+    pub fn identity_element_name() -> String {
+        <biodivine_lib_sbml::groups::Member as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
+            .to_string()
+    }
+
+    /// The URL of the element namespace this type stands for (the one the crate writes).
+    #[wasm_bindgen(js_name = elementNamespace)]
+    pub fn identity_element_namespace() -> String {
+        <biodivine_lib_sbml::groups::Member as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
+    }
+
+    /// The written value of `xsi:type` this type is told apart by, when it is.
+    #[wasm_bindgen(js_name = xsiType)]
+    pub fn identity_xsi_type() -> Option<String> {
+        <biodivine_lib_sbml::groups::Member as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
+            .map(|value| value.to_string())
     }
 
     /// The `annotation` child element.
@@ -591,6 +712,15 @@ impl Member {
         Ok(())
     }
 
+    /// Every local name this type recognizes, primary first.
+    #[wasm_bindgen(js_name = elementNames)]
+    pub fn identity_element_names() -> Vec<String> {
+        <biodivine_lib_sbml::groups::Member as biodivine_lib_sbml::xml::SbmlObject>::element_names()
+            .iter()
+            .map(|name| name.to_string())
+            .collect()
+    }
+
     /// The id attribute of this <member> element: the identifier of the member reference.
     ///
     /// It identifies the reference rather than the referenced object, which is what lets another
@@ -654,6 +784,24 @@ impl Member {
             ),
         );
         Ok(())
+    }
+
+    /// Whether this object really is an instance of its type.
+    #[wasm_bindgen(js_name = isElement)]
+    pub fn is_element(&self) -> Result<bool, ValueFailure> {
+        let value = self.inner_typed()?;
+        Ok(
+            <biodivine_lib_sbml::groups::Member as biodivine_lib_sbml::xml::SbmlObject>::is_element(
+                &value,
+            ),
+        )
+    }
+
+    /// Whether an element is an element of this type, by the library's own
+    /// identity check (namespace family, local name and `xsi:type`).
+    #[wasm_bindgen(js_name = matchesElement)]
+    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
+        Ok(<biodivine_lib_sbml::groups::Member as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The `meta_id` attribute.
@@ -814,6 +962,15 @@ impl Member {
                 self.this()?,
             ),
         )
+    }
+
+    /// Views an element as this type, checking the identity instead of trusting
+    /// the caller; `None` when the element is of another type.
+    #[wasm_bindgen(js_name = tryFromElement)]
+    pub fn try_from_element(
+        element: &crate::element::XmlElement,
+    ) -> Result<Option<Member>, ValueFailure> {
+        Ok(<biodivine_lib_sbml::groups::Member as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Member::from_rust))
     }
 
     /// The `uncertainties` list, as a `UncertaintyList`.

@@ -135,10 +135,11 @@ fn u32_from_f64(number: f64) -> Result<u32, String> {
     Ok(number as u32)
 }
 
-/// The identifier newtypes: they cross as strings and are validated on the way in, with the syntax
-/// message the library's own conversion produces (which names the pattern the value broke).
+/// The identifier newtypes: they cross as strings and are validated on the way in. The message of
+/// a rejected value explains the syntax the library's own pattern enforces (workbench spec,
+/// section 5.1, rule 5), because the library's conversion names the type but not the pattern.
 macro_rules! identifier_type {
-    ($rust:ty, $name:literal) => {
+    ($rust:ty, $name:literal, $syntax:literal) => {
         impl WasmValue for $rust {
             fn type_name() -> &'static str {
                 $name
@@ -152,15 +153,29 @@ macro_rules! identifier_type {
                 let text = value
                     .as_string()
                     .ok_or_else(|| "expected a string value".to_string())?;
-                <$rust>::try_from(text.as_str()).map_err(|message| message)
+                <$rust>::try_from(text.as_str())
+                    .map_err(|_| format!("`{text}` is not a valid {}: {}", $name, $syntax))
             }
         }
     };
 }
 
-identifier_type!(SId, "SId");
-identifier_type!(MetaId, "MetaId");
-identifier_type!(SboTerm, "SboTerm");
+identifier_type!(
+    SId,
+    "SId",
+    "it must start with a letter or an underscore and continue with letters, digits or underscores"
+);
+identifier_type!(
+    MetaId,
+    "MetaId",
+    "it must be an XML 1.0 ID: it starts with a letter, an underscore or a colon, and continues \
+     with letters, digits, dots, hyphens, underscores or colons"
+);
+identifier_type!(
+    SboTerm,
+    "SboTerm",
+    "it is the literal prefix `SBO:` followed by exactly seven digits, as in `SBO:0000000`"
+);
 
 /// The value enumerations: they cross as the strings the document spells, read and written through
 /// their [`XmlPropertyType`] conversion, so the binding and the library can never disagree about
@@ -246,11 +261,31 @@ mod tests {
 
     #[wasm_bindgen_test::wasm_bindgen_test]
     fn identifiers_validate_on_the_way_in() {
-        assert!(<SId as WasmValue>::from_js(&"glucose".into()).is_ok());
-        assert!(<SId as WasmValue>::from_js(&"1 bad".into()).is_err());
+        assert_eq!(
+            <SId as WasmValue>::from_js(&"glucose".into())
+                .unwrap()
+                .as_str(),
+            "glucose"
+        );
+        // The rejected message explains the syntax (workbench spec, section 5.1, rule 5), it is
+        // not the library's bare "does not represent a valid SId".
+        let failure = <SId as WasmValue>::from_js(&"1 bad".into()).unwrap_err();
+        assert!(
+            failure.contains("letter"),
+            "the syntax is explained: {failure}"
+        );
         assert!(<MetaId as WasmValue>::from_js(&"_meta1".into()).is_ok());
+        let failure = <MetaId as WasmValue>::from_js(&"1 bad".into()).unwrap_err();
+        assert!(
+            failure.contains("XML 1.0 ID"),
+            "the syntax is explained: {failure}"
+        );
         assert!(<SboTerm as WasmValue>::from_js(&"SBO:0000000".into()).is_ok());
-        assert!(<SboTerm as WasmValue>::from_js(&"SBML:0000000".into()).is_err());
+        let failure = <SboTerm as WasmValue>::from_js(&"SBML:0000000".into()).unwrap_err();
+        assert!(
+            failure.contains("SBO:"),
+            "the syntax is explained: {failure}"
+        );
     }
 
     #[wasm_bindgen_test::wasm_bindgen_test]

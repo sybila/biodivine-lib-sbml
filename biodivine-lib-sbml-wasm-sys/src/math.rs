@@ -34,6 +34,12 @@ impl MathNode {
             None => Err(ValueFailure::freed("MathNode")),
         }
     }
+
+    /// The library node, cloned, or the failure of a freed node. The generated formula-editing
+    /// members (`Math::push`, `Math::set_expression`) read it to write through the boundary.
+    pub(crate) fn rust(&self) -> Result<RustMathNode, ValueFailure> {
+        Ok(self.this()?.clone())
+    }
 }
 
 #[wasm_bindgen]
