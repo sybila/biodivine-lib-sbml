@@ -582,8 +582,22 @@ mod tests {
     /// The Level 3 Version 2 spelling of a typed package's URL (libSBML's) is an accepted URL, so
     /// its content is read and the lint is silent; a URL of a typed package that is neither
     /// published nor an alias is reported, under the package's name.
+    ///
+    /// The first loop is the property the package coverage page states: no package the crate
+    /// types is named under any of its accepted URLs, which are the rows of the namespace table
+    /// (every published version and every alias).
     #[test]
     fn a_typed_package_is_reported_only_under_a_url_it_does_not_accept() {
+        let mut accepted = 0;
+        for row in crate::constants::packages::PACKAGE_VERSIONS {
+            if crate::written_url_of(row.prefix).is_some() {
+                accepted += 1;
+                assert_eq!(unmodelled_package_of(row.url), None, "{}", row.url);
+            }
+        }
+        // Published versions and aliases of every typed package; an empty table would pass the
+        // loop above vacuously.
+        assert!(accepted > 20, "{accepted} accepted URLs");
         let alias = "http://www.sbml.org/sbml/level3/version2/layout/version1";
         assert_eq!(unmodelled_package_of(alias), None);
         assert_eq!(
