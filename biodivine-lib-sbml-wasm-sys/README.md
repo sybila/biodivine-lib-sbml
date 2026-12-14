@@ -2,9 +2,9 @@
 
 Thin `wasm-bindgen` wrappers around [`biodivine-lib-sbml`](..), the `_sys` layer for the browser.
 
-**Status: task A1 of the SBML Workbench specification** (crate skeleton, generator, the special
-classes, the gates). The manifest, the dispatch table and the infix bridge arrive with tasks A2
-and A3; see `BINDINGS.md` for the contract this crate states today.
+**Status: tasks A1 and A2 of the SBML Workbench specification** (crate skeleton, generator, the
+special classes, the gates; then the dispatch table, the manifest and the identifier validation).
+The infix bridge arrives with task A3; see `BINDINGS.md` for the contract this crate states today.
 
 ## What the layer is
 
@@ -47,14 +47,40 @@ The rules of the workbench specification (section 5.1), stated as implemented:
    `attribute` and `raw` fields carry the attribute name and the unparsed text (§5.1 rule 3).
    The generic `XmlElement.attribute(name)` returns the unparsed string, so the UI can show and
    repair broken values.
-4. **Enumerations as strings**, exactly as the document spells them; the manifest (task A2) will
-   list the allowed values.
+4. **Enumerations as strings**, exactly as the document spells them; the manifest lists the
+   allowed values of every enumeration, read from the library's own `Display` implementations and
+   `strum` attributes (task A2).
 5. **Value types.** `SId`, `MetaId` and `SboTerm` cross as strings and are validated on the way
    in; an invalid value throws, with a message that explains the syntax. Numbers cross as JS
    `number` (a numeric string is accepted too), booleans as `boolean`.
 6. **Memory.** Rely on `wasm-bindgen`'s weak-ref finalisation (`--weak-refs`), and give every
    class an explicit `free()`. A freed object does not trap: every method of a freed object throws
    a `JsError` saying so.
+
+## The manifest and the dispatch table (task A2)
+
+`sbmlManifest()` (generated `src/generated/manifest.rs`) returns the section 5.5 schema for every
+generated class: the package of origin, the element identity (name, every recognized name, the
+namespaces of every level and version the library reads, the `xsi:type` when there is one), the
+attributes with their JavaScript name, type, required flag and **the package each member comes
+from** — the origin is what lets the workbench show package attributes only when the document
+declares that package. `refTargets` is deliberately absent: the reference table is task A4, and
+until then every SId-valued attribute is typed `SId` (the convention `BINDINGS.md` states for A4
+and for the manifest consumers).
+
+`XmlElement.typed()` (generated `src/generated/dispatch.rs`) answers the typed class of an
+element: the library's own identity check (`SbmlObject::matches_element`) applied most-specific
+first — a subtype always precedes its supertypes, and the `xsi:type` discrimination of the layout
+package falls out of the same order. An element no class claims (a render-package element, a
+`<listOf*>` container, a fabricated tag) stays with the generic `XmlElement` wrapper. Every
+generated class also carries its identity surface (`elementName()`, `elementNamespace()`,
+`xsiType()`, `elementNames()`, `matchesElement()`, `isElement()`, `tryFromElement()`) and the
+subtype casts (`expectedTagName()`, `tryCastFromSuper()`, `castFromSuper()`, `upcast()`).
+
+The facts both are generated from are *read*, not hand-written: the identity from the
+`#[sbml_object(..)]` declarations, the member package from the `NS_*` constant the accessor body
+writes, the enumeration values from the `Display` implementations. A fact the generator cannot
+read fails the run, and a tag two unrelated classes claim fails it rather than guessing an order.
 
 ## Generated artifacts
 
@@ -82,4 +108,9 @@ wasm-pack test --node biodivine-lib-sbml-wasm-sys
 
 They read, validate and write every fixture of `../test-inputs/` (the list is generated from the
 directory by `build.rs`, never hand-written), throw `SbmlValueError` on malformed attributes
-instead of trapping, exercise list insert and remove, and walk a `MathNode` tree.
+instead of trapping, exercise list insert and remove, and walk a `MathNode` tree. The task A2
+suites walk the generated dispatch fixture table (every class of the manifest is exercised, and
+the untyped-element fallback is asserted), validate the manifest against the section 5.5 schema
+(including the absence of `refTargets`), and pin the identifier validation: an invalid `SId`,
+`MetaId` or `SboTerm` is rejected with a message that explains the syntax, and a valid value
+round-trips through the document.
