@@ -143,15 +143,17 @@ pub(crate) fn document_package_namespace_for(
     let Some(prefix) = package_of_namespace_url(namespace.1) else {
         return namespace;
     };
-    let Some(urls) = package_urls_of(prefix) else {
-        return namespace;
-    };
     let mut fallback = None;
     for (declared, binding) in element.namespaces_in_scope() {
         let Some(binding) = binding else {
             continue;
         };
-        let Some(url) = urls.iter().copied().find(|it| *it == binding.uri()) else {
+        // An accepted URL of the package: a published version or the alias of one.
+        let Some(url) = PACKAGE_VERSIONS
+            .iter()
+            .find(|it| it.prefix == prefix && it.url == binding.uri())
+            .map(|it| it.url)
+        else {
             continue;
         };
         if declared.as_ref().map(|it| it.as_str()) == Some(prefix) {
@@ -160,6 +162,26 @@ pub(crate) fn document_package_namespace_for(
         fallback.get_or_insert((prefix, url));
     }
     fallback.unwrap_or(namespace)
+}
+
+/// The namespace a name of `namespace` is *written* in at `element`.
+///
+/// The crate writes with the URL of the version its tables describe, unless the document already
+/// binds that same version under its Level 3 Version 2 alias (the spelling libSBML writes): then a
+/// new name uses the alias, so that an edit neither rebinds the document's prefix nor mixes two
+/// spellings of one version in the output. Any other binding - another published version, or no
+/// binding at all - leaves the crate's own URL, which is what the write path did before aliases
+/// existed.
+pub(crate) fn written_namespace_for(
+    element: &biodivine_lib_xml_dom::Element,
+    namespace: Namespace,
+) -> Namespace {
+    let bound = document_package_namespace_for(element, namespace);
+    if bound.1 != namespace.1 && canonical_package_url(bound.1) == namespace.1 {
+        (namespace.0, bound.1)
+    } else {
+        namespace
+    }
 }
 
 /// The level and the (optional) version a published core namespace encodes.
@@ -246,6 +268,30 @@ macro_rules! sbml_package_versions {
         );
     };
 
+    // An alias row: the Level 3 Version 2 spelling of a published URL (see
+    // `PackageVersion::canonical`). It is accepted on the read path like a published URL, never
+    // modelled and never written, and it carries the published URL it stands for. It is a row of
+    // `PACKAGE_VERSIONS` but not a member of the public URL set, which lists the published versions.
+    (@rows [$($slice:tt),*]
+        [$($rows_done:tt)*]
+        $(#[$set_attr:meta])* $set:ident, $prefix:literal,
+        [$($sets:tt)*]
+        [$($rest:tt)*]
+        alias $url:literal, $gen:ident, of $canonical:literal
+        ,
+        $($rows:tt)*
+    ) => {
+        sbml_package_versions!(
+            @rows
+            [$($slice),*]
+            [$($rows_done)* ( $prefix, $url, $gen, false, $canonical ),]
+            $(#[$set_attr])* $set, $prefix,
+            [$($sets)* ( $prefix, $set ),]
+            [$($rest)*]
+            $($rows)*
+        );
+    };
+
     // A row that carries a public `URL_PACKAGE_*` constant. The modelled row of the package
     // additionally carries the name of its `NS_*` pair after the flag, with the pair's own doc
     // comment; the optional group is what tells a modelled row from the others.
@@ -269,7 +315,7 @@ macro_rules! sbml_package_versions {
         sbml_package_versions!(
             @rows
             [$($slice,)* $url_const]
-            [$($rows_done)* ( $prefix, $url, $gen, $modelled ),]
+            [$($rows_done)* ( $prefix, $url, $gen, $modelled, $url ),]
             $(#[$set_attr])* $set, $prefix,
             [$($sets)* ( $prefix, $set ),]
             [$($rest)*]
@@ -293,7 +339,7 @@ macro_rules! sbml_package_versions {
         sbml_package_versions!(
             @rows
             [$($slice,)* $url]
-            [$($rows_done)* ( $prefix, $url, $gen, $modelled ),]
+            [$($rows_done)* ( $prefix, $url, $gen, $modelled, $url ),]
             $(#[$set_attr])* $set, $prefix,
             [$($sets)* ( $prefix, $set ),]
             [$($rest)*]
@@ -315,7 +361,7 @@ macro_rules! sbml_package_versions {
     };
 
     // The last package block is done and no package block follows it: emit the two tables.
-    (@packages [$(( $rp:literal, $ru:literal, $rg:ident, $rm:tt ),)*] [$(( $sp:literal, $s:ident ),)*]) => {
+    (@packages [$(( $rp:literal, $ru:literal, $rg:ident, $rm:tt, $rc:literal ),)*] [$(( $sp:literal, $s:ident ),)*]) => {
         /// Every published namespace of every package this crate knows, one row per version.
         pub(crate) const PACKAGE_VERSIONS: &[crate::constants::packages::PackageVersion] = &[
             $(
@@ -324,6 +370,7 @@ macro_rules! sbml_package_versions {
                     url: $ru,
                     generation: crate::constants::version::LevelVersion::$rg,
                     modelled: $rm,
+                    canonical: $rc,
                 },
             )*
         ];
@@ -385,6 +432,11 @@ sbml_package_versions! {
         /// table that quotes a Version 3 sentence names this URL rather than [`NS_FBC`] (see
         /// [`crate::constants::package_value_rules`]).
         URL_PACKAGE_FBC_V3 = "http://www.sbml.org/sbml/level3/version1/fbc/version3", L3V1, false,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/fbc/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/fbc/version1",
+        alias "http://www.sbml.org/sbml/level3/version2/fbc/version2", L3V2, of "http://www.sbml.org/sbml/level3/version1/fbc/version2",
+        alias "http://www.sbml.org/sbml/level3/version2/fbc/version3", L3V2, of "http://www.sbml.org/sbml/level3/version1/fbc/version3",
     }
     // Layout and Qualitative Models: one published version each.
     /// The accepted namespace URL set of the **Layout** package.
@@ -400,6 +452,9 @@ sbml_package_versions! {
         /// The namespace of the **Layout** package, as the `(prefix, url)` pair this crate writes names
         /// with.
         NS_LAYOUT,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/layout/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/layout/version1",
     }
     /// The accepted namespace URL set of the **Qualitative Models** package.
     ///
@@ -413,6 +468,9 @@ sbml_package_versions! {
         /// The namespace of the **Qual** package, as the `(prefix, url)` pair this crate writes names
         /// with.
         NS_QUAL,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/qual/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/qual/version1",
     }
     // Groups and Required Elements: one namespace each, both spelled against Level 3 Version 1.
     // Required Elements has no *released* specification document in this checkout - the only one is
@@ -440,6 +498,9 @@ sbml_package_versions! {
         /// The namespace of the **Groups** package, as the `(prefix, url)` pair this crate writes names
         /// with.
         NS_GROUPS,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/groups/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/groups/version1",
     }
     /// The accepted namespace URL set of the **Required Elements** package.
     ///
@@ -457,6 +518,9 @@ sbml_package_versions! {
         /// The namespace of the **Required Elements** package, as the `(prefix, url)` pair this crate
         /// writes names with.
         NS_REQ,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/req/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/req/version1",
     }
     // Hierarchical Model Composition: Version 1 is the one the tables describe. Version 2 is
     // published against Level 3 Version 2, and the naming convention misleads once here: the URL
@@ -493,6 +557,9 @@ sbml_package_versions! {
         /// `comp:` element or attribute is written with.
         NS_COMP,
         "http://www.sbml.org/sbml/level3/version2/comp/version2", L3V2, false,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/comp/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/comp/version1",
     }
     // Distributions: one namespace. The released specification is Version 1 Release 1 (2 April 2020),
     // and the RelaxNG schema beside it is the older Version 0.14 draft of the same package; the two
@@ -516,6 +583,9 @@ sbml_package_versions! {
         /// The namespace of the **Distributions** package, as a `(prefix, url)` pair this crate writes
         /// names with.
         NS_DISTRIB,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/distrib/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/distrib/version1",
     }
     // Dynamic Structures: one namespace, the one the specification's RelaxNG schema declares
     // (`RelaxNG/sbml-dyn/sbml-dyn.rng:14`). The schema is a draft ("Dyn Specification Version 1
@@ -542,6 +612,9 @@ sbml_package_versions! {
         /// The namespace of the **Dynamic Structures** package, as a `(prefix, url)` pair this crate
         /// writes names with.
         NS_DYN,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/dyn/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/dyn/version1",
     }
     // Arrays: one namespace, the one the specification's RelaxNG schema declares
     // (`RelaxNG/sbml-arrays/sbml-arrays.rng:15`) and the URL rule `arrays-10101` states. The package is
@@ -570,6 +643,9 @@ sbml_package_versions! {
         URL_PACKAGE_ARRAYS = "http://www.sbml.org/sbml/level3/version1/arrays/version1", L3V1, true
         /// The namespace of the **Arrays** package, as a `(prefix, url)` pair this crate writes names with.
         NS_ARRAYS,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/arrays/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/arrays/version1",
     }
     // Multistate, Multicomponent and Multicompartment Species: one namespace, shared by the sixteen
     // released revisions of the specification (1.0.1 to 1.1.2), so one row.
@@ -601,16 +677,30 @@ sbml_package_versions! {
         /// The namespace of the **Multistate, Multicomponent and Multicompartment Species** package, as the
         /// `(prefix, url)` pair this crate writes names with.
         NS_MULTI,
+        // The Level 3 Version 2 spelling of every URL above, which libSBML writes (see
+        // `PackageVersion::canonical`).
+        alias "http://www.sbml.org/sbml/level3/version2/multi/version1", L3V2, of "http://www.sbml.org/sbml/level3/version1/multi/version1",
     }
 }
 
-/// The accepted namespace URLs of the package whose conventional prefix is `prefix`.
+/// The published namespace URLs of the package whose conventional prefix is `prefix`, one per
+/// published version.
 ///
 /// The lookup is the *version-aware* one, and it is deliberately separate from the crate-internal
 /// `namespace_of_prefix`: that function answers "which namespace does this prefix denote when the
 /// crate writes a name", which has exactly one answer per prefix, while this one answers "which
-/// URLs does this package accept when the crate reads a document", which has one answer per
-/// published version.
+/// URLs does this package publish", which has one answer per published version.
+///
+/// A document may also bind the **Level 3 Version 2 spelling** of a URL that a package publishes
+/// against Level 3 Version 1 (`http://www.sbml.org/sbml/level3/version2/layout/version1` for
+/// [`URL_PACKAGE_LAYOUT`]). No specification defines that URL - the packages are used unchanged,
+/// under their Level 3 Version 1 URL, in a Level 3 Version 2 document - but libSBML builds a
+/// package URL from the document's level and version, so documents written by libSBML-based tools
+/// carry it. The crate reads such a URL as an *alias* of the published version it spells: the
+/// content is read, typed and validated exactly as under the published URL, and a document the crate
+/// writes to uses the published URL for the names it adds. The aliases are not listed here, because
+/// this set is the published one; [`is_package_namespace_of`] and [`package_of_namespace_url`]
+/// accept them.
 ///
 /// Returns `None` for a prefix the crate does not publish a URL set for. The callers then treat the
 /// single URL of the namespace they were given as the whole set, which is what they did before the
@@ -631,7 +721,8 @@ pub fn package_urls_of(prefix: &str) -> Option<&'static [&'static str]> {
 /// The package whose accepted URL set contains `url`, as its conventional prefix.
 ///
 /// This is the read-side counterpart of the crate-internal `namespace_of_prefix`: a document that
-/// binds the namespace of *any* published version of a package resolves to that package.
+/// binds the namespace of *any* published version of a package, or the Level 3 Version 2 alias of
+/// one (see [`package_urls_of`]), resolves to that package.
 pub fn package_of_namespace_url(url: &str) -> Option<&'static str> {
     PACKAGE_VERSIONS
         .iter()
@@ -639,7 +730,24 @@ pub fn package_of_namespace_url(url: &str) -> Option<&'static str> {
         .map(|it| it.prefix)
 }
 
-/// Whether `url` is an accepted namespace URL of the package whose conventional prefix is `prefix`.
+/// The published URL that `url` stands for: the URL itself for a published version and for any URL
+/// that is not a package namespace, and the published version's URL for an alias (the Level 3
+/// Version 2 spelling libSBML writes, see the alias rows of the table).
+///
+/// Every question about a *version* - whether the crate's tables describe it, whether its appendix
+/// withdraws a rule, which fbc version a document binds - is asked about this URL, so a document
+/// that binds an alias is validated exactly as one that binds the published URL. A read by expanded
+/// name keeps the document's own URL ([`document_package_namespace_for`]), because that is the URL
+/// the document's names are in.
+pub(crate) fn canonical_package_url(url: &str) -> &str {
+    PACKAGE_VERSIONS
+        .iter()
+        .find(|it| it.url == url)
+        .map_or(url, |it| it.canonical)
+}
+
+/// Whether `url` is an accepted namespace URL of the package whose conventional prefix is `prefix`:
+/// the URL of a published version, or the Level 3 Version 2 alias of one (see [`package_urls_of`]).
 ///
 /// The answer comes from the table of published namespaces
 /// (`crate::constants::packages::PACKAGE_VERSIONS`), so a package that grows a second version is a
@@ -713,7 +821,9 @@ pub(crate) fn uses_modelled_package_version(
     let Some(modelled) = written_url_of(prefix) else {
         return true;
     };
-    document_package_namespace_for(xml_element.element(), (prefix, modelled)).1 == modelled
+    canonical_package_url(
+        document_package_namespace_for(xml_element.element(), (prefix, modelled)).1,
+    ) == modelled
 }
 
 /// The HTML (XHTML) namespace, which an `annotation` or `notes` payload is written in. The crate
@@ -1181,5 +1291,115 @@ mod tests {
         for namespace in [NS_SBML_CORE, NS_MATHML, NS_XSI, NS_EMPTY] {
             assert_eq!(document_package_namespace_for(&root, namespace), namespace);
         }
+    }
+
+    /// A layout document in the shape the issue reported: the root binds the package under
+    /// `root_url`, and the layout list binds it again under `list_url` (`None` keeps the root's).
+    /// The general glyph names `reference`.
+    fn layout_document(root_url: &str, list_url: Option<&str>, reference: &str) -> String {
+        let list_binding = list_url
+            .map(|url| format!(r#" xmlns:layout="{url}""#))
+            .unwrap_or_default();
+        format!(
+            r#"<sbml xmlns="{URL_SBML_CORE}" level="3" version="2"
+                     xmlns:layout="{root_url}" layout:required="false">
+                 <model id="m">
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <layout:listOfLayouts{list_binding}>
+                     <layout:layout layout:id="l">
+                       <layout:dimensions layout:width="10" layout:height="10"/>
+                       <layout:listOfAdditionalGraphicalObjects>
+                         <layout:generalGlyph layout:id="g" layout:reference="{reference}">
+                           <layout:boundingBox>
+                             <layout:position layout:x="0" layout:y="0"/>
+                             <layout:dimensions layout:width="1" layout:height="1"/>
+                           </layout:boundingBox>
+                         </layout:generalGlyph>
+                       </layout:listOfAdditionalGraphicalObjects>
+                     </layout:layout>
+                   </layout:listOfLayouts>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// A document that binds the Level 3 Version 2 alias of a package URL (the spelling libSBML
+    /// writes) is read and validated exactly as one that binds the published URL, alone or mixed
+    /// with the published URL on a nested element (the shape of the document behind the report).
+    #[test]
+    fn a_document_that_binds_an_alias_is_read_and_validated_like_the_published_url() {
+        use crate::xml::OptionalXmlChild;
+        let alias = "http://www.sbml.org/sbml/level3/version2/layout/version1";
+        let shapes = [
+            (URL_PACKAGE_LAYOUT, None),
+            (alias, None),
+            (alias, Some(URL_PACKAGE_LAYOUT)),
+            (URL_PACKAGE_LAYOUT, Some(alias)),
+        ];
+        for (root, list) in shapes {
+            let shape = format!("root {root}, list {list:?}");
+            let rules_for = |reference: &str| {
+                let document =
+                    crate::Sbml::read_str(&layout_document(root, list, reference)).unwrap();
+                let model = document.model().get().unwrap();
+                assert_eq!(
+                    model.layouts().get().map(|it| it.len()),
+                    Some(1),
+                    "{shape}: the layout is read"
+                );
+                document
+                    .validate()
+                    .unwrap()
+                    .into_iter()
+                    .map(|it| it.rule().to_string())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(rules_for("c"), Vec::<String>::new(), "{shape}");
+            assert_eq!(rules_for("missing"), vec!["layout-20808"], "{shape}");
+        }
+    }
+
+    /// Adding package content to a document that binds the alias keeps the document's binding: the
+    /// prefix is not rebound, so the `required` attribute stays one attribute and the written
+    /// document reads back with the new content in it.
+    #[test]
+    fn an_edit_of_a_document_that_binds_an_alias_keeps_its_binding() {
+        use crate::layout::Layout;
+        use crate::xml::{OptionalXmlChild, RequiredXmlProperty, XmlChildDefault, XmlWrapper};
+        let alias = "http://www.sbml.org/sbml/level3/version2/layout/version1";
+        let document = crate::Sbml::read_str(&format!(
+            r#"<sbml xmlns="{URL_SBML_CORE}" level="3" version="2"
+                     xmlns:layout="{alias}" layout:required="false"><model id="m"/></sbml>"#
+        ))
+        .unwrap();
+        let model = document.model().get().unwrap();
+        let layouts = model.layouts().get_or_create();
+        layouts.push(Layout::new_empty(model.xml_element().document()));
+        layouts
+            .get(0)
+            .id()
+            .set(&crate::core::SId::try_from("l").unwrap());
+
+        let written = document.to_xml_string().unwrap();
+        assert_eq!(written.matches("layout:required").count(), 1, "{written}");
+        let root = written.lines().next().unwrap();
+        assert!(
+            root.contains(&format!(r#"xmlns:layout="{alias}""#)),
+            "{written}"
+        );
+        let read = crate::Sbml::read_str(&written).unwrap();
+        let layouts = read.model().get().unwrap().layouts().get().unwrap();
+        assert_eq!(layouts.get(0).id().get().as_str(), "l");
+    }
+
+    /// The fixture the crate reads most binds the qual alias on its root and the published URL on
+    /// the two lists it contains; both lists are read.
+    #[test]
+    fn the_mixed_fixture_reads_its_qual_lists() {
+        use crate::xml::OptionalXmlChild;
+        let document = crate::Sbml::read_path("test-inputs/model.sbml").unwrap();
+        let model = document.model().get().unwrap();
+        assert!(model.qual_species().get().is_some_and(|it| !it.is_empty()));
+        assert!(model.transitions().get().is_some_and(|it| !it.is_empty()));
     }
 }

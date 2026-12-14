@@ -221,7 +221,16 @@ impl XmlElement {
     /// Whether this element is `local_name` in the namespace `namespace_url` (the prefix it is
     /// written with does not matter).
     pub(crate) fn has_name(&self, local_name: &str, namespace_url: &str) -> bool {
-        self.0.has_name(local_name, Some(namespace_url))
+        if self.0.has_name(local_name, Some(namespace_url)) {
+            return true;
+        }
+        // An element in an alias of a package URL (the Level 3 Version 2 spelling libSBML writes)
+        // has the name the alias's published URL gives it.
+        self.0.local_name().as_str() == local_name
+            && self.0.namespace().is_some_and(|namespace| {
+                crate::constants::namespaces::canonical_package_url(namespace.uri())
+                    == namespace_url
+            })
     }
 
     /// The first child element named `local_name` in one of the SBML core namespaces.

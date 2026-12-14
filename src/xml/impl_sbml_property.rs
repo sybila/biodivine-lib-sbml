@@ -146,9 +146,13 @@ impl<T: XmlPropertyType> crate::xml::XmlProperty<T> for SbmlProperty<'_, T> {
         // the URL this crate writes with, and a Version 1 or Version 3 FBC document keeps the same
         // attribute in a different URL, so a lookup in the written URL would find nothing and
         // report a present attribute as missing. A write keeps the crate's own URL (the property
-        // namespace), because a written document is this crate's output.
+        // namespace), because a written document is this crate's output - or the document's alias
+        // of that same URL, when the document binds one (`written_namespace_for`).
         let resolved = if write_doc {
-            self.property_namespace
+            crate::constants::namespaces::written_namespace_for(
+                self.element.element(),
+                self.property_namespace,
+            )
         } else {
             crate::constants::namespaces::document_package_namespace_for(
                 self.element.element(),

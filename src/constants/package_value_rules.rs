@@ -1338,11 +1338,13 @@ fn rule_applies(element: &XmlElement, rule: &AttributeValueRule) -> bool {
     // of the package at all is bound by no appendix of it either, and such a document is still
     // reported as it always was.
     crate::constants::namespaces::written_url_of(prefix) == Some(url)
-        || crate::constants::namespaces::document_package_namespace_for(
-            element.element(),
-            rule.package,
-        )
-        .1 == url
+        || crate::constants::namespaces::canonical_package_url(
+            crate::constants::namespaces::document_package_namespace_for(
+                element.element(),
+                rule.package,
+            )
+            .1,
+        ) == url
 }
 
 /// The message of `rule` for `element`, or `None` when the rule does not reach the document that

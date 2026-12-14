@@ -89,7 +89,9 @@ impl Sbml {
         // everything below follows the URL that *matched* - an accepted Version 1 document carries
         // `fbc:required` in *its* namespace, so looking for the attribute in the Version 2 one
         // would reject a document that declares the package correctly.
-        let accepted = package_urls_of(package.0);
+        // The accepted URLs include the Level 3 Version 2 alias of each published one, which
+        // libSBML writes; `is_package_namespace_of` answers for both.
+        let known = package_urls_of(package.0).is_some();
         let declaration =
             element
                 .namespace_declarations()
@@ -98,9 +100,13 @@ impl Sbml {
                     let Some(binding) = binding.as_ref() else {
                         return false;
                     };
-                    match accepted {
-                        Some(urls) => urls.contains(&binding.uri()),
-                        None => binding.uri() == package.1,
+                    if known {
+                        crate::constants::namespaces::is_package_namespace_of(
+                            binding.uri(),
+                            package.0,
+                        )
+                    } else {
+                        binding.uri() == package.1
                     }
                 });
         let Some((prefix, binding)) = declaration else {
@@ -195,11 +201,13 @@ impl Sbml {
     /// ```
     pub fn declares_modelled_package(&self, package: Namespace) -> bool {
         self.declared_package_prefix(package) == Ok(package.0.to_string())
-            && crate::constants::namespaces::document_package_namespace_for(
-                self.xml_element().element(),
-                package,
-            )
-            .1 == package.1
+            && crate::constants::namespaces::canonical_package_url(
+                crate::constants::namespaces::document_package_namespace_for(
+                    self.xml_element().element(),
+                    package,
+                )
+                .1,
+            ) == package.1
     }
 
     /// Whether this document declares `package`, in any published version and under any prefix.
@@ -301,16 +309,37 @@ impl Sbml {
             )
         })?;
 
-        let declared_here = element
+        // The document may already bind the version under its Level 3 Version 2 alias (the
+        // spelling libSBML writes). That binding *is* the declaration: rebinding the prefix to the
+        // published URL would move the document's own `required` attribute out of the package and
+        // leave two attributes that serialize under the same name.
+        let bound = element
             .namespace_declarations()
             .get(&namespace.prefix().cloned())
             .and_then(|binding| binding.as_ref())
-            .is_some_and(|binding| binding.has_same_uri(&namespace));
-        if !declared_here {
-            element.declare_namespace(namespace);
-        }
+            .map(|binding| binding.uri().to_string());
+        let alias = bound.and_then(|url| {
+            crate::constants::packages::PACKAGE_VERSIONS
+                .iter()
+                .find(|it| it.url == url && it.canonical == package.1)
+                .map(|it| it.url)
+        });
+        let declared_url = match alias {
+            Some(url) => url,
+            None => {
+                let declared_here = element
+                    .namespace_declarations()
+                    .get(&namespace.prefix().cloned())
+                    .and_then(|binding| binding.as_ref())
+                    .is_some_and(|binding| binding.has_same_uri(&namespace));
+                if !declared_here {
+                    element.declare_namespace(namespace);
+                }
+                package.1
+            }
+        };
 
-        let required_name = qualified_name(package, "required")?;
+        let required_name = qualified_name((package.0, declared_url), "required")?;
         if !element
             .attribute(&required_name)
             .is_some_and(|it| it.as_str() == "true")
