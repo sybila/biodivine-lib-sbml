@@ -438,26 +438,26 @@ class WasmGenerator:
             lines.append("    }")
             lines.append("")
         if is_list_item:
-            lines.append("    /// The library handle, cloned, or the use-after-free throw.")
-            lines.append(f"    pub(crate) fn inner_typed(&self) -> {gw.rust_path(path)} {{")
+            lines.append("    /// The library handle, cloned, or the failure of a freed object.")
+            lines.append(f"    pub(crate) fn inner_typed(&self) -> Result<{gw.rust_path(path)}, ValueFailure> {{")
             lines.append("        match &self.inner {")
-            lines.append("            Some(inner) => inner.clone(),")
-            lines.append(f"            None => crate::class_macro::freed(\"{js_name}\"),")
+            lines.append("            Some(inner) => Ok(inner.clone()),")
+            lines.append(f"            None => Err(ValueFailure::freed(\"{js_name}\")),")
             lines.append("        }")
             lines.append("    }")
             lines.append("")
-        lines.append("    /// The library handle, or the use-after-free throw.")
-        lines.append(f"    fn this(&self) -> &{gw.rust_path(path)} {{")
+        lines.append("    /// The library handle, or the failure of a freed object.")
+        lines.append(f"    fn this(&self) -> Result<&{gw.rust_path(path)}, ValueFailure> {{")
         lines.append("        match &self.inner {")
-        lines.append("            Some(inner) => inner,")
-        lines.append(f"            None => crate::class_macro::freed(\"{js_name}\"),")
+        lines.append("            Some(inner) => Ok(inner),")
+        lines.append(f"            None => Err(ValueFailure::freed(\"{js_name}\")),")
         lines.append("        }")
         lines.append("    }")
         lines.append("}")
         lines.append("")
         lines.append("#[wasm_bindgen]")
         lines.append(f"impl {js_name} {{")
-        lines.append("    /// Empties the handle; every method of a freed object throws an")
+        lines.append("    /// Empties the handle. Every method of a freed object fails with the")
         lines.append("    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).")
         lines.append("    pub fn free(&mut self) {")
         lines.append("        self.inner = None;")
@@ -474,23 +474,26 @@ class WasmGenerator:
         owner = item.path.rpartition("::")[0]
         if item.impl_trait in {"SBase", "SimpleSpeciesReference", "Rule"}:
             return (
-                f"<{gw.rust_path(owner)} as biodivine_lib_sbml::core::{item.impl_trait}>::{name}(self.this())"
+                f"<{gw.rust_path(owner)} as biodivine_lib_sbml::core::{item.impl_trait}>::{name}(self.this()?)"
             )
-        return f"self.this().{name}()"
+        return f"self.this()?.{name}()"
 
     def render_member(self, plan: MemberPlan, js_name: str) -> list[str]:
         item = plan.item
         name = item.path.rpartition("::")[2]
         js = camel(name)
+        js_get = f"get{js[0].upper() + js[1:]}"
+        js_set = f"set{js[0].upper() + js[1:]}"
+        js_clear = f"clear{js[0].upper() + js[1:]}"
         docs = rust_doc_lines(item.doc)
         if plan.kind == "element":
             return docs + [
                 "/// The XML element of this object: the escape hatch to the raw document.",
                 "#[wasm_bindgen]",
-                "pub fn element(&self) -> crate::element::XmlElement {",
-                "    crate::element::XmlElement::from_rust(",
-                "        biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),",
-                "    )",
+                "pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {",
+                "    Ok(crate::element::XmlElement::from_rust(",
+                "        biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),",
+                "    ))",
                 "}",
             ]
         if plan.kind == "property":
@@ -498,17 +501,17 @@ class WasmGenerator:
             setter = "prop_set_required" if required else "prop_set"
             lines = docs or [f"/// The `{name}` attribute."]
             lines += [
-                f"#[wasm_bindgen(js_name = get{js[0].upper() + js[1:]})]",
-                f"pub fn get_{name}(&self) -> wasm_bindgen::JsValue {{",
-                f"    crate::class_macro::js_result(crate::class_macro::prop_get(&{self.call(item)}))",
+                f"#[wasm_bindgen(js_name = {js_get})]",
+                f"pub fn get_{name}(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {{",
+                f"    crate::class_macro::prop_get(&{self.call(item)})",
                 "}",
-                f"#[wasm_bindgen(js_name = set{js[0].upper() + js[1:]})]",
-                f"pub fn set_{name}(&self, value: &wasm_bindgen::JsValue) {{",
-                f"    crate::class_macro::js_unit(crate::class_macro::{setter}(&{self.call(item)}, value))",
+                f"#[wasm_bindgen(js_name = {js_set})]",
+                f"pub fn set_{name}(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {{",
+                f"    crate::class_macro::{setter}(&{self.call(item)}, value)",
                 "}",
-                f"#[wasm_bindgen(js_name = clear{js[0].upper() + js[1:]})]",
-                f"pub fn clear_{name}(&self) {{",
-                f"    crate::class_macro::js_unit(crate::class_macro::prop_clear(&{self.call(item)}))",
+                f"#[wasm_bindgen(js_name = {js_clear})]",
+                f"pub fn clear_{name}(&self) -> Result<(), ValueFailure> {{",
+                f"    crate::class_macro::prop_clear(&{self.call(item)})",
                 "}",
             ]
             return lines
@@ -518,15 +521,14 @@ class WasmGenerator:
             generic = inner == "XmlElement"
             js_inner = "crate::element::XmlElement" if generic else inner
             wrap = (
-                "crate::element::XmlElement::from_rust"
-                if generic
-                else f"{inner}::from_library"
+                "crate::element::XmlElement::from_rust" if generic else f"{inner}::from_library"
             )
             lines = docs or [f"/// The `{name}` child element."]
             lines += [
-                f"#[wasm_bindgen(js_name = get{js[0].upper() + js[1:]})]",
-                f"pub fn get_{name}(&self) -> Option<{js_inner}> {{",
-                f"    crate::class_macro::child_get(&{self.call(item)}).map({wrap})",
+                f"#[wasm_bindgen(js_name = {js_get})]",
+                f"pub fn get_{name}(&self) -> Result<Option<{js_inner}>, ValueFailure> {{",
+                f"    let view = {self.call(item)};",
+                f"    Ok(crate::class_macro::child_get(&view).map({wrap}))",
                 "}",
             ]
             # A child get-or-create builds the element with the type's empty constructor and
@@ -534,32 +536,33 @@ class WasmGenerator:
             # `XmlElement` covers none). The supertypes without an empty constructor get no
             # create: a bare `<rule>` is not what a caller wants, and the concrete siblings carry
             # the constructors (the same decision the Python layer records).
-            if not required and not generic:
-                if inner in self.new_empty_names:
-                    inner_path = gw.rust_path(
-                        next(path for path, js in self.classes.items() if js == inner)
-                    )
-                    lines += [
-                        f"#[wasm_bindgen(js_name = create{js[0].upper() + js[1:]})]",
-                        f"pub fn create_{name}(&self) -> {inner} {{",
-                        f"    let view = {self.call(item)};",
-                        f"    if let Some(element) = biodivine_lib_sbml::xml::XmlChild::get_raw(&view) {{",
-                        f"        return {inner}::from_library(element);",
-                        "    }",
-                        "    let document = biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).document();",
-                        f"    let created = {inner_path}::new_empty(document);",
-                        "    biodivine_lib_sbml::xml::XmlChild::set_raw(",
-                        "        &view,",
-                        "        biodivine_lib_sbml::xml::XmlWrapper::xml_element(&created).clone(),",
-                        "    );",
-                        f"    {inner}::from_rust(created)",
-                        "}",
-                    ]
+            if not required and not generic and inner in self.new_empty_names:
+                inner_path = gw.rust_path(
+                    next(path for path, js in self.classes.items() if js == inner)
+                )
+                lines += [
+                    f"#[wasm_bindgen(js_name = create{js[0].upper() + js[1:]})]",
+                    f"pub fn create_{name}(&self) -> Result<{inner}, ValueFailure> {{",
+                    "    let this = self.this()?;",
+                    f"    let view = this.{name}();" if not item.impl_trait else f"    let view = {self.call(item).replace('self.this()?', 'this')};",
+                    "    if let Some(element) = biodivine_lib_sbml::xml::XmlChild::get_raw(&view) {",
+                    f"        return Ok({inner}::from_library(element));",
+                    "    }",
+                    "    let document = biodivine_lib_sbml::xml::XmlWrapper::xml_element(this).document();",
+                    f"    let created = {inner_path}::new_empty(document);",
+                    "    biodivine_lib_sbml::xml::XmlChild::set_raw(",
+                    "        &view,",
+                    "        biodivine_lib_sbml::xml::XmlWrapper::xml_element(&created).clone(),",
+                    "    );",
+                    f"    Ok({inner}::from_rust(created))",
+                    "}",
+                ]
             if not required:
                 lines += [
-                    f"#[wasm_bindgen(js_name = clear{js[0].upper() + js[1:]})]",
-                    f"pub fn clear_{name}(&self) {{",
+                    f"#[wasm_bindgen(js_name = {js_clear})]",
+                    f"pub fn clear_{name}(&self) -> Result<(), ValueFailure> {{",
                     f"    crate::class_macro::child_clear(&{self.call(item)});",
+                    "    Ok(())",
                     "}",
                 ]
             return lines
@@ -570,20 +573,23 @@ class WasmGenerator:
             lines = docs or [f"/// The `{name}` list, as a `{list_js}`."]
             lines += [
                 f"#[wasm_bindgen(js_name = get{js[0].upper() + js[1:]}List)]",
-                f"pub fn get_{name}_list(&self) -> Option<{list_js}> {{",
-                f"    crate::class_macro::child_get(&{self.call(item)}).map(|element| {list_js}::from_rust(",
-                f"        biodivine_lib_sbml::xml::XmlList::from(element)))",
+                f"pub fn get_{name}_list(&self) -> Result<Option<{list_js}>, ValueFailure> {{",
+                f"    let view = {self.call(item)};",
+                "    Ok(crate::class_macro::child_get(&view).map(|element| {",
+                f"        {list_js}::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))",
+                "    }))",
                 "}",
             ]
             if not required:
                 lines += [
                     f"#[wasm_bindgen(js_name = create{js[0].upper() + js[1:]}List)]",
-                    f"pub fn create_{name}_list(&self) -> {list_js} {{",
-                    f"    {list_js}::from_rust(crate::class_macro::child_create_list(&{self.call(item)}))",
+                    f"pub fn create_{name}_list(&self) -> Result<{list_js}, ValueFailure> {{",
+                    f"    Ok({list_js}::from_rust(crate::class_macro::child_create_list(&{self.call(item)})))",
                     "}",
-                    f"#[wasm_bindgen(js_name = clear{js[0].upper() + js[1:]}List)]",
-                    f"pub fn clear_{name}_list(&self) {{",
+                    f"#[wasm_bindgen(js_name = {js_clear}List)]",
+                    f"pub fn clear_{name}_list(&self) -> Result<(), ValueFailure> {{",
                     f"    crate::class_macro::child_clear(&{self.call(item)});",
+                    "    Ok(())",
                     "}",
                 ]
             return lines
@@ -592,23 +598,23 @@ class WasmGenerator:
             optional = "Option<MathNode>" in item.signature
             lines += [
                 f"#[wasm_bindgen(js_name = {js})]",
-                f"pub fn {name}(&self) -> {'Option<crate::math::MathNode>' if optional else 'crate::math::MathNode'} {{",
+                f"pub fn {name}(&self) -> Result<{'Option<crate::math::MathNode>' if optional else 'crate::math::MathNode'}, ValueFailure> {{",
             ]
             if optional:
-                lines.append(f"    {self.call(item)}.map(crate::math::MathNode::from_rust)")
+                lines.append(f"    Ok({self.call(item)}.map(crate::math::MathNode::from_rust))")
             else:
-                lines.append(f"    crate::math::MathNode::from_rust({self.call(item)})")
+                lines.append(f"    Ok(crate::math::MathNode::from_rust({self.call(item)}))")
             lines.append("}")
             return lines
         if plan.kind == "math-nodes":
             lines = docs or [f"/// The typed formula nodes of the `{name}` field."]
             lines += [
                 f"#[wasm_bindgen(js_name = {js}s)]",
-                f"pub fn {name}s(&self) -> Vec<crate::math::MathNode> {{",
-                f"    {self.call(item)}",
+                f"pub fn {name}s(&self) -> Result<Vec<crate::math::MathNode>, ValueFailure> {{",
+                f"    Ok({self.call(item)}",
                 "        .into_iter()",
                 "        .map(crate::math::MathNode::from_rust)",
-                "        .collect()",
+                "        .collect())",
                 "}",
             ]
             return lines
@@ -618,7 +624,6 @@ class WasmGenerator:
         """The generated file a class lives in, by its JavaScript name."""
         path = next(path for path, name in self.classes.items() if name == js_name)
         return self.file_stem(path)
-
     def render_file(self, stem: str) -> str:
         paths = sorted(
             path
@@ -627,6 +632,7 @@ class WasmGenerator:
         )
         lines = [GENERATED_HEADER.format(what=f"The `{stem}` wrapper classes of the library.")]
         lines.append("")
+        lines.append("use crate::error::ValueFailure;")
         lines.append("use wasm_bindgen::prelude::*;")
         # A class (or a list class) that lives in another generated module is imported by name;
         # within one module the plain name resolves.

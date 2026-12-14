@@ -13,8 +13,8 @@ use biodivine_lib_sbml::math::{MathConstant, MathNode as RustMathNode, MathOpera
 use biodivine_lib_sbml::xml::XmlProperty;
 use wasm_bindgen::prelude::*;
 
-use crate::class_macro;
 use crate::element::XmlElement;
+use crate::error::ValueFailure;
 
 /// One node of a formula: the typed tree over content MathML that the library models.
 #[wasm_bindgen]
@@ -28,10 +28,10 @@ impl MathNode {
         Self { inner: Some(inner) }
     }
 
-    fn this(&self) -> &RustMathNode {
+    fn this(&self) -> Result<&RustMathNode, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => class_macro::freed("MathNode"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("MathNode")),
         }
     }
 }
@@ -47,94 +47,95 @@ impl MathNode {
     /// subset the library models (a `<math>` in another namespace, an element the subset does not
     /// declare).
     #[wasm_bindgen(js_name = fromElement)]
-    pub fn from_element(element: &XmlElement) -> Option<MathNode> {
-        RustMathNode::try_from_element(element.rust()).map(MathNode::from_rust)
+    pub fn from_element(element: &XmlElement) -> Result<Option<MathNode>, ValueFailure> {
+        Ok(RustMathNode::try_from_element(element.rust()?).map(MathNode::from_rust))
     }
 
     /// The kind of the node, as the element name it describes (`math`, `apply`, `ci`, `cn`,
     /// `csymbol`, `plus`, `pi`, ...).
     #[wasm_bindgen]
-    pub fn kind(&self) -> String {
-        self.this().kind().element_name().to_string()
+    pub fn kind(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.kind().element_name().to_string())
     }
 
     /// The local name of the element the node describes.
     #[wasm_bindgen(js_name = elementName)]
-    pub fn element_name(&self) -> String {
-        self.this().element_name().to_string()
+    pub fn element_name(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.element_name().to_string())
     }
 
     /// `true` when the node is an operator element (`<plus/>`, `<divide/>`, ...).
     #[wasm_bindgen(js_name = isOperator)]
-    pub fn is_operator(&self) -> bool {
-        matches!(self.this(), RustMathNode::Operator { .. })
+    pub fn is_operator(&self) -> Result<bool, ValueFailure> {
+        Ok(matches!(self.this()?, RustMathNode::Operator { .. }))
     }
 
     /// `true` when the node is a constant element (`<pi/>`, `<true/>`, ...).
     #[wasm_bindgen(js_name = isConstant)]
-    pub fn is_constant(&self) -> bool {
-        matches!(self.this(), RustMathNode::Constant { .. })
+    pub fn is_constant(&self) -> Result<bool, ValueFailure> {
+        Ok(matches!(self.this()?, RustMathNode::Constant { .. }))
     }
 
     /// The operator of an operator node, as the name the document spells (`plus`, `divide`, ...);
     /// `null` for any other node.
     #[wasm_bindgen(js_name = operatorName)]
-    pub fn operator_name(&self) -> Option<String> {
-        match self.this() {
+    pub fn operator_name(&self) -> Result<Option<String>, ValueFailure> {
+        Ok(match self.this()? {
             RustMathNode::Operator { operator, .. } => Some(operator.name().to_string()),
             _ => None,
-        }
+        })
     }
 
     /// The constant of a constant node, as the name the document spells (`pi`, `exponentiale`,
     /// `true`, ...); `null` for any other node.
     #[wasm_bindgen(js_name = constantName)]
-    pub fn constant_name(&self) -> Option<String> {
-        match self.this() {
+    pub fn constant_name(&self) -> Result<Option<String>, ValueFailure> {
+        Ok(match self.this()? {
             RustMathNode::Constant { constant, .. } => Some(constant.name().to_string()),
             _ => None,
-        }
+        })
     }
 
     /// The child nodes, in document order.
     #[wasm_bindgen]
-    pub fn children(&self) -> Vec<MathNode> {
-        self.this()
+    pub fn children(&self) -> Result<Vec<MathNode>, ValueFailure> {
+        Ok(self
+            .this()?
             .children()
             .into_iter()
             .map(MathNode::from_rust)
-            .collect()
+            .collect())
     }
 
     /// The parent node, or `null` for the `<math>` root.
     #[wasm_bindgen]
-    pub fn parent(&self) -> Option<MathNode> {
-        self.this().parent().map(MathNode::from_rust)
+    pub fn parent(&self) -> Result<Option<MathNode>, ValueFailure> {
+        Ok(self.this()?.parent().map(MathNode::from_rust))
     }
 
     /// The symbol of a `ci` node (the identifier it names); `null` for any other node.
     #[wasm_bindgen(js_name = ciName)]
-    pub fn ci_name(&self) -> Option<String> {
-        match self.this() {
+    pub fn ci_name(&self) -> Result<Option<String>, ValueFailure> {
+        Ok(match self.this()? {
             RustMathNode::Ci(ci) => Some(ci.symbol()),
             _ => None,
-        }
+        })
     }
 
     /// The text of a `cn` node (the number as the document spells it); `null` for any other node.
     #[wasm_bindgen(js_name = cnValue)]
-    pub fn cn_value(&self) -> Option<String> {
-        match self.this() {
+    pub fn cn_value(&self) -> Result<Option<String>, ValueFailure> {
+        Ok(match self.this()? {
             RustMathNode::Cn(cn) => Some(cn.payload()),
             _ => None,
-        }
+        })
     }
 
     /// The `type` of a `cn` node (`e-notation`, `double`, `rational`, ...), or `null` when the
     /// attribute is absent or the node is not a `cn`.
     #[wasm_bindgen(js_name = cnType)]
-    pub fn cn_type(&self) -> Option<String> {
-        match self.this() {
+    pub fn cn_type(&self) -> Result<Option<String>, ValueFailure> {
+        Ok(match self.this()? {
             RustMathNode::Cn(cn) => cn
                 .type_()
                 .get_checked()
@@ -142,38 +143,38 @@ impl MathNode {
                 .flatten()
                 .map(|type_| type_.name().to_string()),
             _ => None,
-        }
+        })
     }
 
     /// The symbol of a `csymbol` node; `null` for any other node.
     #[wasm_bindgen(js_name = csymbolName)]
-    pub fn csymbol_name(&self) -> Option<String> {
-        match self.this() {
+    pub fn csymbol_name(&self) -> Result<Option<String>, ValueFailure> {
+        Ok(match self.this()? {
             RustMathNode::Csymbol(csymbol) => Some(csymbol.symbol()),
             _ => None,
-        }
+        })
     }
 
     /// The `definitionURL` of a `csymbol` node, or `null` when it is absent or the node is not a
     /// `csymbol`.
     #[wasm_bindgen(js_name = csymbolUrl)]
-    pub fn csymbol_url(&self) -> Option<String> {
-        match self.this() {
+    pub fn csymbol_url(&self) -> Result<Option<String>, ValueFailure> {
+        Ok(match self.this()? {
             RustMathNode::Csymbol(csymbol) => csymbol.definition_url().get_checked().ok().flatten(),
             _ => None,
-        }
+        })
     }
 
     /// The element of the node, as the generic element handle.
     #[wasm_bindgen]
-    pub fn element(&self) -> XmlElement {
-        XmlElement::from_rust(self.this().xml_element().clone())
+    pub fn element(&self) -> Result<XmlElement, ValueFailure> {
+        Ok(XmlElement::from_rust(self.this()?.xml_element().clone()))
     }
 
     /// Serialises the subtree rooted at this node.
     #[wasm_bindgen(js_name = toXmlString)]
-    pub fn to_xml_string(&self) -> String {
-        self.this().xml_element().element().to_string()
+    pub fn to_xml_string(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.xml_element().element().to_string())
     }
 }
 

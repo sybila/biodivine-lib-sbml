@@ -11,8 +11,8 @@ use biodivine_lib_sbml::{
 };
 use wasm_bindgen::prelude::*;
 
-use crate::class_macro;
 use crate::element::XmlElement;
+use crate::error::ValueFailure;
 
 /// One finding of a validation pass.
 ///
@@ -31,10 +31,10 @@ impl SbmlIssue {
         Self { inner: Some(inner) }
     }
 
-    fn this(&self) -> &RustSbmlIssue {
+    fn this(&self) -> Result<&RustSbmlIssue, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => class_macro::freed("SbmlIssue"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("SbmlIssue")),
         }
     }
 }
@@ -49,50 +49,50 @@ impl SbmlIssue {
     /// The rule id: the specification's rule id for a specification rule, and a word for a
     /// library lint.
     #[wasm_bindgen]
-    pub fn rule(&self) -> String {
-        self.this().rule().to_string()
+    pub fn rule(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.rule().to_string())
     }
 
     /// `"spec"` for a rule of the SBML specification, `"lint"` for a diagnostic the library raises
     /// on its own initiative.
     #[wasm_bindgen]
-    pub fn kind(&self) -> String {
-        match self.this().kind() {
+    pub fn kind(&self) -> Result<String, ValueFailure> {
+        Ok(match self.this()?.kind() {
             RuleKind::SpecRule => "spec",
             RuleKind::LibraryLint => "lint",
         }
-        .to_string()
+        .to_string())
     }
 
     /// `"error"`, `"warning"` or `"info"`.
     #[wasm_bindgen]
-    pub fn severity(&self) -> String {
-        match self.this().severity() {
+    pub fn severity(&self) -> Result<String, ValueFailure> {
+        Ok(match self.this()?.severity() {
             SbmlIssueSeverity::Error => "error",
             SbmlIssueSeverity::Warning => "warning",
             SbmlIssueSeverity::Info => "info",
         }
-        .to_string()
+        .to_string())
     }
 
     /// The human-readable message of the issue.
     #[wasm_bindgen]
-    pub fn message(&self) -> String {
-        self.this().message().to_string()
+    pub fn message(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.message().to_string())
     }
 
     /// `true` when further checks on this element were skipped because of an earlier problem
     /// (workbench spec, section 8, F-VALIDATE).
     #[wasm_bindgen(js_name = notValidated)]
-    pub fn is_not_validated(&self) -> bool {
-        self.this().is_not_validated()
+    pub fn is_not_validated(&self) -> Result<bool, ValueFailure> {
+        Ok(self.this()?.is_not_validated())
     }
 
     /// The element the issue was found on.
     #[wasm_bindgen]
-    pub fn element(&self) -> XmlElement {
-        XmlElement::from_rust(biodivine_lib_sbml::xml::XmlElement::new(
-            self.this().element().clone(),
+    pub fn element(&self) -> Result<XmlElement, ValueFailure> {
+        Ok(XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlElement::new(self.this()?.element().clone()),
         ))
     }
 
@@ -100,10 +100,10 @@ impl SbmlIssue {
     /// describe the id (which no issue the library emits can be: the issue constructor refuses an
     /// unregistered id).
     #[wasm_bindgen(js_name = ruleSummary)]
-    pub fn rule_summary(&self) -> Option<String> {
-        RuleSet::CORE
-            .get(self.this().rule())
-            .map(|descriptor| descriptor.summary.to_string())
+    pub fn rule_summary(&self) -> Result<Option<String>, ValueFailure> {
+        Ok(RuleSet::CORE
+            .get(self.this()?.rule())
+            .map(|descriptor| descriptor.summary.to_string()))
     }
 
     /// The package the rule belongs to, derived from the rule id prefix: a numeric id is a core
@@ -111,8 +111,8 @@ impl SbmlIssue {
     /// package name reports `"core"` too — the derivation is the one workbench spec section 6.3
     /// allows the sys layer to make until `RuleDescriptor` carries the package itself.
     #[wasm_bindgen(js_name = rulePackage)]
-    pub fn rule_package(&self) -> String {
-        rule_package_of(self.this().rule())
+    pub fn rule_package(&self) -> Result<String, ValueFailure> {
+        Ok(rule_package_of(self.this()?.rule()))
     }
 }
 
@@ -134,10 +134,10 @@ pub struct RuleInfo {
 }
 
 impl RuleInfo {
-    fn this(&self) -> RuleDescriptor {
+    fn this(&self) -> Result<RuleDescriptor, ValueFailure> {
         match self.inner {
-            Some(descriptor) => descriptor,
-            None => class_macro::freed("RuleInfo"),
+            Some(descriptor) => Ok(descriptor),
+            None => Err(ValueFailure::freed("RuleInfo")),
         }
     }
 }
@@ -151,41 +151,41 @@ impl RuleInfo {
 
     /// The rule id.
     #[wasm_bindgen]
-    pub fn id(&self) -> String {
-        self.this().id.to_string()
+    pub fn id(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.id.to_string())
     }
 
     /// `"spec"` or `"lint"`.
     #[wasm_bindgen]
-    pub fn kind(&self) -> String {
-        match self.this().kind {
+    pub fn kind(&self) -> Result<String, ValueFailure> {
+        Ok(match self.this()?.kind {
             RuleKind::SpecRule => "spec",
             RuleKind::LibraryLint => "lint",
         }
-        .to_string()
+        .to_string())
     }
 
     /// `"error"`, `"warning"` or `"info"`.
     #[wasm_bindgen]
-    pub fn severity(&self) -> String {
-        match self.this().severity {
+    pub fn severity(&self) -> Result<String, ValueFailure> {
+        Ok(match self.this()?.severity {
             SbmlIssueSeverity::Error => "error",
             SbmlIssueSeverity::Warning => "warning",
             SbmlIssueSeverity::Info => "info",
         }
-        .to_string()
+        .to_string())
     }
 
     /// The one-line summary of the rule, adapted from the SBML specification.
     #[wasm_bindgen]
-    pub fn summary(&self) -> String {
-        self.this().summary.to_string()
+    pub fn summary(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.summary.to_string())
     }
 
     /// The package the rule belongs to (see [`SbmlIssue::rule_package`]).
     #[wasm_bindgen(js_name = rulePackage)]
-    pub fn rule_package(&self) -> String {
-        rule_package_of(self.this().id)
+    pub fn rule_package(&self) -> Result<String, ValueFailure> {
+        Ok(rule_package_of(self.this()?.id))
     }
 }
 

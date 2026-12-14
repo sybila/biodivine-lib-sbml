@@ -13,7 +13,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::class_macro;
 use crate::element::XmlElement;
-use crate::error;
+use crate::error::ValueFailure;
 use crate::generated::core::Model;
 use crate::validation::SbmlIssue;
 
@@ -43,10 +43,10 @@ pub struct SbmlDocument {
 }
 
 impl SbmlDocument {
-    fn this(&self) -> &Sbml {
+    fn this(&self) -> Result<&Sbml, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => class_macro::freed("SbmlDocument"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("SbmlDocument")),
         }
     }
 }
@@ -60,17 +60,17 @@ impl SbmlDocument {
 
     /// Reads a document from XML text.
     ///
-    /// Throws when the text is not a well-formed XML 1.0 document (the message is the parser's);
+    /// Fails when the text is not a well-formed XML 1.0 document (the message is the parser's);
     /// a document that *is* well-formed XML but is not valid SBML reads like any other — its
     /// problems are the report of [`validate`](SbmlDocument::validate), not a refusal (workbench
     /// spec, section 8, F-OPEN).
     #[wasm_bindgen]
-    pub fn read(text: &str) -> SbmlDocument {
+    pub fn read(text: &str) -> Result<SbmlDocument, ValueFailure> {
         match Sbml::read_str(text) {
-            Ok(document) => SbmlDocument {
+            Ok(document) => Ok(SbmlDocument {
                 inner: Some(document),
-            },
-            Err(error) => wasm_bindgen::throw_val(error::operation_error(error.to_string())),
+            }),
+            Err(error) => Err(ValueFailure::new("", None, error.to_string())),
         }
     }
 
@@ -89,11 +89,10 @@ impl SbmlDocument {
     /// lines are joined) while the content is preserved; the workbench tells the user this when
     /// saving (workbench spec, section 8, F-SAVE).
     #[wasm_bindgen(js_name = toXmlString)]
-    pub fn to_xml_string(&self) -> String {
-        match self.this().to_xml_string() {
-            Ok(text) => text,
-            Err(error) => wasm_bindgen::throw_val(error::operation_error(error.to_string())),
-        }
+    pub fn to_xml_string(&self) -> Result<String, ValueFailure> {
+        self.this()?
+            .to_xml_string()
+            .map_err(|error| ValueFailure::new("", None, error.to_string()))
     }
 
     /// The validation report: every issue the library's checks found, each carrying a handle to
@@ -102,28 +101,28 @@ impl SbmlDocument {
     /// An empty report means *no issues found by the checks this library implements* — the UI copy
     /// says exactly that and links the coverage box (workbench spec, section 10.3).
     #[wasm_bindgen]
-    pub fn validate(&self) -> Vec<SbmlIssue> {
-        match self.this().validate() {
-            Ok(issues) => issues.into_iter().map(SbmlIssue::from_rust).collect(),
-            Err(error) => wasm_bindgen::throw_val(error::operation_error(error.to_string())),
-        }
+    pub fn validate(&self) -> Result<Vec<SbmlIssue>, ValueFailure> {
+        self.this()?
+            .validate()
+            .map(|issues| issues.into_iter().map(SbmlIssue::from_rust).collect())
+            .map_err(|error| ValueFailure::new("", None, error.to_string()))
     }
 
     /// The `<model>` child of the document, or `null` when the document has none.
     #[wasm_bindgen]
-    pub fn model(&self) -> Option<Model> {
-        class_macro::child_get(&self.this().model()).map(Model::from_library)
+    pub fn model(&self) -> Result<Option<Model>, ValueFailure> {
+        Ok(class_macro::child_get(&self.this()?.model()).map(Model::from_library))
     }
 
     /// The declared SBML level.
     #[wasm_bindgen]
-    pub fn level(&self) -> u32 {
+    pub fn level(&self) -> Result<u32, ValueFailure> {
         self.level_or_version("level")
     }
 
     /// The declared SBML version.
     #[wasm_bindgen]
-    pub fn version(&self) -> u32 {
+    pub fn version(&self) -> Result<u32, ValueFailure> {
         self.level_or_version("version")
     }
 
@@ -135,9 +134,9 @@ impl SbmlDocument {
     /// does not declare is absent; the packages the library does not type are not in the list at
     /// all (see [`PACKAGES`]).
     #[wasm_bindgen]
-    pub fn packages(&self) -> js_sys::Array {
+    pub fn packages(&self) -> Result<js_sys::Array, ValueFailure> {
         let array = js_sys::Array::new();
-        let document = self.this();
+        let document = self.this()?;
         for (name, package) in PACKAGES {
             let Ok(prefix) = document.declared_package_prefix(*package) else {
                 continue;
@@ -164,33 +163,36 @@ impl SbmlDocument {
             );
             array.push(&entry.into());
         }
-        array
+        Ok(array)
     }
 
     /// The `<sbml>` root element, as the generic element handle.
     #[wasm_bindgen]
-    pub fn root(&self) -> XmlElement {
-        XmlElement::from_rust(self.this().root().clone())
+    pub fn root(&self) -> Result<XmlElement, ValueFailure> {
+        Ok(XmlElement::from_rust(self.this()?.root().clone()))
     }
 
-    fn level_or_version(&self, which: &str) -> u32 {
-        let element = self.this().root().element();
-        let name = biodivine_lib_xml_dom::QualifiedName::without_namespace(which).unwrap_or_else(
-            |message| wasm_bindgen::throw_val(error::operation_error(format!("{message}"))),
-        );
+    fn level_or_version(&self, which: &str) -> Result<u32, ValueFailure> {
+        let element = self.this()?.root().element();
+        let name = biodivine_lib_xml_dom::QualifiedName::without_namespace(which)
+            .map_err(|message| ValueFailure::new("", None, message.to_string()))?;
         match element
             .attribute(&name)
             .map(|value| value.as_str().to_string())
         {
             Some(text) => match text.trim().parse::<u32>() {
-                Ok(number) => number,
-                Err(_) => wasm_bindgen::throw_val(error::operation_error(format!(
-                    "The `{which}` attribute is `{text}`, which is not a number."
-                ))),
+                Ok(number) => Ok(number),
+                Err(_) => Err(ValueFailure::new(
+                    which,
+                    Some(text),
+                    "the attribute is not a number",
+                )),
             },
-            None => wasm_bindgen::throw_val(error::operation_error(format!(
-                "The document does not declare a `{which}` attribute."
-            ))),
+            None => Err(ValueFailure::new(
+                which,
+                None,
+                "the document does not declare the attribute",
+            )),
         }
     }
 }

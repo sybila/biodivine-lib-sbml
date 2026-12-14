@@ -11,6 +11,7 @@
 //! freed object throws an `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
 //! rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
+use crate::error::ValueFailure;
 use wasm_bindgen::prelude::*;
 
 /// The MathML `annotation` element: a text annotation of a `semantics` element.
@@ -20,18 +21,18 @@ pub struct Annotation {
 }
 
 impl Annotation {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Annotation {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Annotation, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Annotation"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Annotation")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Annotation {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -42,24 +43,24 @@ impl Annotation {
     /// (The MathML schema makes the attribute required; no SBML rule enforces that, so a missing
     /// attribute is reported as a missing value rather than as an error.)
     #[wasm_bindgen(js_name = getEncoding)]
-    pub fn get_encoding(&self) -> wasm_bindgen::JsValue {
-        crate::class_macro::js_result(crate::class_macro::prop_get(&self.this().encoding()))
+    pub fn get_encoding(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.encoding())
     }
     #[wasm_bindgen(js_name = setEncoding)]
-    pub fn set_encoding(&self, value: &wasm_bindgen::JsValue) {
-        crate::class_macro::js_unit(crate::class_macro::prop_set(&self.this().encoding(), value))
+    pub fn set_encoding(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.encoding(), value)
     }
     #[wasm_bindgen(js_name = clearEncoding)]
-    pub fn clear_encoding(&self) {
-        crate::class_macro::js_unit(crate::class_macro::prop_clear(&self.this().encoding()))
+    pub fn clear_encoding(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.encoding())
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -70,18 +71,18 @@ pub struct AnnotationXml {
 }
 
 impl AnnotationXml {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::AnnotationXml {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::AnnotationXml, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("AnnotationXml"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("AnnotationXml")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl AnnotationXml {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -89,24 +90,24 @@ impl AnnotationXml {
 
     /// The value of the required encoding attribute, or None if the document omits it.
     #[wasm_bindgen(js_name = getEncoding)]
-    pub fn get_encoding(&self) -> wasm_bindgen::JsValue {
-        crate::class_macro::js_result(crate::class_macro::prop_get(&self.this().encoding()))
+    pub fn get_encoding(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.encoding())
     }
     #[wasm_bindgen(js_name = setEncoding)]
-    pub fn set_encoding(&self, value: &wasm_bindgen::JsValue) {
-        crate::class_macro::js_unit(crate::class_macro::prop_set(&self.this().encoding(), value))
+    pub fn set_encoding(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.encoding(), value)
     }
     #[wasm_bindgen(js_name = clearEncoding)]
-    pub fn clear_encoding(&self) {
-        crate::class_macro::js_unit(crate::class_macro::prop_clear(&self.this().encoding()))
+    pub fn clear_encoding(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.encoding())
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -117,18 +118,18 @@ pub struct Apply {
 }
 
 impl Apply {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Apply {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Apply, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Apply"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Apply")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Apply {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -140,16 +141,19 @@ impl Apply {
     /// (an operator SBML does not permit). The raw element is the first child of
     /// Apply::xml_element in either case.
     #[wasm_bindgen(js_name = operator)]
-    pub fn operator(&self) -> Option<crate::math::MathNode> {
-        self.this().operator().map(crate::math::MathNode::from_rust)
+    pub fn operator(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
+        Ok(self
+            .this()?
+            .operator()
+            .map(crate::math::MathNode::from_rust))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -160,18 +164,18 @@ pub struct BVar {
 }
 
 impl BVar {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::BVar {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::BVar, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("BVar"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("BVar")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl BVar {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -179,10 +183,10 @@ impl BVar {
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -193,18 +197,18 @@ pub struct Ci {
 }
 
 impl Ci {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Ci {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Ci, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Ci"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Ci")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Ci {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -214,43 +218,34 @@ impl Ci {
     ///
     /// Rule 10204 permits the attribute on a ci; SBML does not give it a meaning of its own.
     #[wasm_bindgen(js_name = getDefinitionUrl)]
-    pub fn get_definition_url(&self) -> wasm_bindgen::JsValue {
-        crate::class_macro::js_result(crate::class_macro::prop_get(&self.this().definition_url()))
+    pub fn get_definition_url(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.definition_url())
     }
     #[wasm_bindgen(js_name = setDefinitionUrl)]
-    pub fn set_definition_url(&self, value: &wasm_bindgen::JsValue) {
-        crate::class_macro::js_unit(crate::class_macro::prop_set(
-            &self.this().definition_url(),
-            value,
-        ))
+    pub fn set_definition_url(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.definition_url(), value)
     }
     #[wasm_bindgen(js_name = clearDefinitionUrl)]
-    pub fn clear_definition_url(&self) {
-        crate::class_macro::js_unit(crate::class_macro::prop_clear(
-            &self.this().definition_url(),
-        ))
+    pub fn clear_definition_url(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.definition_url())
     }
 
     /// The value of the multi:representationType attribute, when the document writes one:
     /// whether the symbol stands for the sum or for the numeric value of the species.
     #[wasm_bindgen(js_name = getRepresentationType)]
-    pub fn get_representation_type(&self) -> wasm_bindgen::JsValue {
-        crate::class_macro::js_result(crate::class_macro::prop_get(
-            &self.this().representation_type(),
-        ))
+    pub fn get_representation_type(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.representation_type())
     }
     #[wasm_bindgen(js_name = setRepresentationType)]
-    pub fn set_representation_type(&self, value: &wasm_bindgen::JsValue) {
-        crate::class_macro::js_unit(crate::class_macro::prop_set(
-            &self.this().representation_type(),
-            value,
-        ))
+    pub fn set_representation_type(
+        &self,
+        value: &wasm_bindgen::JsValue,
+    ) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.representation_type(), value)
     }
     #[wasm_bindgen(js_name = clearRepresentationType)]
-    pub fn clear_representation_type(&self) {
-        crate::class_macro::js_unit(crate::class_macro::prop_clear(
-            &self.this().representation_type(),
-        ))
+    pub fn clear_representation_type(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.representation_type())
     }
 
     /// The value of the multi:speciesReference attribute, when the document writes one: the
@@ -265,31 +260,24 @@ impl Ci {
     /// this accessor reads the value and does not resolve it, because the reaction is the caller’s
     /// to find (Ci is a child of the mathematics, not of the reaction).
     #[wasm_bindgen(js_name = getSpeciesReference)]
-    pub fn get_species_reference(&self) -> wasm_bindgen::JsValue {
-        crate::class_macro::js_result(crate::class_macro::prop_get(
-            &self.this().species_reference(),
-        ))
+    pub fn get_species_reference(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.species_reference())
     }
     #[wasm_bindgen(js_name = setSpeciesReference)]
-    pub fn set_species_reference(&self, value: &wasm_bindgen::JsValue) {
-        crate::class_macro::js_unit(crate::class_macro::prop_set(
-            &self.this().species_reference(),
-            value,
-        ))
+    pub fn set_species_reference(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.species_reference(), value)
     }
     #[wasm_bindgen(js_name = clearSpeciesReference)]
-    pub fn clear_species_reference(&self) {
-        crate::class_macro::js_unit(crate::class_macro::prop_clear(
-            &self.this().species_reference(),
-        ))
+    pub fn clear_species_reference(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.species_reference())
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -300,18 +288,18 @@ pub struct Cn {
 }
 
 impl Cn {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Cn {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Cn, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Cn"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Cn")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Cn {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -320,24 +308,24 @@ impl Cn {
     /// The value of the type attribute; missing means CnType::Real in MathML, but this
     /// property reports None for a missing attribute, so that a caller can tell the two apart.
     #[wasm_bindgen(js_name = getType)]
-    pub fn get_type_(&self) -> wasm_bindgen::JsValue {
-        crate::class_macro::js_result(crate::class_macro::prop_get(&self.this().type_()))
+    pub fn get_type_(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.type_())
     }
     #[wasm_bindgen(js_name = setType)]
-    pub fn set_type_(&self, value: &wasm_bindgen::JsValue) {
-        crate::class_macro::js_unit(crate::class_macro::prop_set(&self.this().type_(), value))
+    pub fn set_type_(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.type_(), value)
     }
     #[wasm_bindgen(js_name = clearType)]
-    pub fn clear_type_(&self) {
-        crate::class_macro::js_unit(crate::class_macro::prop_clear(&self.this().type_()))
+    pub fn clear_type_(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.type_())
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -348,18 +336,18 @@ pub struct Csymbol {
 }
 
 impl Csymbol {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Csymbol {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Csymbol, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Csymbol"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Csymbol")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Csymbol {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -367,21 +355,16 @@ impl Csymbol {
 
     /// The value of the required definitionURL attribute, or None if the document omits it.
     #[wasm_bindgen(js_name = getDefinitionUrl)]
-    pub fn get_definition_url(&self) -> wasm_bindgen::JsValue {
-        crate::class_macro::js_result(crate::class_macro::prop_get(&self.this().definition_url()))
+    pub fn get_definition_url(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.definition_url())
     }
     #[wasm_bindgen(js_name = setDefinitionUrl)]
-    pub fn set_definition_url(&self, value: &wasm_bindgen::JsValue) {
-        crate::class_macro::js_unit(crate::class_macro::prop_set(
-            &self.this().definition_url(),
-            value,
-        ))
+    pub fn set_definition_url(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.definition_url(), value)
     }
     #[wasm_bindgen(js_name = clearDefinitionUrl)]
-    pub fn clear_definition_url(&self) {
-        crate::class_macro::js_unit(crate::class_macro::prop_clear(
-            &self.this().definition_url(),
-        ))
+    pub fn clear_definition_url(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.definition_url())
     }
 
     /// The value of the encoding attribute.
@@ -390,24 +373,24 @@ impl Csymbol {
     /// the fixed value text for this element), while no SBML rule enforces that, so a document
     /// that omits it is read without an error here.
     #[wasm_bindgen(js_name = getEncoding)]
-    pub fn get_encoding(&self) -> wasm_bindgen::JsValue {
-        crate::class_macro::js_result(crate::class_macro::prop_get(&self.this().encoding()))
+    pub fn get_encoding(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.encoding())
     }
     #[wasm_bindgen(js_name = setEncoding)]
-    pub fn set_encoding(&self, value: &wasm_bindgen::JsValue) {
-        crate::class_macro::js_unit(crate::class_macro::prop_set(&self.this().encoding(), value))
+    pub fn set_encoding(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.encoding(), value)
     }
     #[wasm_bindgen(js_name = clearEncoding)]
-    pub fn clear_encoding(&self) {
-        crate::class_macro::js_unit(crate::class_macro::prop_clear(&self.this().encoding()))
+    pub fn clear_encoding(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.encoding())
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -418,18 +401,18 @@ pub struct Degree {
 }
 
 impl Degree {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Degree {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Degree, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Degree"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Degree")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Degree {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -437,16 +420,16 @@ impl Degree {
 
     /// The expression that gives the degree, as a typed node.
     #[wasm_bindgen(js_name = value)]
-    pub fn value(&self) -> Option<crate::math::MathNode> {
-        self.this().value().map(crate::math::MathNode::from_rust)
+    pub fn value(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
+        Ok(self.this()?.value().map(crate::math::MathNode::from_rust))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -457,18 +440,18 @@ pub struct Lambda {
 }
 
 impl Lambda {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Lambda {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Lambda, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Lambda"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Lambda")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Lambda {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -480,16 +463,16 @@ impl Lambda {
     /// that is not a bvar. The raw element is the escape hatch when the expression is outside the
     /// subset.
     #[wasm_bindgen(js_name = body)]
-    pub fn body(&self) -> Option<crate::math::MathNode> {
-        self.this().body().map(crate::math::MathNode::from_rust)
+    pub fn body(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
+        Ok(self.this()?.body().map(crate::math::MathNode::from_rust))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -500,18 +483,18 @@ pub struct Logbase {
 }
 
 impl Logbase {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Logbase {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Logbase, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Logbase"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Logbase")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Logbase {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -519,16 +502,16 @@ impl Logbase {
 
     /// The expression that gives the base, as a typed node.
     #[wasm_bindgen(js_name = value)]
-    pub fn value(&self) -> Option<crate::math::MathNode> {
-        self.this().value().map(crate::math::MathNode::from_rust)
+    pub fn value(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
+        Ok(self.this()?.value().map(crate::math::MathNode::from_rust))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -551,18 +534,18 @@ impl Math {
         >>::from(element))
     }
 
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Math {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Math, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Math"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Math")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Math {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -572,10 +555,11 @@ impl Math {
     ///
     /// This is the entry point for reading a formula: it is the first of Math::nodes.
     #[wasm_bindgen(js_name = expression)]
-    pub fn expression(&self) -> Option<crate::math::MathNode> {
-        self.this()
+    pub fn expression(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
+        Ok(self
+            .this()?
             .expression()
-            .map(crate::math::MathNode::from_rust)
+            .map(crate::math::MathNode::from_rust))
     }
 
     /// This formula as a typed node.
@@ -583,16 +567,16 @@ impl Math {
     /// The node is the root of the tree a caller navigates; it costs nothing, because it holds the
     /// element rather than a copy of it.
     #[wasm_bindgen(js_name = node)]
-    pub fn node(&self) -> crate::math::MathNode {
-        crate::math::MathNode::from_rust(self.this().node())
+    pub fn node(&self) -> Result<crate::math::MathNode, ValueFailure> {
+        Ok(crate::math::MathNode::from_rust(self.this()?.node()))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -603,18 +587,18 @@ pub struct Otherwise {
 }
 
 impl Otherwise {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Otherwise {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Otherwise, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Otherwise"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Otherwise")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Otherwise {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -622,16 +606,16 @@ impl Otherwise {
 
     /// The value of this case, as a typed node.
     #[wasm_bindgen(js_name = value)]
-    pub fn value(&self) -> Option<crate::math::MathNode> {
-        self.this().value().map(crate::math::MathNode::from_rust)
+    pub fn value(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
+        Ok(self.this()?.value().map(crate::math::MathNode::from_rust))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -642,18 +626,18 @@ pub struct Piece {
 }
 
 impl Piece {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Piece {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Piece, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Piece"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Piece")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Piece {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -661,24 +645,25 @@ impl Piece {
 
     /// The condition of this case, as a typed node.
     #[wasm_bindgen(js_name = condition)]
-    pub fn condition(&self) -> Option<crate::math::MathNode> {
-        self.this()
+    pub fn condition(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
+        Ok(self
+            .this()?
             .condition()
-            .map(crate::math::MathNode::from_rust)
+            .map(crate::math::MathNode::from_rust))
     }
 
     /// The value of this case, as a typed node.
     #[wasm_bindgen(js_name = value)]
-    pub fn value(&self) -> Option<crate::math::MathNode> {
-        self.this().value().map(crate::math::MathNode::from_rust)
+    pub fn value(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
+        Ok(self.this()?.value().map(crate::math::MathNode::from_rust))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -689,18 +674,18 @@ pub struct Piecewise {
 }
 
 impl Piecewise {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Piecewise {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Piecewise, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Piecewise"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Piecewise")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Piecewise {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -708,10 +693,10 @@ impl Piecewise {
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -722,18 +707,18 @@ pub struct Semantics {
 }
 
 impl Semantics {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Semantics {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Semantics, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Semantics"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Semantics")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Semantics {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -744,21 +729,16 @@ impl Semantics {
     ///
     /// Rule 10204 permits the attribute on a semantics.
     #[wasm_bindgen(js_name = getDefinitionUrl)]
-    pub fn get_definition_url(&self) -> wasm_bindgen::JsValue {
-        crate::class_macro::js_result(crate::class_macro::prop_get(&self.this().definition_url()))
+    pub fn get_definition_url(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.definition_url())
     }
     #[wasm_bindgen(js_name = setDefinitionUrl)]
-    pub fn set_definition_url(&self, value: &wasm_bindgen::JsValue) {
-        crate::class_macro::js_unit(crate::class_macro::prop_set(
-            &self.this().definition_url(),
-            value,
-        ))
+    pub fn set_definition_url(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.definition_url(), value)
     }
     #[wasm_bindgen(js_name = clearDefinitionUrl)]
-    pub fn clear_definition_url(&self) {
-        crate::class_macro::js_unit(crate::class_macro::prop_clear(
-            &self.this().definition_url(),
-        ))
+    pub fn clear_definition_url(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.definition_url())
     }
 
     /// The annotated expression, as a typed node.
@@ -766,18 +746,19 @@ impl Semantics {
     /// The content model puts the expression first and the annotations after it, so this is the
     /// first child that is neither an annotation nor an annotation-xml.
     #[wasm_bindgen(js_name = expression)]
-    pub fn expression(&self) -> Option<crate::math::MathNode> {
-        self.this()
+    pub fn expression(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
+        Ok(self
+            .this()?
             .expression()
-            .map(crate::math::MathNode::from_rust)
+            .map(crate::math::MathNode::from_rust))
     }
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }
 
@@ -788,18 +769,18 @@ pub struct Sep {
 }
 
 impl Sep {
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::math::Sep {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::math::Sep, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => crate::class_macro::freed("Sep"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("Sep")),
         }
     }
 }
 
 #[wasm_bindgen]
 impl Sep {
-    /// Empties the handle; every method of a freed object throws an
+    /// Empties the handle. Every method of a freed object fails with the
     /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1, rule 6).
     pub fn free(&mut self) {
         self.inner = None;
@@ -807,9 +788,9 @@ impl Sep {
 
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
-    pub fn element(&self) -> crate::element::XmlElement {
-        crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()).clone(),
-        )
+    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
+        Ok(crate::element::XmlElement::from_rust(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
+        ))
     }
 }

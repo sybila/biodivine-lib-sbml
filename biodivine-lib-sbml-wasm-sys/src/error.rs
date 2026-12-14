@@ -4,24 +4,23 @@
 //! The no-panic rule of the workbench specification (section 5.1, rule 3) has two halves, and this
 //! module carries both:
 //!
-//!   * a **malformed value** makes the getter throw an `Error` instance whose `name` is
-//!     `SbmlValueError`, with an `attribute` field (the attribute name) and a `raw` field (the
-//!     unparsed text, when the attribute is set). `wasm-bindgen` cannot construct a custom
-//!     JavaScript error subclass from Rust without evaluating script (which the workbench's
-//!     Content Security Policy forbids), so the thrown value is an `Error` instance carrying the
-//!     marker fields: consumers recognise it by `err.name === "SbmlValueError"`, not by
-//!     `instanceof`. [`ValueFailure::into_error`] builds it, and the generated methods throw it
-//!     with [`wasm_bindgen::throw_val`].
-//!   * a **freed object** (a method called on a class whose `free()` already ran) throws an
-//!     `Error` instance whose `name` is `SbmlFreedError`. Every class of the layer stores its
-//!     inner value in an `Option` and `free()` takes it out, so use after free is a clean throw
-//!     and never a wasm trap: the worker supervisor of the workbench then has nothing to restart
-//!     for.
+//!   * a **malformed value** makes the getter fail with a [`ValueFailure`], which at the boundary
+//!     is thrown as an `Error` instance whose `name` is `SbmlValueError`, with an `attribute`
+//!     field (the attribute name) and a `raw` field (the unparsed text, when the attribute is
+//!     set).
+//!   * a **freed object** (a method called on a class whose `free()` already ran) fails with a
+//!     [`ValueFailure`] whose `name` at the boundary is `SbmlFreedError`. Every class of the
+//!     layer stores its inner value in an `Option` and `free()` takes it out, so use after free
+//!     is a clean failure and never a wasm trap: the worker supervisor of the workbench then has
+//!     nothing to restart for.
 //!
-//! The throw path is not testable from Rust (a JavaScript exception is not a Rust panic), so the
-//! helpers of [`crate::class_macro`] return `Result<_, ValueFailure>` under their Rust names, and
-//! the generated methods map that result with [`crate::class_macro::js_result`], which throws.
-//! The tests assert the structured half; the throw is the mapping's only job.
+//! Every method of the layer returns `Result<T, ValueFailure>`, and `wasm-bindgen` throws the
+//! `Err` at the boundary: [`impl From<ValueFailure> for JsValue`] builds the thrown value, so the
+//! same failure is a structured `Result` in Rust (which the tests assert) and a thrown error with
+//! marker fields in JavaScript. `wasm-bindgen` cannot construct a custom JavaScript error
+//! subclass from Rust without evaluating script (which the workbench's Content Security Policy
+//! forbids), so the thrown value is an `Error` instance carrying the marker fields: consumers
+//! recognise it by `err.name === "SbmlValueError"`, not by `instanceof`.
 
 use wasm_bindgen::prelude::*;
 
@@ -30,20 +29,23 @@ pub const VALUE_ERROR_NAME: &str = "SbmlValueError";
 /// The `name` the thrown value of a use-after-free carries.
 pub const FREED_ERROR_NAME: &str = "SbmlFreedError";
 
-/// One malformed value: what the getter could not read or write, where it lives, and what the
-/// document spells there.
+/// One failure of the layer: what could not be read or written, where it lives, and what the
+/// document spells there — or, for a use after free, which class was used.
 ///
-/// The struct is the Rust-side face of the [`SbmlValueError`] throw: the generated `*_checked`-shaped
-/// helpers return it, the tests assert its fields, and [`into_error`](ValueFailure::into_error)
-/// turns it into the JavaScript value the public methods throw.
+/// The struct is the Rust-side face of the thrown value: every method of the layer returns
+/// `Result<T, ValueFailure>`, the tests assert its fields, and [`into_error`](ValueFailure::into_error)
+/// (via [`impl From<ValueFailure> for JsValue`]) builds the JavaScript value the boundary throws.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValueFailure {
-    /// The name of the attribute (the simple name, as the document spells it locally).
+    /// The name of the attribute (the simple name, as the document spells it locally), or the
+    /// empty string for a failure that is not about one attribute.
     pub attribute: String,
     /// The unparsed text of the attribute, when the attribute is set at all.
     pub raw: Option<String>,
-    /// Why the value could not be read or written.
+    /// Why the operation failed.
     pub message: String,
+    /// The class of the object a use-after-free hit, when the failure is one.
+    pub freed_class: Option<String>,
 }
 
 impl ValueFailure {
@@ -57,51 +59,70 @@ impl ValueFailure {
             attribute: attribute.into(),
             raw,
             message: message.into(),
+            freed_class: None,
         }
     }
 
-    /// The JavaScript value the public methods throw: an `Error` instance whose `name` is
-    /// `SbmlValueError`, carrying `attribute` and `raw`.
+    /// The failure of a method called on an object whose `free()` already ran.
+    pub fn freed(class: impl Into<String>) -> Self {
+        let class = class.into();
+        Self {
+            attribute: String::new(),
+            raw: None,
+            message: format!(
+                "this `{class}` object was freed; its methods fail instead of trapping, so a \
+                 use after free is recoverable"
+            ),
+            freed_class: Some(class),
+        }
+    }
+
+    /// The JavaScript value the boundary throws: an `Error` instance whose `name` is
+    /// `SbmlValueError` (carrying `attribute` and `raw`) or `SbmlFreedError` (carrying `class`).
     pub fn into_error(self) -> JsValue {
-        let error = js_sys::Error::new(&format!(
-            "The value of the attribute `{}` is not usable: {}",
-            self.attribute, self.message
-        ));
+        let message = match &self.freed_class {
+            Some(_) => self.message.clone(),
+            None => format!(
+                "The value of the attribute `{}` is not usable: {}",
+                self.attribute, self.message
+            ),
+        };
+        let error = js_sys::Error::new(&message);
         let value: JsValue = error.into();
-        set_field(&value, "name", &JsValue::from_str(VALUE_ERROR_NAME));
-        set_field(&value, "attribute", &JsValue::from_str(&self.attribute));
-        match &self.raw {
-            Some(raw) => set_field(&value, "raw", &JsValue::from_str(raw)),
-            None => set_field(&value, "raw", &JsValue::NULL),
+        match &self.freed_class {
+            Some(class) => {
+                set_field(&value, "name", &JsValue::from_str(FREED_ERROR_NAME));
+                set_field(&value, "class", &JsValue::from_str(class));
+            }
+            None => {
+                set_field(&value, "name", &JsValue::from_str(VALUE_ERROR_NAME));
+                set_field(&value, "attribute", &JsValue::from_str(&self.attribute));
+                match &self.raw {
+                    Some(raw) => set_field(&value, "raw", &JsValue::from_str(raw)),
+                    None => set_field(&value, "raw", &JsValue::NULL),
+                }
+            }
         }
         value
     }
 }
 
+impl From<ValueFailure> for JsValue {
+    fn from(failure: ValueFailure) -> JsValue {
+        failure.into_error()
+    }
+}
+
 impl std::fmt::Display for ValueFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "attribute `{}`: {}", self.attribute, self.message)
+        match &self.freed_class {
+            Some(class) => write!(f, "{class}: {}", self.message),
+            None => write!(f, "attribute `{}`: {}", self.attribute, self.message),
+        }
     }
 }
 
 impl std::error::Error for ValueFailure {}
-
-/// The thrown value of a method called on an object whose `free()` already ran.
-pub fn freed_error(class: &str) -> JsValue {
-    let error = js_sys::Error::new(&format!(
-        "This `{class}` object was freed; its methods throw instead of trapping, so a use after \
-         free is recoverable."
-    ));
-    let value: JsValue = error.into();
-    set_field(&value, "name", &JsValue::from_str(FREED_ERROR_NAME));
-    set_field(&value, "class", &JsValue::from_str(class));
-    value
-}
-
-/// The thrown value of a failed operation (a read, a write, an index outside a list).
-pub fn operation_error(message: impl AsRef<str>) -> JsValue {
-    js_sys::Error::new(message.as_ref()).into()
-}
 
 /// Sets one property on a fresh JavaScript object (the calls cannot fail).
 fn set_field(object: &JsValue, key: &str, value: &JsValue) {
@@ -138,8 +159,8 @@ mod tests {
     }
 
     #[test]
-    fn the_freed_error_names_the_class() {
-        let value = freed_error("Species");
+    fn the_freed_failure_names_the_class() {
+        let value = ValueFailure::freed("Species").into_error();
         assert_eq!(field(&value, "name"), Some(FREED_ERROR_NAME.to_string()));
         assert_eq!(field(&value, "class"), Some("Species".to_string()));
     }

@@ -10,7 +10,8 @@
 //! live in `src/generated/` beside the classes that return the lists.
 //!
 //! The list operations of the library panic on an index outside the list; the generated methods
-//! check the index first and throw instead, so no panic crosses the boundary.
+//! check the index first and fail with a [`ValueFailure`](crate::error::ValueFailure) instead, so
+//! no panic crosses the boundary.
 
 /// Writes one list class of the generated layer.
 ///
@@ -32,110 +33,124 @@ macro_rules! sbml_wasm_list {
                 Self { inner: Some(inner) }
             }
 
-            /// The library handle, or the use-after-free throw.
-            fn this(&self) -> &biodivine_lib_sbml::xml::XmlList<$rust> {
+            /// The library handle, or the failure of a freed object.
+            fn this(
+                &self,
+            ) -> Result<&biodivine_lib_sbml::xml::XmlList<$rust>, $crate::error::ValueFailure> {
                 match &self.inner {
-                    Some(inner) => inner,
-                    None => $crate::class_macro::freed(stringify!($list)),
-                }
-            }
-
-            /// The library list handle, cloned, or the use-after-free throw.
-            pub(crate) fn inner_typed(&self) -> biodivine_lib_sbml::xml::XmlList<$rust> {
-                match &self.inner {
-                    Some(inner) => inner.clone(),
-                    None => $crate::class_macro::freed(stringify!($list)),
+                    Some(inner) => Ok(inner),
+                    None => Err($crate::error::ValueFailure::freed(stringify!($list))),
                 }
             }
         }
 
         #[wasm_bindgen::prelude::wasm_bindgen]
         impl $list {
-            /// Empties the handle; every method of a freed list throws instead of trapping.
+            /// Empties the handle; every method of a freed list fails instead of trapping.
             pub fn free(&mut self) {
                 self.inner = None;
             }
 
             /// The number of items in the list.
             #[wasm_bindgen]
-            pub fn length(&self) -> u32 {
-                self.this().len() as u32
+            pub fn length(&self) -> Result<u32, $crate::error::ValueFailure> {
+                Ok(self.this()?.len() as u32)
             }
 
-            /// The item at `index`, or a throw when the index is outside the list.
+            /// The item at `index`, or a failure when the index is outside the list.
             #[wasm_bindgen]
-            pub fn get(&self, index: u32) -> $js {
-                let list = self.this();
+            pub fn get(&self, index: u32) -> Result<$js, $crate::error::ValueFailure> {
+                let list = self.this()?;
                 match list.get_checked(index as usize) {
-                    Some(item) => <$js>::from_rust(item),
-                    None => wasm_bindgen::throw_val($crate::error::operation_error(format!(
-                        "No item at index {index} in a list of {} item(s).",
-                        list.len()
-                    ))),
+                    Some(item) => Ok(<$js>::from_rust(item)),
+                    None => Err($crate::error::ValueFailure::new(
+                        stringify!($list),
+                        None,
+                        format!(
+                            "no item at index {index} in a list of {} item(s)",
+                            list.len()
+                        ),
+                    )),
                 }
             }
 
             /// Inserts `value` at `index`, shifting the later items.
             #[wasm_bindgen]
-            pub fn insert(&self, index: u32, value: &$js) {
-                let list = self.this();
-                let value = value.inner_typed();
+            pub fn insert(
+                &self,
+                index: u32,
+                value: &$js,
+            ) -> Result<(), $crate::error::ValueFailure> {
+                let list = self.this()?;
+                let value = value.inner_typed()?;
                 if index as usize > list.len() {
-                    wasm_bindgen::throw_val($crate::error::operation_error(format!(
-                        "Index {index} is outside a list of {} item(s).",
-                        list.len()
-                    )));
+                    return Err($crate::error::ValueFailure::new(
+                        stringify!($list),
+                        None,
+                        format!("index {index} is outside a list of {} item(s)", list.len()),
+                    ));
                 }
                 list.insert(index as usize, value);
+                Ok(())
             }
 
             /// Removes and returns the item at `index`.
             #[wasm_bindgen]
-            pub fn remove(&self, index: u32) -> $js {
-                let list = self.this();
+            pub fn remove(&self, index: u32) -> Result<$js, $crate::error::ValueFailure> {
+                let list = self.this()?;
                 // The checked read doubles as the index guard: the removal itself panics outside
                 // the list, and this is the boundary that keeps that panic inside the library.
                 match list.get_checked(index as usize) {
-                    Some(_) => <$js>::from_rust(list.remove(index as usize)),
-                    None => wasm_bindgen::throw_val($crate::error::operation_error(format!(
-                        "No item at index {index} in a list of {} item(s).",
-                        list.len()
-                    ))),
+                    Some(_) => Ok(<$js>::from_rust(list.remove(index as usize))),
+                    None => Err($crate::error::ValueFailure::new(
+                        stringify!($list),
+                        None,
+                        format!(
+                            "no item at index {index} in a list of {} item(s)",
+                            list.len()
+                        ),
+                    )),
                 }
             }
 
             /// Appends `value` to the end of the list.
             #[wasm_bindgen]
-            pub fn push(&self, value: &$js) {
-                let value = value.inner_typed();
-                self.this().push(value);
+            pub fn push(&self, value: &$js) -> Result<(), $crate::error::ValueFailure> {
+                let value = value.inner_typed()?;
+                self.this()?.push(value);
+                Ok(())
             }
 
-            /// Removes and returns the last item, or throws when the list is empty.
+            /// Removes and returns the last item, or fails when the list is empty.
             #[wasm_bindgen]
-            pub fn pop(&self) -> $js {
-                let list = self.this();
+            pub fn pop(&self) -> Result<$js, $crate::error::ValueFailure> {
+                let list = self.this()?;
                 let Some(index) = list.len().checked_sub(1) else {
-                    wasm_bindgen::throw_val($crate::error::operation_error(
-                        "The list is empty; there is nothing to pop.",
+                    return Err($crate::error::ValueFailure::new(
+                        stringify!($list),
+                        None,
+                        "the list is empty; there is nothing to pop",
                     ));
                 };
                 match list.get_checked(index) {
-                    Some(_) => <$js>::from_rust(list.pop()),
-                    None => wasm_bindgen::throw_val($crate::error::operation_error(
-                        "The list changed under the call.",
+                    Some(_) => Ok(<$js>::from_rust(list.pop())),
+                    None => Err($crate::error::ValueFailure::new(
+                        stringify!($list),
+                        None,
+                        "the list changed under the call",
                     )),
                 }
             }
 
             /// Every item, in document order.
             #[wasm_bindgen]
-            pub fn items(&self) -> Vec<$js> {
-                self.this()
+            pub fn items(&self) -> Result<Vec<$js>, $crate::error::ValueFailure> {
+                Ok(self
+                    .this()?
                     .as_vec()
                     .into_iter()
                     .map(<$js>::from_rust)
-                    .collect()
+                    .collect())
             }
         }
     };

@@ -11,38 +11,15 @@
 //!
 //! The helpers carry the no-panic rule of the workbench specification (section 5.1, rule 3): every
 //! library call that can fail arrives here as a `Result` and leaves as a [`ValueFailure`], which
-//! the generated method turns into the [`SbmlValueError`] throw with [`js_result`]. The `_checked`
-//! semantics are exposed under the plain names: nothing in this file can panic.
-//!
-//! [`SbmlValueError`]: crate::error::VALUE_ERROR_NAME
+//! the generated method returns unchanged — the boundary throws it (workbench spec, section 5.1,
+//! rule 3). The `_checked` semantics are exposed under the plain names: nothing in this file can
+//! panic.
 
 use biodivine_lib_sbml::xml::{XmlChild, XmlProperty, XmlWrapper};
-use wasm_bindgen::convert::ReturnWasmAbi;
 use wasm_bindgen::prelude::*;
 
-use crate::error::{self, ValueFailure};
+use crate::error::ValueFailure;
 use crate::values::WasmValue;
-
-/// Turns the `Result` of a helper into the value the generated method returns: the value on
-/// success, the [`SbmlValueError`](crate::error::VALUE_ERROR_NAME) throw on failure.
-///
-/// This is the only place a helper result becomes a thrown value, so the failure model of the
-/// whole layer is one function long.
-pub fn js_result<T: ReturnWasmAbi>(result: Result<T, ValueFailure>) -> T {
-    match result {
-        Ok(value) => value,
-        Err(failure) => wasm_bindgen::throw_val(failure.into_error()),
-    }
-}
-
-/// [`js_result`] for the helpers whose success value is nothing: the generated setter methods
-/// return `undefined` on success and throw on failure.
-pub fn js_unit(result: Result<(), ValueFailure>) {
-    match result {
-        Ok(()) => (),
-        Err(failure) => wasm_bindgen::throw_val(failure.into_error()),
-    }
-}
 
 /// Reads one property attribute into a JavaScript value.
 ///
@@ -148,21 +125,4 @@ pub fn child_clear<T: XmlWrapper, C: XmlChild<T>>(
     view: &C,
 ) -> Option<biodivine_lib_sbml::xml::XmlElement> {
     XmlChild::clear_raw(view)
-}
-
-/// The use-after-free throw of one class, as the closure form `unwrap_or_else` wants.
-pub fn freed(class: &str) -> ! {
-    wasm_bindgen::throw_val(error::freed_error(class))
-}
-
-/// The use-after-free throw of one class, in the `Result` shape the hand-written classes use.
-pub fn freed_result<T>(class: &str) -> Result<T, ValueFailure> {
-    Err(ValueFailure::new(
-        class,
-        None,
-        format!(
-            "this `{class}` object was freed; its methods throw instead of trapping, so a use \
-             after free is recoverable"
-        ),
-    ))
 }

@@ -12,14 +12,14 @@
 use biodivine_lib_xml_dom::{Namespace, QualifiedName};
 use wasm_bindgen::prelude::*;
 
-use crate::class_macro;
-use crate::error;
+use crate::error::ValueFailure;
 
 /// One element of the document, as a handle that keeps the document alive.
 ///
 /// The wrapper owns the library's `XmlElement` handle, which is cheap to clone and keeps the
 /// underlying document alive, so an element outlives the call that produced it. `free()` empties
-/// the handle; every method of a freed element throws instead of trapping.
+/// the handle; every method of a freed element fails with the `SbmlFreedError` instead of
+/// trapping.
 #[wasm_bindgen]
 #[derive(Clone)]
 pub struct XmlElement {
@@ -32,29 +32,29 @@ impl XmlElement {
         Self { inner: Some(inner) }
     }
 
-    /// The library handle, or the use-after-free throw.
-    fn this(&self) -> &biodivine_lib_sbml::xml::XmlElement {
+    /// The library handle, or the failure of a freed object.
+    fn this(&self) -> Result<&biodivine_lib_sbml::xml::XmlElement, ValueFailure> {
         match &self.inner {
-            Some(inner) => inner,
-            None => class_macro::freed("XmlElement"),
+            Some(inner) => Ok(inner),
+            None => Err(ValueFailure::freed("XmlElement")),
         }
     }
 
-    /// The library handle, cloned, or the use-after-free throw.
-    pub(crate) fn rust(&self) -> biodivine_lib_sbml::xml::XmlElement {
-        self.this().clone()
+    /// The library handle, cloned, or the failure of a freed object.
+    pub(crate) fn rust(&self) -> Result<biodivine_lib_sbml::xml::XmlElement, ValueFailure> {
+        Ok(self.this()?.clone())
     }
 
     /// Builds the qualified name of an attribute from its local name and optional namespace URI.
-    fn attribute_name(name: &str, namespace: Option<&str>) -> Result<QualifiedName, JsValue> {
+    fn attribute_name(name: &str, namespace: Option<&str>) -> Result<QualifiedName, ValueFailure> {
         match namespace {
             None => QualifiedName::without_namespace(name)
-                .map_err(|message| error::operation_error(format!("{message}"))),
+                .map_err(|message| ValueFailure::new("", None, message.to_string())),
             Some(uri) => {
                 let namespace = Namespace::without_prefix(uri)
-                    .map_err(|message| error::operation_error(format!("{message}")))?;
+                    .map_err(|message| ValueFailure::new("", None, message.to_string()))?;
                 QualifiedName::with_namespace(name, &namespace)
-                    .map_err(|message| error::operation_error(format!("{message}")))
+                    .map_err(|message| ValueFailure::new("", None, message.to_string()))
             }
         }
     }
@@ -62,8 +62,8 @@ impl XmlElement {
 
 #[wasm_bindgen]
 impl XmlElement {
-    /// Empties the handle. Every method of a freed element throws an `SbmlFreedError` instead of
-    /// trapping, so a use after free is recoverable.
+    /// Empties the handle. Every method of a freed element fails with the `SbmlFreedError`
+    /// instead of trapping, so a use after free is recoverable.
     pub fn free(&mut self) {
         self.inner = None;
     }
@@ -71,30 +71,31 @@ impl XmlElement {
     /// The identity of the underlying node: the fast handle the workbench resolves elements by
     /// while its document is live (workbench spec, section 4.4).
     #[wasm_bindgen(js_name = nodeId)]
-    pub fn node_id(&self) -> String {
-        self.this().element().node().id().to_string()
+    pub fn node_id(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.element().node().id().to_string())
     }
 
     /// The local name of the element (without any namespace prefix).
     #[wasm_bindgen(js_name = localName)]
-    pub fn local_name(&self) -> String {
-        self.this().tag_name()
+    pub fn local_name(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.tag_name())
     }
 
     /// The namespace prefix bound to the element's namespace, when one is attached.
     #[wasm_bindgen]
-    pub fn prefix(&self) -> Option<String> {
-        self.this()
+    pub fn prefix(&self) -> Result<Option<String>, ValueFailure> {
+        Ok(self
+            .this()?
             .element()
             .qualified_name()
             .namespace()
-            .and_then(|namespace| namespace.prefix_str().map(|prefix| prefix.to_string()))
+            .and_then(|namespace| namespace.prefix_str().map(|prefix| prefix.to_string())))
     }
 
     /// The URL of the element's namespace (the empty string for an element in no namespace).
     #[wasm_bindgen(js_name = namespaceUri)]
-    pub fn namespace_uri(&self) -> String {
-        self.this().namespace_url()
+    pub fn namespace_uri(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.namespace_url())
     }
 
     /// Every attribute of the element, as `{ name, namespaceUri, value }` entries.
@@ -102,9 +103,9 @@ impl XmlElement {
     /// `value` is the **unparsed** text: a malformed value is shown here exactly as the document
     /// spells it, which is what lets the UI repair it (workbench spec, section 5.1, rule 3).
     #[wasm_bindgen]
-    pub fn attributes(&self) -> js_sys::Array {
+    pub fn attributes(&self) -> Result<js_sys::Array, ValueFailure> {
         let array = js_sys::Array::new();
-        for (name, value) in self.this().element().attributes() {
+        for (name, value) in self.this()?.element().attributes() {
             let entry = js_sys::Object::new();
             set(&entry, "name", &JsValue::from_str(name.local_name_str()));
             set(
@@ -115,7 +116,7 @@ impl XmlElement {
             set(&entry, "value", &JsValue::from_str(value.as_str()));
             array.push(&entry.into());
         }
-        array
+        Ok(array)
     }
 
     /// The unparsed value of one attribute, or `null` when it is not set.
@@ -123,59 +124,74 @@ impl XmlElement {
     /// `namespace` is the attribute's namespace URI; core attributes are in no namespace, so they
     /// are read with `attribute(name)` alone.
     #[wasm_bindgen]
-    pub fn attribute(&self, name: &str, namespace: Option<String>) -> Option<String> {
-        let name = Self::attribute_name(name, namespace.as_deref())
-            .unwrap_or_else(|value| wasm_bindgen::throw_val(value));
-        self.this()
+    pub fn attribute(
+        &self,
+        name: &str,
+        namespace: Option<String>,
+    ) -> Result<Option<String>, ValueFailure> {
+        let name = Self::attribute_name(name, namespace.as_deref())?;
+        Ok(self
+            .this()?
             .element()
             .attribute(&name)
-            .map(|value| value.as_str().to_string())
+            .map(|value| value.as_str().to_string()))
     }
 
     /// Sets one attribute to `value`, declaring `namespace` (a namespace URI) when it is given.
     #[wasm_bindgen(js_name = setAttribute)]
-    pub fn set_attribute(&self, name: &str, value: &str, namespace: Option<String>) {
-        let name = Self::attribute_name(name, namespace.as_deref())
-            .unwrap_or_else(|thrown| wasm_bindgen::throw_val(thrown));
-        self.this()
+    pub fn set_attribute(
+        &self,
+        name: &str,
+        value: &str,
+        namespace: Option<String>,
+    ) -> Result<(), ValueFailure> {
+        let name = Self::attribute_name(name, namespace.as_deref())?;
+        let attribute = name.local_name_str().to_string();
+        self.this()?
             .element()
             .set_attribute_checked(name, value)
-            .unwrap_or_else(|message| {
-                wasm_bindgen::throw_val(error::operation_error(format!("{message}")))
-            });
+            .map_err(|message| ValueFailure::new(attribute, None, message.to_string()))
     }
 
     /// Removes one attribute, and returns its unparsed value when it was set.
     #[wasm_bindgen(js_name = removeAttribute)]
-    pub fn remove_attribute(&self, name: &str, namespace: Option<String>) -> Option<String> {
-        let name = Self::attribute_name(name, namespace.as_deref())
-            .unwrap_or_else(|thrown| wasm_bindgen::throw_val(thrown));
-        self.this()
+    pub fn remove_attribute(
+        &self,
+        name: &str,
+        namespace: Option<String>,
+    ) -> Result<Option<String>, ValueFailure> {
+        let name = Self::attribute_name(name, namespace.as_deref())?;
+        Ok(self
+            .this()?
             .element()
             .remove_attribute(&name)
-            .map(|value| value.as_str().to_string())
+            .map(|value| value.as_str().to_string()))
     }
 
     /// The parent element, or `null` for the root.
     #[wasm_bindgen]
-    pub fn parent(&self) -> Option<XmlElement> {
-        self.this()
+    pub fn parent(&self) -> Result<Option<XmlElement>, ValueFailure> {
+        Ok(self
+            .this()?
             .element()
             .node()
             .parent_element()
-            .map(|element| XmlElement::from_rust(biodivine_lib_sbml::xml::XmlElement::new(element)))
+            .map(|element| {
+                XmlElement::from_rust(biodivine_lib_sbml::xml::XmlElement::new(element))
+            }))
     }
 
     /// The element children, in document order.
     #[wasm_bindgen(js_name = childElements)]
-    pub fn child_elements(&self) -> Vec<XmlElement> {
-        self.this()
+    pub fn child_elements(&self) -> Result<Vec<XmlElement>, ValueFailure> {
+        Ok(self
+            .this()?
             .element()
             .node()
             .child_elements()
             .into_iter()
             .map(|element| XmlElement::from_rust(biodivine_lib_sbml::xml::XmlElement::new(element)))
-            .collect()
+            .collect())
     }
 
     /// The index of this element among its parent's **element** children, or `null` for the root.
@@ -184,17 +200,17 @@ impl XmlElement {
     /// comment nodes too) would shift with every re-serialization, while the element index is the
     /// one that addresses the object model.
     #[wasm_bindgen(js_name = indexInParent)]
-    pub fn index_in_parent(&self) -> Option<u32> {
-        let element = self.this();
+    pub fn index_in_parent(&self) -> Result<Option<u32>, ValueFailure> {
+        let element = self.this()?;
         let Some(parent) = element.element().node().parent_element() else {
-            return None;
+            return Ok(None);
         };
         let parent = biodivine_lib_sbml::xml::XmlElement::new(parent);
         let index = parent
             .child_elements()
             .iter()
             .position(|sibling| sibling == element);
-        index.map(|index| index as u32)
+        Ok(index.map(|index| index as u32))
     }
 
     /// The structural path of this element from the document root, for example
@@ -205,9 +221,9 @@ impl XmlElement {
     /// and change node ids, so the workbench falls back to it when the live node id no longer
     /// resolves.
     #[wasm_bindgen]
-    pub fn path(&self) -> String {
+    pub fn path(&self) -> Result<String, ValueFailure> {
         let mut segments: Vec<String> = Vec::new();
-        let mut current = Some(self.rust());
+        let mut current = Some(self.rust()?);
         while let Some(element) = current {
             let parent = element.element().node().parent_element();
             let segment = match &parent {
@@ -229,19 +245,19 @@ impl XmlElement {
             current = parent.map(biodivine_lib_sbml::xml::XmlElement::new);
         }
         segments.reverse();
-        segments.join("/")
+        Ok(segments.join("/"))
     }
 
     /// Serialises the subtree rooted at this element.
     #[wasm_bindgen(js_name = toXmlString)]
-    pub fn to_xml_string(&self) -> String {
-        self.this().element().to_string()
+    pub fn to_xml_string(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.element().to_string())
     }
 
     /// The text content of the element (its descendants' text concatenated).
     #[wasm_bindgen(js_name = textContent)]
-    pub fn text_content(&self) -> String {
-        self.this().element().node().text_content()
+    pub fn text_content(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.element().node().text_content())
     }
 
     /// The typed class of this element (`Species`, `Reaction`, ...), or `undefined` when the
