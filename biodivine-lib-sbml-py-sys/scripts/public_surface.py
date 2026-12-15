@@ -698,10 +698,13 @@ RULES: list[Rule] = [
         "not bound",
         "-",
         "The static reference table, the scan and the rename of identifier references (workbench "
-        "spec section 6.2, task B2). The WASM side owns the consumer (task A4, next in the "
-        "workbench order): the manifest's `refTargets` reads the table through "
-        "`references::find_entry`, and the worker's reference and rename operations call "
-        "`references_to` / `rename_sid` / `rename_metaid` directly. The items stay not bound in "
+        "spec section 6.2, task B2). The WASM side owns this surface (task A4 has landed): "
+        "`biodivine-lib-sbml-wasm-sys/src/references.rs` hand-writes the bridge "
+        "`SbmlDocument.referencesTo` / `referencesToMetaid` / `renameSid` / `renameMetaid` — a "
+        "hand-written special class, as spec sections 5.2 and 5.3 allow — calling "
+        "`references_to` / `references_to_metaid` / `rename_sid` / `rename_metaid` directly, and "
+        "the WASM manifest reads the table through `references::find_entry` at run time for its "
+        "`refTargets`; its contract is that crate's `BINDINGS.md`. The items stay not bound in "
         "Python: no Python consumer exists, and binding the table's row types and the rename's "
         "error enum would need `gen_wrappers.py` shapes this change set does not add. No "
         "capability is lost for a Python caller today: the typed model and the validation report "
