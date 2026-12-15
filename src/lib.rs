@@ -38,7 +38,10 @@
 //!  4. The package modules, one page per package: [constraint] (FBC), [layout], [qual], [comp],
 //!     [groups], [req], [multi], [distrib], [dyn], [arrays]. Each says what its package adds, how to
 //!     read it, and which of its rules are checked.
-//!  5. [extension], for a package written outside this crate: the cast of a core object to the
+//!  5. [references], the identifier references: the table of the reference attributes, the scan
+//!     that finds every site naming an identifier, and the rename that moves a declaration and its
+//!     references in one call.
+//!  6. [extension], for a package written outside this crate: the cast of a core object to the
 //!     package's view, and the injection of the package's rules.
 //!
 //! ## The smallest useful program
@@ -193,6 +196,12 @@ pub mod qual;
 /// object says that another package or a custom annotation changes its mathematics, and whether the
 /// object is still usable without understanding that package.
 pub mod req;
+
+/// Identifier references: the static [table](references::REFERENCE_TABLE) of the reference
+/// attributes of the typed object model, the scan that finds every site referring to one
+/// identifier ([`references_to`](references::references_to)), and the rename that moves a
+/// declaration and its references in one call ([`rename_sid`](references::rename_sid)).
+pub mod references;
 
 /// Defines [`Document`], [`XmlElement`], [`XmlWrapper`], [`XmlProperty`][xml::XmlProperty],
 /// [`XmlChild`][xml::XmlChild] and other utility types or traits that can be used to safely

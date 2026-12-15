@@ -640,7 +640,7 @@ impl SbmlValidable for GraphicalObject {
 /// The tag names of the Layout package's glyph classes: the elements a `GraphicalObject` reference
 /// (`layout-20911` for a TextGlyph's `graphicalObject`, `layout-21111` for a ReferenceGlyph's
 /// `glyph`) may name, because "a GraphicalObject (or derived) element" is one of these names.
-const GLYPH_TAGS: &[&str] = &[
+pub(crate) const GLYPH_TAGS: &[&str] = &[
     "graphicalObject",
     "compartmentGlyph",
     "speciesGlyph",
