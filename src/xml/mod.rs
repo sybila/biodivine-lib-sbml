@@ -1,3 +1,6 @@
+//! Defines [`Document`], [`XmlElement`], [`XmlWrapper`], [`XmlProperty`], [`XmlChild`] and other
+//! utility types or traits that can be used to safely manipulate the underlying XML document.
+//!
 //! ## Overview
 //!
 //! The object model is a set of thin wrappers around the elements of an XML document, and this module is
@@ -46,8 +49,8 @@
 //!
 //! Read [`XmlWrapper`] first: it is the trait every SBML object implements, and
 //! [`XmlWrapper::xml_element`] is the canonical surface of element
-//! data. Then [`XmlProperty`](crate::xml::XmlProperty) and [`XmlChild`](crate::xml::XmlChild) for the two
-//! accessor families, and [`XmlSubtype`](crate::xml::XmlSubtype) for the checked conversions between
+//! data. Then [`XmlProperty`] and [`XmlChild`] for the two
+//! accessor families, and [`XmlSubtype`] for the checked conversions between
 //! related object types. [`crate::core::SBase`] is the first typed object to read, and [`crate::extension`]
 //! is what an SBML package written outside this crate builds with these types.
 //!

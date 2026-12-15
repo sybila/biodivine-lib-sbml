@@ -1,14 +1,17 @@
+//! The **Qual** (Qualitative Models) package: [`QualitativeSpecies`], [`Transition`] and their
+//! inputs, outputs and terms.
+//!
 //! ## Overview
 //!
 //! A core SBML model states a concentration for a [`Species`](crate::core::Species); a qualitative
 //! model states only that a species is at level 0, 1, ... up to its `maxLevel`, and that a
 //! transition raises or lowers its outputs from the levels of its inputs. The package extends
-//! [`Model`] with a list of [`QualitativeSpecies`](crate::qual::QualitativeSpecies) and a list of
-//! [`Transition`](crate::qual::Transition); a transition carries the
-//! [`QualInput`](crate::qual::QualInput)s that influence it, the
-//! [`QualOutput`](crate::qual::QualOutput)s whose level it assigns, and the `listOfFunctionTerms`
-//! that decide the assigned level: one [`DefaultTerm`](crate::qual::DefaultTerm) with a `resultLevel`
-//! and [`FunctionTerm`](crate::qual::FunctionTerm)s whose formula selects which level applies.
+//! [`Model`] with a list of [`QualitativeSpecies`] and a list of
+//! [`Transition`]; a transition carries the
+//! [`QualInput`]s that influence it, the
+//! [`QualOutput`]s whose level it assigns, and the `listOfFunctionTerms`
+//! that decide the assigned level: one [`DefaultTerm`] with a `resultLevel`
+//! and [`FunctionTerm`]s whose formula selects which level applies.
 //!
 //! This page adapts the *SBML Level 3 Package Specification: Qualitative Models*, Version 1 Release
 //! 1 (17 May 2013), by Claudine Chaouiya, Sarah M. Keating, Duncan Berenguier, Aurélien Naldi, Denis
@@ -124,8 +127,8 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`QualitativeSpecies`](crate::qual::QualitativeSpecies) first, then
-//! [`Transition`](crate::qual::Transition): everything else hangs off those two objects, and a
+//! Read [`QualitativeSpecies`] first, then
+//! [`Transition`]: everything else hangs off those two objects, and a
 //! function term's formula is read as a [`MathNode`](crate::math::MathNode) like any other formula.
 //! [`crate::distrib`] is another package that reaches into the MathML layer, and [`crate::req`]
 //! states, about an object, that another package changed its mathematics.
@@ -135,6 +138,11 @@
 //! The book chapter on levels and packages is `biodivine-book/src/sbml/levels-versions-and-packages.md`,
 //! reading a report is `biodivine-book/src/sbml/validation.md`, formulas are
 //! `biodivine-book/src/sbml/formulas.md`.
+
+// The names the documentation above links to without a path, imported for the documentation build
+// alone (see the comment on the `#[cfg(doc)]` imports of `src/lib.rs`).
+#[cfg(doc)]
+use crate::core::Model;
 
 mod qual_input;
 mod qual_output;

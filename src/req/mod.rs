@@ -1,10 +1,14 @@
+//! The **Required Elements** package: the [`ChangedMath`] statements with which an object says that
+//! another package or a custom annotation changes its mathematics, and whether the object is still
+//! usable without understanding that package.
+//!
 //! ## Overview
 //!
 //! SBML Level 3 lets a package change what a model *means*, and a consumer that does not implement that
 //! package then reads a document that is complete and wrong: a submodel may contain an event that
 //! assigns a new value, a spatial package may turn a compartment into a bounded region whose size is
 //! implied by its boundaries. This package is how a document says so, in one place, in a form any
-//! consumer can read. It adds two elements: a [`ChangedMath`](crate::req::ChangedMath) names the package
+//! consumer can read. It adds two elements: a [`ChangedMath`] names the package
 //! or annotation that changes the meaning of the object it hangs off, and says whether a consumer
 //! without that package still has a usable interpretation, and the `listOfChangedMaths` container holds
 //! them. The container hangs off `SBase`, so every object may carry one.
@@ -83,7 +87,7 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`ChangedMath`](crate::req::ChangedMath) first, and [`SBase::changed_maths`] for the container it
+//! Read [`ChangedMath`] first, and [`SBase::changed_maths`] for the container it
 //! hangs in. [`crate::distrib`] is the package the example's `changedBy` names, and [`crate::arrays`] is
 //! the other package whose children hang off every object rather than off the model.
 //!
@@ -180,6 +184,11 @@
 //! and this paragraph is where that would be recorded.
 //!
 //!
+
+// The names the documentation above links to without a path, imported for the documentation build
+// alone (see the comment on the `#[cfg(doc)]` imports of `src/lib.rs`).
+#[cfg(doc)]
+use crate::{core::SBase, Sbml};
 
 mod changed_math;
 pub(crate) mod validation;

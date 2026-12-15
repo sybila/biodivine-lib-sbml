@@ -1,3 +1,7 @@
+//! The **Distributions** package (`distrib`): the [`Uncertainty`] of a value and the
+//! [statistics](crate::distrib::UncertParameter) that describe it, including the
+//! [spans](crate::distrib::UncertSpan) and the distribution symbols of the MathML layer.
+//!
 //! ## Overview
 //!
 //! A model states numbers: a parameter is `5.13`, a species starts at `1102`, a stoichiometry is `1`.
@@ -79,9 +83,9 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`Uncertainty`](crate::distrib::Uncertainty) first: it is one set of measures of one object.
-//! Then [`UncertParameter`](crate::distrib::UncertParameter) and [`UncertSpan`](crate::distrib::UncertSpan),
-//! the two kinds of statistic, which are read through [`UncertStatistic`](crate::distrib::UncertStatistic).
+//! Read [`Uncertainty`] first: it is one set of measures of one object.
+//! Then [`UncertParameter`] and [`UncertSpan`],
+//! the two kinds of statistic, which are read through [`UncertStatistic`].
 //! [`crate::math`] is where the distribution symbols live, [`crate::core::SBase`] is the type the
 //! package extends, and [`crate::req`] is how a document says whether a consumer can still use a value.
 //!

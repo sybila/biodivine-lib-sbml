@@ -1,12 +1,17 @@
+//! The **Multistate, Multicomponent and Multicompartment Species** package (`multi`): the
+//! [`SpeciesType`] hierarchies that make a species a structure, the [`SpeciesFeature`] states its
+//! components are in, and the compartment and binding-site relationships the package adds to the
+//! core object model.
+//!
 //! ## Overview
 //!
 //! The core specification treats a species as an amount of one substance in one compartment. A model of
 //! a signalling network cannot work that way: an EGF receptor with two phosphorylated sites and one free
 //! binding site is a different quantity from the same receptor with no phosphate, and listing every
 //! combination as its own species means enumerating them by hand. This package makes the *structure* part
-//! of the species: a species names a [`SpeciesType`](crate::multi::SpeciesType), the type declares the
+//! of the species: a species names a [`SpeciesType`], the type declares the
 //! components it is made of and the states each of them can take, and the species states the actual
-//! states through [`SpeciesFeature`](crate::multi::SpeciesFeature) objects. A species is still a species:
+//! states through [`SpeciesFeature`] objects. A species is still a species:
 //! the package adds attributes and children to the core element rather than replacing it, and it states
 //! that its semantics are required (rule `multi-20103`), so a document declares `multi:required="true"`.
 //!
@@ -109,7 +114,7 @@
 //!  * **Identifiers are not resolved.** Every reference of the package (a component, a feature type, a
 //!    binding site, a compartment) is read as an identifier, and the validation layer resolves it only
 //!    where the specification states a rule about the target.
-//!  * **States are not computed.** [`SpeciesFeature`](crate::multi::SpeciesFeature) says what is set; the
+//!  * **States are not computed.** [`SpeciesFeature`] says what is set; the
 //!    "don't care" reading of a feature type with no matching feature is a property of the package's
 //!    semantics that no accessor produces (the specification states it in Section 3.15).
 //!  * **Some rules of the appendix are not reported**, and some ids it prints were struck out before
@@ -117,9 +122,9 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`SpeciesType`](crate::multi::SpeciesType) first: it declares the components, and
-//! [`SpeciesFeatureType`](crate::multi::SpeciesFeatureType) declares their states. Then
-//! [`SpeciesFeature`](crate::multi::SpeciesFeature) for what one species states, and `is_instance` to tell
+//! Read [`SpeciesType`] first: it declares the components, and
+//! [`SpeciesFeatureType`] declares their states. Then
+//! [`SpeciesFeature`] for what one species states, and `is_instance` to tell
 //! the two element names of a species type apart. [`crate::core::Species`] is the object it extends, and
 //! `examples/multi_example.rs` walks one document and writes a state back.
 //!
