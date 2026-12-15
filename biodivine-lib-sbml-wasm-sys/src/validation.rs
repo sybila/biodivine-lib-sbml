@@ -18,8 +18,8 @@ use crate::error::ValueFailure;
 ///
 /// The class wraps the library's `SbmlIssue` and adds the two joins the workbench needs: the rule
 /// summary ([`rule_summary`](SbmlIssue::rule_summary)) and the package the rule belongs to
-/// ([`rule_package`](SbmlIssue::rule_package), derived from the rule id prefix, the derivation
-/// workbench spec section 6.3 describes).
+/// ([`rule_package`](SbmlIssue::rule_package), the rule table's own statement since the library
+/// carries it; `"lint"` for a rule that belongs to no package).
 #[wasm_bindgen]
 pub struct SbmlIssue {
     inner: Option<RustSbmlIssue>,
@@ -106,17 +106,42 @@ impl SbmlIssue {
             .map(|descriptor| descriptor.summary.to_string()))
     }
 
-    /// The package the rule belongs to, derived from the rule id prefix: a numeric id is a core
-    /// rule (`"core"`), and `fbc-20608` belongs to `"fbc"`. A library lint whose word is not a
-    /// package name reports `"core"` too — the derivation is the one workbench spec section 6.3
-    /// allows the sys layer to make until `RuleDescriptor` carries the package itself.
+    /// The package the rule belongs to: the rule table's own statement
+    /// ([`RuleDescriptor::package`]) — `"core"` for the core rules and a package prefix for the
+    /// rules of a package. A library lint belongs to no package (the table states `None` for
+    /// it), and the layer reports it as `"lint"`, the same word the issue's [`kind`](Self::kind)
+    /// uses. An id the table does not describe — a rule an extension injected through
+    /// `validate_with` — falls back to the rule id prefix ([`rule_package_of`]).
     #[wasm_bindgen(js_name = rulePackage)]
     pub fn rule_package(&self) -> Result<String, ValueFailure> {
-        Ok(rule_package_of(self.this()?.rule()))
+        let issue = self.this()?;
+        Ok(package_bucket(
+            RuleSet::CORE.get(issue.rule()).copied(),
+            issue.rule(),
+        ))
     }
 }
 
-/// The package a rule id belongs to, from its prefix (see [`SbmlIssue::rule_package`]).
+/// The JavaScript bucket of a rule's package: the table's own statement ([`RuleDescriptor::package`]),
+/// with `"lint"` for a rule that belongs to no package and the prefix derivation
+/// ([`rule_package_of`]) for an id the table does not describe.
+fn package_bucket(descriptor: Option<RuleDescriptor>, rule: &str) -> String {
+    match descriptor {
+        Some(descriptor) => descriptor
+            .package
+            .map(str::to_string)
+            .unwrap_or_else(|| "lint".to_string()),
+        None => rule_package_of(rule),
+    }
+}
+
+/// The package a rule id belongs to, from its prefix.
+///
+/// This is the fallback of [`SbmlIssue::rule_package`] and [`RuleInfo::rule_package`], for the id
+/// of a rule the crate's table does not describe (an extension's injected rule): every id of the
+/// table is answered by the table itself, whose package statement agrees with this derivation
+/// (the library's table test holds the two together). A numeric id is a core rule (`"core"`),
+/// `fbc-20608` belongs to `"fbc"`, and anything else reports `"core"`.
 pub fn rule_package_of(rule: &str) -> String {
     if rule.starts_with(|character: char| character.is_ascii_digit()) {
         return "core".to_string();
@@ -182,10 +207,12 @@ impl RuleInfo {
         Ok(self.this()?.summary.to_string())
     }
 
-    /// The package the rule belongs to (see [`SbmlIssue::rule_package`]).
+    /// The package the rule belongs to (see [`SbmlIssue::rule_package`]): the table's own
+    /// statement, `"lint"` for a rule that belongs to no package.
     #[wasm_bindgen(js_name = rulePackage)]
     pub fn rule_package(&self) -> Result<String, ValueFailure> {
-        Ok(rule_package_of(self.this()?.id))
+        let descriptor = self.this()?;
+        Ok(package_bucket(Some(descriptor), descriptor.id))
     }
 }
 

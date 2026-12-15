@@ -1255,6 +1255,24 @@ RULES: list[Rule] = [
         lambda item: item.kind == "enum",
     ),
     Rule(
+        "rule-package",
+        "the package statement of a rule descriptor (`RuleDescriptor::package`)",
+        "not bound",
+        "-",
+        "The package a rule belongs to (workbench spec section 6.3, task B3): `Some(\"core\")` for "
+        "the core rules, the package prefix for the rules of a package, `None` for a library lint, "
+        "which belongs to no package. The WASM side consumes it: "
+        "`biodivine-lib-sbml-wasm-sys/src/validation.rs` reads the field for "
+        "`SbmlIssue.rulePackage()` / `RuleInfo.rulePackage()` — the hand-written special classes of "
+        "spec section 5.3 — so the workbench groups issues and the rule table by the table's own "
+        "statement instead of deriving a package from the rule id's spelling. The item stays not "
+        "bound in Python: no Python consumer exists, and the four sibling fields keep the `field` "
+        "rule's row; binding this one later is the same attribute those already are.",
+        lambda item: item.kind == "structfield"
+        and item.owner == "RuleDescriptor"
+        and item.path.endswith("::package"),
+    ),
+    Rule(
         "field",
         "a public field",
         "bound",
