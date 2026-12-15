@@ -49,6 +49,12 @@ impl SbmlDocument {
             None => Err(ValueFailure::freed("SbmlDocument")),
         }
     }
+
+    /// The library handle, or the failure of a freed document. The references bridge
+    /// (`src/references.rs`, task A4) reads it to reach the model the scan and the rename walk.
+    pub(crate) fn handle(&self) -> Result<&Sbml, ValueFailure> {
+        self.this()
+    }
 }
 
 #[wasm_bindgen]

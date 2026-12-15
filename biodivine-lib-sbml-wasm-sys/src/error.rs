@@ -18,6 +18,11 @@
 //!     `SbmlValueError` whose `errors` field is the array of `{ start, end, message }` objects the
 //!     formula editor underlines with. A syntax error is the layer's structured failure like any
 //!     other; nothing about it traps, and the thrown value carries the spans.
+//!   * a **refused rename** (the references bridge, `SbmlDocument.renameSid` and its pair) fails
+//!     with a [`ValueFailure`] carrying a [`RenameFailure`]: the boundary throws an
+//!     `SbmlValueError` whose `rename` field is a `{ kind, value, message }` object, so the
+//!     rename dialog distinguishes the three refusal kinds (`invalidNewId`, `alreadyTaken`,
+//!     `unknown`) from the marker alone, without parsing the message.
 //!
 //! Every method of the layer returns `Result<T, ValueFailure>`, and `wasm-bindgen` throws the
 //! `Err` at the boundary: [`impl From<ValueFailure> for JsValue`] builds the thrown value, so the
@@ -48,6 +53,75 @@ pub struct SyntaxSpanError {
     pub message: String,
 }
 
+/// The `kind` marker of a refused rename that is not a valid identifier.
+pub const RENAME_INVALID_NEW_ID: &str = "invalidNewId";
+/// The `kind` marker of a refused rename whose new value is already taken.
+pub const RENAME_ALREADY_TAKEN: &str = "alreadyTaken";
+/// The `kind` marker of a refused rename whose old value the document does not declare.
+pub const RENAME_UNKNOWN: &str = "unknown";
+
+/// Why a rename was refused, as the thrown value carries it: the marker field of the
+/// [`ValueFailure`], one per variant of the library's `RenameError`.
+///
+/// The references bridge (task A4) maps every [`RenameError`](biodivine_lib_sbml::references::RenameError)
+/// variant onto one of these, and the boundary throws it as the `rename` field of the thrown
+/// value: an object `{ kind, value, message }` where `kind` is one of
+/// [`RENAME_INVALID_NEW_ID`], [`RENAME_ALREADY_TAKEN`] or [`RENAME_UNKNOWN`], `value` is the
+/// identifier the refusal is about (the refused new value, or the unknown old value), and
+/// `message` is the identifier type's own syntax message (present for
+/// [`RENAME_INVALID_NEW_ID`], `null` otherwise). The rename dialog of the workbench reads the
+/// marker alone; it never parses the message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenameFailure {
+    /// The refusal kind: one of the three constants above.
+    pub kind: &'static str,
+    /// The identifier the refusal is about.
+    pub value: String,
+    /// The syntax message of the identifier type, for [`RENAME_INVALID_NEW_ID`].
+    pub message: Option<String>,
+}
+
+impl RenameFailure {
+    /// The JavaScript value the thrown value carries in its `rename` field.
+    pub fn into_value(&self) -> JsValue {
+        let object: JsValue = js_sys::Object::new().into();
+        set_field(&object, "kind", &JsValue::from_str(self.kind));
+        set_field(&object, "value", &JsValue::from_str(&self.value));
+        set_field(
+            &object,
+            "message",
+            &match &self.message {
+                Some(message) => JsValue::from_str(message),
+                None => JsValue::NULL,
+            },
+        );
+        object
+    }
+}
+
+impl From<biodivine_lib_sbml::references::RenameError> for RenameFailure {
+    fn from(error: biodivine_lib_sbml::references::RenameError) -> Self {
+        use biodivine_lib_sbml::references::RenameError;
+        match error {
+            RenameError::InvalidNewId { value, message } => Self {
+                kind: RENAME_INVALID_NEW_ID,
+                value,
+                message: Some(message),
+            },
+            RenameError::AlreadyTaken { value } => Self {
+                kind: RENAME_ALREADY_TAKEN,
+                value,
+                message: None,
+            },
+            RenameError::Unknown { value } => Self {
+                kind: RENAME_UNKNOWN,
+                value,
+                message: None,
+            },
+        }
+    }
+}
+
 /// One failure of the layer: what could not be read or written, where it lives, and what the
 /// document spells there — or, for a use after free, which class was used.
 ///
@@ -69,6 +143,9 @@ pub struct ValueFailure {
     /// boundary throws them as an `errors` array of `{ start, end, message }` objects on the
     /// thrown value.
     pub syntax_errors: Option<Vec<SyntaxSpanError>>,
+    /// The refusal of a rename (the references bridge), when the failure is one: the boundary
+    /// throws it as a `rename` object (`{ kind, value, message }`) on the thrown value.
+    pub rename: Option<RenameFailure>,
 }
 
 impl ValueFailure {
@@ -84,6 +161,7 @@ impl ValueFailure {
             message: message.into(),
             freed_class: None,
             syntax_errors: None,
+            rename: None,
         }
     }
 
@@ -99,6 +177,7 @@ impl ValueFailure {
             ),
             freed_class: Some(class),
             syntax_errors: None,
+            rename: None,
         }
     }
 
@@ -108,13 +187,19 @@ impl ValueFailure {
         self
     }
 
+    /// The refusal of a rename, as the thrown value carries it.
+    pub fn with_rename(mut self, rename: RenameFailure) -> Self {
+        self.rename = Some(rename);
+        self
+    }
+
     /// The JavaScript value the boundary throws: an `Error` instance whose `name` is
-    /// `SbmlValueError` (carrying `attribute` and `raw`, and `errors` for a refused parse) or
-    /// `SbmlFreedError` (carrying `class`).
+    /// `SbmlValueError` (carrying `attribute` and `raw`, `errors` for a refused parse, and
+    /// `rename` for a refused rename) or `SbmlFreedError` (carrying `class`).
     pub fn into_error(self) -> JsValue {
-        let message = match (&self.freed_class, &self.syntax_errors) {
-            (Some(_), _) | (None, Some(_)) => self.message.clone(),
-            (None, None) => format!(
+        let message = match (&self.freed_class, &self.syntax_errors, &self.rename) {
+            (Some(_), _, _) | (None, Some(_), _) | (None, None, Some(_)) => self.message.clone(),
+            (None, None, None) => format!(
                 "The value of the attribute `{}` is not usable: {}",
                 self.attribute, self.message
             ),
@@ -143,6 +228,9 @@ impl ValueFailure {
                         array.push(&entry.into());
                     }
                     set_field(&value, "errors", &array.into());
+                }
+                if let Some(rename) = &self.rename {
+                    set_field(&value, "rename", &rename.into_value());
                 }
             }
         }
