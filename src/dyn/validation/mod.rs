@@ -24,7 +24,7 @@
 //! The pass reports one issue per element and rule, and it never reports a rule the crate does not
 //! check (`crate::dyn` has the two buckets of the package's 50 rules).
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{is_package_namespace_of, NS_DYN};
+use crate::constants::namespaces::NS_DYN;
 use crate::core::validation::type_check::type_check_problems;
 use crate::validation::{declares_package_namespace, is_package_element, ModelIndex};
 use crate::xml::XmlElement;
@@ -49,16 +49,7 @@ pub(crate) fn validate_dyn(
 
 /// The value of the package-namespaced attribute `name` of `element`, if it has one.
 fn dyn_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element
-        .attributes()
-        .into_iter()
-        .find_map(|(attribute, value)| {
-            (attribute.local_name_str() == name
-                && attribute
-                    .namespace()
-                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_DYN.0)))
-            .then(|| value.as_str().to_string())
-        })
+    crate::constants::package_identity::package_attribute(element, NS_DYN.0, name)
 }
 
 /// ### Rule dyn-10201

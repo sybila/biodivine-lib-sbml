@@ -1,3 +1,4 @@
+use crate::core::sbase::SbmlUtils;
 use crate::core::validation::{
     check_identifier_uniqueness, is_level_3_version_1, matches_sboterm_pattern,
     matches_sid_pattern, matches_xml_id_pattern,
@@ -15,7 +16,10 @@ pub(crate) fn validate_sbase<T: SBase>(
     meta_ids: &mut HashSet<MetaId>,
 ) {
     let xml_element = object.xml_element();
-    let id = object.id();
+    // The core `id`, not `SBase::id`: on a package object the latter is the package's identifier,
+    // whose syntax and uniqueness the package's own rules and the identifier union check, so reading
+    // it here would report those identifiers a second time under the core ids.
+    let id = object.optional_sbml_property::<SId>("id");
     let meta_id = object.meta_id();
     let sbo_term = object.sbo_term();
 

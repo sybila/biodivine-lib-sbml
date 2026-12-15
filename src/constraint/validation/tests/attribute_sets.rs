@@ -199,13 +199,23 @@ fn each_class_reports_its_two_attribute_set_halves_apart() {
 /// Core-half rule - and the two names the sentences *do* permit stay silent. This is the test that
 /// keeps the `ALLOWED_ATTRIBUTES` rows tight: a row built from `extended_sbase_attributes!` grants
 /// the two names the sentence refuses, and then the Core-half rule has nothing left to report.
+///
+/// The document is a Level 3 Version 1 one: in a Version 2 document the core `id` and `name` of a
+/// class that declares `fbc:id` and `fbc:name` *are* those two attributes
+/// (`crate::constants::package_identity`, whose tests pin that half).
 #[test]
 fn the_core_half_of_every_class_permits_no_core_identifier() {
     for version in FBC_NAMESPACE_URLS {
         for class in CLASSES {
             for attribute in [r#"id="q""#, r#"name="q""#] {
                 let header = (class.inject)(Header::default(), attribute);
-                let reported = rules_of(version, r#"fbc:strict="false""#, header);
+                let document = document(version, r#"fbc:strict="false""#, header)
+                    .replace(
+                        crate::URL_SBML_CORE,
+                        "http://www.sbml.org/sbml/level3/version1/core",
+                    )
+                    .replacen(r#"version="2""#, r#"version="1""#, 1);
+                let reported = crate::test_support::rules_of(&document);
                 assert!(
                     reported.contains(class.core_rule),
                     "`{attribute}` on the class of {} in {version}: {reported:?}",

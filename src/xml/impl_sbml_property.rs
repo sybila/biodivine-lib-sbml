@@ -169,9 +169,21 @@ impl<T: XmlPropertyType> crate::xml::XmlProperty<T> for SbmlProperty<'_, T> {
             // In the same package element, a package property can be defined using a prefix,
             // but it can also be defined without a prefix. The preferred option is to use the
             // prefix, but only if the attribute without a prefix does not already exist.
+            //
+            // The exception is a *new* `id` or `name` in a Level 3 Version 2 document, where the
+            // package's identity attributes are the core ones on `SBase`, and libSBML writes them
+            // unprefixed (`crate::constants::package_identity`). An attribute the element already
+            // carries keeps the spelling it has, so an edit never changes the form of a document.
             let unprefixed =
                 QualifiedName::without_namespace(self.name).map_err(|it| it.to_string())?;
-            if self.element.element().attribute(&unprefixed).is_some() {
+            let exists = self.element.element().attribute(&unprefixed).is_some();
+            let new_core_spelling = write_doc
+                && self.element.element().attribute(&prefixed).is_none()
+                && crate::constants::package_identity::core_spelling_package(
+                    self.element,
+                    self.name,
+                ) == Some(self.property_namespace.0);
+            if exists || new_core_spelling {
                 Ok(unprefixed)
             } else {
                 Ok(prefixed)

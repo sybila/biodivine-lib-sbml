@@ -31,7 +31,7 @@
 use std::collections::BTreeSet;
 
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{is_package_namespace_of, NS_DISTRIB};
+use crate::constants::namespaces::NS_DISTRIB;
 use crate::core::validation::type_check::type_check_problems;
 use crate::validation::{declares_package_namespace, is_package_element, ModelIndex};
 use crate::xml::XmlElement;
@@ -67,16 +67,7 @@ pub(crate) fn validate_distrib(
 
 /// The value of the package-namespaced attribute `name` of `element`, if it has one.
 fn distrib_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element
-        .attributes()
-        .into_iter()
-        .find_map(|(attribute, value)| {
-            (attribute.local_name_str() == name
-                && attribute
-                    .namespace()
-                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_DISTRIB.0)))
-            .then(|| value.as_str().to_string())
-        })
+    crate::constants::package_identity::package_attribute(element, NS_DISTRIB.0, name)
 }
 
 /// ### Rule distrib-20101

@@ -781,7 +781,7 @@ mod tests {
     }
 
     /// A derived class reads the reference attributes of its supertype through `upcast`, and its
-    /// own `id` is the package's, not the core one.
+    /// own `id` is the package's, not the core one - through the class and through `SBase` alike.
     #[test]
     fn a_derived_class_reaches_the_supertype_and_keeps_its_own_identifier() {
         let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
@@ -800,9 +800,13 @@ mod tests {
             .expect("one port")
             .get(0);
 
-        // `id()` is the package's attribute: a port carries `comp:id` and no core `id` at all.
+        // `id()` is the package's attribute: a port carries `comp:id` and no core `id` at all, and
+        // code that knows the port only as an `SBase` reads the same attribute.
         assert_eq!(port.id().get().to_string(), "port_id");
-        assert_eq!(SBase::id(&port).get(), None);
+        assert_eq!(
+            SBase::id(&port).get().map(String::from),
+            Some("port_id".to_string())
+        );
         // The reference of the port is read through the supertype view.
         assert_eq!(
             port.upcast().id_ref().get().map(String::from),

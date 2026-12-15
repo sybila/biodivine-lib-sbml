@@ -4,6 +4,7 @@ use crate::constants::namespaces::{
     separate_prefix_name, uses_modelled_package_version, NS_SBML_CORE, URL_MATHML,
     URL_PACKAGE_LAYOUT,
 };
+use crate::constants::package_identity::{core_spelling_package, has_prefixed};
 use crate::constants::package_value_rules;
 use crate::constants::packages::is_namespace_of_a_modelled_package;
 use crate::constants::version::document_level_version_or_base;
@@ -561,6 +562,23 @@ pub(crate) fn validate_allowed_attributes(
         }
 
         if !allowed_attributes.contains(&attr_name) {
+            // In a Level 3 Version 2 document the unprefixed `id` and `name` of a package object
+            // are the package's own (`crate::constants::package_identity`), unless the element
+            // also writes the prefixed attribute: two spellings of one attribute, which libSBML
+            // reports under the same rule.
+            if let Some(package) = core_spelling_package(xml_element, attr_name) {
+                if !has_prefixed(xml_element, package, attr_name) {
+                    continue;
+                }
+                let message = format!(
+                    "The element <{element_name}> carries both [{attr_name}] and \
+                     [{package}:{attr_name}], two spellings of one attribute."
+                );
+                let rule_id =
+                    tag_to_attribute_rule_id(element_name.as_str(), attr_name).unwrap_or("10102");
+                issues.push(SbmlIssue::new(rule_id, xml_element, message));
+                continue;
+            }
             let message = format!(
                 "An unknown attribute [{}] of the element <{}> found.",
                 attr_name, element_name

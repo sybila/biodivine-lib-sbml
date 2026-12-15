@@ -241,13 +241,9 @@ fn walk_identifier_union(
     Ok(())
 }
 
-/// The `<prefix>:id` of `element`, if it carries one in a published namespace of the package.
+/// The `<prefix>:id` of `element`, if it carries one in a published namespace of the package, or
+/// the unprefixed `id` that stands for it in a Level 3 Version 2 document
+/// ([`crate::constants::package_identity`]).
 fn package_id(element: &XmlElement, prefix: &str) -> Option<String> {
-    element.attributes().into_iter().find_map(|(key, value)| {
-        (key.local_name_str() == "id"
-            && key
-                .namespace()
-                .is_some_and(|it| is_package_namespace_of(it.uri(), prefix)))
-        .then(|| value.as_str().to_string())
-    })
+    crate::constants::package_identity::package_attribute(element, prefix, "id")
 }

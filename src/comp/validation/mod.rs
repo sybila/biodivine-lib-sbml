@@ -88,6 +88,7 @@ use crate::constants::element::REQUIRED_ATTRIBUTES;
 use crate::constants::namespaces::{
     is_core_namespace, is_package_namespace_of, separate_prefix_name, NS_COMP,
 };
+use crate::constants::package_identity::{core_spelling_package, has_prefixed};
 use crate::core::validation::type_check::{
     required_children_are_withdrawn, validate_allowed_children, validate_required_children,
     validate_unique_children,
@@ -371,16 +372,7 @@ fn check_single_reference(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 
 /// The value of the comp-namespaced attribute `name` of `element`, if it has one.
 fn comp_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element
-        .attributes()
-        .into_iter()
-        .find_map(|(attribute, value)| {
-            (attribute.local_name_str() == name
-                && attribute
-                    .namespace()
-                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_COMP.0)))
-            .then(|| value.as_str().to_string())
-        })
+    crate::constants::package_identity::package_attribute(element, NS_COMP.0, name)
 }
 
 /// A comp class whose rule states the *core* half of its attribute set, and the rule that says so.
@@ -475,9 +467,16 @@ fn check_core_attributes(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
         }
         // One report per element and rule: an element with two unpermitted attributes breaks the
         // rule once in the terms the specification uses.
+        // In a Level 3 Version 2 document the unprefixed `id` and `name` of a comp object are its
+        // `comp:id` and `comp:name` (`crate::constants::package_identity`), unless the element
+        // writes both spellings.
         let unpermitted = attributes.keys().find(|attribute| {
+            let local = attribute.local_name_str();
+            let core_spelling = core_spelling_package(element, local) == Some(NS_COMP.0)
+                && !has_prefixed(element, NS_COMP.0, local);
             attribute.namespace().is_none()
-                && !core_rule.permitted.contains(&attribute.local_name_str())
+                && !core_rule.permitted.contains(&local)
+                && !core_spelling
         });
         let Some(unpermitted) = unpermitted else {
             return;

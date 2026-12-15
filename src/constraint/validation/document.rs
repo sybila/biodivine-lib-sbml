@@ -128,13 +128,7 @@ fn strict_of_the_model(root: &XmlElement) -> bool {
 /// what the document wrote, in whichever version of the package namespace it wrote it. An attribute
 /// of another namespace that spells the name the same way is not the package's, so it is not read.
 fn fbc_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element.attributes().into_iter().find_map(|(key, value)| {
-        (key.local_name_str() == name
-            && key
-                .namespace()
-                .is_some_and(|it| is_package_namespace_of(it.uri(), NS_FBC.0)))
-        .then(|| value.as_str().to_string())
-    })
+    crate::constants::package_identity::package_attribute(element, NS_FBC.0, name)
 }
 
 /// The per-element rules of the package that no check of a typed class reaches: the Core-namespace
