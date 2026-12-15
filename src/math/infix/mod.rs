@@ -224,6 +224,8 @@ mod printer;
 pub use parser::{parse, InfixError};
 pub use printer::{print, PrintedFormula};
 
+#[cfg(test)]
+mod tests;
 
 /// The marker the printer writes where the subset text cannot carry a subtree.
 ///
