@@ -59,7 +59,7 @@ fn main() -> SbmlResult<()> {
 
     let document = Sbml::read_str(source)?;
     for issue in document.validate()? {
-        println!("{}: {}", issue.rule(), issue.message());
+        println!("{issue}");
     }
 
     // The cell has a fixed size, so we can supply the missing attribute.
