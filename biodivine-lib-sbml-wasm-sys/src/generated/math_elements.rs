@@ -910,6 +910,25 @@ impl Cn {
         crate::class_macro::prop_clear(&self.this()?.type_())
     }
 
+    /// The SBML units attribute of this number.
+    ///
+    /// The attribute is read by local name (as rules 10220, 10221 and 10311 read it) and written in
+    /// the spelling the specification requires: sbml:units, with a prefix bound to the SBML
+    /// namespace, because a MathML element’s default namespace is MathML and an attribute never
+    /// takes the default namespace anyway (prose Section 3.4.2). See SbmlUnits.
+    #[wasm_bindgen(js_name = getUnits)]
+    pub fn get_units(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.units())
+    }
+    #[wasm_bindgen(js_name = setUnits)]
+    pub fn set_units(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set(&self.this()?.units(), value)
+    }
+    #[wasm_bindgen(js_name = clearUnits)]
+    pub fn clear_units(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.units())
+    }
+
     /// The XML element of this object: the escape hatch to the raw document.
     #[wasm_bindgen]
     pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
