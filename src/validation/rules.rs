@@ -805,4 +805,5 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
     RuleDescriptor { id: "unused-namespace", kind: RuleKind::LibraryLint, severity: SbmlIssueSeverity::Info, summary: "A declared SBML namespace is not used by any element or attribute in its scope." },
     RuleDescriptor { id: "unmodelled-level", kind: RuleKind::LibraryLint, severity: SbmlIssueSeverity::Info, summary: "The document declares a published SBML level and version that this library does not model, so no object model resolves for it." },
     RuleDescriptor { id: "unmodelled-package", kind: RuleKind::LibraryLint, severity: SbmlIssueSeverity::Info, summary: "The document uses an SBML package, or a namespace URL of a package, that this library does not model, so the content of that package is not validated." },
+    RuleDescriptor { id: "partially-checked-level", kind: RuleKind::LibraryLint, severity: SbmlIssueSeverity::Info, summary: "The document declares a Level 2 version, which this library models but checks against only part of the rules of that version." },
 ];

@@ -929,9 +929,16 @@ mod tests {
 
             let rules = reported_rules(&document);
             if *modelled {
-                assert!(
-                    rules.is_empty(),
-                    "{level}v{version} of a bare model reports nothing: {rules:?}"
+                // A bare model is valid, so the only report is the `partially-checked-level` note
+                // that every Level 2 document carries.
+                let expected = if *level == "2" {
+                    vec!["partially-checked-level".to_string()]
+                } else {
+                    Vec::new()
+                };
+                assert_eq!(
+                    rules, expected,
+                    "{level}v{version} of a bare model reports nothing but the level note"
                 );
             } else {
                 assert_eq!(

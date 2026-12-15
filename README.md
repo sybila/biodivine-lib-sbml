@@ -115,8 +115,9 @@ Simulation and conversion between SBML levels are outside the library's scope.
 
 - **Core.** The [`core` module](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/core/index.html)
   provides typed access to compartments, species, reactions, parameters, rules and events.
-  It covers Level 3 Versions 1 and 2 and Level 2 Versions 1–5. Level 1 documents open as XML
-  and produce an `unmodelled-level` diagnostic.
+  It covers Level 3 Versions 1 and 2 and Level 2 Versions 1–5. Level 2 documents are checked
+  against only part of their rules and carry a `partially-checked-level` note saying so. Level 1
+  documents open as XML and produce an `unmodelled-level` diagnostic.
 - **Formulas.** Use [`math::MathNode`](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/math/enum.MathNode.html)
   to traverse, build and edit the MathML expressions SBML uses in kinetic laws and other formulas.
 - **Packages.** Ten Level 3 packages have typed APIs, including Flux Balance Constraints
