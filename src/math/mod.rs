@@ -70,7 +70,9 @@
 //! of the object model. Then [`MathNode`](crate::math::MathNode) for navigation and rendering, and
 //! [`MathNode::apply`](crate::math::MathNode::apply) for building one, in the element order the
 //! specification fixes. The element types ([`Apply`](crate::math::Apply), [`Cn`](crate::math::Cn)) are the
-//! accessors of a node's content, and [`crate::core`] is where the formula sites are.
+//! accessors of a node's content, and [`crate::core`] is where the formula sites are. The text form
+//! of the same formulas — the libSBML Level 3 formula subset, printed and parsed — is
+//! [`infix`](crate::math::infix).
 //!
 //! ## Outside this crate
 //!
@@ -78,6 +80,7 @@
 //! on are `biodivine-book/src/sbml/the-object-model.md`.
 //!
 mod elements;
+pub mod infix;
 mod node;
 mod operator;
 mod units;
