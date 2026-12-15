@@ -14,31 +14,51 @@
 //! document the unprefixed attributes stay what the package rules call them: core attributes the
 //! class does not permit (`qual-20301` and its siblings).
 
-use crate::constants::element::PACKAGE_ATTRIBUTE_RULES;
-use crate::constants::namespaces::{is_package_namespace_of, package_of_namespace_url};
+use crate::constants::element::{ALLOWED_ATTRIBUTES, PACKAGE_ATTRIBUTE_RULES};
+use crate::constants::namespaces::{
+    is_package_namespace_of, package_of_namespace_url, separate_prefix_name,
+};
 use crate::constants::version::{document_level_version_or_base, LevelVersion};
 use crate::xml::XmlElement;
 
 /// The two attributes whose core spelling a Level 3 Version 2 document may use on a package object.
 const IDENTITY_ATTRIBUTES: &[&str] = &["id", "name"];
 
-/// The prefix of the package whose `local` identity attribute the unprefixed `local` of `element`
-/// stands for, if it stands for one.
+/// The prefix of the package that declares the identity attribute `local` (`id` or `name`) on the
+/// class of `element`, in any version of the document.
 ///
-/// That is the case when `local` is `id` or `name`, the document is read as Level 3 Version 2, the
-/// element is in a namespace of a package this crate models, and the package declares the
-/// attribute on the element's class (its row of the package-attribute rules permits it). The
-/// answer does not depend on whether the element carries the attribute.
-pub(crate) fn core_spelling_package(element: &XmlElement, local: &str) -> Option<&'static str> {
+/// That is the package of the element's namespace, when this crate models it and its tables give
+/// the element's class the package's `local`: the element's row of the package-attribute rules
+/// permits it, or its row of the attribute whitelist lists `<prefix>:<local>`. Each table has rows
+/// the other lacks (a `fluxObjective`'s `fbc:id` is only a rule row, a `boundingBox`'s `layout:id`
+/// only a whitelist one), so either is a declaration. A class whose package declares no such
+/// attribute (a `qual:functionTerm` has no `qual:id`, a `layout:speciesGlyph` no `layout:name`)
+/// answers `None`: its `id` and `name`, if it had them, would be the core ones of `SBase`.
+pub(crate) fn declaring_package(element: &XmlElement, local: &str) -> Option<&'static str> {
     if !IDENTITY_ATTRIBUTES.contains(&local) {
         return None;
     }
     let prefix = package_of_namespace_url(&element.namespace_url())?;
     let tag = element.tag_name();
-    let declared = PACKAGE_ATTRIBUTE_RULES.iter().any(|rule| {
+    let in_rules = PACKAGE_ATTRIBUTE_RULES.iter().any(|rule| {
         rule.package.0 == prefix && rule.element == tag.as_str() && rule.permitted.contains(&local)
     });
-    (declared && document_level_version_or_base(element) == LevelVersion::L3V2).then_some(prefix)
+    let in_whitelist = ALLOWED_ATTRIBUTES.get(tag.as_str()).is_some_and(|row| {
+        row.iter()
+            .any(|it| separate_prefix_name(it) == (prefix, local))
+    });
+    (in_rules || in_whitelist).then_some(prefix)
+}
+
+/// The prefix of the package whose `local` identity attribute the unprefixed `local` of `element`
+/// stands for, if it stands for one.
+///
+/// That is the case when the package declares the attribute on the element's class
+/// ([`declaring_package`]) and the document is read as Level 3 Version 2. The answer does not
+/// depend on whether the element carries the attribute.
+pub(crate) fn core_spelling_package(element: &XmlElement, local: &str) -> Option<&'static str> {
+    declaring_package(element, local)
+        .filter(|_| document_level_version_or_base(element) == LevelVersion::L3V2)
 }
 
 /// Whether `element` carries `local` in a published namespace of the package `prefix`.

@@ -565,13 +565,13 @@ pub(crate) trait SbmlUtils: SBase {
     /// The SBML packages declare `id` and `name` on their own classes in the package's namespace
     /// (Level 3 Version 1 core has no `id` on `SBase`), which is what every package class's own
     /// accessor reads; this is the same accessor for code that only knows the object is an
-    /// [`SBase`]. An element of a namespace that is not a package this crate models reads the core
-    /// attribute.
+    /// [`SBase`]. An element of a namespace that is not a package this crate models, or of a package
+    /// class that declares no such attribute, reads the core attribute.
     fn optional_identity_property<T: XmlPropertyType>(
         &self,
         name: &'static str,
     ) -> OptionalSbmlProperty<'_, T> {
-        let namespace = identity_namespace(self.xml_element());
+        let namespace = identity_namespace(self.xml_element(), name);
         OptionalSbmlProperty::new(self.xml_element(), name, namespace, namespace)
     }
 
@@ -639,11 +639,13 @@ pub(crate) trait SbmlUtils: SBase {
 /// [SBase].
 impl<T: SBase> SbmlUtils for T {}
 
-/// The namespace the `id` and `name` of `element` are declared in: the package's, for an element of
-/// a package this crate models, and the core namespace otherwise.
-fn identity_namespace(element: &XmlElement) -> Namespace {
-    crate::constants::namespaces::package_of_namespace_url(&element.namespace_url())
-        .filter(|prefix| crate::constants::namespaces::modelled_package_prefixes().contains(prefix))
+/// The namespace the attribute `name` (`id` or `name`) of `element` is declared in: the package's,
+/// when the element's package declares the attribute on its class, and the core namespace otherwise.
+/// The core namespace covers a core element, an element of a package this crate does not model, and
+/// a package class without that attribute (a `qual:functionTerm` has no `qual:id`), whose `SBase`
+/// attribute is the core one.
+fn identity_namespace(element: &XmlElement, name: &str) -> Namespace {
+    crate::constants::package_identity::declaring_package(element, name)
         .map(crate::constants::namespaces::namespace_of_prefix)
         .unwrap_or(NS_SBML_CORE)
 }
@@ -817,6 +819,33 @@ mod tests {
         SBase::id(&compartment).set(Some(&SId::try_from("c").expect("A valid identifier.")));
         assert_eq!(package_of_attribute(compartment.xml_element(), "id"), None);
         assert_eq!(compartment.id().get().as_str(), "c");
+    }
+
+    /// A package class whose package declares no `id` or no `name` keeps the core attribute of
+    /// `SBase` for it, rather than a package attribute its rules would reject: a `functionTerm` has
+    /// neither `qual:id` nor `qual:name`, and a `speciesGlyph` has `layout:id` but no `layout:name`.
+    #[test]
+    fn a_package_class_without_an_identity_attribute_keeps_the_core_one() {
+        let sbml = document();
+        let term = attached::<crate::qual::FunctionTerm>(&sbml);
+        SBase::id(&term).set(Some(&SId::try_from("f").expect("A valid identifier.")));
+        SBase::name(&term).set(Some(&"F".to_string()));
+        assert_eq!(package_of_attribute(term.xml_element(), "id"), None);
+        assert_eq!(package_of_attribute(term.xml_element(), "name"), None);
+        assert_eq!(
+            SBase::id(&term).get().map(String::from),
+            Some("f".to_string())
+        );
+
+        let glyph = attached::<SpeciesGlyph>(&sbml);
+        SBase::id(&glyph).set(Some(&SId::try_from("g").expect("A valid identifier.")));
+        SBase::name(&glyph).set(Some(&"G".to_string()));
+        assert_eq!(
+            package_of_attribute(glyph.xml_element(), "id"),
+            Some("layout")
+        );
+        assert_eq!(package_of_attribute(glyph.xml_element(), "name"), None);
+        assert_eq!(SBase::name(&glyph).get().as_deref(), Some("G"));
     }
 
     /// A read accepts the unprefixed attribute on a package element too, as the package class's own
