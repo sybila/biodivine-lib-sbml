@@ -64,11 +64,15 @@
 //!  * `unmodelled-package` (`Info`, one per document): the document uses an SBML package this crate
 //!    does not type, so the content of that package was not validated. A document that uses several
 //!    such packages gets one issue naming all of them.
+//!  * `partially-checked-level` (`Info`, one per document): the document declares a Level 2
+//!    version, which the crate models but checks against only part of its rules, so a report
+//!    without errors says less than it does for Level 3.
 //!
-//! The last two exist for the same reason and are independent: a document of a modelled level can
-//! carry an unmodelled package, and a document of an unmodelled level carries nothing the crate
-//! can check at all. Without them, "no issues" would mean "not checked" for a whole class of
-//! documents. The rest of the report is a verdict on what *was* checked.
+//! The last three exist for the same reason and are independent: a document of a modelled level can
+//! carry an unmodelled package, a document of an unmodelled level carries nothing the crate can
+//! check at all, and a Level 2 document is checked against a small part of its rules. Without them,
+//! "no issues" would mean "not checked" for a whole class of documents. The rest of the report is a
+//! verdict on what *was* checked.
 //!
 //! # Examples
 //!
@@ -109,6 +113,7 @@ mod identifier_union;
 mod issue;
 mod model_index;
 mod package_rules;
+mod partially_checked_level;
 mod references;
 mod rules;
 mod unmodelled_level;
@@ -120,6 +125,7 @@ pub use issue::{SbmlIssue, SbmlIssueSeverity};
 pub(crate) use identifier_union::{identifier_union_conflicts, IdentifierUnion};
 pub(crate) use model_index::ModelIndex;
 pub(crate) use package_rules::validate_package_rules;
+pub(crate) use partially_checked_level::validate_partially_checked_level;
 pub(crate) use references::{check_reference, check_reference_with_message};
 pub(crate) use unmodelled_level::validate_unmodelled_level;
 pub(crate) use unmodelled_package::validate_unmodelled_packages;

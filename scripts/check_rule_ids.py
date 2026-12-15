@@ -18,7 +18,8 @@ Two properties make this check trustworthy:
     the module documentation of `src/validation/rules.rs`).
 
 Library lints are exempt by kind: their ids are intentionally not specification rule ids
-(`SANITY_CHECK`, `not-validated`, `unused-namespace`, `unmodelled-level`, `unmodelled-package`).
+(`SANITY_CHECK`, `not-validated`, `unused-namespace`, `unmodelled-level`, `unmodelled-package`,
+`partially-checked-level`).
 
 Usage::
 

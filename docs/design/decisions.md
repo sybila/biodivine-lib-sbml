@@ -49,8 +49,9 @@ what they find:
    which is why that id's count is treated as a regression signal (`VALIDATION.md`).
 2. **The document-level lints**: `unused-namespace` (a declared SBML namespace that nothing uses),
    `unmodelled-level` (a published level and version this crate does not model, so its content was
-   read but not interpreted) and `unmodelled-package` (a package this crate does not type, so its
-   content was not validated). A lint is a [`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint), so it is never compared with
+   read but not interpreted), `unmodelled-package` (a package this crate does not type, so its
+   content was not validated) and `partially-checked-level` (a Level 2 version, which the crate
+   models but checks against only part of its rules). A lint is a [`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint), so it is never compared with
    the expectation files of the test suite.
 3. **The walk of the object model**, which visits every object whose own element is type-consistent.
    The guard described below decides per object what happens to the others.

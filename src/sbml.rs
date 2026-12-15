@@ -589,6 +589,7 @@ impl Sbml {
         validation::validate_unused_namespaces(&self.sbml_root, &mut issues, &mut check)?;
         validation::validate_package_rules(&self.sbml_root, &mut issues, &mut check)?;
         validation::validate_unmodelled_level(&self.sbml_root, &mut issues, &mut check)?;
+        validation::validate_partially_checked_level(&self.sbml_root, &mut issues, &mut check)?;
         validation::validate_unmodelled_packages(&self.sbml_root, &mut issues, &mut check)?;
 
         // The walk runs for every document. What a type-check problem means for it is decided per
