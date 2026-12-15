@@ -13,14 +13,14 @@ use sbml_macros::{SBase, XmlWrapper};
 /// constructor is suppressed: `new_empty(document)` here would build a `<defaultTerm>`, which is
 /// what [`DefaultTerm::new_empty`] is for. A term of a known kind is built through the concrete type
 /// and read back through this supertype with `try_cast_from_super`.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(names = ["defaultTerm", "functionTerm"], namespace = NS_QUAL, constructor = false)]
 pub struct AbstractTerm(XmlElement);
 
 impl XmlSupertype for AbstractTerm {}
 
 /// The `<defaultTerm>` element of the Qual (Qualitative Models) package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "defaultTerm", namespace = NS_QUAL)]
 pub struct DefaultTerm(XmlElement);
 
@@ -41,7 +41,7 @@ impl DefaultTerm {
 }
 
 /// The `<functionTerm>` element of the Qual (Qualitative Models) package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "functionTerm", namespace = NS_QUAL)]
 pub struct FunctionTerm(XmlElement);
 

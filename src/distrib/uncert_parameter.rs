@@ -30,7 +30,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The class is also the supertype of [`UncertSpan`](crate::distrib::UncertSpan), which adds the two
 /// ends of a span to the same attribute set; [`UncertStatistic`] is the reading type that accepts
 /// both element names.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "uncertParameter", namespace = NS_DISTRIB)]
 pub struct UncertParameter(XmlElement);
 

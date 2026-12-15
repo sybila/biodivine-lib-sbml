@@ -31,7 +31,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// states of a species follows two steps: the species feature names its feature type by identifier,
 /// and the feature type lists the values ([`SpeciesFeatureType::possible_species_feature_values`]).
 /// The example in the [module documentation](crate::multi) walks exactly that path.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesFeatureType", namespace = NS_MULTI)]
 pub struct SpeciesFeatureType(XmlElement);
 
@@ -90,7 +90,7 @@ impl SpeciesFeatureType {
 /// [`numeric_value`](PossibleSpeciesFeatureValue::numeric_value), rather than a literal: the numeric
 /// meaning of a state is then part of the model's mathematics, and a tool that changes the parameter
 /// changes the model.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "possibleSpeciesFeatureValue", namespace = NS_MULTI)]
 pub struct PossibleSpeciesFeatureValue(XmlElement);
 

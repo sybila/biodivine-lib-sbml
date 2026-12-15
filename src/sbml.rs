@@ -179,7 +179,7 @@ fn sbml_error(error: biodivine_lib_xml_dom::XmlError) -> SbmlError {
 /// An SBML document may contain at most one model definition.
 ///
 #[embed_doc_image("sbml-container", "docs-images/uml-sbml-container.svg")]
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sbml {
     /// The root element, which keeps the document it belongs to alive ([`XmlElement::document`]
     /// reaches it), so the container needs no second field.

@@ -9,7 +9,7 @@ use sbml_macros::{SBase, XmlWrapper};
 use std::fmt::Display;
 
 /// The `<curve>` element of the Layout package specification.
-#[derive(Debug, Clone, XmlWrapper, SBase)]
+#[derive(Debug, PartialEq, Eq, Clone, XmlWrapper, SBase)]
 #[sbml_object(name = "curve", namespace = NS_LAYOUT)]
 pub struct Curve(XmlElement);
 
@@ -82,7 +82,7 @@ impl XmlPropertyType for XsiType {
 }
 
 /// The `<curveSegment>` element of the Layout package specification.
-#[derive(Debug, Clone, XmlWrapper, SBase)]
+#[derive(Debug, PartialEq, Eq, Clone, XmlWrapper, SBase)]
 #[sbml_object(name = "curveSegment", namespace = NS_LAYOUT)]
 pub struct LineSegment(XmlElement);
 
@@ -129,7 +129,7 @@ impl LineSegment {
 }
 
 /// The `<curveSegment>` element of the Layout package specification.
-#[derive(Debug, Clone, SBase, XmlWrapper)]
+#[derive(Debug, PartialEq, Eq, Clone, SBase, XmlWrapper)]
 #[sbml_object(name = "curveSegment", namespace = NS_LAYOUT, xsi_type = "CubicBezier")]
 pub struct CubicBezier(XmlElement);
 

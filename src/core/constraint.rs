@@ -20,7 +20,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ![UML class diagram from the SBML specification: `Constraint`, with its `math` and its `message`][sbml-constraint]
 #[embed_doc_image("sbml-constraint", "docs-images/uml-constraint.svg")]
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "constraint", namespace = NS_SBML_CORE)]
 pub struct Constraint(XmlElement);
 

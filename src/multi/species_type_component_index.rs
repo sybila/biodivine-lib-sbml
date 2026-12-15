@@ -21,7 +21,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<multi:speciesTypeComponentIndex>` element: a name for one occurrence of a component.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesTypeComponentIndex", namespace = NS_MULTI)]
 pub struct SpeciesTypeComponentIndex(XmlElement);
 

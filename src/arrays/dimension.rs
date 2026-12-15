@@ -30,7 +30,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// assert_eq!(axis.array_dimension().get(), Some(0));
 /// assert_eq!(axis.size().get(), Some(size));
 /// ```
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "dimension", namespace = NS_ARRAYS)]
 pub struct Dimension(XmlElement);
 

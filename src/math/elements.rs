@@ -153,7 +153,7 @@ impl crate::xml::XmlPropertyType for CnType {
 /// `functionDefinition`), or any other operator a package defines — followed by the arguments. The
 /// element order is fixed by the content model, and the number of arguments an operator has to be
 /// given is what rule 10218 checks (see [`MathOperator::arity`](crate::math::MathOperator::arity)).
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "apply", namespace = NS_MATHML)]
 pub struct Apply(XmlElement);
 
@@ -196,7 +196,7 @@ impl Apply {
 }
 
 /// The MathML `bvar` element: the declaration of a bound variable inside a `lambda`.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "bvar", namespace = NS_MATHML)]
 pub struct BVar(XmlElement);
 
@@ -217,7 +217,7 @@ impl BVar {
 /// `functionDefinition` (rules 10214 and 10215). The payload is read and written as *text*: the
 /// document keeps the whitespace a caller writes, while [`Ci::symbol`] trims it, because that is
 /// how the validation rules interpret the value.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "ci", namespace = NS_MATHML)]
 pub struct Ci(XmlElement);
 
@@ -267,7 +267,7 @@ impl Ci {
 /// The payload is a number whose interpretation is fixed by the `type` attribute ([`CnType`]);
 /// a `rational` or `e-notation` payload is two numbers separated by a `sep` element. SBML adds the
 /// `units` attribute, which attributes a unit to the number (prose Section 3.4.2).
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "cn", namespace = NS_MATHML)]
 pub struct Cn(XmlElement);
 
@@ -323,7 +323,7 @@ impl Cn {
 /// The four symbols of the SBML namespace are [`MathSymbol`](crate::math::MathSymbol); a package
 /// can define more (rule 10205 permits a package to extend the list of URLs, and the rules about
 /// `rateOf` — 10223 to 10225 — apply to the SBML symbol of that name).
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "csymbol", namespace = NS_MATHML)]
 pub struct Csymbol(XmlElement);
 
@@ -354,7 +354,7 @@ impl Csymbol {
 }
 
 /// The MathML `degree` element: the optional degree of a `root`.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "degree", namespace = NS_MATHML)]
 pub struct Degree(XmlElement);
 
@@ -373,7 +373,7 @@ impl Degree {
 /// function value. It is permitted only inside the `math` element of a `functionDefinition` (rule
 /// 10208), which is what makes a `functionDefinition` callable with an `apply` whose operator is a
 /// `ci` (rule 10219).
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "lambda", namespace = NS_MATHML)]
 pub struct Lambda(XmlElement);
 
@@ -394,7 +394,7 @@ impl Lambda {
 }
 
 /// The MathML `logbase` element: the optional base of a logarithm.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "logbase", namespace = NS_MATHML)]
 pub struct Logbase(XmlElement);
 
@@ -408,7 +408,7 @@ impl Logbase {
 }
 
 /// The MathML `otherwise` element: the default of a `piecewise`.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "otherwise", namespace = NS_MATHML)]
 pub struct Otherwise(XmlElement);
 
@@ -424,7 +424,7 @@ impl Otherwise {
 /// The MathML `piece` element: one case of a `piecewise`.
 ///
 /// A `piece` is a value and the condition under which it applies, in that order.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "piece", namespace = NS_MATHML)]
 pub struct Piece(XmlElement);
 
@@ -445,7 +445,7 @@ impl Piece {
 }
 
 /// The MathML `piecewise` element: a piecewise-defined expression.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "piecewise", namespace = NS_MATHML)]
 pub struct Piecewise(XmlElement);
 
@@ -467,7 +467,7 @@ impl Piecewise {
 /// carry its own markup, for example an RDF description of what an identifier means. The
 /// annotations are content of the formula, not SBML objects, so their inner structure is reachable
 /// through the raw element only.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "semantics", namespace = NS_MATHML)]
 pub struct Semantics(XmlElement);
 
@@ -512,12 +512,12 @@ impl Semantics {
 /// The element has no content and only exists between the two numbers of a `rational` or
 /// `e-notation` literal, which is why the construction helpers of [`MathNode`] write it for the
 /// caller.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "sep", namespace = NS_MATHML)]
 pub struct Sep(XmlElement);
 
 /// The MathML `annotation` element: a text annotation of a `semantics` element.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "annotation", namespace = NS_MATHML)]
 pub struct Annotation(XmlElement);
 
@@ -546,7 +546,7 @@ impl Annotation {
 }
 
 /// The MathML `annotation-xml` element: an XML annotation of a `semantics` element.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "annotation-xml", namespace = NS_MATHML)]
 pub struct AnnotationXml(XmlElement);
 

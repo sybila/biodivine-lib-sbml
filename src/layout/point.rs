@@ -13,7 +13,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The five names share this wrapper because they are the same shape (a point in the diagram's
 /// coordinate system); which one an element is decides where it may appear, which the validation
 /// tables check.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(
     names = ["position", "start", "end", "basePoint1", "basePoint2"],
     namespace = NS_LAYOUT

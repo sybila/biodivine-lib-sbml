@@ -21,7 +21,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The core `id` of the holding object stays [`SBase::id`](crate::core::SBase::id): a `replacedBy`
 /// adds no identifier of its own. The reference it makes is read through the supertype view, for
 /// example `replaced_by.upcast().port_ref()`.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "replacedBy", namespace = NS_COMP)]
 pub struct ReplacedBy(XmlElement);
 

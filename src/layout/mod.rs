@@ -130,7 +130,7 @@ pub use point::Point;
 use sbml_macros::{SBase, XmlWrapper};
 use std::fmt::Display;
 /// The `<layout>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "layout", namespace = NS_LAYOUT)]
 pub struct Layout(XmlElement);
 
@@ -179,7 +179,7 @@ impl Layout {
 
 /// The `<layout:graphicalObject>` element: the supertype of every glyph of the Layout package, a
 /// shape with an identifier, a bounding box and an optional reference to a model element.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(
     names = [
         "graphicalObject",
@@ -222,7 +222,7 @@ impl GraphicalObject {
 }
 
 /// The `<compartmentGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "compartmentGlyph", namespace = NS_LAYOUT)]
 pub struct CompartmentGlyph(XmlElement);
 
@@ -260,7 +260,7 @@ impl CompartmentGlyph {
 }
 
 /// The `<speciesGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesGlyph", namespace = NS_LAYOUT)]
 pub struct SpeciesGlyph(XmlElement);
 
@@ -294,7 +294,7 @@ impl SpeciesGlyph {
 }
 
 /// The `<reactionGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "reactionGlyph", namespace = NS_LAYOUT)]
 pub struct ReactionGlyph(XmlElement);
 
@@ -339,7 +339,7 @@ impl ReactionGlyph {
 }
 
 /// The `<speciesReferenceGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesReferenceGlyph", namespace = NS_LAYOUT)]
 pub struct SpeciesReferenceGlyph(XmlElement);
 
@@ -467,7 +467,7 @@ impl XmlPropertyType for Role {
 }
 
 /// The `<generalGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "generalGlyph", namespace = NS_LAYOUT)]
 pub struct GeneralGlyph(XmlElement);
 
@@ -513,7 +513,7 @@ impl GeneralGlyph {
 }
 
 /// The `<referenceGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "referenceGlyph", namespace = NS_LAYOUT)]
 pub struct ReferenceGlyph(XmlElement);
 
@@ -560,7 +560,7 @@ impl ReferenceGlyph {
 }
 
 /// The `<textGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "textGlyph", namespace = NS_LAYOUT)]
 pub struct TextGlyph(XmlElement);
 

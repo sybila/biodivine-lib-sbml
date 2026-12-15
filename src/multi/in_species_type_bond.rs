@@ -25,7 +25,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<multi:inSpeciesTypeBond>` element: a bond between two binding sites of one species type.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "inSpeciesTypeBond", namespace = NS_MULTI)]
 pub struct InSpeciesTypeBond(XmlElement);
 

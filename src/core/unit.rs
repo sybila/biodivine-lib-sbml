@@ -10,7 +10,7 @@ use strum_macros::{Display, EnumString};
 
 /// The `<unit>` element of the SBML core specification: one base unit raised to an exponent
 /// and scaled, the item of a [`UnitDefinition`](crate::core::UnitDefinition) list.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "unit", namespace = NS_SBML_CORE)]
 pub struct Unit(XmlElement);
 

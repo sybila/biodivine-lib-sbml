@@ -31,7 +31,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// submodel is that model used inside another one (`Comp Package, Section 3.1.2`, "Model definitions
 /// and submodels"). A definition may itself contain submodels, which is how a model is composed
 /// layer by layer.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "modelDefinition", namespace = NS_COMP)]
 pub struct ModelDefinition(XmlElement);
 

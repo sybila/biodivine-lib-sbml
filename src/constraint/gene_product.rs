@@ -7,7 +7,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<geneProduct>` element of the FBC (Flux Balance Constraints) package specification.
-#[derive(Clone, Debug, SBase, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, SBase, XmlWrapper)]
 #[sbml_object(name = "geneProduct", namespace = NS_FBC)]
 pub struct GeneProduct(XmlElement);
 

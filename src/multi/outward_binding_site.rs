@@ -88,7 +88,7 @@ impl crate::xml::XmlPropertyType for BindingStatus {
 }
 
 /// The `<multi:outwardBindingSite>` element: a binding site of a species that is not bound inside it.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "outwardBindingSite", namespace = NS_MULTI)]
 pub struct OutwardBindingSite(XmlElement);
 

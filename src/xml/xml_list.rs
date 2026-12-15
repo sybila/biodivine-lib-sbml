@@ -45,6 +45,17 @@ pub struct XmlList<Type: XmlWrapper> {
     _marker: PhantomData<Type>,
 }
 
+/// Two lists are equal when they are the same list element, as every wrapper of this crate compares
+/// (see [`XmlWrapper`]). The impl is written out rather than derived because a derive would require
+/// the item type to be comparable as well, which the element comparison does not need.
+impl<Type: XmlWrapper> PartialEq for XmlList<Type> {
+    fn eq(&self, other: &Self) -> bool {
+        self.element == other.element
+    }
+}
+
+impl<Type: XmlWrapper> Eq for XmlList<Type> {}
+
 impl<Type: XmlWrapper> From<XmlList<Type>> for XmlElement {
     fn from(element: XmlList<Type>) -> Self {
         element.element

@@ -34,6 +34,32 @@ use biodivine_lib_xml_dom::Document;
 /// assert!(!compartment.constant().get());
 /// ```
 ///
+/// ## Equality
+///
+/// Every wrapper of this crate implements [`PartialEq`] and [`Eq`] by its element, and an
+/// [XmlElement] is equal to another when both are the same node of the same document - not when
+/// their contents are equal. So two wrappers of one element are equal however they were obtained,
+/// and two equal-looking elements are not:
+///
+/// ```rust
+/// use biodivine_lib_sbml::core::Compartment;
+/// use biodivine_lib_sbml::xml::XmlWrapper;
+/// use biodivine_lib_sbml::Sbml;
+///
+/// let document = Sbml::default();
+/// let compartment = Compartment::new(document.xml_element().document(), true);
+/// let same = Compartment::from(compartment.xml_element().clone());
+/// let twin = Compartment::new(document.xml_element().document(), true);
+/// assert_eq!(compartment, same);
+/// assert_ne!(compartment, twin);
+/// ```
+///
+/// The comparison is between two values of one type. Two wrappers of different types (a
+/// [`SBase`](crate::core::SBase) supertype and its subtype, or a wrapper and a plain
+/// [XmlElement]) compare through their elements: `a.xml_element() == b.xml_element()`. A wrapper
+/// type declared outside the crate gets the same comparison from `#[derive(PartialEq, Eq)]` on its
+/// single [XmlElement] field.
+///
 /// The type safety offered by a wrapper is checked when the properties or children of the element
 /// are read or written; creating a wrapper does not by itself verify that the element has the
 /// expected structure. Converting an arbitrary [XmlElement] into a wrapper `T` is a plain

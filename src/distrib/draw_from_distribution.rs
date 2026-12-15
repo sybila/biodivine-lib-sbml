@@ -24,7 +24,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///    raw XML and reachable through [`payload`](DrawFromDistribution::payload) or through the
 ///    element itself. Typing it would mean implementing a second specification, and the package's
 ///    rules say nothing about its content.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "drawFromDistribution", namespace = NS_DISTRIB)]
 pub struct DrawFromDistribution(XmlElement);
 

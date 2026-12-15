@@ -113,7 +113,7 @@ pub use units::SbmlUnits;
 /// `functionDefinition`, everything else anywhere). This type does not insist on that: a document
 /// with no expression, or with several, is still readable and editable, and the validation layer
 /// reports what is wrong with it.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "math", namespace = NS_MATHML)]
 pub struct Math(XmlElement);
 

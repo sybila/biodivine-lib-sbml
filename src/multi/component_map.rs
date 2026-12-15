@@ -27,7 +27,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<multi:speciesTypeComponentMapInProduct>` element: one reactant-to-product component map.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesTypeComponentMapInProduct", namespace = NS_MULTI)]
 pub struct SpeciesTypeComponentMapInProduct(XmlElement);
 

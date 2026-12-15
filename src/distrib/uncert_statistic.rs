@@ -19,7 +19,7 @@ use sbml_macros::XmlWrapper;
 /// [`UncertParameter`](crate::distrib::UncertParameter): build a parameter with
 /// [`UncertParameter::new`](crate::distrib::UncertParameter::new) and a span with
 /// [`UncertSpan::new`](crate::distrib::UncertSpan::new).
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(
     names = ["uncertParameter", "uncertSpan"],
     namespace = NS_DISTRIB,

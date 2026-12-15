@@ -16,7 +16,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// specification (`Comp Package, Section 3.3.4`, "The `Deletion` class").
 ///
 /// The reference is read through the supertype view: `deletion.upcast().id_ref()`.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "deletion", namespace = NS_COMP)]
 pub struct Deletion(XmlElement);
 

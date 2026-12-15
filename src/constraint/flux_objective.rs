@@ -7,7 +7,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<fluxObjective>` element of the FBC (Flux Balance Constraints) package specification.
-#[derive(Clone, Debug, SBase, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, SBase, XmlWrapper)]
 #[sbml_object(name = "fluxObjective", namespace = NS_FBC)]
 pub struct FluxObjective(XmlElement);
 

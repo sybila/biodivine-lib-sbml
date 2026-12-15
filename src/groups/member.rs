@@ -20,7 +20,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// not resolve either of them: [`Group::members`](crate::groups::Group::members) hands out the
 /// members, and the caller finds the object they name in the model (see the module documentation for
 /// a worked example).
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "member", namespace = NS_GROUPS)]
 pub struct Member(XmlElement);
 
