@@ -679,13 +679,16 @@ RULES: list[Rule] = [
         "not bound",
         "-",
         "The printer and the parser of the libSBML Level 3 formula subset (workbench spec "
-        "section 6.1, task B1). Their consumer is the WASM bindings of the SBML Workbench (task "
-        "A3, which hand-writes the bridge per spec section 5.3), not the Python layer: binding "
-        "`parse` needs the `Document` handle plumbing of the constructor family and a shape for "
-        "`Result<MathNode, Vec<InfixError>>` in `gen_wrappers.py`, and binding `print` needs one "
-        "for `PrintedFormula`; this change set classifies the whole surface not bound with this "
-        "reason until a Python task adds those shapes. No capability is lost for a Python caller "
-        "today: the typed tree (`MathNode`) is bound, and the text form is an editor convenience.",
+        "section 6.1, task B1). The WASM side owns this surface (task A3 has landed): "
+        "`biodivine-lib-sbml-wasm-sys/src/math.rs` hand-writes the bridge `MathNode.toInfix` / "
+        "`MathNode.parseInfix` — a hand-written special class, as spec sections 5.2 and 5.3 "
+        "allow — calling `infix::print` / `infix::parse` directly; its contract is that crate's "
+        "`BINDINGS.md`. The items stay not bound in Python: binding `parse` would need the "
+        "`Document` handle plumbing of the constructor family and a shape for "
+        "`Result<MathNode, Vec<InfixError>>` in `gen_wrappers.py`, and binding `print` one for "
+        "`PrintedFormula`, and no Python consumer exists yet. No capability is lost for a Python "
+        "caller today: the typed tree (`MathNode`) is bound, and the text form is an editor "
+        "convenience the WASM layer owns.",
         lambda item: item.path == "math::infix"
         or item.path.startswith("math::infix::"),
     ),

@@ -236,14 +236,6 @@ SBML_ROOT_DEFERRAL = (
     "C4",
 )
 
-#: The math-returning members that are not the `MathNode` tree: the `SbmlUnits` property view
-#: belongs to the formula work (task A3).
-UNITS_DEFERRAL = (
-    "The `units` property view of a `cn` element belongs to the formula editing work (task A3); "
-    "the tree wrapper of task A1 exposes the node, not its unit attribute.",
-    "A3",
-)
-
 #: The rules whose members are expressed in A1 (the rest of the classification belongs to types
 #: the hand-written special classes cover: `Sbml` -> `SbmlDocument`, `SbmlIssue` -> the class in
 #: `src/validation.rs`, `MathNode` -> `src/math.rs`, the views -> flattened into the owners).
@@ -551,6 +543,11 @@ def member_facts(
 
 def fact_of(body: str, accessor: str, path: str) -> tuple[str, str | None]:
     """The (name, namespace constant) one accessor body writes with."""
+    if "SbmlUnits::new(" in body:
+        # The `SbmlUnits` view (task A3): the accessor body names the view, and the attribute is
+        # the view's own `units`, which belongs to no package namespace (the class's module
+        # carries it, `mathml` in the manifest).
+        return "units", None
     for pattern in BODY_PATTERNS:
         match = pattern.search(body)
         if match is not None:
@@ -725,7 +722,9 @@ def plan_member(
         if re.search(r"->\s*(Option<)?MathNode", signature):
             return MemberPlan(item, "math-node")
         if "SbmlUnits" in signature:
-            return False, UNITS_DEFERRAL
+            # The `units` view of a `cn` (task A3): an `XmlProperty<String>` view, so the
+            # property shape of a `String` attribute expresses it unchanged.
+            return MemberPlan(item, "property", {"value": "String", "required": False})
         raise UnknownMember(item.path, f"cannot read the math return of `{signature}`")
 
     if rule in {"property", "child", "trait-accessor", "sbase"}:
@@ -736,7 +735,9 @@ def plan_member(
         if re.search(r"->\s*(Option<)?MathNode\b", signature):
             return MemberPlan(item, "math-node")
         if "SbmlUnits" in signature:
-            return False, UNITS_DEFERRAL
+            # The `units` view of a `cn` (task A3): an `XmlProperty<String>` view, so the
+            # property shape of a `String` attribute expresses it unchanged.
+            return MemberPlan(item, "property", {"value": "String", "required": False})
         value = gw.value_type(signature)
         if value is not None and re.search(r"->\s*(Option<)?[A-Za-z]+Property<'_,", signature):
             if value not in KNOWN_VALUE_TYPES:
@@ -2187,6 +2188,74 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "(`src/validation.rs`), the generic `XmlElement` (`src/element.rs`) and the `MathNode`",
         "tree (`src/math.rs`). The list classes are generated from one macro (`src/list.rs`).",
         "",
+        "## The infix bridge (task A3)",
+        "",
+        "`MathNode.toInfix()` and `MathNode.parseInfix(document, text)` are the text half of the",
+        "formula contract (workbench spec sections 5.3 and 6.1). They call the library's",
+        "`math::infix` printer and parser directly — the faithful path for the `sep` position of a",
+        "two-token number and the `sbml:units` value — and add no behaviour of their own.",
+        "",
+        "`toInfix()` answers the plain object:",
+        "",
+        "```jsonc",
+        "{",
+        "  \"text\": \"k1 * S1 + 2\",   // the formula text; an offending subtree appears as `marker`",
+        "  \"losslesslyEditable\": true, // the printer's verdict: parsing `text` back rebuilds an equal tree",
+        "  \"marker\": \"«unsupported»\", // the constant the text uses at offending subtrees (repeated here",
+        "                            //   so a consumer detects it without a second source)",
+        "  \"offenders\": [           // the subtrees the loss lives in; empty exactly when the verdict holds",
+        "    { \"xml\": \"<semantics>…</semantics>\", \"opaque\": true }",
+        "    // `xml` is the subtree's raw XML — the UI needs no further parsing to offer the",
+        "    // raw-XML view; `opaque` says whether the printer replaced it with the marker",
+        "    // (`false` for a construct that prints verbatim but re-scans differently, such as",
+        "    // a `ci` carrying attributes the text form drops).",
+        "  ]",
+        "}",
+        "```",
+        "",
+        "The attribution follows the printer: a subtree whose own print is exactly the marker lost",
+        "at its own shape and is reported with `opaque: true`; a loss below (a flagged `ci`, a",
+        "distribution `csymbol` inside an otherwise printable call) is reported at the losing",
+        "children, skipping the structural children (an `apply`'s operator element and friends),",
+        "which have no text form of their own.",
+        "",
+        "`parseInfix(document, text)` answers the new `MathNode` (detached, like every node the",
+        "construction helpers build; attaching it is the caller's step). A syntax error fails the",
+        "call with the layer's structured error: an `Error` whose `name` is `SbmlValueError`, whose",
+        "`raw` is the refused text, and whose `errors` field is the array of",
+        "`{ start, end, message }` objects the formula editor underlines with (start inclusive,",
+        "`end` exclusive). Unknown identifiers are **not** errors: the parser builds a `ci` for",
+        "every identifier the grammar permits, and the validation layer reports the ones the model",
+        "does not declare.",
+        "",
+        "**The spans are UTF-16 code-unit offsets into `text`** — the offsets a JavaScript editor",
+        "(CodeMirror) underlines with. The library's parser reports UTF-8 byte spans; the bridge",
+        "converts at the boundary, once, so no consumer ever sees a byte offset: a span is widened",
+        "to whole characters (which the parser always produces) and each boundary is counted in",
+        "UTF-16 code units. On ASCII input the two units coincide; on any non-ASCII input they",
+        "diverge, and the exposed ones are the JavaScript ones (`tests/infix.rs` proves it by",
+        "slicing a JS string with the exposed offsets).",
+        "",
+        "**Structural equality** — what the round-trip tests (`tests/infix.rs`, over every",
+        "`<math>` of every `test-inputs/` fixture, against the library's pinned census of 235",
+        "formulas: 226 lossless, 9 flagged) compare `parse(print(m))` against `m` is the JS-side",
+        "reading of the library's documented normalisation, through the `MathNode` accessors:",
+        "two trees are equal when, recursively, their element names agree; a `ci` when its",
+        "identifier text (whitespace normalised) and attribute set do; a `cn` when its payload",
+        "text (normalised), its `<sep>` count, its `type` (for a two-token number only — a",
+        "one-token number's type normalises away), its `sbml:units` and its child-element count",
+        "do; a `csymbol` when its `definitionURL` does (the name text and `encoding` normalise",
+        "away); and every other kind when it has the same number of typed children and they",
+        "pairwise agree. The lossless category contains no untyped child — the printer flags",
+        "those — so typed children are the whole story. The 9 flagged formulas are asserted",
+        "through the verdict and the offender data, never through equality.",
+        "",
+        "The `sbml:units` value of a `cn` reads at the node through `MathNode.cnUnits()` (matched",
+        "by local name, as the validation rules read it; `null` for any other node), and the",
+        "generated `Cn` class carries the read/write `units` member (`getUnits` / `setUnits` /",
+        "`clearUnits`; the write produces the prefixed `sbml:units` spelling, which is what the",
+        "specification requires).",
+        "",
         "## The manifest and the dispatch table (task A2)",
         "",
         "`sbmlManifest()` (generated `src/generated/manifest.rs`) returns one object per",
@@ -2271,7 +2340,6 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "| --- | --- | --- |",
     ]
     task_notes = {
-        "A3": "the infix formula bridge (`math::infix`, task B1)",
         "C4": "the editing work: constructors, create/delete, the document handle",
         "none": "no task planned; the member is recorded here so the gap is visible",
     }
