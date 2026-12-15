@@ -693,6 +693,25 @@ RULES: list[Rule] = [
         or item.path.startswith("math::infix::"),
     ),
     Rule(
+        "sid-references",
+        "the identifier-reference surface (`references`)",
+        "not bound",
+        "-",
+        "The static reference table, the scan and the rename of identifier references (workbench "
+        "spec section 6.2, task B2). The WASM side owns the consumer (task A4, next in the "
+        "workbench order): the manifest's `refTargets` reads the table through "
+        "`references::find_entry`, and the worker's reference and rename operations call "
+        "`references_to` / `rename_sid` / `rename_metaid` directly. The items stay not bound in "
+        "Python: no Python consumer exists, and binding the table's row types and the rename's "
+        "error enum would need `gen_wrappers.py` shapes this change set does not add. No "
+        "capability is lost for a Python caller today: the typed model and the validation report "
+        "are bound, and a Python caller can resolve a reference with the document's own lookup "
+        "(`SbmlUtils::find_element_by_attribute` family) while the table stays the WASM layer's "
+        "statement of what each reference attribute may name.",
+        lambda item: item.path == "references"
+        or item.path.startswith("references::"),
+    ),
+    Rule(
         "document",
         "`Sbml` and its members",
         "bound",

@@ -105,6 +105,7 @@ identifier cannot be confused with a free-form string.
 | the container, the model and the core objects | [`Sbml`](crate::Sbml), [`core`](crate::core) |
 | the MathML formulas | [`math`](crate::math): a typed tree over the subset SBML uses |
 | the text form of a formula (the libSBML Level 3 formula syntax) | [`math::infix`](crate::math::infix): a printer and a parser of a documented strict subset, with the lossless verdict for what the text cannot carry |
+| identifier references: the table of the reference attributes, the scan of the sites naming an identifier, and the rename | [`references`](crate::references): a static table reconciled with the validator's own reference checks, `references_to`/`rename_sid` for `SId`s and unit identifiers, `references_to_metaid`/`rename_metaid` for `metaid`s |
 | the extension packages with typed support | `arrays`, `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual`, `req`: [`arrays`](crate::arrays), [`comp`](crate::comp), [`distrib`](crate::distrib), [`dyn`](crate::dyn), [`constraint`](crate::constraint) (FBC), [`groups`](crate::groups), [`layout`](crate::layout), [`multi`](crate::multi), [`qual`](crate::qual), [`req`](crate::req) |
 | a package written outside this crate | [`extension`](crate::extension): the cast to a package's view and the injection of its rules |
 | the XML document itself | [`xml`](crate::xml), a thin layer over [`biodivine_lib_xml_dom`] |
