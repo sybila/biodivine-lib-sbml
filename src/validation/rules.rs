@@ -92,6 +92,7 @@ pub(super) const CORE_TABLE: &[RuleDescriptor] = &[
     RuleDescriptor { id: "20230", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfConstraints object may have the optional attributes id, name, metaid and sboTerm" },
     RuleDescriptor { id: "20231", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfReactions object may have the optional attributes id, name, metaid and sboTerm" },
     RuleDescriptor { id: "20232", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A ListOfEvents object may have the optional attributes id, name, metaid and sboTerm" },
+    RuleDescriptor { id: "20304", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "Inside the lambda MathML element within a FunctionDefinition object, if a ci element is not the first element within a MathML apply, …" },
     RuleDescriptor { id: "20306", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A FunctionDefinition object may contain at most one MathML math element" },
     RuleDescriptor { id: "20307", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "A FunctionDefinition object must have the required attribute id, and may have the optional attributes metaid, sboTerm and name" },
     RuleDescriptor { id: "20401", kind: RuleKind::SpecRule, severity: SbmlIssueSeverity::Error, summary: "The value of the attribute id in a UnitDefinition object must not be identical to any unit predefined in SBML" },

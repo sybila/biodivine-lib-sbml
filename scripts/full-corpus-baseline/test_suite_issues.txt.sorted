@@ -353,7 +353,20 @@
       1 20231/20231-fail-01-02-sev2-l3v2.xml|20231|Error
       1 20232/20232-fail-01-01-sev2-l3v1.xml|20232|Error
       1 20232/20232-fail-01-02-sev2-l3v2.xml|20232|Error
+      1 20304/20304-fail-01-13-sev2-l3v1.xml|20304|Error
+      1 20304/20304-fail-01-14-sev2-l3v1.xml|20304|Error
+      1 20304/20304-fail-01-22-sev2-l3v2.xml|20304|Error
+      1 20304/20304-fail-01-23-sev2-l3v2.xml|20304|Error
+      1 20304/20304-fail-01-29-sev2-l3v2.xml|20304|Error
+      1 20304/20304-fail-01-30-99301-sev2-l3v2.xml|20304|Error
       1 20304/20304-fail-01-30-sev2-l3v2.xml|10223|Error
+      1 20304/20304-fail-01-30-sev2-l3v2.xml|20304|Error
+      2 20304/20304-fail-02-15-sev2-l3v1.xml|20304|Error
+      2 20304/20304-fail-02-16-sev2-l3v1.xml|20304|Error
+      2 20304/20304-fail-02-17-sev2-l3v1.xml|20304|Error
+      2 20304/20304-fail-02-24-sev2-l3v2.xml|20304|Error
+      2 20304/20304-fail-02-25-sev2-l3v2.xml|20304|Error
+      2 20304/20304-fail-02-26-sev2-l3v2.xml|20304|Error
       1 20305/20305-fail-01-01-sev2-l3v2.xml|10218|Error
       1 20305/20305-fail-01-08-sev2-l3v1.xml|10218|Error
       1 20306/20306-fail-01-01-sev2-l3v1.xml|20306|Error
