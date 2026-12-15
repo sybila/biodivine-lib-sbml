@@ -271,7 +271,14 @@ pub fn rename_sid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSite>
                 RenameSiteKind::MathIdentifier
             },
             old: old.to_string(),
-            new: new.to_string(),
+            // The value the site holds after the rename: the new one where the rename wrote,
+            // the old one where it only listed (the comp scope of the version 1) — the field
+            // contract of `RenameSite::new`.
+            new: if rewritten {
+                new.to_string()
+            } else {
+                old.to_string()
+            },
             rewritten,
         });
     }
@@ -362,7 +369,14 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
                 .map(|name| name.local_name_str().to_string()),
             kind: RenameSiteKind::Attribute,
             old: old.to_string(),
-            new: new.to_string(),
+            // The value the site holds after the rename (the field contract of
+            // `RenameSite::new`): the new one where the rename wrote, the old one where it only
+            // listed — the comp scope of the version 1.
+            new: if rewritten {
+                new.to_string()
+            } else {
+                old.to_string()
+            },
             rewritten,
         });
     }

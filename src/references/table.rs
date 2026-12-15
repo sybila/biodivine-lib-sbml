@@ -735,6 +735,20 @@ pub const REFERENCE_TABLE: &[ReferenceEntry] = &[
         ),
     },
     ReferenceEntry {
+        class: "deletion",
+        class_package: "comp",
+        attribute: "metaIdRef",
+        attribute_package: "comp",
+        targets: None,
+        target_package: "",
+        kind: ReferenceKind::MetaId,
+        rewritten: false,
+        basis: ReferenceBasis::SpecRequirement(
+            "A Deletion is an SBaseRef: the value names the metaid of a component of the \
+             referenced submodel; the rename functions do not rewrite it in this version.",
+        ),
+    },
+    ReferenceEntry {
         class: "replacedElement",
         class_package: "comp",
         attribute: "portRef",
