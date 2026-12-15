@@ -18,7 +18,9 @@ What is generated (workbench spec, tasks A1 and A2):
   * the dispatch table (`src/generated/dispatch.rs`): given a generic element, the typed class
     for its tag and namespace, most specific first, falling back to the generic `XmlElement`;
   * the manifest (`src/generated/manifest.rs`): `sbmlManifest()`, the section 5.5 schema with
-    the per-member package of origin (`refTargets` is task A4 and is deliberately absent);
+    the per-member package of origin and — read from the library's reference table at run time —
+    the `refKind`/`refTargets` of every reference attribute and the `SIdRef` type of the
+    `SId`-typed ones (task A4);
   * `BINDINGS.md`: the contract of the layer — the rules, the deferral table of what is not
     expressed yet (and the task that will), and the inventory counts.
 
@@ -1759,11 +1761,17 @@ class WasmGenerator:
             "//! the enumeration values from the `Display` implementation or the `strum` attributes.",
             "//! A fact the generator cannot read fails the run.",
             "//!",
-            "//! **`refTargets` is deliberately absent**: the reference table that distinguishes an",
-            "//! `SId` attribute that is a reference (`SIdRef`) from one that is not is task A4 (the",
-            "//! library's `references` module, workbench spec section 6.2). Until then every",
-            "//! SId-valued attribute is typed `SId`, and this crate's `BINDINGS.md` records the",
-            "//! convention A4 must honour.",
+            "//! The reference attributes are marked at run time from the library's own reference",
+            "//! table (the `references` module, workbench spec section 6.2, task A4): every",
+            "//! attribute whose (element tag, attribute name) pair is a row of the table carries a",
+            "//! `refKind` (the identifier space: `SId`, `UnitSId` or `MetaId`), and the `SId`-typed",
+            "//! rows whose kind is not `MetaId` are typed `SIdRef`. A row whose targets are",
+            "//! concrete adds `refTargets` — the manifest class names the value may name — with the",
+            "//! `refTargetPackage` they live in; a row whose targets are `None` (the value may name",
+            "//! any object) adds nothing more, so `refKind` alone marks the reference. The lookup is",
+            "//! `biodivine_lib_sbml::references::find_entry` at run time: the table is the single",
+            "//! source, and a table change moves the manifest without a regeneration. The schema is",
+            "//! stated in this crate's `BINDINGS.md`.",
         ]
         lines.append("")
         lines.append("use wasm_bindgen::prelude::*;")
@@ -1884,12 +1892,46 @@ class WasmGenerator:
         lines.append("    js_sys::Reflect::set(&object.into(), &key.into(), value).ok();")
         lines.append("}")
         lines.append("")
+        lines.append("/// The manifest class a reference target names (task A4).")
+        lines.append("///")
+        lines.append("/// The library's reference table states target tags and the package namespace")
+        lines.append("/// they live in; the manifest names classes. The resolution prefers, among")
+        lines.append("/// the classes whose identity recognizes the tag in the target's package,")
+        lines.append("/// the one whose name is the tag capitalised — the convention every generated")
+        lines.append("/// class follows, which tells `Species` from `FbcSpecies` when the target is")
+        lines.append("/// the core class. An ambiguous or missing candidate answers the tag itself,")
+        lines.append("/// which is what a consumer can always act on.")
+        lines.append("fn ref_target_class(tag: &str, package: &str) -> String {")
+        lines.append("    let wanted = if package.is_empty() { \"core\" } else { package };")
+        lines.append("    let canonical: String = {")
+        lines.append("        let mut characters = tag.chars();")
+        lines.append("        match characters.next() {")
+        lines.append("            Some(first) => first.to_uppercase().collect::<String>() + characters.as_str(),")
+        lines.append("            None => String::new(),")
+        lines.append("        }")
+        lines.append("    };")
+        lines.append("    let candidates: Vec<&str> = MANIFEST")
+        lines.append("        .iter()")
+        lines.append("        .filter(|row| row.package == wanted && row.element.names.contains(&tag))")
+        lines.append("        .map(|row| row.class)")
+        lines.append("        .collect();")
+        lines.append("    if let Some(exact) = candidates.iter().find(|class| **class == canonical) {")
+        lines.append("        return (*exact).to_string();")
+        lines.append("    }")
+        lines.append("    match candidates.as_slice() {")
+        lines.append("        [only] => (*only).to_string(),")
+        lines.append("        _ => tag.to_string(),")
+        lines.append("    }")
+        lines.append("}")
+        lines.append("")
         lines.append("/// The manifest of the layer, as an array of class objects (generated).")
         lines.append("///")
         lines.append("/// The schema is workbench spec section 5.5. Every entry carries the package")
         lines.append("/// of origin, so a consumer shows package attributes only when the document")
-        lines.append("/// declares that package; `refTargets` arrives with task A4 and is absent")
-        lines.append("/// until then.")
+        lines.append("/// declares that package. A reference attribute carries `refKind`, and the")
+        lines.append("/// `SId`-typed reference attributes carry the `SIdRef` type and (when the")
+        lines.append("/// table states concrete targets) `refTargets` with `refTargetPackage`; the")
+        lines.append("/// lookup is the library's reference table at run time (task A4).")
         lines.append("#[wasm_bindgen(js_name = sbmlManifest)]")
         lines.append("pub fn sbml_manifest() -> js_sys::Array {")
         lines.append("    let array = js_sys::Array::new();")
@@ -1920,11 +1962,39 @@ class WasmGenerator:
         lines.append("        set(&class, \"element\", &element.into());")
         lines.append("        let attributes = js_sys::Array::new();")
         lines.append("        for attribute in row.attributes {")
+        lines.append("            // The row of the library's reference table this attribute is,")
+        lines.append("            // when it is one (task A4): the key the table is indexed by is")
+        lines.append("            // the (element tag, attribute name) pair, so every name the")
+        lines.append("            // class recognizes is a candidate.")
+        lines.append("            let reference = row")
+        lines.append("                .element")
+        lines.append("                .names")
+        lines.append("                .iter()")
+        lines.append("                .find_map(|tag| {")
+        lines.append("                    biodivine_lib_sbml::references::find_entry(tag, attribute.name)")
+        lines.append("                });")
         lines.append("            let entry = js_sys::Object::new();")
         lines.append("            set(&entry, \"name\", &JsValue::from_str(attribute.name));")
         lines.append("            set(&entry, \"js\", &JsValue::from_str(attribute.js));")
         lines.append("            let type_ = match &attribute.type_ {")
-        lines.append("                ManifestType::Plain(name) => JsValue::from_str(name),")
+        lines.append("                // A reference attribute is typed `SIdRef` (spec section 5.5):")
+        lines.append("                // the accessor's own type (`SId`) upgraded by the table's")
+        lines.append("                // statement that the value is a reference. A `MetaId` row")
+        lines.append("                // keeps its `MetaId` type, and a `String`-typed row (the")
+        lines.append("                // `distrib` units, the MathML `sbml:units`) keeps its")
+        lines.append("                // `String`: the type describes the accessor, and `refKind`")
+        lines.append("                // marks the reference either way.")
+        lines.append("                ManifestType::Plain(name) => match (reference, *name) {")
+        lines.append("                    (Some(row_entry), \"SId\")")
+        lines.append("                        if !matches!(")
+        lines.append("                            row_entry.kind,")
+        lines.append("                            biodivine_lib_sbml::references::ReferenceKind::MetaId,")
+        lines.append("                        ) =>")
+        lines.append("                    {")
+        lines.append("                        JsValue::from_str(\"SIdRef\")")
+        lines.append("                    }")
+        lines.append("                    (_, name) => JsValue::from_str(name),")
+        lines.append("                },")
         lines.append("                ManifestType::Enum(name, values) => {")
         lines.append("                    let object = js_sys::Object::new();")
         lines.append("                    set(&object, \"type\", &JsValue::from_str(\"enum\"));")
@@ -1940,6 +2010,38 @@ class WasmGenerator:
         lines.append("            set(&entry, \"type\", &type_);")
         lines.append("            set(&entry, \"required\", &JsValue::from_bool(attribute.required));")
         lines.append("            set(&entry, \"package\", &JsValue::from_str(attribute.package));")
+        lines.append("            if let Some(reference) = reference {")
+        lines.append("                set(")
+        lines.append("                    &entry,")
+        lines.append("                    \"refKind\",")
+        lines.append("                    &JsValue::from_str(match reference.kind {")
+        lines.append("                        biodivine_lib_sbml::references::ReferenceKind::SId => \"SId\",")
+        lines.append("                        biodivine_lib_sbml::references::ReferenceKind::UnitSId => {")
+        lines.append("                            \"UnitSId\"")
+        lines.append("                        }")
+        lines.append("                        biodivine_lib_sbml::references::ReferenceKind::MetaId => {")
+        lines.append("                            \"MetaId\"")
+        lines.append("                        }")
+        lines.append("                    }),")
+        lines.append("                );")
+        lines.append("                // The concrete targets, when the table states them: a row")
+        lines.append("                // whose targets are `None` asks only that the value name")
+        lines.append("                // some object, and `refKind` alone marks the reference.")
+        lines.append("                if let Some(targets) = reference.targets {")
+        lines.append("                    let list = js_sys::Array::new();")
+        lines.append("                    for tag in targets {")
+        lines.append("                        list.push(&JsValue::from_str(&ref_target_class(")
+        lines.append("                            tag, reference.target_package")
+        lines.append("                        )));")
+        lines.append("                    }")
+        lines.append("                    set(&entry, \"refTargets\", &list.into());")
+        lines.append("                    set(")
+        lines.append("                        &entry,")
+        lines.append("                        \"refTargetPackage\",")
+        lines.append("                        &JsValue::from_str(reference.target_package),")
+        lines.append("                    );")
+        lines.append("                }")
+        lines.append("            }")
         lines.append("            attributes.push(&entry.into());")
         lines.append("        }")
         lines.append("        set(&class, \"attributes\", &attributes.into());")
@@ -2185,8 +2287,10 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "",
         "The classes of workbench spec section 5.3 and 5.4 are hand-written, not generated:",
         "`SbmlDocument` (`src/document.rs`), `SbmlIssue` / `RuleInfo` / `rules()`",
-        "(`src/validation.rs`), the generic `XmlElement` (`src/element.rs`) and the `MathNode`",
-        "tree (`src/math.rs`). The list classes are generated from one macro (`src/list.rs`).",
+        "(`src/validation.rs`), the generic `XmlElement` (`src/element.rs`), the `MathNode`",
+        "tree (`src/math.rs`) and the references bridge of `SbmlDocument`",
+        "(`src/references.rs`, task A4). The list classes are generated from one macro",
+        "(`src/list.rs`).",
         "",
         "## The infix bridge (task A3)",
         "",
@@ -2256,6 +2360,63 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "`clearUnits`; the write produces the prefixed `sbml:units` spelling, which is what the",
         "specification requires).",
         "",
+        "## The references bridge (task A4)",
+        "",
+        "`SbmlDocument.referencesTo(sid)`, `referencesToMetaid(metaid)`, `renameSid(old, new)`",
+        "and `renameMetaid(old, new)` are the workbench's window on the library's `references`",
+        "module (spec section 6.2). They call `references_to` / `references_to_metaid` /",
+        "`rename_sid` / `rename_metaid` directly and answer plain JavaScript objects — the layer",
+        "ships no wasm objects to the UI (spec section 4.4), and an exported class does not",
+        "implement `JsCast`, so a class instance could not ride inside a plain object anyway.",
+        "",
+        "A **reference site** (`referencesTo`, `referencesToMetaid`):",
+        "",
+        "```jsonc",
+        "{",
+        "  \"kind\": \"attribute\",        // or \"mathIdentifier\": the text of a MathML <ci> element",
+        "  \"class\": \"speciesReference\",  // the local tag name of the carrying element",
+        "  \"classNamespace\": \"…\",        // the namespace URL of the carrying element",
+        "  \"attribute\": \"species\",      // the attribute's local name, or null for a <ci> text site",
+        "  \"attributeNamespace\": null,   // the attribute's namespace URL, or null",
+        "  \"refKind\": \"SId\",           // \"SId\" | \"UnitSId\" | \"MetaId\"; null for a <ci> text site",
+        "  \"path\": \"sbml/model[0]/…\",  // the structural path (spec section 4.4)",
+        "  \"nodeId\": \"…\",             // the live node id (the handle's fast half)",
+        "  \"value\": \"species_7\"        // the value as the document writes it",
+        "}",
+        "```",
+        "",
+        "A **rename site** (`renameSid`, `renameMetaid`) carries what the rename did instead:",
+        "",
+        "```jsonc",
+        "{",
+        "  \"kind\": \"declaration\",      // or \"attribute\" | \"mathIdentifier\"",
+        "  \"class\": \"parameter\", \"classNamespace\": \"…\", \"attribute\": \"id\",",
+        "  \"path\": \"…\", \"nodeId\": \"…\",",
+        "  \"old\": \"p80\", \"new\": \"zzP80\",",
+        "  \"rewritten\": true            // false: the comp chain reference the v1 rename lists",
+        "                                   // but does not write (its value resolves in a",
+        "                                   // submodel's namespace)",
+        "}",
+        "```",
+        "",
+        "The rename sites carry no `attributeNamespace` or `refKind` (the library's",
+        "`RenameSite` reports the attribute's local name but not its namespace, and the bridge",
+        "does not re-derive either), and the reference sites no `old`/`new`/`rewritten`. A site",
+        "with `rewritten: false` keeps `new` equal to `old`: it reports the value the site holds",
+        "after the rename, which for a listed-but-not-rewritten site is the old one.",
+        "",
+        "A **refused rename** throws the layer's structured error: an `Error` whose `name` is",
+        "`SbmlValueError` and whose `rename` field is `{ kind, value, message }`, `kind` one of",
+        "\"invalidNewId\", \"alreadyTaken\" or \"unknown\" — the rename dialog distinguishes the",
+        "three refusal states from the marker alone, without parsing the message (`message` is",
+        "the identifier type's syntax message, present for \"invalidNewId\" only). A refusal",
+        "writes nothing: the library checks before it writes.",
+        "",
+        "A document without a `<model>` element has no references: the scans answer an empty",
+        "array and a rename refuses. Cost: both families walk the model's subtree (and the",
+        "`comp` model-definitions subtree) once per call — under a millisecond on the 320 KB",
+        "cholesterol fixture; the workbench calls them on user action, never per keystroke.",
+        "",
         "## The manifest and the dispatch table (task A2)",
         "",
         "`sbmlManifest()` (generated `src/generated/manifest.rs`) returns one object per",
@@ -2272,10 +2433,15 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "    \"xsiType\": null            // the `xsi:type` the class is told apart by, when there is one",
         "  },",
         "  \"attributes\": [",
-        "    { \"name\": \"compartment\", \"js\": \"compartment\", \"type\": \"SId\", \"required\": true,",
-        "      \"package\": \"core\" },",
-        "    { \"name\": \"speciesType\", \"js\": \"speciesType\", \"type\": \"SId\", \"required\": false,",
-        "      \"package\": \"multi\" }    // the origin: this attribute comes from the multi package",
+        "    { \"name\": \"compartment\", \"js\": \"compartment\", \"type\": \"SIdRef\", \"required\": true,",
+        "      \"package\": \"core\", \"refKind\": \"SId\", \"refTargets\": [\"Compartment\"],",
+        "      \"refTargetPackage\": \"\" }   // a reference attribute (task A4): the table row's",
+        "                                    // targets, resolved to manifest class names",
+        "    { \"name\": \"speciesType\", \"js\": \"speciesType\", \"type\": \"SIdRef\", \"required\": false,",
+        "      \"package\": \"multi\", \"refKind\": \"SId\", \"refTargets\": [\"SpeciesType\"],",
+        "      \"refTargetPackage\": \"multi\" }  // the origin: this attribute comes from the multi",
+        "    { \"name\": \"initialAmount\", \"js\": \"initialAmount\", \"type\": \"double\", \"required\": false,",
+        "      \"package\": \"core\" }         // a plain value: no refKind, no refTargets",
         "    // an enumeration: { \"type\": { \"type\": \"enum\", \"name\": \"Sign\", \"values\": [\"…\"] } }",
         "  ],",
         "  \"children\": [ { \"name\": \"kineticLaw\", \"class\": \"KineticLaw\", \"package\": \"core\",",
@@ -2299,12 +2465,28 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "  plus `mathml` for the MathML element layer — `mathml` is not an SBML package, so a",
         "  consumer gates only the SBML names on package declarations and shows `mathml` members",
         "  unconditionally.",
-        "* **`SIdRef` is deferred to task A4.** Section 5.5 distinguishes an `SId` attribute that",
-        "  is a reference (`SIdRef`, with `refTargets`) from one that is not; the reference table",
-        "  is the library's `references` module (spec section 6.2, task B2/A4). Until it lands,",
-        "  **every SId-valued attribute is typed `SId` and no entry carries `refTargets`** — the",
-        "  field is absent, not null. A4 upgrades reference attributes to `SIdRef` and adds",
-        "  `refTargets`; consumers must treat a plain `SId` as \"possibly a reference\" until then.",
+        "* **Reference attributes are marked from the library's reference table** (task A4). An",
+        "  attribute whose (element tag, attribute name) pair is a row of the library's",
+        "  `references` table (spec section 6.2) carries a `refKind` — `\"SId\"`, `\"UnitSId\"` or",
+        "  `\"MetaId\"`, the identifier space the value lives in — and the `SId`-typed rows whose",
+        "  kind is not `MetaId` are typed `\"SIdRef\"` (spec section 5.5's distinction between a",
+        "  reference `SId` and a value one). The two schema decisions the table forces:",
+        "  **a `UnitSId` row whose accessor is `SId`-typed IS `SIdRef`-typed** — the table says",
+        "  the value is a reference, and `refKind` keeps the identifier space, so a consumer",
+        "  knows the candidates come from the unit definitions and the predefined units rather",
+        "  than from the objects; and **a row whose `targets` are `None` (the value may name any",
+        "  object) adds no `refTargets`** — the wildcard is the absence of the field, consistent",
+        "  with the absent-not-null convention of this file; `refKind` alone marks such a",
+        "  reference. A `MetaId` row keeps its `MetaId` type and a `String`-typed row (the",
+        "  `distrib` units, the MathML `sbml:units`) keeps its `String`: the type describes the",
+        "  accessor, and `refKind` marks the reference either way.",
+        "* **`refTargets` are manifest class names**, resolved at run time from the table's target",
+        "  tags: among the classes whose identity recognizes the tag in the row's `targetPackage",
+        "  ` (reported as `refTargetPackage`, `\"\"` for the core namespace), the resolution prefers",
+        "  the class whose name is the tag capitalised — which tells `Species` from `FbcSpecies`",
+        "  when the target is the core class — and answers the tag itself when no class matches.",
+        "  The lookup is `biodivine_lib_sbml::references::find_entry` **at run time**: the table",
+        "  is the single source, so a table change moves the manifest without a regeneration.",
         "* **`element.namespaces`** is resolved from the library's own tables: the core identity",
         "  spans every published SBML root namespace (`SBML_ROOT_NAMESPACES`), a package identity",
         "  spans every published version URL of that package (`package_urls_of`), MathML is the",

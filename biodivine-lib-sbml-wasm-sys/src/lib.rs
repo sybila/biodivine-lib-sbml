@@ -20,6 +20,8 @@
 //!   * [`math`] — `MathNode`: the typed formula tree and the infix bridge (`toInfix`,
 //!     `parseInfix`, task A3);
 //!   * [`validation`] — `SbmlIssue`, `RuleInfo`, `rules()`;
+//!   * [`references`] — the references bridge: `SbmlDocument.referencesTo` / `renameSid` and the
+//!     metaid pair, over the library's `references` module (task A4);
 //!   * [`values`] — how an attribute value crosses the boundary (`WasmValue`);
 //!   * [`error`] — the error translation (`SbmlValueError`, the use-after-free throw);
 //!   * [`class_macro`] — the shared members of every generated wrapper class;
@@ -44,6 +46,7 @@ pub mod error;
 pub mod generated;
 pub mod list;
 pub mod math;
+pub mod references;
 pub mod validation;
 pub mod values;
 

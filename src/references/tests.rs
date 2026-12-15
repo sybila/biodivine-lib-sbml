@@ -196,8 +196,8 @@ fn every_checked_rule_is_in_the_rule_table() {
     }
 }
 
-/// The coverage figures the module page states, re-derived from the table: 103 rows, the
-/// per-package split, the kind split, the basis split and the 16 chain rows the rename lists
+/// The coverage figures the module page states, re-derived from the table: 104 rows, the
+/// per-package split, the kind split, the basis split and the 17 chain rows the rename lists
 /// without rewriting. A table change fails here until the page is updated with it.
 #[test]
 fn the_coverage_figures_are_the_tables_figures() {
@@ -229,11 +229,11 @@ fn the_coverage_figures_are_the_tables_figures() {
     }
     assert_eq!(
         REFERENCE_TABLE.len(),
-        103,
-        "The module page states 103 rows"
+        104,
+        "The module page states 104 rows"
     );
     assert_eq!(per_package.get("core"), Some(&23), "core: {per_package:?}");
-    assert_eq!(per_package.get("comp"), Some(&23));
+    assert_eq!(per_package.get("comp"), Some(&24));
     assert_eq!(per_package.get("multi"), Some(&18));
     assert_eq!(per_package.get("layout"), Some(&17));
     assert_eq!(per_package.get("fbc"), Some(&7));
@@ -244,12 +244,12 @@ fn the_coverage_figures_are_the_tables_figures() {
     assert_eq!(per_package.get("arrays"), Some(&1));
     assert_eq!(per_kind.get(&ReferenceKind::SId), Some(&73));
     assert_eq!(per_kind.get(&ReferenceKind::UnitSId), Some(&18));
-    assert_eq!(per_kind.get(&ReferenceKind::MetaId), Some(&12));
+    assert_eq!(per_kind.get(&ReferenceKind::MetaId), Some(&13));
     assert_eq!(per_basis.get("Checked"), Some(&61));
     assert_eq!(per_basis.get("SpecRule"), Some(&7));
-    assert_eq!(per_basis.get("SpecRequirement"), Some(&35));
+    assert_eq!(per_basis.get("SpecRequirement"), Some(&36));
     assert_eq!(
-        not_rewritten, 16,
+        not_rewritten, 17,
         "The comp chain rows are the only ones not rewritten"
     );
     // Every row that is not rewritten belongs to comp, and every comp chain row is not rewritten.
@@ -1424,6 +1424,16 @@ fn rename_round_trip(path: &str, old: &str, new: &str, expect_listed_not_rewritt
         listed, expect_listed_not_rewritten,
         "{path}: the sites listed but not rewritten"
     );
+    // The value each site reports is the one it holds after the rename (the field contract of
+    // `RenameSite::new`): the new identifier where the rename wrote, the old one where it only
+    // listed the comp chain reference.
+    for site in &sites {
+        assert_eq!(
+            site.new,
+            if site.rewritten { new } else { old },
+            "{path}: every site reports the value it holds after the rename"
+        );
+    }
     assert_eq!(
         before_sites,
         sites
@@ -1778,6 +1788,11 @@ fn the_comp_chain_references_are_listed_not_rewritten() {
     assert!(sites
         .iter()
         .all(|site| site.rewritten || site.attribute.as_deref() == Some("metaIdRef")));
+    // The listing is real, not vacuous: the deletion's chain reference is one of the sites.
+    let listed: Vec<_> = sites.iter().filter(|site| !site.rewritten).collect();
+    assert_eq!(listed.len(), 1, "{listed:#?}");
+    assert_eq!(listed[0].element.tag_name(), "deletion");
+    assert_eq!(listed[0].attribute.as_deref(), Some("metaIdRef"));
     let xml = document.to_xml_string().expect("serialises");
     assert!(xml.contains(r#"metaid="p80_raterule_two""#), "{xml}");
     assert!(xml.contains(r#"comp:metaIdRef="p80_raterule""#), "{xml}");

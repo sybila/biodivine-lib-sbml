@@ -56,13 +56,13 @@
 //! test derives the coverage figures (the row count, the per-package counts, the count of rows
 //! the validator resolves) from the table itself, so the figures below cannot drift:
 //!
-//! The table has **103 rows** at the time of writing: core 23 (21 core-class rows plus the two
-//! MathML `units` rows), `comp` 23, `multi` 18 (17 multi-class rows plus the `ci`
+//! The table has **104 rows** at the time of writing: core 23 (21 core-class rows plus the two
+//! MathML `units` rows), `comp` 24, `multi` 18 (17 multi-class rows plus the `ci`
 //! `multi:speciesReference` row), `layout` 17, `fbc` 7, `distrib` 6, `dyn` 3, `qual` 3,
-//! `groups` 2, `arrays` 1. By kind: 73 `SId`, 18 `UnitSId`, 12 `MetaId`. By basis: 61 rows the
+//! `groups` 2, `arrays` 1. By kind: 73 `SId`, 18 `UnitSId`, 13 `MetaId`. By basis: 61 rows the
 //! validator resolves (`Checked`), 7 that cite a specification rule the crate does not resolve
-//! (`SpecRule`), 35 that state the requirement in words (`SpecRequirement`, the core pairs and
-//! the rows whose rule id this crate's documentation does not cite). 16 rows are not rewritten -
+//! (`SpecRule`), 36 that state the requirement in words (`SpecRequirement`, the core pairs and
+//! the rows whose rule id this crate's documentation does not cite). 17 rows are not rewritten -
 //! all of them the `comp` chain references. The `references::tests` module derives every one of
 //! these figures from the table, so they cannot drift from it.
 //!

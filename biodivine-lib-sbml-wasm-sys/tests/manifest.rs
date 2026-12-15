@@ -1,21 +1,24 @@
-//! The manifest of workbench spec section 5.5 (task A2): the structural contract of
+//! The manifest of workbench spec section 5.5 (tasks A2 and A4): the structural contract of
 //! `sbmlManifest()`, validated the way the workbench consumes it — through the JavaScript values,
 //! not through the Rust rows they are built from.
 //!
 //! The test asserts the schema of section 5.5 (class, package, element with name and namespaces,
-//! attributes with js name, type and per-member package, children, lists), the absence of
-//! `refTargets` anywhere in the document (the reference table is task A4 and the field must not
-//! appear until then), and a few facts the generator reads from the library that a reviewer can
-//! check against the specification: the package origin of an attribute, the values an enumeration
-//! spells, the namespace family of the core identity.
+//! attributes with js name, type and per-member package, children, lists), the reference schema
+//! of task A4 (`refKind` on the table's rows, the `SIdRef` type and the `refTargets` of the
+//! reference attributes — the A2 convention that carried no `refTargets` at all is deliberately
+//! inverted here, and the plain-`SId` side of the convention is still asserted: a value attribute
+//! carries no reference fields), and a few facts the generator reads from the library that a
+//! reviewer can check against the specification: the package origin of an attribute, the values
+//! an enumeration spells, the namespace family of the core identity.
 
 use biodivine_lib_sbml_wasm_sys::generated::manifest::sbml_manifest;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test;
 
-/// The scalar type names the manifest may carry (workbench spec section 5.5).
+/// The scalar type names the manifest may carry (workbench spec section 5.5; `SIdRef` is the
+/// reference `SId` of task A4).
 const SCALAR_TYPES: &[&str] = &[
-    "bool", "double", "u32", "i32", "String", "SId", "MetaId", "SboTerm",
+    "bool", "double", "u32", "i32", "String", "SId", "SIdRef", "MetaId", "SboTerm",
 ];
 
 #[wasm_bindgen_test]
@@ -182,8 +185,10 @@ fn the_manifest_follows_the_schema_of_the_specification() {
         manifest.length(),
         "the class names are unique"
     );
-    // `refTargets` belongs to task A4; until then the field must not appear anywhere.
-    assert_no_ref_targets(&manifest);
+    // Task A4 inverted the A2 convention: the reference attributes now carry the table's
+    // statement (`refKind`, the `SIdRef` type, `refTargets`). The schema walk below asserts the
+    // shape; the positive targets are their own test.
+    assert_reference_schema_is_consistent(&manifest);
     log(&format!(
         "manifest: {} classes, {attribute_count} attributes ({enum_count} enumerations), \
          {child_count} children, {list_count} lists",
@@ -201,7 +206,13 @@ fn the_manifest_keeps_the_package_origins_the_workbench_gates_on() {
         string_field(&compartment, "package").as_deref(),
         Some("core")
     );
-    assert_eq!(string_field(&compartment, "type").as_deref(), Some("SId"));
+    // ...and a reference attribute: task A4 types it `SIdRef` (the A2 convention typed every
+    // SId-valued attribute `SId` until the reference table landed; this assertion is the
+    // deliberate inversion the A2 task planned).
+    assert_eq!(
+        string_field(&compartment, "type").as_deref(),
+        Some("SIdRef")
+    );
     assert_eq!(bool_field(&compartment, "required"), Some(true));
     // ...and `speciesType` comes from the multi package: the origin is what lets the UI hide it
     // when the document does not declare multi (workbench spec section 5.5).
@@ -265,28 +276,248 @@ fn the_manifest_keeps_the_package_origins_the_workbench_gates_on() {
     );
 }
 
-/// Walks every value of the manifest and fails when a `refTargets` key appears anywhere: the
-/// field belongs to task A4, and its early appearance would silently break the convention
-/// `BINDINGS.md` states (every SId-valued attribute is `SId` until the reference table lands).
-fn assert_no_ref_targets(value: &JsValue) {
-    let mut pending = vec![value.clone()];
-    let mut seen = 0usize;
-    while let Some(current) = pending.pop() {
-        seen += 1;
-        assert!(seen < 100_000, "the manifest is not a finite tree");
-        if let Ok(keys) = js_sys::Reflect::own_keys(&current) {
-            for index in 0..keys.length() {
-                let key = keys.get(index).as_string().expect("a property key");
-                assert_ne!(
-                    key, "refTargets",
-                    "`refTargets` is task A4; the field must not appear before it"
-                );
-                if let Ok(child) = js_sys::Reflect::get(&current, &key.into()) {
-                    pending.push(child);
+/// The positive side of task A4: the manifest carries the reference table's targets for the
+/// attributes the table covers, and nothing for the plain value attributes. The assertions are
+/// the acceptance criteria of the task (spec section 5.5): a core `SIdRef` pair, a package
+/// reference, the two schema decisions the table forces (a `UnitSId` row is `SIdRef`-typed and
+/// `refKind` keeps the space; a `None`-targets row omits `refTargets`), and the plain-`SId`
+/// side of the convention the A2 task stated.
+#[wasm_bindgen_test]
+fn the_reference_attributes_carry_the_table_s_targets() {
+    let manifest = sbml_manifest();
+
+    // The acceptance criteria, verbatim: `Species.compartment` may name a `Compartment`.
+    let species = class_entry(&manifest, "Species").expect("Species is a class");
+    let compartment = attribute_entry(&species, "compartment").expect("Species has compartment");
+    assert_eq!(
+        string_field(&compartment, "type").as_deref(),
+        Some("SIdRef")
+    );
+    assert_eq!(
+        string_field(&compartment, "refKind").as_deref(),
+        Some("SId")
+    );
+    assert_targets(&compartment, &["Compartment"]);
+    assert_eq!(
+        string_field(&compartment, "refTargetPackage").as_deref(),
+        Some(""),
+        "the target lives in the core namespace"
+    );
+
+    // `SpeciesReference.species` may name a `Species`.
+    let species_reference =
+        class_entry(&manifest, "SpeciesReference").expect("SpeciesReference is a class");
+    let target = attribute_entry(&species_reference, "species").expect("the species reference");
+    assert_eq!(string_field(&target, "type").as_deref(), Some("SIdRef"));
+    assert_targets(&target, &["Species"]);
+
+    // A package example (qual): the transition input names a qual `QualitativeSpecies`, and the
+    // target's package says which namespace the class lives in.
+    let qual_input = class_entry(&manifest, "QualInput").expect("QualInput is a class");
+    let qualitative = attribute_entry(&qual_input, "qualitativeSpecies").expect("the input");
+    assert_eq!(
+        string_field(&qualitative, "refTargetPackage").as_deref(),
+        Some("qual")
+    );
+    assert_targets(&qualitative, &["QualitativeSpecies"]);
+
+    // And one (fbc): the flux bound names a `Parameter` of the core namespace.
+    let fbc_reaction = class_entry(&manifest, "FbcReaction").expect("FbcReaction is a class");
+    let bound = attribute_entry(&fbc_reaction, "lowerFluxBound").expect("the fbc bound");
+    assert_targets(&bound, &["Parameter"]);
+    assert_eq!(
+        string_field(&bound, "refTargetPackage").as_deref(),
+        Some("")
+    );
+
+    // The first schema decision: a `UnitSId` row whose accessor is `SId`-typed IS `SIdRef`-typed,
+    // and `refKind` keeps the identifier space (the candidates are unit definitions and the
+    // predefined units, not objects).
+    let substance_units =
+        attribute_entry(&species, "substanceUnits").expect("Species has substanceUnits");
+    assert_eq!(
+        string_field(&substance_units, "type").as_deref(),
+        Some("SIdRef")
+    );
+    assert_eq!(
+        string_field(&substance_units, "refKind").as_deref(),
+        Some("UnitSId")
+    );
+    assert_targets(&substance_units, &["UnitDefinition"]);
+
+    // The second schema decision: a row whose targets are `None` (the value may name any object)
+    // omits `refTargets` — the wildcard is the absence of the field — and `refKind` alone marks
+    // the reference. The layout glyph's `metaidRef` is such a row, and it keeps its `MetaId`
+    // type (a `MetaId` reference is not an `SIdRef`).
+    let glyph = class_entry(&manifest, "CompartmentGlyph").expect("CompartmentGlyph is a class");
+    let metaid_ref = attribute_entry(&glyph, "metaidRef").expect("the glyph's metaidRef");
+    assert_eq!(string_field(&metaid_ref, "type").as_deref(), Some("MetaId"));
+    assert_eq!(
+        string_field(&metaid_ref, "refKind").as_deref(),
+        Some("MetaId")
+    );
+    assert!(
+        !has_field(&metaid_ref, "refTargets"),
+        "the wildcard omits `refTargets`"
+    );
+
+    // A `String`-typed row keeps its `String` (the type describes the accessor): the MathML
+    // `sbml:units` of a `cn` is a unit reference like any other.
+    let cn = class_entry(&manifest, "Cn").expect("Cn is a class");
+    let units = attribute_entry(&cn, "units").expect("the cn units");
+    assert_eq!(string_field(&units, "type").as_deref(), Some("String"));
+    assert_eq!(string_field(&units, "refKind").as_deref(), Some("UnitSId"));
+    assert_targets(&units, &["UnitDefinition"]);
+
+    // The plain-`SId` side of the convention the A2 task stated: a value attribute (the
+    // declaration's own `id`) carries no reference fields at all.
+    let compartment_class = class_entry(&manifest, "Compartment").expect("Compartment is a class");
+    let id = attribute_entry(&compartment_class, "id").expect("Compartment has id");
+    assert_eq!(string_field(&id, "type").as_deref(), Some("SId"));
+    assert!(
+        !has_field(&id, "refKind"),
+        "a plain `SId` carries no `refKind`"
+    );
+    assert!(
+        !has_field(&id, "refTargets"),
+        "a plain `SId` carries no `refTargets`"
+    );
+    log("the reference attributes carry the table's targets");
+}
+
+/// Whether the value carries the property at all.
+fn has_field(value: &JsValue, key: &str) -> bool {
+    js_sys::Reflect::has(value, &key.into()).unwrap_or(false)
+}
+
+/// The target list equals the expected class names, element for element.
+fn assert_targets(attribute: &JsValue, expected: &[&str]) {
+    let targets = array_field(attribute, "refTargets")
+        .unwrap_or_else(|| panic!("the attribute carries `refTargets`"));
+    assert_eq!(
+        targets.length() as usize,
+        expected.len(),
+        "the target list is {expected:?}"
+    );
+    for (index, name) in expected.iter().enumerate() {
+        assert_eq!(
+            targets.get(index as u32).as_string().as_deref(),
+            Some(*name),
+            "target {index}"
+        );
+    }
+}
+
+/// Walks every attribute of the manifest and asserts the reference schema of task A4:
+///
+///   * `refKind` is present exactly on the attributes the library's reference table covers, and
+///     its value is one of the three identifier spaces (`SId`, `UnitSId`, `MetaId`);
+///   * an `SIdRef`-typed attribute carries a `refKind` of `SId` or `UnitSId` (the type upgrade
+///     the table's statement produces; a `MetaId` row keeps its `MetaId` type, and a
+///     `String`-typed row keeps its `String`);
+///   * `refTargets` comes with `refTargetPackage` and a non-empty array of non-empty class names
+///     — the table's concrete targets; a row whose targets are `None` adds neither field (the
+///     wildcard is the absence of the field, `refKind` alone marking the reference).
+fn assert_reference_schema_is_consistent(manifest: &js_sys::Array) {
+    let mut reference_count = 0usize;
+    let mut sidref_count = 0usize;
+    let mut targets_count = 0usize;
+    for index in 0..manifest.length() {
+        let entry = manifest.get(index);
+        let class = string_field(&entry, "class").expect("every class has a name");
+        let attributes = array_field(&entry, "attributes").expect("every class has attributes");
+        for attribute_index in 0..attributes.length() {
+            let attribute = attributes.get(attribute_index);
+            let name = string_field(&attribute, "name").unwrap_or_default();
+            let where_ = format!("{class}.{name}");
+            let ref_kind = string_field(&attribute, "refKind");
+            // An absent property reads as `undefined`, which `Reflect::get` reports as `Ok` —
+            // filter it so the absence is the absence.
+            let ref_targets = js_sys::Reflect::get(&attribute, &"refTargets".into())
+                .ok()
+                .filter(|value| !value.is_undefined());
+            let ref_package = string_field(&attribute, "refTargetPackage");
+            let type_ = js_sys::Reflect::get(&attribute, &"type".into())
+                .ok()
+                .and_then(|it| it.as_string());
+            match (&ref_kind, &ref_targets) {
+                (None, None) => {
+                    // Not a reference attribute: it carries no reference fields, and its type is
+                    // never `SIdRef` (a plain `SId` value attribute stays `SId`).
+                    assert_ne!(
+                        type_.as_deref(),
+                        Some("SIdRef"),
+                        "{where_}: an `SIdRef` attribute must carry the table's `refKind`"
+                    );
+                    assert!(
+                        ref_package.is_none(),
+                        "{where_}: `refTargetPackage` without `refTargets`"
+                    );
+                }
+                (None, Some(_)) => {
+                    panic!("{where_}: `refTargets` without the table's `refKind`")
+                }
+                (Some(kind), targets) => {
+                    assert!(
+                        matches!(kind.as_str(), "SId" | "UnitSId" | "MetaId"),
+                        "{where_}: `{kind}` is not an identifier space"
+                    );
+                    reference_count += 1;
+                    match type_.as_deref() {
+                        Some("SIdRef") => {
+                            assert!(
+                                matches!(kind.as_str(), "SId" | "UnitSId"),
+                                "{where_}: an `SIdRef` attribute is not a `MetaId` reference"
+                            );
+                            sidref_count += 1;
+                        }
+                        Some("MetaId") | Some("String") => {}
+                        other => panic!(
+                            "{where_}: a reference attribute's type is `{other:?}`, not a scalar \
+                             of the schema"
+                        ),
+                    }
+                    match targets {
+                        Some(targets) => {
+                            let list = targets
+                                .dyn_ref::<js_sys::Array>()
+                                .unwrap_or_else(|| panic!("{where_}: `refTargets` is an array"));
+                            assert!(
+                                list.length() > 0,
+                                "{where_}: `refTargets` is not empty (the wildcard omits it)"
+                            );
+                            for target_index in 0..list.length() {
+                                let target = list.get(target_index);
+                                let target = target.as_string().unwrap_or_else(|| {
+                                    panic!("{where_}: every target is a class name")
+                                });
+                                assert!(!target.is_empty(), "{where_}: the target is not empty");
+                            }
+                            assert!(
+                                ref_package.is_some(),
+                                "{where_}: `refTargets` comes with `refTargetPackage`"
+                            );
+                            targets_count += 1;
+                        }
+                        None => assert!(
+                            ref_package.is_none(),
+                            "{where_}: `refTargetPackage` without `refTargets`"
+                        ),
+                    }
                 }
             }
         }
     }
+    assert!(
+        reference_count > 85,
+        "the table's reference attributes are marked (found {reference_count})"
+    );
+    assert!(sidref_count > 55, "the `SId` references are `SIdRef`-typed");
+    assert!(targets_count > 55, "the concrete targets are stated");
+    log(&format!(
+        "reference schema: {reference_count} reference attributes ({sidref_count} `SIdRef`, \
+         {targets_count} with concrete targets)"
+    ));
 }
 
 /// One class entry of the manifest, by class name.

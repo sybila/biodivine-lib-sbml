@@ -45,8 +45,10 @@ and the members this generator cannot express yet are listed by
 
 The classes of workbench spec section 5.3 and 5.4 are hand-written, not generated:
 `SbmlDocument` (`src/document.rs`), `SbmlIssue` / `RuleInfo` / `rules()`
-(`src/validation.rs`), the generic `XmlElement` (`src/element.rs`) and the `MathNode`
-tree (`src/math.rs`). The list classes are generated from one macro (`src/list.rs`).
+(`src/validation.rs`), the generic `XmlElement` (`src/element.rs`), the `MathNode`
+tree (`src/math.rs`) and the references bridge of `SbmlDocument`
+(`src/references.rs`, task A4). The list classes are generated from one macro
+(`src/list.rs`).
 
 ## The infix bridge (task A3)
 
@@ -116,6 +118,63 @@ generated `Cn` class carries the read/write `units` member (`getUnits` / `setUni
 `clearUnits`; the write produces the prefixed `sbml:units` spelling, which is what the
 specification requires).
 
+## The references bridge (task A4)
+
+`SbmlDocument.referencesTo(sid)`, `referencesToMetaid(metaid)`, `renameSid(old, new)`
+and `renameMetaid(old, new)` are the workbench's window on the library's `references`
+module (spec section 6.2). They call `references_to` / `references_to_metaid` /
+`rename_sid` / `rename_metaid` directly and answer plain JavaScript objects — the layer
+ships no wasm objects to the UI (spec section 4.4), and an exported class does not
+implement `JsCast`, so a class instance could not ride inside a plain object anyway.
+
+A **reference site** (`referencesTo`, `referencesToMetaid`):
+
+```jsonc
+{
+  "kind": "attribute",        // or "mathIdentifier": the text of a MathML <ci> element
+  "class": "speciesReference",  // the local tag name of the carrying element
+  "classNamespace": "…",        // the namespace URL of the carrying element
+  "attribute": "species",      // the attribute's local name, or null for a <ci> text site
+  "attributeNamespace": null,   // the attribute's namespace URL, or null
+  "refKind": "SId",           // "SId" | "UnitSId" | "MetaId"; null for a <ci> text site
+  "path": "sbml/model[0]/…",  // the structural path (spec section 4.4)
+  "nodeId": "…",             // the live node id (the handle's fast half)
+  "value": "species_7"        // the value as the document writes it
+}
+```
+
+A **rename site** (`renameSid`, `renameMetaid`) carries what the rename did instead:
+
+```jsonc
+{
+  "kind": "declaration",      // or "attribute" | "mathIdentifier"
+  "class": "parameter", "classNamespace": "…", "attribute": "id",
+  "path": "…", "nodeId": "…",
+  "old": "p80", "new": "zzP80",
+  "rewritten": true            // false: the comp chain reference the v1 rename lists
+                                   // but does not write (its value resolves in a
+                                   // submodel's namespace)
+}
+```
+
+The rename sites carry no `attributeNamespace` or `refKind` (the library's
+`RenameSite` reports the attribute's local name but not its namespace, and the bridge
+does not re-derive either), and the reference sites no `old`/`new`/`rewritten`. A site
+with `rewritten: false` keeps `new` equal to `old`: it reports the value the site holds
+after the rename, which for a listed-but-not-rewritten site is the old one.
+
+A **refused rename** throws the layer's structured error: an `Error` whose `name` is
+`SbmlValueError` and whose `rename` field is `{ kind, value, message }`, `kind` one of
+"invalidNewId", "alreadyTaken" or "unknown" — the rename dialog distinguishes the
+three refusal states from the marker alone, without parsing the message (`message` is
+the identifier type's syntax message, present for "invalidNewId" only). A refusal
+writes nothing: the library checks before it writes.
+
+A document without a `<model>` element has no references: the scans answer an empty
+array and a rename refuses. Cost: both families walk the model's subtree (and the
+`comp` model-definitions subtree) once per call — under a millisecond on the 320 KB
+cholesterol fixture; the workbench calls them on user action, never per keystroke.
+
 ## The manifest and the dispatch table (task A2)
 
 `sbmlManifest()` (generated `src/generated/manifest.rs`) returns one object per
@@ -132,10 +191,15 @@ generated class, in the schema of workbench spec section 5.5:
     "xsiType": null            // the `xsi:type` the class is told apart by, when there is one
   },
   "attributes": [
-    { "name": "compartment", "js": "compartment", "type": "SId", "required": true,
-      "package": "core" },
-    { "name": "speciesType", "js": "speciesType", "type": "SId", "required": false,
-      "package": "multi" }    // the origin: this attribute comes from the multi package
+    { "name": "compartment", "js": "compartment", "type": "SIdRef", "required": true,
+      "package": "core", "refKind": "SId", "refTargets": ["Compartment"],
+      "refTargetPackage": "" }   // a reference attribute (task A4): the table row's
+                                    // targets, resolved to manifest class names
+    { "name": "speciesType", "js": "speciesType", "type": "SIdRef", "required": false,
+      "package": "multi", "refKind": "SId", "refTargets": ["SpeciesType"],
+      "refTargetPackage": "multi" }  // the origin: this attribute comes from the multi
+    { "name": "initialAmount", "js": "initialAmount", "type": "double", "required": false,
+      "package": "core" }         // a plain value: no refKind, no refTargets
     // an enumeration: { "type": { "type": "enum", "name": "Sign", "values": ["…"] } }
   ],
   "children": [ { "name": "kineticLaw", "class": "KineticLaw", "package": "core",
@@ -159,12 +223,28 @@ The conventions the workbench manifest consumers must honour:
   plus `mathml` for the MathML element layer — `mathml` is not an SBML package, so a
   consumer gates only the SBML names on package declarations and shows `mathml` members
   unconditionally.
-* **`SIdRef` is deferred to task A4.** Section 5.5 distinguishes an `SId` attribute that
-  is a reference (`SIdRef`, with `refTargets`) from one that is not; the reference table
-  is the library's `references` module (spec section 6.2, task B2/A4). Until it lands,
-  **every SId-valued attribute is typed `SId` and no entry carries `refTargets`** — the
-  field is absent, not null. A4 upgrades reference attributes to `SIdRef` and adds
-  `refTargets`; consumers must treat a plain `SId` as "possibly a reference" until then.
+* **Reference attributes are marked from the library's reference table** (task A4). An
+  attribute whose (element tag, attribute name) pair is a row of the library's
+  `references` table (spec section 6.2) carries a `refKind` — `"SId"`, `"UnitSId"` or
+  `"MetaId"`, the identifier space the value lives in — and the `SId`-typed rows whose
+  kind is not `MetaId` are typed `"SIdRef"` (spec section 5.5's distinction between a
+  reference `SId` and a value one). The two schema decisions the table forces:
+  **a `UnitSId` row whose accessor is `SId`-typed IS `SIdRef`-typed** — the table says
+  the value is a reference, and `refKind` keeps the identifier space, so a consumer
+  knows the candidates come from the unit definitions and the predefined units rather
+  than from the objects; and **a row whose `targets` are `None` (the value may name any
+  object) adds no `refTargets`** — the wildcard is the absence of the field, consistent
+  with the absent-not-null convention of this file; `refKind` alone marks such a
+  reference. A `MetaId` row keeps its `MetaId` type and a `String`-typed row (the
+  `distrib` units, the MathML `sbml:units`) keeps its `String`: the type describes the
+  accessor, and `refKind` marks the reference either way.
+* **`refTargets` are manifest class names**, resolved at run time from the table's target
+  tags: among the classes whose identity recognizes the tag in the row's `targetPackage
+  ` (reported as `refTargetPackage`, `""` for the core namespace), the resolution prefers
+  the class whose name is the tag capitalised — which tells `Species` from `FbcSpecies`
+  when the target is the core class — and answers the tag itself when no class matches.
+  The lookup is `biodivine_lib_sbml::references::find_entry` **at run time**: the table
+  is the single source, so a table change moves the manifest without a regeneration.
 * **`element.namespaces`** is resolved from the library's own tables: the core identity
   spans every published SBML root namespace (`SBML_ROOT_NAMESPACES`), a package identity
   spans every published version URL of that package (`package_urls_of`), MathML is the

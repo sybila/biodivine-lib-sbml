@@ -26,11 +26,17 @@
 //! the enumeration values from the `Display` implementation or the `strum` attributes.
 //! A fact the generator cannot read fails the run.
 //!
-//! **`refTargets` is deliberately absent**: the reference table that distinguishes an
-//! `SId` attribute that is a reference (`SIdRef`) from one that is not is task A4 (the
-//! library's `references` module, workbench spec section 6.2). Until then every
-//! SId-valued attribute is typed `SId`, and this crate's `BINDINGS.md` records the
-//! convention A4 must honour.
+//! The reference attributes are marked at run time from the library's own reference
+//! table (the `references` module, workbench spec section 6.2, task A4): every
+//! attribute whose (element tag, attribute name) pair is a row of the table carries a
+//! `refKind` (the identifier space: `SId`, `UnitSId` or `MetaId`), and the `SId`-typed
+//! rows whose kind is not `MetaId` are typed `SIdRef`. A row whose targets are
+//! concrete adds `refTargets` — the manifest class names the value may name — with the
+//! `refTargetPackage` they live in; a row whose targets are `None` (the value may name
+//! any object) adds nothing more, so `refKind` alone marks the reference. The lookup is
+//! `biodivine_lib_sbml::references::find_entry` at run time: the table is the single
+//! source, and a table change moves the manifest without a regeneration. The schema is
+//! stated in this crate's `BINDINGS.md`.
 
 use wasm_bindgen::prelude::*;
 
@@ -12376,12 +12382,46 @@ fn set(object: &js_sys::Object, key: &str, value: &JsValue) {
     js_sys::Reflect::set(&object.into(), &key.into(), value).ok();
 }
 
+/// The manifest class a reference target names (task A4).
+///
+/// The library's reference table states target tags and the package namespace
+/// they live in; the manifest names classes. The resolution prefers, among
+/// the classes whose identity recognizes the tag in the target's package,
+/// the one whose name is the tag capitalised — the convention every generated
+/// class follows, which tells `Species` from `FbcSpecies` when the target is
+/// the core class. An ambiguous or missing candidate answers the tag itself,
+/// which is what a consumer can always act on.
+fn ref_target_class(tag: &str, package: &str) -> String {
+    let wanted = if package.is_empty() { "core" } else { package };
+    let canonical: String = {
+        let mut characters = tag.chars();
+        match characters.next() {
+            Some(first) => first.to_uppercase().collect::<String>() + characters.as_str(),
+            None => String::new(),
+        }
+    };
+    let candidates: Vec<&str> = MANIFEST
+        .iter()
+        .filter(|row| row.package == wanted && row.element.names.contains(&tag))
+        .map(|row| row.class)
+        .collect();
+    if let Some(exact) = candidates.iter().find(|class| **class == canonical) {
+        return (*exact).to_string();
+    }
+    match candidates.as_slice() {
+        [only] => (*only).to_string(),
+        _ => tag.to_string(),
+    }
+}
+
 /// The manifest of the layer, as an array of class objects (generated).
 ///
 /// The schema is workbench spec section 5.5. Every entry carries the package
 /// of origin, so a consumer shows package attributes only when the document
-/// declares that package; `refTargets` arrives with task A4 and is absent
-/// until then.
+/// declares that package. A reference attribute carries `refKind`, and the
+/// `SId`-typed reference attributes carry the `SIdRef` type and (when the
+/// table states concrete targets) `refTargets` with `refTargetPackage`; the
+/// lookup is the library's reference table at run time (task A4).
 #[wasm_bindgen(js_name = sbmlManifest)]
 pub fn sbml_manifest() -> js_sys::Array {
     let array = js_sys::Array::new();
@@ -12412,11 +12452,36 @@ pub fn sbml_manifest() -> js_sys::Array {
         set(&class, "element", &element.into());
         let attributes = js_sys::Array::new();
         for attribute in row.attributes {
+            // The row of the library's reference table this attribute is,
+            // when it is one (task A4): the key the table is indexed by is
+            // the (element tag, attribute name) pair, so every name the
+            // class recognizes is a candidate.
+            let reference =
+                row.element.names.iter().find_map(|tag| {
+                    biodivine_lib_sbml::references::find_entry(tag, attribute.name)
+                });
             let entry = js_sys::Object::new();
             set(&entry, "name", &JsValue::from_str(attribute.name));
             set(&entry, "js", &JsValue::from_str(attribute.js));
             let type_ = match &attribute.type_ {
-                ManifestType::Plain(name) => JsValue::from_str(name),
+                // A reference attribute is typed `SIdRef` (spec section 5.5):
+                // the accessor's own type (`SId`) upgraded by the table's
+                // statement that the value is a reference. A `MetaId` row
+                // keeps its `MetaId` type, and a `String`-typed row (the
+                // `distrib` units, the MathML `sbml:units`) keeps its
+                // `String`: the type describes the accessor, and `refKind`
+                // marks the reference either way.
+                ManifestType::Plain(name) => match (reference, *name) {
+                    (Some(row_entry), "SId")
+                        if !matches!(
+                            row_entry.kind,
+                            biodivine_lib_sbml::references::ReferenceKind::MetaId,
+                        ) =>
+                    {
+                        JsValue::from_str("SIdRef")
+                    }
+                    (_, name) => JsValue::from_str(name),
+                },
                 ManifestType::Enum(name, values) => {
                     let object = js_sys::Object::new();
                     set(&object, "type", &JsValue::from_str("enum"));
@@ -12432,6 +12497,35 @@ pub fn sbml_manifest() -> js_sys::Array {
             set(&entry, "type", &type_);
             set(&entry, "required", &JsValue::from_bool(attribute.required));
             set(&entry, "package", &JsValue::from_str(attribute.package));
+            if let Some(reference) = reference {
+                set(
+                    &entry,
+                    "refKind",
+                    &JsValue::from_str(match reference.kind {
+                        biodivine_lib_sbml::references::ReferenceKind::SId => "SId",
+                        biodivine_lib_sbml::references::ReferenceKind::UnitSId => "UnitSId",
+                        biodivine_lib_sbml::references::ReferenceKind::MetaId => "MetaId",
+                    }),
+                );
+                // The concrete targets, when the table states them: a row
+                // whose targets are `None` asks only that the value name
+                // some object, and `refKind` alone marks the reference.
+                if let Some(targets) = reference.targets {
+                    let list = js_sys::Array::new();
+                    for tag in targets {
+                        list.push(&JsValue::from_str(&ref_target_class(
+                            tag,
+                            reference.target_package,
+                        )));
+                    }
+                    set(&entry, "refTargets", &list.into());
+                    set(
+                        &entry,
+                        "refTargetPackage",
+                        &JsValue::from_str(reference.target_package),
+                    );
+                }
+            }
             attributes.push(&entry.into());
         }
         set(&class, "attributes", &attributes.into());
