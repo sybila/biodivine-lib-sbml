@@ -64,7 +64,7 @@ use crate::xml::XmlElement;
 /// unique across the unit definitions and the predefined units (core rules `10302` and `10311`).
 /// [`rename_sid`](super::rename_sid) renames within the first and the last, and
 /// [`rename_metaid`](super::rename_metaid) within the second; the spaces do not mix.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ReferenceKind {
     /// The value is an `SId` (or a package identifier of the model's `SId` namespace).
     SId,

@@ -15,7 +15,8 @@
 //!    [`find_entry`](table::find_entry) answers "what may `Species.compartment` name", and the
 //!    answer's `targets` is the `refTargets` list.
 //!  * [`references_to`] and [`references_to_metaid`] - the scan: every site of a model that
-//!    refers to one identifier, including the `<ci>` occurrences in formulas and the
+//!    refers to one identifier, including the `<ci>` occurrences in formulas, the objects of the
+//!    composition package's model definitions (siblings of the `<model>` element) and the
 //!    composition references of the `comp` package that live in the same model.
 //!  * [`rename_sid`] and [`rename_metaid`] - the rename: change a declaration and every
 //!    reference to it in one call, or none of them.

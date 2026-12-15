@@ -1,7 +1,10 @@
 //! The scan: every site in a model that refers to one identifier.
 //!
 //! [`references_to`] walks the model's subtree in document order - the `<model>` element itself
-//! and its descendants, with the content of `notes` and `annotation` left out, because that
+//! and its descendants, plus the `<comp:listOfModelDefinitions>` subtree when the document
+//! declares the composition package (a model definition is a sibling of the `<model>` element,
+//! and its objects are part of the same document) - with the content of `notes` and `annotation`
+//! left out, because that
 //! content is XML of another vocabulary and an element or an attribute spelled like a model
 //! object there is not one (the same reading the validation passes take) - and answers with every
 //! place whose value is the identifier:
@@ -68,7 +71,10 @@ pub struct ReferenceSite {
 ///
 /// The sites are the reference attributes of the [table](super::table) whose value is `sid` -
 /// `SId` and unit-identifier references, in every package the table covers - and the `ci`
-/// elements of the model's formulas whose trimmed text is `sid`. The declaration of `sid` (the
+/// elements of the model's formulas whose trimmed text is `sid`. The walk covers the model's
+/// subtree and, when the document declares the composition package, its
+/// `<comp:listOfModelDefinitions>` subtree (the model definitions are siblings of the `<model>`
+/// element, and their objects are part of the same document). The declaration of `sid` (the
 /// `id` attribute that holds it) is not a site; use the element's own `id` property for that.
 ///
 /// The values in the content of `notes` and `annotation` are not sites: that content is XML of
@@ -164,10 +170,33 @@ impl Site {
 
 /// The model element and its descendants in document order, with the content of `notes` and
 /// `annotation` left out.
+///
+/// The walk covers the `<comp:listOfModelDefinitions>` subtree as well, when the document has
+/// one: a model definition is a sibling of the `<model>` element under the `<sbml>` root, and
+/// its parameters, rules and formulas are objects of the same document whose references and
+/// declarations a rename has to see. The references *inside* a model definition that point back
+/// at the model (the composition's conversion factors, for one) are sites like any other; the
+/// chain references of the `comp` package are rows of the table the rename lists without
+/// rewriting, wherever they sit.
 pub(crate) fn walk_model(model: &Model) -> Vec<XmlElement> {
     let root = model.xml_element();
     let mut elements = vec![root.clone()];
     elements.extend(root.recursive_child_elements_outside_payload());
+    // The model definitions of the composition package, when the document declares it.
+    if let Some(sbml) = root.parent() {
+        for child in sbml.child_elements() {
+            let is_model_definitions = child.tag_name() == "listOfModelDefinitions"
+                && crate::constants::namespaces::is_package_namespace_of(
+                    &child.namespace_url(),
+                    "comp",
+                );
+            if is_model_definitions {
+                let descendants = child.recursive_child_elements_outside_payload();
+                elements.push(child.clone());
+                elements.extend(descendants);
+            }
+        }
+    }
     elements
 }
 

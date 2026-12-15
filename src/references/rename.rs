@@ -426,7 +426,7 @@ fn qualified_name_of(element: &XmlElement, local: &str) -> QualifiedName {
 fn rewrite_ci_text(element: &XmlElement, new: &str) {
     let text = element.text_content();
     let prefix = &text[..text.len() - text.trim_start().len()];
-    let suffix = &text[text.len() - text.trim_end().len()..];
+    let suffix = &text[text.trim_end().len()..];
     // A `ci` text is an identifier: SId and MetaId syntax is XML-safe, so the write cannot hit
     // the panic of `set_text_content`.
     element.set_text_content(&format!("{prefix}{new}{suffix}"));
