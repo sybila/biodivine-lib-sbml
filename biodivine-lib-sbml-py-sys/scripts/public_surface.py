@@ -674,6 +674,22 @@ RULES: list[Rule] = [
         lambda item: item.impl_trait.startswith("@biodivine"),
     ),
     Rule(
+        "infix-formula",
+        "the `math::infix` formula text surface",
+        "not bound",
+        "-",
+        "The printer and the parser of the libSBML Level 3 formula subset (workbench spec "
+        "section 6.1, task B1). Their consumer is the WASM bindings of the SBML Workbench (task "
+        "A3, which hand-writes the bridge per spec section 5.3), not the Python layer: binding "
+        "`parse` needs the `Document` handle plumbing of the constructor family and a shape for "
+        "`Result<MathNode, Vec<InfixError>>` in `gen_wrappers.py`, and binding `print` needs one "
+        "for `PrintedFormula`; this change set classifies the whole surface not bound with this "
+        "reason until a Python task adds those shapes. No capability is lost for a Python caller "
+        "today: the typed tree (`MathNode`) is bound, and the text form is an editor convenience.",
+        lambda item: item.path == "math::infix"
+        or item.path.startswith("math::infix::"),
+    ),
+    Rule(
         "document",
         "`Sbml` and its members",
         "bound",
