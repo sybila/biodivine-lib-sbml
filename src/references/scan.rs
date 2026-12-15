@@ -9,7 +9,7 @@
 //! object there is not one (the same reading the validation passes take) - and answers with every
 //! place whose value is the identifier:
 //!
-//!  * the reference attributes of the [table](super::table), matched on the local tag name of the
+//!  * the reference attributes of the [table], matched on the local tag name of the
 //!    carrying element, its namespace, and the local name and namespace of the attribute, so the
 //!    document's prefix bindings do not matter;
 //!  * the text of every MathML `ci` element, trimmed: a formula refers to an identifier through
@@ -69,7 +69,7 @@ pub struct ReferenceSite {
 
 /// Every site of `model` that refers to the identifier `sid`, in document order.
 ///
-/// The sites are the reference attributes of the [table](super::table) whose value is `sid` -
+/// The sites are the reference attributes of the [table] whose value is `sid` -
 /// `SId` and unit-identifier references, in every package the table covers - and the `ci`
 /// elements of the model's formulas whose trimmed text is `sid`. The walk covers the model's
 /// subtree and, when the document declares the composition package, its
@@ -120,7 +120,7 @@ pub fn references_to(model: &Model, sid: &str) -> Vec<ReferenceSite> {
 
 /// Every site of `model` that refers to the `metaid` value `metaid`, in document order.
 ///
-/// The sites are the `metaidRef` attributes of the [table](super::table) whose value is `metaid`:
+/// The sites are the `metaidRef` attributes of the [table] whose value is `metaid`:
 /// the layout glyphs' `layout:metaidRef`, the groups member's `groups:metaIdRef` and the dyn
 /// element's `dyn:metaIdRef`. The `comp` chain references are sites too (they are rows of the
 /// table); the rename functions do not rewrite them, and the module page of [`super`] states the

@@ -2,8 +2,8 @@
 //!
 //! A row says that the attribute of one class holds the identifier (or `metaid`) of an object of
 //! the classes the specification permits, which class namespace both sides live in, whether the
-//! crate's validator resolves the attribute under a rule of its own, and whether [`rename_sid`]
-//! and [`rename_metaid`](super::rename_metaid) rewrite the attribute when they rename an
+//! crate's validator resolves the attribute under a rule of its own, and whether [`crate::references::rename::rename_sid`]
+//! and [`crate::references::rename::rename_metaid`] rewrite the attribute when they rename an
 //! identifier. The table is data: it adds no behaviour, and the two functions of this module are
 //! its only consumers inside the crate. The rows are ordered by package (core first, then the
 //! packages alphabetically), and within a package by class.
@@ -11,7 +11,7 @@
 //! # How the table was reconciled with the validator
 //!
 //! The crate's validator resolves references in a handful of packages, each with its own shape:
-//! the [`check_reference`](crate::validation) family (Qualitative Models, Layout, Flux Balance
+//! the `check_reference` family of `crate::validation` (Qualitative Models, Layout, Flux Balance
 //! Constraints), the distributions pass, the dynamic-structures pass, the Multi pass and the
 //! Arrays pass. None of them publishes its pairs as data, so a table built by reading the checks
 //! would be a second source of truth that nothing reconciles. This table therefore **cites its
@@ -19,7 +19,7 @@
 //!
 //!  * [`ReferenceBasis::Checked`] names the rule ids under which the crate's validator resolves
 //!    the reference. Every such id is in the crate's rule table
-//!    ([`RuleSet::CORE`](crate::validation::RuleSet::CORE)), and the agreement test of
+//!    ([`crate::validation::RuleSet::CORE`]), and the agreement test of
 //!    `references::tests` proves, per row, that a document whose reference does not resolve is
 //!    reported under the cited id and a document whose reference resolves to a permitted target
 //!    is not - the table and the validator cannot drift apart without failing that test.
@@ -78,12 +78,12 @@ pub enum ReferenceKind {
 /// Where a row's requirement comes from, and whether the crate's validator resolves it.
 ///
 /// The agreement test of `references::tests` is the reconciliation this enum feeds: every
-/// [`Checked`](ReferenceBasis::Checked) rule id must be in the crate's rule table, and a document
+/// [`ReferenceBasis::Checked`] rule id must be in the crate's rule table, and a document
 /// that breaks the reference must be reported under it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReferenceBasis {
     /// The crate's validator resolves the reference under these rule ids; the ids are in
-    /// [`RuleSet::CORE`](crate::validation::RuleSet::CORE).
+    /// [`crate::validation::RuleSet::CORE`].
     Checked(&'static [&'static str]),
     /// The specification states the reference under this rule id, and the crate's validator does
     /// not resolve it. The id is one the crate's own documentation cites; it is not necessarily

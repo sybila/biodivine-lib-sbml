@@ -5,20 +5,20 @@
 //! it draws, and a composition names the objects a submodel replaces. This module is the crate's
 //! statement about those references in one place:
 //!
-//!  * [`REFERENCE_TABLE`] and [`find_entry`] - the static table: one row per reference attribute
+//!  * [`crate::references::table::REFERENCE_TABLE`] and [`crate::references::table::find_entry`] - the static table: one row per reference attribute
 //!    of the typed object model, saying what the attribute may name and who says so. The table
 //!    is derived from, and reconciled with, the validator's own reference checks: every row that
 //!    the crate's validator resolves cites the rule ids it is resolved under, and the module's
 //!    agreement test proves per row that a document breaking the reference is reported under the
 //!    cited id and a document keeping it is not. The table is what the WASM binding layer's
 //!    manifest reads for its `refTargets` (workbench task A4):
-//!    [`find_entry`](table::find_entry) answers "what may `Species.compartment` name", and the
+//!    [`crate::references::table::find_entry`] answers "what may `Species.compartment` name", and the
 //!    answer's `targets` is the `refTargets` list.
-//!  * [`references_to`] and [`references_to_metaid`] - the scan: every site of a model that
+//!  * [`crate::references::scan::references_to`] and [`crate::references::scan::references_to_metaid`] - the scan: every site of a model that
 //!    refers to one identifier, including the `<ci>` occurrences in formulas, the objects of the
 //!    composition package's model definitions (siblings of the `<model>` element) and the
 //!    composition references of the `comp` package that live in the same model.
-//!  * [`rename_sid`] and [`rename_metaid`] - the rename: change a declaration and every
+//!  * [`crate::references::rename::rename_sid`] and [`crate::references::rename::rename_metaid`] - the rename: change a declaration and every
 //!    reference to it in one call, or none of them.
 //!
 //! # How the table was reconciled with the validator
@@ -28,11 +28,11 @@
 //! packages, the distributions pass, the dynamic-structures pass, the Multi pass, and the
 //! Arrays pass (which resolves the core `SIdRef` pairs the specification's `arrays-20114` names).
 //! None of them publishes its pairs as data. The table therefore does not try to be generated
-//! from the validator; it **cites its basis per row** ([`ReferenceBasis`]) and the agreement test
+//! from the validator; it **cites its basis per row** ([`crate::references::table::ReferenceBasis`]) and the agreement test
 //! of this module's `tests` holds the two together:
 //!
-//!  * a [`ReferenceBasis::Checked`] row names the rule ids under which the crate resolves the
-//!    reference. The test asserts every such id is in [`RuleSet::CORE`](crate::validation::RuleSet::CORE),
+//!  * a [`crate::references::table::ReferenceBasis::Checked`] row names the rule ids under which the crate resolves the
+//!    reference. The test asserts every such id is in [`crate::validation::RuleSet::CORE`],
 //!    and for each package family it builds a document that breaks every reference of the family
 //!    and one that keeps them, and asserts the cited rules fire and do not fire - so a row whose
 //!    validator counterpart moved or disappeared fails the test;
@@ -42,8 +42,8 @@
 //!    rows beyond that list (`modifierSpeciesReference`, the `conversionFactor` pairs, the
 //!    `reaction` `compartment` of Level 2, the unit-identifier references) are the table's own
 //!    statements, with their basis in the crate's documentation or in the specification;
-//!  * a [`ReferenceBasis::SpecRule`] row cites the specification rule whose sentence states the
-//!    reference without the crate resolving it, and a [`ReferenceBasis::SpecRequirement`] row
+//!  * a [`crate::references::table::ReferenceBasis::SpecRule`] row cites the specification rule whose sentence states the
+//!    reference without the crate resolving it, and a [`crate::references::table::ReferenceBasis::SpecRequirement`] row
 //!    states the requirement in words (the core pairs: their rule ids are among the core rules
 //!    the crate lists as missing, and this crate carries no specification checkout to confirm
 //!    an id against, so no id is cited).
@@ -82,8 +82,8 @@
 //!  * **the `comp` chain references** (`comp:portRef`, `comp:idRef`, `comp:unitRef`,
 //!    `comp:metaIdRef` on `sBaseRef`, `port`, `deletion`, `replacedElement` and `replacedBy`)
 //!    are rows with `rewritten: false`. Their values resolve in the namespace of the referenced
-//!    *submodel* rather than in the enclosing model, so [`rename_sid`] and [`rename_metaid`]
-//!    **list** them when they match the renamed identifier and **do not rewrite** them. This is
+//!    *submodel* rather than in the enclosing model, so [`crate::references::rename::rename_sid`] and
+//!    [`crate::references::rename::rename_metaid`] **list** them when they match the renamed identifier and **do not rewrite** them. This is
 //!    the version 1 scope: cross-submodel reference chains are listed, not rewritten. The
 //!    references whose target lives in the enclosing model (`comp:submodelRef`,
 //!    `comp:modelRef`, `comp:deletion`, `comp:conversionFactor`,
@@ -107,11 +107,11 @@
 //!
 //! # The `ci` text of a flagged formula
 //!
-//! The infix text layer ([`math::infix`](crate::math::infix)) flags formulas whose text form
+//! The infix text layer ([`crate::math::infix`]) flags formulas whose text form
 //! cannot carry everything the document holds (a `semantics` wrapper, a distribution `csymbol`,
 //! a `ci` that carries `multi:` attributes). Those flags are about the **text form** of a
 //! formula, not about the identity of what it names: the text of a `<ci>` element is the
-//! identifier, and rewriting it cannot lose MathML structure. [`rename_sid`] therefore rewrites
+//! identifier, and rewriting it cannot lose MathML structure. [`crate::references::rename::rename_sid`] therefore rewrites
 //! `ci` text in every formula, flagged or not, and the `multi:speciesReference` attribute of a
 //! flagged `ci` is a row of the table (resolved under `multi-10202`) that the rename rewrites
 //! like any other. The test of this module proves it on the fixture that carries those `ci`

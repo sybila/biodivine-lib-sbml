@@ -871,3 +871,53 @@ rendering exists) and drops the verdict, so the consumer offers the raw XML view
 pretending the text is editable. The property test pins the two categories over every `<math>` of
 `test-inputs/` (235 formulas: 226 lossless, 9 flagged at this commit), so a formula that moves
 category fails the suite instead of being skipped silently.
+
+## D21 - The reference table cites its basis, and the rename collects before it writes
+
+The `references` module states the crate's reference surface in one place: a static table of the
+reference attributes of the typed object model, a scan that finds every site naming an identifier,
+and a rename that moves a declaration and its references in one call. Four decisions shape it, and
+the module page states each of them where a caller meets it.
+
+**The table cites its basis per row; the agreement test holds the two sources together.** The
+crate's validator resolves references in six places, each with its own shape, and none of them
+publishes its pairs as data. Generating the table from the validator would mean refactoring six
+call sites into one shared data structure - a change to the validation layer that the workbench
+task does not own - so the table is data of its own, and every row cites its basis: the rule ids
+the crate resolves the reference under (`Checked`), a specification rule the crate does not resolve
+(`SpecRule`), or the requirement in words (`SpecRequirement`, the core pairs, whose rule ids are
+among the missing ones and cannot be confirmed without a specification checkout). The agreement
+test states the validator's reference checks as data too - each row citing the source that
+resolves it - and asserts the two agree in both directions, pair for pair and target for target;
+per package family, a broken and a kept document prove the cited rules fire and do not. A table row
+whose validator counterpart moved or disappeared, or a validator check the table does not state,
+fails that test.
+
+**Three identifier spaces, and the rename stays inside one.** An `SId`, a `metaid` and a unit
+identifier live in three uniqueness spaces (rules 10301, 10307 and 10302/10311), and
+`rename_sid`/`rename_metaid` rename within one: a unit declaration's rename rewrites the unit
+references and refuses a predefined unit name; an `SId` rename does not count unit identifiers as
+taken, and a `metaid` rename reads every `metaid` of the model. The alternative - one space for
+everything - would refuse renames the specification permits (a species named like a unit
+definition) and allow ones it forbids.
+
+**The `comp` chain references are listed, not rewritten.** The values of `comp:portRef`,
+`comp:idRef`, `comp:unitRef` and `comp:metaIdRef` on the five pointing classes resolve in the
+namespace of the referenced *submodel*, not in the enclosing model. Rewriting a model-level
+identifier there would be a guess, so the table marks those rows `rewritten: false`: the scan
+lists them when they spell the renamed value, and the rename returns them with the flag, leaving
+the document alone. The references whose target lives in the enclosing model (`comp:submodelRef`,
+`comp:modelRef`, `comp:deletion`, the conversion factors) are rewritten like any other. This is
+the version 1 scope; a version 2 would resolve the chain through `Sbml::model_definitions`.
+
+**The rename collects and checks before it writes, and the `ci` text of a flagged formula is
+rewritten.** Every refusal (an invalid new value, a taken value, an unknown old value) happens
+before any write, so a failed call leaves the document byte-identical; the writes themselves
+cannot fail (the attribute names are attributes the document carries, the values passed the
+identifier type's syntax check). The infix text layer flags formulas whose *text form* cannot
+carry everything the document holds; that flag is about the text, not about the identity of what a
+formula names, so `rename_sid` rewrites the text of every `ci` element - flagged or not, whitespace
+around it preserved - and the `multi:speciesReference` attribute of a flagged `ci` is a table row
+like any other. The alternative - refusing the rename when any site sits in a flagged formula -
+would make a model with one distribution `csymbol` unrenamable for a reason that has nothing to do
+with the identifier being moved.
