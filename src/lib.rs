@@ -217,7 +217,7 @@ pub mod xml;
 /// cannot share it.
 pub use crate::documentation::{design, package_coverage, rule_coverage, specification};
 
-/// The rules this crate reports: their ids, kinds, severities and summaries, and the
+/// The rules this crate reports: their ids, kinds, packages, severities and summaries, and the
 /// [`SbmlIssue`] a failed check produces.
 mod validation;
 pub use validation::{RuleDescriptor, RuleKind, RuleSet, SbmlIssue, SbmlIssueSeverity};

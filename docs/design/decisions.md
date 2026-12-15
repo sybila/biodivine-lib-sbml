@@ -921,3 +921,42 @@ around it preserved - and the `multi:speciesReference` attribute of a flagged `c
 like any other. The alternative - refusing the rename when any site sits in a flagged formula -
 would make a model with one distribution `csymbol` unrenamable for a reason that has nothing to do
 with the identifier being moved.
+
+## D22 - The rule table states the package of every rule, and a lint states none
+
+Workbench task B3 (workbench spec section 6.3) asked whether the rule table should carry the
+package a rule belongs to, or whether a consumer should derive it from the rule id's spelling. The
+WASM binding layer had been deriving it - a numeric id is core, `fbc-20608` is FBC, and anything
+else takes the text before the first dash - and the audit that decided this entry ran the
+derivation over the whole table: of the 733 rules, 728 map cleanly (the 138 core rules and the 590
+rules of the ten packages, every one of them `prefix-digits`), and the five library lints do not:
+four of them report a string that is no package at all (`not`, `unmodelled`, `unused`), and the
+fifth (`SANITY_CHECK`, no dash) reports `core`, a package the lint does not belong to. The
+workbench renders the derivation as-is - its coverage box and its issues panel group by the
+derived string - so the unsound buckets were user-visible on every document.
+
+**The table states the fact; the derivation is gone from the consumers.** `RuleDescriptor` gains
+`package: Option<&'static str>`: `Some("core")` for the core rules, the conventional prefix for
+the rules of a package, and `None` for a library lint, which belongs to no package - it is a
+diagnostic of this crate, not a rule of the standard, and `kind` already says so. A field, not a
+lookup function: the table is the single place where a rule id acquires its facts (the module
+page of `rules` says why), and a package is one of those facts; a derivation would keep a
+spelling heuristic alive in every consumer that wants the answer. The agreement test
+(`the_packages_of_the_table_agree_with_the_rule_id_convention`) holds the field against the id
+convention for every rule, so the two cannot drift: a row added with a package its id does not
+spell fails the test rather than a consumer's report.
+
+**`None`, not a made-up package, for a lint.** The alternative values all lie: `Some("core")`
+would count the five lints as core rules (the coverage of the standard would read 143 instead of
+138), and a package-like word of its own (`"library"`, `"lint"`) would put a category in a
+package field. `None` states the truth - a lint belongs to no package - and a consumer that needs
+a bucket for grouping chooses its own word: the WASM layer reports `None` as `"lint"`, the same
+word its `kind` uses.
+
+**The constructor keeps its four parts, and its descriptor states no package.**
+`RuleDescriptor::new` is the extension author's constructor (the py-sys layer calls it), and an
+extension's rule belongs to no published package, so `None` is the honest value it builds; a
+constructor that guessed a package from the id would be the spelling heuristic this field exists
+to replace. A constructor that takes the package arrives with the first consumer that needs one;
+the struct stays `#[non_exhaustive]`, so the crate's own table is the only place a package is
+stated, and one place states it.
