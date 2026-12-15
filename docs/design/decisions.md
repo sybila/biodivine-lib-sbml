@@ -113,6 +113,15 @@ reaches it through a checked cast (`ExtensionCast`). Two design points matter:
 * the editor-side cast (`cast_or_activate`) introduces the declaration itself, through the same public
   `Sbml::activate_package` the library's own package support uses.
 
+An object *of* a package (a `qual:qualitativeSpecies`, a `comp:port`) is an `SBase` like any other, and
+its `id` and `name` are the ones its package declares, usually prefixed (`qual:id`). `SBase::id` and
+`SBase::name` read and write that attribute on a package element and the core one on a core element,
+so code written against `SBase` sees every object's identifier. This follows libSBML, which keeps one
+identifier per object and treats the prefix as a matter of reading and writing, not of the object
+model. The core rules that `validate_sbase` applies to an `id` (`10301`, `10310`) still read the core
+attribute, because a package's identifiers are checked by the package's own rules and by the
+identifier union.
+
 A package's *rules* are injected the same way as its data: `ExtensionValidation` carries a `RuleSet`
 and the checks, and `Sbml::validate_with` runs them after the library's own phases. See
 [`extension`](crate::extension) and `examples/extension_example.rs`, which is the reference for
