@@ -728,6 +728,61 @@ fn distrib_20308_reports_a_unit_on_a_span_as_well_as_on_a_parameter() {
     assert_fires("distrib-20308", &text);
 }
 
+/// The typed `units` of both statistic classes reads as an `SId`, so a value that is not an
+/// identifier reads as absent - and rule `distrib-20308`, which reads the attribute itself, still
+/// reports it: the typed reading cannot hide a malformed unit from validation.
+#[test]
+fn a_malformed_unit_reads_as_absent_and_is_still_reported() {
+    use crate::core::SBase;
+    use crate::distrib::{UncertParameter, UncertSpan, UncertStatistic};
+    use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlSupertype};
+
+    fn statistic(text: &str) -> UncertStatistic {
+        let document = Sbml::read_str(text).expect("The test document is well-formed XML.");
+        let model = document.model().get().expect("the document has a model");
+        model
+            .parameters()
+            .get()
+            .expect("one parameter")
+            .get(0)
+            .uncertainties()
+            .get()
+            .expect("one uncertainty")
+            .get(0)
+            .uncert_statistics()
+            .first()
+            .cloned()
+            .expect("one statistic")
+    }
+
+    let parameter = |units: &str| {
+        document(&uncertainty(&format!(
+            r#"<distrib:uncertParameter distrib:type="mean" distrib:value="1" distrib:units="{units}"/>"#
+        )))
+    };
+    let well_formed = statistic(&parameter("second"))
+        .try_downcast::<UncertParameter>()
+        .expect("a parameter");
+    assert_eq!(
+        well_formed.units().get().map(|it| it.to_string()),
+        Some("second".to_string())
+    );
+    let text = parameter("1 second");
+    let malformed = statistic(&text)
+        .try_downcast::<UncertParameter>()
+        .expect("a parameter");
+    assert_eq!(malformed.units().get(), None);
+    assert_fires("distrib-20308", &text);
+
+    let text =
+        span(r#"distrib:type="externalParameter" distrib:valueLower="1" distrib:units="1 second""#);
+    let malformed = statistic(&text)
+        .try_downcast::<UncertSpan>()
+        .expect("a span");
+    assert_eq!(malformed.units().get(), None);
+    assert_fires("distrib-20308", &text);
+}
+
 #[test]
 fn distrib_20503_reports_an_attribute_the_span_does_not_permit() {
     assert_fires(
