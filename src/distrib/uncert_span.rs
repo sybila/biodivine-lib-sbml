@@ -81,7 +81,10 @@ impl UncertSpan {
     }
 
     /// The `distrib:units` attribute, the unit of the two ends of the span (rule `distrib-20308`).
-    pub fn units(&self) -> OptionalSbmlProperty<'_, String> {
+    ///
+    /// It reads as an [`SId`], as [`UncertParameter::units`](crate::distrib::UncertParameter::units)
+    /// does, for the reason given there.
+    pub fn units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("units", NS_DISTRIB, NS_DISTRIB)
     }
 
