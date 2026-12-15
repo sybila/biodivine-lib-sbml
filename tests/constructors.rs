@@ -30,6 +30,9 @@ fn document() -> Sbml {
                  xmlns:qual="{URL_PACKAGE_QUAL}" qual:required="true">
              <model id="m">
                <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <qual:listOfQualitativeSpecies>
+                 <qual:qualitativeSpecies qual:id="s" qual:compartment="c" qual:constant="false"/>
+               </qual:listOfQualitativeSpecies>
              </model>
            </sbml>"#
     ))
@@ -172,6 +175,7 @@ fn the_qual_constructors_fill_their_required_children() {
         NS_QUAL,
     ));
     terms.push(DefaultTerm::new(doc.clone(), 0).upcast());
+    // `s` is the qualitative species of `document`, which a `ci` of a function term may name.
     let math = Math::new(doc.clone(), MathNode::ci(doc.clone(), "s"));
     terms.push(FunctionTerm::new(doc.clone(), 1, math).upcast());
     model

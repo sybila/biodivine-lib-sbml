@@ -421,14 +421,14 @@ impl Math {
             for child in children_of_interest {
                 // This unwrap must succeed because we enforced that ci is the first child.
                 let value = child.get_child_at(0).unwrap().interpreted_text();
-                // A content that is not an SId is skipped: no rule of the specification
-                // states the syntax of `ci` content (10214 and 10215 constrain the
-                // choice among identifiers), so this check does not invent one.
-                let Ok(value_id) = SId::try_from(value) else {
-                    continue;
-                };
-
-                if !identifiers.contains(&value_id) {
+                // A content that is not an SId is not the identifier of any function definition,
+                // so it violates the rule as written; it is reported here rather than skipped,
+                // since no other rule reports it.
+                if SId::try_from(value.as_str())
+                    .map(|id| !identifiers.contains(&id))
+                    .unwrap_or(true)
+                {
+                    let value_id = value;
                     let message = format!(
                         "Function '{value_id}' not defined. \
                             Function referred by <ci> must be defined in <functionDefinition> object \
@@ -478,33 +478,35 @@ impl Math {
         .concat();
         identifiers.extend(package_mathematical_identifiers(self.xml_element(), &model));
 
-        let apply_elements = self
+        // Every `ci` except the first child of an `apply` (the function a call names, which is
+        // rule 10214's): an argument, but also a `ci` that is the whole formula or the content of
+        // a `piece`, `otherwise`, `degree` or `logbase`, which the rule's "not the first element
+        // within a MathML apply" covers as well.
+        let ci_elements = self
             .xml_element()
-            .recursive_child_elements_filtered(|child| child.tag_name() == "apply");
+            .recursive_child_elements_filtered(|child| child.tag_name() == "ci")
+            .into_iter()
+            .filter(|ci| {
+                !ci.parent().is_some_and(|parent| {
+                    parent.tag_name() == "apply"
+                        && parent
+                            .get_child_at(0)
+                            .is_some_and(|first| first.xml_element() == ci.xml_element())
+                })
+            });
 
-        for apply in apply_elements {
-            let ci_elements = apply
-                .child_elements()
-                .into_iter()
-                .skip(1)
-                .filter(|child| child.tag_name() == "ci")
-                .collect::<Vec<_>>();
-
-            for ci in ci_elements {
-                let value = ci.interpreted_text();
-                // A content that is not an SId is skipped: no rule of the specification
-                // states the syntax of `ci` content (10214 and 10215 constrain the
-                // choice among identifiers), so this check does not invent one.
-                let Ok(value_id) = SId::try_from(value) else {
-                    continue;
-                };
-
-                if !identifiers.contains(&value_id) {
-                    let message = format!(
-                        "Invalid identifier value '{value_id}' in <ci>. Identifier not found."
-                    );
-                    issues.push(SbmlIssue::new("10215", &ci, message));
-                }
+        for ci in ci_elements {
+            let value = ci.interpreted_text();
+            // A content that is not an SId (which Section 3.4.3 requires of `ci` content, with no
+            // rule id of its own) is not one of the identifiers the rule permits either, so it is
+            // reported under this id rather than skipped.
+            let known = SId::try_from(value.as_str())
+                .map(|id| identifiers.contains(&id))
+                .unwrap_or(false);
+            if !known {
+                let message =
+                    format!("Invalid identifier value '{value}' in <ci>. Identifier not found.");
+                issues.push(SbmlIssue::new("10215", &ci, message));
             }
         }
     }
@@ -1499,5 +1501,71 @@ mod tests {
                 issues_of(&document)
             );
         }
+    }
+
+    /// A Level 3 Version 2 document with the parameter `p`, the function `f` and the given
+    /// assignment rule formula for `p`.
+    fn document_with_formula(formula: &str) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                 <model id="m">
+                   <listOfFunctionDefinitions>
+                     <functionDefinition id="f">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">
+                         <lambda><bvar><ci>x</ci></bvar><ci>x</ci></lambda>
+                       </math>
+                     </functionDefinition>
+                   </listOfFunctionDefinitions>
+                   <listOfParameters>
+                     <parameter id="p" value="1" constant="false"/>
+                   </listOfParameters>
+                   <listOfRules>
+                     <assignmentRule variable="p">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML">{formula}</math>
+                     </assignmentRule>
+                   </listOfRules>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    /// The ids of the rules a formula reports, in report order.
+    fn rules_of_formula(formula: &str) -> Vec<String> {
+        issues_of(&document_with_formula(formula))
+            .into_iter()
+            .map(|issue| issue.rule().to_string())
+            .collect()
+    }
+
+    /// ### Rules 10214 and 10215, a `ci` that is not an identifier
+    /// Section 3.4.3 requires the content of a `ci` to be an SId and gives the requirement no rule
+    /// id; content that is not one cannot be one of the identifiers rules 10214 and 10215 permit,
+    /// so the two rules report it - once each, where a malformed and an undefined name used to
+    /// differ in that the first one was skipped.
+    #[test]
+    fn a_ci_that_is_not_an_identifier_is_reported() {
+        let argument = "<apply><plus/><ci>1x</ci><cn>1</cn></apply>";
+        assert_eq!(rules_of_formula(argument), ["10215"]);
+        let function = "<apply><ci>f g</ci><cn>1</cn></apply>";
+        assert_eq!(rules_of_formula(function), ["10214"]);
+        // The surrounding whitespace of a `ci` is not part of its content.
+        let padded = "<apply><plus/><ci>  p  </ci><apply><ci> f </ci><cn>1</cn></apply></apply>";
+        assert_eq!(rules_of_formula(padded), Vec::<String>::new());
+    }
+
+    /// ### Rule 10215, a `ci` that is not an argument
+    /// The rule covers every `ci` that is "not the first element within a MathML apply", which
+    /// includes one that is not inside an `apply` at all: the whole formula, a `piece` or
+    /// `otherwise` of a `piecewise`, or the content of a `degree` or `logbase`.
+    #[test]
+    fn a_ci_outside_an_apply_names_a_model_identifier() {
+        assert_eq!(rules_of_formula("<ci>p</ci>"), Vec::<String>::new());
+        assert_eq!(rules_of_formula("<ci>q</ci>"), ["10215"]);
+        assert_eq!(rules_of_formula("<ci>1x</ci>"), ["10215"]);
+        let piecewise = "<piecewise><piece><ci>q</ci><true/></piece>\
+                         <otherwise><ci>r</ci></otherwise></piecewise>";
+        assert_eq!(rules_of_formula(piecewise), ["10215", "10215"]);
+        let root = "<apply><root/><degree><ci>q</ci></degree><ci>p</ci></apply>";
+        assert_eq!(rules_of_formula(root), ["10215"]);
     }
 }
