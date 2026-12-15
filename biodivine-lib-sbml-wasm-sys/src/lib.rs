@@ -17,7 +17,8 @@
 //!   * [`element`] — `XmlElement`: the generic, untyped element wrapper (attributes, position,
 //!     structural path, serialisation);
 //!   * [`list`] — the list classes of the generated layer (`sbml_wasm_list!`);
-//!   * [`math`] — `MathNode`: the typed formula tree (the infix bridge is task A3);
+//!   * [`math`] — `MathNode`: the typed formula tree and the infix bridge (`toInfix`,
+//!     `parseInfix`, task A3);
 //!   * [`validation`] — `SbmlIssue`, `RuleInfo`, `rules()`;
 //!   * [`values`] — how an attribute value crosses the boundary (`WasmValue`);
 //!   * [`error`] — the error translation (`SbmlValueError`, the use-after-free throw);

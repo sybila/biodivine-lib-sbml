@@ -2,9 +2,11 @@
 
 Thin `wasm-bindgen` wrappers around [`biodivine-lib-sbml`](..), the `_sys` layer for the browser.
 
-**Status: tasks A1 and A2 of the SBML Workbench specification** (crate skeleton, generator, the
-special classes, the gates; then the dispatch table, the manifest and the identifier validation).
-The infix bridge arrives with task A3; see `BINDINGS.md` for the contract this crate states today.
+**Status: tasks A1, A2 and A3 of the SBML Workbench specification** (crate skeleton, generator, the
+special classes, the gates; the dispatch table, the manifest and the identifier validation; then
+the infix formula bridge `MathNode.toInfix` / `MathNode.parseInfix`). See `BINDINGS.md` for the
+contract this crate states today — including the infix bridge's object shape, the UTF-16 span
+conversion and the structural-equality criterion the round-trip tests compare against.
 
 ## What the layer is
 
@@ -108,7 +110,12 @@ wasm-pack test --node biodivine-lib-sbml-wasm-sys
 
 They read, validate and write every fixture of `../test-inputs/` (the list is generated from the
 directory by `build.rs`, never hand-written), throw `SbmlValueError` on malformed attributes
-instead of trapping, exercise list insert and remove, and walk a `MathNode` tree. The task A2
+instead of trapping, exercise list insert and remove, and walk a `MathNode` tree. The task A3
+suite round-trips every `<math>` of every fixture through the infix bridge against the
+library's pinned census (235 formulas: 226 lossless, 9 flagged), pins the error spans at their
+exact UTF-16 offsets (including non-ASCII inputs), and exercises the lossless verdict and the
+raw-XML fallback of a `semantics` formula, a distribution `csymbol` and a `multi` `ci` with
+attributes. The task A2
 suites walk the generated dispatch fixture table (every class of the manifest is exercised, and
 the untyped-element fallback is asserted), validate the manifest against the section 5.5 schema
 (including the absence of `refTargets`), and pin the identifier validation: an invalid `SId`,
