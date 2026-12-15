@@ -122,6 +122,15 @@ model. The core rules that `validate_sbase` applies to an `id` (`10301`, `10310`
 attribute, because a package's identifiers are checked by the package's own rules and by the
 identifier union.
 
+The spelling follows libSBML too. Level 3 Version 2 core moved `id` and `name` onto `SBase`, and
+libSBML writes a package object's `id` and `name` in a Version 2 document unprefixed
+(`<qual:qualitativeSpecies id="s">`), every other package attribute keeping its prefix. So in a
+Version 2 document the unprefixed `id` and `name` of a package object whose class declares them are
+those attributes: the whitelist accepts them, the package checks and the identifier union read them,
+and a new value is written that way. A Version 1 document, another attribute, or both spellings on
+one element are still reported under the package's core-attribute rule (`qual-20301` and its
+siblings). `crate::constants::package_identity` is the one place that decides it.
+
 A package's *rules* are injected the same way as its data: `ExtensionValidation` carries a `RuleSet`
 and the checks, and `Sbml::validate_with` runs them after the library's own phases. See
 [`extension`](crate::extension) and `examples/extension_example.rs`, which is the reference for

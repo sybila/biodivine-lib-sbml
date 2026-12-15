@@ -38,7 +38,7 @@ use std::collections::BTreeMap;
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::element::REQUIRED_ATTRIBUTES;
-use crate::constants::namespaces::{is_package_namespace_of, separate_prefix_name, NS_REQ};
+use crate::constants::namespaces::{separate_prefix_name, NS_REQ};
 use crate::core::validation::type_check::{
     validate_allowed_attributes_of, validate_allowed_children, validate_required_children,
 };
@@ -219,16 +219,7 @@ fn check_changed_by(
 
 /// The value of the req-namespaced attribute `name` of `element`, if it has one.
 fn req_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element
-        .attributes()
-        .into_iter()
-        .find_map(|(attribute, value)| {
-            (attribute.local_name_str() == name
-                && attribute
-                    .namespace()
-                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_REQ.0)))
-            .then(|| value.as_str().to_string())
-        })
+    crate::constants::package_identity::package_attribute(element, NS_REQ.0, name)
 }
 
 #[cfg(test)]

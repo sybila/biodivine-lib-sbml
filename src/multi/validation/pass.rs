@@ -11,7 +11,7 @@
 //! the relation between two objects, which is why each one names both sides.
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::constants::namespaces::{is_package_namespace_of, NS_MULTI};
+use crate::constants::namespaces::NS_MULTI;
 use crate::core::{
     Compartment, Model, Parameter, Reaction, SBase, SId, SimpleSpeciesReference, Species,
 };
@@ -180,16 +180,7 @@ fn attribute_bool(element: &XmlElement, name: &str) -> Option<bool> {
 
 /// The value of an attribute of the package on `element`, if the element writes one.
 fn multi_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element
-        .attributes()
-        .into_iter()
-        .find_map(|(attribute, value)| {
-            (attribute.local_name_str() == name
-                && attribute
-                    .namespace()
-                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_MULTI.0)))
-            .then(|| value.as_str().to_string())
-        })
+    crate::constants::package_identity::package_attribute(element, NS_MULTI.0, name)
 }
 
 /// Reads a typed attribute without the panics of `get`.

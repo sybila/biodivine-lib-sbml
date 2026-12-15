@@ -253,9 +253,10 @@ pub trait SBase: XmlWrapper {
     /// On an object of an SBML package this is the package's `id` (`qual:id` on a
     /// `qualitativeSpecies`), the attribute the package's own class reads, so code written against
     /// `SBase` sees the identifier of every object. A read accepts the attribute with or without the
-    /// package prefix, and a write keeps the form the element already has (the prefixed one for a
-    /// new value); the rules are those of [`SbmlProperty`](crate::xml::SbmlProperty) for an attribute
-    /// of the element's own package. On a core object it is the unprefixed core `id`.
+    /// package prefix, and a write keeps the form the element already has; a new value is written
+    /// the way libSBML writes it, unprefixed in a Level 3 Version 2 document (whose core gives every
+    /// object an `id`) and prefixed in a Version 1 one. On a core object it is the unprefixed core
+    /// `id`.
     fn id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_identity_property("id")
     }

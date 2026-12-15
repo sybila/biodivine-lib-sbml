@@ -327,16 +327,7 @@ fn group_class(element: &XmlElement) -> Option<GroupClass> {
 
 /// The value of the groups-namespaced attribute `name` of `element`, if it has one.
 fn groups_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element
-        .attributes()
-        .into_iter()
-        .find_map(|(attribute, value)| {
-            (attribute.local_name_str() == name
-                && attribute
-                    .namespace()
-                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_GROUPS.0)))
-            .then(|| value.as_str().to_string())
-        })
+    crate::constants::package_identity::package_attribute(element, NS_GROUPS.0, name)
 }
 
 /// ### Rule groups-10301

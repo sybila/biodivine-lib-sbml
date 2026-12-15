@@ -31,6 +31,16 @@ fn document(body: &str) -> String {
     )
 }
 
+/// `document` with its core namespace and version changed to Level 3 Version 1.
+fn in_level_3_version_1(document: &str) -> String {
+    document
+        .replace(
+            crate::URL_SBML_CORE,
+            "http://www.sbml.org/sbml/level3/version1/core",
+        )
+        .replacen(r#"version="2""#, r#"version="1""#, 1)
+}
+
 /// The rules `document` reports.
 fn rules_of(body: &str) -> BTreeSet<String> {
     crate::test_support::rules_of(&document(body))
@@ -188,11 +198,17 @@ fn each_class_reports_its_two_attribute_set_halves_apart() {
 /// and `name`, while the class's identifier is `qual:id`), and then the Core-half rule has nothing
 /// left to report. `qual-20801-fail-01-01` is the one corpus document that exercises the shape - and
 /// it exercises it on a single class, which is why the other five are pinned here.
+///
+/// The document is a Level 3 Version 1 one: in a Version 2 document the core `id` and `name` of a
+/// class that declares `qual:id` and `qual:name` *are* those two attributes
+/// (`crate::constants::package_identity`, whose tests pin that half).
 #[test]
 fn the_core_half_of_every_class_permits_no_core_identifier() {
     for (core_rule, _, _, _) in CLASSES {
         for attribute in [r#"id="q""#, r#"name="q""#] {
-            let reported = rules_of(&document_with(core_rule, attribute));
+            let reported = crate::test_support::rules_of(&in_level_3_version_1(&document(
+                &document_with(core_rule, attribute),
+            )));
             assert!(
                 reported.contains(core_rule),
                 "`{attribute}` on the class of {core_rule}: {reported:?}"
