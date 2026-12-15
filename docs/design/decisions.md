@@ -834,3 +834,40 @@ published macros version and keeps the requirement as it is.
 requirement with the version in the macros manifest and checks `publish = false` in the wrapper
 and harness manifests. The packaging check runs in CI's `gates` job. A version bump changes both
 manifests, and the gate reports which versions differ.
+
+## D20 - The formula text is a documented strict subset, and the loss is reported, not hidden
+
+`math::infix` prints a formula tree as text in the libSBML Level 3 formula syntax and parses that
+text back, so a consumer (the SBML Workbench's formula editor, workbench spec task B1) can edit a
+formula without writing MathML. Three decisions shape it, and the module page states each of them
+where a caller meets it.
+
+**The syntax is a strict subset, and the claim is a design property.** The subset is what the
+crate's typed `math` layer can model: every string the printer emits is spelled the way libSBML's
+*documented* L3 formula syntax spells the construct, and the module page lists the boundaries
+(where the subset is stricter than libSBML, and the two spellings — `rational(a, b)`,
+`quotient`, `rem`, `otherwise(…)` — that libSBML's documentation does not clearly fix). libSBML
+is not available in the development environment, so "libSBML parses every emitted string
+identically" is **not machine-checked here**; the page says what a reference run would need (feed
+every printed string to libSBML's parser and compare trees, up to the associativity of the flat
+operators). The alternative — refusing to print anything whose libSBML reading is uncertain —
+would have left the editor without the constructs the workbench needs, and the uncertainty is
+recorded instead.
+
+**Flat chains, and parentheses that keep them flat.** `+`, `*`, `and`, `or` and `xor` read back
+as flat n-ary chains (the parser extends the chain node it built; a nested or parenthesised
+operand wraps instead). The printer parenthesises a same-level operand of a chain
+(`(a + b) + c` keeps its parentheses, `a + (b + c)` keeps its own) so the flat reading cannot
+swallow a nested tree. A chain and its nested spelling denote the same formula; the text keeps
+the tree's shape, because the round trip is against the tree, not against the meaning.
+
+**The verdict is conservative, and the marker makes the loss visible.** `print` answers a
+`PrintedFormula`: the text, and whether parsing it back rebuilds an equal tree under the
+documented normalisation (whitespace, the `type` attribute of a one-token number, the name text
+and `encoding` of the four SBML `csymbol`s). Content the text cannot carry — an element outside
+the subset, a `semantics` wrapper, a malformed payload, a reserved identifier, units the grammar
+would re-scan differently — prints as `«unsupported»` at its place (or verbatim when a readable
+rendering exists) and drops the verdict, so the consumer offers the raw XML view instead of
+pretending the text is editable. The property test pins the two categories over every `<math>` of
+`test-inputs/` (235 formulas: 226 lossless, 9 flagged at this commit), so a formula that moves
+category fails the suite instead of being skipped silently.

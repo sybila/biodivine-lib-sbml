@@ -4,7 +4,7 @@
 //! formula, in the syntax libSBML calls its Level 3 formula syntax. It answers the two questions
 //! a formula editor asks:
 //!
-//!  * [`print`] — what does this tree look like as text? ([`PrintedFormula`])
+//!  * [`print()`] — what does this tree look like as text? ([`PrintedFormula`])
 //!  * [`parse`] — what tree does this text denote? (errors with [character spans](InfixError))
 //!
 //! The two are a pair: the property test of this module parses the print of every `<math>`
@@ -193,7 +193,7 @@
 //! ### Verifying the subset claim
 //!
 //! Machine-verifying "every emitted string libSBML parses identically" needs a reference run
-//! this environment cannot do: build libSBML, feed it every string [`print`] emits over the
+//! this environment cannot do: build libSBML, feed it every string [`print()`] emits over the
 //! corpus (and the syntactic test suite), and compare the formula tree libSBML builds with the
 //! tree the string denotes here. The flat-chain reading of `+`, `*`, `and`, `or` is the one place
 //! where "identically" needs care even in such a run: libSBML may nest what this subset flattens
@@ -210,7 +210,7 @@
 //!
 //! ## Where to read next
 //!
-//! [`crate::math`] is the tree this module renders and rebuilds; [`print`] and [`parse`] are the
+//! [`crate::math`] is the tree this module renders and rebuilds; [`print()`] and [`parse`] are the
 //! two entry points; [`PrintedFormula`] and [`InfixError`] are the two answers.
 //!
 //! Outside this crate, the workbench's formula editor is the consumer that motivated the module
