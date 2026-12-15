@@ -225,7 +225,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// requirement that at least one SBML Level 3 Core element always be present.
 ///
 #[embed_doc_image("sbml-model", "docs-images/uml-model.svg")]
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "model", namespace = NS_SBML_CORE)]
 pub struct Model(XmlElement);
 

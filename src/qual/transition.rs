@@ -11,7 +11,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<transition>` element of the Qual (Qualitative Models) package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "transition", namespace = NS_QUAL)]
 pub struct Transition(XmlElement);
 

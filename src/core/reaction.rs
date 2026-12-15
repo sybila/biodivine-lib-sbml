@@ -26,7 +26,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ![UML class diagram from the SBML specification: `Reaction`, with its species references, modifiers and kinetic law][sbml-reaction]
 #[embed_doc_image("sbml-reaction", "docs-images/uml-reaction.svg")]
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "reaction", namespace = NS_SBML_CORE)]
 pub struct Reaction(XmlElement);
 
@@ -109,7 +109,7 @@ pub trait SimpleSpeciesReference: SBase {
 }
 
 /// The `<speciesReference>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesReference", namespace = NS_SBML_CORE)]
 pub struct SpeciesReference(XmlElement);
 
@@ -149,7 +149,7 @@ impl SpeciesReference {
 }
 
 /// The `<modifierSpeciesReference>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "modifierSpeciesReference", namespace = NS_SBML_CORE)]
 pub struct ModifierSpeciesReference(XmlElement);
 
@@ -165,7 +165,7 @@ impl ModifierSpeciesReference {
 }
 
 /// The `<kineticLaw>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "kineticLaw", namespace = NS_SBML_CORE)]
 pub struct KineticLaw(XmlElement);
 
@@ -216,7 +216,7 @@ impl KineticLaw {
 }
 
 /// The `<localParameter>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "localParameter", namespace = NS_SBML_CORE)]
 pub struct LocalParameter(XmlElement);
 

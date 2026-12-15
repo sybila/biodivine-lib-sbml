@@ -61,7 +61,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// [`MultiSpeciesType`]: `new_empty` here would have to guess which of the two classes the caller
 /// means. Build a plain species type with [`MultiSpeciesType::new_empty`] and a binding site with
 /// [`BindingSiteSpeciesType::new_empty`].
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(
     names = ["speciesType", "bindingSiteSpeciesType"],
     namespace = NS_MULTI,
@@ -135,7 +135,7 @@ impl SpeciesType {
 /// This is the ordinary case, and the element name the specification's class diagram calls
 /// `MultiSpeciesType`: a type whose components are [`SpeciesTypeInstance`] objects
 /// ([`SpeciesType::species_type_instances`]), each of which names another species type.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesType", namespace = NS_MULTI)]
 pub struct MultiSpeciesType(XmlElement);
 
@@ -161,7 +161,7 @@ impl XmlNamedSubtype<SpeciesType> for MultiSpeciesType {}
 /// Section 3.8.7, and every example that uses a binding site); the RelaxNG schema in this repository
 /// predates it and defines the class only in prose, which is why the crate reads the shape from the
 /// released specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "bindingSiteSpeciesType", namespace = NS_MULTI)]
 pub struct BindingSiteSpeciesType(XmlElement);
 

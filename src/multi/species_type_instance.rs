@@ -21,7 +21,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<multi:speciesTypeInstance>` element: one component of a composed species type.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesTypeInstance", namespace = NS_MULTI)]
 pub struct SpeciesTypeInstance(XmlElement);
 

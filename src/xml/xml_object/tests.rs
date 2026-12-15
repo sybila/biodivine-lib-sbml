@@ -69,7 +69,8 @@ use crate::qual::{
 use crate::r#dyn::{DynElement, SpatialComponent};
 use crate::req::ChangedMath;
 use crate::xml::{
-    Document, Namespace, SbmlObject, XmlDefault, XmlElement, XmlProperty, XmlWrapper,
+    Document, Namespace, OptionalXmlChild, SbmlObject, XmlChildDefault, XmlDefault, XmlElement,
+    XmlProperty, XmlWrapper,
 };
 use crate::Sbml;
 use std::collections::{BTreeMap, BTreeSet};
@@ -317,6 +318,61 @@ macro_rules! check_identity_row {
 #[test]
 fn every_declared_identity_accepts_its_own_element_and_rejects_the_others() {
     for_each_object_type!(check_identity_row);
+}
+
+/// Every wrapper type compares by its element: two wrappers of one element are equal, and two
+/// elements of the same name are not, whatever they contain.
+macro_rules! check_equality_row {
+    ($($type:ty),* $(,)?) => {
+        $(
+            {
+                fn is_eq<T: Eq>() {}
+                is_eq::<$type>();
+                let document = Sbml::default();
+                let new = || {
+                    XmlElement::new_qualified(
+                        document.root().document(),
+                        <$type as SbmlObject>::ELEMENT_NAME,
+                        <$type as SbmlObject>::ELEMENT_NAMESPACE,
+                    )
+                };
+                let element = new();
+                let first = <$type>::from(element.clone());
+                let second = <$type>::from(element);
+                let other = <$type>::from(new());
+                let type_name = stringify!($type);
+                assert_eq!(first, second, "{type_name}: one element, two wrappers");
+                assert_ne!(first, other, "{type_name}: two elements");
+            }
+        )*
+    };
+}
+
+#[test]
+fn every_wrapper_type_compares_by_its_element() {
+    for_each_object_type!(check_equality_row);
+}
+
+/// The two wrappers outside the type table compare the same way: the container by its root, and a
+/// list by its list element, whatever its item type.
+#[test]
+fn the_container_and_a_list_compare_by_their_element() {
+    let document = Sbml::default();
+    assert_eq!(document, document.clone());
+    assert_ne!(document, Sbml::default());
+
+    let model = document.model().get_or_create();
+    let species = model.species().get_or_create();
+    assert_eq!(
+        species,
+        model.species().get().expect("The list was just created.")
+    );
+    let other: crate::xml::XmlList<Species> = crate::xml::XmlList::from(XmlElement::new_qualified(
+        document.root().document(),
+        "listOfSpecies",
+        NS_SBML_CORE,
+    ));
+    assert_ne!(species, other);
 }
 
 /// The identity table itself: a name and a namespace URL per type, for the tests that need to look

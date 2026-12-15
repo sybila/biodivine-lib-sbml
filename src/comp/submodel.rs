@@ -19,7 +19,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// The distinction the package is built on is the one between a *definition* of a model and its
 /// *use*; this element is the use (`Comp Package, Section 3.3`, "The `Submodel` class").
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "submodel", namespace = NS_COMP)]
 pub struct Submodel(XmlElement);
 

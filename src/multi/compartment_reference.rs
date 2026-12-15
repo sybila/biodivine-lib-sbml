@@ -22,7 +22,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<multi:compartmentReference>` element: one occurrence of a compartment type.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "compartmentReference", namespace = NS_MULTI)]
 pub struct CompartmentReference(XmlElement);
 

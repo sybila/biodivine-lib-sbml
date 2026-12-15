@@ -65,7 +65,7 @@ impl XmlPropertyType for FbcType {
     }
 }
 /// The `<objective>` element of the FBC (Flux Balance Constraints) package specification.
-#[derive(Clone, Debug, SBase, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, SBase, XmlWrapper)]
 #[sbml_object(name = "objective", namespace = NS_FBC)]
 pub struct Objective(XmlElement);
 

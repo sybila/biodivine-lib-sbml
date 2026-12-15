@@ -22,7 +22,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ![UML class diagram from the SBML specification: `FunctionDefinition` and the `math` that defines it][sbml-functiondefinition]
 #[embed_doc_image("sbml-functiondefinition", "docs-images/uml-functiondefinition.svg")]
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "functionDefinition", namespace = NS_SBML_CORE)]
 pub struct FunctionDefinition(XmlElement);
 

@@ -104,7 +104,7 @@ impl XmlPropertyType for GroupKind {
 /// The members are references rather than containment: a [`Member`] names the component it makes a
 /// member by `groups:idRef` or by `groups:metaIdRef`, and this crate does not resolve the name for
 /// you (see the module documentation).
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "group", namespace = NS_GROUPS)]
 pub struct Group(XmlElement);
 

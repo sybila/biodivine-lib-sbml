@@ -27,7 +27,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// "The `UncertSpan` class" in the package specification). A span may not carry [`value`](UncertSpan::value),
 /// [`var`](UncertSpan::var) or [`definition_url`](UncertSpan::definition_url), and no `math` child or
 /// nested parameter list (rules `distrib-20553` and `distrib-20554`).
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "uncertSpan", namespace = NS_DISTRIB)]
 pub struct UncertSpan(XmlElement);
 

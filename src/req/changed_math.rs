@@ -24,7 +24,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// anything by itself: a `changedMath` has no mathematics of its own, which is why the package cannot
 /// change a model's meaning (the package is declared with `req:required="false"`, rule `req-10103`)
 /// and why the specification says a `changedMath` may not itself carry one.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "changedMath", namespace = NS_REQ)]
 pub struct ChangedMath(XmlElement);
 

@@ -18,7 +18,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// The inherited references are read through the supertype view: `port.upcast().id_ref()` names the
 /// component the port exposes.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "port", namespace = NS_COMP)]
 pub struct Port(XmlElement);
 

@@ -7,7 +7,7 @@ use crate::xml::{Document, OptionalSbmlProperty, RequiredSbmlChild, XmlChild, Xm
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<boundingBox>` element of the Layout package specification.
-#[derive(Clone, Debug, SBase, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, SBase, XmlWrapper)]
 #[sbml_object(name = "boundingBox", namespace = NS_LAYOUT)]
 pub struct BoundingBox(XmlElement);
 

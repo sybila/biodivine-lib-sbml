@@ -32,7 +32,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The four accessors and the recursive child live here and only here. An object of a derived class
 /// reads them through the supertype view - `port.upcast().id_ref()` - so a reference has exactly one
 /// canonical way to be read, and a derived class declares only the attributes it adds.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(names = ["sBaseRef", "sbaseRef"], namespace = NS_COMP)]
 pub struct SBaseRef(XmlElement);
 

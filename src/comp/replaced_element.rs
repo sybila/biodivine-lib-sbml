@@ -21,7 +21,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// annotations - is taken to refer to the replacement instead. That is also why a replacement has to
 /// be of the same class as the replaced object, and why the `conversionFactor` attribute may only be
 /// used where a number can be rescaled.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "replacedElement", namespace = NS_COMP)]
 pub struct ReplacedElement(XmlElement);
 

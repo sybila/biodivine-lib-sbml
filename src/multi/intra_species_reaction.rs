@@ -29,7 +29,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<multi:intraSpeciesReaction>` element: a reaction that happens inside one species.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "intraSpeciesReaction", namespace = NS_MULTI)]
 pub struct IntraSpeciesReaction(XmlElement);
 
