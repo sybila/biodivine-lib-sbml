@@ -8,7 +8,7 @@
 //! [`parse`] builds a detached [`MathNode`] tree in the document the caller passes (the tree
 //! enters a document when the caller attaches it, exactly like the construction helpers of
 //! [`MathNode`]); on failure it answers with the syntax errors, each
-//! carrying the character span it was found at, so an editor can underline it. An identifier the
+//! carrying the byte span it was found at, so an editor can underline it. An identifier the
 //! model does not declare is *not* a syntax error — the validation layer reports unknown
 //! identifiers — so a successful parse says nothing about the formula being valid SBML.
 //!
@@ -22,7 +22,7 @@ use crate::xml::{Document, OptionalXmlProperty, SbmlObject};
 use crate::MAX_DOCUMENT_DEPTH;
 use std::fmt::{Display, Formatter};
 
-/// One syntax error, at the character span it was found at.
+/// One syntax error, at the byte span it was found at.
 ///
 /// The spans are byte offsets into the input text (UTF-8), which is what an editor that maps the
 /// text to its own offset space needs; [`InfixError::end`] is exclusive, so an empty span at the
@@ -69,7 +69,7 @@ impl Display for InfixError {
 /// accessors of [`Math`](crate::math::Math).
 ///
 /// On failure the answer is every error the parse found — in this version, the first fatal one,
-/// each with its [character span](InfixError) — and no tree. Unknown identifiers are not errors:
+/// each with its [byte span](InfixError) — and no tree. Unknown identifiers are not errors:
 /// the parser builds a `ci` for every identifier the grammar permits, and the validation layer
 /// reports the ones the model does not declare.
 ///
@@ -111,11 +111,18 @@ enum Kind {
     Star,
     Slash,
     Caret,
+    /// The prefix `!` of `not`.
     Bang,
     LParen,
     RParen,
     Comma,
+    /// `&&`, the `and` chain.
+    AndAnd,
+    /// `||`, the `or` chain.
+    OrOr,
+    /// `==`.
     Eq,
+    /// `!=`.
     Neq,
     Lt,
     Leq,
@@ -138,8 +145,10 @@ impl Kind {
             Kind::LParen => Some("("),
             Kind::RParen => Some(")"),
             Kind::Comma => Some(","),
-            Kind::Eq => Some("="),
-            Kind::Neq => Some("<>"),
+            Kind::AndAnd => Some("&&"),
+            Kind::OrOr => Some("||"),
+            Kind::Eq => Some("=="),
+            Kind::Neq => Some("!="),
             Kind::Lt => Some("<"),
             Kind::Leq => Some("<="),
             Kind::Gt => Some(">"),
@@ -191,14 +200,28 @@ fn tokenize(text: &str) -> Result<Vec<Token<'_>>, InfixError> {
                 b'*' => (Kind::Star, 1),
                 b'/' => (Kind::Slash, 1),
                 b'^' => (Kind::Caret, 1),
-                b'!' => (Kind::Bang, 1),
+                b'!' => match bytes.get(position + 1) {
+                    Some(b'=') => (Kind::Neq, 2),
+                    _ => (Kind::Bang, 1),
+                },
                 b'(' => (Kind::LParen, 1),
                 b')' => (Kind::RParen, 1),
                 b',' => (Kind::Comma, 1),
-                b'=' => (Kind::Eq, 1),
+                b'=' => match bytes.get(position + 1) {
+                    Some(b'=') => (Kind::Eq, 2),
+                    _ => return Err(misspelled(position, 1, "=", "==")),
+                },
+                b'&' => match bytes.get(position + 1) {
+                    Some(b'&') => (Kind::AndAnd, 2),
+                    _ => return Err(misspelled(position, 1, "&", "&&")),
+                },
+                b'|' => match bytes.get(position + 1) {
+                    Some(b'|') => (Kind::OrOr, 2),
+                    _ => return Err(misspelled(position, 1, "|", "||")),
+                },
                 b'<' => match bytes.get(position + 1) {
                     Some(b'=') => (Kind::Leq, 2),
-                    Some(b'>') => (Kind::Neq, 2),
+                    Some(b'>') => return Err(misspelled(position, 2, "<>", "!=")),
                     _ => (Kind::Lt, 1),
                 },
                 b'>' => match bytes.get(position + 1) {
@@ -228,6 +251,16 @@ fn tokenize(text: &str) -> Result<Vec<Token<'_>>, InfixError> {
         position = end;
     }
     Ok(tokens)
+}
+
+/// The error for an operator spelling of another formula syntax that libSBML does not read (`=`
+/// for equality, `<>` for inequality, a single `&` or `|`), naming the spelling it does read.
+fn misspelled(start: usize, width: usize, found: &str, spelling: &str) -> InfixError {
+    InfixError {
+        start,
+        end: start + width,
+        message: format!("`{found}` is not an operator of the syntax; write `{spelling}`"),
+    }
 }
 
 /// Scans the number literal that starts at `start`, including the e-notation exponent when the
@@ -363,11 +396,25 @@ impl<'a, 'b> Parser<'a, 'b> {
         }
     }
 
-    /// Records one level of nesting, refusing input that nests deeper than the crate's document
-    /// depth limit (a recursion guard: the parser is recursive descent).
+    /// Runs `read` one level of nesting deeper, refusing input that nests deeper than the crate's
+    /// document depth limit (a recursion guard: the parser is recursive descent). The level is
+    /// given back when `read` returns, so the limit counts nesting, not the length of the input.
+    fn nested<T>(
+        &mut self,
+        read: impl FnOnce(&mut Self) -> Result<T, Vec<InfixError>>,
+    ) -> Result<T, Vec<InfixError>> {
+        self.enter().map_err(|it| vec![it])?;
+        let result = read(self);
+        self.depth -= 1;
+        result
+    }
+
+    /// Records one level of nesting; [`Parser::nested`] is the only caller, and it gives the
+    /// level back.
     fn enter(&mut self) -> Result<(), InfixError> {
         self.depth += 1;
         if self.depth > MAX_DOCUMENT_DEPTH {
+            self.depth -= 1;
             return Err(InfixError {
                 start: self.text.len(),
                 end: self.text.len(),
@@ -381,47 +428,25 @@ impl<'a, 'b> Parser<'a, 'b> {
         Ok(())
     }
 
-    /// One level of the precedence ladder: `implies`, the loosest level, right-associative.
+    /// A whole expression: the loosest level of the precedence ladder.
     fn expression(&mut self) -> Result<MathNode, Vec<InfixError>> {
-        self.enter().map_err(|it| vec![it])?;
-        let left = self.boolean()?;
-        if self.peek_word() == Some("implies") {
-            self.advance();
-            let right = self.expression()?;
-            return Ok(MathNode::apply(
-                self.document.clone(),
-                MathOperator::Implies,
-                [left, right],
-            ));
-        }
-        Ok(left)
+        self.nested(|parser| parser.boolean())
     }
 
-    /// The `or`/`xor` level: a flat chain, one operator per chain.
+    /// The `&&`/`||` level: one precedence, left-associative, and a run of one operator is a flat
+    /// chain (`a && b || c` is `or(and(a, b), c)`, as libSBML reads it).
     fn boolean(&mut self) -> Result<MathNode, Vec<InfixError>> {
-        let mut accumulator = self.conjunction()?;
+        let mut accumulator = self.relational()?;
         let mut flat: Option<MathOperator> = None;
         loop {
-            let operator = match self.peek_word() {
-                Some("or") => MathOperator::Or,
-                Some("xor") => MathOperator::Xor,
+            let operator = match self.peek() {
+                Some(Kind::AndAnd) => MathOperator::And,
+                Some(Kind::OrOr) => MathOperator::Or,
                 _ => break,
             };
             self.advance();
-            let right = self.conjunction()?;
-            accumulator = self.extend(accumulator, &mut flat, operator, right);
-        }
-        Ok(accumulator)
-    }
-
-    /// The `and` level: a flat chain.
-    fn conjunction(&mut self) -> Result<MathNode, Vec<InfixError>> {
-        let mut accumulator = self.relational()?;
-        let mut flat: Option<MathOperator> = None;
-        while self.peek_word() == Some("and") {
-            self.advance();
             let right = self.relational()?;
-            accumulator = self.extend(accumulator, &mut flat, MathOperator::And, right);
+            accumulator = self.extend(accumulator, &mut flat, operator, right);
         }
         Ok(accumulator)
     }
@@ -448,20 +473,24 @@ impl<'a, 'b> Parser<'a, 'b> {
         }
     }
 
-    /// The relational level: one comparison, non-associative (`a = b = c` is a syntax error).
+    /// The relational level: one comparison, non-associative. `a < b < c` is refused rather than
+    /// guessed: libSBML reads it as one n-ary comparison, other syntaxes as a nested one.
     fn relational(&mut self) -> Result<MathNode, Vec<InfixError>> {
         let left = self.additive()?;
-        let operator = match self.peek() {
-            Some(Kind::Eq) => MathOperator::Eq,
-            Some(Kind::Neq) => MathOperator::Neq,
-            Some(Kind::Lt) => MathOperator::Lt,
-            Some(Kind::Leq) => MathOperator::Leq,
-            Some(Kind::Gt) => MathOperator::Gt,
-            Some(Kind::Geq) => MathOperator::Geq,
-            _ => return Ok(left),
+        let Some(operator) = self.peek().and_then(relational_operator) else {
+            return Ok(left);
         };
         self.advance();
         let right = self.additive()?;
+        if let Some(token) = self.peek_token() {
+            if relational_operator(token.kind).is_some() {
+                return Err(vec![InfixError {
+                    start: token.start,
+                    end: token.end,
+                    message: "comparisons do not chain; parenthesize one of them".to_string(),
+                }]);
+            }
+        }
         Ok(MathNode::apply(
             self.document.clone(),
             operator,
@@ -515,47 +544,102 @@ impl<'a, 'b> Parser<'a, 'b> {
         Ok(accumulator)
     }
 
-    /// The unary level: `-` binds tighter than `*` and looser than `^`.
+    /// The unary level: `-` and the `!` of `not` bind tighter than `*` and looser than `^`.
     fn unary(&mut self) -> Result<MathNode, Vec<InfixError>> {
-        // The guard here as well as in `expression`: a chain of minuses recurses without
+        // The guard here as well as in `expression`: a chain of prefixes recurses without
         // passing through the binary levels.
-        self.enter().map_err(|it| vec![it])?;
-        if self.eat(Kind::Minus) {
-            let operand = self.unary()?;
-            return Ok(MathNode::apply(
-                self.document.clone(),
-                MathOperator::Minus,
-                [operand],
-            ));
-        }
-        self.power()
+        self.nested(|parser| {
+            if let Some(node) = parser.prefix(Self::unary)? {
+                return Ok(node);
+            }
+            parser.power()
+        })
     }
 
-    /// The `^` level: right-associative, and the exponent may carry a unary minus.
+    /// A prefix operator at the reading position, applied to the operand `operand` reads, or
+    /// `None` when there is none.
+    ///
+    /// A `-` directly before a number literal is the sign of the number (`-2` is the `cn` `-2`,
+    /// as libSBML reads it) unless the number is the base of a `^`: `-2 ^ 2` is `-(2 ^ 2)`.
+    fn prefix(
+        &mut self,
+        operand: fn(&mut Self) -> Result<MathNode, Vec<InfixError>>,
+    ) -> Result<Option<MathNode>, Vec<InfixError>> {
+        match self.peek() {
+            Some(Kind::Minus) => {
+                self.advance();
+                if self.signed_number_follows() {
+                    return self.number(true).map(Some);
+                }
+                let node = operand(self)?;
+                Ok(Some(MathNode::apply(
+                    self.document.clone(),
+                    MathOperator::Minus,
+                    [node],
+                )))
+            }
+            Some(Kind::Bang) => {
+                self.advance();
+                let node = operand(self)?;
+                Ok(Some(MathNode::apply(
+                    self.document.clone(),
+                    MathOperator::Not,
+                    [node],
+                )))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Whether the token at the reading position is a number literal that a `-` just consumed
+    /// signs: a number (with its units word, if any) that is not the base of a `^`.
+    fn signed_number_follows(&self) -> bool {
+        if self.peek() != Some(Kind::Number) {
+            return false;
+        }
+        let mut next = self.position + 1;
+        if let Some(token) = self.tokens.get(next) {
+            if token.kind == Kind::Ident && !lexical::is_reserved(token.text) {
+                next += 1;
+            }
+        }
+        self.tokens.get(next).map(|it| it.kind) != Some(Kind::Caret)
+    }
+
+    /// The `^` level. The exponent may carry prefixes (`x ^ -2`), and a second `^` is refused:
+    /// libSBML and MathML-oriented tools disagree about how `a ^ b ^ c` groups, so the text has
+    /// to say it with parentheses.
     fn power(&mut self) -> Result<MathNode, Vec<InfixError>> {
-        let mut accumulator = self.postfix()?;
-        if self.eat(Kind::Caret) {
-            let exponent = self.unary()?;
-            accumulator = MathNode::apply(
-                self.document.clone(),
-                MathOperator::Power,
-                [accumulator, exponent],
-            );
+        let base = self.primary()?;
+        if !self.eat(Kind::Caret) {
+            return Ok(base);
         }
-        Ok(accumulator)
+        let exponent = self.exponent()?;
+        if let Some(token) = self.peek_token() {
+            if token.kind == Kind::Caret {
+                return Err(vec![InfixError {
+                    start: token.start,
+                    end: token.end,
+                    message: "`^` does not chain; write `a ^ (b ^ c)` or `(a ^ b) ^ c`"
+                        .to_string(),
+                }]);
+            }
+        }
+        Ok(MathNode::apply(
+            self.document.clone(),
+            MathOperator::Power,
+            [base, exponent],
+        ))
     }
 
-    /// The postfix level: the `!` of `factorial`, chainable (`x!!`).
-    fn postfix(&mut self) -> Result<MathNode, Vec<InfixError>> {
-        let mut accumulator = self.primary()?;
-        while self.eat(Kind::Bang) {
-            accumulator = MathNode::apply(
-                self.document.clone(),
-                MathOperator::Factorial,
-                [accumulator],
-            );
-        }
-        Ok(accumulator)
+    /// The exponent of a `^`: prefixes, then an atom.
+    fn exponent(&mut self) -> Result<MathNode, Vec<InfixError>> {
+        self.nested(|parser| {
+            if let Some(node) = parser.prefix(Self::exponent)? {
+                return Ok(node);
+            }
+            parser.primary()
+        })
     }
 
     /// The atom level: a parenthesised expression, a number, or an identifier in one of its
@@ -568,7 +652,7 @@ impl<'a, 'b> Parser<'a, 'b> {
                 self.expect(Kind::RParen, "`)`")?;
                 Ok(inner)
             }
-            Some(Kind::Number) => self.number(),
+            Some(Kind::Number) => self.number(false),
             Some(Kind::Ident) => self.ident(),
             _ => Err(vec![match self.peek_token() {
                 Some(token) => self.unexpected(token),
@@ -577,18 +661,20 @@ impl<'a, 'b> Parser<'a, 'b> {
         }
     }
 
-    /// A number literal, with the units word the grammar allows after it.
-    fn number(&mut self) -> Result<MathNode, Vec<InfixError>> {
+    /// A number literal, negated when a `-` signed it, with the units word the grammar allows
+    /// after it.
+    fn number(&mut self, negative: bool) -> Result<MathNode, Vec<InfixError>> {
         let token = self.advance();
         let text = token.text;
+        let sign = if negative { "-" } else { "" };
         let node = if let Some((mantissa, exponent)) = split_exponent(text) {
-            self.e_notation(mantissa, exponent)
+            self.e_notation(&format!("{sign}{mantissa}"), exponent)
         } else if lexical::is_integer(text) {
-            self.one_token_number(CnType::Integer, text)
+            self.one_token_number(CnType::Integer, &format!("{sign}{text}"))
         } else if lexical::is_real(text) {
             // A missing `type` attribute means `real` (prose Section 3.4.2); the parser writes
-            // no attribute, which is the same number.
-            self.one_token_number(CnType::Real, text)
+            // the type anyway, which is the same number.
+            self.one_token_number(CnType::Real, &format!("{sign}{text}"))
         } else {
             return Err(vec![InfixError {
                 start: token.start,
@@ -639,18 +725,13 @@ impl<'a, 'b> Parser<'a, 'b> {
         let token = self.advance();
         let word = token.text;
         match word {
-            "and" | "or" | "xor" | "implies" => Err(vec![InfixError {
-                start: token.start,
-                end: token.end,
-                message: format!(
-                    "`{word}` is a logical operator and belongs between two expressions"
-                ),
-            }]),
-            "otherwise" => Err(vec![InfixError {
-                start: token.start,
-                end: token.end,
-                message: "`otherwise` belongs to a `piecewise`".to_string(),
-            }]),
+            "and" => self.arguments_at_least_one(MathOperator::And),
+            "or" => self.arguments_at_least_one(MathOperator::Or),
+            "xor" => self.arguments_at_least_one(MathOperator::Xor),
+            "implies" => self.arguments_exact(MathOperator::Implies, 2),
+            "factorial" => self.arguments_exact(MathOperator::Factorial, 1),
+            "sqrt" => self.arguments_exact(MathOperator::Root, 1),
+            "log10" => self.arguments_exact(MathOperator::Log, 1),
             "true" => Ok(MathConstant::True.node(self.document.clone())),
             "false" => Ok(MathConstant::False.node(self.document.clone())),
             "pi" => Ok(MathConstant::Pi.node(self.document.clone())),
@@ -668,19 +749,30 @@ impl<'a, 'b> Parser<'a, 'b> {
                 "avogadro",
             )),
             "rateOf" | "delay" => {
-                let symbol = if word == "rateOf" {
-                    MathSymbol::RateOf
+                // `rateOf(S)` takes the species, `delay(x, t)` the expression and the delay.
+                let (symbol, count) = if word == "rateOf" {
+                    (MathSymbol::RateOf, 1)
                 } else {
-                    MathSymbol::Delay
+                    (MathSymbol::Delay, 2)
                 };
                 self.expect(Kind::LParen, "`(` after the symbol")?;
-                let argument = self.expression()?;
+                let arguments = self.argument_list()?;
                 self.expect(Kind::RParen, "`)`")?;
+                if arguments.len() != count {
+                    return Err(vec![InfixError {
+                        start: self.text.len(),
+                        end: self.text.len(),
+                        message: format!(
+                            "`{word}` takes {count} arguments, found {}",
+                            arguments.len()
+                        ),
+                    }]);
+                }
                 let operator = MathNode::csymbol(self.document.clone(), symbol, word);
                 Ok(MathNode::apply_with(
                     self.document.clone(),
                     operator,
-                    [argument],
+                    arguments,
                 ))
             }
             "piecewise" => self.piecewise(),
@@ -833,35 +925,28 @@ impl<'a, 'b> Parser<'a, 'b> {
         Ok(arguments)
     }
 
-    /// `piecewise(value, condition, …, otherwise(value))`.
+    /// `piecewise(value, condition, …, default)`: value-first pairs, and an odd trailing
+    /// argument is the `otherwise` value, as libSBML writes it.
     fn piecewise(&mut self) -> Result<MathNode, Vec<InfixError>> {
         self.expect(Kind::LParen, "`(` after `piecewise`")?;
-        let mut pieces: Vec<(MathNode, MathNode)> = Vec::new();
-        let mut otherwise: Option<MathNode> = None;
-        loop {
-            if self.peek_word() == Some("otherwise") {
-                self.advance();
-                self.expect(Kind::LParen, "`(` after `otherwise`")?;
-                let value = self.expression()?;
-                self.expect(Kind::RParen, "`)`")?;
-                otherwise = Some(value);
-                break;
-            }
-            let value = self.expression()?;
-            self.expect(Kind::Comma, "`,` between the value and the condition")?;
-            let condition = self.expression()?;
-            pieces.push((value, condition));
-            if !self.eat(Kind::Comma) {
-                break;
-            }
-        }
+        let mut arguments = self.argument_list()?;
         self.expect(Kind::RParen, "`)`")?;
-        if pieces.is_empty() {
+        if arguments.is_empty() {
             return Err(vec![InfixError {
                 start: self.text.len(),
                 end: self.text.len(),
-                message: "`piecewise` needs at least one piece".to_string(),
+                message: "`piecewise` needs at least one argument".to_string(),
             }]);
+        }
+        let otherwise = if arguments.len() % 2 == 1 {
+            arguments.pop()
+        } else {
+            None
+        };
+        let mut pieces: Vec<(MathNode, MathNode)> = Vec::new();
+        let mut arguments = arguments.into_iter();
+        while let (Some(value), Some(condition)) = (arguments.next(), arguments.next()) {
+            pieces.push((value, condition));
         }
         Ok(MathNode::piecewise(
             self.document.clone(),
@@ -899,11 +984,13 @@ impl<'a, 'b> Parser<'a, 'b> {
     }
 
     /// `rational(numerator, denominator)`: the two-token number of the subset, in call form.
+    /// Either integer may carry a sign.
     fn rational(&mut self) -> Result<MathNode, Vec<InfixError>> {
         self.expect(Kind::LParen, "`(` after `rational`")?;
         let numerator = self.number_token()?;
         self.expect(Kind::Comma, "`,` between numerator and denominator")?;
         let denominator = self.number_token()?;
+        let (numerator, denominator) = (numerator.as_str(), denominator.as_str());
         self.expect(Kind::RParen, "`)`")?;
         if !lexical::is_integer(numerator) || !lexical::is_integer(denominator) {
             return Err(vec![InfixError {
@@ -925,15 +1012,30 @@ impl<'a, 'b> Parser<'a, 'b> {
         Ok(node)
     }
 
-    /// A bare number token, without the units word (the arguments of `rational` carry none).
-    fn number_token(&mut self) -> Result<&'a str, Vec<InfixError>> {
+    /// A bare number token, with an optional `-` sign and without the units word (the arguments
+    /// of `rational` carry none).
+    fn number_token(&mut self) -> Result<String, Vec<InfixError>> {
+        let sign = if self.eat(Kind::Minus) { "-" } else { "" };
         match self.peek() {
-            Some(Kind::Number) => Ok(self.advance().text),
+            Some(Kind::Number) => Ok(format!("{sign}{}", self.advance().text)),
             _ => Err(vec![match self.peek_token() {
                 Some(token) => self.unexpected(token),
                 None => self.unexpected_end("a number"),
             }]),
         }
+    }
+}
+
+/// The comparison a token spells, when it spells one.
+fn relational_operator(kind: Kind) -> Option<MathOperator> {
+    match kind {
+        Kind::Eq => Some(MathOperator::Eq),
+        Kind::Neq => Some(MathOperator::Neq),
+        Kind::Lt => Some(MathOperator::Lt),
+        Kind::Leq => Some(MathOperator::Leq),
+        Kind::Gt => Some(MathOperator::Gt),
+        Kind::Geq => Some(MathOperator::Geq),
+        _ => None,
     }
 }
 

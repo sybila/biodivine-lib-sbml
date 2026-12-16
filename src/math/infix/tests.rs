@@ -207,6 +207,14 @@ fn option_to_string(value: &Option<String>) -> String {
     value.clone().unwrap_or_default()
 }
 
+/// The built-in operator of an `apply`, when its operator is one.
+fn operator_of(apply: &crate::math::Apply) -> Option<MathOperator> {
+    match apply.operator()? {
+        MathNode::Operator { operator, .. } => Some(operator),
+        _ => None,
+    }
+}
+
 /// Whitespace normalisation: surrounding whitespace removed, runs inside collapsed.
 fn normalize(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -222,23 +230,34 @@ fn normalize(text: &str) -> String {
 #[test]
 fn the_precedence_table() {
     let table = [
-        // implies is the loosest and right-associative.
-        ("a implies b implies c", "a implies b implies c"),
-        ("(a implies b) implies c", "(a implies b) implies c"),
-        // or/xor sit between implies and and, one operator per chain.
-        ("a or b or c", "a or b or c"),
-        ("a or (b xor c)", "a or (b xor c)"),
-        ("(a or b) xor c", "(a or b) xor c"),
-        ("a and b or c", "a and b or c"),
-        ("(a and b) or c", "a and b or c"),
-        ("a and (b or c)", "a and (b or c)"),
-        ("a and b and c", "a and b and c"),
-        // Relations bind tighter than the logical words and do not chain.
-        ("a < b and c < d", "a < b and c < d"),
-        ("(a < b) and c", "a < b and c"),
-        ("a = b", "a = b"),
-        ("a <> b", "a <> b"),
+        // `&&` and `||` share the loosest level, left-associative, one operator per chain.
+        ("a || b || c", "a || b || c"),
+        ("a && b && c", "a && b && c"),
+        ("a && b || c", "(a && b) || c"),
+        ("(a && b) || c", "(a && b) || c"),
+        ("a && (b || c)", "a && (b || c)"),
+        ("a || (b && c)", "a || (b && c)"),
+        ("a || (b || c)", "a || (b || c)"),
+        // The call forms of the other logical operators.
+        ("xor(a, b)", "xor(a, b)"),
+        ("xor(a, b, c)", "xor(a, b, c)"),
+        ("implies(a, b)", "implies(a, b)"),
+        ("implies(a, implies(b, c))", "implies(a, implies(b, c))"),
+        ("and(a)", "and(a)"),
+        ("or(a)", "or(a)"),
+        ("and(a, b)", "a && b"),
+        ("not(a < b)", "not(a < b)"),
+        ("!a", "not(a)"),
+        ("!(a && b)", "not(a && b)"),
+        // Relations bind tighter than the logical operators and do not chain.
+        ("a < b && c < d", "a < b && c < d"),
+        ("(a < b) && c", "a < b && c"),
+        ("a == b", "a == b"),
+        ("a != b", "a != b"),
         ("a <= b + 1", "a <= b + 1"),
+        ("(a < b) == true", "(a < b) == true"),
+        ("a == (b != c)", "a == (b != c)"),
+        ("(a && b) == c", "(a && b) == c"),
         // Arithmetic.
         ("a + b + c", "a + b + c"),
         ("(a + b) + c", "(a + b) + c"),
@@ -255,34 +274,48 @@ fn the_precedence_table() {
         ("a * (b / c)", "a * (b / c)"),
         ("a + b * c", "a + b * c"),
         ("(a + b) * c", "(a + b) * c"),
-        // Unary minus binds tighter than `*` and looser than `^`.
+        // Unary minus binds tighter than `*` and looser than `^`; next to a power the text
+        // always says the grouping.
         ("-a * b", "-a * b"),
         ("a * -b", "a * -b"),
-        ("-a ^ 2", "-a ^ 2"),
+        ("-a ^ 2", "-(a ^ 2)"),
+        ("-(a ^ 2)", "-(a ^ 2)"),
         ("(-a) ^ 2", "(-a) ^ 2"),
-        ("- -a", "- -a"),
-        // Power is right-associative and takes a unary exponent.
-        ("a ^ b ^ c", "a ^ b ^ c"),
+        ("- -a", "-(-a)"),
+        ("-(-a)", "-(-a)"),
+        // A power never nests unparenthesised, in either operand.
         ("(a ^ b) ^ c", "(a ^ b) ^ c"),
-        ("a ^ -b", "a ^ -b"),
+        ("a ^ (b ^ c)", "a ^ (b ^ c)"),
+        ("a ^ -b", "a ^ (-b)"),
         ("a ^ (b + c)", "a ^ (b + c)"),
-        // Factorial is postfix and chainable.
-        ("a!", "a!"),
-        ("a!!", "a!!"),
-        ("(a + b)!", "(a + b)!"),
-        ("a! ^ b", "a! ^ b"),
-        ("(a!)!", "a!!"),
+        // Negative literals: a `-` before a number is its sign, except before a `^`.
+        ("-7", "-7"),
+        ("-1.5", "-1.5"),
+        ("-.5", "-.5"),
+        ("-1.5e-3", "-1.5e-3"),
+        ("-3 mole", "-3 mole"),
+        ("-2 ^ 2", "-(2 ^ 2)"),
+        ("(-2) ^ 2", "(-2) ^ 2"),
+        ("2 ^ -3", "2 ^ (-3)"),
+        ("a - -2", "a - -2"),
+        ("a * -2", "a * -2"),
+        ("-(2)", "-(2)"),
+        ("-(-2)", "-(-2)"),
         // Call forms are atoms.
         ("sin(a + b)", "sin(a + b)"),
         ("exp(-k * t)", "exp(-k * t)"),
+        ("factorial(n)", "factorial(n)"),
+        ("factorial(a + b)", "factorial(a + b)"),
         ("log(10, x)", "log(10, x)"),
+        ("log10(x)", "log10(x)"),
+        ("log(x)", "log10(x)"),
         ("root(3, x)", "root(3, x)"),
-        ("root(x)", "root(x)"),
+        ("sqrt(x)", "sqrt(x)"),
+        ("root(x)", "sqrt(x)"),
         ("min(a, b, c)", "min(a, b, c)"),
         ("max(a)", "max(a)"),
         ("quotient(a, b)", "quotient(a, b)"),
         ("rem(a, b)", "rem(a, b)"),
-        ("not(a < b)", "not(a < b)"),
         ("f(x, y)", "f(x, y)"),
         ("f()", "f()"),
         // Atoms.
@@ -295,25 +328,26 @@ fn the_precedence_table() {
         ("time", "time"),
         ("avogadro", "avogadro"),
         ("rateOf(S)", "rateOf(S)"),
-        ("delay(x)", "delay(x)"),
+        ("delay(x, 2)", "delay(x, 2)"),
         // Numbers, in the spelling of their type.
         ("42", "42"),
-        ("-7", "-7"),
         ("1.5", "1.5"),
         (".5", ".5"),
         ("1.5e-3", "1.5e-3"),
         ("2e+10", "2e+10"),
         ("rational(2, 3)", "rational(2, 3)"),
+        ("rational(-2, 3)", "rational(-2, 3)"),
         ("3 mole", "3 mole"),
-        // The structural forms.
+        // The structural forms: value-first pairs, the default as the odd last argument.
         ("piecewise(2, S > 1)", "piecewise(2, S > 1)"),
-        (
-            "piecewise(2, S > 1, otherwise(0))",
-            "piecewise(2, S > 1, otherwise(0))",
-        ),
+        ("piecewise(2, S > 1, 0)", "piecewise(2, S > 1, 0)"),
+        ("piecewise(1, a, 2, b, 3)", "piecewise(1, a, 2, b, 3)"),
+        ("piecewise(0)", "piecewise(0)"),
         ("lambda(x, k * x)", "lambda(x, k * x)"),
         ("lambda(x, y, x + y)", "lambda(x, y, x + y)"),
         ("lambda(x)", "lambda(x)"),
+        // `otherwise` is an identifier like any other.
+        ("otherwise + 1", "otherwise + 1"),
         // A whole formula at the loosest level.
         ("k1 * S1 + k2 * I1 - V", "k1 * S1 + k2 * I1 - V"),
     ];
@@ -337,14 +371,15 @@ fn the_precedence_table() {
 /// right-associative forms nest to the right, the flat chains stay flat.
 #[test]
 fn associativity_on_the_trees() {
-    // `a implies b implies c` is `implies(a, implies(b, c))`.
-    let node = formula("a implies b implies c");
+    // `a && b || c` is `or(and(a, b), c)`: one level, left-associative.
+    let node = formula("a && b || c");
     let MathNode::Apply(apply) = node else {
         panic!("an apply")
     };
+    assert_eq!(operator_of(&apply), Some(MathOperator::Or));
     let arguments = apply.arguments();
     assert_eq!(arguments.len(), 2);
-    assert!(matches!(arguments[1], MathNode::Apply(_)));
+    assert!(matches!(arguments[0], MathNode::Apply(_)));
 
     // `a + b + c` is a flat `plus` of three operands.
     let node = formula("a + b + c");
@@ -360,13 +395,18 @@ fn associativity_on_the_trees() {
     };
     assert_eq!(apply.argument_count(), 2);
 
-    // `a ^ b ^ c` is `power(a, power(b, c))`.
-    let node = formula("a ^ b ^ c");
-    let MathNode::Apply(apply) = node else {
+    // `-2` is the literal; `-2 ^ 2` is `minus(power(2, 2))`; `-(2)` is `minus(2)`.
+    assert!(matches!(formula("-2"), MathNode::Cn(_)));
+    let MathNode::Apply(apply) = formula("-2 ^ 2") else {
         panic!("an apply")
     };
-    let arguments = apply.arguments();
-    assert!(matches!(arguments[1], MathNode::Apply(_)));
+    assert_eq!(operator_of(&apply), Some(MathOperator::Minus));
+    assert!(matches!(apply.arguments()[0], MathNode::Apply(_)));
+    let MathNode::Apply(apply) = formula("-(2)") else {
+        panic!("an apply")
+    };
+    assert_eq!(operator_of(&apply), Some(MathOperator::Minus));
+    assert!(matches!(apply.arguments()[0], MathNode::Cn(_)));
 
     // `-a ^ 2` is `minus(power(a, 2))`, `(-a) ^ 2` is `power(minus(a), 2)`.
     let node = formula("-a ^ 2");
@@ -393,15 +433,22 @@ fn the_error_spans() {
         ("(a + b", 6, 6, "`)`"),
         ("a)", 1, 2, "unexpected )"),
         ("a $ b", 2, 3, "does not know the character"),
-        ("a = = b", 4, 5, "unexpected ="),
-        ("a = b = c", 6, 7, "unexpected ="),
+        ("a = b", 2, 3, "write `==`"),
+        ("a <> b", 2, 4, "write `!=`"),
+        ("a & b", 2, 3, "write `&&`"),
+        ("a | b", 2, 3, "write `||`"),
+        ("a == == b", 5, 7, "unexpected =="),
+        ("a < b < c", 6, 7, "do not chain"),
+        ("a == b != c", 7, 9, "do not chain"),
+        ("a ^ b ^ c", 6, 7, "does not chain"),
+        ("n!", 1, 2, "unexpected !"),
         ("sin()", 5, 5, "takes 1 arguments"),
         ("min()", 5, 5, "at least one argument"),
+        ("delay(x)", 8, 8, "takes 2 arguments"),
+        ("rateOf(S, t)", 12, 12, "takes 1 arguments"),
+        ("implies(a)", 10, 10, "takes 2 arguments"),
         ("rational(1.5, 2)", 16, 16, "integer literals"),
-        ("piecewise(1, 2, 3)", 17, 18, "unexpected )"),
-        ("piecewise(2, S > 1, 0)", 21, 22, "unexpected )"),
-        ("otherwise(1)", 0, 9, "belongs to a `piecewise`"),
-        ("and", 0, 3, "belongs between two expressions"),
+        ("piecewise()", 11, 11, "at least one argument"),
         ("2 x +", 5, 5, "expected an expression"),
     ];
     for (input, start, end, fragment) in table {
@@ -432,13 +479,13 @@ fn the_error_spans() {
     }
 }
 
-/// A word after a number is its units unless the syntax reserves the word: `3 and 4` is a
-/// conjunction of two numbers (the grammar has no reason to refuse it), while `3 time` is an
-/// error (`time` is the csymbol, not units, and nothing follows the number for it to bind to).
+/// A word after a number is its units unless the syntax reserves the word: `3 time` is an error
+/// (`time` is the csymbol, not units, and nothing follows the number for it to bind to), while
+/// `3 && 4` is a conjunction of two numbers.
 #[test]
 fn a_reserved_word_after_a_number_is_not_units() {
     assert!(parse(&document(), "3 time").is_err());
-    let parsed = formula("3 and 4");
+    let parsed = formula("3 && 4");
     assert!(matches!(parsed, MathNode::Apply(_)));
     // A plain word is units.
     let node = formula("3 mole");
@@ -456,7 +503,7 @@ fn a_reserved_word_after_a_number_is_not_units() {
 /// input, never panic.
 #[test]
 fn the_parser_never_panics_on_token_soup() {
-    let alphabet: Vec<char> = "abx_019 +-*^!(),<>=eINFNaNtimepi \t".chars().collect();
+    let alphabet: Vec<char> = "abx_019 +-*^!(),<>=&|eINFNaNtimepi \t".chars().collect();
     let mut state: u64 = 0x5DEECE66D;
     let mut next = move || {
         state = state
@@ -480,7 +527,7 @@ fn the_parser_never_panics_on_token_soup() {
         }
     }
     // Truncations of a real formula, from both ends.
-    let whole = "piecewise(k * S > 1, lambda(x, rational(2, 3) * time), otherwise(0))";
+    let whole = "piecewise(lambda(x, rational(-2, 3) * time), k * S > 1 && !b, -0.5)";
     for cut in 0..=whole.len() {
         let _ = parse(&document(), &whole[..cut]);
         let _ = parse(&document(), &whole[cut..]);
@@ -493,6 +540,28 @@ fn the_parser_never_panics_on_token_soup() {
     assert!(errors[0].message().contains("nests deeper"));
     let minus_chain = "-".repeat(crate::MAX_DOCUMENT_DEPTH + 10) + "x";
     assert!(parse(&document(), &minus_chain).is_err());
+}
+
+/// The depth limit counts nesting, not length: a long flat formula parses, however many operands
+/// it has (the guard once never gave a level back, so a sum of a few hundred terms was refused).
+#[test]
+fn a_long_flat_formula_is_not_too_deep() {
+    let terms = crate::MAX_DOCUMENT_DEPTH * 4;
+    let sum = (0..terms)
+        .map(|index| format!("k{index} * -S{index}"))
+        .collect::<Vec<_>>()
+        .join(" + ");
+    let node = formula(&sum);
+    let MathNode::Apply(apply) = &node else {
+        panic!("a sum")
+    };
+    assert_eq!(apply.argument_count(), terms);
+    round_trip(&sum);
+    let arguments = (0..terms)
+        .map(|index| format!("f(x{index})"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    formula(&format!("max({arguments})"));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -573,7 +642,27 @@ fn the_arithmetic_families_round_trip() {
                 MathOperator::Factorial,
                 [MathNode::ci(doc.clone(), "n")],
             ),
-            "n!",
+            "factorial(n)",
+        ),
+        // A negative literal binds like a unary minus.
+        (
+            MathNode::apply(
+                doc.clone(),
+                MathOperator::Power,
+                [
+                    MathNode::integer(doc.clone(), -2),
+                    MathNode::integer(doc.clone(), 2),
+                ],
+            ),
+            "(-2) ^ 2",
+        ),
+        (
+            MathNode::apply(
+                doc.clone(),
+                MathOperator::Minus,
+                [MathNode::integer(doc.clone(), 2)],
+            ),
+            "-(2)",
         ),
     ];
     for (node, text) in cases {
@@ -619,12 +708,12 @@ fn the_function_families_round_trip() {
             MathNode::apply(doc.clone(), MathOperator::Not, [x()]),
             "not(x)",
         ),
-        (MathNode::log(doc.clone(), x(), None), "log(x)"),
+        (MathNode::log(doc.clone(), x(), None), "log10(x)"),
         (
             MathNode::log(doc.clone(), x(), Some(MathNode::integer(doc.clone(), 10))),
             "log(10, x)",
         ),
-        (MathNode::root(doc.clone(), x(), None), "root(x)"),
+        (MathNode::root(doc.clone(), x(), None), "sqrt(x)"),
         (
             MathNode::root(doc.clone(), x(), Some(MathNode::integer(doc.clone(), 3))),
             "root(3, x)",
@@ -689,11 +778,11 @@ fn the_logical_families_round_trip() {
     let cases: Vec<(MathNode, &str)> = vec![
         (
             MathNode::apply(doc.clone(), MathOperator::Eq, [a(), b()]),
-            "a = b",
+            "a == b",
         ),
         (
             MathNode::apply(doc.clone(), MathOperator::Neq, [a(), b()]),
-            "a <> b",
+            "a != b",
         ),
         (
             MathNode::apply(doc.clone(), MathOperator::Lt, [a(), b()]),
@@ -713,25 +802,41 @@ fn the_logical_families_round_trip() {
         ),
         (
             MathNode::apply(doc.clone(), MathOperator::And, [a(), b()]),
-            "a and b",
+            "a && b",
         ),
         (
             MathNode::apply(doc.clone(), MathOperator::Or, [a(), b()]),
-            "a or b",
+            "a || b",
         ),
         (
             MathNode::apply(doc.clone(), MathOperator::Xor, [a(), b()]),
-            "a xor b",
+            "xor(a, b)",
         ),
         (
             MathNode::apply(doc.clone(), MathOperator::Implies, [a(), b()]),
-            "a implies b",
+            "implies(a, b)",
         ),
+        (MathNode::apply(doc.clone(), MathOperator::And, [a()]), "and(a)"),
+        (MathNode::apply(doc.clone(), MathOperator::Xor, [a()]), "xor(a)"),
     ];
     for (node, text) in cases {
         let printed = print(&node);
         assert_eq!(printed.text(), text);
+        assert!(printed.is_losslessly_editable(), "`{text}` must be lossless");
         assert!(equivalent(&node, &formula(text)));
+    }
+}
+
+/// A one-operand `plus` or `times` has no spelling libSBML reads back as the same tree: it is
+/// flagged instead of printing as its bare operand (which would read back as the operand alone).
+#[test]
+fn a_one_operand_chain_is_flagged() {
+    let doc = document();
+    for operator in [MathOperator::Plus, MathOperator::Times] {
+        let node = MathNode::apply(doc.clone(), operator, [MathNode::ci(doc.clone(), "a")]);
+        let printed = print(&node);
+        assert!(!printed.is_losslessly_editable(), "{}", printed.text());
+        assert_eq!(printed.text(), OPAQUE_MARKER);
     }
 }
 
@@ -773,10 +878,17 @@ fn the_constants_and_symbols_round_trip() {
     let delay = MathNode::apply_with(
         doc.clone(),
         MathNode::csymbol(doc.clone(), MathSymbol::Delay, "delay"),
+        [MathNode::ci(doc.clone(), "x"), MathNode::ci(doc.clone(), "tau")],
+    );
+    assert_eq!(print(&delay).text(), "delay(x, tau)");
+    assert!(equivalent(&delay, &formula("delay(x, tau)")));
+    // A `delay` with one argument has no text form: it is flagged.
+    let short = MathNode::apply_with(
+        doc.clone(),
+        MathNode::csymbol(doc.clone(), MathSymbol::Delay, "delay"),
         [MathNode::ci(doc.clone(), "x")],
     );
-    assert_eq!(print(&delay).text(), "delay(x)");
-    assert!(equivalent(&delay, &formula("delay(x)")));
+    assert!(!print(&short).is_losslessly_editable());
     // A user function call: the operator is a `ci`.
     let call = MathNode::apply_with(
         doc.clone(),
@@ -844,14 +956,20 @@ fn the_number_families_round_trip() {
         )],
         Some(MathNode::integer(doc.clone(), 0)),
     );
-    assert_eq!(
-        print(&piecewise).text(),
-        "piecewise(2, S > 1, otherwise(0))"
-    );
-    assert!(equivalent(
-        &piecewise,
-        &formula("piecewise(2, S > 1, otherwise(0))")
-    ));
+    assert_eq!(print(&piecewise).text(), "piecewise(2, S > 1, 0)");
+    assert!(equivalent(&piecewise, &formula("piecewise(2, S > 1, 0)")));
+    // Negative numbers of every one-token type, and a signed rational.
+    for (node, text) in [
+        (MathNode::integer(doc.clone(), -7), "-7"),
+        (MathNode::cn(doc.clone(), "-0.25"), "-0.25"),
+        (MathNode::e_notation(doc.clone(), -1.5, 3), "-1.5e3"),
+        (MathNode::rational(doc.clone(), -2, 3), "rational(-2, 3)"),
+    ] {
+        let printed = print(&node);
+        assert_eq!(printed.text(), text);
+        assert!(printed.is_losslessly_editable());
+        assert!(equivalent(&node, &formula(text)), "`{text}` must round-trip");
+    }
 }
 
 /// The whole `<math>` root prints as its expression, and a subtree prints as its subtree.
@@ -1005,8 +1123,8 @@ fn the_malformed_roots_are_flagged() {
 ///
 /// The counts are pinned: a fixture that gains or loses a formula, or a formula whose category
 /// changes, fails here until the numbers are revisited (the failure message says which fixture
-/// moved). The syntactic corpus joins the walk when `./syntactic` is present (it is not in this
-/// checkout; the gate reports the skip).
+/// moved). The syntactic corpus has a walk of its own,
+/// [`every_formula_of_the_syntactic_corpus_round_trips_or_is_flagged`].
 #[test]
 fn every_formula_of_test_inputs_round_trips_or_is_flagged() {
     let mut per_fixture: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
@@ -1023,45 +1141,7 @@ fn every_formula_of_test_inputs_round_trips_or_is_flagged() {
     for fixture in &fixtures {
         let sbml =
             Sbml::read_path(fixture).unwrap_or_else(|it| panic!("`{fixture}` must read: {it:?}"));
-        let document = sbml.root().document();
-        let math_elements = sbml.root().recursive_child_elements_filtered(|it| {
-            it.namespace_url() == NS_MATHML.1 && it.tag_name() == "math"
-        });
-        let (mut total, mut lossless, mut flagged) = (0, 0, 0);
-        for element in math_elements {
-            total += 1;
-            let math = MathNode::try_from_element(element.clone())
-                .unwrap_or_else(|| panic!("`{fixture}`: a MathML `math` must be a node"));
-            let printed = print(&math);
-            if printed.is_losslessly_editable() {
-                // Category (a): the text parses back to an equal tree.
-                let parsed = parse(&document, printed.text()).unwrap_or_else(|errors| {
-                    panic!(
-                        "`{fixture}`: the lossless text `{}` must parse: {}",
-                        printed.text(),
-                        render_errors(&errors)
-                    )
-                });
-                let expression = math.children().into_iter().next();
-                assert!(
-                    expression.is_some_and(|it| equivalent(&it, &parsed)),
-                    "`{fixture}`: `{}` must parse back to an equal tree",
-                    printed.text()
-                );
-                lossless += 1;
-            } else {
-                // Category (b): flagged. The printer emitted the marker where the loss happened,
-                // or the formula holds a construct that prints verbatim but re-scans differently
-                // (the scan below is the test's own reading of the printer's rules).
-                assert!(
-                    printed.text().contains(OPAQUE_MARKER) || has_lossy_but_printable(&math),
-                    "`{fixture}`: `{}` is flagged but carries neither the marker nor a \
-                     lossy-but-printable construct",
-                    printed.text()
-                );
-                flagged += 1;
-            }
-        }
+        let (total, lossless, flagged) = classify_formulas(fixture, &sbml);
         per_fixture.insert(fixture.clone(), (total, lossless, flagged));
         totals.0 += total;
         totals.1 += lossless;
@@ -1090,13 +1170,91 @@ fn every_formula_of_test_inputs_round_trips_or_is_flagged() {
         "the fixture census moved: {totals:?}"
     );
 
-    // The syntactic corpus joins the walk when it is unpacked; it is not in this checkout, and
-    // the gate reports the skip.
-    if Path::new("syntactic").exists() {
-        eprintln!("the syntactic corpus is present but this test does not walk it yet");
-    } else {
+}
+
+/// The same classification over every document of the SBML syntactic test suite (`./syntactic`),
+/// when it is unpacked: every formula of every document that reads is a lossless round trip or
+/// flagged with a reason. The counts are printed, not pinned (the corpus is not part of this
+/// checkout, and its version is the maintainer's); a document that does not read is counted and
+/// skipped, since reading it is what the suite tests.
+///
+/// The walk runs with the `sbml_test_suite` feature, like the corpus walk of `tests/corpus.rs`,
+/// and is a skip when the directory is missing.
+#[test]
+#[cfg_attr(not(feature = "sbml_test_suite"), ignore)]
+fn every_formula_of_the_syntactic_corpus_round_trips_or_is_flagged() {
+    if !Path::new("syntactic").exists() {
         eprintln!("the syntactic corpus (`./syntactic`) is not present — skipped");
+        return;
     }
+    let mut documents: Vec<String> = Vec::new();
+    collect_fixtures(Path::new("syntactic"), &mut documents);
+    documents.sort();
+    let (mut unreadable, mut totals) = (0usize, (0usize, 0usize, 0usize));
+    for document in &documents {
+        let Ok(sbml) = Sbml::read_path(document) else {
+            unreadable += 1;
+            continue;
+        };
+        let (total, lossless, flagged) = classify_formulas(document, &sbml);
+        totals.0 += total;
+        totals.1 += lossless;
+        totals.2 += flagged;
+    }
+    eprintln!(
+        "infix syntactic census: {} documents ({unreadable} unreadable), {} formulas, {} \
+         lossless, {} flagged",
+        documents.len(),
+        totals.0,
+        totals.1,
+        totals.2
+    );
+    assert!(totals.0 > 0, "the corpus holds formulas");
+}
+
+/// Classifies every `<math>` element of one document as a lossless round trip or a flagged
+/// formula, failing the test on a formula that is neither; answers (total, lossless, flagged).
+fn classify_formulas(fixture: &str, sbml: &Sbml) -> (usize, usize, usize) {
+    let document = sbml.root().document();
+    let math_elements = sbml.root().recursive_child_elements_filtered(|it| {
+        it.namespace_url() == NS_MATHML.1 && it.tag_name() == "math"
+    });
+    let (mut total, mut lossless, mut flagged) = (0, 0, 0);
+    for element in math_elements {
+        total += 1;
+        let math = MathNode::try_from_element(element.clone())
+            .unwrap_or_else(|| panic!("`{fixture}`: a MathML `math` must be a node"));
+        let printed = print(&math);
+        if printed.is_losslessly_editable() {
+            // Category (a): the text parses back to an equal tree.
+            let parsed = parse(&document, printed.text()).unwrap_or_else(|errors| {
+                panic!(
+                    "`{fixture}`: the lossless text `{}` must parse: {}",
+                    printed.text(),
+                    render_errors(&errors)
+                )
+            });
+            let expression = math.children().into_iter().next();
+            assert!(
+                expression.is_some_and(|it| equivalent(&it, &parsed)),
+                "`{fixture}`: `{}` must parse back to an equal tree",
+                printed.text()
+            );
+            lossless += 1;
+        } else {
+            // Category (b): flagged. The printer emitted the marker where the loss happened,
+            // or the formula holds a construct that prints verbatim but re-scans differently
+            // (the scan below is the test's own reading of the printer's rules).
+            assert!(
+                printed.text().contains(OPAQUE_MARKER) || has_lossy_but_printable(&math),
+                "`{fixture}`: `{}` is flagged but carries neither the marker nor a \
+                 lossy-but-printable construct",
+                printed.text()
+            );
+            flagged += 1;
+        }
+    }
+    (total, lossless, flagged)
 }
 
 /// Every `.xml`/`.sbml` file under `root`, recursively.

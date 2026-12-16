@@ -76,8 +76,9 @@ pub(crate) fn is_reserved(word: &str) -> bool {
 
 /// Every reserved word, in the order the grammar pages list them.
 const KEYWORDS: &[&str] = &[
-    // The operator names that are spelled as words or function calls (the symbol operators —
-    // `+`, `=`, … — are not words and need no entry).
+    // The operator names that are spelled as function calls (the symbol operators — `+`, `==`,
+    // `&&`, … — are not words and need no entry). `and`, `or`, `xor`, `implies` and `not` are
+    // call forms too, as libSBML reads them.
     "abs",
     "and",
     "arccos",
@@ -100,10 +101,12 @@ const KEYWORDS: &[&str] = &[
     "csc",
     "csch",
     "exp",
+    "factorial",
     "floor",
     "implies",
     "ln",
     "log",
+    "log10",
     "max",
     "min",
     "not",
@@ -115,6 +118,7 @@ const KEYWORDS: &[&str] = &[
     "sech",
     "sin",
     "sinh",
+    "sqrt",
     "tan",
     "tanh",
     "xor",
@@ -133,7 +137,6 @@ const KEYWORDS: &[&str] = &[
     "rateOf",
     // The syntax keywords.
     "piecewise",
-    "otherwise",
     "rational",
     "lambda",
 ];
@@ -188,6 +191,8 @@ mod tests {
         }
         assert!(!is_reserved("x"));
         assert!(!is_reserved("mole"));
+        // `otherwise` is not syntax: the default of a `piecewise` is its odd last argument.
+        assert!(!is_reserved("otherwise"));
         // The element names of `NaN`/`INF` are not the text spellings.
         assert!(!is_reserved("notanumber"));
         assert!(!is_reserved("infinity"));
