@@ -11,7 +11,7 @@
 backed by a shared XML tree. Parsing and validation are separate, so you can open a well-formed
 XML document that breaks an SBML rule, locate the problem and repair it in place.
 
-[API reference](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/) ·
+[API reference](https://docs.rs/biodivine-lib-sbml/0.2.0/biodivine_lib_sbml/) ·
 [Usage](#usage) · [Examples](#examples) · [SBML support](#sbml-support) ·
 [Level 3 packages](#level-3-packages) · [Roadmap](#roadmap)
 
@@ -35,7 +35,7 @@ maps these concepts to Rust types.
 
 ```toml
 [dependencies]
-biodivine-lib-sbml = "0.1.0"
+biodivine-lib-sbml = "0.2.0"
 ```
 
 ### Validate and repair a model
@@ -79,9 +79,9 @@ validator runs those checks and returns an empty report.
 
 ### Working with the object model
 
-[`Sbml`](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/struct.Sbml.html)
+[`Sbml`](https://docs.rs/biodivine-lib-sbml/0.2.0/biodivine_lib_sbml/struct.Sbml.html)
 represents the document. For file I/O, use `Sbml::read_path` and `document.write_path`.
-The [`Model`](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/core/struct.Model.html)
+The [`Model`](https://docs.rs/biodivine-lib-sbml/0.2.0/biodivine_lib_sbml/core/struct.Model.html)
 and its children are views into the same document. Changes through any view appear in the
 next serialization.
 
@@ -113,19 +113,19 @@ cargo run --example basic_example
 
 Simulation and conversion between SBML levels are outside the library's scope.
 
-- **Core.** The [`core` module](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/core/index.html)
+- **Core.** The [`core` module](https://docs.rs/biodivine-lib-sbml/0.2.0/biodivine_lib_sbml/core/index.html)
   provides typed access to compartments, species, reactions, parameters, rules and events.
   It covers Level 3 Versions 1 and 2 and Level 2 Versions 1–5. Level 2 documents are checked
   against only part of their rules and carry a `partially-checked-level` note saying so. Level 1
   documents open as XML and produce an `unmodelled-level` diagnostic.
-- **Formulas.** Use [`math::MathNode`](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/math/enum.MathNode.html)
+- **Formulas.** Use [`math::MathNode`](https://docs.rs/biodivine-lib-sbml/0.2.0/biodivine_lib_sbml/math/enum.MathNode.html)
   to traverse, build and edit the MathML expressions SBML uses in kinetic laws and other formulas.
 - **Packages.** Ten Level 3 packages have typed APIs, including Flux Balance Constraints
   (`fbc`), Layout and Qualitative Models. Rendering and Spatial Processes are accessible as
   XML. The validator flags these packages with `unmodelled-package` and skips package-specific checks.
   Documents that bind a package under the Level 3 Version 2 URL libSBML writes
   (`.../level3/version2/layout/version1`) are read and validated as the published version.
-- **XML.** Use [`XmlWrapper::xml_element()`](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/xml/trait.XmlWrapper.html#tymethod.xml_element)
+- **XML.** Use [`XmlWrapper::xml_element()`](https://docs.rs/biodivine-lib-sbml/0.2.0/biodivine_lib_sbml/xml/trait.XmlWrapper.html#tymethod.xml_element)
   to access the [XML tree](https://github.com/sybila/biodivine-lib-xml-dom) behind any object.
   You can edit an attribute while preserving the text of notes, annotations and MathML.
   Typed accessors normalize surrounding whitespace for values such as numbers and identifiers.
@@ -133,12 +133,12 @@ Simulation and conversion between SBML levels are outside the library's scope.
 
 ### Validation coverage
 
-Each [`SbmlIssue`](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/struct.SbmlIssue.html)
+Each [`SbmlIssue`](https://docs.rs/biodivine-lib-sbml/0.2.0/biodivine_lib_sbml/struct.SbmlIssue.html)
 identifies the affected XML element, rule ID, severity and message. Its `kind()` distinguishes
 specification rules from library diagnostics. If a required attribute is missing or malformed,
 a typed `get()` can panic. Use `XmlProperty::get_checked()` or inspect the raw XML during repair.
 
-An empty [validation report](https://docs.rs/biodivine-lib-sbml/0.1.0/biodivine_lib_sbml/documentation/validation/index.html)
+An empty [validation report](https://docs.rs/biodivine-lib-sbml/0.2.0/biodivine_lib_sbml/documentation/validation/index.html)
 means the checks that ran found no issues. Coverage varies by level, version and package.
 136 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
 `spec-coverage/rules.csv` and 53 are not. The validator does not check the standard's

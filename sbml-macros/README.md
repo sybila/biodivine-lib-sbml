@@ -11,8 +11,8 @@ name. An extension package needs both dependencies:
 
 ```toml
 [dependencies]
-biodivine-lib-sbml = "0.1.0"
-biodivine-lib-sbml-macros = "0.1.0"
+biodivine-lib-sbml = "0.2.0"
+biodivine-lib-sbml-macros = "0.2.0"
 ```
 
 That second line imports the macros as `biodivine_lib_sbml_macros`. The repository renames the

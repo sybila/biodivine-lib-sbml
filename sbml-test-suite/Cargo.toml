@@ -1,6 +1,6 @@
 [package]
 name = "sbml-test-suite"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 # The harness of the SBML syntactic test suite: a development dependency of the library (its
 # corpus walk, its corpus gate and its extension test run through it), and itself a path
