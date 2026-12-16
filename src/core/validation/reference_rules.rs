@@ -35,7 +35,7 @@
 //! clause of rule `10215`, and the table that states it is data:
 //! [`MATHEMATICAL_IDENTIFIER_EXTENSIONS`](crate::constants::element::MATHEMATICAL_IDENTIFIER_EXTENSIONS),
 //! read here through the one function that walks it
-//! ([`package_mathematical_identifiers`](super::math::package_mathematical_identifiers)). The
+//! ([`package_mathematical_identifiers`]). The
 //! "allowed to change" half is a fact about the packages' own semantics that the core does not
 //! model: the check admits every identifier the table states (reporting less is the side the task
 //! brief's reading rules prefer), and a scoped identifier - a Qual `input`, visible only inside
@@ -330,7 +330,7 @@ pub(crate) fn apply_rule_21107(
 
 /// ### Rule 21111
 /// The value of a [SpeciesReference](crate::core::SpeciesReference) object's `species` attribute
-/// must be the identifier of an existing [Species](crate::core::Species) object in the model.
+/// must be the identifier of an existing [Species] object in the model.
 ///
 /// The suite expects the rule of a `<modifierSpeciesReference>` too (document
 /// `21111-fail-01-19-sev2-l3v1`), and the Level 2 texts state it of the species references of
@@ -359,7 +359,7 @@ pub(crate) fn apply_rule_21111<T: SimpleSpeciesReference + XmlWrapper>(
 
 /// ### Rule 20801
 /// The value of the attribute `symbol` in an [InitialAssignment] object must be the identifier of
-/// an existing [Compartment](crate::core::Compartment), [Species](crate::core::Species),
+/// an existing [Compartment](crate::core::Compartment), [Species],
 /// [Parameter](crate::core::Parameter) or [SpeciesReference](crate::core::SpeciesReference)
 /// object defined in the model, and in Level 3 Version 2 also any identifier the packages
 /// contribute to a variable target (the module documentation states the reading).
@@ -372,14 +372,14 @@ pub(crate) fn apply_rule_20801(
     let Ok(Some(symbol)) = assignment.symbol().get_checked() else {
         return;
     };
-    let (classes, classes_text) = variable_target_classes(&element);
+    let (classes, classes_text) = variable_target_classes(element);
     check_class_reference(
-        &element,
+        element,
         "symbol",
         &symbol,
         classes,
         classes_text,
-        &version_2_package_identifiers(&element),
+        &version_2_package_identifiers(element),
         "20801",
         index,
         issues,
@@ -387,7 +387,7 @@ pub(crate) fn apply_rule_20801(
 }
 
 /// ### Rules 20901 and 20903
-/// The value of an [AssignmentRule](crate::core::rule::AssignmentRule) object's `variable`
+/// The value of an [AssignmentRule] object's `variable`
 /// attribute must be the identifier of an existing variable-target object defined in the model
 /// (rule `20901`), and that object must have a value of `false` for its `constant` attribute
 /// (rule `20903`).
@@ -400,10 +400,10 @@ pub(crate) fn apply_rule_20901_and_20903(
     let Ok(Some(variable)) = rule.variable().get_checked() else {
         return;
     };
-    let (classes, classes_text) = variable_target_classes(&element);
-    let package_identifiers = version_2_package_identifiers(&element);
+    let (classes, classes_text) = variable_target_classes(element);
+    let package_identifiers = version_2_package_identifiers(element);
     check_class_reference(
-        &element,
+        element,
         "variable",
         &variable,
         classes,
@@ -414,7 +414,7 @@ pub(crate) fn apply_rule_20901_and_20903(
         issues,
     );
     check_constant_target(
-        &element,
+        element,
         "variable",
         &variable,
         classes,
@@ -427,7 +427,7 @@ pub(crate) fn apply_rule_20901_and_20903(
 }
 
 /// ### Rules 20902 and 20904
-/// The value of a [RateRule](crate::core::rule::RateRule) object's `variable` attribute must be
+/// The value of a [RateRule] object's `variable` attribute must be
 /// the identifier of an existing variable-target object defined in the model (rule `20902`), and
 /// that object must have a value of `false` for its `constant` attribute (rule `20904`).
 pub(crate) fn apply_rule_20902_and_20904(
@@ -439,10 +439,10 @@ pub(crate) fn apply_rule_20902_and_20904(
     let Ok(Some(variable)) = rule.variable().get_checked() else {
         return;
     };
-    let (classes, classes_text) = variable_target_classes(&element);
-    let package_identifiers = version_2_package_identifiers(&element);
+    let (classes, classes_text) = variable_target_classes(element);
+    let package_identifiers = version_2_package_identifiers(element);
     check_class_reference(
-        &element,
+        element,
         "variable",
         &variable,
         classes,
@@ -453,7 +453,7 @@ pub(crate) fn apply_rule_20902_and_20904(
         issues,
     );
     check_constant_target(
-        &element,
+        element,
         "variable",
         &variable,
         classes,
@@ -478,10 +478,10 @@ pub(crate) fn apply_rule_21211_and_21212(
     let Ok(Some(variable)) = assignment.variable().get_checked() else {
         return;
     };
-    let (classes, classes_text) = variable_target_classes(&element);
-    let package_identifiers = version_2_package_identifiers(&element);
+    let (classes, classes_text) = variable_target_classes(element);
+    let package_identifiers = version_2_package_identifiers(element);
     check_class_reference(
-        &element,
+        element,
         "variable",
         &variable,
         classes,
@@ -492,7 +492,7 @@ pub(crate) fn apply_rule_21211_and_21212(
         issues,
     );
     check_constant_target(
-        &element,
+        element,
         "variable",
         &variable,
         classes,

@@ -29,7 +29,7 @@ impl SbmlValidable for Species {
             reference_rules::apply_rule_20601(self, index, issues);
             reference_rules::apply_rule_20617(self, index, issues);
             if let Ok(Some(factor)) = self.conversion_factor().get_checked() {
-                reference_rules::apply_rule_20705(&xml_element, &factor, index, issues);
+                reference_rules::apply_rule_20705(xml_element, &factor, index, issues);
             }
         });
 

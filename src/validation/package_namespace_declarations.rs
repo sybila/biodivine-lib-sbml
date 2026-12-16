@@ -8,7 +8,7 @@
 //!
 //!  * a package namespace is **used** by the document when an element or an attribute of it
 //!    resolves to a published package URL - the same reading the object index takes
-//!    ([`package_of_namespace_url`](crate::constants::namespaces::package_of_namespace_url)),
+//!    ([`package_of_namespace_url`]),
 //!    prefix-agnostic and payload-excluded, because the content of a `notes` or an `annotation`
 //!    is XML of some other vocabulary;
 //!  * the `<sbml>` container element **declares** a namespace when one of its own namespace
