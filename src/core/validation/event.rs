@@ -65,7 +65,7 @@ impl SbmlValidable for Event {
 }
 
 /// ### Rule 21203
-/// The event assignments of an [Event](crate::core::Event). The Level 3 Version 1 text states the
+/// The event assignments of an [Event]. The Level 3 Version 1 text states the
 /// container as optional but not empty: a `listOfEventAssignments` that is present must carry at
 /// least one child, and the report sits on the event element, as the suite's document states it.
 /// The Level 2 texts state the stronger rule - an event must have at least one event assignment -
@@ -103,8 +103,8 @@ fn apply_rule_21203(event: &Event, issues: &mut Vec<SbmlIssue>) {
 }
 
 /// ### Rule 21206
-/// If an [Event](crate::core::Event) object's `useValuesFromTriggerTime` attribute has the value
-/// `false`, then the event must contain a [Delay](crate::core::Delay) subobject: the implication
+/// If an [Event] object's `useValuesFromTriggerTime` attribute has the value
+/// `false`, then the event must contain a [Delay] subobject: the implication
 /// of `useValuesFromTriggerTime=false` is that there is a delay between the time of the trigger
 /// and the time of the value assignments. The rule is stated by the Level 2 appendices from
 /// Version 4 on; the Level 3 Version 1 appendix removed it in Release Candidate 2 and the suite

@@ -45,7 +45,7 @@ impl SbmlValidable for FunctionDefinition {
 }
 
 /// ### Rule 20301
-/// The top-level element within the MathML `math` element of a [FunctionDefinition](crate::core::FunctionDefinition)
+/// The top-level element within the MathML `math` element of a [FunctionDefinition]
 /// must be either exactly one MathML `lambda` element, or exactly one MathML `semantics` element
 /// containing exactly one `lambda` element. The rule is stated by Level 2 Versions 2 to 5 and by
 /// both Level 3 versions; a Level 2 Version 1 document states none of it.
@@ -120,7 +120,7 @@ fn semantics_holds_one_lambda(element: &XmlElement) -> bool {
 }
 
 /// ### Rule 20308
-/// Inside the `lambda` of a [FunctionDefinition](crate::core::FunctionDefinition), a `bvar`
+/// Inside the `lambda` of a [FunctionDefinition], a `bvar`
 /// element must contain exactly one `ci` element, and no other elements are permitted within a
 /// `bvar`. A Level 3 Version 2 rule; the other versions state nothing of it.
 ///

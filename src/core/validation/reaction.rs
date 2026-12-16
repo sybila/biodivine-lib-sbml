@@ -153,8 +153,8 @@ impl SbmlValidable for KineticLaw {
 }
 
 /// ### Rules 21101 and 21103
-/// A [Reaction](crate::core::Reaction) must contain at least one
-/// [SpeciesReference](crate::core::SpeciesReference) in its `listOfReactants` or its
+/// A [Reaction] must contain at least one
+/// [SpeciesReference] in its `listOfReactants` or its
 /// `listOfProducts` (rule `21101` - a reaction of modifiers only is not permitted), and every
 /// container the reaction carries - `listOfReactants`, `listOfProducts`, `listOfModifiers` and
 /// `kineticLaw` - must not be empty when present (rule `21103`). Both rules are stated by Level 3

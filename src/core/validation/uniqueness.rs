@@ -92,7 +92,7 @@ fn species_flag_map(model: &Model) -> HashMap<SId, SpeciesFlags> {
 }
 
 /// ### Rule 20610
-/// The quantity of a [Species](crate::core::Species) object in a model cannot be determined
+/// The quantity of a [Species] object in a model cannot be determined
 /// simultaneously by both reactions and rules: a species with `boundaryCondition=false` and
 /// `constant=false` that a [SpeciesReference](crate::core::SpeciesReference) of any reaction
 /// names may not also be the variable of an assignment or a rate rule of the model. The report
@@ -152,7 +152,7 @@ pub(crate) fn apply_rule_20610(model: &Model, issues: &mut Vec<SbmlIssue>) {
 }
 
 /// ### Rule 20611
-/// A [Species](crate::core::Species) with `boundaryCondition=false` may not appear as a
+/// A [Species] with `boundaryCondition=false` may not appear as a
 /// reactant or a product of any reaction while it has `constant=true`. Every reference of every
 /// reaction of the model is checked, and the report sits on the reference, as the suite's
 /// documents state it. A reference to an identifier no species carries is rule `21111`'s report
