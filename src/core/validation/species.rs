@@ -1,7 +1,7 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, validate_list_of_objects, SbmlValidable,
+    apply_rule_10311, apply_rule_10313, reference_rules, validate_list_of_objects, SbmlValidable,
 };
 use crate::core::{MetaId, SId, Species};
 use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlProperty, XmlWrapper};
@@ -21,6 +21,17 @@ impl SbmlValidable for Species {
         validate_sbase(self, issues, identifiers, meta_ids);
         let xml_element = self.xml_element();
         let sbstnc_units = self.substance_units();
+
+        // The three reference rules of the species: its compartment must name a compartment of
+        // the model (20601), its conversion factor must name a parameter of the model (20617),
+        // and that parameter must be constant (20705).
+        crate::validation::with_model_index_of(xml_element, |index| {
+            reference_rules::apply_rule_20601(self, index, issues);
+            reference_rules::apply_rule_20617(self, index, issues);
+            if let Ok(Some(factor)) = self.conversion_factor().get_checked() {
+                reference_rules::apply_rule_20705(&xml_element, &factor, index, issues);
+            }
+        });
 
         apply_rule_10311(
             sbstnc_units.simple_name(),

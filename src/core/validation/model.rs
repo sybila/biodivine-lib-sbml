@@ -1,7 +1,7 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, validate_list_of_objects, SbmlValidable,
+    apply_rule_10311, apply_rule_10313, reference_rules, validate_list_of_objects, SbmlValidable,
 };
 use crate::core::{AbstractRule, MetaId, Model, SId, UnitDefinition};
 use crate::xml::{
@@ -27,6 +27,16 @@ impl SbmlValidable for Model {
         let _index = crate::validation::register_for_walk(self.xml_element());
         validate_sbase(self, issues, identifiers, meta_ids);
         let xml_element = self.xml_element();
+
+        // The two conversion-factor rules of the model: the attribute must name a parameter of
+        // the model (rule 20216), and that parameter must be constant (rule 20705). Both read the
+        // index the walk registered for this model.
+        crate::validation::with_model_index_of(xml_element, |index| {
+            reference_rules::apply_rule_20216(self, index, issues);
+            if let Ok(Some(factor)) = self.conversion_factor().get_checked() {
+                reference_rules::apply_rule_20705(xml_element, &factor, index, issues);
+            }
+        });
 
         self.apply_rule_10311(xml_element, issues);
         self.apply_rule_10313(xml_element, issues);

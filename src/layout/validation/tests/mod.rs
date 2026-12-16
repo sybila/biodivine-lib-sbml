@@ -17,7 +17,10 @@ fn every_fixture_reports_exactly_its_rules() {
         ("reference_glyph_test", &[][..]),
         (
             "compartment_glyph_test",
-            &["layout-20509", "layout-20508"][..],
+            // The species of this document sit in a compartment named `default`, which the model
+            // does not define, so rule 20601 reports every one of them before the layout rules
+            // of the package pass (libSBML reports the same eight).
+            &["20601", "layout-20509", "layout-20508"][..],
         ),
         ("empty_list", &["layout-20202"][..]),
         ("test_20310", &["layout-20310"][..]),

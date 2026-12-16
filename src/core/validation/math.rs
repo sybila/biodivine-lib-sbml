@@ -968,11 +968,16 @@ fn is_10215_class(class: ObjectClass) -> bool {
 /// The identifiers that the packages a document declares contribute to rule 10215.
 ///
 /// The rows are [`MATHEMATICAL_IDENTIFIER_EXTENSIONS`]; this function is the one place that reads
-/// them, so a package that gains a class with mathematical meaning is a row and nothing else. Every
-/// identifier is read by its expanded name and a value that does not parse is skipped rather than
-/// unwrapped: the malformed attribute is reported by the rule that states the attribute, and a
-/// parent rule of the formula must not panic on it.
-fn package_mathematical_identifiers(math: &XmlElement, model: &Model) -> Vec<SId> {
+/// them, so a package that gains a class with mathematical meaning is a row and nothing else.
+/// Every identifier is read by its expanded name and a value that does not parse is skipped rather
+/// than unwrapped: the malformed attribute is reported by the rule that states the attribute, and
+/// a parent rule of the formula must not panic on it.
+///
+/// The Level 3 Version 2 texts of rules `20801`, `20901`, `20902` and `21211` widen their
+/// permitted targets by the same clause, and they read the table through this function too (see
+/// `crate::core::validation::reference_rules`); `math` is the element the local scope is resolved
+/// from, and an element that has no transition ancestor contributes no scoped identifier.
+pub(crate) fn package_mathematical_identifiers(math: &XmlElement, model: &Model) -> Vec<SId> {
     let mut identifiers = Vec::new();
     for row in MATHEMATICAL_IDENTIFIER_EXTENSIONS {
         let prefix = row.package.0;

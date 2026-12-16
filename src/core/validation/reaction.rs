@@ -3,7 +3,7 @@ use crate::constants::namespaces::NS_FBC;
 use crate::constraint::FbcReaction;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, validate_list_of_objects, SbmlValidable,
+    apply_rule_10311, apply_rule_10313, reference_rules, validate_list_of_objects, SbmlValidable,
 };
 use crate::core::{
     KineticLaw, LocalParameter, MetaId, ModifierSpeciesReference, Reaction, SBase, SId,
@@ -26,6 +26,10 @@ impl SbmlValidable for Reaction {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 21107: the optional compartment attribute must name a compartment of the model.
+        crate::validation::with_model_index_of(self.xml_element(), |index| {
+            reference_rules::apply_rule_21107(self, index, issues);
+        });
         if let Some(list_of_reactants) = self.reactants().get() {
             validate_list_of_objects(&list_of_reactants, issues, identifiers, meta_ids, check)?;
         }
@@ -64,6 +68,10 @@ impl SbmlValidable for SpeciesReference {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 21111: the species attribute must name a species of the model.
+        crate::validation::with_model_index_of(self.xml_element(), |index| {
+            reference_rules::apply_rule_21111(self, index, issues);
+        });
         if let Some(list_of_maps) = self.species_type_component_maps().get() {
             validate_list_of_objects(&list_of_maps, issues, identifiers, meta_ids, check)?;
         }
@@ -81,6 +89,12 @@ impl SbmlValidable for ModifierSpeciesReference {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 21111: the suite expects the rule of a modifier reference too
+        // (`21111-fail-01-19-sev2-l3v1`), and the Level 2 texts state it of every species
+        // reference of a reaction.
+        crate::validation::with_model_index_of(self.xml_element(), |index| {
+            reference_rules::apply_rule_21111(self, index, issues);
+        });
         Ok(())
     }
 }
