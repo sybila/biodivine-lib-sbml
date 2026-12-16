@@ -414,6 +414,48 @@ fn the_comp_chain_reference_is_listed_and_not_rewritten() {
     reread.free();
 }
 
+/// A metaid declared and referenced inside a model definition, outside the main `<model>`.
+const METAID_IN_A_DEFINITION: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+      xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true"
+      xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1" groups:required="false">
+  <model id="m"/>
+  <comp:listOfModelDefinitions>
+    <comp:modelDefinition id="d">
+      <listOfParameters><parameter id="p" metaid="pm" value="1" constant="true"/></listOfParameters>
+      <groups:listOfGroups>
+        <groups:group groups:id="g" groups:kind="collection">
+          <groups:listOfMembers><groups:member groups:metaIdRef="pm"/></groups:listOfMembers>
+        </groups:group>
+      </groups:listOfGroups>
+    </comp:modelDefinition>
+  </comp:listOfModelDefinitions>
+</sbml>"#;
+
+#[wasm_bindgen_test]
+fn the_metaid_pair_covers_the_model_definitions() {
+    let mut document = SbmlDocument::read(METAID_IN_A_DEFINITION).unwrap();
+    let sites = document.references_to_metaid("pm").unwrap();
+    assert_eq!(
+        sites.length(),
+        1,
+        "the member inside the model definition is a site"
+    );
+    assert_eq!(
+        string_field(&sites.get(0), "class").as_deref(),
+        Some("member")
+    );
+    let renamed = document.rename_metaid("pm", "pm_two").unwrap();
+    assert_eq!(renamed.length(), 2, "the declaration and the member");
+    let written = document.to_xml_string().unwrap();
+    assert!(
+        written.contains(r#"groups:metaIdRef="pm_two""#),
+        "{written}"
+    );
+    assert!(written.contains(r#"metaid="pm_two""#), "{written}");
+    document.free();
+}
+
 // ------------------------------------------------------------------------------------------------
 // 5. The metaid pair, on the same fixture (the deletion's `comp:metaIdRef` chain reference).
 // ------------------------------------------------------------------------------------------------

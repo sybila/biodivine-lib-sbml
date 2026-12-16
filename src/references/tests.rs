@@ -2112,3 +2112,44 @@ fn a_metaid_is_renamed_and_checked_across_the_whole_document() {
     let xml = document.to_xml_string().expect("serialises");
     assert!(xml.contains(r#"metaid="definition_meta_two""#), "{xml}");
 }
+
+/// A model definition whose parameter carries the metaid `pm` and whose group names it through a
+/// `groups:metaIdRef`: both sit outside the main `<model>`.
+const METAID_IN_A_DEFINITION: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+      xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true"
+      xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1" groups:required="false">
+  <model id="m"/>
+  <comp:listOfModelDefinitions>
+    <comp:modelDefinition id="d">
+      <listOfParameters><parameter id="p" metaid="pm" value="1" constant="true"/></listOfParameters>
+      <groups:listOfGroups>
+        <groups:group groups:id="g" groups:kind="collection">
+          <groups:listOfMembers><groups:member groups:metaIdRef="pm"/></groups:listOfMembers>
+        </groups:group>
+      </groups:listOfGroups>
+    </comp:modelDefinition>
+  </comp:listOfModelDefinitions>
+</sbml>"#;
+
+#[test]
+fn a_metaid_reference_outside_the_main_model_is_found_and_renamed_from_it() {
+    let document = Sbml::read_str(METAID_IN_A_DEFINITION).expect("reads");
+    let model = model_of(&document);
+    // The scan walks the whole document: the main model is only how it finds the document.
+    let sites = references_to_metaid(&model, "pm");
+    assert_eq!(sites.len(), 1, "{sites:#?}");
+    assert_eq!(sites[0].attribute.as_deref(), Some("metaIdRef"));
+
+    let renamed = rename_metaid(&model, "pm", "pm_two").expect("the rename succeeds");
+    assert_eq!(
+        renamed.len(),
+        2,
+        "the declaration and the member: {renamed:#?}"
+    );
+    assert!(renamed.iter().all(|site| site.rewritten), "{renamed:#?}");
+    let xml = document.to_xml_string().expect("serialises");
+    assert!(xml.contains(r#"metaid="pm_two""#), "{xml}");
+    assert!(xml.contains(r#"groups:metaIdRef="pm_two""#), "{xml}");
+    assert!(!xml.contains(r#""pm""#), "{xml}");
+}

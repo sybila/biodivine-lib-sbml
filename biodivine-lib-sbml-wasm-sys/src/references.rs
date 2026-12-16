@@ -258,6 +258,10 @@ impl SbmlDocument {
     /// attributes of the library's reference table (the layout glyphs, the groups member, the dyn
     /// element, and the `comp` chain references the rename does not rewrite).
     ///
+    /// A `metaid` is unique across the whole document, so the scan walks all of it: the sites
+    /// inside a `<comp:modelDefinition>` (or anywhere else outside the `<model>`) are included,
+    /// and the pair needs no scoped variant.
+    ///
     /// The sites are plain objects, like [`referencesTo`](SbmlDocument::references_to).
     #[wasm_bindgen(js_name = referencesToMetaid)]
     pub fn references_to_metaid(&self, metaid: &str) -> Result<js_sys::Array, ValueFailure> {
@@ -325,6 +329,8 @@ impl SbmlDocument {
     /// Renames the `metaid` value `old` to `new` — the declaration and every `metaidRef`
     /// reference the table lists — and answers the sites the rename acted on.
     ///
+    /// Like the scan, the rename covers the whole document, model definitions included: the
+    /// declaration may sit anywhere, and the taken check reads every `metaid` of the document.
     /// The failure and no-op semantics are the ones of [`renameSid`](SbmlDocument::rename_sid).
     #[wasm_bindgen(js_name = renameMetaid)]
     pub fn rename_metaid(&self, old: &str, new: &str) -> Result<js_sys::Array, ValueFailure> {
