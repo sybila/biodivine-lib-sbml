@@ -17,6 +17,7 @@ impl SbmlValidable for Event {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        apply_rule_21203(self, issues);
 
         if let Some(trigger) = self.trigger().get() {
             trigger.validate(issues, identifiers, meta_ids, check)?;
@@ -39,6 +40,44 @@ impl SbmlValidable for Event {
             Event::apply_rule_10306(&list_of_event_assignments, issues);
         }
         Ok(())
+    }
+}
+
+/// ### Rule 21203
+/// The event assignments of an [Event](crate::core::Event). The Level 3 Version 1 text states the
+/// container as optional but not empty: a `listOfEventAssignments` that is present must carry at
+/// least one child, and the report sits on the event element, as the suite's document states it.
+/// The Level 2 texts state the stronger rule - an event must have at least one event assignment -
+/// so at Level 2 a missing container reports as well. The Level 3 Version 2 text withdrew the
+/// rule, and a Level 2 Version 1 document states none of it.
+///
+/// A container is *empty* when the element carries no child element at all: children the content
+/// model does not permit are the type check's report, and reading them as filling the container
+/// would report the empty container a second time (task brief 3.5).
+fn apply_rule_21203(event: &Event, issues: &mut Vec<SbmlIssue>) {
+    let level_2 = matches!(
+        crate::constants::version::document_level_version(event.xml_element()),
+        Some(crate::constants::version::LevelVersion::L2V2)
+            | Some(crate::constants::version::LevelVersion::L2V3)
+            | Some(crate::constants::version::LevelVersion::L2V4)
+            | Some(crate::constants::version::LevelVersion::L2V5)
+    );
+    let l3v1 = crate::constants::version::document_level_version(event.xml_element())
+        == Some(crate::constants::version::LevelVersion::L3V1);
+    if !level_2 && !l3v1 {
+        return;
+    }
+    let empty = match event.event_assignments().get() {
+        // At Level 2 the container is required, so its absence is the violation too.
+        None => level_2,
+        Some(list) => list.xml_element().child_elements().is_empty(),
+    };
+    if empty {
+        let message = "The event carries no event assignment: an event must have at least one \
+             <eventAssignment>, and the container is optional but must not be empty when \
+             present."
+            .to_string();
+        issues.push(SbmlIssue::new("21203", event.xml_element(), message));
     }
 }
 
@@ -176,5 +215,80 @@ impl SbmlValidable for EventAssignment {
             math.validate(issues, check)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::rules_of;
+
+    const MATH: &str = "http://www.w3.org/1998/Math/MathML";
+
+    /// A Level 3 document of the given version whose `<model>` carries `body`.
+    fn document(version: &str, body: &str) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="{version}">
+  <model>{body}</model>
+</sbml>"#
+        )
+    }
+
+    /// An event with the trigger the Level 3 walk requires and `assignments` where its event
+    /// assignment list goes.
+    fn event(assignments: &str) -> String {
+        format!(
+            r#"<listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
+    <listOfEvents>
+      <event id="e" useValuesFromTriggerTime="true">
+        <trigger persistent="true" initialValue="true"><math xmlns="{MATH}"><cn>1</cn></math></trigger>
+        {assignments}
+      </event>
+    </listOfEvents>"#
+        )
+    }
+
+    /// Rule 21203: an empty `listOfEventAssignments` of the event is the fault at Level 3
+    /// Version 1; a filled list or no list at all is not, and the Version 2 text withdrew the
+    /// rule (an empty list is then not a fault).
+    #[test]
+    fn an_event_has_event_assignments_when_its_list_is_present() {
+        let breaking = document(
+            "1",
+            &event("<listOfEventAssignments></listOfEventAssignments>"),
+        );
+        let rules = rules_of(&breaking);
+        assert!(
+            rules.contains("21203"),
+            "the document breaks 21203: {rules:?}"
+        );
+
+        let fine = document(
+            "1",
+            &event(
+                r#"<listOfEventAssignments>
+          <eventAssignment variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></eventAssignment>
+        </listOfEventAssignments>"#,
+            ),
+        );
+        let rules = rules_of(&fine);
+        assert!(!rules.contains("21203"), "the list is filled: {rules:?}");
+
+        let no_list = document("1", &event(""));
+        let rules = rules_of(&no_list);
+        assert!(
+            !rules.contains("21203"),
+            "no list is not the fault at Level 3: {rules:?}"
+        );
+
+        let version_2 = document(
+            "2",
+            &event("<listOfEventAssignments></listOfEventAssignments>"),
+        );
+        let rules = rules_of(&version_2);
+        assert!(
+            !rules.contains("21203"),
+            "Version 2 withdrew the rule: {rules:?}"
+        );
     }
 }
