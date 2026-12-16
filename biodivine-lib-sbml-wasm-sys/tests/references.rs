@@ -527,7 +527,6 @@ fn issue_multiset(document: &SbmlDocument) -> Vec<(String, String)> {
     rows
 }
 
-/// One string field.
 /// The `<comp:modelDefinition>` element with the identifier `id`.
 fn model_definition(
     document: &SbmlDocument,
@@ -545,6 +544,7 @@ fn model_definition(
     panic!("the fixture declares the model definition {id}");
 }
 
+/// One string field.
 fn string_field(value: &JsValue, key: &str) -> Option<String> {
     js_sys::Reflect::get(value, &key.into())
         .ok()
