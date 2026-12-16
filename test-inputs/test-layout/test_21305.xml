@@ -50,8 +50,8 @@
                 <layout:listOfCompartmentGlyphs>
                     <layout:compartmentGlyph layout:id="comp1" layout:compartment="default">
                         <layout:boundingBox>
-                            <layout:position layout:x="10" layout:y="10" layout:z="10"/>
-                            <layout:dimensions layout:width="780" layout:height="580"/>
+                            <layout:position layout:x="10" layout:y="10"/>
+                            <layout:dimensions layout:width="780" layout:height="580" layout:depth="10"/>
                         </layout:boundingBox>
                     </layout:compartmentGlyph>
                 </layout:listOfCompartmentGlyphs>

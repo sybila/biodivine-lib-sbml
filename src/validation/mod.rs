@@ -745,11 +745,6 @@ mod tests {
             reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
         },
         RuleListException {
-            id: "layout-21305",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
             id: "layout-21503",
             state: ExceptionState::NotCompared,
             reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",

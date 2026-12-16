@@ -55,7 +55,7 @@ file for every package, and its exception table records every id that is not in 
 state.
 
 The ids that are emitted but not compared (the `partial` state) are the `layout` ids
-`layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21305`, `-21503`, `-21603` and
+`layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
 the `qual` ids `qual-20310`, `-20508`, `-20607`: each is emitted by a check whose reports disagree
 with the suite's expectations, and the per-id reason is in the exception table and the package's
 module page. `fbc-20509` is the one *incomplete* id: the crate implements it but not completely over

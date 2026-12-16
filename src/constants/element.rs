@@ -646,14 +646,22 @@ pub(crate) const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     //  Version 3 rule is the one the crate checks, and `constants::package_value_rules` says which
     //  published versions it reaches. The document's own package version decides whether this typed
     //  read happens at all (`namespace_is_live`), exactly as for every other package row.
-    "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean"), ("fbc:charge", "double")],
+    "species" => &[("initialAmount", "double"), ("initialConcentration", "double"), ("hasOnlySubstanceUnits", "boolean"), ("boundaryCondition", "boolean"), ("constant", "boolean"), ("compartment", "required_sid"), ("fbc:charge", "double")],
     "parameter" => &[("value", "double"), ("constant", "boolean")],
     //  `lowerFluxBound` and `upperFluxBound` are attributes of the *Flux Balance Constraints*
     //  package; the rows for them here spelled them without a prefix, so they could never match an
     //  attribute a document writes. The package's own value rules report a bad `fbc:lowerFluxBound`
     //  (`fbc-20703`).
     "reaction" => &[("reversible", "boolean"), ("multi:isIntraSpeciesReaction", "boolean")],
-    "speciesReference" => &[("stoichiometry", "double"), ("constant", "boolean")],
+    //  The `required_sid` rows are the *required* references of the core. Their accessors panic on a
+    //  value that is not an `SId`, so the type check has to see it first; an optional reference
+    //  reads such a value as absent instead and needs no row.
+    "speciesReference" => &[("stoichiometry", "double"), ("constant", "boolean"), ("species", "required_sid")],
+    "modifierSpeciesReference" => &[("species", "required_sid")],
+    "initialAssignment" => &[("symbol", "required_sid")],
+    "assignmentRule" => &[("variable", "required_sid")],
+    "rateRule" => &[("variable", "required_sid")],
+    "eventAssignment" => &[("variable", "required_sid")],
     "localParameter" => &[("value", "double")],
     "event" => &[("useValuesFromTriggerTime", "boolean")],
     "trigger" => &[("initialValue", "boolean"), ("persistent", "boolean")],
@@ -4047,7 +4055,7 @@ mod tests {
     fn the_table_sizes_are_the_measured_ones() {
         assert_eq!(ALLOWED_ATTRIBUTES.len(), 152, "allowed-attribute rows");
         assert_eq!(REQUIRED_ATTRIBUTES.len(), 93, "required-attribute rows");
-        assert_eq!(ATTRIBUTE_TYPES.len(), 49, "attribute-type rows");
+        assert_eq!(ATTRIBUTE_TYPES.len(), 54, "attribute-type rows");
         assert_eq!(ALLOWED_CHILDREN.len(), 149, "allowed-children rows");
         assert_eq!(REQUIRED_CHILDREN.len(), 47, "required-children rows");
         assert_eq!(UNIQUE_CHILDREN.len(), 148, "unique-children rows");
@@ -4300,6 +4308,16 @@ mod tests {
         // numbered validation rules, so the report is the library's `SANITY_CHECK`.
         ("species", "charge"),
         ("unit", "offset"),
+        // The specification states no rule for the *syntax* of a reference, only that it names an
+        // existing object (`20601`, `20801`, `20901`, `20902`, `21111`, `21211`), and this crate
+        // checks none of those, so a malformed value is the library's `SANITY_CHECK`.
+        ("species", "compartment"),
+        ("speciesReference", "species"),
+        ("modifierSpeciesReference", "species"),
+        ("initialAssignment", "symbol"),
+        ("assignmentRule", "variable"),
+        ("rateRule", "variable"),
+        ("eventAssignment", "variable"),
     ];
 
     #[test]

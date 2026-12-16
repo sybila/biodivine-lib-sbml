@@ -128,6 +128,7 @@ pub(crate) const ATTRIBUTE_TYPE_NAMES: &[&str] = &[
     "boolean",
     "base_unit",
     "sid",
+    "required_sid",
     "fbc_type",
     "group_kind",
     "sign",
@@ -162,6 +163,7 @@ fn type_check_of_attribute(
         "boolean" => read_attribute::<bool>(xml_element, attribute),
         "base_unit" => read_base_unit(xml_element, attribute),
         "sid" => read_attribute::<SId>(xml_element, attribute),
+        "required_sid" => read_required_sid(xml_element, attribute),
         "fbc_type" => read_attribute::<FbcType>(xml_element, attribute),
         "group_kind" => read_attribute::<GroupKind>(xml_element, attribute),
         "sign" => read_attribute::<Sign>(xml_element, attribute),
@@ -400,6 +402,18 @@ fn read_attribute<T: XmlPropertyType>(
     OptionalSbmlProperty::<T>::new(xml_element, name, namespace, namespace)
         .get_checked()
         .err()
+}
+
+/// The error of a *required* `SId` attribute whose value is not an `SId`.
+///
+/// The typed read of an `SId` answers `None` for such a value, which is how an optional reference
+/// wants it, but the accessor of a required one panics on `None`. The value is therefore read as
+/// text and parsed here.
+fn read_required_sid(xml_element: &XmlElement, attribute: &'static str) -> Option<String> {
+    let value =
+        OptionalSbmlProperty::<String>::new(xml_element, attribute, NS_SBML_CORE, NS_SBML_CORE)
+            .get_raw()?;
+    SId::try_from(value.trim()).err()
 }
 
 /// The error of the typed read of a *closed-token-set* attribute of `xml_element`, if it is not one
@@ -716,8 +730,18 @@ pub(crate) fn validate_version_required_children(
 ) {
     let element_name = xml_element.tag_name();
     let version = document_level_version_or_base(xml_element);
-    let added = deltas::added_required_children(element_name.as_str(), version);
-    report_missing_children(xml_element, element_name.as_str(), added, issues);
+    let has_misplaced_math = xml_element
+        .child_elements()
+        .iter()
+        .any(|child| child.tag_name() == "math" && child.namespace_url() != URL_MATHML);
+    // A `math` outside the MathML namespace is rule 10201's report. Nothing here guards a typed
+    // read, so calling the same element missing as well would report one mistake twice.
+    let added: Vec<&'static str> = deltas::added_required_children(element_name.as_str(), version)
+        .iter()
+        .copied()
+        .filter(|name| !(*name == "math" && has_misplaced_math))
+        .collect();
+    report_missing_children(xml_element, element_name.as_str(), &added, issues);
 }
 
 /// Whether the required-children rule of `element` is one the document's own version of the package
@@ -745,20 +769,36 @@ pub(crate) fn required_children_are_withdrawn(xml_element: &XmlElement) -> bool 
 }
 
 /// One report per missing child of `required`, under the rule the element's tag maps to.
+///
+/// A child counts only in the namespace the typed accessor reads it from: MathML for a `math`, and
+/// the namespace of the parent for every other required child. A child of that name in another
+/// namespace is not the required one, and an accessor that expects it would panic.
 fn report_missing_children(
     xml_element: &XmlElement,
     element_name: &str,
     required: &[&'static str],
     issues: &mut Vec<SbmlIssue>,
 ) {
-    let mut child_tag_names = HashSet::new();
-    for child in xml_element.child_elements() {
-        let child_name = child.tag_name();
-        child_tag_names.insert(child_name);
+    if required.is_empty() {
+        return;
     }
+    let parent_namespace = xml_element.namespace_url();
+    let present: HashSet<String> = xml_element
+        .child_elements()
+        .into_iter()
+        .filter(|child| {
+            let namespace = child.namespace_url();
+            if child.tag_name() == "math" {
+                namespace == URL_MATHML
+            } else {
+                namespace == parent_namespace
+            }
+        })
+        .map(|child| child.tag_name())
+        .collect();
 
     for required in required.iter() {
-        if !child_tag_names.contains(*required) {
+        if !present.contains(*required) {
             let message =
                 format!("Missing required child <{required}> of the element <{element_name}>.");
             // The ids this map answers with are the ones the corpus comparison has walked since
