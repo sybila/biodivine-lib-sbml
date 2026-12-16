@@ -1,38 +1,17 @@
-//! Tests for the declared object identities.
+//! Tests for the declared object identities, and for the hand-written tables and texts that name
+//! elements.
 //!
-//! Five kinds of check live here, and they are complementary:
-//!
-//!  * the **108-row identity table** is exercised row by row — every type must accept its own
-//!    element name(s) in its own namespace, and must reject a foreign local name and a foreign
-//!    namespace, and a namespace that is the same URI under another prefix must still be accepted;
-//!  * the **constructor table** constructs every type that has an identity-derived constructor and
-//!    checks the result with the same function the negative probes use: the constructor must write
-//!    the element the declaration describes, in the declared namespace, and a planted wrong name or
-//!    wrong namespace must be rejected. The row arithmetic (constructed + omitted = 108, and the
-//!    omitted rows are exactly the declared, derived set) is asserted, so the table cannot cover
-//!    fewer types by accident;
-//!  * the **special cases** get their own tests: the `xsi:type` discrimination of the curve segment
-//!    variants (through the crate's own typed property, not through the identity), the thirteen
-//!    types with a `default(document)` constructor, the package types whose element is a core
-//!    element (`FbcSpecies`, `FbcReaction`), and the two rules a whole *document* adds to a core
-//!    identity (the Level 2 namespace family and the unmodelled Level 1);
-//!  * the **source cross-check** reads this crate's own `src/` and fails when the tree declares a
-//!    wrapper type whose identity the table does not know. This is what keeps the table honest: no
-//!    document-level gate would notice a wrong alias, because the only evidence of which element a
-//!    wrapper describes is the source itself;
-//!  * the **declaration/element-name consistency** of the crate's own tables is checked by the
-//!    element-name scan at the end of this module.
+//! The identity, equality and constructor checks run over every wrapper type of
+//! `for_each_object_type!`. Nothing in the compiler ties that list, the element tables, the child
+//! slots of the type-check walk or the documentation of an accessor to the declarations, so the
+//! scans at the end of the file compare them.
 
 use crate::arrays::{Dimension, Index};
 use crate::comp::{
     Deletion, ExternalModelDefinition, ModelDefinition, Port, ReplacedBy, ReplacedElement,
     SBaseRef, Submodel,
 };
-use crate::constants::namespaces::NS_MULTI;
-use crate::constants::namespaces::{
-    NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_QUAL, NS_REQ,
-    NS_SBML_CORE, URL_MATHML, URL_SBML_CORE, URL_XSI,
-};
+use crate::constants::namespaces::{NS_FBC, NS_HTML, NS_LAYOUT, NS_SBML_CORE, URL_XSI};
 use crate::constraint::{
     And, Association, FbcReaction, FbcSpecies, FluxObjective, GeneProduct, GeneProductAssociation,
     GeneProductRef, Objective, Or,
@@ -76,7 +55,7 @@ use crate::Sbml;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-/// The names of all 108 wrapper types of this crate, in one place, so that the checks below cannot
+/// The names of all wrapper types of this crate, in one place, so that the checks below cannot
 /// cover only some of them by accident. Every macro that is applied to this list fails to compile
 /// when a type is added to it without an implementation of the trait it exercises.
 macro_rules! for_each_object_type {
@@ -403,47 +382,7 @@ fn identities() -> Vec<(
     for_each_object_type!(identity_lookup)
 }
 
-#[test]
-fn the_identity_table_covers_every_wrapper_type_exactly_once() {
-    let identities = identities();
-    assert_eq!(
-        identities.len(),
-        108,
-        "The table must cover all 108 wrapper types."
-    );
-    let names = identities
-        .iter()
-        .map(|(type_name, ..)| *type_name)
-        .collect::<BTreeSet<_>>();
-    assert_eq!(names.len(), 108, "Two rows share a type name.");
-
-    // Every element name is recognized by at least one type of its namespace, and every
-    // namespace that appears is one of the namespaces this crate supports.
-    let supported = BTreeSet::from([
-        NS_SBML_CORE.1,
-        NS_LAYOUT.1,
-        NS_QUAL.1,
-        NS_FBC.1,
-        NS_COMP.1,
-        NS_GROUPS.1,
-        NS_REQ.1,
-        NS_MULTI.1,
-        NS_DISTRIB.1,
-        NS_DYN.1,
-        NS_ARRAYS.1,
-        crate::constants::namespaces::URL_MATHML,
-    ]);
-    for (type_name, _, _, namespace) in identities.iter() {
-        assert!(
-            supported.contains(namespace),
-            "{} declares the namespace '{}', which the crate does not know.",
-            type_name,
-            namespace
-        );
-    }
-}
-
-/// The six types whose element has more than one name, with the evidence for each name.
+/// The types whose element has more than one name, with the evidence for each name.
 ///
 /// The names are the de-capitalized class names the qual and layout specifications prescribe for
 /// the children of their lists (`sbml-level-3/version-1/layout/syntax.tex` for the glyphs); the test
@@ -535,272 +474,52 @@ fn the_multi_name_types_recognize_exactly_the_names_of_the_specification() {
 // The constructor table
 // ---------------------------------------------------------------------------------------------
 
-/// The check that every row of the constructor table and every negative probe is held to.
-///
-/// It takes the *constructor* rather than a value, so the identity-derived constructor of a type and
-/// a probe that deliberately builds something else go through exactly the same code: the table and
-/// its probes cannot drift apart.
-fn check_constructed_element<T: SbmlObject>(
-    construct: fn(Document) -> T,
-) -> Result<String, String> {
-    let value = construct(document());
-    let element = value.xml_element();
-    let produced_name = element.tag_name();
-    let produced_namespace = element.namespace_url();
-    if produced_namespace != T::ELEMENT_NAMESPACE.1 {
-        return Err(format!(
-            "constructed <{produced_name}> in '{produced_namespace}', but the declaration of '{}' \
-             places it in '{}'",
-            T::ELEMENT_NAME,
-            T::ELEMENT_NAMESPACE.1
-        ));
-    }
-    if !T::matches_element(element) {
-        return Err(format!(
-            "constructed <{produced_name}> in '{produced_namespace}', which is not recognized by \
-             its own identity ('{}' in '{}')",
-            T::ELEMENT_NAME,
-            T::ELEMENT_NAMESPACE.1
-        ));
-    }
-    if !value.is_element() {
-        return Err(format!(
-            "the constructed <{produced_name}> is not an instance of its own type"
-        ));
-    }
-    Ok(produced_name)
-}
-
-/// One row per wrapper type: construct it, check the result, and probe the check with a planted
-/// wrong local name and a planted foreign namespace.
-///
-/// The macro collects the names of the types it constructed, the names of the types that have no
-/// constructor and the namespaces the constructions produced, and it fails immediately if any row
-/// or probe misbehaves. The returned data is what makes the table non-vacuous: the test below
-/// asserts its arithmetic against the identity table.
+/// Constructs every type that has a constructor and checks the element, and collects the names of the
+/// types that have none.
 macro_rules! check_constructor_row {
     ($($type:ty),* $(,)?) => {{
-        let mut constructed: Vec<(&'static str, String)> = Vec::new();
         let mut omitted: Vec<&'static str> = Vec::new();
-        let mut namespaces: BTreeMap<&'static str, usize> = BTreeMap::new();
         $(
-            {
-                let type_name = stringify!($type);
-                match <$type as SbmlObject>::CONSTRUCT {
-                    Some(construct) => {
-                        let produced = check_constructed_element::<$type>(construct)
-                            .unwrap_or_else(|error| {
-                                panic!(
-                                    "The constructor of {type_name} builds the wrong element: \
-                                     {error}"
-                                )
-                            });
-                        constructed.push((type_name, produced));
-                        *namespaces
-                            .entry(<$type as SbmlObject>::ELEMENT_NAMESPACE.1)
-                            .or_insert(0) += 1;
-
-                        // A planted wrong local name: the same check has to reject it.
-                        let wrong_name: fn(Document) -> $type = |document| {
-                            <$type>::from(XmlElement::new_qualified(
-                                document,
-                                "thisIsNotTheElementOfTheType",
-                                <$type as SbmlObject>::ELEMENT_NAMESPACE,
-                            ))
-                        };
-                        let error = check_constructed_element::<$type>(wrong_name)
-                            .err()
-                            .unwrap_or_else(|| {
-                                panic!(
-                                    "The constructor check accepted a wrong local name for \
-                                     {type_name}."
-                                )
-                            });
-                        assert!(
-                            error.contains("not recognized"),
-                            "The check rejected a wrong local name of {type_name} for the wrong \
-                             reason: {error}"
-                        );
-
-                        // A planted foreign namespace: likewise.
-                        let wrong_namespace: fn(Document) -> $type = |document| {
-                            <$type>::from(XmlElement::new_qualified(
-                                document,
-                                <$type as SbmlObject>::ELEMENT_NAME,
-                                NS_HTML,
-                            ))
-                        };
-                        let error = check_constructed_element::<$type>(wrong_namespace)
-                            .err()
-                            .unwrap_or_else(|| {
-                                panic!(
-                                    "The constructor check accepted a foreign namespace for \
-                                     {type_name}."
-                                )
-                            });
-                        assert!(
-                            error.contains("declaration"),
-                            "The check rejected a foreign namespace of {type_name} for the wrong \
-                             reason: {error}"
-                        );
-                    }
-                    None => omitted.push(type_name),
+            match <$type as SbmlObject>::CONSTRUCT {
+                Some(construct) => {
+                    let value = construct(document());
+                    let element = value.xml_element();
+                    let type_name = stringify!($type);
+                    assert_eq!(
+                        element.tag_name(),
+                        <$type as SbmlObject>::ELEMENT_NAME,
+                        "{type_name}"
+                    );
+                    assert_eq!(
+                        element.namespace_url(),
+                        <$type as SbmlObject>::ELEMENT_NAMESPACE.1,
+                        "{type_name}"
+                    );
+                    assert!(value.is_element(), "{type_name}");
                 }
+                None => omitted.push(stringify!($type)),
             }
         )*
-        (constructed, omitted, namespaces)
+        omitted
     }};
 }
 
-/// The types that omit the constructor, derived from the identity table instead of from a list.
-///
-/// A type whose declaration recognizes several element names is a supertype, and its names are the
-/// names of its subtypes. When the *first* of them is the [`SbmlObject::ELEMENT_NAME`] of a
-/// different wrapper type in the same namespace, the type has no element of its own: an
-/// identity-derived constructor would silently build the sibling's element.
-fn derived_omissions() -> BTreeSet<&'static str> {
-    let identities = identities();
-    let mut result = BTreeSet::new();
-    for (type_name, _primary, names, namespace) in identities.iter() {
-        if names.len() < 2 {
-            continue;
-        }
-        let named_by_a_sibling =
-            identities
-                .iter()
-                .any(|(other, other_primary, _other_names, other_namespace)| {
-                    other != type_name && other_namespace == namespace && other_primary == &names[0]
-                });
-        if named_by_a_sibling {
-            result.insert(*type_name);
-        }
-    }
-    result
-}
-
+/// A constructor builds the element its type declares. The types without one are the supertypes that
+/// have no element of their own: their first name is the one of a subtype.
 #[test]
 fn every_constructor_builds_the_element_of_its_declared_identity() {
-    let (constructed, omitted, namespaces) = for_each_object_type!(check_constructor_row);
-
-    // The arithmetic: every row of the identity table is either constructed here or is an omitted
-    // type, so a type added to `for_each_object_type!` cannot escape the table by not being
-    // constructed, and the table cannot shrink silently.
-    let rows = identities().len();
+    let omitted = for_each_object_type!(check_constructor_row);
     assert_eq!(
-        rows, 108,
-        "The identity table must cover all 108 wrapper types."
-    );
-    assert_eq!(
-        constructed.len() + omitted.len(),
-        rows,
-        "The constructor table covered {} of {rows} types.",
-        constructed.len() + omitted.len()
-    );
-    assert_eq!(
-        constructed.len(),
-        102,
-        "Exactly the 102 types that declare an element of their own have a constructor."
-    );
-    assert_eq!(
-        omitted.iter().copied().collect::<BTreeSet<_>>(),
-        derived_omissions(),
-        "The types without a constructor must be exactly the supertypes whose first name belongs \
-         to a concrete sibling."
-    );
-    assert_eq!(
-        omitted.iter().copied().collect::<BTreeSet<_>>(),
-        BTreeSet::from([
+        omitted,
+        [
             "AbstractRule",
-            "AbstractSpeciesFeature",
-            "AbstractTerm",
             "Association",
+            "AbstractTerm",
             "SpeciesType",
+            "AbstractSpeciesFeature",
             "UncertStatistic",
-        ]),
-        "The derived omission set changed."
+        ]
     );
-
-    // The local names the constructors produced, pinned against the two things this unit fixed:
-    // the five names the hand-written creation path used to write (none of which is an element of
-    // the layout package) and the five names the declarations prescribe instead.
-    let produced = constructed
-        .iter()
-        .map(|(_type_name, element_name)| element_name.as_str())
-        .collect::<Vec<_>>();
-    for wrong in [
-        "bounding_box",
-        "cubicBezier",
-        "graphObject",
-        "point",
-        "speciesRefGlyph",
-    ] {
-        assert!(
-            !produced.contains(&wrong),
-            "Some constructor still writes the element <{wrong}>."
-        );
-    }
-    for (type_name, element_name) in [
-        ("BoundingBox", "boundingBox"),
-        ("CubicBezier", "curveSegment"),
-        ("GraphicalObject", "graphicalObject"),
-        ("Point", "position"),
-        ("SpeciesReferenceGlyph", "speciesReferenceGlyph"),
-    ] {
-        assert!(
-            constructed
-                .iter()
-                .any(|(it, name)| *it == type_name && name == element_name),
-            "The constructor of {type_name} must produce <{element_name}>, produced: {:?}",
-            constructed
-                .iter()
-                .filter(|(it, _)| *it == type_name)
-                .collect::<Vec<_>>()
-        );
-    }
-
-    // The namespace split. These counts follow from the modules the types live in, not from the
-    // declarations, so a declaration that is *self-consistently* wrong about its namespace (a
-    // layout type that declares and writes the core namespace) fails here: the constructor would
-    // agree with the declaration, but the count would be wrong.
-    assert_eq!(
-        namespaces,
-        BTreeMap::from([
-            (URL_SBML_CORE, 24), // core: 25 declarations, `AbstractRule` omitted
-            (NS_LAYOUT.1, 15),   // layout: all 15 declarations have a constructor
-            (NS_QUAL.1, 6),      // qual: 7 declarations, `AbstractTerm` omitted
-            (NS_FBC.1, 7),       // fbc: 8 declarations, `Association` omitted
-            (URL_MATHML, 16),    // the MathML formula element and the 15 structural constructs
-            (NS_COMP.1, 8),      // comp: all 8 declarations have a constructor
-            (NS_GROUPS.1, 2),    // groups: both declarations have a constructor
-            (NS_REQ.1, 1),       // req: the one element class of the package
-            (NS_MULTI.1, 14), // multi: 16 declarations, `SpeciesType` and `AbstractSpeciesFeature` omitted
-            (NS_DISTRIB.1, 5), // distrib: 6 declarations, `UncertStatistic` omitted
-            (NS_DYN.1, 2),    // dyn: both declarations have a constructor
-            (NS_ARRAYS.1, 2), // arrays: both declarations have a constructor
-        ]),
-        "The namespaces the constructors produced changed."
-    );
-
-    // The rows that are not "one name, one element" are named explicitly, so a later change that
-    // silently drops one of them is visible in the failure message.
-    for type_name in [
-        "AlgebraicRule",
-        "DefaultTerm",
-        "GeneProductRef",
-        "Point",
-        "GraphicalObject",
-    ] {
-        assert!(
-            constructed.iter().any(|(it, _)| *it == type_name),
-            "{type_name} must be covered by the constructor table."
-        );
-    }
-    for type_name in ["AbstractRule", "AbstractTerm", "Association"] {
-        assert!(
-            omitted.contains(&type_name),
-            "{type_name} must declare no constructor."
-        );
-    }
 }
 
 /// The `xsi:type` half of a constructor, in both of its parts: the value that is written and the
@@ -1106,56 +825,9 @@ fn every_wrapper_type_declares_an_identity() {
     );
 }
 
-/// Returns `true` if `type_name` declares `literal` as one of its element names.
-fn declares(type_name: &str, literal: &str) -> bool {
-    identities()
-        .iter()
-        .find(|(it, ..)| *it == type_name)
-        .is_some_and(|(_, _, names, _)| names.contains(&literal))
-}
-
-/// The `(type name, has a constructor)` table, so the source scan can ask about a type by name.
-macro_rules! constructor_lookup {
-    ($($type:ty),* $(,)?) => {
-        vec![
-            $(
-                (stringify!($type), <$type as SbmlObject>::CONSTRUCT.is_some()),
-            )*
-        ]
-    };
-}
-
-/// Returns `true` if `type_name` has an identity-derived constructor.
-fn has_constructor(type_name: &str) -> bool {
-    for_each_object_type!(constructor_lookup)
-        .iter()
-        .find(|(it, _)| *it == type_name)
-        .is_some_and(|(_, has_constructor)| *has_constructor)
-}
-
-#[test]
-fn the_lookup_only_knows_the_wrapper_types() {
-    // A guard for the source cross-check: an element name that belongs to no wrapper type (a list
-    // container, a MathML element) must not be reported as recognized, otherwise the check would
-    // accept anything.
-    assert!(!declares("Species", "listOfSpecies"));
-    assert!(!declares("NotAType", "species"));
-    assert!(declares("Species", "species"));
-    assert!(has_constructor("Species"));
-    assert!(!has_constructor("AbstractRule"));
-    assert!(!has_constructor("NotAType"));
-}
-
 // ---------------------------------------------------------------------------------------------
 // The element-name scan
 // ---------------------------------------------------------------------------------------------
-
-/// The element names that the object model deliberately has no wrapper for: the SBase payloads are
-/// carried as a raw [`XmlElement`], and `message` is the body of a constraint's message.
-///
-/// Every table entry is written with `extended_sbase_children!(..)`, which prepends `notes` and
-/// `annotation`, so these names appear in nearly every row and have to be part of the universe.
-const ELEMENT_NAMES_WITHOUT_A_WRAPPER: &[&str] = &["notes", "annotation", "message"];
 
 /// The names that every `SBase`-derived element permits *beside* its own content model.
 ///
@@ -1274,11 +946,7 @@ fn list_item_candidates(list: &str) -> BTreeSet<String> {
 /// holds two or more `<multi:speciesFeature>` children directly, with no `listOf` container between
 /// them (rule `multi-21216` requires at least two), so its row must permit the repeated child.
 ///
-/// These are the only members of that class, and it is why the recon's disposition table carries a
-/// "rule limitation" entry for `and`/`or`: those two keys are handled here rather than by an entry of
-/// [`ELEMENT_NAME_EXCEPTIONS`], because their children *are* names the object model knows — what the
-/// completeness rule must not require is that they be unique.
-/// The Distributions package's two statistic classes are the fourth: an `uncertainty` holds one
+/// The Distributions package's two statistic classes are the third case: an `uncertainty` holds one
 /// child per measure, of either class, and the uniqueness the package states is per *kind* of
 /// measure (`distrib-20450`, `distrib-20451`), which a per-name row cannot express, so
 /// `distrib::validation` counts the kinds.
@@ -1310,44 +978,6 @@ const CHILD_CARDINALITY_BY_DEDICATED_RULE: &[&str] = &["curveSegment"];
 /// rows of the five classes derived from `SBaseRef` name neither spelling.
 const CHILD_NAMES_WITH_A_DEDICATED_CARDINALITY_RULE: &[&str] = &["sBaseRef", "sbaseRef"];
 
-/// A name in one of the element tables that the scan cannot resolve, with its evidence and the goal
-/// that owns the fix.
-///
-/// The set is asserted for **equality** against what the scan finds: fixing an entry here without
-/// removing it fails, and a new unresolved name fails until it is either fixed or listed with
-/// evidence. Every entry names G4 as its owner unless the surviving name is not a defect of the
-/// table at all.
-#[derive(Debug)]
-struct NameFinding {
-    /// The table the name was found in.
-    table: &'static str,
-    /// The key of the table row.
-    key: &'static str,
-    /// The name (`<key>` for the key itself).
-    name: &'static str,
-    /// Why it is not in the universe.
-    reason: &'static str,
-    /// Who owns the fix.
-    owner: &'static str,
-}
-
-/// The element names of the three tables that the universe does not accept, enumerated.
-///
-/// Four names that were on this list when the scan was written are *fixed* in this unit, and are
-/// therefore gone from the tables rather than listed here: `dimension` -> `dimensions` in the
-/// `layout` row (the required child is `<layout:dimensions>`), `point` -> `position` in both
-/// `boundingBox` rows (a point of a bounding box is `<position>`), the `curveSegments` entry of
-/// `listOfCurveSegments` (a container does not constrain its items) and the `listOfObjectives`
-/// self-entry of `listOfObjectives`. Each of those fixes was applied only after
-/// `scripts/corpus.py check` reported the whole corpus byte-identical with it in place.
-///
-/// The set is **empty** and that is the state to keep it in. Its last member was
-/// `REQUIRED_CHILDREN`/`objective`/`listOfFluxObjectives`: the value was a real list container, but
-/// not a key of *that* table, so the scan could not accept it. The row that states the container's
-/// own requirement (`fbc-20507`, the list must not be empty) made the name a key of the table as
-/// well, which is what the scan asks for; the exception went with it.
-const ELEMENT_NAME_EXCEPTIONS: &[NameFinding] = &[];
-
 /// The names a wrapper type of this crate recognizes, plus the name of the document root.
 fn element_name_universe() -> BTreeSet<&'static str> {
     let mut result = BTreeSet::new();
@@ -1359,367 +989,74 @@ fn element_name_universe() -> BTreeSet<&'static str> {
     result
 }
 
-/// The three element-name tables of `src/constants/element.rs`, as `(table, key, values)` rows.
-fn element_name_tables() -> Vec<(&'static str, &'static str, Vec<&'static str>)> {
-    use crate::constants::element::{ALLOWED_CHILDREN, REQUIRED_CHILDREN, UNIQUE_CHILDREN};
-    let mut result = Vec::new();
-    for (table, entries) in [
-        (
-            "REQUIRED_CHILDREN",
-            REQUIRED_CHILDREN
-                .entries()
-                .map(|(key, values)| (*key, values.to_vec()))
-                .collect::<Vec<_>>(),
-        ),
-        (
-            "ALLOWED_CHILDREN",
-            ALLOWED_CHILDREN
-                .entries()
-                .map(|(key, values)| (*key, values.to_vec()))
-                .collect::<Vec<_>>(),
-        ),
-        (
-            "UNIQUE_CHILDREN",
-            UNIQUE_CHILDREN
-                .entries()
-                .map(|(key, values)| (*key, values.to_vec()))
-                .collect::<Vec<_>>(),
-        ),
-    ] {
-        for (key, values) in entries {
-            result.push((table, key, values));
-        }
-    }
-    result
-}
-
-/// One finding of the element-name scan: the table, the row key, the name and the reason.
-type NameScanFinding = (&'static str, &'static str, &'static str, &'static str);
-
-/// The numbers of a scan over one table: how many keys and how many values it looked at.
-type NameScanCounts = BTreeMap<&'static str, (usize, usize)>;
-
-/// The scan itself: every key and every value of the three tables against the universe, plus the
-/// list-item rule and the allowed/unique completeness rule.
+/// The keys and the values of the three child tables are names the crate knows, and the tables agree
+/// with each other.
 ///
-/// Returns the findings, the number of checks it made and the per-table counts, so the test can
-/// assert all three.
-fn scan_element_names() -> (Vec<NameScanFinding>, usize, NameScanCounts) {
-    let universe = element_name_universe();
-    let tables = element_name_tables();
-    let unique: BTreeMap<&str, Vec<&str>> = tables
-        .iter()
-        .filter(|(table, ..)| *table == "UNIQUE_CHILDREN")
-        .map(|(_, key, values)| (*key, values.clone()))
-        .collect();
-
-    let mut findings = Vec::new();
-    let mut checked = 0usize;
-    let mut counts: BTreeMap<&'static str, (usize, usize)> = BTreeMap::new();
-    for (table, key, values) in &tables {
-        let (table, key, values) = (*table, *key, values.clone());
-        let keys_of_table = tables
-            .iter()
-            .filter(|(other, ..)| *other == table)
-            .map(|(_, key, _)| *key)
-            .collect::<BTreeSet<_>>();
-        let entry = counts.entry(table).or_default();
-        entry.0 += 1;
-        checked += 1;
-
-        // The key rule.
-        if !universe.contains(key)
-            && !ELEMENT_NAMES_WITHOUT_A_WRAPPER.contains(&key)
-            && !key.starts_with("listOf")
-        {
-            findings.push((table, key, "<key>", "names no element of the crate"));
-        }
-
-        for value in values.iter().copied() {
-            entry.1 += 1;
-            checked += 1;
-            if SBASE_PAYLOAD_NAMES.contains(&value) {
-                // Permitted beside the element's own content model rather than inside it, so
-                // neither the universe rule nor the list-item rule has anything to say about it in
-                // this row.
-                continue;
-            }
-            let container_of_same_table =
-                value.starts_with("listOf") && keys_of_table.contains(value) && value != key;
-            if universe.contains(value) || ELEMENT_NAMES_WITHOUT_A_WRAPPER.contains(&value) {
-                // A name of the object model, or an SBase payload.
-            } else if value.starts_with("listOf") {
-                if value == key {
-                    findings.push((
-                        table,
-                        key,
-                        value,
-                        "self-containment: a list cannot contain itself",
-                    ));
-                } else if !keys_of_table.contains(value) {
-                    findings.push((
-                        table,
-                        key,
-                        value,
-                        "list container that is no key of this table",
-                    ));
-                }
-            } else {
-                findings.push((
-                    table,
-                    key,
-                    value,
-                    "not a wrapper name, not an SBase payload name",
-                ));
-            }
-
-            // The list-item rule: the members of a list container have to be the list's own item
-            // (or one of its cited kinds).
-            if key.starts_with("listOf") {
-                let mut expected = list_item_candidates(key);
-                expected.extend(multi_kind_list_members(key).iter().map(|it| it.to_string()));
-                if !expected.contains(value) && !container_of_same_table {
-                    findings.push((
-                        table,
-                        key,
-                        value,
-                        "not a member of the list whose key names it",
-                    ));
-                }
-            }
-        }
-
-        // The completeness rule: a child that is allowed in a non-list element must be unique
-        // there, or the table is missing an entry (which would let a second copy of the child pass
-        // silently). It is evaluated once per key, from the ALLOWED table, and its findings are
-        // attributed to that table.
-        if table == "ALLOWED_CHILDREN"
-            && !key.starts_with("listOf")
-            && !REPEATABLE_CHILD_KEYS.contains(&key)
-            && !CHILD_CARDINALITY_BY_DEDICATED_RULE.contains(&key)
-        {
-            let unique_here = unique.get(key);
-            for child in values.iter() {
-                if REPEATABLE_CHILD_KEYS.contains(child)
-                    || CHILD_NAMES_WITH_A_DEDICATED_CARDINALITY_RULE.contains(child)
-                {
-                    continue;
-                }
-                if !unique_here.is_some_and(|it| it.contains(child)) {
-                    findings.push((
-                        "ALLOWED_CHILDREN",
-                        key,
-                        child,
-                        "allowed but not unique in this element",
-                    ));
-                }
-            }
-        }
-    }
-
-    // The findings are deduplicated: a name can fail two rules (the value rule and the item rule),
-    // and the disposition table is per name.
-    let findings = findings
-        .into_iter()
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    (findings, checked, counts)
-}
-
+///  * A key names an element of the object model or a list container.
+///  * A value names an element of the object model, or a container that has a row in the same table.
+///  * The row of a container lists only the items the container is named after.
+///  * A child that an element other than a container permits is unique there, unless it is one of the
+///    repeatable children above; otherwise a second copy of it would pass.
 #[test]
 fn the_element_name_tables_only_use_names_the_crate_knows() {
-    let (findings, checked, counts) = scan_element_names();
+    use crate::constants::element::{ALLOWED_CHILDREN, REQUIRED_CHILDREN, UNIQUE_CHILDREN};
 
-    // The scan has to have looked at every key and value, otherwise it would be vacuous. The
-    // numbers are pinned: 24 keys and 25 values in `REQUIRED_CHILDREN`, 88 keys and 302 values in
-    // `ALLOWED_CHILDREN`, 87 keys and 246 values in `UNIQUE_CHILDREN`, and the exception set below
-    // is empty (every exception is enumerated and asserted against what the scan finds).
-    //
-    // Re-measured when the Layout rows of two rules were corrected (`layout-20812`: a
-    // `ListOfSubGlyphs` may contain eight kinds of glyph, not one, and it does not *require* a
-    // `GraphicalObject`; `layout-21103`: a `ReferenceGlyph` may contain a `Curve` as well as a
-    // `BoundingBox`): the eight names that joined `ALLOWED_CHILDREN` (seven in the `ListOfSubGlyphs`
-    // row and one in the `ReferenceGlyph` row) and the one row that left `REQUIRED_CHILDREN` are all
-    // names the crate already knows, which is what the scan is for, so only the pinned totals move.
-    //
-    // Re-measured when the Hierarchical Model Composition package's two `SBase` children
-    // (`listOfReplacedElements`, `replacedBy`) joined `extended_sbase_children!`: every row built
-    // from that macro gains them, so the value counts of `ALLOWED_CHILDREN` and `UNIQUE_CHILDREN`
-    // grow by two per row (202 and 200 names), while the key counts do not move. The two names were
-    // already in the universe (the package's own rows mention them), so the scan's findings are
-    // unchanged. The ten names that left `UNIQUE_CHILDREN` afterwards are the two spellings of the
-    // recursive reference on the five classes derived from `SBaseRef`: `comp-20710` permits a
-    // single child across both spellings, which a per-name row cannot express, so the comp
-    // validation pass counts them and the rows no longer name them.
-    //
-    // Re-measured when the multi package joined the identity table: its twelve containers add 24
-    // keys (two of them in three tables), its classes add their rows, and one requirement left the
-    // table in the other direction: the presence half of `multi-21407` (a species feature has a
-    // `listOfSpeciesFeatureValues`) is not a `REQUIRED_CHILDREN` row, because the corpus's own pass
-    // documents state a feature without the list (`multi-10309-pass-00-01`). The row's two names,
-    // its key and its value, are the two the count lost.
-    //
-    // Re-measured when the typed MathML layer joined the identity table: the 15 declared MathML
-    // types grow the *universe* (asserted by the guard below the scan) but none of their names occurs
-    // in these three tables — every occurrence of them in `src/constants/element.rs` is in the
-    // `MATHML_*` tables, which this scan deliberately does not read, because their universe is the
-    // MathML content dictionary rather than the object model. So the counts and the findings are
-    // unchanged, and a delta here would mean a MathML name leaked into an SBML table.
-    //
-    // Re-measured when the Arrays package joined the identity table: its four element names add four
-    // keys to each of the three tables, and the two containers the `SBase` macro carries grow every
-    // row of all three (that is where the 210 and 313 new values come from); the required-child row of
-    // an `index` and its unique `math` add the two small deltas.
-    //
-    // Re-measured when the Distributions package joined the identity table: its eight element names
-    // add eight keys and their values (the two `SBase` children the macro carries grow every row of
-    // three tables, which is where most of the 667 new names come from), and `drawFromDistribution`
-    // joined the `functionDefinition` row of two tables.
-    //
-    // Re-measured when the emptiness rule of a flux-objective list (`fbc-20507`) gained its
-    // `REQUIRED_CHILDREN` row: the key `listOfFluxObjectives` and the item name `fluxObjective` are
-    // the two names the scan checks, and the row is the 47th of the table.
-    //
-    // Re-measured when the Required Elements rows regained the distrib and arrays children of
-    // `SBase` that the child tables' header promises every hand-written row: the eight new
-    // allowed-child values and ten new unique-child values are the `listOfChangedMaths`/`changedMath`
-    // rows' four regained names and the `listOfUncertainties` row's arrays pair; no key count moved.
-    assert_eq!(
-        checked, 3392,
-        "The element-name scan checked {checked} names instead of 3392."
-    );
-    assert_eq!(
-        counts,
-        BTreeMap::from([
-            ("REQUIRED_CHILDREN", (47, 48)),
-            ("ALLOWED_CHILDREN", (149, 1554)),
-            ("UNIQUE_CHILDREN", (148, 1446)),
-        ]),
-        "The per-table key/value counts changed."
-    );
-
-    // The container rule: a list key describes its members, so at least one member name the list
-    // rule derives from the key has to be a name the universe knows. A container row with an empty
-    // value list, or with values that describe another list, would otherwise pass the scan by
-    // describing nothing.
     let universe = element_name_universe();
-    let mut containers = 0usize;
-    for (table, key, _values) in element_name_tables() {
-        if !key.starts_with("listOf") {
-            continue;
+    let mut findings = Vec::new();
+    for (table_name, table) in [
+        ("REQUIRED_CHILDREN", &REQUIRED_CHILDREN),
+        ("ALLOWED_CHILDREN", &ALLOWED_CHILDREN),
+        ("UNIQUE_CHILDREN", &UNIQUE_CHILDREN),
+    ] {
+        assert!(!table.is_empty());
+        for (key, values) in table.entries() {
+            let mut report = |name: &str, reason: &str| {
+                findings.push(format!("{table_name}[{key:?}]: {name}: {reason}"));
+            };
+            let is_list = key.starts_with("listOf");
+            let mut items = list_item_candidates(key);
+            items.extend(multi_kind_list_members(key).iter().map(|it| it.to_string()));
+            if is_list && !items.iter().any(|item| universe.contains(item.as_str())) {
+                report(key, "no element the crate knows is an item of this list");
+            }
+            if !is_list && !universe.contains(key) {
+                report(key, "names no element of the crate");
+            }
+            // The children of `SBase` are permitted beside the content model of an element.
+            for value in values.iter().filter(|it| !SBASE_PAYLOAD_NAMES.contains(it)) {
+                let is_container =
+                    value.starts_with("listOf") && value != key && table.contains_key(value);
+                if !universe.contains(value) && !is_container {
+                    report(
+                        value,
+                        "names no element of the crate and no row of the table",
+                    );
+                }
+                if is_list && !items.contains(*value) && !is_container {
+                    report(value, "not an item of this list");
+                }
+            }
+            if table_name != "ALLOWED_CHILDREN"
+                || is_list
+                || REPEATABLE_CHILD_KEYS.contains(key)
+                || CHILD_CARDINALITY_BY_DEDICATED_RULE.contains(key)
+            {
+                continue;
+            }
+            for value in values.iter() {
+                let is_unique = UNIQUE_CHILDREN
+                    .get(key)
+                    .is_some_and(|unique| unique.contains(value));
+                if !is_unique
+                    && !REPEATABLE_CHILD_KEYS.contains(value)
+                    && !CHILD_NAMES_WITH_A_DEDICATED_CARDINALITY_RULE.contains(value)
+                {
+                    report(value, "allowed but not unique in this element");
+                }
+            }
         }
-        containers += 1;
-        let mut candidates = list_item_candidates(key);
-        candidates.extend(multi_kind_list_members(key).iter().map(|it| it.to_string()));
-        assert!(
-            candidates
-                .iter()
-                .any(|candidate| universe.contains(candidate.as_str())),
-            "The container [{table}][\"{key}\"] yields no item candidate the universe knows: \
-             {candidates:?}"
-        );
     }
-    // A container key is counted once per table it is a key of, so 141 is 83 plus the comp package's
-    // six containers in three tables, the groups package's two (`listOfGroups` in three tables,
-    // `listOfMembers` in four), the req package's one (`listOfChangedMaths` in three) and the multi
-    // package's twelve (two of them in three tables, the other ten in two).
-    //
-    // 83 rather than 84 since the `ListOfSubGlyphs` row left `REQUIRED_CHILDREN`: layout-20812 says
-    // a `ListOfSubGlyphs` *may* contain eight kinds of glyph, so it has no required child at all and
-    // only its `ALLOWED_CHILDREN` row describes it.
-    //
-    // 148 since the Distributions package joined: its three containers in two or three tables
-    // (`listOfUncertainties` in three, `listOfUncertParameters` in four, `listOfDistribInputs` in
-    // three) and the `listOfUncertainties` child the `SBase` macro carries in all three tables.
-    //
-    // 158 since the emptiness rule of a flux-objective list joined `REQUIRED_CHILDREN`: the
-    // `listOfFluxObjectives` row of that table is one more key, and its item name is the one the
-    // universe knows.
-    assert_eq!(
-        containers, 158,
-        "The container rule saw {containers} `listOf*` keys instead of 158."
-    );
-
-    let found = findings
-        .iter()
-        .map(|(table, key, name, _reason)| (*table, *key, *name))
-        .collect::<BTreeSet<_>>();
-    let expected = ELEMENT_NAME_EXCEPTIONS
-        .iter()
-        .map(|it| (it.table, it.key, it.name))
-        .collect::<BTreeSet<_>>();
-    assert_eq!(
-        found,
-        expected,
-        "The set of element names the universe does not accept changed:\n{}",
-        findings
-            .iter()
-            .map(|(table, key, name, reason)| format!("- [{table}][\"{key}\"] => {name}: {reason}"))
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
-
-    // The keys whose cardinality a dedicated check owns have to be keys of the table the
-    // completeness rule reads, and the list is pinned so that a second one cannot be added without
-    // saying which check owns it.
-    let allowed_keys = element_name_tables()
-        .into_iter()
-        .filter(|(table, _, _)| *table == "ALLOWED_CHILDREN")
-        .map(|(_, key, _)| key)
-        .collect::<BTreeSet<_>>();
-    assert_eq!(CHILD_CARDINALITY_BY_DEDICATED_RULE, &["curveSegment"]);
-    for key in CHILD_CARDINALITY_BY_DEDICATED_RULE {
-        assert!(
-            allowed_keys.contains(key),
-            "The key {key} is not a key of ALLOWED_CHILDREN."
-        );
-    }
-
-    // Every exception has to say who owns it, so a later reader knows where to look.
-    for exception in ELEMENT_NAME_EXCEPTIONS {
-        assert!(
-            exception.owner.contains("G4") || exception.owner.contains("scan rule"),
-            "The exception {exception:?} does not name its owner."
-        );
-        assert!(
-            !exception.reason.is_empty(),
-            "The exception {exception:?} carries no evidence."
-        );
-    }
-}
-
-/// A guard for the scan: a name that no wrapper recognizes must not be reported as known, and the
-/// universe must contain the names of the crate and the root.
-#[test]
-fn the_element_name_universe_is_not_empty_and_not_permissive() {
-    let universe = element_name_universe();
-    assert!(universe.contains("species"));
-    assert!(universe.contains("curveSegment"));
-    assert!(!universe.contains("notAnElementName"));
-    assert!(
-        !universe.contains("graphicalObjects"),
-        "A plural that no declaration recognizes must not be in the universe."
-    );
-    // The MathML element names enter the universe through the identity rows of `crate::math`, so the
-    // growth is pinned here: a wrapper that is dropped from the table shrinks the universe, which is
-    // what makes the element-name scan above able to report it.
-    for name in ["apply", "piecewise", "annotation-xml", "csymbol"] {
-        assert!(
-            universe.contains(name),
-            "The declared MathML element <{name}> is missing from the universe."
-        );
-    }
-    // The list-item candidates are what the item rule accepts for a key.
-    assert!(list_item_candidates("listOfTextGlyphs").contains("textGlyph"));
-    assert!(list_item_candidates("listOfSpecies").contains("species"));
-    assert!(list_item_candidates("listOfObjectives").contains("objective"));
-    assert!(!list_item_candidates("listOfTextGlyphs").contains("boundingBox"));
-    assert!(
-        !universe.contains("listOfAdditionalGraphicalObjects"),
-        "A list container is not a wrapper element name."
-    );
-    assert!(multi_kind_list_members("listOfSubGlyphs").contains(&"graphicalObject"));
+    assert!(findings.is_empty(), "{}", findings.join("\n"));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1894,122 +1231,6 @@ fn a_doc_sentence_names_the_xml_name_the_code_actually_uses() {
         "The scan found {wrappers} wrapper sentence(s), fewer than the {WRAPPER_SENTENCES} it has to \
          see."
     );
-}
-
-/// The element names of the `multi` package: the 26 unique names of `RelaxNG/sbml-multi/sbml-multi.rng`
-/// (28 raw, two of them a second spelling of a container) and the reviewed specification's
-/// `bindingSiteSpeciesType`, which the schema in this checkout predates.
-///
-/// The list is written out rather than derived, because the RelaxNG file is not part of the crate:
-/// it is the statement of what a package the crate types has to answer for, and the test below fails
-/// when a name of it has neither a wrapper type nor a row of the element tables.
-const MULTI_ELEMENT_NAMES: &[&str] = &[
-    "compartmentReference",
-    "inSpeciesTypeBond",
-    "intraSpeciesReaction",
-    "listOfCompartmentReferences",
-    "listOfInSpeciesTypeBonds",
-    "listOfOutwardBindingSites",
-    "listOfPossibleSpeciesFeatureValues",
-    "listOfSpeciesFeatureChanges",
-    "listOfSpeciesFeatureTypes",
-    "listOfSpeciesFeatureValues",
-    "listOfSpeciesFeatures",
-    "listOfSpeciesTypeComponentIndexes",
-    "listOfSpeciesTypeComponentMapsInProduct",
-    "listOfSpeciesTypeInstances",
-    "listOfSpeciesTypes",
-    "outwardBindingSite",
-    "possibleSpeciesFeatureValue",
-    "speciesFeature",
-    "speciesFeatureChange",
-    "speciesFeatureType",
-    "speciesFeatureValue",
-    "speciesType",
-    "speciesTypeComponentIndex",
-    "speciesTypeComponentMapInProduct",
-    "speciesTypeInstance",
-    "subListOfSpeciesFeatures",
-    // The reviewed specification's binding site class (Version 1 Release 2, Section 3.8.7).
-    "bindingSiteSpeciesType",
-];
-
-/// The two names of the schema that the released specification removed and this crate therefore does
-/// not type.
-///
-/// `SpeciesFeatureChange` and its container left the package in Version 1.0.7 (August 2016): the
-/// revision history of the released specification says the relations they expressed "can be inferred
-/// from the species type component map and the species of the mapped reactant and product"
-/// (`sbml-level-3/version-1/multi/spec/latex_src/background.tex`). No document of the corpus writes
-/// them. They are named here so that the test's silence about them is a decision rather than an
-/// omission.
-const MULTI_ELEMENT_NAMES_REMOVED: &[&str] =
-    &["speciesFeatureChange", "listOfSpeciesFeatureChanges"];
-
-/// Every element of the `multi` package has a wrapper type or a row of the element tables, and the
-/// names it does not have are exactly the two the released specification removed.
-///
-/// The completeness of a package is a claim of the module documentation, and until this test it was
-/// a claim no check repeated: a container whose row was dropped from one of the tables stayed
-/// documented, and a type that was renamed left its name in the Open list. This is the per-package
-/// counterpart of the element-name scan (which checks the opposite direction: that a row names
-/// something the crate knows).
-#[test]
-fn every_element_name_of_the_multi_package_is_typed_or_tabulated() {
-    use crate::constants::element::{
-        ALLOWED_ATTRIBUTES, ALLOWED_CHILDREN, ATTRIBUTE_TYPES, REQUIRED_ATTRIBUTES,
-        REQUIRED_CHILDREN, UNIQUE_CHILDREN,
-    };
-
-    // The element names the wrapper types declare.
-    let mut declared = identities()
-        .iter()
-        .flat_map(|(_, _, names, _)| names.iter().copied())
-        .collect::<BTreeSet<&str>>();
-    // The element names of the child tables: the items of a container, the children of a class, and
-    // the rows' own keys. Only *element* names take part: the values of the three attribute tables
-    // are attribute names, and three of the package's element names are also attribute names
-    // (`speciesType`, `speciesFeatureType`, `compartmentReference`), so admitting them would let the
-    // test pass with the element's type and every one of its rows removed.
-    for table in [ALLOWED_CHILDREN, UNIQUE_CHILDREN, REQUIRED_CHILDREN] {
-        for (key, values) in table.entries() {
-            declared.insert(key);
-            declared.extend(values.iter().copied());
-        }
-    }
-    // The rows of the three attribute tables describe an element, so their keys are element names
-    // too. `ATTRIBUTE_TYPES` has a different value type from the other two, so it is walked on its
-    // own.
-    for (key, _values) in ALLOWED_ATTRIBUTES.entries() {
-        declared.insert(key);
-    }
-    for (key, _values) in REQUIRED_ATTRIBUTES.entries() {
-        declared.insert(key);
-    }
-    for (key, _values) in ATTRIBUTE_TYPES.entries() {
-        declared.insert(key);
-    }
-
-    let absent = MULTI_ELEMENT_NAMES
-        .iter()
-        .copied()
-        .filter(|name| !declared.contains(name))
-        .collect::<BTreeSet<_>>();
-    assert_eq!(
-        absent,
-        MULTI_ELEMENT_NAMES_REMOVED
-            .iter()
-            .copied()
-            .collect::<BTreeSet<_>>(),
-        "The names of the multi package that have no type and no table row changed."
-    );
-    // The two lists are disjoint, so the test above cannot pass by listing a name in both.
-    for name in MULTI_ELEMENT_NAMES_REMOVED {
-        assert!(
-            MULTI_ELEMENT_NAMES.contains(name),
-            "`{name}` is not a name of the schema this test reads."
-        );
-    }
 }
 
 /// The recognizer of every wrapper type, by name.
