@@ -1205,6 +1205,15 @@ class Generator:
     }}
 '''
                     return
+        # A removal: `pub fn clear_x(&self)`, no argument and no result.
+        if name.startswith("clear_") and returns is None and parse_parameters(signature) == []:
+            member.code = f'''
+    /// Removes the `{name[6:]}` of this object.
+    fn {name}(&self) {{
+        self.inner.{name}();
+    }}
+'''
+            return
         member.unsupported = f"unsupported return type `{signature}`"
 
     def list_member_doc(self, member: Member, inner: str, class_name: str) -> str:

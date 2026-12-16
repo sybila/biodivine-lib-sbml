@@ -79,7 +79,7 @@ fn arrays_child(element: &XmlElement, name: &str) -> Option<XmlElement> {
 /// A package class with an `SIdRef` attribute of its own is outside the list, which the module page
 /// states: the rule permits such a class to carry indices, and no rule of the package says which of its
 /// attributes may be indexed.
-const SIDREF_ATTRIBUTES: &[(&str, &[&str])] = &[
+pub(crate) const SIDREF_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("model", &["conversionFactor"]),
     ("species", &["compartment", "conversionFactor"]),
     ("reaction", &["compartment"]),

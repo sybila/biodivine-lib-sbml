@@ -5,7 +5,8 @@
 //! core specification and of each supported package, and this module is what they report
 //! through. It holds three things:
 //!
-//!  * [`RuleDescriptor`] — the metadata of one rule: its id, its kind, the severity of the issues
+//!  * [`RuleDescriptor`] — the metadata of one rule: its id, its kind, the package it belongs to,
+//!    the severity of the issues
 //!    it produces and a one-line summary. The descriptors of this crate are the table in the
 //!    crate-private `rules` submodule behind [`RuleSet::CORE`], so a rule id is written down
 //!    once instead of at every call site that can report it.
@@ -142,9 +143,9 @@ pub enum RuleKind {
 
 /// The metadata of one rule: everything the crate knows about a rule id in one place.
 ///
-/// The descriptor is the single source of truth for the id's [kind](RuleDescriptor::kind) and the
-/// [severity](RuleDescriptor::severity) of the issues it produces, so a call site cannot choose
-/// either of them.
+/// The descriptor is the single source of truth for the id's [kind](RuleDescriptor::kind),
+/// [package](RuleDescriptor::package) and [severity](RuleDescriptor::severity) of the issues it
+/// produces, so a call site cannot choose any of them.
 #[non_exhaustive]
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct RuleDescriptor {
@@ -153,6 +154,17 @@ pub struct RuleDescriptor {
     pub id: &'static str,
     /// Whether the rule is part of the SBML specification or a library lint.
     pub kind: RuleKind,
+    /// The SBML package the rule belongs to, as its conventional prefix: `Some("core")` for the
+    /// rules of the core specification, `Some("fbc")` for the rules of a package, and `None` for a
+    /// [`RuleKind::LibraryLint`], which belongs to no package - it is a diagnostic of this crate,
+    /// not a rule of the standard, and [`kind`](RuleDescriptor::kind) says so.
+    ///
+    /// The field is the table's own statement of the fact, so a consumer that groups rules or
+    /// issues by package reads it instead of deriving a package from the rule id's spelling. The
+    /// descriptors of this crate agree with the id convention (a test holds the two together):
+    /// every [`RuleKind::SpecRule`] carries a package - the core rules `"core"`, the rules of a
+    /// package that prefix - and every lint carries `None`.
+    pub package: Option<&'static str>,
     /// The severity of every issue this rule produces.
     pub severity: SbmlIssueSeverity,
     /// A one-line summary of what the rule requires, adapted from the SBML specification.
@@ -169,6 +181,12 @@ impl RuleDescriptor {
     /// This constructor exists for rule sets that are not part of this crate (an SBML extension
     /// can describe its rules this way); the descriptors of this crate are the table in
     /// [`RuleSet::CORE`], which writes the same information out once per rule.
+    ///
+    /// The descriptor it builds states no [package](RuleDescriptor::package) (`None`): a rule an
+    /// extension describes belongs to no published package, and a constructor that guessed a
+    /// package from the id would be the spelling heuristic this field exists to replace. An
+    /// extension whose rules belong to a package of their own states that in its documentation;
+    /// a constructor that takes the package arrives with the first consumer that needs one.
     pub const fn new(
         id: &'static str,
         kind: RuleKind,
@@ -178,6 +196,7 @@ impl RuleDescriptor {
         RuleDescriptor {
             id,
             kind,
+            package: None,
             severity,
             summary,
         }
@@ -383,6 +402,70 @@ pub(crate) mod tests {
         let lint = SbmlIssue::new("unused-namespace", &element(), "Test message.");
         assert_eq!(lint.severity(), SbmlIssueSeverity::Info);
         assert_eq!(lint.kind(), RuleKind::LibraryLint);
+    }
+
+    /// The table's own statement of a rule's package agrees with the rule-id convention, for
+    /// every rule of [`RuleSet::CORE`]: a specification rule carries `Some` package - `"core"`
+    /// for a bare numeric id, the id's prefix for a prefixed one, and the prefix is a package of
+    /// the crate - and a library lint carries `None`, because a lint belongs to no package. The
+    /// field is what a consumer reads; this test is what keeps the two from drifting, so a row
+    /// added with a package its id does not spell fails here rather than in a consumer's report.
+    #[test]
+    fn the_packages_of_the_table_agree_with_the_rule_id_convention() {
+        // The packages of the crate, one per conventional prefix, from the version table: the
+        // same source the package checks resolve through.
+        let mut known: Vec<&str> = Vec::new();
+        for row in crate::constants::packages::PACKAGE_VERSIONS {
+            if !known.contains(&row.prefix) {
+                known.push(row.prefix);
+            }
+        }
+        assert!(!known.is_empty(), "the crate knows no package");
+
+        let mut spec_rules = 0usize;
+        let mut lints = 0usize;
+        for rule in RuleSet::CORE.rules() {
+            match rule.kind {
+                RuleKind::SpecRule => {
+                    spec_rules += 1;
+                    let package = rule
+                        .package
+                        .unwrap_or_else(|| panic!("rule {} states no package", rule.id));
+                    let spelled = match rule.id.split_once('-') {
+                        None => "core",
+                        Some((prefix, _)) => prefix,
+                    };
+                    assert_eq!(
+                        package, spelled,
+                        "rule {} spells the package {}, the table states {package}",
+                        rule.id, spelled
+                    );
+                    assert!(
+                        package == "core" || known.contains(&package),
+                        "rule {} names the package {package}, which is not a package of the crate",
+                        rule.id
+                    );
+                }
+                RuleKind::LibraryLint => {
+                    lints += 1;
+                    assert_eq!(
+                        rule.package, None,
+                        "the lint {} belongs to no package, so it states none",
+                        rule.id
+                    );
+                }
+            }
+        }
+        assert!(spec_rules > 0 && lints > 0, "the table holds no rules");
+
+        // The constructor's documented contract: a descriptor it builds states no package.
+        let foreign = RuleDescriptor::new(
+            "myext-rule",
+            RuleKind::SpecRule,
+            SbmlIssueSeverity::Error,
+            "A test rule of an extension.",
+        );
+        assert_eq!(foreign.package, None);
     }
 
     #[test]

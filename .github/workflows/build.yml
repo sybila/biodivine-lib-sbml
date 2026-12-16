@@ -91,7 +91,8 @@ jobs:
   #
   # What it proves: `biodivine-lib-sbml-py-sys` compiles and links `libpython`, its test block
   # executes at least `PY_SYS_TEST_FLOOR` tests and all of them pass in debug and in release; its
-  # clippy and rustdoc gates are clean; the two path dependencies' tests and docs pass; the root
+  # clippy and rustdoc gates are clean; the WASM wrapper crate's host clippy gate is clean; the two
+  # path dependencies' tests and docs pass; the root
   # crate's private items document cleanly; and a release's packaged file set is the one
   # `scripts/check_package_set.py` allows.
   # What it does NOT prove: that the `biodivine-py` extension module builds (that is the other
@@ -197,6 +198,8 @@ jobs:
         run: cargo test -p sbml-test-suite
       - name: Wrapper crate lints
         run: cargo clippy -p biodivine-lib-sbml-py-sys --all-targets -- -D warnings
+      - name: WASM wrapper crate lints
+        run: cargo clippy -p biodivine-lib-sbml-wasm-sys --all-targets -- -D warnings
       - name: Wrapper crate compatibility with the Python 3.9 stable ABI
         run: cargo check -p biodivine-lib-sbml-py-sys --lib --features pyo3/abi3-py39
       # The per-crate docs run before the root `--document-private-items` build, which replaces

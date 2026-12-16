@@ -37,7 +37,10 @@
 //!  4. The package modules, one page per package: [constraint] (FBC), [layout], [qual], [comp],
 //!     [groups], [req], [multi], [distrib], [dyn], [arrays]. Each says what its package adds, how to
 //!     read it, and which of its rules are checked.
-//!  5. [extension], for a package written outside this crate: the cast of a core object to the
+//!  5. [references], the identifier references: the table of the reference attributes, the scan
+//!     that finds every site naming an identifier, and the rename that moves a declaration and its
+//!     references in one call.
+//!  6. [extension], for a package written outside this crate: the cast of a core object to the
 //!     package's view, and the injection of the package's rules.
 //!
 //! ## The smallest useful program
@@ -140,6 +143,7 @@ pub mod layout;
 pub mod math;
 pub mod multi;
 pub mod qual;
+pub mod references;
 pub mod req;
 pub mod xml;
 
@@ -152,7 +156,7 @@ pub mod xml;
 /// cannot share it.
 pub use crate::documentation::{design, package_coverage, rule_coverage, specification};
 
-/// The rules this crate reports: their ids, kinds, severities and summaries, and the
+/// The rules this crate reports: their ids, kinds, packages, severities and summaries, and the
 /// [`SbmlIssue`] a failed check produces.
 mod validation;
 pub use validation::{RuleDescriptor, RuleKind, RuleSet, SbmlIssue, SbmlIssueSeverity};

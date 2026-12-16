@@ -4,7 +4,7 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
-The decisions are numbered `D1` to `D20`, and the other ten sections, numbered `M1` to `M10`, are
+The decisions are numbered `D1` to `D23`, and the other ten sections, numbered `M1` to `M10`, are
 the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
 can be cited by its number in a review or in a commit message.
 
@@ -904,3 +904,152 @@ of the version it writes is written in the alias, and when the document binds it
 than the conventional one, the conventional prefix is bound to the same alias URL, so the edit leaves
 one `required` attribute and one URL for the package version behind.
 
+## D21 - The formula text is a documented strict subset, and the loss is reported, not hidden
+
+`math::infix` prints a formula tree as text in the libSBML Level 3 formula syntax and parses that
+text back, so a consumer (the SBML Workbench's formula editor, workbench spec task B1) can edit a
+formula without writing MathML. Four decisions shape it, and the module page states each of them
+where a caller meets it.
+
+**The syntax is a strict subset, and the claim is a design property.** The subset is what the
+crate's typed `math` layer can model: every string the printer emits is spelled the way libSBML's
+*documented* L3 formula syntax spells the construct — `==` and `!=`, `&&` and `||` (one level,
+left-associative), `!x` or `not(x)`, the call forms `xor`, `implies`, `factorial`, `sqrt`,
+`log10`, `log(base, x)` and `root(degree, x)`, and `piecewise(value, condition, …, default)` with
+the default as the odd last argument. A first version spelled several constructs the way other
+formula syntaxes do (`=`, `<>`, infix `and`/`or`/`xor`/`implies`, postfix `n!`, `otherwise(…)`,
+condition-first pieces, `log(x)` documented as the natural logarithm); a review against libSBML's
+documentation moved every one of them, and the parser now refuses the old operator spellings with
+a hint instead of reading them. libSBML is not available in the development environment, so
+"libSBML parses every emitted string identically" is **not machine-checked here**; the page says
+what a reference run would need (feed every printed string to libSBML's parser and compare trees,
+up to the associativity of the flat operators and the implicit `degree`/`logbase` defaults), and
+names the one spelling — `rational(a, b)` — that libSBML's documentation does not fix. The
+alternative — refusing to print anything whose libSBML reading is uncertain — would have left the
+editor without the constructs the workbench needs, and the uncertainty is recorded instead.
+
+**Parentheses wherever two readers could group differently.** Where libSBML's precedence table and
+other tools' conventions disagree, the printer does not rely on either: a power inside a power, a
+unary minus next to a power, and a comparison inside a comparison always carry parentheses, and
+the parser refuses `a ^ b ^ c` and `a < b < c` instead of picking a grouping. A minus before a
+number literal is the number's sign (`-2` is the `cn` `-2`, as libSBML reads it) except before a
+`^`, so a minus applied to a literal prints as `-(2)`.
+
+**Flat chains, and parentheses that keep them flat.** `+`, `*`, `&&` and `||` read back as flat
+n-ary chains (the parser extends the chain node it built; a nested or parenthesised operand wraps
+instead). The printer parenthesises a same-level operand of a chain (`(a + b) + c` keeps its
+parentheses, `a + (b + c)` keeps its own, and `(a && b) || c` says how the one level groups) so
+the flat reading cannot swallow a nested tree. A chain of fewer than two operands has no infix
+spelling: `and(a)` and `or(a)` print in call form, and a one-operand `plus` or `times` is flagged.
+A chain and its nested spelling denote the same formula; the text keeps the tree's shape, because
+the round trip is against the tree, not against the meaning.
+
+**The verdict is conservative, and the marker makes the loss visible.** `print` answers a
+`PrintedFormula`: the text, and whether parsing it back rebuilds an equal tree under the
+documented normalisation (whitespace, the `type` attribute of a one-token number, the name text
+and `encoding` of the four SBML `csymbol`s). Content the text cannot carry — an element outside
+the subset, a `semantics` wrapper, a malformed payload, a reserved identifier, units the grammar
+would re-scan differently — prints as `«unsupported»` at its place (or verbatim when a readable
+rendering exists) and drops the verdict, so the consumer offers the raw XML view instead of
+pretending the text is editable. The property test pins the two categories over every `<math>` of
+`test-inputs/` (235 formulas: 226 lossless, 9 flagged at this commit), so a formula that moves
+category fails the suite instead of being skipped silently, and a second walk classifies every
+formula of the syntactic test suite when it is unpacked (5576 formulas of 7825 documents: 5217
+lossless, 359 flagged, none misclassified, measured with the suite this repository's gates use;
+the walk is an ignored test, run with `--ignored`, because it reads the whole corpus).
+
+## D22 - The reference table cites its basis, and the rename collects before it writes
+
+The `references` module states the crate's reference surface in one place: a static table of the
+reference attributes of the typed object model, a scan that finds every site naming an identifier,
+and a rename that moves a declaration and its references in one call. Four decisions shape it, and
+the module page states each of them where a caller meets it.
+
+**The table cites its basis per row; the agreement test holds the two sources together.** The
+crate's validator resolves references in six places, each with its own shape, and none of them
+publishes its pairs as data. Generating the table from the validator would mean refactoring six
+call sites into one shared data structure - a change to the validation layer that the workbench
+task does not own - so the table is data of its own, and every row cites its basis: the rule ids
+the crate resolves the reference under (`Checked`), a specification rule the crate does not resolve
+(`SpecRule`), or the requirement in words (`SpecRequirement`, the core pairs, whose rule ids are
+among the missing ones and cannot be confirmed without a specification checkout). The agreement
+test states the validator's reference checks as data too - each row citing the source that
+resolves it - and asserts the two agree in both directions, pair for pair and target for target;
+per package family, a broken and a kept document prove the cited rules fire and do not. A table row
+whose validator counterpart moved or disappeared, or a validator check the table does not state,
+fails that test.
+
+**Identifier spaces and scopes, and the rename stays inside one.** An `SId`, a `metaid` and a
+unit identifier live in three uniqueness spaces (rules 10301, 10307 and 10302/10311), and
+`rename_sid`/`rename_metaid` rename within one: a unit declaration's rename rewrites the unit
+references and refuses a predefined unit name; an `SId` rename does not count unit identifiers as
+taken, and when an `SId` object and a unit definition share the value it renames the `SId` object
+only; a `metaid` rename reads every `metaid` of the *document*, the `<sbml>` root and every model
+definition included. The `SId` space is the model's: a `<comp:modelDefinition>` has a namespace of
+its own (a rename of its objects is a call on the definition), a local parameter is scoped to its
+kinetic law and a `lambda`'s bound variable to the lambda, so their declarations are not renamed,
+the `ci` elements they shadow are not sites, and a rename whose new name one of them would capture
+is refused. The scope is the one `resolve` uses for a single reference, and the two share their
+predicates. The alternative - one space for everything - would refuse renames the specification
+permits (a species named like a unit definition) and rewrite identifiers it does not name (a first
+version renamed bound variables and the objects of model definitions, which a review found).
+
+**The `comp` chain references are listed, not rewritten.** The values of `comp:portRef`,
+`comp:idRef`, `comp:unitRef` and `comp:metaIdRef` on the five pointing classes resolve in the
+namespace of the referenced *submodel*, not in the enclosing model. Rewriting a model-level
+identifier there would be a guess, so the table marks those rows `rewritten: false`: the scan
+lists them when they spell the renamed value, and the rename returns them with the flag, leaving
+the document alone. The references whose target lives in the enclosing model (`comp:submodelRef`,
+`comp:modelRef`, `comp:deletion`, the conversion factors) are rewritten like any other. This is
+the version 1 scope; a version 2 would resolve the chain through `Sbml::model_definitions`.
+
+**The rename collects and checks before it writes, and the `ci` text of a flagged formula is
+rewritten.** Every refusal (an invalid new value, a taken or captured value, an unknown old value) happens
+before any write, so a failed call leaves the document byte-identical; the writes themselves
+cannot fail (the attribute names are attributes the document carries, the values passed the
+identifier type's syntax check). The infix text layer flags formulas whose *text form* cannot
+carry everything the document holds; that flag is about the text, not about the identity of what a
+formula names, so `rename_sid` rewrites the text of every `ci` element - flagged or not, whitespace
+around it preserved - and the `multi:speciesReference` attribute of a flagged `ci` is a table row
+like any other. The alternative - refusing the rename when any site sits in a flagged formula -
+would make a model with one distribution `csymbol` unrenamable for a reason that has nothing to do
+with the identifier being moved.
+
+## D23 - The rule table states the package of every rule, and a lint states none
+
+Workbench task B3 (workbench spec section 6.3) asked whether the rule table should carry the
+package a rule belongs to, or whether a consumer should derive it from the rule id's spelling. The
+WASM binding layer had been deriving it - a numeric id is core, `fbc-20608` is FBC, and anything
+else takes the text before the first dash - and the audit that decided this entry ran the
+derivation over the whole table: of the 733 rules, 728 map cleanly (the 138 core rules and the 590
+rules of the ten packages, every one of them `prefix-digits`), and the five library lints do not:
+four of them report a string that is no package at all (`not`, `unmodelled`, `unused`), and the
+fifth (`SANITY_CHECK`, no dash) reports `core`, a package the lint does not belong to. The
+workbench renders the derivation as-is - its coverage box and its issues panel group by the
+derived string - so the unsound buckets were user-visible on every document.
+
+**The table states the fact; the derivation is gone from the consumers.** `RuleDescriptor` gains
+`package: Option<&'static str>`: `Some("core")` for the core rules, the conventional prefix for
+the rules of a package, and `None` for a library lint, which belongs to no package - it is a
+diagnostic of this crate, not a rule of the standard, and `kind` already says so. A field, not a
+lookup function: the table is the single place where a rule id acquires its facts (the module
+page of `rules` says why), and a package is one of those facts; a derivation would keep a
+spelling heuristic alive in every consumer that wants the answer. The agreement test
+(`the_packages_of_the_table_agree_with_the_rule_id_convention`) holds the field against the id
+convention for every rule, so the two cannot drift: a row added with a package its id does not
+spell fails the test rather than a consumer's report.
+
+**`None`, not a made-up package, for a lint.** The alternative values all lie: `Some("core")`
+would count the five lints as core rules (the coverage of the standard would read 143 instead of
+138), and a package-like word of its own (`"library"`, `"lint"`) would put a category in a
+package field. `None` states the truth - a lint belongs to no package - and a consumer that needs
+a bucket for grouping chooses its own word: the WASM layer reports `None` as `"lint"`, the same
+word its `kind` uses.
+
+**The constructor keeps its four parts, and its descriptor states no package.**
+`RuleDescriptor::new` is the extension author's constructor (the py-sys layer calls it), and an
+extension's rule belongs to no published package, so `None` is the honest value it builds; a
+constructor that guessed a package from the id would be the spelling heuristic this field exists
+to replace. A constructor that takes the package arrives with the first consumer that needs one;
+the struct stays `#[non_exhaustive]`, so the crate's own table is the only place a package is
+stated, and one place states it.

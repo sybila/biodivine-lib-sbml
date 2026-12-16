@@ -1,0 +1,44 @@
+[package]
+name = "biodivine-lib-sbml-wasm-sys"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+description = "Thin wasm-bindgen wrappers around biodivine-lib-sbml (the `_sys` layer for the browser)."
+license = "MIT"
+authors = ["Samuel Pastva <sam.pastva@gmail.com>", "Sybila Laboratory <sybila@fi.muni.cz>"]
+repository = "https://github.com/sybila/biodivine-lib-sbml"
+# A development-only crate, exactly like `biodivine-lib-sbml-py-sys`: the SBML Workbench links it
+# into its own `cdylib`, and it is never published. `BINDINGS.md` states what every public item of
+# the library maps to.
+publish = false
+
+[lib]
+# A library of `#[wasm_bindgen]` types, not a `cdylib`: the workbench links this crate into its own
+# `cdylib` (the way `biodivine-sys` links `biodivine-lib-sbml-py-sys` on the Python side), which
+# keeps all `wasm-bindgen` code out of the library itself.
+crate-type = ["rlib"]
+
+[dependencies]
+# The library this crate wraps.
+biodivine-lib-sbml = { path = ".." }
+# The XML layer types the generic element wrapper names (`Element`, `QualifiedName`, ...). The
+# workspace `[patch.crates-io]` pins this to the same release the library uses, so both sides share
+# one copy of the XML DOM.
+biodivine-lib-xml-dom = "0.2.0"
+wasm-bindgen = "0.2"
+# The `js-sys` version line is 0.3 (it pairs with `wasm-bindgen` 0.2, exactly like `web-sys`).
+js-sys = "0.3"
+# The panic hook of the workbench's failure model (its spec, section 4.5): a wasm trap then prints
+# the Rust panic message and backtrace to the console before the worker dies. Optional so that a
+# consumer that installs its own hook is not forced to take this dependency.
+console_error_panic_hook = { version = "0.1", optional = true }
+
+[dev-dependencies]
+# The test suites of `tests/` run under Node with `wasm-pack test --node`.
+wasm-bindgen-test = "0.3"
+
+[features]
+default = []
+# Installs `console_error_panic_hook` when `init()` runs. The workbench enables this feature; the
+# gate builds and the tests run without it, so both configurations stay honest.
+panic-hook = ["dep:console_error_panic_hook"]

@@ -31,7 +31,10 @@
 - Several artifacts are generated and each has a `--check` gate that fails when it is stale:
   `biodivine-lib-sbml-py-sys/BINDINGS.md` and `biodivine-lib-sbml-py-sys/src/generated/` (from
   `scripts/public_surface.py` and `scripts/gen_wrappers.py` after a `cargo doc` build),
-  `docs/design/rule-coverage.md` (`scripts/gen_rule_coverage_doc.py`), `spec-coverage/`
+  `biodivine-lib-sbml-wasm-sys/BINDINGS.md` and `biodivine-lib-sbml-wasm-sys/src/generated/` (from
+  `scripts/gen_wasm_wrappers.py`, which imports the Python layer's `public_surface.py` so both
+  wrappers share one inventory), `docs/design/rule-coverage.md` (`scripts/gen_rule_coverage_doc.py`),
+  `spec-coverage/`
   (`scripts/spec_coverage.py --spec ...`, that is `make coverage`) and, in `biodivine-py`,
   `biodivine/src/biodivine/sbml/_generated.py` (`scripts/gen_sbml_module.py`). Never edit a
   generated file by hand; regenerate it and commit the result with the source change.
@@ -39,6 +42,21 @@
   exceptions; the per-item table is printed on demand with
   `scripts/public_surface.py --report`, and the gate still fails when a new public item matches no
   rule or moves a rule's item count.
+- `biodivine-lib-sbml-wasm-sys` is the `wasm-bindgen` wrapper crate, the sibling of the Python one:
+  a library of `#[wasm_bindgen]` types (not a `cdylib`) that the SBML Workbench links into its own
+  `cdylib`, so the library keeps no `wasm-bindgen` code. Its wrapper classes and its `BINDINGS.md`
+  are generated from the same rustdoc inventory as the Python wrappers — the generator imports
+  `biodivine-lib-sbml-py-sys/scripts/public_surface.py` and never modifies it — and `make
+  wasm-bindings` (or `scripts/verify.sh`) regenerates or checks them; a public item that matches no
+  rule, and a bound member the generator has no shape for and no recorded deferral for, fails the
+  run exactly as in py-sys. Its clippy gate (`cargo clippy -p biodivine-lib-sbml-wasm-sys
+  --all-targets -- -D warnings`) always runs on the host, and CI runs it too; the root `cargo
+  clippy` does not reach the crate. The crate's build gate (`cargo build --target
+  wasm32-unknown-unknown`), its `wasm32` clippy run and its Node test suites (`wasm-pack test
+  --node`, covering every fixture of `test-inputs/`) are reported skipped by `scripts/verify.sh`
+  when the target or `wasm-pack` is missing. Its tests use
+  `wasm-bindgen-test`; while iterating, `cargo test -p biodivine-lib-sbml-wasm-sys` compiles them
+  for the host, where the JavaScript interop does not run.
 - A rule is only checked when its id is in the rule table (`src/validation/rules.rs`), the check
   emits it, and `validated-rules.txt` enables it for the corpus comparison. `check_rule_ids.py` and
   `check_emitted_ids.py` enforce the two directions. `validated-rules.txt` records the comparison

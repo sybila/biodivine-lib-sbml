@@ -49,6 +49,9 @@ exclude = [
     "Makefile",
     "VALIDATION.md",
     "biodivine-lib-sbml-py-sys",
+    # The `wasm-bindgen` wrappers: a development-only workspace member, development material for
+    # the browser workbench rather than crate content (see the `[workspace]` note above).
+    "biodivine-lib-sbml-wasm-sys",
     "examples",
     "syntactic",
     "scripts",
@@ -66,8 +69,11 @@ exclude = [
 # `sbml-test-suite`) are members as well, because a path dependency inside the workspace directory
 # cannot be excluded. `cargo test` in the repository root still tests this package alone;
 # `scripts/verify.sh` runs the members' gates separately.
+#
+# The same holds for the `wasm-bindgen` wrappers: `biodivine-lib-sbml-wasm-sys` is a member and a
+# development-only crate, so the library keeps no `wasm-bindgen` code either.
 [workspace]
-members = ["biodivine-lib-sbml-py-sys"]
+members = ["biodivine-lib-sbml-py-sys", "biodivine-lib-sbml-wasm-sys"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
