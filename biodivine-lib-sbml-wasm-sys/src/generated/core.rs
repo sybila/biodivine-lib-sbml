@@ -1155,6 +1155,28 @@ impl FunctionDefinition {
         Ok(())
     }
 
+    /// The id attribute of this <functionDefinition> element: the name a formula calls the
+    /// function by.
+    ///
+    /// The attribute is required (rule 20307), so this accessor shadows the optional
+    /// SBase::id every element carries, as the accessors of the other
+    /// core classes with a required id do.
+    #[wasm_bindgen(js_name = getId)]
+    pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.id())
+    }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
+    #[wasm_bindgen(js_name = setId)]
+    pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set_required(&self.this()?.id(), value)
+    }
+    /// Removes the `id` attribute. The attribute is required, so the document is invalid until it is set again.
+    #[wasm_bindgen(js_name = clearId)]
+    pub fn clear_id(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.id())
+    }
+
     /// The math child of this <functionDefinition> element.
     #[wasm_bindgen(js_name = getMath)]
     pub fn get_math(&self) -> Result<Option<Math>, ValueFailure> {
@@ -1197,7 +1219,7 @@ impl FunctionDefinition {
     }
 }
 
-crate::sbml_wasm_inherited!(FunctionDefinition, biodivine_lib_sbml::core::FunctionDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(FunctionDefinition, biodivine_lib_sbml::core::FunctionDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;initialAssignment&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -3482,6 +3504,28 @@ impl UnitDefinition {
 
 #[wasm_bindgen]
 impl UnitDefinition {
+    /// The id attribute of this <unitDefinition> element: the identifier unit references name.
+    ///
+    /// The attribute is required (rule 20419), so this accessor shadows the optional
+    /// SBase::id every element carries, as the accessors of the other
+    /// core classes with a required id do. A Level 1 document identifies a unit definition by
+    /// its name instead, as it does a compartment or a species.
+    #[wasm_bindgen(js_name = getId)]
+    pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.id())
+    }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
+    #[wasm_bindgen(js_name = setId)]
+    pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set_required(&self.this()?.id(), value)
+    }
+    /// Removes the `id` attribute. The attribute is required, so the document is invalid until it is set again.
+    #[wasm_bindgen(js_name = clearId)]
+    pub fn clear_id(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.id())
+    }
+
     /// The listOfUnits child of this <unitDefinition> element, as a list of Unit.
     #[wasm_bindgen(js_name = getUnitsList)]
     pub fn get_units_list(&self) -> Result<Option<UnitList>, ValueFailure> {
@@ -3504,7 +3548,7 @@ impl UnitDefinition {
     }
 }
 
-crate::sbml_wasm_inherited!(UnitDefinition, biodivine_lib_sbml::core::UnitDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(UnitDefinition, biodivine_lib_sbml::core::UnitDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 crate::sbml_wasm_list!(
     AbstractRuleList,

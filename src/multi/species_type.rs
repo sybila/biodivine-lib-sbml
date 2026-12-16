@@ -38,7 +38,7 @@ use crate::multi::{
 };
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty,
-    XmlElement, XmlList, XmlNamedSubtype, XmlSubtype, XmlSupertype,
+    XmlElement, XmlList, XmlNamedSubtype, XmlSupertype,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -140,10 +140,19 @@ impl SpeciesType {
 pub struct MultiSpeciesType(XmlElement);
 
 impl MultiSpeciesType {
+    /// The `multi:id` attribute of this element, read exactly as [`SpeciesType::id`] reads it.
+    ///
+    /// The attribute is required (rule `multi-20403`), and the subclass carries its own accessor because
+    /// the inherited [`SBase::id`](crate::core::SBase::id) is optional, which would make the
+    /// required attribute look optional to anything reading the subclass.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
+        self.required_package_property("id", NS_MULTI, NS_MULTI)
+    }
+
     /// Creates a new `<multi:speciesType>` element with the given `id`.
     pub fn new(document: Document, id: &SId) -> Self {
         let species_type = MultiSpeciesType::new_empty(document);
-        species_type.upcast().id().set(id);
+        species_type.id().set(id);
         species_type
     }
 }
@@ -166,10 +175,19 @@ impl XmlNamedSubtype<SpeciesType> for MultiSpeciesType {}
 pub struct BindingSiteSpeciesType(XmlElement);
 
 impl BindingSiteSpeciesType {
+    /// The `multi:id` attribute of this element, read exactly as [`SpeciesType::id`] reads it.
+    ///
+    /// The attribute is required (rule `multi-20403`), and the subclass carries its own accessor because
+    /// the inherited [`SBase::id`](crate::core::SBase::id) is optional, which would make the
+    /// required attribute look optional to anything reading the subclass.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
+        self.required_package_property("id", NS_MULTI, NS_MULTI)
+    }
+
     /// Creates a new `<multi:bindingSiteSpeciesType>` element with the given `id`.
     pub fn new(document: Document, id: &SId) -> Self {
         let species_type = BindingSiteSpeciesType::new_empty(document);
-        species_type.upcast().id().set(id);
+        species_type.id().set(id);
         species_type
     }
 }

@@ -1676,16 +1676,10 @@ mod tests {
         function_defs_list.push(FunctionDefinition::default(model.xml_element().document()));
         function_defs_list.push(FunctionDefinition::default(model.xml_element().document()));
 
-        function_defs_list
-            .get(0)
-            .id()
-            .set_some(&sid("functionDef1"));
-        function_defs_list
-            .get(1)
-            .id()
-            .set_some(&sid("functionDef2"));
+        function_defs_list.get(0).id().set(&sid("functionDef1"));
+        function_defs_list.get(1).id().set(&sid("functionDef2"));
         let fd_top = function_defs_list.top();
-        fd_top.id().set_some(&sid("functionDef3"));
+        fd_top.id().set(&sid("functionDef3"));
         fd_top
             .math()
             .set(Math::default(model.xml_element().document()));
@@ -1709,10 +1703,10 @@ mod tests {
         unit_defs_list.push(UnitDefinition::default(model.xml_element().document()));
         unit_defs_list.push(UnitDefinition::default(model.xml_element().document()));
 
-        unit_defs_list.get(0).id().set_some(&sid("unitDef1"));
-        unit_defs_list.get(1).id().set_some(&sid("unitDef2"));
+        unit_defs_list.get(0).id().set(&sid("unitDef1"));
+        unit_defs_list.get(1).id().set(&sid("unitDef2"));
         let ud_top = unit_defs_list.top();
-        ud_top.id().set_some(&sid("unitDef3_Length"));
+        ud_top.id().set(&sid("unitDef3_Length"));
         ud_top.name().set_some(&"unitDef3_Length".to_string());
 
         // set default list of units for unit definition

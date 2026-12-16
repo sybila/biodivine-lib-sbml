@@ -1015,8 +1015,8 @@ pub static MANIFEST: &[ManifestClass] = &[
                 name: "id",
                 js: "id",
                 type_: ManifestType::Plain("SId"),
-                required: false,
-                package: "core",
+                required: true,
+                package: "multi",
             },
             ManifestAttribute {
                 name: "metaid",
@@ -3634,8 +3634,8 @@ pub static MANIFEST: &[ManifestClass] = &[
                 name: "id",
                 js: "id",
                 type_: ManifestType::Plain("SId"),
-                required: false,
-                package: "core",
+                required: true,
+                package: "fbc",
             },
             ManifestAttribute {
                 name: "lowerFluxBound",
@@ -3778,8 +3778,8 @@ pub static MANIFEST: &[ManifestClass] = &[
                 name: "id",
                 js: "id",
                 type_: ManifestType::Plain("SId"),
-                required: false,
-                package: "core",
+                required: true,
+                package: "fbc",
             },
             ManifestAttribute {
                 name: "metaid",
@@ -4012,7 +4012,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 name: "id",
                 js: "id",
                 type_: ManifestType::Plain("SId"),
-                required: false,
+                required: true,
                 package: "core",
             },
             ManifestAttribute {
@@ -6766,8 +6766,8 @@ pub static MANIFEST: &[ManifestClass] = &[
                 name: "id",
                 js: "id",
                 type_: ManifestType::Plain("SId"),
-                required: false,
-                package: "core",
+                required: true,
+                package: "multi",
             },
             ManifestAttribute {
                 name: "metaid",
@@ -11632,7 +11632,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 name: "type",
                 js: "kind",
                 type_: ManifestType::Plain("String"),
-                required: false,
+                required: true,
                 package: "distrib",
             },
             ManifestAttribute {
@@ -11790,7 +11790,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 name: "type",
                 js: "kind",
                 type_: ManifestType::Plain("String"),
-                required: false,
+                required: true,
                 package: "distrib",
             },
             ManifestAttribute {
@@ -12267,7 +12267,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 name: "id",
                 js: "id",
                 type_: ManifestType::Plain("SId"),
-                required: false,
+                required: true,
                 package: "core",
             },
             ManifestAttribute {

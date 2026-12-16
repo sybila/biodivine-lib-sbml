@@ -425,6 +425,35 @@ fn the_attribute_names_of_a_class_are_unique() {
     }
 }
 
+/// An attribute the specification requires is reported required, on every class that carries it:
+/// a core class whose `id` would otherwise be the optional `SBase` one, the package views of the
+/// core species and reaction, the subclasses of the multi species type and the distrib statistics.
+/// `OutwardBindingSite.bindingStatus` is the documented exception: corpus pass documents omit it.
+#[wasm_bindgen_test]
+fn the_attributes_the_specification_requires_are_reported_required() {
+    let manifest = sbml_manifest();
+    for (class, name, required) in [
+        ("UnitDefinition", "id", true),
+        ("FunctionDefinition", "id", true),
+        ("FbcSpecies", "id", true),
+        ("FbcReaction", "id", true),
+        ("MultiSpeciesType", "id", true),
+        ("BindingSiteSpeciesType", "id", true),
+        ("UncertParameter", "type", true),
+        ("UncertSpan", "type", true),
+        ("OutwardBindingSite", "component", true),
+        ("OutwardBindingSite", "bindingStatus", false),
+    ] {
+        let entry = class_entry(&manifest, class).expect(class);
+        let attribute = attribute_entry(&entry, name).unwrap_or_else(|| panic!("{class}.{name}"));
+        assert_eq!(
+            bool_field(&attribute, "required"),
+            Some(required),
+            "{class}.{name}"
+        );
+    }
+}
+
 /// Whether the value carries the property at all.
 fn has_field(value: &JsValue, key: &str) -> bool {
     js_sys::Reflect::has(value, &key.into()).unwrap_or(false)

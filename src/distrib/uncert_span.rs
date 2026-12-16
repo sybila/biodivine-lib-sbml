@@ -4,8 +4,8 @@ use crate::core::SId;
 use crate::distrib::UncertStatistic;
 use crate::math::Math;
 use crate::xml::{
-    Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlProperty,
-    XmlElement, XmlList, XmlNamedSubtype,
+    Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlProperty,
+    RequiredXmlProperty, XmlElement, XmlList, XmlNamedSubtype,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -41,17 +41,17 @@ impl UncertSpan {
     /// is reported under rule `distrib-20552`.
     pub fn new(document: Document, kind: &str) -> UncertSpan {
         let span = UncertSpan::new_empty(document);
-        span.kind().set_some(&kind.to_string());
+        span.kind().set(&kind.to_string());
         span
     }
 
     /// The `distrib:type` attribute: which span statistic this element defines.
     ///
     /// The permitted values are `confidenceInterval`, `credibleInterval`, `interquartileRange`,
-    /// `range` and `externalParameter` (rule `distrib-20552`). The accessor is named `kind` because
-    /// `type` is a Rust keyword.
-    pub fn kind(&self) -> OptionalSbmlProperty<'_, String> {
-        self.optional_package_property("type", NS_DISTRIB, NS_DISTRIB)
+    /// `range` and `externalParameter` (rule `distrib-20552`). The attribute is required (rule
+    /// `distrib-20503`). The accessor is named `kind` because `type` is a Rust keyword.
+    pub fn kind(&self) -> RequiredSbmlProperty<'_, String> {
+        self.required_package_property("type", NS_DISTRIB, NS_DISTRIB)
     }
 
     /// The `distrib:id` attribute, in the identifier space of the package (rules `distrib-10301`

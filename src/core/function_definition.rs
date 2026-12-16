@@ -1,8 +1,10 @@
 use crate::constants::namespaces::NS_SBML_CORE;
 use crate::core::sbase::SbmlUtils;
+use crate::core::SId;
 use crate::math::{Math, MathNode};
 use crate::xml::{
-    Document, OptionalChild, OptionalSbmlChild, OptionalXmlChild, XmlDefault, XmlElement,
+    Document, OptionalChild, OptionalSbmlChild, OptionalXmlChild, RequiredSbmlProperty, XmlDefault,
+    XmlElement,
 };
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
@@ -33,6 +35,16 @@ impl FunctionDefinition {
     /// [FunctionDefinition] element. If this is not satisfied, the method returns `None`.
     pub fn for_child_element(child: &XmlElement) -> Option<Self> {
         Self::search_in_parents(child, "functionDefinition")
+    }
+
+    /// The `id` attribute of this `<functionDefinition>` element: the name a formula calls the
+    /// function by.
+    ///
+    /// The attribute is required (rule `20307`), so this accessor shadows the optional
+    /// [`SBase::id`](crate::core::SBase::id) every element carries, as the accessors of the other
+    /// core classes with a required `id` do.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
+        self.required_sbml_property("id")
     }
 
     /// The `math` child of this `<functionDefinition>` element.

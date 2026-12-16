@@ -145,6 +145,27 @@ impl BindingSiteSpeciesType {
         <biodivine_lib_sbml::multi::BindingSiteSpeciesType as biodivine_lib_sbml::xml::XmlNamedSubtype<biodivine_lib_sbml::multi::SpeciesType>>::expected_tag_name().to_string()
     }
 
+    /// The multi:id attribute of this element, read exactly as SpeciesType::id reads it.
+    ///
+    /// The attribute is required (rule multi-20403), and the subclass carries its own accessor because
+    /// the inherited SBase::id is optional, which would make the
+    /// required attribute look optional to anything reading the subclass.
+    #[wasm_bindgen(js_name = getId)]
+    pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.id())
+    }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
+    #[wasm_bindgen(js_name = setId)]
+    pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set_required(&self.this()?.id(), value)
+    }
+    /// Removes the `id` attribute. The attribute is required, so the document is invalid until it is set again.
+    #[wasm_bindgen(js_name = clearId)]
+    pub fn clear_id(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.id())
+    }
+
     /// Casts a supertype object to this type, or `None` when the element is of
     /// another subtype (the checked way to ask "is this really the subtype?").
     #[wasm_bindgen(js_name = tryCastFromSuper)]
@@ -161,7 +182,7 @@ impl BindingSiteSpeciesType {
     }
 }
 
-crate::sbml_wasm_inherited!(BindingSiteSpeciesType, biodivine_lib_sbml::multi::BindingSiteSpeciesType; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(BindingSiteSpeciesType, biodivine_lib_sbml::multi::BindingSiteSpeciesType; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;multi:compartmentReference&#62;` element: one occurrence of a compartment type.
 #[wasm_bindgen]
@@ -595,6 +616,27 @@ impl MultiSpeciesType {
         .to_string()
     }
 
+    /// The multi:id attribute of this element, read exactly as SpeciesType::id reads it.
+    ///
+    /// The attribute is required (rule multi-20403), and the subclass carries its own accessor because
+    /// the inherited SBase::id is optional, which would make the
+    /// required attribute look optional to anything reading the subclass.
+    #[wasm_bindgen(js_name = getId)]
+    pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.id())
+    }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
+    #[wasm_bindgen(js_name = setId)]
+    pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set_required(&self.this()?.id(), value)
+    }
+    /// Removes the `id` attribute. The attribute is required, so the document is invalid until it is set again.
+    #[wasm_bindgen(js_name = clearId)]
+    pub fn clear_id(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.id())
+    }
+
     /// Casts a supertype object to this type, or `None` when the element is of
     /// another subtype (the checked way to ask "is this really the subtype?").
     #[wasm_bindgen(js_name = tryCastFromSuper)]
@@ -620,7 +662,7 @@ impl MultiSpeciesType {
     }
 }
 
-crate::sbml_wasm_inherited!(MultiSpeciesType, biodivine_lib_sbml::multi::MultiSpeciesType; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(MultiSpeciesType, biodivine_lib_sbml::multi::MultiSpeciesType; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;multi:outwardBindingSite&#62;` element: a binding site of a species that is not bound inside it.
 #[wasm_bindgen]

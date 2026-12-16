@@ -24,7 +24,9 @@
 //! ```rust
 //! use biodivine_lib_sbml::core::SBase;
 //! use biodivine_lib_sbml::distrib::{UncertParameter, UncertSpan};
-//! use biodivine_lib_sbml::xml::{OptionalXmlChild, OptionalXmlProperty, XmlSupertype};
+//! use biodivine_lib_sbml::xml::{
+//!     OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlSupertype,
+//! };
 //! use biodivine_lib_sbml::Sbml;
 //!
 //! let document = Sbml::read_str(r#"
@@ -52,11 +54,11 @@
 //! let statistics = uncertainty.uncert_statistics();
 //!
 //! let deviation: UncertParameter = statistics[0].try_downcast().unwrap();
-//! assert_eq!(deviation.kind().get().as_deref(), Some("standardDeviation"));
+//! assert_eq!(deviation.kind().get(), "standardDeviation");
 //! assert_eq!(deviation.value().get(), Some(0.3));
 //!
 //! let span: UncertSpan = statistics[1].try_downcast().unwrap();
-//! assert_eq!(span.kind().get().as_deref(), Some("confidenceInterval"));
+//! assert_eq!(span.kind().get(), "confidenceInterval");
 //! assert_eq!(span.value_lower().get(), Some(5.0));
 //! assert_eq!(span.value_upper().get(), Some(5.32));
 //! ```

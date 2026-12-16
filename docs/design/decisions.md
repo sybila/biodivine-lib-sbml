@@ -122,6 +122,15 @@ model. The core rules that `validate_sbase` applies to an `id` (`10301`, `10310`
 attribute, because a package's identifiers are checked by the package's own rules and by the
 identifier union.
 
+`SBase::id` is optional, because most classes do not require an identifier. A class whose
+specification requires one carries its own `id` accessor that returns a required property and
+shadows the trait's (`Compartment`, `UnitDefinition`, `FunctionDefinition`, `SpeciesType`), and so
+do the package views of such a class (`FbcSpecies`, `FbcReaction`) and its subclasses
+(`MultiSpeciesType`, `BindingSiteSpeciesType`): the accessor's type is how the generated Python and
+JavaScript wrappers learn that an attribute is required, and the editor's manifest reports it from
+there. Any other attribute the specification requires is typed the same way, unless a document the
+crate accepts omits it (`OutwardBindingSite::binding_status` says which corpus documents do).
+
 The spelling follows libSBML too. Level 3 Version 2 core moved `id` and `name` onto `SBase`, and
 libSBML writes a package object's `id` and `name` in a Version 2 document unprefixed
 (`<qual:qualitativeSpecies id="s">`), every other package attribute keeping its prefix. So in a

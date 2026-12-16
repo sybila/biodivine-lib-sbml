@@ -101,7 +101,7 @@ fn a_unit_reference_resolves_in_its_own_identifier_space() {
     );
     let parameter = model_of(&document).parameters().get().unwrap().get(0);
     let unit = parameter.units().resolve::<UnitDefinition>().unwrap();
-    assert_eq!(unit.id().get().unwrap().as_str(), "u");
+    assert_eq!(unit.id().get().as_str(), "u");
     // The untyped lookup searches the `SId` namespace, where `u` is the compartment, although the
     // unit definition comes first in the document.
     let element = parameter.units().resolve_element().unwrap();

@@ -283,6 +283,27 @@ impl FbcReaction {
         Ok(())
     }
 
+    /// The id attribute of this <reaction> element, read exactly as Reaction::id reads it.
+    ///
+    /// The package view carries its own accessor because the attribute is required (rule 21110)
+    /// and the inherited SBase::id is optional, which would make a
+    /// required attribute look optional to anything reading the view.
+    #[wasm_bindgen(js_name = getId)]
+    pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.id())
+    }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
+    #[wasm_bindgen(js_name = setId)]
+    pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set_required(&self.this()?.id(), value)
+    }
+    /// Removes the `id` attribute. The attribute is required, so the document is invalid until it is set again.
+    #[wasm_bindgen(js_name = clearId)]
+    pub fn clear_id(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.id())
+    }
+
     /// The lowerFluxBound attribute of this <reaction> element.
     #[wasm_bindgen(js_name = getLowerFluxBound)]
     pub fn get_lower_flux_bound(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -340,7 +361,7 @@ impl FbcReaction {
     }
 }
 
-crate::sbml_wasm_inherited!(FbcReaction, biodivine_lib_sbml::constraint::FbcReaction; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(FbcReaction, biodivine_lib_sbml::constraint::FbcReaction; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The Flux Balance Constraints view of a core `&#60;species&#62;` element: the `fbc:charge` and `fbc:chemicalFormula` attributes the package adds to it (rule `fbc-20301`, which states the whole attribute set).
 #[wasm_bindgen]
@@ -448,6 +469,27 @@ impl FbcSpecies {
         crate::class_macro::prop_clear(&self.this()?.formula())
     }
 
+    /// The id attribute of this <species> element, read exactly as Species::id reads it.
+    ///
+    /// The package view carries its own accessor because the attribute is required (rule 20623)
+    /// and the inherited SBase::id is optional, which would make a
+    /// required attribute look optional to anything reading the view.
+    #[wasm_bindgen(js_name = getId)]
+    pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
+        crate::class_macro::prop_get(&self.this()?.id())
+    }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
+    #[wasm_bindgen(js_name = setId)]
+    pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_set_required(&self.this()?.id(), value)
+    }
+    /// Removes the `id` attribute. The attribute is required, so the document is invalid until it is set again.
+    #[wasm_bindgen(js_name = clearId)]
+    pub fn clear_id(&self) -> Result<(), ValueFailure> {
+        crate::class_macro::prop_clear(&self.this()?.id())
+    }
+
     /// Casts a supertype object to this type, or `None` when the element is of
     /// another subtype (the checked way to ask "is this really the subtype?").
     #[wasm_bindgen(js_name = tryCastFromSuper)]
@@ -471,7 +513,7 @@ impl FbcSpecies {
     }
 }
 
-crate::sbml_wasm_inherited!(FbcSpecies, biodivine_lib_sbml::constraint::FbcSpecies; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(FbcSpecies, biodivine_lib_sbml::constraint::FbcSpecies; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;fluxObjective&#62;` element of the FBC (Flux Balance Constraints) package specification.
 #[wasm_bindgen]
