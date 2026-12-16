@@ -26,8 +26,14 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ![UML class diagram from the SBML specification: `Reaction`, with its species references, modifiers and kinetic law][sbml-reaction]
 #[embed_doc_image("sbml-reaction", "docs-images/uml-reaction.svg")]
+// A Multi `intraSpeciesReaction` is a reaction under an element name of its own (its class derives
+// from `Reaction`), and the core `listOfReactions` holds it.
 #[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
-#[sbml_object(name = "reaction", namespace = NS_SBML_CORE)]
+#[sbml_object(
+    name = "reaction",
+    namespace = NS_SBML_CORE,
+    list_subtypes = [crate::multi::IntraSpeciesReaction]
+)]
 pub struct Reaction(XmlElement);
 
 impl XmlSupertype for Reaction {}

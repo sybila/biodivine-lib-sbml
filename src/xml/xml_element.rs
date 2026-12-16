@@ -349,11 +349,6 @@ impl XmlElement {
         self.0.child_element_at(index).map(XmlElement)
     }
 
-    /// The number of child elements of this element, ignoring text and comments.
-    pub(crate) fn child_element_count(&self) -> usize {
-        self.0.child_element_count()
-    }
-
     /// All descendant elements of this element, in document order.
     pub fn recursive_child_elements(&self) -> Vec<XmlElement> {
         self.0

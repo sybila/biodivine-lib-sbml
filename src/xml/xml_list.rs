@@ -78,17 +78,31 @@ impl<Type: XmlWrapper> XmlWrapper for XmlList<Type> {
 }
 
 impl<Type: XmlWrapper> XmlList<Type> {
-    /// Map an "outside" index referencing a child element to an "inside" index referencing
-    /// a proper XML node (i.e. accounting for text and comments).
+    /// The items of the list: the child elements its item type accepts
+    /// ([`XmlWrapper::is_list_item`]), in document order.
     ///
-    /// Returns `None` if the index does not exist.
-    fn remap_index(&self, mut outside_index: usize) -> Option<usize> {
-        for (inside_index, child) in self.element.element().children().iter().enumerate() {
-            if child.as_element().is_some() {
-                if outside_index == 0 {
-                    return Some(inside_index);
+    /// Every read, count and position of the list goes through this, so a child that is not an
+    /// item - the `notes` or `annotation` of the list itself, or an element of another class -
+    /// is never handed out as one and does not shift the position of the items around it.
+    fn items(&self) -> Vec<XmlElement> {
+        self.element
+            .child_elements_filtered(|it| Type::is_list_item(it))
+    }
+
+    /// Map the position of an item to the position of its node among all the children of the
+    /// list (which include text, comments and the children that are not items).
+    ///
+    /// Returns `None` if the list has no item at that position.
+    fn remap_index(&self, mut item_index: usize) -> Option<usize> {
+        for (node_index, child) in self.element.element().children().iter().enumerate() {
+            let is_item = child
+                .as_element()
+                .is_some_and(|it| Type::is_list_item(&XmlElement::new(it)));
+            if is_item {
+                if item_index == 0 {
+                    return Some(node_index);
                 }
-                outside_index -= 1;
+                item_index -= 1;
             }
         }
         None
@@ -107,20 +121,30 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// Get the element of this list at the position specified by `index`, or `None`
     /// if such position does not exist.
     pub fn get_checked(&self, index: usize) -> Option<Type> {
-        self.element.get_child_at(index).map(Type::from)
+        self.items().into_iter().nth(index).map(Type::from)
     }
 
     /// Insert a new element into the list at the given position.
     ///
+    /// The element is placed before the item at `index`, or after every child of the list when
+    /// `index` is the length of the list (or more).
+    ///
     /// # Panics
     ///
-    /// Panics if `value` cannot be attached to the list tag (it is the document root, or it
-    /// belongs to another document).
+    /// Panics if `value` is not an item of this list ([`XmlWrapper::is_list_item`]), which it
+    /// would then never read back as, or if it cannot be attached to the list tag (it is the
+    /// document root, or it belongs to another document).
     pub fn insert(&self, index: usize, value: Type) {
+        let value: XmlElement = value.into();
+        assert!(
+            Type::is_list_item(&value),
+            "The element `{}` is not an item of the list `{}`.",
+            value.full_name(),
+            self.element.full_name(),
+        );
         let index = self
             .remap_index(index)
             .unwrap_or_else(|| self.element.element().children().len());
-        let value: XmlElement = value.into();
         self.element
             .element()
             .insert_child(index, value.into_element().node());
@@ -132,7 +156,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
     ///
     /// Panics if `index >= len`.
     pub fn remove(&self, index: usize) -> Type {
-        let Some(element) = self.element.get_child_at(index) else {
+        let Some(element) = self.items().into_iter().nth(index) else {
             panic!("Item at position {index} does not exist.");
         };
         element.element().detach();
@@ -172,13 +196,14 @@ impl<Type: XmlWrapper> XmlList<Type> {
         self.get(index)
     }
 
-    /// Get the number of elements contained in the list.
+    /// Get the number of items contained in the list.
     ///
-    /// This walks the child nodes of the wrapped tag (text and comments do not count), so it is
-    /// proportional to the length of the list; a caller that needs the items as well reads them
-    /// through [`XmlList::iter`] or [`XmlList::as_vec`], which walk the children only once.
+    /// This walks the child nodes of the wrapped tag (text, comments and the children that are not
+    /// items do not count), so it is proportional to the length of the list; a caller that needs
+    /// the items as well reads them through [`XmlList::iter`] or [`XmlList::as_vec`], which walk
+    /// the children only once.
     pub fn len(&self) -> usize {
-        self.element.child_element_count()
+        self.items().len()
     }
 
     /// Check if the list is empty.
@@ -188,11 +213,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
 
     /// A vector of all the elements contained in the list, in order.
     pub fn as_vec(&self) -> Vec<Type> {
-        self.element
-            .child_elements()
-            .into_iter()
-            .map(Type::from)
-            .collect()
+        self.items().into_iter().map(Type::from).collect()
     }
 
     /// An iterator over the elements of the list.
@@ -219,7 +240,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// type. The construction lives here so that the two entry points cannot drift.
     fn concrete_iter(&self) -> XmlListIterator<'_, Type> {
         XmlListIterator {
-            elements: self.element.child_elements().into_iter(),
+            elements: self.items().into_iter(),
             _marker: PhantomData,
         }
     }
@@ -289,7 +310,9 @@ impl<'a, Type: XmlWrapper> IntoIterator for &'a XmlList<Type> {
 
 #[cfg(test)]
 mod tests {
+    use super::XmlList;
     use crate::core::Compartment;
+    use crate::xml::XmlElement;
     use crate::xml::{
         OptionalXmlChild, RequiredXmlProperty, XmlChild, XmlDefault, XmlProperty, XmlWrapper,
     };
@@ -371,5 +394,139 @@ mod tests {
             content.get(0).xml_element().element(),
             compartment2.xml_element().element()
         );
+    }
+
+    /// A Level 3 Version 2 model whose `listOfCompartments` carries, beside its items, the
+    /// children every SBML object may carry and one element of another class; `extra` is added to
+    /// the model.
+    fn mixed_list(extra: &str) -> Sbml {
+        Sbml::read_str(&format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+                     xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1"
+                     comp:required="true">
+                 <model id="m">
+                   <listOfCompartments>
+                     <notes><p xmlns="http://www.w3.org/1999/xhtml">A note.</p></notes>
+                     <annotation><x xmlns="urn:x"/></annotation>
+                     <compartment id="a" constant="true"/>
+                     <comp:listOfReplacedElements/>
+                     <parameter id="p" constant="true"/>
+                     <compartment id="b" constant="true"/>
+                   </listOfCompartments>
+                   {extra}
+                 </model>
+               </sbml>"#
+        ))
+        .expect("The test document is well-formed XML.")
+    }
+
+    fn ids(list: &XmlList<Compartment>) -> Vec<String> {
+        list.iter().map(|it| it.id().get().to_string()).collect()
+    }
+
+    /// A list reads, counts and indexes only its items: the `notes`, the `annotation`, a package's
+    /// object child and an element of another class are children of the list, not items of it.
+    #[test]
+    fn a_list_reads_only_its_items() {
+        let document = mixed_list("");
+        let model = document.model().get().unwrap();
+        let list = model.compartments().get().unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(ids(&list), ["a", "b"]);
+        assert_eq!(list.get(1).id().get().as_str(), "b");
+        assert!(list.get_checked(2).is_none());
+        assert_eq!(list.as_vec().len(), 2);
+        assert_eq!(list.xml_element().child_elements().len(), 6);
+
+        // Positions are item positions: an insertion at 1 lands directly before the item at 1, and
+        // the children that are not items stay where they were.
+        let document_handle = list.xml_element().document();
+        let c = Compartment::new(document_handle.clone(), true);
+        c.id().set(&crate::core::sbase::sid("c"));
+        list.insert(1, c);
+        assert_eq!(ids(&list), ["a", "c", "b"]);
+        let removed = list.remove(0);
+        assert_eq!(removed.id().get().as_str(), "a");
+        assert_eq!(ids(&list), ["c", "b"]);
+        let names = list
+            .xml_element()
+            .child_elements()
+            .iter()
+            .map(|it| it.tag_name())
+            .collect::<Vec<_>>();
+        // `c` went directly before `b`, the item at position 1, and `a` left from the front.
+        assert_eq!(
+            names,
+            [
+                "notes",
+                "annotation",
+                "listOfReplacedElements",
+                "parameter",
+                "compartment",
+                "compartment"
+            ]
+        );
+    }
+
+    /// An element that would not read back as an item is not pushed: it would vanish from the list.
+    #[test]
+    fn a_list_refuses_an_element_that_is_not_its_item() {
+        let document = mixed_list("");
+        let list = document
+            .model()
+            .get()
+            .unwrap()
+            .compartments()
+            .get()
+            .unwrap();
+        let parameter = crate::core::Parameter::new(
+            list.xml_element().document(),
+            &crate::core::sbase::sid("q"),
+            true,
+        );
+        let pushed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            list.push(Compartment::from(parameter.xml_element().clone()))
+        }));
+        assert!(pushed.is_err());
+        assert_eq!(list.len(), 2);
+    }
+
+    /// An untyped list still skips the children every object may carry, and a subclass with an
+    /// element name of its own is an item of its superclass's list: a Multi `intraSpeciesReaction`
+    /// is a reaction of the model.
+    #[test]
+    fn an_untyped_list_and_a_subclass_list_read_their_items() {
+        let document = mixed_list(
+            r#"<listOfReactions xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1">
+                 <annotation/>
+                 <reaction id="r" reversible="false"/>
+                 <multi:intraSpeciesReaction id="i" reversible="false"/>
+               </listOfReactions>"#,
+        );
+        let model = document.model().get().unwrap();
+        let list = model.compartments().get().unwrap();
+        let untyped = XmlList::<XmlElement>::from(list.xml_element().clone());
+        assert_eq!(untyped.len(), 3, "the two compartments and the parameter");
+
+        let reactions = model.reactions().get().unwrap();
+        let ids = reactions
+            .iter()
+            .map(|it| it.id().get().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, ["r", "i"]);
+    }
+
+    /// The children every object may carry, as the list reads them, are the ones the element
+    /// tables grant every object.
+    #[test]
+    fn the_object_children_are_the_ones_every_object_permits() {
+        let mut names = crate::xml::xml_object::OBJECT_CHILDREN
+            .iter()
+            .map(|(_, name)| *name)
+            .collect::<Vec<_>>();
+        names.sort();
+        let mut table = crate::constants::element::ALLOWED_SBASE_CHILDREN.to_vec();
+        table.sort();
+        assert_eq!(names, table);
     }
 }
