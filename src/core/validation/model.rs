@@ -24,7 +24,7 @@ impl SbmlValidable for Model {
         // walk is what builds it: once per model per validation call, for as long as this walk
         // runs (`Model::validate_object` is the entry of every model, a `<comp:modelDefinition>`
         // included - it is a model with identifiers of its own).
-        let _index = crate::validation::register_for_walk(&self.xml_element());
+        let _index = crate::validation::register_for_walk(self.xml_element());
         validate_sbase(self, issues, identifiers, meta_ids);
         let xml_element = self.xml_element();
 

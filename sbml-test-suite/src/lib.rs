@@ -743,9 +743,7 @@ mod tests {
         );
         assert_eq!(
             result.error,
-            vec![
-                "Test 10101/sev-l3v2.xml: Missed issue 10101 (severity \"Error\").".to_string()
-            ],
+            vec!["Test 10101/sev-l3v2.xml: Missed issue 10101 (severity \"Error\").".to_string()],
             "the expectation stays for the missed side under the severity it states"
         );
         // The issue dump records the report in full, whatever the comparison made of it.

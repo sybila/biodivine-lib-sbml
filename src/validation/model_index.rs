@@ -74,9 +74,9 @@
 //! 3.3). A check asked outside the walk - a unit test, or a caller of the future - gets an index
 //! built for that call alone.
 
-use std::cell::RefCell;
 #[cfg(test)]
 use std::cell::Cell;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
@@ -353,7 +353,8 @@ impl ModelIndex {
     /// checks is "an object of this class carries the identifier", which is what the identifier
     /// lists they read before answered.
     pub(crate) fn has_class(&self, name: &str, class: ObjectClass) -> bool {
-        self.classes_of(name).is_some_and(|classes| classes.contains(&class))
+        self.classes_of(name)
+            .is_some_and(|classes| classes.contains(&class))
     }
 
     /// The `constant` attribute of the first object of the model that `name` identifies, as the
@@ -396,11 +397,7 @@ fn constant_attribute(element: &XmlElement) -> Option<bool> {
 /// math checks left it out: the type check reports the object, and no formula can name it. An
 /// identifier written by objects of more than one class keeps the first object's element and
 /// constant, and every class in its class set.
-fn add_object<T: SBase>(
-    objects: &mut BTreeMap<String, ModelObject>,
-    item: &T,
-    class: ObjectClass,
-) {
+fn add_object<T: SBase>(objects: &mut BTreeMap<String, ModelObject>, item: &T, class: ObjectClass) {
     let Ok(Some(id)) = XmlProperty::get_checked(&item.id()) else {
         return;
     };
@@ -413,11 +410,14 @@ fn add_object<T: SBase>(
     let constant = constant_attribute(&element);
     let mut classes = BTreeSet::new();
     classes.insert(class);
-    objects.insert(key, ModelObject {
-        element,
-        classes,
-        constant,
-    });
+    objects.insert(
+        key,
+        ModelObject {
+            element,
+            classes,
+            constant,
+        },
+    );
 }
 
 /// Collect the model's objects into the object map, through the typed lists of the model.
@@ -548,9 +548,11 @@ pub(crate) fn with_model_index_of<T>(element: &XmlElement, f: impl FnOnce(&Model
     let model_element = model.xml_element();
     OPEN.with(|open| {
         let open = open.borrow();
-        if let Some((_, index)) = open.iter().rev().find(|(registered, _)| {
-            registered == model_element
-        }) {
+        if let Some((_, index)) = open
+            .iter()
+            .rev()
+            .find(|(registered, _)| registered == model_element)
+        {
             return f(index);
         }
         drop(open);
@@ -878,11 +880,15 @@ mod tests {
         ));
         assert!(index.has_class("S1_stoich", ObjectClass::SpeciesReference));
         assert!(index.has_class("S1_stoich", ObjectClass::LocalParameter));
-        let classes = index.classes_of("S1_stoich").expect("the model holds the identifier");
+        let classes = index
+            .classes_of("S1_stoich")
+            .expect("the model holds the identifier");
         assert_eq!(classes.len(), 2);
         // The reactants' reference is registered before the kinetic law's local parameter, so it
         // is the first object, and the constant is its attribute.
-        let object = index.object("S1_stoich").expect("the model holds the identifier");
+        let object = index
+            .object("S1_stoich")
+            .expect("the model holds the identifier");
         assert_eq!(object.element.tag_name(), "speciesReference");
         assert_eq!(object.constant, Some(true));
     }
@@ -911,13 +917,18 @@ mod tests {
     /// is popped when its guard drops, so nothing is left open after the walk of the model.
     #[test]
     fn the_walk_registry_hands_the_index_to_a_lookup_without_building_a_second() {
-        use super::{index_constructions, open_registrations, register_for_walk, with_model_index_of};
+        use super::{
+            index_constructions, open_registrations, register_for_walk, with_model_index_of,
+        };
 
         let sbml = Sbml::read_str(&document(
             r#"<listOfParameters><parameter id="p" constant="true"/></listOfParameters>"#,
         ))
         .expect("the document is well-formed XML");
-        let model = sbml.root().core_child("model").expect("the document has a model");
+        let model = sbml
+            .root()
+            .core_child("model")
+            .expect("the document has a model");
         let parameter = model
             .core_child("listOfParameters")
             .expect("the model has a list of parameters");
