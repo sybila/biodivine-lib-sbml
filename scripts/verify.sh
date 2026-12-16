@@ -26,11 +26,11 @@
 #     a machine with no network are both fine.
 #   * CI runs a named subset of these gates, not this file: the `gates` job of
 #     `.github/workflows/build.yml` runs the wrapper crate's tests in both profiles (counted), its
-#     clippy and rustdoc gates, the two path dependencies' tests and docs, the private-items doc
+#     stable ABI, clippy and rustdoc gates, the two path dependencies' tests and docs, the private-items doc
 #     build and `scripts/check_package_set.py`. What stays local-only: the release-profile repeats
 #     of the root gates, the examples, and the specification gates, which need the second checkout.
 #     A full run takes 12 to 16 minutes, carried by the cargo builds rather than by the Python
-#     gates; without a specification checkout it skips two gates (29 invocations of 31).
+#     gates; the specification gates are skipped when the checkout is missing.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -111,6 +111,9 @@ run "$PYTHON" biodivine-lib-sbml-py-sys/scripts/public_surface.py --check
 # The wrappers are generated from the same inventory: this checks that the committed sources are
 # exactly what the generator produces from the current public surface.
 run "$PYTHON" biodivine-lib-sbml-py-sys/scripts/gen_wrappers.py --check
+# The aggregate extension builds wheels for the Python 3.9 stable ABI. Check the wrapper under
+# that API too, without linking an embedded interpreter or enabling the test-only PyO3 features.
+run cargo check -p biodivine-lib-sbml-py-sys --lib --features pyo3/abi3-py39
 if [ -n "$python_lib" ] && [ -e "$python_lib" ]; then
 	run cargo test -p biodivine-lib-sbml-py-sys
 	run cargo clippy -p biodivine-lib-sbml-py-sys --all-targets -- -D warnings

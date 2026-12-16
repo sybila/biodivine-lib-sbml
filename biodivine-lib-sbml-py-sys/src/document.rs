@@ -562,6 +562,8 @@ impl PySbml {
             .map(PySbml::from)
     }
 
+    // The package methods extract owned strings because PyO3's Python 3.9 limited API cannot
+    // extract borrowed strings inside a tuple.
     /// Declares an SBML package in this document, so that its elements and attributes can be used.
     ///
     /// The package is given as a `(prefix, url)` pair, which is exactly what the namespace
@@ -571,8 +573,8 @@ impl PySbml {
     /// Raises:
     ///     ValueError: if the namespace is not one this library knows, or if it cannot be declared
     ///         in this document.
-    fn activate_package(&self, namespace: (&str, &str)) -> PyResult<()> {
-        let namespace = known_namespace(namespace)?;
+    fn activate_package(&self, namespace: (String, String)) -> PyResult<()> {
+        let namespace = known_namespace((&namespace.0, &namespace.1))?;
         self.inner.activate_package(namespace).map_err(value_err)
     }
 
@@ -583,8 +585,8 @@ impl PySbml {
     /// Raises:
     ///     ValueError: if the namespace is not one this library knows, or if the document does not
     ///         declare it.
-    fn declared_package_prefix(&self, namespace: (&str, &str)) -> PyResult<String> {
-        let namespace = known_namespace(namespace)?;
+    fn declared_package_prefix(&self, namespace: (String, String)) -> PyResult<String> {
+        let namespace = known_namespace((&namespace.0, &namespace.1))?;
         self.inner
             .declared_package_prefix(namespace)
             .map_err(value_err)
@@ -598,8 +600,8 @@ impl PySbml {
     /// that does not use the package at all and for one that uses a published version of it that
     /// this library does not model (FBC Version 3, for example). Use `declares_package` to tell the
     /// two apart. An unknown namespace answers `False` rather than raising.
-    fn declares_modelled_package(&self, namespace: (&str, &str)) -> bool {
-        match known_namespace(namespace) {
+    fn declares_modelled_package(&self, namespace: (String, String)) -> bool {
+        match known_namespace((&namespace.0, &namespace.1)) {
             Ok(namespace) => self.inner.declares_modelled_package(namespace),
             Err(_) => false,
         }
@@ -613,8 +615,8 @@ impl PySbml {
     /// The namespace and its `required` attribute identify the package on the `<sbml>` element.
     /// `declares_modelled_package` checks the version this library models under its conventional
     /// prefix. An unknown namespace answers `False`.
-    fn declares_package(&self, namespace: (&str, &str)) -> bool {
-        match known_namespace(namespace) {
+    fn declares_package(&self, namespace: (String, String)) -> bool {
+        match known_namespace((&namespace.0, &namespace.1)) {
             Ok(namespace) => self.inner.declares_package(namespace),
             Err(_) => false,
         }
