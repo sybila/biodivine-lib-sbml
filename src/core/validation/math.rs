@@ -11,7 +11,7 @@ use crate::core::validation::{
 };
 use crate::core::{BaseUnit, FunctionDefinition, KineticLaw, Model, SId};
 use crate::math::Math;
-use crate::xml::{RequiredXmlProperty, XmlElement, XmlWrapper};
+use crate::xml::{XmlElement, XmlProperty, XmlWrapper};
 use crate::{Sbml, SbmlIssue, SbmlResult};
 
 /// The `definitionURL` value of the `rateOf` csymbol, the one symbol of the SBML subset that
@@ -574,8 +574,13 @@ impl Math {
                 issues.push(SbmlIssue::new("10218", &apply, message));
                 continue;
             }
-            let arg_count = children.len() - 1;
             let operator = children[0].tag_name();
+            // The `<logbase>` of a `<log>` is a qualifier that names the base of the logarithm, not
+            // an argument of it.
+            let arg_count = children[1..]
+                .iter()
+                .filter(|child| !(operator == "log" && child.tag_name() == "logbase"))
+                .count();
 
             if MATHML_UNARY_OPERATORS.contains(&operator.as_str()) {
                 // <minus> is allowed to have 1 OR 2 arguments
@@ -828,22 +833,25 @@ impl Math {
                 continue;
             };
 
-            if species.has_only_substance_units().get() {
-                continue;
-            }
-
-            let species_compartment = species.compartment().get();
-            let Some(compartment) = model.find_compartment(species_compartment.as_str()) else {
+            // The species and the compartment are other objects than the one the walk guards, so
+            // an attribute of theirs may be missing or malformed. The type check reports that, and
+            // this rule has nothing to compare.
+            let Ok(Some(false)) = XmlProperty::get_checked(&species.has_only_substance_units())
+            else {
                 continue;
             };
-
-            let compartment_id = compartment.id().get();
+            let Ok(Some(compartment_id)) = XmlProperty::get_checked(&species.compartment()) else {
+                continue;
+            };
+            let Some(compartment) = model.find_compartment(compartment_id.as_str()) else {
+                continue;
+            };
+            let constant = XmlProperty::get_checked(&compartment.constant());
 
             if assignment_rule_variables.contains(&compartment_id) {
                 let message = format!("The <compartment> with id '{compartment_id}' found as the [variable] of an <assignmentRule>.");
                 issues.push(SbmlIssue::new("10225", &ci, message));
-            } else if !compartment.constant().get() && algebraic_ci_values.contains(&compartment_id)
-            {
+            } else if constant == Ok(Some(false)) && algebraic_ci_values.contains(&compartment_id) {
                 let message = format!("The <compartment>'s size with id '{compartment_id}' is possible to determine by an <algebraicRule>.");
                 issues.push(SbmlIssue::new("10225", &ci, message));
             }

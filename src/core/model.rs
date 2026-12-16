@@ -2,6 +2,7 @@ use crate::comp::{Port, Submodel};
 use crate::constants::namespaces::NS_SBML_CORE;
 use crate::constants::namespaces::{NS_COMP, NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI, NS_QUAL};
 use crate::constraint::{GeneProduct, Objective};
+use crate::core::reference::is_model;
 use crate::core::sbase::{SId, SbmlUtils};
 use crate::core::{
     AbstractRule, AlgebraicRule, AssignmentRule, Compartment, Constraint, Event,
@@ -403,8 +404,18 @@ impl Model {
     /// The child can be any SBML tag, as long as it appears in an SBML model (i.e. one of
     /// its transitive parents is a [Model] element). If this is not satisfied, the method
     /// returns `None`.
+    ///
+    /// A `<comp:modelDefinition>` is a model as well, with identifiers of its own, so for an element
+    /// inside one this is the definition and not the `<model>` of the document.
     pub fn for_child_element(child: &XmlElement) -> Option<Self> {
-        Self::search_in_parents(child, "model")
+        let mut current = Some(child.clone());
+        while let Some(element) = current {
+            if is_model(&element) {
+                return Some(Self::from(element));
+            }
+            current = element.parent();
+        }
+        None
     }
 
     /// Returns a vector of [FunctionDefinition] identifiers (attribute **id**). Function definitions

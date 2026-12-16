@@ -297,20 +297,23 @@ fn check_rules(
 
 /// The allowed, unique and required children of a comp element.
 ///
-/// Those three checks are called by the type check, and the type check never reaches an element of
-/// this package: the type-check walk holds no view of a comp element, because comp's objects
-/// are not all reachable from the typed walk (the definitions live outside `<model>`, and the
-/// `SBase` extension lives on objects of the core and of every other package). Without this call
-/// the rows of `ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN` that describe a comp
-/// element would be inert data - the "wired on paper" state this module exists to avoid.
+/// Those three checks are called by the type check, and of the elements of this package the type
+/// check reaches only a `modelDefinition`, which it walks as the model it is. It holds no view of
+/// any other comp element, because the `SBase` extension lives on objects of the core and of every
+/// other package. Without this call the rows of `ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and
+/// `REQUIRED_CHILDREN` that describe the others would be inert data - the "wired on paper" state
+/// this module exists to avoid.
 ///
 /// The call is made once per element, by the document pass that calls this module, so a comp
 /// element is checked exactly once. The elements of the packages the typed walk *does* reach (FBC,
-/// Layout, Qual) are not checked here: the walk already checks them, and a second call would
-/// report one mistake twice. The `<sbml>` container is not an element of this package either, so
+/// Layout, Qual) and the model definitions are not checked here: the walk already checks them, and
+/// a second call would report one mistake twice. The `<sbml>` container is not an element of this package either, so
 /// the two rules about its comp lists (`comp-20205`, `comp-20211`) come from the walk, which
 /// reaches the root.
 fn check_content_model(element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    if element.tag_name() == "modelDefinition" {
+        return;
+    }
     validate_allowed_children(element, issues);
     validate_unique_children(element, issues);
     // The three families differ in how they treat a document that binds another published version of

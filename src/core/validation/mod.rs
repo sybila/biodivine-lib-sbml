@@ -55,6 +55,9 @@ mod unit;
 mod unit_definition;
 mod xml_definitions;
 
+#[cfg(test)]
+mod tests;
+
 /// Denotes an element that can be (and should be) validated against the SBML
 /// validation rules.
 pub(crate) trait SbmlValidable: XmlWrapper {

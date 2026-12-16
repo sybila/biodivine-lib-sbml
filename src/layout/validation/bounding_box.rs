@@ -26,7 +26,7 @@ impl SbmlValidable for BoundingBox {
             .get()
             .validate(issues, identifiers, meta_ids, check)?;
 
-        if self.position().get().z().is_set() && !self.dimensions().get().depth().is_set() {
+        if !self.position().get().z().is_set() && self.dimensions().get().depth().is_set() {
             let message = "If [z] attribute of [position] is not specified the [depth] attribute of [dimensions] must also not be specified!";
             issues.push(SbmlIssue::new("layout-21305", self, message))
         }

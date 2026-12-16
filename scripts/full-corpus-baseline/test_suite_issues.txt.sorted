@@ -196,8 +196,12 @@
       1 10309/10309-fail-01-41-sev2-l3v2.xml|10309|Error
       1 10309/10309-fail-01-42-sev2-l3v2.xml|10309|Error
       1 10310/10310-fail-01-13-sev2-l3v1.xml|10310|Error
+      1 10310/10310-fail-01-13-sev2-l3v1.xml|SANITY_CHECK|Error
+      1 10310/10310-fail-01-13-sev2-l3v1.xml|not-validated|Informational
       1 10310/10310-fail-01-14-sev2-l3v1.xml|10310|Error
       1 10310/10310-fail-01-17-sev2-l3v2.xml|10310|Error
+      1 10310/10310-fail-01-17-sev2-l3v2.xml|SANITY_CHECK|Error
+      1 10310/10310-fail-01-17-sev2-l3v2.xml|not-validated|Informational
       1 10310/10310-fail-01-18-sev2-l3v2.xml|10310|Error
       1 10311/10311-fail-01-19-10313-sev2-l3v1.xml|10311|Error
       1 10311/10311-fail-01-20-10313-sev2-l3v1.xml|10311|Error
@@ -661,7 +665,6 @@
       1 99108/99108-fail-01-05-sev1-l3v2.xml|unmodelled-package|Informational
       1 99108/99108-fail-02-03-99107-sev2-l3v1.xml|unmodelled-package|Informational
       1 99108/99108-fail-02-06-99107-sev2-l3v2.xml|unmodelled-package|Informational
-      1 99505/99505-pass-00-08-l3v1.xml|10218|Error
       1 comp-10304/comp-10304-fail-01-01-sev2-l3v1.xml|comp-10304|Error
       1 comp-10308/comp-10308-fail-01-01-comp-10304-sev2-l3v1.xml|comp-10304|Error
       1 comp-10308/comp-10308-fail-01-01-comp-10304-sev2-l3v1.xml|comp-10308|Error
@@ -1164,13 +1167,10 @@
       1 layout-21203/layout-21203-fail-01-02-sev2-l3v1.xml|not-validated|Informational
       1 layout-21203/layout-21203-fail-01-03-sev2-l3v1.xml|layout-21203|Error
       1 layout-21204/layout-21204-fail-01-01-sev2-l3v1.xml|layout-21204|Error
-      1 layout-21204/layout-21204-fail-01-01-sev2-l3v1.xml|layout-21305|Error
       1 layout-21204/layout-21204-fail-01-01-sev2-l3v1.xml|not-validated|Informational
       1 layout-21204/layout-21204-fail-01-02-sev2-l3v1.xml|layout-21204|Error
-      1 layout-21204/layout-21204-fail-01-02-sev2-l3v1.xml|layout-21305|Error
       1 layout-21204/layout-21204-fail-01-02-sev2-l3v1.xml|not-validated|Informational
       1 layout-21204/layout-21204-fail-01-03-sev2-l3v1.xml|layout-21204|Error
-      1 layout-21204/layout-21204-fail-01-03-sev2-l3v1.xml|layout-21305|Error
       1 layout-21204/layout-21204-fail-01-03-sev2-l3v1.xml|not-validated|Informational
       1 layout-21302/layout-21302-fail-01-01-sev2-l3v1.xml|layout-21302|Error
       1 layout-21303/layout-21303-fail-01-01-sev2-l3v1.xml|layout-21303|Error
@@ -1179,7 +1179,7 @@
       1 layout-21303/layout-21303-fail-01-03-sev2-l3v1.xml|layout-21303|Error
       1 layout-21303/layout-21303-fail-01-03-sev2-l3v1.xml|not-validated|Informational
       1 layout-21303/layout-21303-fail-01-04-sev2-l3v1.xml|layout-21303|Error
-      1 layout-21305/layout-21305-pass-00-01-sev1-l3v1.xml|layout-21305|Error
+      1 layout-21305/layout-21305-fail-01-01-sev2-l3v1.xml|layout-21305|Error
       1 layout-21402/layout-21402-fail-01-01-sev2-l3v1.xml|layout-21402|Error
       1 layout-21403/layout-21403-fail-01-01-sev2-l3v1.xml|layout-21403|Error
       1 layout-21403/layout-21403-fail-01-02-sev2-l3v1.xml|layout-21403|Error

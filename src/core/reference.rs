@@ -131,7 +131,7 @@ fn find_in_model(
 }
 
 /// A core `<model>` or a `<comp:modelDefinition>`: an element that opens an `SId` namespace.
-fn is_model(element: &XmlElement) -> bool {
+pub(crate) fn is_model(element: &XmlElement) -> bool {
     let namespace = element.namespace_url();
     match element.tag_name().as_str() {
         "model" => is_core_namespace(&namespace),

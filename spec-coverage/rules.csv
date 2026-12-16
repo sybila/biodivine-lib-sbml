@@ -1224,7 +1224,7 @@ level,version,package,rule_id,kind,status,source,in_validated_rules,in_source,no
 3,1,layout,layout-21302,validation,implemented,sbml-level-3/version-1/layout/apdx-validation.tex,yes,yes,
 3,1,layout,layout-21303,validation,implemented,sbml-level-3/version-1/layout/apdx-validation.tex,yes,yes,
 3,1,layout,layout-21304,validation,missing,sbml-level-3/version-1/layout/apdx-validation.tex,no,no,
-3,1,layout,layout-21305,validation,partial,sbml-level-3/version-1/layout/apdx-validation.tex,no,yes,
+3,1,layout,layout-21305,validation,implemented,sbml-level-3/version-1/layout/apdx-validation.tex,yes,yes,
 3,1,layout,layout-21401,validation,implemented,sbml-level-3/version-1/layout/apdx-validation.tex,yes,yes,
 3,1,layout,layout-21402,validation,implemented,sbml-level-3/version-1/layout/apdx-validation.tex,yes,yes,
 3,1,layout,layout-21403,validation,implemented,sbml-level-3/version-1/layout/apdx-validation.tex,yes,yes,
