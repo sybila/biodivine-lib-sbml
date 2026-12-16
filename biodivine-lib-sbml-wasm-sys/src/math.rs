@@ -291,7 +291,10 @@ impl MathNode {
                         }
                     })
                     .collect();
+                // The parser reports at least one error with every failure; the empty arm keeps a
+                // failure without one a structured error rather than an index panic.
                 let message = match spans.len() {
+                    0 => "the formula does not parse".to_string(),
                     1 => format!("the formula does not parse: {}", spans[0].message),
                     count => format!(
                         "the formula does not parse: {} (+{} more)",
