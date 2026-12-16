@@ -382,6 +382,49 @@ fn the_reference_attributes_carry_the_table_s_targets() {
     log("the reference attributes carry the table's targets");
 }
 
+/// The attribute names of a class are unique, so a consumer can key the attributes by name: the
+/// qual `Transition` spells its own `id` and `name` prefixed (`qual:id`, `qual:name`), next to
+/// the core ones, and neither takes a reference row it does not have.
+#[wasm_bindgen_test]
+fn the_attribute_names_of_a_class_are_unique() {
+    let manifest = sbml_manifest();
+    for index in 0..manifest.length() {
+        let entry = manifest.get(index);
+        let class = string_field(&entry, "class").unwrap();
+        let attributes = array_field(&entry, "attributes").unwrap();
+        let mut names: Vec<String> = (0..attributes.length())
+            .map(|it| string_field(&attributes.get(it), "name").unwrap())
+            .collect();
+        let count = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), count, "{class}: an attribute name repeats");
+    }
+    let transition = class_entry(&manifest, "Transition").expect("the qual transition");
+    for (name, js, package) in [
+        ("id", "id", "core"),
+        ("name", "name", "core"),
+        ("qual:id", "qualId", "qual"),
+        ("qual:name", "qualName", "qual"),
+    ] {
+        let attribute = attribute_entry(&transition, name).expect(name);
+        assert_eq!(
+            string_field(&attribute, "js").as_deref(),
+            Some(js),
+            "{name}"
+        );
+        assert_eq!(
+            string_field(&attribute, "package").as_deref(),
+            Some(package),
+            "{name}"
+        );
+        assert!(
+            !has_field(&attribute, "refKind"),
+            "{name} is not a reference"
+        );
+    }
+}
+
 /// Whether the value carries the property at all.
 fn has_field(value: &JsValue, key: &str) -> bool {
     js_sys::Reflect::has(value, &key.into()).unwrap_or(false)

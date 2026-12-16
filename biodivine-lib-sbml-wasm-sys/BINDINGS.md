@@ -220,6 +220,11 @@ generated class, in the schema of workbench spec section 5.5:
 
 The conventions the workbench manifest consumers must honour:
 
+* **An attribute's `name` is unique within its class**: it is the local name, except
+  for a package attribute whose local name a core attribute of the same class also
+  has, which is written `prefix:local` (the qual `Transition` lists `id` and `name`
+  from core and `qual:id` and `qual:name` from qual). The generator fails a run that
+  would emit two attributes of one name.
 * **Per-member `package` is the origin**, read from the `NS_*` constant the accessor body
   writes; a member no package extends carries the package of its declaring context (a
   core-trait member is `core`, an inherent member of a package class is that package). The

@@ -1967,7 +1967,9 @@ class WasmGenerator:
         lines.append("")
         lines.append("/// One attribute of one class.")
         lines.append("pub struct ManifestAttribute {")
-        lines.append("    /// The document spelling of the attribute (`initialAmount`).")
+        lines.append("    /// The document spelling of the attribute (`initialAmount`): the local name, or")
+        lines.append("    /// `prefix:local` (`qual:id`) for a package attribute whose local name a core")
+        lines.append("    /// attribute of the same class also has, so the names of a class stay unique.")
         lines.append("    pub name: &'static str,")
         lines.append("    /// The JavaScript accessor base (`initialAmount`).")
         lines.append("    pub js: &'static str,")
@@ -2132,15 +2134,20 @@ class WasmGenerator:
         lines.append("        for attribute in row.attributes {")
         lines.append("            // The row of the library's reference table this attribute is,")
         lines.append("            // when it is one (task A4): the key the table is indexed by is")
-        lines.append("            // the (element tag, attribute name) pair, so every name the")
-        lines.append("            // class recognizes is a candidate.")
+        lines.append("            // the (element tag, attribute local name) pair, so every name the")
+        lines.append("            // class recognizes is a candidate. A prefixed name (`qual:id`, a")
+        lines.append("            // package attribute a core one shadows) takes only a row written in")
+        lines.append("            // that package, so it never borrows the core attribute's row.")
+        lines.append("            let (prefix, local) = match attribute.name.split_once(':') {")
+        lines.append("                Some((prefix, local)) => (Some(prefix), local),")
+        lines.append("                None => (None, attribute.name),")
+        lines.append("            };")
         lines.append("            let reference = row")
         lines.append("                .element")
         lines.append("                .names")
         lines.append("                .iter()")
-        lines.append("                .find_map(|tag| {")
-        lines.append("                    biodivine_lib_sbml::references::find_entry(tag, attribute.name)")
-        lines.append("                });")
+        lines.append("                .find_map(|tag| biodivine_lib_sbml::references::find_entry(tag, local))")
+        lines.append("                .filter(|entry| prefix.is_none_or(|it| entry.attribute_package == it));")
         lines.append("            let entry = js_sys::Object::new();")
         lines.append("            set(&entry, \"name\", &JsValue::from_str(attribute.name));")
         lines.append("            set(&entry, \"js\", &JsValue::from_str(attribute.js));")
@@ -2247,9 +2254,20 @@ class WasmGenerator:
         attributes = []
         children = []
         lists = []
+        # A package attribute whose local name a core attribute of the class also has (the qual
+        # `Transition`'s `qual:id` and `qual:name` next to the core `id` and `name`) is written
+        # prefixed, so a consumer that keys the attributes by name keeps both.
+        property_facts = {
+            id(plan): self.member_fact(plan, path)
+            for plan in self.plans[path]
+            if plan.kind == "property"
+        }
+        core_names = {name for name, package in property_facts.values() if package == "core"}
         for plan in self.plans[path]:
             if plan.kind == "property":
-                name, package = self.member_fact(plan, path)
+                name, package = property_facts[id(plan)]
+                if package != "core" and name in core_names:
+                    name = f"{package}:{name}"
                 value = plan.detail["value"]
                 if value in ENUM_VALUE_TYPES:
                     _module, manifest_name = ENUM_VALUE_TYPES[value]
@@ -2284,6 +2302,9 @@ class WasmGenerator:
                     f"name: {rust_str(name)}, js: {rust_str(short)}, item_class: {rust_str(plan.detail['item'])}, "
                     f"package: {rust_str(package)}, required: {str(plan.detail['required']).lower()} }},"
                 )
+        names = [re.search(r'name: "([^"]*)"', row).group(1) for row in attributes]
+        if len(names) != len(set(names)):
+            raise UnknownMember(path, f"two manifest attributes of `{js}` share a name: {sorted(names)}")
         namespaces = namespace_plan_of(info)
         xsi_literal = (
             "None" if info.decl.xsi_type is None else f"Some({rust_str(info.decl.xsi_type)})"
@@ -2344,6 +2365,30 @@ def manifest_type_of(value: str) -> str:
             "or `ENUM_VALUE_TYPES`"
         )
     return MANIFEST_PLAIN_TYPES[value]
+
+
+def published_package_prefixes(src_root: str) -> set[str]:
+    """The package prefixes `package_urls_of` answers for: the blocks of the URL table in
+    `src/constants/namespaces.rs` (`FBC_NAMESPACE_URLS = "fbc" { .. }`)."""
+    text = read_text(os.path.join(src_root, "constants", "namespaces.rs"))
+    return set(re.findall(r'^\s+[A-Z_]+ = "([a-z]+)" \{', text, re.M))
+
+
+def unpublished_manifest_packages(generator: "WasmGenerator", prefixes: set[str]) -> list[str]:
+    """The packages a manifest class names whose URLs the library does not publish.
+
+    The manifest resolves a package identity with `package_urls_of(prefix)` at run time, and a
+    prefix the library does not know would answer an empty `namespaces` array: a class the
+    workbench can never match to an element. The generator fails on it instead.
+    """
+    return sorted(
+        {
+            info.namespace_package
+            for info in generator.info.values()
+            if info.namespace_constant not in {"NS_SBML_CORE", "NS_MATHML"}
+            and info.namespace_package not in prefixes
+        }
+    )
 
 
 def namespace_plan_of(info: ClassInfo) -> str:
@@ -2631,6 +2676,11 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "",
         "The conventions the workbench manifest consumers must honour:",
         "",
+        "* **An attribute's `name` is unique within its class**: it is the local name, except",
+        "  for a package attribute whose local name a core attribute of the same class also",
+        "  has, which is written `prefix:local` (the qual `Transition` lists `id` and `name`",
+        "  from core and `qual:id` and `qual:name` from qual). The generator fails a run that",
+        "  would emit two attributes of one name.",
         "* **Per-member `package` is the origin**, read from the `NS_*` constant the accessor body",
         "  writes; a member no package extends carries the package of its declaring context (a",
         "  core-trait member is `core`, an inherent member of a package class is that package). The",
@@ -2751,6 +2801,21 @@ def main() -> int:
             "teach `gen_wasm_wrappers.py` the shape, move the member into the deferral table "
             "with a reason, or classify it in the Python manifest (`--report` lists them without "
             "failing).",
+            file=sys.stderr,
+        )
+        return 1
+
+    prefixes = published_package_prefixes(ps.DEFAULT_SRC)
+    unpublished = unpublished_manifest_packages(generator, prefixes)
+    if not prefixes or unpublished:
+        what = (
+            ", ".join(unpublished)
+            if unpublished
+            else "none: the URL table of src/constants/namespaces.rs could not be read"
+        )
+        print(
+            "the manifest names packages whose namespace URLs the library does not publish "
+            f"(`package_urls_of` would answer nothing for them): {what}",
             file=sys.stderr,
         )
         return 1

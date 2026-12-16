@@ -64,7 +64,9 @@ pub enum ManifestNamespaces {
 
 /// One attribute of one class.
 pub struct ManifestAttribute {
-    /// The document spelling of the attribute (`initialAmount`).
+    /// The document spelling of the attribute (`initialAmount`): the local name, or
+    /// `prefix:local` (`qual:id`) for a package attribute whose local name a core
+    /// attribute of the same class also has, so the names of a class stay unique.
     pub name: &'static str,
     /// The JavaScript accessor base (`initialAmount`).
     pub js: &'static str,
@@ -11359,14 +11361,14 @@ pub static MANIFEST: &[ManifestClass] = &[
                 package: "core",
             },
             ManifestAttribute {
-                name: "id",
+                name: "qual:id",
                 js: "qualId",
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "qual",
             },
             ManifestAttribute {
-                name: "name",
+                name: "qual:name",
                 js: "qualName",
                 type_: ManifestType::Plain("String"),
                 required: false,
@@ -12455,12 +12457,20 @@ pub fn sbml_manifest() -> js_sys::Array {
         for attribute in row.attributes {
             // The row of the library's reference table this attribute is,
             // when it is one (task A4): the key the table is indexed by is
-            // the (element tag, attribute name) pair, so every name the
-            // class recognizes is a candidate.
-            let reference =
-                row.element.names.iter().find_map(|tag| {
-                    biodivine_lib_sbml::references::find_entry(tag, attribute.name)
-                });
+            // the (element tag, attribute local name) pair, so every name the
+            // class recognizes is a candidate. A prefixed name (`qual:id`, a
+            // package attribute a core one shadows) takes only a row written in
+            // that package, so it never borrows the core attribute's row.
+            let (prefix, local) = match attribute.name.split_once(':') {
+                Some((prefix, local)) => (Some(prefix), local),
+                None => (None, attribute.name),
+            };
+            let reference = row
+                .element
+                .names
+                .iter()
+                .find_map(|tag| biodivine_lib_sbml::references::find_entry(tag, local))
+                .filter(|entry| prefix.is_none_or(|it| entry.attribute_package == it));
             let entry = js_sys::Object::new();
             set(&entry, "name", &JsValue::from_str(attribute.name));
             set(&entry, "js", &JsValue::from_str(attribute.js));
