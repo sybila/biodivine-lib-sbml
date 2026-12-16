@@ -127,7 +127,7 @@ pub(crate) use profile::run_analysis;
 pub use profile::{RuleCategory, ValidationProfile};
 
 pub(crate) use identifier_union::{identifier_union_conflicts, IdentifierUnion};
-pub(crate) use model_index::ModelIndex;
+pub(crate) use model_index::{register_for_walk, with_model_index_of, ModelIndex, ObjectClass};
 pub(crate) use package_rules::validate_package_rules;
 pub(crate) use partially_checked_level::validate_partially_checked_level;
 pub(crate) use references::{check_reference, check_reference_with_message};

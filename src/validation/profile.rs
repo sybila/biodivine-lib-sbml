@@ -520,6 +520,54 @@ mod tests {
         skip_spy::reset();
     }
 
+    /// The math checks ask the index the object walk registers, and the walk is what builds it:
+    /// a profile that excludes every rule the analyses can report never reaches the walk, so no
+    /// index is built and the math checks do not run either. A call that runs the walk builds one
+    /// index per model and leaves no registration open, because an index must not outlive the
+    /// call that built it.
+    #[test]
+    fn a_skipped_walk_builds_no_index_and_a_run_leaves_none_open() {
+        use crate::validation::model_index::{index_constructions, open_registrations};
+
+        let document = crate::Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core"
+                     level="3" version="2">
+                 <model id="m"/>
+               </sbml>"#,
+        )
+        .expect("The test document is well-formed XML.");
+
+        // The walk runs: one index for the one model, and nothing left open after the call.
+        let before = index_constructions();
+        document
+            .validate_profile(&ValidationProfile::complete(), &[])
+            .expect("Validation runs");
+        assert_eq!(index_constructions(), before + 1);
+        assert_eq!(open_registrations(), 0, "no registration outlives the call");
+
+        // A profile that excludes every rule the analyses can report - the three categories and
+        // the lints by name, the two incomplete lints by id - skips the walk, and with it the
+        // index and the math checks that live inside it.
+        let skipping = ValidationProfile::complete()
+            .without_category(RuleCategory::Validation)
+            .without_category(RuleCategory::Consistency)
+            .without_category(RuleCategory::Modeling)
+            .without_category(RuleCategory::Diagnostic)
+            .without_rule("SANITY_CHECK")
+            .without_rule("not-validated");
+        let before = index_constructions();
+        let report = document
+            .validate_profile(&skipping, &[])
+            .expect("Validation runs");
+        assert!(report.is_empty(), "every rule is out: {report:?}");
+        assert_eq!(
+            index_constructions(),
+            before,
+            "the skipped walk builds no index"
+        );
+        assert_eq!(open_registrations(), 0);
+    }
+
     /// The categories the table states are the categories the specification's coverage matrix
     /// states: for every specification rule of [`RuleSet::CORE`], the `kind` column of its newest
     /// level-and-version row of `spec-coverage/rules.csv` names the same category as the
