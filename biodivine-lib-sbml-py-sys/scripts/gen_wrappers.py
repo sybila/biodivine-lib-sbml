@@ -1503,9 +1503,9 @@ class Generator:
         lines.append("use biodivine_lib_sbml::xml::XmlPropertyType;")
         lines.append("use pyo3::prelude::*;")
         enums = self.value_enums()
-        # The classes the hand-written MathML module provides are skipped: `MathOperator`,
-        # `MathConstant`, `MathSymbol`, `MathArity`, `MathNodeKind`, `RuleKind` and
-        # `SbmlIssueSeverity` are declared where their behaviour lives.
+        # The classes the hand-written MathML and validation modules provide are skipped:
+        # `MathOperator`, `MathConstant`, `MathSymbol`, `MathArity`, `MathNodeKind`, `RuleKind`,
+        # `RuleCategory` and `SbmlIssueSeverity` are declared where their behaviour lives.
         hand_written = {
             "MathOperator",
             "MathConstant",
@@ -1513,6 +1513,7 @@ class Generator:
             "MathArity",
             "MathNodeKind",
             "RuleKind",
+            "RuleCategory",
             "SbmlIssueSeverity",
         }
         for name, (path, variants) in sorted(enums.items()):

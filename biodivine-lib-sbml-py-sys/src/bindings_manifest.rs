@@ -72,6 +72,15 @@ const HAND_WRITTEN_CLASSES: &[(&str, &str)] = &[
     ("RuleDescriptor", "the data of one injected rule"),
     ("RuleSet", "the set of rules a document validates against"),
     (
+        "RuleCategory",
+        "the category of a validation rule: validity, consistency, modeling practice or diagnostic",
+    ),
+    (
+        "ValidationProfile",
+        "the rule selection a validation run reports: complete, recommended or validity, narrowed \
+         by category and rule settings",
+    ),
+    (
         "SbmlList",
         "the list class every list-valued accessor returns",
     ),
