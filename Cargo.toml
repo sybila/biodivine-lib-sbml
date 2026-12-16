@@ -1,6 +1,6 @@
 [package]
 name = "biodivine-lib-sbml"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 # `biodivine-lib-xml-dom` 0.2.0 requires 1.95, so that is the floor of this crate as well. The CI
 # workflow's `min-rust-version` matches this value, and clippy reads it as its `msrv`.
