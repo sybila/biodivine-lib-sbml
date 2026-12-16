@@ -1,3 +1,23 @@
+//! The event rules of the core: the event assignments of rule `21203`, and the rule of the
+//! trigger-time reading, `21206`.
+//!
+//! # The version the trigger-time rules live in
+//!
+//! The released Level 3 Version 1 validation appendix states neither `21206` nor `21207`: both
+//! lines of its rule list are commented out with the note *Removed in RC2*
+//! (`sbml-level-3/version-1/core/spec/apdx-validation.tex`). The suite pins the same reading -
+//! it has no fail document of either rule at Level 3, and its Level 3 Version 1 pass documents
+//! (for example `21232-pass-00-01-sev1-l3v1`) carry events that read their values from a time
+//! other than the trigger time without a delay, which the draft rules would forbid; the
+//! reference implementation is silent about both rules at Level 3.
+//!
+//! The Level 2 appendices state rule `21206` from Version 4 on (the `useValuesFromTriggerTime`
+//! attribute does not exist before Version 4), and the suite's two fail documents of it are
+//! Level 2 Version 4 and 5. Rule `21207` is stated by no released appendix at all. The checks
+//! follow the appendices: `21206` runs at Level 2 Versions 4 and 5 only, and `21207` is not
+//! emitted anywhere - `validated-rules.txt` carries it as a `#` line with this paragraph as its
+//! reason (task brief section 5).
+
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{reference_rules, validate_list_of_objects, SbmlValidable};
@@ -18,6 +38,7 @@ impl SbmlValidable for Event {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
         apply_rule_21203(self, issues);
+        apply_rule_21206(self, issues);
 
         if let Some(trigger) = self.trigger().get() {
             trigger.validate(issues, identifiers, meta_ids, check)?;
@@ -79,6 +100,42 @@ fn apply_rule_21203(event: &Event, issues: &mut Vec<SbmlIssue>) {
             .to_string();
         issues.push(SbmlIssue::new("21203", event.xml_element(), message));
     }
+}
+
+/// ### Rule 21206
+/// If an [Event](crate::core::Event) object's `useValuesFromTriggerTime` attribute has the value
+/// `false`, then the event must contain a [Delay](crate::core::Delay) subobject: the implication
+/// of `useValuesFromTriggerTime=false` is that there is a delay between the time of the trigger
+/// and the time of the value assignments. The rule is stated by the Level 2 appendices from
+/// Version 4 on; the Level 3 Version 1 appendix removed it in Release Candidate 2 and the suite
+/// pins the removal (the module documentation states the evidence), so a Level 3 document does
+/// not get the check, and a Level 2 Version 3 document states no such rule either (the attribute
+/// does not exist before Version 4).
+///
+/// The attribute is read as the document writes it: an absent attribute is the Level 2 default
+/// `true` - the values are taken from the trigger time and no delay is required - and a value
+/// that is not a boolean is the type check's report and stays silent (task brief 3.4). The
+/// report sits on the event element.
+fn apply_rule_21206(event: &Event, issues: &mut Vec<SbmlIssue>) {
+    let version = crate::constants::version::document_level_version(event.xml_element());
+    if !matches!(
+        version,
+        Some(crate::constants::version::LevelVersion::L2V4)
+            | Some(crate::constants::version::LevelVersion::L2V5)
+    ) {
+        return;
+    }
+    let Ok(Some(false)) = event.use_values_from_trigger_time().get_checked() else {
+        return;
+    };
+    if event.delay().get().is_some() {
+        return;
+    }
+    let message = "The event takes its assigned values from a time other than the trigger time \
+         (useValuesFromTriggerTime=false) but carries no <delay> subobject: the two moments the \
+         rule separates need a delay to be told apart."
+        .to_string();
+    issues.push(SbmlIssue::new("21206", event.xml_element(), message));
 }
 
 impl Event {
@@ -290,5 +347,87 @@ mod tests {
             !rules.contains("21203"),
             "Version 2 withdrew the rule: {rules:?}"
         );
+    }
+
+    /// A Level 2 Version 4 document of the shape the suite's own fail document of rule 21206
+    /// has: an event that reads its values from a time other than the trigger time.
+    fn l2_document(version: &str, attributes: &str, tail: &str) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level2/version{version}" level="2" version="{version}">
+  <model>
+    <listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
+    <listOfEvents>
+      <event id="e" {attributes}>
+        <trigger><math xmlns="{MATH}"><true/></math></trigger>
+        {tail}
+      </event>
+    </listOfEvents>
+  </model>
+</sbml>"#
+        )
+    }
+
+    const L2_ASSIGNMENTS: &str = r#"<listOfEventAssignments>
+          <eventAssignment variable="c"/>
+        </listOfEventAssignments>"#;
+    const L2_DELAY: &str =
+        r#"<delay><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>5</cn></math></delay>"#;
+
+    /// Rule 21206: `useValuesFromTriggerTime=false` without a delay is the fault at Level 2
+    /// Version 4 and 5, the versions whose appendix states the rule; the same event with a delay,
+    /// or with the attribute true, is not. The Level 3 appendix removed the rule in RC2 and the
+    /// suite's Level 3 pass documents pin the removal, so a Level 3 document does not get the
+    /// check (the module documentation states the evidence).
+    #[test]
+    fn an_event_with_a_delayed_reading_has_a_delay() {
+        for version in ["4", "5"] {
+            let breaking = l2_document(
+                version,
+                r#"useValuesFromTriggerTime="false""#,
+                L2_ASSIGNMENTS,
+            );
+            let rules = rules_of(&breaking);
+            assert!(rules.contains("21206"), "version {version}: {rules:?}");
+
+            let with_delay = l2_document(
+                version,
+                r#"useValuesFromTriggerTime="false""#,
+                &format!("{L2_DELAY}{L2_ASSIGNMENTS}"),
+            );
+            let rules = rules_of(&with_delay);
+            assert!(!rules.contains("21206"), "version {version}: {rules:?}");
+
+            let trigger_time = l2_document(
+                version,
+                r#"useValuesFromTriggerTime="true""#,
+                L2_ASSIGNMENTS,
+            );
+            let rules = rules_of(&trigger_time);
+            assert!(!rules.contains("21206"), "version {version}: {rules:?}");
+
+            let absent = l2_document(version, "", L2_ASSIGNMENTS);
+            let rules = rules_of(&absent);
+            assert!(!rules.contains("21206"), "version {version}: {rules:?}");
+        }
+
+        // Level 3 Version 1 and 2: the appendix removed the rule; the suite's Level 3 pass
+        // documents carry exactly this event shape and expect nothing.
+        for version in ["1", "2"] {
+            let l3 = document(
+                version,
+                &format!(
+                    r#"<listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
+    <listOfEvents>
+      <event id="e" useValuesFromTriggerTime="false">
+        <trigger persistent="true" initialValue="true"><math xmlns="{MATH}"><true/></math></trigger>
+        {L2_ASSIGNMENTS}
+      </event>
+    </listOfEvents>"#
+                ),
+            );
+            let rules = rules_of(&l3);
+            assert!(!rules.contains("21206"), "version {version}: {rules:?}");
+        }
     }
 }
