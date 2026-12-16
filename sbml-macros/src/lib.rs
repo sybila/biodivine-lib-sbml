@@ -320,8 +320,9 @@ fn sbml_object_impl(
 /// A declaration also decides which children a list of the type reads as its items
 /// (`XmlWrapper::is_list_item`): the elements of the declared identity, in any published version
 /// of its namespace. A class whose subclass has an element name of its own, and whose list holds
-/// both, names the subclass with `list_subtypes = [path::To::Subtype]`; without a declaration the
-/// type keeps the trait's default.
+/// both, names the subclass with `list_subtypes = [path::To::Subtype]`. A subtype contributes its
+/// own declared identity (not its own `list_subtypes`), so it must carry a declaration itself;
+/// without a declaration the type keeps the trait's default.
 #[proc_macro_derive(XmlWrapper, attributes(sbml_object))]
 pub fn derive_xml_wrapper(item: TokenStream) -> TokenStream {
     let ast: syn::DeriveInput = match syn::parse(item) {
@@ -349,11 +350,14 @@ pub fn derive_xml_wrapper(item: TokenStream) -> TokenStream {
                 Ok(identity) => {
                     identity_impl = identity;
                     // A type with a declared identity reads as a list item exactly the elements of
-                    // that identity, and those of the subtypes it names.
+                    // that identity, and those of the declared identities of the subtypes it
+                    // names. A subtype is asked through `SbmlObject`, not through its own
+                    // `is_list_item`: a type without a declaration has no `SbmlObject`, so naming
+                    // one is a compile error rather than a list that accepts any element.
                     list_item = quote! {
                         fn is_list_item(element: &#library::xml::XmlElement) -> bool {
                             <Self as #library::xml::SbmlObject>::matches_list_item(element)
-                                #(|| <#subtypes as #library::xml::XmlWrapper>::is_list_item(element))*
+                                #(|| <#subtypes as #library::xml::SbmlObject>::matches_list_item(element))*
                         }
                     };
                 }

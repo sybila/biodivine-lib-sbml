@@ -84,9 +84,16 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// Every read, count and position of the list goes through this, so a child that is not an
     /// item - the `notes` or `annotation` of the list itself, or an element of another class -
     /// is never handed out as one and does not shift the position of the items around it.
-    fn items(&self) -> Vec<XmlElement> {
+    ///
+    /// The items are filtered lazily: counting and indexing stop at what they need and never
+    /// collect the items themselves (the DOM hands out the child handles of one element at once).
+    fn items(&self) -> impl Iterator<Item = XmlElement> {
         self.element
-            .child_elements_filtered(|it| Type::is_list_item(it))
+            .element()
+            .child_elements()
+            .into_iter()
+            .map(XmlElement::new)
+            .filter(|it| Type::is_list_item(it))
     }
 
     /// Map the position of an item to the position of its node among all the children of the
@@ -121,7 +128,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// Get the element of this list at the position specified by `index`, or `None`
     /// if such position does not exist.
     pub fn get_checked(&self, index: usize) -> Option<Type> {
-        self.items().into_iter().nth(index).map(Type::from)
+        self.items().nth(index).map(Type::from)
     }
 
     /// Insert a new element into the list at the given position.
@@ -156,7 +163,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
     ///
     /// Panics if `index >= len`.
     pub fn remove(&self, index: usize) -> Type {
-        let Some(element) = self.items().into_iter().nth(index) else {
+        let Some(element) = self.items().nth(index) else {
             panic!("Item at position {index} does not exist.");
         };
         element.element().detach();
@@ -203,7 +210,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// the items as well reads them through [`XmlList::iter`] or [`XmlList::as_vec`], which walk
     /// the children only once.
     pub fn len(&self) -> usize {
-        self.items().len()
+        self.items().count()
     }
 
     /// Check if the list is empty.
@@ -213,7 +220,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
 
     /// A vector of all the elements contained in the list, in order.
     pub fn as_vec(&self) -> Vec<Type> {
-        self.items().into_iter().map(Type::from).collect()
+        self.items().map(Type::from).collect()
     }
 
     /// An iterator over the elements of the list.
@@ -240,7 +247,7 @@ impl<Type: XmlWrapper> XmlList<Type> {
     /// type. The construction lives here so that the two entry points cannot drift.
     fn concrete_iter(&self) -> XmlListIterator<'_, Type> {
         XmlListIterator {
-            elements: self.items().into_iter(),
+            elements: self.items().collect::<Vec<_>>().into_iter(),
             _marker: PhantomData,
         }
     }
