@@ -32,7 +32,9 @@
 //! the model, not an object of it). A `<localParameter>` is a parameter of a kinetic law, not of the
 //! model, so it is not in the parameter map, and neither is an element named `parameter` in a
 //! package namespace: the map holds the model's core-namespace parameters only, which is what rule
-//! `dyn-20508` means by "an SBML parameter".
+//! `dyn-20508` means by "an SBML parameter". The object map is a different question and carries it:
+//! a local parameter is an object of the model's reactions' kinetic laws, and rules 10215 and
+//! 10216 ask about it under its own class.
 //!
 //! The walk also leaves out the content of an `annotation` and of a `notes`
 //! ([`XmlElement::is_free_form_payload`]). Those two subobjects hold XML of some other vocabulary,
