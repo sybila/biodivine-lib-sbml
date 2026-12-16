@@ -463,10 +463,12 @@ def test_code_files(crate: Path) -> set[Path]:
 
 
 # The files under `src/` whose rule ids are *names* and not checks: the rule table registers an id,
-# and the table of published versions records which rules a version's appendix withdraws. A rule
+# the table of published versions records which rules a version's appendix withdraws, and the
+# recommended profile's exclusion constant names the ids a run leaves out (most of them rules the
+# crate does not check yet, and the constant states the intent for all of them in one place). A rule
 # that occurs only in one of them is a rule this crate does not check, so counting the occurrence
 # would report it as `partial` - see `load_source_rules`.
-NAME_ONLY_TABLES = frozenset({"rules.rs", "packages.rs"})
+NAME_ONLY_TABLES = frozenset({"rules.rs", "packages.rs", "profile.rs"})
 
 
 def load_source_rules(crate: Path) -> set[str]:
@@ -480,14 +482,17 @@ def load_source_rules(crate: Path) -> set[str]:
     check reads the sources the same way and for the same reason, so the two share one
     implementation of the inline filter.
 
-    The two tables that only *name* rule ids are skipped as well:
-    `src/validation/rules.rs`, whose `RuleDescriptor` rows are a *registration* (they state the kind
-    and severity of an id) and not a check - counting them made the two ids whose only occurrence was
-    their descriptor row (`20406`, `fbc-20302`) read as `partial` although no check of this crate can
-    emit either - and `src/constants/packages.rs`, whose withdrawal table names the rules a package
-    version's appendix leaves out (`comp-10311`, `fbc-20202`, `fbc-20203`, `fbc-20302` occur nowhere
-    else). With the two skipped, `partial` means "a check or a table a check consults names the id,
-    but the rule is not declared in `validated-rules.txt`".
+    The tables that only *name* rule ids are skipped as well
+    ([`NAME_ONLY_TABLES`](#)): `src/validation/rules.rs`, whose `RuleDescriptor` rows are a
+    *registration* (they state the kind, the category and the severity of an id) and not a check -
+    counting them made the two ids whose only occurrence was their descriptor row (`20406`,
+    `fbc-20302`) read as `partial` although no check of this crate can emit either -
+    `src/constants/packages.rs`, whose withdrawal table names the rules a package version's
+    appendix leaves out (`comp-10311`, `fbc-20202`, `fbc-20203`, `fbc-20302` occur nowhere else),
+    and `src/validation/profile.rs`, whose recommended-profile constant names the seven
+    undeclared-unit ids a run leaves out (six of them rules no check emits yet). With the tables
+    skipped, `partial` means "a check or a table a check consults names the id, but the rule is not
+    declared in `validated-rules.txt`".
     """
 
     tests = test_code_files(crate)
