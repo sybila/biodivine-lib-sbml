@@ -344,7 +344,7 @@ pub(crate) fn is_package_element(element: &XmlElement, package: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::xml::XmlElement;
 
@@ -584,6 +584,13 @@ mod tests {
                     reason,
                 })
             })
+    }
+
+    /// The ids of the rules that the released appendix of their package no longer states.
+    pub(crate) fn struck_rules() -> impl Iterator<Item = &'static str> {
+        rule_list_exceptions()
+            .filter(|it| it.state == ExceptionState::Struck)
+            .map(|it| it.id)
     }
 
     /// The rule table, the comparison set and the module pages agree, for every package.

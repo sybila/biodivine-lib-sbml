@@ -4,6 +4,7 @@
 //! page, the core sentence of `README.md` and its package table. Each expected text is built here
 //! from the files that own the numbers - the coverage matrix, the rule table and
 //! `validated-rules.txt` - and has to occur in the document.
+use crate::validation::tests::struck_rules;
 use crate::RuleSet;
 
 const PAGE: &str = include_str!("../../docs/design/package-coverage.md");
@@ -35,26 +36,37 @@ const PUBLISHED_PACKAGES: &[(&str, Option<&str>, &str)] = &[
 /// 10201, and `distrib-10205` widens core rule 10205.
 const CHECKED_UNDER_ANOTHER_ID: &[(&str, usize)] = &[("arrays", 1), ("distrib", 1)];
 
-/// The rules a package's appendix prints only inside a comment. The matrix and the page count them,
-/// and `README.md`, which counts released rules, does not.
-const COMMENTED_OUT: &[(&str, usize)] = &[("multi", 5)];
+/// The row of FBC Version 3, which has no schema to count and is therefore not in the matrix.
+const FBC_VERSION_3: &str = "| [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 \
+                             | 0 | 0 | 0 | nothing to count |";
 
-fn count_of(table: &[(&str, usize)], package: &str) -> usize {
-    table
-        .iter()
-        .find(|(name, _)| *name == package)
-        .map_or(0, |(_, count)| *count)
+/// One row of the matrix, with the cells the checks read.
+struct MatrixRow {
+    rule: &'static str,
+    kind: &'static str,
+    status: &'static str,
 }
 
-/// The `(kind, status)` pairs of the matrix rows of one level, version and package.
-fn matrix_rows(level: &str, version: &str, package: &str) -> Vec<(&'static str, &'static str)> {
+/// The matrix rows of one level, version and package.
+fn matrix_rows(level: &str, version: &str, package: &str) -> Vec<MatrixRow> {
     assert!(MATRIX.starts_with("level,version,package,rule_id,kind,status,"));
-    MATRIX
-        .lines()
-        .map(|line| line.split(',').collect::<Vec<_>>())
-        .filter(|cells| cells[..3] == [level, version, package])
-        .map(|cells| (cells[4], cells[5]))
-        .collect()
+    let mut rows = Vec::new();
+    for (index, line) in MATRIX.lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cells = line.split(',').collect::<Vec<_>>();
+        let [in_level, in_version, in_package, rule, kind, status, ..] = cells[..] else {
+            panic!(
+                "spec-coverage/rules.csv:{}: too few cells: `{line}`",
+                index + 1
+            );
+        };
+        if [in_level, in_version, in_package] == [level, version, package] {
+            rows.push(MatrixRow { rule, kind, status });
+        }
+    }
+    rows
 }
 
 /// The number of `ids` that belong to `package`.
@@ -68,7 +80,7 @@ fn reported_rules(package: &str) -> usize {
 }
 
 /// The page has the expected row and a section for every published package, and no other row except
-/// the one of FBC Version 3, which has no schema to count.
+/// [`FBC_VERSION_3`].
 #[test]
 fn the_page_numbers_are_the_crate_numbers() {
     let modelled = crate::constants::namespaces::modelled_package_prefixes();
@@ -80,7 +92,10 @@ fn the_page_numbers_are_the_crate_numbers() {
         let rules = matrix_rows("3", "1", package).len();
         let reported = reported_rules(package);
         let compared = ids_of(package, COMPARED.lines());
-        let elsewhere = count_of(CHECKED_UNDER_ANOTHER_ID, package);
+        let elsewhere = CHECKED_UNDER_ANOTHER_ID
+            .iter()
+            .find(|(name, _)| name == package)
+            .map_or(0, |(_, count)| *count);
         let unchecked = rules - reported - elsewhere;
         let row = format!(
             "| [{package}](#package-{package}) | {typed} | {rules} | {reported} | {compared} | \
@@ -96,8 +111,17 @@ fn the_page_numbers_are_the_crate_numbers() {
             "the package coverage page has no section `{heading}`"
         );
     }
+    assert!(
+        PAGE.lines().any(|line| line == FBC_VERSION_3),
+        "the package coverage page has no row `{FBC_VERSION_3}`"
+    );
+    // Every expected row is there, so the number of rows tells whether there is another one.
     let rows = PAGE.lines().filter(|it| it.starts_with("| [")).count();
-    assert_eq!(rows, PUBLISHED_PACKAGES.len() + 1);
+    assert_eq!(
+        rows,
+        PUBLISHED_PACKAGES.len() + 1,
+        "the package coverage page has a row that is not checked"
+    );
     for package in modelled {
         assert!(
             PUBLISHED_PACKAGES.iter().any(|(it, ..)| *it == package),
@@ -110,9 +134,9 @@ fn the_page_numbers_are_the_crate_numbers() {
 fn the_readme_numbers_are_the_crate_numbers() {
     let readme = README.split_whitespace().collect::<Vec<_>>().join(" ");
     let core = matrix_rows("3", "2", "core");
-    let validation = core.iter().filter(|(kind, _)| *kind == "validation");
+    let validation = core.iter().filter(|row| row.kind == "validation");
     let total = validation.clone().count();
-    let implemented = validation.filter(|(_, it)| *it == "implemented").count();
+    let implemented = validation.filter(|row| row.status == "implemented").count();
     let sentence = format!(
         "{implemented} of the {total} Level 3 Version 2 core rules of kind `validation` are \
          `implemented` in `spec-coverage/rules.csv` and {} are not",
@@ -123,10 +147,26 @@ fn the_readme_numbers_are_the_crate_numbers() {
     for (package, module, _) in PUBLISHED_PACKAGES {
         let Some(module) = module else { continue };
         let reported = reported_rules(package);
-        let rules = matrix_rows("3", "1", package).len() - count_of(COMMENTED_OUT, package);
+        // The matrix also counts the rules that the appendix only prints inside a comment, and the
+        // README does not.
+        let rows = matrix_rows("3", "1", package);
+        let commented_out = struck_rules()
+            .filter(|id| rows.iter().any(|row| row.rule == *id))
+            .collect::<Vec<_>>();
+        let rules = rows.len() - commented_out.len();
         let ratio = format!("`{module}`: {reported} of its {rules} rules");
-        assert!(readme.contains(&ratio), "README.md: `{ratio}`");
+        assert!(
+            readme.contains(&ratio),
+            "README.md: `{ratio}` (not counting the commented-out rules {commented_out:?})"
+        );
     }
+    // Every expected ratio is there, so their number tells whether there is another one.
+    let typed = PUBLISHED_PACKAGES.iter().filter(|it| it.1.is_some());
+    assert_eq!(
+        readme.matches(" of its ").count(),
+        typed.count(),
+        "README.md prints a ratio that is not checked"
+    );
 }
 
 /// The `unmodelled-package` lint names the published packages that the crate does not type.
