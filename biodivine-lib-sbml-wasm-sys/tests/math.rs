@@ -155,10 +155,16 @@ fn a_node_of_another_document_is_refused_not_trapped() {
     let before = document.to_xml_string().unwrap();
     let foreign = MathNode::parse_infix(&other, "x + 1").unwrap();
     for failure in [
-        math.set_expression(&foreign).err().expect("a foreign expression fails"),
+        math.set_expression(&foreign)
+            .err()
+            .expect("a foreign expression fails"),
         math.push(&foreign).err().expect("a foreign push fails"),
     ] {
-        assert!(failure.message.contains("another document"), "{}", failure.message);
+        assert!(
+            failure.message.contains("another document"),
+            "{}",
+            failure.message
+        );
     }
     assert_eq!(document.to_xml_string().unwrap(), before);
     // A node of the same document is accepted.

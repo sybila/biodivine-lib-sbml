@@ -170,16 +170,23 @@ fn a_real_element_dispatches_to_its_typed_class() {
             .map(|it| it.is_function())
             .unwrap_or(false)
     };
-    assert!(has("getCompartment"), "the typed instance carries the core `Species` methods");
-    assert!(!has("getCharge"), "the typed instance is not the `FbcSpecies` view");
+    assert!(
+        has("getCompartment"),
+        "the typed instance carries the core `Species` methods"
+    );
+    assert!(
+        !has("getCharge"),
+        "the typed instance is not the `FbcSpecies` view"
+    );
     // The identity surface agrees with the dispatch.
     assert_eq!(
         dispatch_class(&element.rust().unwrap()).as_deref(),
         Some("Species")
     );
     // The view stays one cast away.
-    let view = biodivine_lib_sbml_wasm_sys::generated::constraint::FbcSpecies::cast_from_super(&species)
-        .expect("a species of an fbc document casts to its fbc view");
+    let view =
+        biodivine_lib_sbml_wasm_sys::generated::constraint::FbcSpecies::cast_from_super(&species)
+            .expect("a species of an fbc document casts to its fbc view");
     assert!(view.get_charge().is_ok());
     assert!(species.is_element().expect("the identity check runs"));
     // `dispatch` wraps the same element the class the dispatch names.

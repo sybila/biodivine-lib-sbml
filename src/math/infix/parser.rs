@@ -620,8 +620,7 @@ impl<'a, 'b> Parser<'a, 'b> {
                 return Err(vec![InfixError {
                     start: token.start,
                     end: token.end,
-                    message: "`^` does not chain; write `a ^ (b ^ c)` or `(a ^ b) ^ c`"
-                        .to_string(),
+                    message: "`^` does not chain; write `a ^ (b ^ c)` or `(a ^ b) ^ c`".to_string(),
                 }]);
             }
         }

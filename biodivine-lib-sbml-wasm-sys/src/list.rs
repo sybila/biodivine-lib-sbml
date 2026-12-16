@@ -24,9 +24,9 @@
 macro_rules! sbml_wasm_list {
     ($list:ident, $rust:ty, $js:ident) => {
         #[doc = concat!(
-            "A `<listOf..>` container of `", stringify!($js), "` items, as a typed list: ",
-            "indexed reads, insertion, removal and iteration that fail instead of trapping."
-        )]
+                    "A `<listOf..>` container of `", stringify!($js), "` items, as a typed list: ",
+                    "indexed reads, insertion, removal and iteration that fail instead of trapping."
+                )]
         #[wasm_bindgen::prelude::wasm_bindgen]
         pub struct $list {
             inner: Option<biodivine_lib_sbml::xml::XmlList<$rust>>,
@@ -80,9 +80,7 @@ macro_rules! sbml_wasm_list {
                     }
                     None => parent.append_child_checked(child),
                 }
-                .map_err(|error| {
-                    $crate::error::ValueFailure::refused(stringify!($list), error)
-                })
+                .map_err(|error| $crate::error::ValueFailure::refused(stringify!($list), error))
             }
         }
 

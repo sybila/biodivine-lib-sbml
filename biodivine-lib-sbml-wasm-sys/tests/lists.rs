@@ -83,9 +83,15 @@ fn pop_on_an_empty_list_fails() {
     )
     .expect("the document reads");
     let model = document.model().unwrap().expect("the model reads");
-    let species_list = model.get_species_list().unwrap().expect("the list is present");
+    let species_list = model
+        .get_species_list()
+        .unwrap()
+        .expect("the list is present");
     assert_eq!(species_list.length().unwrap(), 0);
-    let failure = species_list.pop().err().expect("popping an empty list fails");
+    let failure = species_list
+        .pop()
+        .err()
+        .expect("popping an empty list fails");
     assert!(
         failure.message.contains("empty"),
         "the failure says the list is empty: {}",
@@ -102,7 +108,13 @@ fn an_item_of_another_document_is_refused_not_trapped() {
     // DOM refuses to attach a node of another document, and the list turns that into a failure.
     let mut document = SbmlDocument::read(CHOLESTEROL).unwrap();
     let mut other = SbmlDocument::read(CHOLESTEROL).unwrap();
-    let species_list = document.model().unwrap().unwrap().get_species_list().unwrap().unwrap();
+    let species_list = document
+        .model()
+        .unwrap()
+        .unwrap()
+        .get_species_list()
+        .unwrap()
+        .unwrap();
     let foreign = other
         .model()
         .unwrap()
@@ -114,11 +126,25 @@ fn an_item_of_another_document_is_refused_not_trapped() {
         .unwrap();
     let before = document.to_xml_string().unwrap();
     for failure in [
-        species_list.push(&foreign).err().expect("a foreign push fails"),
-        species_list.insert(0, &foreign).err().expect("a foreign insert fails"),
+        species_list
+            .push(&foreign)
+            .err()
+            .expect("a foreign push fails"),
+        species_list
+            .insert(0, &foreign)
+            .err()
+            .expect("a foreign insert fails"),
     ] {
-        assert!(failure.message.contains("SpeciesList"), "{}", failure.message);
-        assert!(failure.message.contains("different document"), "{}", failure.message);
+        assert!(
+            failure.message.contains("SpeciesList"),
+            "{}",
+            failure.message
+        );
+        assert!(
+            failure.message.contains("different document"),
+            "{}",
+            failure.message
+        );
     }
     // Neither document changed.
     assert_eq!(document.to_xml_string().unwrap(), before);
@@ -131,14 +157,25 @@ fn an_item_of_another_document_is_refused_not_trapped() {
 fn pushing_an_item_of_the_same_list_moves_it() {
     // An item already in the list is moved, not duplicated: the length stays.
     let mut document = SbmlDocument::read(CHOLESTEROL).unwrap();
-    let species_list = document.model().unwrap().unwrap().get_species_list().unwrap().unwrap();
+    let species_list = document
+        .model()
+        .unwrap()
+        .unwrap()
+        .get_species_list()
+        .unwrap()
+        .unwrap();
     let length = species_list.length().unwrap();
     let first = species_list.get(0).unwrap();
     let id = first.get_id().unwrap().as_string();
     species_list.push(&first).unwrap();
     assert_eq!(species_list.length().unwrap(), length);
     assert_eq!(
-        species_list.get(length - 1).unwrap().get_id().unwrap().as_string(),
+        species_list
+            .get(length - 1)
+            .unwrap()
+            .get_id()
+            .unwrap()
+            .as_string(),
         id
     );
     document.free();

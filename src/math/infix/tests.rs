@@ -816,13 +816,22 @@ fn the_logical_families_round_trip() {
             MathNode::apply(doc.clone(), MathOperator::Implies, [a(), b()]),
             "implies(a, b)",
         ),
-        (MathNode::apply(doc.clone(), MathOperator::And, [a()]), "and(a)"),
-        (MathNode::apply(doc.clone(), MathOperator::Xor, [a()]), "xor(a)"),
+        (
+            MathNode::apply(doc.clone(), MathOperator::And, [a()]),
+            "and(a)",
+        ),
+        (
+            MathNode::apply(doc.clone(), MathOperator::Xor, [a()]),
+            "xor(a)",
+        ),
     ];
     for (node, text) in cases {
         let printed = print(&node);
         assert_eq!(printed.text(), text);
-        assert!(printed.is_losslessly_editable(), "`{text}` must be lossless");
+        assert!(
+            printed.is_losslessly_editable(),
+            "`{text}` must be lossless"
+        );
         assert!(equivalent(&node, &formula(text)));
     }
 }
@@ -878,7 +887,10 @@ fn the_constants_and_symbols_round_trip() {
     let delay = MathNode::apply_with(
         doc.clone(),
         MathNode::csymbol(doc.clone(), MathSymbol::Delay, "delay"),
-        [MathNode::ci(doc.clone(), "x"), MathNode::ci(doc.clone(), "tau")],
+        [
+            MathNode::ci(doc.clone(), "x"),
+            MathNode::ci(doc.clone(), "tau"),
+        ],
     );
     assert_eq!(print(&delay).text(), "delay(x, tau)");
     assert!(equivalent(&delay, &formula("delay(x, tau)")));
@@ -968,7 +980,10 @@ fn the_number_families_round_trip() {
         let printed = print(&node);
         assert_eq!(printed.text(), text);
         assert!(printed.is_losslessly_editable());
-        assert!(equivalent(&node, &formula(text)), "`{text}` must round-trip");
+        assert!(
+            equivalent(&node, &formula(text)),
+            "`{text}` must round-trip"
+        );
     }
 }
 
@@ -1169,7 +1184,6 @@ fn every_formula_of_test_inputs_round_trips_or_is_flagged() {
         (235, 226, 9),
         "the fixture census moved: {totals:?}"
     );
-
 }
 
 /// The same classification over every document of the SBML syntactic test suite (`./syntactic`),
