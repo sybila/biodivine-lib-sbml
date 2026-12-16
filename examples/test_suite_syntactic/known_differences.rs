@@ -425,4 +425,25 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "spatial-20602/spatial-20602-fail-01-01-sev2-l3v1.xml",
         ],
     },
+    KnownDifferenceGroup {
+        rule: "20611",
+        direction: DifferenceDirection::Reported,
+        reason: "The kinetic law of each of these documents declares a local parameter whose `units` attribute names no unit definition and no predefined unit, which rule 10313 reports; the same document also puts a constant, non-boundary species in a reactant, which rule 20611 forbids, and the crate reports both. libSBML reports the unit reference and checks nothing else of the document - a document of the same shape with an added 20609 violation also comes out of it with the unit report only - so its silence about 20611 is an artifact of where it stops, not a reading of the rule. The specification text states 20611 unconditionally and decides (task document section 5).",
+        documents: &[
+            "10313/10313-fail-01-11-sev2-l3v1.xml",
+            "10313/10313-fail-01-12-sev2-l3v2.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "21173",
+        direction: DifferenceDirection::Missed,
+        reason: "The local parameter of this document collides with the `species` attribute of a `<modifierSpeciesReference>`, and the suite expects 21173. The rule text says `any SpeciesReference`, and a ModifierSpeciesReference is a class of its own in the specification's object model - the specification names both classes side by side wherever both are meant (rules 21111 and 21121 are the examples) - so the check reads the reactants and the products only, and the text decides (task document section 5).",
+        documents: &["21173/21173-fail-01-03-sev2-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "21173",
+        direction: DifferenceDirection::Missed,
+        reason: "Rule 21173 is stated by Level 3 Version 2 alone, and the check applies only to the version whose text states it; the suite expects the rule on this Level 3 Version 1 document at Warning severity (the reference implementation reports a rule of another version as a warning, which the rule table's one severity per id cannot express). The expectation lists 21173 and libSBML's own shadowing warning 81121; the crate reports neither, by design.",
+        documents: &["21173/21173-fail-01-04-sev1-l3v1.xml"],
+    },
 ];

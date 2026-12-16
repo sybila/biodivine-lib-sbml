@@ -3,7 +3,8 @@ use crate::constants::namespaces::NS_FBC;
 use crate::constraint::FbcReaction;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, reference_rules, validate_list_of_objects, SbmlValidable,
+    apply_rule_10311, apply_rule_10313, reference_rules, uniqueness, validate_list_of_objects,
+    SbmlValidable,
 };
 use crate::core::{
     KineticLaw, LocalParameter, MetaId, ModifierSpeciesReference, Reaction, SBase, SId,
@@ -27,9 +28,13 @@ impl SbmlValidable for Reaction {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
         // Rule 21107: the optional compartment attribute must name a compartment of the model.
+        // Rules 21121 and 21173 read the reaction's own lists and, for 21121, the index of the
+        // model the walk registered.
         crate::validation::with_model_index_of(self.xml_element(), |index| {
             reference_rules::apply_rule_21107(self, index, issues);
+            uniqueness::apply_rule_21121(self, index, issues);
         });
+        uniqueness::apply_rule_21173(self, issues);
         if let Some(list_of_reactants) = self.reactants().get() {
             validate_list_of_objects(&list_of_reactants, issues, identifiers, meta_ids, check)?;
         }

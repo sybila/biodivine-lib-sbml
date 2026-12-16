@@ -1,7 +1,8 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, reference_rules, validate_list_of_objects, SbmlValidable,
+    apply_rule_10311, apply_rule_10313, reference_rules, uniqueness, validate_list_of_objects,
+    SbmlValidable,
 };
 use crate::core::{AbstractRule, MetaId, Model, SId, UnitDefinition};
 use crate::xml::{
@@ -40,6 +41,15 @@ impl SbmlValidable for Model {
 
         self.apply_rule_10311(xml_element, issues);
         self.apply_rule_10313(xml_element, issues);
+
+        // The uniqueness family of the model: a species determined by both a reaction and a
+        // rule (20610), a reference to a constant non-boundary species (20611), one initial
+        // assignment per identifier (20802) and an initial assignment competing with an
+        // assignment rule (20803). Each reads the typed lists of the model in one pass.
+        uniqueness::apply_rule_20610(self, issues);
+        uniqueness::apply_rule_20611(self, issues);
+        uniqueness::apply_rule_20802(self, issues);
+        uniqueness::apply_rule_20803(self, issues);
 
         if let Some(list_of_function_definition) = self.function_definitions().get() {
             validate_list_of_objects(
