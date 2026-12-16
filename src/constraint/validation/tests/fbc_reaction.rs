@@ -1,20 +1,10 @@
 use crate::Sbml;
 
-#[test]
-fn check_fbc_20716() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/strict_model.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "fbc-20716")
-}
-
 /// Rule fbc-20716 is about an initial assignment that *targets* a species reference, which an
 /// initial assignment does by the reference's `id` (`symbol` attribute) and not by the species the
 /// reference points at. The fixture's reactant carries `id="the_reference"` and one initial
 /// assignment names exactly that; the other targets the species `A`, which the core permits and
-/// this rule is not about. The test above pins that the targeting one is reported; this one pins
+/// this rule is not about. The fixture table of the parent module pins that the targeting one is reported; this one pins
 /// that the species-targeting one is not what the rule asks about.
 #[test]
 fn a_reference_is_targeted_by_its_id_and_not_by_the_species_it_points_at() {
@@ -108,83 +98,6 @@ fn a_flux_bound_must_resolve_to_a_parameter_of_the_enclosing_model() {
         issues.iter().any(|issue| issue.rule() == "fbc-20708"),
         "{issues:#?}"
     );
-}
-
-#[test]
-fn check_fbc_20705() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20705.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(
-        issues.first().expect("the report is not empty").rule(),
-        "fbc-20705",
-        "{issues:#?}"
-    )
-}
-
-#[test]
-fn check_fbc_20707() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20707.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "fbc-20707")
-}
-#[test]
-fn check_fbc_20708() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20708.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "fbc-20708")
-}
-#[test]
-fn check_fbc_20709() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20709.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "fbc-20709")
-}
-#[test]
-fn check_fbc_207011() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20711.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "fbc-20711")
-}
-#[test]
-fn check_fbc_207012() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20712.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "fbc-20712")
-}
-#[test]
-fn check_fbc_207013() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20713.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "fbc-20713")
-}
-#[test]
-fn check_fbc_207010() {
-    let doc = Sbml::read_path("test-inputs/test-fbc/test_fbc_20710.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "fbc-20710")
 }
 
 #[test]

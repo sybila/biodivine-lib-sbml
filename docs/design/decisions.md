@@ -661,8 +661,7 @@ there is a policy rather than an accident:
   attribute or the wrong element fails `cargo test` rather than misleading a reader.
 
 The scans that keep the declarations honest - the identity scan, the element-name scan and the
-doc-sentence scan - each assert that they saw the sites they must see (the identity scan against
-the crate's own table, the others against numbers pinned in the test), so none passes vacuously.
+doc-sentence scan - each fail when they find nothing to compare, so none passes vacuously.
 
 ## M7 - What the tests are for
 
