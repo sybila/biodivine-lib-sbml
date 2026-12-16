@@ -302,7 +302,9 @@ impl<T: XmlPropertyType> std::fmt::Debug for RequiredSbmlProperty<'_, T> {
 #[cfg(test)]
 mod tests {
     use crate::core::{sbase::sid, SBase};
-    use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlProperty, XmlWrapper};
+    use crate::xml::{
+        OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlProperty, XmlWrapper,
+    };
     use crate::Sbml;
 
     /// An optional property reads, clears and rewrites the attribute behind it: `is_set`, `get`,
@@ -340,5 +342,23 @@ mod tests {
             format!("{property:?}"),
             "OptionalSbmlProperty(SbmlProperty { element: \"model\", name: \"id\", .. })"
         );
+    }
+
+    /// A required property of an attribute that Level 2 makes optional answers with the default of
+    /// the specification, so reading a valid document does not panic.
+    #[test]
+    fn a_required_property_reads_the_level_2_default() {
+        let document = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4"><model>
+               <listOfCompartments><compartment id="c"/></listOfCompartments>
+               <listOfSpecies><species id="s" compartment="c"/></listOfSpecies>
+               </model></sbml>"#,
+        )
+        .unwrap();
+        let model = document.model().get().unwrap();
+        let species = model.species().get().unwrap().get(0);
+        assert_eq!(species.constant().get_checked(), Ok(None));
+        assert!(!species.constant().get());
+        assert!(model.compartments().get().unwrap().get(0).constant().get());
     }
 }
