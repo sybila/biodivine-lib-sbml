@@ -13,13 +13,13 @@
 //! 5.1, rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
 use crate::error::ValueFailure;
+use crate::generated::arrays::ChangedMathList;
+use crate::generated::arrays::DimensionList;
+use crate::generated::arrays::IndexList;
+use crate::generated::arrays::ReplacedElementList;
+use crate::generated::arrays::UncertaintyList;
 use crate::generated::comp::ReplacedBy;
 use crate::generated::math_elements::Math;
-use crate::generated::qual::ChangedMathList;
-use crate::generated::qual::DimensionList;
-use crate::generated::qual::IndexList;
-use crate::generated::qual::ReplacedElementList;
-use crate::generated::qual::UncertaintyList;
 use wasm_bindgen::prelude::*;
 
 /// The `&#60;distrib:distribInput&#62;` element: one input of a distribution drawn from a function definition.

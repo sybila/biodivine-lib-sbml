@@ -14,13 +14,10 @@
 
 use crate::error::ValueFailure;
 use crate::generated::comp::ReplacedBy;
+use crate::generated::comp::ReplacedElement;
 use crate::generated::distrib::Uncertainty;
 use crate::generated::math_elements::Math;
-use crate::generated::qual::ChangedMathList;
-use crate::generated::qual::DimensionList;
-use crate::generated::qual::IndexList;
-use crate::generated::qual::ReplacedElementList;
-use crate::generated::qual::UncertaintyList;
+use crate::generated::req::ChangedMath;
 use wasm_bindgen::prelude::*;
 
 /// The `&#60;arrays:dimension&#62;` element: one axis of an arrayed object, and the parameter that says how long it is.
@@ -336,3 +333,29 @@ impl Index {
 }
 
 crate::sbml_wasm_inherited!(Index, biodivine_lib_sbml::arrays::Index; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+
+crate::sbml_wasm_list!(
+    ChangedMathList,
+    biodivine_lib_sbml::req::ChangedMath,
+    ChangedMath
+);
+
+crate::sbml_wasm_list!(
+    DimensionList,
+    biodivine_lib_sbml::arrays::Dimension,
+    Dimension
+);
+
+crate::sbml_wasm_list!(IndexList, biodivine_lib_sbml::arrays::Index, Index);
+
+crate::sbml_wasm_list!(
+    ReplacedElementList,
+    biodivine_lib_sbml::comp::ReplacedElement,
+    ReplacedElement
+);
+
+crate::sbml_wasm_list!(
+    UncertaintyList,
+    biodivine_lib_sbml::distrib::Uncertainty,
+    Uncertainty
+);

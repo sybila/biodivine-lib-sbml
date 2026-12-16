@@ -13,6 +13,11 @@
 //! 5.1, rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
 use crate::error::ValueFailure;
+use crate::generated::arrays::ChangedMathList;
+use crate::generated::arrays::DimensionList;
+use crate::generated::arrays::IndexList;
+use crate::generated::arrays::ReplacedElementList;
+use crate::generated::arrays::UncertaintyList;
 use crate::generated::comp::Port;
 use crate::generated::comp::ReplacedBy;
 use crate::generated::comp::Submodel;
@@ -28,13 +33,8 @@ use crate::generated::multi::CompartmentReference;
 use crate::generated::multi::OutwardBindingSite;
 use crate::generated::multi::SpeciesType;
 use crate::generated::multi::SpeciesTypeComponentMapInProduct;
-use crate::generated::qual::ChangedMathList;
-use crate::generated::qual::DimensionList;
-use crate::generated::qual::IndexList;
 use crate::generated::qual::QualitativeSpecies;
-use crate::generated::qual::ReplacedElementList;
 use crate::generated::qual::Transition;
-use crate::generated::qual::UncertaintyList;
 use crate::generated::r#dyn::DynElement;
 use crate::generated::r#dyn::SpatialComponent;
 use wasm_bindgen::prelude::*;

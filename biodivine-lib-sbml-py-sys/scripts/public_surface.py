@@ -231,7 +231,8 @@ STANDARD_TRAITS = {
 def parse_sidebar(doc_root: str) -> list[Item]:
     """Every module item, from the `sidebar-items.js` file of every module directory."""
     items: list[Item] = []
-    for directory, _dirs, files in os.walk(doc_root):
+    for directory, dirs, files in os.walk(doc_root):
+        dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
         if "sidebar-items.js" not in files:
             continue
         if os.path.basename(directory) == "src" or f"{os.sep}src{os.sep}" in directory + os.sep:
@@ -440,7 +441,8 @@ def mark_foreign_reexports(src_root: str, items: list[Item]) -> None:
     """
     imported: dict[str, str] = {}
     pattern = re.compile(r"pub use (biodivine_lib_[a-z_]+)::(\{[^}]*\}|[A-Za-z_0-9]+)", re.S)
-    for directory, _dirs, files in os.walk(src_root):
+    for directory, dirs, files in os.walk(src_root):
+        dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
         for name in files:
             if not name.endswith(".rs"):
                 continue
@@ -474,7 +476,8 @@ def mark_wrapper_types(src_root: str, items: list[Item]) -> None:
     names: set[str] = set()
     declaration = re.compile(r"#\[sbml_object\(")
     struct_after = re.compile(r"pub struct ([A-Za-z_0-9]+)")
-    for directory, _dirs, files in os.walk(src_root):
+    for directory, dirs, files in os.walk(src_root):
+        dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
         for name in files:
             if not name.endswith(".rs"):
                 continue
@@ -538,7 +541,8 @@ def read_inheritance(src_root: str) -> dict[str, str]:
     pattern = re.compile(
         r"impl(?:<[^>]*>)?\s*Xml(?:Named)?Subtype<([A-Za-z_0-9:]+)>\s*for\s+([A-Za-z_0-9]+)"
     )
-    for directory, _dirs, files in os.walk(src_root):
+    for directory, dirs, files in os.walk(src_root):
+        dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
         for name in files:
             if not name.endswith(".rs"):
                 continue
@@ -1851,7 +1855,8 @@ def source_scan(src_root: str) -> dict:
     pattern = re.compile(
         r"^\s*pub (fn|struct|enum|trait|const|type) ", re.MULTILINE
     )
-    for directory, _dirs, files in os.walk(src_root):
+    for directory, dirs, files in os.walk(src_root):
+        dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
         for name in files:
             if not name.endswith(".rs"):
                 continue

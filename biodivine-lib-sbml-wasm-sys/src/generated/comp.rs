@@ -13,13 +13,13 @@
 //! 5.1, rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
 use crate::error::ValueFailure;
+use crate::generated::arrays::ChangedMathList;
+use crate::generated::arrays::DimensionList;
+use crate::generated::arrays::IndexList;
+use crate::generated::arrays::ReplacedElementList;
+use crate::generated::arrays::UncertaintyList;
 use crate::generated::core::Model;
 use crate::generated::distrib::Uncertainty;
-use crate::generated::qual::ChangedMathList;
-use crate::generated::qual::DimensionList;
-use crate::generated::qual::IndexList;
-use crate::generated::qual::ReplacedElementList;
-use crate::generated::qual::UncertaintyList;
 use wasm_bindgen::prelude::*;
 
 /// The `&#60;deletion&#62;` element of the Comp (Hierarchical Model Composition) package specification: an instruction to remove one component of a submodel when the submodel is instantiated.
