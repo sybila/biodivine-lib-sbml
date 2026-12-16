@@ -532,6 +532,17 @@ implemented per item type, is the same trade with more machinery. The type there
 the impl stays blanket, and the reasoning is written down here rather than carried as a TODO in the
 code (register #7).
 
+Because a list is an object, not every child of it is an item. Beside its items a `listOf…` may
+carry the children every object carries (`notes`, `annotation`, and the ones the `SBase`-extending
+packages add), and an invalid document may put an element of another class there. A list therefore
+reads, counts, indexes and removes only the children its item type accepts
+(`XmlWrapper::is_list_item`): a type with a declared identity accepts the elements of that identity
+in any published version of its namespace, plus the subclasses its declaration names with
+`list_subtypes` (a Multi `intraSpeciesReaction` in a `listOfReactions`), and a type without one -
+`XmlElement`, the item type of an untyped payload list - accepts every child but the object
+children. A child that is not an item stays in the document, where validation reports it if it does
+not belong, and a list refuses to insert an element that would not read back as its item.
+
 ## D13 - The crate root is an index, and the container is a module of its own
 
 A library's crate root is the map of the crate: the crate documentation, one `mod` declaration per

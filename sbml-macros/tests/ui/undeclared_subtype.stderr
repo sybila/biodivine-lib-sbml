@@ -1,0 +1,21 @@
+error[E0277]: the trait bound `Undeclared: SbmlObject` is not satisfied
+  --> tests/ui/undeclared_subtype.rs:11:63
+   |
+11 | #[sbml_object(name = "base", namespace = NS, list_subtypes = [Undeclared])]
+   |                                                               ^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `SbmlObject` is not implemented for `Undeclared`
+  --> tests/ui/undeclared_subtype.rs:8:1
+   |
+ 8 | struct Undeclared(XmlElement);
+   | ^^^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `SbmlObject`:
+             AbstractRule
+             AbstractSpeciesFeature
+             AbstractTerm
+             AlgebraicRule
+             AssignmentRule
+             Association
+             Base
+             BindingSiteSpeciesType
+           and $N others

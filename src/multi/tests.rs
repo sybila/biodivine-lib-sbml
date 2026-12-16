@@ -226,7 +226,8 @@ fn a_group_of_states_is_read_from_the_feature_list() {
 ///
 /// This is the negative case of the typed layer: a document that writes an element of the package
 /// namespace with a name no class of the package has must not be shown to a caller as a species
-/// type, because a caller would then read a structure that is not there.
+/// type, because a caller would then read a structure that is not there. The list does not hand it
+/// out as an item at all; the element is still in the document, and validation reports it.
 #[test]
 fn an_unknown_species_type_name_is_not_read_as_a_species_type() {
     let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
@@ -243,18 +244,15 @@ fn an_unknown_species_type_name_is_not_read_as_a_species_type() {
                      </sbml>"#;
     let document = Sbml::read_str(document).expect("The document is well-formed XML.");
     let model = document.model().get().expect("The document has a model");
-    let items = model
+    let list = model
         .species_types()
         .get()
-        .expect("The container is present")
-        .as_vec();
-    assert_eq!(items.len(), 1);
+        .expect("The container is present");
+    assert!(list.is_empty(), "An element of an unknown name is no item.");
+    let children = list.xml_element().child_elements();
+    assert_eq!(children.len(), 1, "The element is still in the document.");
     assert!(
-        !items[0].is_element(),
-        "An element of an unknown name is no species type."
-    );
-    assert!(
-        SpeciesType::try_from_element(items[0].xml_element().clone()).is_none(),
+        SpeciesType::try_from_element(children[0].clone()).is_none(),
         "The checked conversion refuses the element as well."
     );
 

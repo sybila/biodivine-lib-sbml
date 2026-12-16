@@ -68,6 +68,26 @@ use biodivine_lib_xml_dom::Document;
 pub trait XmlWrapper: From<XmlElement> + Into<XmlElement> {
     /// Obtain a reference to the underlying [XmlElement].
     fn xml_element(&self) -> &XmlElement;
+
+    /// Whether `element`, found among the children of a list, is an item of an
+    /// [`XmlList`](crate::xml::XmlList) of this type.
+    ///
+    /// A list reads, counts, indexes and removes only the children this method accepts, so a
+    /// child that is not an item is never handed out as one. An SBML list is an SBML object of its
+    /// own, so beside its items it may carry the children every object may carry - `notes`,
+    /// `annotation`, and the ones packages add to every object (a `comp:listOfReplacedElements`, a
+    /// `req:listOfChangedMaths`, ...) - and those are not items of any list.
+    ///
+    /// The default accepts every child except those, which is the answer for a type that knows
+    /// nothing more about its elements ([XmlElement] itself, the item type of the list of a package
+    /// this crate does not model). A type with a declared identity (`#[sbml_object(..)]`) accepts
+    /// exactly the elements of that identity, in any published version of its namespace
+    /// ([`SbmlObject::matches_list_item`](crate::xml::SbmlObject::matches_list_item)), so an
+    /// element of another class in its list - which validation reports - is not read as an item
+    /// either.
+    fn is_list_item(element: &XmlElement) -> bool {
+        !crate::xml::xml_object::is_object_child(element)
+    }
 }
 
 /// [XmlDefault] extends [XmlWrapper] with the ability to build a "default" value of `Self`
