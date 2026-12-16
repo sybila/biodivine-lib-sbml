@@ -509,11 +509,11 @@ const SPECIES_FEATURE_CHILDREN: &[ChildSlot] = &[list(
     <SpeciesFeatureValue as SbmlObject>::matches_element,
 )];
 
-/// Type-check a document's model and everything the object model knows below it.
+/// Type-check a model of a document and everything the object model knows below it.
 ///
 /// This is the entry of the reporting walk: [`Sbml::type_check`] runs the root's own checks and
-/// hands the `<model>` element here. See the module documentation for what the walk visits and in
-/// what order.
+/// hands the `<model>` element here, and then every `<comp:modelDefinition>`, which is a model too.
+/// See the module documentation for what the walk visits and in what order.
 ///
 /// # Errors
 ///

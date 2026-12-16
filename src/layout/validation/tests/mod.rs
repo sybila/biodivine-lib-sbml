@@ -1,7 +1,5 @@
 mod bounding_box;
 mod curve;
-mod dimensions;
-mod point;
 
 use crate::{Sbml, SbmlIssue};
 
@@ -11,61 +9,29 @@ pub(crate) fn rules_of(issues: &[SbmlIssue]) -> std::collections::BTreeSet<&str>
     issues.iter().map(|issue| issue.rule()).collect()
 }
 
+/// The rules each fixture reports, in the order of the report. A rule that is
+/// reported several times in a row is listed once.
 #[test]
-fn check_empty_list() {
-    let doc = Sbml::read_path("test-inputs/test-layout/empty_list.xml");
-    let issues = doc.unwrap().validate().unwrap();
-
-    // The emptiness rule of the one list a model holds (`layout-20202`), not the generic report
-    // an element without a rule row keeps.
-    assert!(
-        rules_of(&issues).contains("layout-20202"),
-        "expected layout-20202 in {:?}",
-        rules_of(&issues)
-    );
-}
-#[test]
-fn check_layout_20310() {
-    let doc = Sbml::read_path("test-inputs/test-layout/test_20310.xml");
-    let issues = doc.unwrap().validate().unwrap();
-
-    assert!(
-        issues.iter().any(|issue| issue.rule() == "layout-20310"),
-        "expected layout-20310 in {:?}",
-        issues.iter().map(|issue| issue.rule()).collect::<Vec<_>>()
-    );
-}
-
-#[test]
-fn check_layout_20803() {
-    let doc = Sbml::read_path("test-inputs/test-layout/test_20803.xml");
-
-    let issues = doc.unwrap().validate().unwrap();
-
-    assert!(
-        issues.iter().any(|issue| issue.rule() == "layout-20803"),
-        "expected layout-20803 in {:?}",
-        issues.iter().map(|issue| issue.rule()).collect::<Vec<_>>()
-    );
-}
-
-#[test]
-fn check_compartment_glyph() {
-    let doc = Sbml::read_path("test-inputs/test-layout/compartment_glyph_test.xml");
-
-    let issues = doc.unwrap().validate().unwrap();
-
-    assert_eq!(issues.len(), 2);
-    assert_eq!(issues.first().unwrap().rule(), "layout-20509");
-    assert_eq!(issues.get(1).unwrap().rule(), "layout-20508");
-}
-
-#[test]
-fn check_reference_glyph() {
-    let doc = Sbml::read_path("test-inputs/test-layout/reference_glyph_test.xml");
-    let issues = doc.unwrap().validate().unwrap();
-
-    assert!(issues.is_empty());
+fn every_fixture_reports_exactly_its_rules() {
+    for (name, expected) in [
+        ("reference_glyph_test", &[][..]),
+        (
+            "compartment_glyph_test",
+            &["layout-20509", "layout-20508"][..],
+        ),
+        ("empty_list", &["layout-20202"][..]),
+        ("test_20310", &["layout-20310"][..]),
+        ("test_20803", &["layout-20803", "layout-21008"][..]),
+        ("test_21204", &["layout-21204", "not-validated"][..]),
+        ("test_21305", &["layout-21305"][..]),
+        ("test_21703", &["layout-21703", "not-validated"][..]),
+    ] {
+        let path = format!("test-inputs/test-layout/{name}.xml");
+        let issues = Sbml::read_path(&path).unwrap().validate().unwrap();
+        let mut rules: Vec<&str> = issues.iter().map(|issue| issue.rule()).collect();
+        rules.dedup();
+        assert_eq!(rules, expected, "{name}: {issues:#?}");
+    }
 }
 
 /// A glyph's references are reported under the rules of the glyph's own class, not the class the

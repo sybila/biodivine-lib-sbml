@@ -18,12 +18,11 @@
 //!    and why.
 //!  * Validation of the specification rules this crate implements - the numbered rules of the SBML
 //!    specification, as distinct from this library's own lints - under the specification's own rule
-//!    ids: 136 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
-//!    `spec-coverage/rules.csv` and 53 are not, and [rule coverage](documentation::rule_coverage)
-//!    lists every rule with the gap named. Only rules of that kind are checked; the standard's
-//!    `consistency` and `modeling` rules are not, and neither is a rule the page lists as missing.
-//!    A document that declares `render` or `spatial` is reported once with the `unmodelled-package`
-//!    lint, because this crate types neither of them.
+//!    ids. [Rule coverage](documentation::rule_coverage) counts the rules that are checked and names
+//!    the gaps. Only rules of kind `validation` are checked; the standard's `consistency` and
+//!    `modeling` rules are not, and neither is a rule the page lists as missing. A document that
+//!    declares `render` or `spatial` is reported once with the `unmodelled-package` lint, because
+//!    this crate types neither of them.
 //!  * Editing of invalid documents: a document that breaks a rule still reads, and can be repaired.
 //!  * The raw XML of every object, through [biodivine_lib_xml_dom] and the [xml] layer: `notes`,
 //!    `annotation` and anything this crate does not type are reachable as elements.
@@ -123,11 +122,9 @@ extern crate self as biodivine_lib_sbml;
 // The intra-doc links of this file's own documentation (the crate page and the re-exported
 // constants) name a few items no code here uses. They are imported for the documentation build
 // alone, as every module does for the names its documentation links to without a path: an
-// unconditional import would be unused in every other build. rustdoc does not lint an import that
-// build leaves unused, so a name that stops being linked would stay silently; that side is pinned by
-// `tests/doc_sync.rs`'s `the_cfg_doc_imports_are_linked_somewhere`, and the other side - a name that
-// is needed but no longer imported - is a broken link that `#![deny(rustdoc::broken_intra_doc_links)]`
-// fails the doc build on.
+// unconditional import would be unused in every other build. A name that is needed but not imported
+// is a broken link, which `#![deny(rustdoc::broken_intra_doc_links)]` fails the doc build on; rustdoc
+// does not report an import that is no longer linked.
 #[cfg(doc)]
 use crate::core::Model;
 #[cfg(doc)]

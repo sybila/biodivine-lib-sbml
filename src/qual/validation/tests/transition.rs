@@ -75,26 +75,6 @@ fn a_function_term_formula_resolves_to_its_transition() {
     ));
 }
 
-#[test]
-fn check_qual_20409() {
-    let doc = Sbml::read_path("test-inputs/test-qual/test_qual_20409.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "qual-20409")
-}
-
-#[test]
-fn check_qual_20409_b() {
-    let doc = Sbml::read_path("test-inputs/test-qual/test_qual_20409_b.xml").unwrap();
-
-    let issues = doc.validate().unwrap();
-
-    assert_eq!(issues.len(), 1);
-    assert_eq!(issues.first().unwrap().rule(), "qual-20409")
-}
-
 /// ### A transition's identifier lives in the Qual namespace
 ///
 /// `<qual:transition>` accepts `qual:id` and `qual:name` in its own namespace; the core `id` and

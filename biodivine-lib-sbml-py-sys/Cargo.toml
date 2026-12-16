@@ -1,6 +1,6 @@
 [package]
 name = "biodivine-lib-sbml-py-sys"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Thin PyO3 wrapper around biodivine-lib-sbml (the `_sys` layer)."
 license = "MIT"

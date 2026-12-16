@@ -55,7 +55,7 @@ file for every package, and its exception table records every id that is not in 
 state.
 
 The ids that are emitted but not compared (the `partial` state) are the `layout` ids
-`layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21305`, `-21503`, `-21603` and
+`layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
 the `qual` ids `qual-20310`, `-20508`, `-20607`: each is emitted by a check whose reports disagree
 with the suite's expectations, and the per-id reason is in the exception table and the package's
 module page. `fbc-20509` is the one *incomplete* id: the crate implements it but not completely over
@@ -181,7 +181,6 @@ The examples a reader starts from, which `make examples` and the examples gate r
 | `composition.rs` | a composed model walked as objects: definitions beside the model, a submodel resolved to its definition, the ports of a definition, the objects a replacement names |
 | `extension_example.rs` | a complete SBML package (see the extension chapter of the Biodivine Book) |
 | `multi_example.rs` | the `multi` package's worked example: a species declared as a structure and read back as one |
-| `verify_doc_example.rs` | the program behind the "reading a value" block below: it reads one Level 2 Version 4 document and checks that `Species::constant()`, an attribute Level 2 makes optional, answers the specification's default |
 | `test_suite_syntactic.rs` | the corpus harness: it compares the library's report against the expectations of the SBML test suite for the rules of `validated-rules.txt` |
 
 ## What the object model resolves
@@ -245,5 +244,5 @@ The same applies to `compartment@constant` and `parameter@constant` (default `tr
 `species@boundaryCondition`, `species@constant`, `speciesReference@stoichiometry` and
 `event@useValuesFromTriggerTime`). A caller that follows the documented read therefore cannot panic
 on a valid document of any level this crate models, and a `--report-panics` run of the harness over
-the whole corpus reports no panic. The block above is the read-and-assert core of
-`examples/verify_doc_example.rs`, which `make examples` and the examples gate run.
+the whole corpus reports no panic. The unit test `a_required_property_reads_the_level_2_default`
+checks the read.

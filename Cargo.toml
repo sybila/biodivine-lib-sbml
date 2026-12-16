@@ -1,6 +1,6 @@
 [package]
 name = "biodivine-lib-sbml"
-version = "0.1.0"
+version = "0.2.1"
 edition = "2021"
 # `biodivine-lib-xml-dom` 0.2.0 requires 1.95, so that is the floor of this crate as well. The CI
 # workflow's `min-rust-version` matches this value, and clippy reads it as its `msrv`.
@@ -19,10 +19,10 @@ repository = "https://github.com/sybila/biodivine-lib-sbml"
 # development tooling as well: the examples read the fixtures of `test-inputs/` and the corpus of
 # `syntactic/`, the corpus walk (`tests/corpus.rs`) needs the `sbml-test-suite` dev-dependency,
 # which cannot be published (`publish = false`), and `tests/doc_sync.rs` reads the repository's own
-# documentation material (the README's program and install blocks, the design pages, the recorded
-# corpus baseline), none of it package content. The two files the crate's own test modules
-# `include_str!` (`spec-coverage/rules.csv` and `validated-rules.txt`) stay for the same reason as
-# the design pages: the packaged crate's tests cannot compile without them.
+# documentation material (the example behind the README's program), which is not package content.
+# The two files the crate's own test modules `include_str!` (`spec-coverage/rules.csv` and
+# `validated-rules.txt`) stay for the same reason as the design pages: the packaged crate's tests
+# cannot compile without them.
 #
 # The list is an *exclusion* list on purpose. An `include` list would be shorter, but the failure
 # mode it admits is worse: a `src/` directory or a design document that a later change starts to
@@ -99,7 +99,7 @@ cancel-this = { version = "0.6", default-features = false }
 thiserror = "2"
 # Published as `biodivine-lib-sbml-macros` (the name `sbml-macros` is taken on crates.io); the
 # rename keeps `sbml_macros` as the name the sources use. It has to be published before this crate.
-sbml-macros = { package = "biodivine-lib-sbml-macros", path = "sbml-macros", version = "0.1.0" }
+sbml-macros = { package = "biodivine-lib-sbml-macros", path = "sbml-macros", version = "0.2.0" }
 embed-doc-image = "0.1.4"
 
 [dev-dependencies]

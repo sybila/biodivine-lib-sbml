@@ -5,9 +5,8 @@
 // documentation pages ([`design`], [`package_coverage`], [`rule_coverage`] and [`specification`]):
 // a bare page label in this module's own documentation then resolves to the same page as the
 // explicit `crate::documentation::<page>` target, which is what `rustdoc::redundant_explicit_links`
-// calls redundant. The redundancy is deliberate here: the page table's targets are pinned to the
-// module tree by `tests::the_page_is_a_documentation_module`, and a label that stops resolving
-// fails the doc build's broken-link deny instead.
+// calls redundant. The redundancy is deliberate here, and a label that stops resolving fails the doc
+// build's broken-link deny.
 #![allow(rustdoc::redundant_explicit_links)]
 //! ## Overview
 //!
@@ -48,14 +47,9 @@
 //!
 //! Every number in these pages is anchored to something a reader can re-derive. The coverage matrix
 //! (`spec-coverage/rules.csv`), `validated-rules.txt` and the rule table ship with the crate, and
-//! `src/documentation/tests.rs` re-reads them: `tests::the_page_numbers_are_the_crate_numbers`
-//! re-derives every count in the table of the package coverage page from the three files, so a
-//! package commit that forgets the page fails the test run, and
-//! `tests::the_root_rule_counts_are_the_matrix_counts` holds the crate root and `README.md` to the
-//! matrix. Two figures in a page's *prose* are covered by repository tooling: `tests/doc_sync.rs`
-//! holds the README's program and install block to the example and the manifest, and the
-//! specification page's core rule counts to the matrix (repository tooling like the scripts named
-//! below, not part of the package). The rest name their measuring command; a corpus figure names
+//! `src/documentation/tests.rs` re-derives from them every count in the table of the package coverage
+//! page and in `README.md`, so a change of a package that forgets one fails the test run.
+//! The rest name their measuring command; a corpus figure names
 //! the tooling that produced it, with the command - that tooling, the scripts under `scripts/` and
 //! the recorded baseline beside them, is repository tooling rather than part of the package, so such
 //! a figure is reproducible in a clone of the repository rather than in a `.crate`. The few numbers

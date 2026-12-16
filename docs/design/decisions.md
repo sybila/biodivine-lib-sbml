@@ -362,11 +362,10 @@ compiles and runs the extension example that the book reproduces verbatim, and `
 declares an extension *outside* the crate through the public API alone. A test that needs nothing
 private belongs in the second group, and a test that does belongs in the first. A fourth target of
 that group, `doc_sync.rs`, takes the documentation as its subject: it holds the README's program and
-install block to the example and the manifest, and the specification page's core rule counts to the
-matrix; it needs nothing private, so the rule above puts it here as well. So do `constructors.rs`,
-which builds every object whose public constructor fills a required child, attaches it to a document
-and reads the written document back, and `references.rs`, which reads documents and resolves their
-reference attributes to the objects they name.
+install block to the example and the manifest; it needs nothing private, so the rule above puts it
+here as well. So do `constructors.rs`, which builds every object whose public constructor fills a
+required child, attaches it to a document and reads the written document back, and `references.rs`,
+which reads documents and resolves their reference attributes to the objects they name.
 
 Inside the source tree the crate does *not* put all of its tests in one place: a module picks one of
 three shapes.
@@ -451,11 +450,10 @@ The remedy is measured rather than clever, and it is three separate things:
   `spec-coverage/coverage.md` the coverage script writes. Together they cost 280 669 bytes on disk
   and 12 760 bytes compressed (`cat spec-coverage/rules.csv spec-coverage/coverage.md
   validated-rules.txt | gzip -9 -n -c | wc -c`), and the alternative was rejected on cost rather
-  than on taste: the only way to drop them again is to read them at run time and skip the three
-  checks that use them, which removes three of the eight documentation checks from the released
-  crate's own test run, or to make `modelled_package_prefixes` and `written_url_of` public so that
-  the checks can live in an integration target - a permanent widening of the public API done for a
-  test's benefit;
+  than on taste: the only way to drop them again is to read them at run time and skip the checks
+  that use them, which removes those checks from the released crate's own test run, or to make
+  `modelled_package_prefixes` and `written_url_of` public so that the checks can live in an
+  integration target - a permanent widening of the public API done for a test's benefit;
 * the corpus walk **left `src/`** for `tests/corpus.rs` (D10). It imports `sbml-test-suite`,
   which is `publish = false`, and a versionless path dependency is dropped from the published
   manifest, so a `#[cfg(test)]` module in `src/` that imports it cannot compile in the package no
@@ -663,8 +661,7 @@ there is a policy rather than an accident:
   attribute or the wrong element fails `cargo test` rather than misleading a reader.
 
 The scans that keep the declarations honest - the identity scan, the element-name scan and the
-doc-sentence scan - each assert that they saw the sites they must see (the identity scan against
-the crate's own table, the others against numbers pinned in the test), so none passes vacuously.
+doc-sentence scan - each fail when they find nothing to compare, so none passes vacuously.
 
 ## M7 - What the tests are for
 
@@ -701,10 +698,12 @@ instead of once per rule is what makes that boundary cheap to state and to keep.
 ## M9 - Why a package's content model is checked by a document pass, not by the type check
 
 The three child checks (`ALLOWED_CHILDREN`, `UNIQUE_CHILDREN` and `REQUIRED_CHILDREN`) are
-called by the type check, and the type check never reaches an element of this package: the
-type-check walk holds no view of a comp element. `comp::validation::check_content_model`
-therefore makes the three checks for a comp element, from the pass that visits every element
-once, and the rows of the tables are live data rather than documentation. The elements of FBC,
+called by the type check, and of this package's elements the type check reaches only a
+`modelDefinition`: that one is a model, so the type-check walk and the object walk both run over it
+as they do over `<model>`, with an `SId` namespace of its own. The walk holds no view of any other
+comp element. `comp::validation::check_content_model` therefore makes the three checks for those,
+from the pass that visits every element once, and the rows of the tables are live data rather than
+documentation. The elements of FBC,
 Layout and Qual are not checked there: the typed walk reaches them, and a second call would
 report one mistake twice.
 

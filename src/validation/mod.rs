@@ -363,7 +363,7 @@ pub(crate) fn is_package_element(element: &XmlElement, package: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::xml::XmlElement;
 
@@ -595,329 +595,86 @@ mod tests {
         Borrowed,
     }
 
-    /// The exception table of [`the_rule_table_and_the_comparison_set_agree_for_every_package`].
-    const RULE_LIST_EXCEPTIONS: &[RuleListException] = &[
-        RuleListException {
-            id: "arrays-10204",
-            state: ExceptionState::CheckedElsewhere,
-            reason: "core rule 10201 word for word; the crate reports the wrong-namespace `<math>` under 10201 and never emits the package id",
-        },
-        RuleListException {
-            id: "distrib-10205",
-            state: ExceptionState::CheckedElsewhere,
-            reason: "widens the permitted `definitionURL` values of core rule 10205; the crate reports under 10205 and never emits the package id",
-        },
-        RuleListException {
-            id: "arrays-10101",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "arrays-10102",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "arrays-10205",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "arrays-10210",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "arrays-20116",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "arrays-20308",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "distrib-10101",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "distrib-10102",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "distrib-10303",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "distrib-20309",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "distrib-20351",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10101",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10102",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10301",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10302",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10303",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10304",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10305",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10306",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10307",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10308",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10309",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10310",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10311",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10312",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10313",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10314",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10315",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10316",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10317",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-10318",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-20102",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-20204",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-20502",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-20505",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "dyn-20507",
-            state: ExceptionState::NotChecked,
-            reason: "the crate does not check the rule; the module documentation groups and justifies the gap, and the comparison file keeps the id as a comment",
-        },
-        RuleListException {
-            id: "fbc-20509",
-            state: ExceptionState::Incomplete,
-            reason: "the crate implements the rule but not completely over the corpus, so the comparison file keeps it as a comment with the reason in VALIDATION.md",
-        },
-        RuleListException {
-            id: "fbc-20302",
-            state: ExceptionState::NotCompared,
-            reason: "the rule table describes the id and nothing emits it: the crate checks the Version 3 sentence (`fbc-20304`) where Versions 1 and 2 state this one (VALIDATION.md, rule applicability)",
-        },
-        RuleListException {
-            id: "layout-20403",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "layout-20407",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "layout-20803",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "layout-20911",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "layout-21003",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "layout-21011",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "layout-21305",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "layout-21503",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "layout-21603",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "qual-20310",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "qual-20508",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "qual-20607",
-            state: ExceptionState::NotCompared,
-            reason: "the crate emits the id but its reports disagree with the suite's expectations on the corpus; the coverage matrix records it as `partial` and VALIDATION.md names the disagreement",
-        },
-        RuleListException {
-            id: "multi-20804",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-20905",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-20906",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-20908",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-20909",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-20910",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-20911",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-21001",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-21002",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-21003",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "multi-21004",
-            state: ExceptionState::Struck,
-            reason: "the released appendix no longer states the id (struck out or commented out in its LaTeX source); neither the rule table nor the comparison file may carry it",
-        },
-        RuleListException {
-            id: "comp-20101",
-            state: ExceptionState::Borrowed,
-            reason: "the dyn appendix states the extension of `SBase` with this comp rule, so a dyn document is never reported under it and the comparison line is comp's",
-        },
+    /// The exception table of [`the_rule_table_and_the_comparison_set_agree_for_every_package`]: one
+    /// row per reason, with the state and the ids that share it, separated by spaces.
+    const RULE_LIST_EXCEPTIONS: &[(ExceptionState, &str, &str)] = &[
+        (
+            ExceptionState::CheckedElsewhere,
+            "core rule 10201 word for word; the crate reports the wrong-namespace `<math>` \
+             under 10201 and never emits the package id",
+            "arrays-10204",
+        ),
+        (
+            ExceptionState::CheckedElsewhere,
+            "widens the permitted `definitionURL` values of core rule 10205; the crate \
+             reports under 10205 and never emits the package id",
+            "distrib-10205",
+        ),
+        (
+            ExceptionState::NotChecked,
+            "the crate does not check the rule; the module documentation groups and justifies \
+             the gap, and the comparison file keeps the id as a comment",
+            "arrays-10101 arrays-10102 arrays-10205 arrays-10210 arrays-20116 arrays-20308 \
+             distrib-10101 distrib-10102 distrib-10303 distrib-20309 distrib-20351 dyn-10101 \
+             dyn-10102 dyn-10301 dyn-10302 dyn-10303 dyn-10304 dyn-10305 dyn-10306 dyn-10307 \
+             dyn-10308 dyn-10309 dyn-10310 dyn-10311 dyn-10312 dyn-10313 dyn-10314 dyn-10315 \
+             dyn-10316 dyn-10317 dyn-10318 dyn-20102 dyn-20204 dyn-20502 dyn-20505 dyn-20507",
+        ),
+        (
+            ExceptionState::Incomplete,
+            "the crate implements the rule but not completely over the corpus, so the \
+             comparison file keeps it as a comment with the reason in VALIDATION.md",
+            "fbc-20509",
+        ),
+        (
+            ExceptionState::NotCompared,
+            "the rule table describes the id and nothing emits it: the crate checks the \
+             Version 3 sentence (`fbc-20304`) where Versions 1 and 2 state this one \
+             (VALIDATION.md, rule applicability)",
+            "fbc-20302",
+        ),
+        (
+            ExceptionState::NotCompared,
+            "the crate emits the id but its reports disagree with the suite's expectations on \
+             the corpus; the coverage matrix records it as `partial` and VALIDATION.md names \
+             the disagreement",
+            "layout-20403 layout-20407 layout-20803 layout-20911 layout-21003 layout-21011 \
+             layout-21503 layout-21603 qual-20310 qual-20508 qual-20607",
+        ),
+        (
+            ExceptionState::Struck,
+            "the released appendix no longer states the id (struck out or commented out in \
+             its LaTeX source); neither the rule table nor the comparison file may carry it",
+            "multi-20804 multi-20905 multi-20906 multi-20908 multi-20909 multi-20910 \
+             multi-20911 multi-21001 multi-21002 multi-21003 multi-21004",
+        ),
+        (
+            ExceptionState::Borrowed,
+            "the dyn appendix states the extension of `SBase` with this comp rule, so a dyn \
+             document is never reported under it and the comparison line is comp's",
+            "comp-20101",
+        ),
     ];
+
+    /// Every id of [`RULE_LIST_EXCEPTIONS`], with the state and the reason of its group.
+    fn rule_list_exceptions() -> impl Iterator<Item = RuleListException> {
+        RULE_LIST_EXCEPTIONS
+            .iter()
+            .flat_map(|(state, reason, ids)| {
+                ids.split_whitespace().map(|id| RuleListException {
+                    id,
+                    state: *state,
+                    reason,
+                })
+            })
+    }
+
+    /// The ids of the rules that the released appendix of their package no longer states.
+    pub(crate) fn struck_rules() -> impl Iterator<Item = &'static str> {
+        rule_list_exceptions()
+            .filter(|it| it.state == ExceptionState::Struck)
+            .map(|it| it.id)
+    }
 
     /// The rule table, the comparison set and the module pages agree, for every package.
     ///
@@ -1008,7 +765,7 @@ mod tests {
 
         // The exception table itself: unique ids, each of a package of this crate.
         let mut seen = BTreeSet::new();
-        for exception in RULE_LIST_EXCEPTIONS {
+        for exception in rule_list_exceptions() {
             assert!(
                 seen.insert(exception.id),
                 "the exception table carries `{}` twice",
@@ -1035,8 +792,7 @@ mod tests {
             let commented = adjudicated
                 .get(prefix)
                 .expect("the prefixes come from the file");
-            let exceptions: BTreeSet<&str> = RULE_LIST_EXCEPTIONS
-                .iter()
+            let exceptions: BTreeSet<&str> = rule_list_exceptions()
                 .filter(|it| it.id.starts_with(&format!("{prefix}-")))
                 .map(|it| it.id)
                 .collect();
@@ -1066,9 +822,8 @@ mod tests {
             }
 
             // (2) Every exception of this package sits where its state says it sits.
-            for exception in RULE_LIST_EXCEPTIONS
-                .iter()
-                .filter(|it| it.id.starts_with(&format!("{prefix}-")))
+            for exception in
+                rule_list_exceptions().filter(|it| it.id.starts_with(&format!("{prefix}-")))
             {
                 let (id, state) = (exception.id, exception.state);
                 let why = exception.reason;
@@ -1100,7 +855,7 @@ mod tests {
 
         // The borrowed id: another package's rule, stated inside this package's appendix. Its
         // comparison line is its own package's, and it is never commented out.
-        for exception in RULE_LIST_EXCEPTIONS {
+        for exception in rule_list_exceptions() {
             if exception.state != ExceptionState::Borrowed {
                 continue;
             }
@@ -1143,7 +898,7 @@ mod tests {
                 );
             }
         }
-        for exception in RULE_LIST_EXCEPTIONS {
+        for exception in rule_list_exceptions() {
             if exception.state == ExceptionState::Borrowed {
                 assert!(
                     MODULE_PAGES

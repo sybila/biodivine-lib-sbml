@@ -1,7 +1,28 @@
 mod attribute_sets;
 mod document;
-mod qual_input;
-mod qual_output;
-mod qualitative_species;
 mod transition;
 mod unreadable_attributes;
+
+use crate::Sbml;
+
+/// The rules each fixture reports, in the order of the report.
+#[test]
+fn every_fixture_reports_exactly_its_rules() {
+    for (name, expected) in [
+        ("test_qual_20308", &["qual-20308"][..]),
+        ("test_qual_20309", &["qual-20309"][..]),
+        ("test_qual_20310", &["qual-20608", "qual-20310"][..]),
+        ("test_qual_20409", &["qual-20409"][..]),
+        ("test_qual_20409_b", &["qual-20409"][..]),
+        ("test_qual_20508", &["qual-20508"][..]),
+        ("test_qual_20509", &["qual-20509"][..]),
+        ("test_qual_20607", &["qual-20607"][..]),
+        ("test_qual_20608", &["qual-20608", "qual-20310"][..]),
+        ("test_qual_20609", &["qual-20609"][..]),
+    ] {
+        let path = format!("test-inputs/test-qual/{name}.xml");
+        let issues = Sbml::read_path(&path).unwrap().validate().unwrap();
+        let rules: Vec<&str> = issues.iter().map(|issue| issue.rule()).collect();
+        assert_eq!(rules, expected, "{name}: {issues:#?}");
+    }
+}

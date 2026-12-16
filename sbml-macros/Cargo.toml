@@ -1,6 +1,6 @@
 [package]
 name = "biodivine-lib-sbml-macros"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.95"
 description = "Derive macros of biodivine-lib-sbml (XmlWrapper, SBase)."

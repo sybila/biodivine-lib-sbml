@@ -29,7 +29,7 @@ use crate::extension::ExtensionValidation;
 use crate::validation::{self, SbmlIssue};
 use crate::xml::{
     OptionalSbmlChild, OptionalXmlChild, RequiredProperty, SbmlObject, XmlElement, XmlList,
-    XmlWrapper,
+    XmlSubtype, XmlWrapper,
 };
 use crate::MAX_DOCUMENT_DEPTH;
 
@@ -460,8 +460,24 @@ impl Sbml {
                 check,
             )?;
         }
+        for definition in self.model_definition_items() {
+            crate::core::validation::type_walk::type_check_walk(
+                definition.xml_element(),
+                self,
+                issues,
+                check,
+            )?;
+        }
 
         Ok(())
+    }
+
+    /// The `<comp:modelDefinition>` items of the document, or nothing if it has no list of them.
+    fn model_definition_items(&self) -> Vec<comp::ModelDefinition> {
+        self.model_definitions()
+            .get()
+            .map(|definitions| definitions.iter().collect())
+            .unwrap_or_default()
     }
 
     /// Validates the document against the rules of the SBML specification that this crate
@@ -603,6 +619,16 @@ impl Sbml {
 
         if let Some(model) = self.model().get() {
             model.validate(&mut issues, &mut identifiers, &mut meta_ids, &mut check)?;
+        }
+        // Every model definition is a model with identifiers of its own, so each one starts with an
+        // empty set. A `metaid` is unique in the whole document, so that set is shared.
+        for definition in self.model_definition_items() {
+            definition.upcast().validate(
+                &mut issues,
+                &mut HashSet::new(),
+                &mut meta_ids,
+                &mut check,
+            )?;
         }
 
         // The SBML packages take part after the walk of the object model: a package's check is
