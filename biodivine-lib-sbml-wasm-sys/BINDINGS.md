@@ -129,6 +129,13 @@ module (spec section 6.2). They call `references_to` / `references_to_metaid` /
 ships no wasm objects to the UI (spec section 4.4), and an exported class does not
 implement `JsCast`, so a class instance could not ride inside a plain object anyway.
 
+The `SId` pair works in the document's `<model>`. A `<comp:modelDefinition>` is a model
+of its own, with its own `SId` namespace, so `referencesToIn(scope, sid)` and
+`renameSidIn(scope, old, new)` take the model or model-definition element to work in;
+the `comp` chain references are listed wherever they sit, and a `metaid` is
+document-wide. A `ci` that a local parameter or a `lambda`'s bound variable shadows is
+not a site, and a rename one of them would capture is refused (`alreadyTaken`).
+
 A **reference site** (`referencesTo`, `referencesToMetaid`):
 
 ```jsonc

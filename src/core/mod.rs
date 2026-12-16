@@ -174,7 +174,7 @@ mod initial_assignment;
 mod model;
 mod parameter;
 mod reaction;
-mod reference;
+pub(crate) mod reference;
 mod rule;
 pub(crate) mod sbase;
 mod species;

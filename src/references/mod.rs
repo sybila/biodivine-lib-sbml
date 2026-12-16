@@ -15,9 +15,13 @@
 //!    [`crate::references::table::find_entry`] answers "what may `Species.compartment` name", and the
 //!    answer's `targets` is the `refTargets` list.
 //!  * [`crate::references::scan::references_to`] and [`crate::references::scan::references_to_metaid`] - the scan: every site of a model that
-//!    refers to one identifier, including the `<ci>` occurrences in formulas, the objects of the
-//!    composition package's model definitions (siblings of the `<model>` element) and the
-//!    composition references of the `comp` package that live in the same model.
+//!    refers to one identifier, including the `<ci>` occurrences in formulas that name the model's
+//!    object (not the ones a `lambda` or a local parameter shadows) and the composition references
+//!    of the `comp` package. The scan keeps to the model it is given - a `<comp:modelDefinition>`
+//!    is a model of its own, with its own `SId` namespace, the same scope
+//!    [`resolve`](crate::xml::OptionalSbmlProperty::resolve) uses - except for the `comp` chain
+//!    references, which are listed wherever they sit, and the `metaid` scan, which is
+//!    document-wide.
 //!  * [`crate::references::rename::rename_sid`] and [`crate::references::rename::rename_metaid`] - the rename: change a declaration and every
 //!    reference to it in one call, or none of them.
 //!
@@ -84,7 +88,9 @@
 //!    are rows with `rewritten: false`. Their values resolve in the namespace of the referenced
 //!    *submodel* rather than in the enclosing model, so [`crate::references::rename::rename_sid`] and
 //!    [`crate::references::rename::rename_metaid`] **list** them when they match the renamed identifier and **do not rewrite** them. This is
-//!    the version 1 scope: cross-submodel reference chains are listed, not rewritten. The
+//!    the version 1 scope: cross-submodel reference chains are listed, not rewritten, and a
+//!    rename of a model definition's object is a call on that definition, which lists the chain
+//!    references of the whole document that spell the value. The
 //!    references whose target lives in the enclosing model (`comp:submodelRef`,
 //!    `comp:modelRef`, `comp:deletion`, `comp:conversionFactor`,
 //!    `comp:timeConversionFactor`, `comp:extentConversionFactor`) are rewritten like any other.

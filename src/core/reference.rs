@@ -131,7 +131,9 @@ fn find_in_model(
 }
 
 /// A core `<model>` or a `<comp:modelDefinition>`: an element that opens an `SId` namespace.
-fn is_model(element: &XmlElement) -> bool {
+///
+/// Shared with the scan and the rename of [`crate::references`], which keep to the same scope.
+pub(crate) fn is_model(element: &XmlElement) -> bool {
     let namespace = element.namespace_url();
     match element.tag_name().as_str() {
         "model" => is_core_namespace(&namespace),
@@ -141,7 +143,9 @@ fn is_model(element: &XmlElement) -> bool {
 }
 
 /// The objects whose identifier is not in the `SId` namespace of the model.
-fn has_own_identifier_space(element: &XmlElement) -> bool {
+///
+/// Shared with the rename of [`crate::references`], which keeps to the same identifier spaces.
+pub(crate) fn has_own_identifier_space(element: &XmlElement) -> bool {
     let namespace = element.namespace_url();
     match element.tag_name().as_str() {
         "unitDefinition" | "localParameter" => is_core_namespace(&namespace),

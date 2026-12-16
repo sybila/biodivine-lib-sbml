@@ -956,7 +956,8 @@ pretending the text is editable. The property test pins the two categories over 
 `test-inputs/` (235 formulas: 226 lossless, 9 flagged at this commit), so a formula that moves
 category fails the suite instead of being skipped silently, and a second walk classifies every
 formula of the syntactic test suite when it is unpacked (5576 formulas of 7825 documents: 5217
-lossless, 359 flagged, none misclassified, measured with the suite this repository's gates use).
+lossless, 359 flagged, none misclassified, measured with the suite this repository's gates use;
+the walk is an ignored test, run with `--ignored`, because it reads the whole corpus).
 
 ## D22 - The reference table cites its basis, and the rename collects before it writes
 
@@ -979,13 +980,20 @@ per package family, a broken and a kept document prove the cited rules fire and 
 whose validator counterpart moved or disappeared, or a validator check the table does not state,
 fails that test.
 
-**Three identifier spaces, and the rename stays inside one.** An `SId`, a `metaid` and a unit
-identifier live in three uniqueness spaces (rules 10301, 10307 and 10302/10311), and
+**Identifier spaces and scopes, and the rename stays inside one.** An `SId`, a `metaid` and a
+unit identifier live in three uniqueness spaces (rules 10301, 10307 and 10302/10311), and
 `rename_sid`/`rename_metaid` rename within one: a unit declaration's rename rewrites the unit
 references and refuses a predefined unit name; an `SId` rename does not count unit identifiers as
-taken, and a `metaid` rename reads every `metaid` of the model. The alternative - one space for
-everything - would refuse renames the specification permits (a species named like a unit
-definition) and allow ones it forbids.
+taken, and when an `SId` object and a unit definition share the value it renames the `SId` object
+only; a `metaid` rename reads every `metaid` of the *document*, the `<sbml>` root and every model
+definition included. The `SId` space is the model's: a `<comp:modelDefinition>` has a namespace of
+its own (a rename of its objects is a call on the definition), a local parameter is scoped to its
+kinetic law and a `lambda`'s bound variable to the lambda, so their declarations are not renamed,
+the `ci` elements they shadow are not sites, and a rename whose new name one of them would capture
+is refused. The scope is the one `resolve` uses for a single reference, and the two share their
+predicates. The alternative - one space for everything - would refuse renames the specification
+permits (a species named like a unit definition) and rewrite identifiers it does not name (a first
+version renamed bound variables and the objects of model definitions, which a review found).
 
 **The `comp` chain references are listed, not rewritten.** The values of `comp:portRef`,
 `comp:idRef`, `comp:unitRef` and `comp:metaIdRef` on the five pointing classes resolve in the
@@ -997,7 +1005,7 @@ the document alone. The references whose target lives in the enclosing model (`c
 the version 1 scope; a version 2 would resolve the chain through `Sbml::model_definitions`.
 
 **The rename collects and checks before it writes, and the `ci` text of a flagged formula is
-rewritten.** Every refusal (an invalid new value, a taken value, an unknown old value) happens
+rewritten.** Every refusal (an invalid new value, a taken or captured value, an unknown old value) happens
 before any write, so a failed call leaves the document byte-identical; the writes themselves
 cannot fail (the attribute names are attributes the document carries, the values passed the
 identifier type's syntax check). The infix text layer flags formulas whose *text form* cannot

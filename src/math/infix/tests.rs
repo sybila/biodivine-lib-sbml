@@ -1192,10 +1192,11 @@ fn every_formula_of_test_inputs_round_trips_or_is_flagged() {
 /// checkout, and its version is the maintainer's); a document that does not read is counted and
 /// skipped, since reading it is what the suite tests.
 ///
-/// The walk runs with the `sbml_test_suite` feature, like the corpus walk of `tests/corpus.rs`,
-/// and is a skip when the directory is missing.
+/// The walk is ignored by default, since it reads every document of the corpus: run it with
+/// `cargo test --release --lib math::infix -- --ignored`. It is a skip when the directory is
+/// missing.
 #[test]
-#[cfg_attr(not(feature = "sbml_test_suite"), ignore)]
+#[ignore = "walks the syntactic test suite; run with --ignored"]
 fn every_formula_of_the_syntactic_corpus_round_trips_or_is_flagged() {
     if !Path::new("syntactic").exists() {
         eprintln!("the syntactic corpus (`./syntactic`) is not present — skipped");
