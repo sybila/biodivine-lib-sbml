@@ -55,6 +55,15 @@ specific documents. The generic rule-list test
 file for every package, and its exception table records every id that is not in the simple compared
 state.
 
+Every corpus tool runs the **complete** validation profile
+(`ValidationProfile::complete()`): the suite harness callback (`sbml_test_suite::test_document`),
+the extension callback of `tests/extension_example.rs`, the `probe_issues` probe and the `rules_of`
+helpers of `test_support`. The user-facing `Sbml::validate` and `Sbml::validate_with` run the
+**recommended** profile, which leaves out the seven undeclared-unit ids of
+`RECOMMENDED_EXCLUDED_RULES` in `src/validation/profile.rs`; none of the seven is checked yet, so
+the corpus reports are identical under the two profiles today, and a rule that joins the table
+with one of those ids must be compared by a tool that asks for the complete profile.
+
 The ids that are emitted but not compared (the `partial` state) are the `layout` ids
 `layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
 the `qual` ids `qual-20310`, `-20508`, `-20607`: each is emitted by a check whose reports disagree

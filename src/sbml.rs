@@ -502,7 +502,7 @@ impl Sbml {
     /// the validation through [`Sbml::validate_with`], which runs the checks of every
     /// [`ExtensionValidation`] it is given after the checks above.
     ///
-    /// The report is the one the [recommended](ValidationProfile::recommended) profile holds:
+    /// The report is the one the [recommended](crate::ValidationProfile::recommended) profile holds:
     /// every rule this crate checks except the undeclared-unit rules, whose reports repeat "no
     /// unit declared" for most documents and bury the findings a caller acts on. A caller that
     /// wants another selection - only the validity rules, or every rule - passes it to
@@ -541,10 +541,10 @@ impl Sbml {
     /// `extensions`, in order, adding their issues to the same report.
     ///
     /// This is the validation call with the rule selection as a parameter: [`Sbml::validate`] and
-    /// [`Sbml::validate_with`] run it with the [recommended](ValidationProfile::recommended)
+    /// [`Sbml::validate_with`] run it with the [recommended](crate::ValidationProfile::recommended)
     /// profile, and a caller that wants another selection - every rule, or only the validity
     /// rules - passes it here. The report holds exactly the issues of the rules
-    /// [`ValidationProfile::includes`] admits, and a filtered report is the complete report with
+    /// [`ValidationProfile::includes`](crate::ValidationProfile::includes) admits, and a filtered report is the complete report with
     /// the excluded rules removed, in the same order. The profile also decides which *analyses*
     /// run at all: a phase whose rules the profile excludes entirely is not run.
     ///
@@ -679,7 +679,9 @@ impl Sbml {
             &["partially-checked-level"],
             || {
                 validation::validate_partially_checked_level(
-                    &self.sbml_root, &mut issues, &mut check,
+                    &self.sbml_root,
+                    &mut issues,
+                    &mut check,
                 )
             },
         )?;

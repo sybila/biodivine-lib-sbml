@@ -28,7 +28,7 @@ use crate::validation::{RuleDescriptor, RuleSet};
 /// rule table of this crate stores the same statement in the [category](RuleDescriptor::category)
 /// of every descriptor, and a test compares the two, newest level and version of a rule first.
 /// A library lint - a diagnostic no rule of the standard states - is
-/// [`RuleCategory::Diagnostic`](RuleCategory::Diagnostic).
+/// [`RuleCategory::Diagnostic`].
 #[non_exhaustive]
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum RuleCategory {
@@ -146,7 +146,10 @@ mod tests {
         // constant states for the day they land.
         for id in RECOMMENDED_EXCLUDED_RULES {
             let rule = descriptor_of(id, RuleKind::SpecRule, RuleCategory::Modeling);
-            assert!(!profile.includes(&rule), "{id} is out of the recommended profile");
+            assert!(
+                !profile.includes(&rule),
+                "{id} is out of the recommended profile"
+            );
         }
         // And the default is the recommended profile.
         assert!(!ValidationProfile::default().includes(&descriptor_of(
@@ -161,10 +164,26 @@ mod tests {
     #[test]
     fn validity_reports_the_validity_and_diagnostic_rules_only() {
         let validity = ValidationProfile::validity();
-        assert!(validity.includes(&descriptor_of("10102", RuleKind::SpecRule, RuleCategory::Validation)));
-        assert!(validity.includes(&descriptor_of("SANITY_CHECK", RuleKind::LibraryLint, RuleCategory::Diagnostic)));
-        assert!(!validity.includes(&descriptor_of("10601", RuleKind::SpecRule, RuleCategory::Consistency)));
-        assert!(!validity.includes(&descriptor_of("20511", RuleKind::SpecRule, RuleCategory::Modeling)));
+        assert!(validity.includes(&descriptor_of(
+            "10102",
+            RuleKind::SpecRule,
+            RuleCategory::Validation
+        )));
+        assert!(validity.includes(&descriptor_of(
+            "SANITY_CHECK",
+            RuleKind::LibraryLint,
+            RuleCategory::Diagnostic
+        )));
+        assert!(!validity.includes(&descriptor_of(
+            "10601",
+            RuleKind::SpecRule,
+            RuleCategory::Consistency
+        )));
+        assert!(!validity.includes(&descriptor_of(
+            "20511",
+            RuleKind::SpecRule,
+            RuleCategory::Modeling
+        )));
         let complete = ValidationProfile::complete();
         for category in [
             RuleCategory::Validation,
@@ -185,7 +204,11 @@ mod tests {
         assert!(ValidationProfile::named("Validity").is_none());
         assert!(ValidationProfile::named("").is_none());
         let complete = ValidationProfile::named("complete").unwrap();
-        assert!(complete.includes(&descriptor_of("10601", RuleKind::SpecRule, RuleCategory::Consistency)));
+        assert!(complete.includes(&descriptor_of(
+            "10601",
+            RuleKind::SpecRule,
+            RuleCategory::Consistency
+        )));
     }
 
     /// A rule setting beats a category setting whatever the order of the calls, and within one
@@ -224,7 +247,11 @@ mod tests {
             assert!(profile.includes(rule), "{} is still in", rule.id);
         }
         // An extension's descriptor of the named ids answers the setting.
-        let known = descriptor_of("myext-empty-list", RuleKind::SpecRule, RuleCategory::Validation);
+        let known = descriptor_of(
+            "myext-empty-list",
+            RuleKind::SpecRule,
+            RuleCategory::Validation,
+        );
         assert!(profile.includes(&known));
         let excluded = descriptor_of("myext-other", RuleKind::SpecRule, RuleCategory::Validation);
         assert!(!profile.includes(&excluded));
@@ -238,12 +265,24 @@ mod tests {
         let profile = ValidationProfile::complete().without_category(RuleCategory::Diagnostic);
         for id in REPORT_INCOMPLETE_LINTS {
             let lint = descriptor_of(id, RuleKind::LibraryLint, RuleCategory::Diagnostic);
-            assert!(profile.includes(&lint), "{id} survives the category removal");
+            assert!(
+                profile.includes(&lint),
+                "{id} survives the category removal"
+            );
         }
-        let lint = descriptor_of("unused-namespace", RuleKind::LibraryLint, RuleCategory::Diagnostic);
-        assert!(!profile.includes(&lint), "the other lints go with the category");
+        let lint = descriptor_of(
+            "unused-namespace",
+            RuleKind::LibraryLint,
+            RuleCategory::Diagnostic,
+        );
+        assert!(
+            !profile.includes(&lint),
+            "the other lints go with the category"
+        );
         // …and `without_rule` with their id removes them, as the brief states.
-        let profile = profile.without_rule("SANITY_CHECK").without_rule("not-validated");
+        let profile = profile
+            .without_rule("SANITY_CHECK")
+            .without_rule("not-validated");
         for id in REPORT_INCOMPLETE_LINTS {
             let lint = descriptor_of(id, RuleKind::LibraryLint, RuleCategory::Diagnostic);
             assert!(!profile.includes(&lint), "without_rule removes {id}");
@@ -256,10 +295,7 @@ mod tests {
     #[test]
     fn enabled_for_skips_an_analysis_whose_rules_are_all_excluded() {
         let profile = ValidationProfile::complete().without_rule("unused-namespace");
-        assert!(!profile.enabled_for(
-            RuleSet::CORE,
-            &["unused-namespace"]
-        ));
+        assert!(!profile.enabled_for(RuleSet::CORE, &["unused-namespace"]));
         assert!(profile.enabled_for(RuleSet::CORE, &["unused-namespace", "10102"]));
         // An id the table does not describe is enabled, not skipped.
         assert!(profile.enabled_for(RuleSet::CORE, &["myext-rule"]));
@@ -293,8 +329,14 @@ mod tests {
             ("recommended", ValidationProfile::recommended()),
             ("validity", ValidationProfile::validity()),
             ("default", ValidationProfile::default()),
-            ("named complete", ValidationProfile::named("complete").unwrap()),
-            ("named validity", ValidationProfile::named("validity").unwrap()),
+            (
+                "named complete",
+                ValidationProfile::named("complete").unwrap(),
+            ),
+            (
+                "named validity",
+                ValidationProfile::named("validity").unwrap(),
+            ),
             (
                 "no Diagnostic category",
                 ValidationProfile::complete().without_category(RuleCategory::Diagnostic),
@@ -333,10 +375,12 @@ mod tests {
         let profiles = filtering_profiles();
         let mut filtered_something = 0usize;
         for path in FILTERING_SAMPLE {
-            let source = std::fs::read_to_string(path)
-                .unwrap_or_else(|error| panic!("the sample document {path} is unreadable: {error}"));
-            let document = crate::Sbml::read_str(&source)
-                .unwrap_or_else(|error| panic!("the sample document {path} does not read: {error}"));
+            let source = std::fs::read_to_string(path).unwrap_or_else(|error| {
+                panic!("the sample document {path} is unreadable: {error}")
+            });
+            let document = crate::Sbml::read_str(&source).unwrap_or_else(|error| {
+                panic!("the sample document {path} does not read: {error}")
+            });
             let complete = document
                 .validate_profile(&ValidationProfile::complete(), &[])
                 .expect("the sample documents validate");
@@ -403,7 +447,9 @@ mod tests {
             .validate_profile(&ValidationProfile::complete(), &[])
             .expect("Validation runs");
         assert!(
-            report.iter().any(|issue| issue.rule() == "unused-namespace"),
+            report
+                .iter()
+                .any(|issue| issue.rule() == "unused-namespace"),
             "the lint fires on the document: {report:?}"
         );
         assert!(
@@ -424,7 +470,9 @@ mod tests {
             )
             .expect("Validation runs");
         assert!(
-            !report.iter().any(|issue| issue.category() == RuleCategory::Diagnostic),
+            !report
+                .iter()
+                .any(|issue| issue.category() == RuleCategory::Diagnostic),
             "the report carries no lint: {report:?}"
         );
         let skipped = skip_spy::skipped();
@@ -542,7 +590,8 @@ mod tests {
                         category_of_kind(kind),
                         "the table states category {:?} for rule {}, whose newest definition \
                          (spec-coverage/rules.csv) states kind {kind:?}",
-                        rule.category, rule.id
+                        rule.category,
+                        rule.id
                     );
                     checked += 1;
                 }
@@ -585,8 +634,8 @@ pub(crate) const REPORT_INCOMPLETE_LINTS: &[&str] = &["SANITY_CHECK", "not-valid
 ///
 /// A profile is a value: [`ValidationProfile::complete`] reports every rule,
 /// [`ValidationProfile::recommended`] (the [default](ValidationProfile::default), and what
-/// [`Sbml::validate`](crate::Sbml::validate) runs with) leaves out the rules
-/// [`RECOMMENDED_EXCLUDED_RULES`] names, and [`ValidationProfile::validity`] answers "is this
+/// [`Sbml::validate`](crate::Sbml::validate) runs with) leaves out the rules the private constant
+/// `RECOMMENDED_EXCLUDED_RULES` names, and [`ValidationProfile::validity`] answers "is this
 /// legal SBML?" with the [`RuleCategory::Validation`] and [`RuleCategory::Diagnostic`] rules
 /// only. [`named`](ValidationProfile::named) reads the three by name.
 ///
@@ -614,8 +663,8 @@ pub(crate) const REPORT_INCOMPLETE_LINTS: &[&str] = &["SANITY_CHECK", "not-valid
 /// # Work the profile skips
 ///
 /// A profile does not only filter the report: an analysis whose rules it excludes entirely is not
-/// run ([`Sbml::validate_profile`](crate::Sbml::validate_profile) asks
-/// [`enabled_for`](ValidationProfile::enabled_for) before each phase), and a filtered report is
+/// run ([`Sbml::validate_profile`](crate::Sbml::validate_profile) asks the private
+/// `enabled_for` before each phase), and a filtered report is
 /// the complete report with the excluded rules removed, in the same order - filtering happens
 /// where the report is assembled, never inside an analysis.
 ///
@@ -659,7 +708,8 @@ impl ValidationProfile {
     }
 
     /// The profile the library recommends, and the [default](ValidationProfile::default): every
-    /// rule except the undeclared-unit rules of [`RECOMMENDED_EXCLUDED_RULES`].
+    /// rule except the undeclared-unit rules of the private constant
+    /// `RECOMMENDED_EXCLUDED_RULES`.
     pub fn recommended() -> Self {
         ValidationProfile {
             categories: Vec::new(),
@@ -777,7 +827,8 @@ impl ValidationProfile {
 }
 
 impl Default for ValidationProfile {
-    /// The recommended profile: every rule except [`RECOMMENDED_EXCLUDED_RULES`].
+    /// The recommended profile: every rule except the undeclared-unit rules of the private
+    /// constant `RECOMMENDED_EXCLUDED_RULES`.
     fn default() -> Self {
         ValidationProfile::recommended()
     }
@@ -790,9 +841,8 @@ impl Default for ValidationProfile {
 /// whose rules the profile excludes entirely is not run, so that a filtered report costs no more
 /// than the rules it keeps. The phases that report the whole object model pass the table's ids;
 /// the package pass passes the specification rules of the table; the lint passes name their one
-/// lint. `name` labels the analysis in the test-only record of the skips
-/// ([`skip_spy`](self::skip_spy)), which is how the tests observe that a skipped analysis was
-/// never invoked.
+/// lint. `name` labels the analysis in the test-only record of the skips (the private `skip_spy`
+/// module), which is how the tests observe that a skipped analysis was never invoked.
 pub(crate) fn run_analysis(
     profile: &ValidationProfile,
     #[cfg_attr(not(test), allow(unused_variables))] name: &'static str,

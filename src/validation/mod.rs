@@ -123,8 +123,8 @@ mod unmodelled_package;
 mod unused_namespace;
 
 pub use issue::{SbmlIssue, SbmlIssueSeverity};
-pub use profile::{RuleCategory, ValidationProfile};
 pub(crate) use profile::run_analysis;
+pub use profile::{RuleCategory, ValidationProfile};
 
 pub(crate) use identifier_union::{identifier_union_conflicts, IdentifierUnion};
 pub(crate) use model_index::ModelIndex;

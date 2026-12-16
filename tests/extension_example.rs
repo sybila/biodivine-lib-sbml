@@ -32,7 +32,7 @@ use biodivine_lib_sbml::core::Model;
 use biodivine_lib_sbml::extension::{ExtensionCast, ExtensionOf, ExtensionValidation};
 use biodivine_lib_sbml::xml::OptionalXmlChild;
 use biodivine_lib_sbml::{
-    RuleKind, RuleSet, Sbml, SbmlError, SbmlIssueSeverity, URL_SBML_CORE, ValidationProfile,
+    RuleKind, RuleSet, Sbml, SbmlError, SbmlIssueSeverity, ValidationProfile, URL_SBML_CORE,
 };
 
 use extension_example::{MyExtensionRules, MY_EXTENSION};

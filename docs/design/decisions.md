@@ -1062,3 +1062,55 @@ constructor that guessed a package from the id would be the spelling heuristic t
 to replace. A constructor that takes the package arrives with the first consumer that needs one;
 the struct stays `#[non_exhaustive]`, so the crate's own table is the only place a package is
 stated, and one place states it.
+
+## D24 - Rules state their category, and a profile filters the report and the work
+
+The rule-coverage programme adds the standard's `consistency` and `modeling` rules next to the
+`validation` rules the crate already checks, and a report that carried all three kinds at once
+would bury the findings a caller acts on: the undeclared-unit rules alone would add 1,432 expected
+events on the Level 3 test suite. The selection therefore had to become part of the API before the
+rules landed, not after.
+
+**The category is data on the descriptor.** `RuleDescriptor` gains `category: RuleCategory`
+(`Validation`, `Consistency`, `Modeling`, `Diagnostic`; `#[non_exhaustive]` like the descriptor
+itself), and an issue carries the category of the descriptor it was built from, readable as
+`SbmlIssue::category()`. The value is the statement the coverage matrix makes: the `kind` column
+of `spec-coverage/rules.csv` for the newest level and version that defines the rule, and a test
+(`the_categories_of_the_table_agree_with_the_kind_column_of_the_coverage_matrix`) compares the
+table against that column, so a category cannot drift from the specification's statement. A rule
+the matrix does not resolve a kind for starts as a validity rule, exactly as
+`RuleDescriptor::new` assigns it from the rule's kind (a specification rule, `Validation`; a
+lint, `Diagnostic`) - the constructor keeps its signature, and `with_category` states another.
+
+**A profile is a value, and the three named ones are the whole vocabulary.**
+`ValidationProfile::complete()`, `recommended()` (the `Default`, and what `Sbml::validate` and
+`Sbml::validate_with` run with) and `validity()`, read by name through `named()`, are narrowed and
+widened by `with_category`/`without_category`/`with_rule`/`without_rule`. `recommended()` leaves
+out exactly the seven undeclared-unit ids of one commented constant (`RECOMMENDED_EXCLUDED_RULES`);
+a unit *mismatch* stays in, because it signals a likely error. Two settings govern the result: a
+rule setting beats a category setting whatever the order of the calls, and within one level the
+last call wins; an id the crate does not know is kept and has no effect, because an extension may
+define it. The two lints that say part of the document was *not* checked (`SANITY_CHECK`,
+`not-validated`) are `Diagnostic` like every lint, but removing the category does not remove them -
+only `without_rule` with their id does - because a report without them would claim that everything
+was checked.
+
+**The filter is applied where the report is assembled, and the work is skipped at the analysis
+door.** Each phase of a run produces its issues as it always did; `Sbml::validate_profile` removes
+the excluded rules from the assembled report, so a filtered report is the complete report minus
+the excluded rules *in the same order* - filtering inside an analysis could not promise that. The
+profile also decides which analyses run at all: `run_analysis` asks, per phase, whether the profile
+leaves any of the phase's rules in, and an all-excluded analysis is not invoked (the work-skipping
+test observes the skip through a test-only record, because a report alone cannot tell a skipped
+analysis from one that ran and found nothing). The alternative - threading the profile into every
+check - was rejected: the checks would carry the filter to every call site, and a phase that
+assumes a finding another phase reports could read a report the filter had already cut.
+
+**`validate()` changes meaning, and the change is the point.** The default report is now the
+recommended one: today that is every rule the crate checks minus seven ids it does not check yet,
+so no document's report changes; the day those rules land, `validate()` will leave them out on
+purpose, and a caller that wants them passes `ValidationProfile::complete()` to
+`Sbml::validate_profile` - what the corpus tools do, because a comparison against the suite's
+expectation files needs every rule the crate can report. The alternative - keeping `validate()`
+complete and adding a narrowed method - would have made the noisy report the default for exactly
+the callers the profiles exist for.
