@@ -105,14 +105,32 @@ pub trait XmlChild<T: XmlWrapper> {
     /// Replace the referenced child element with a new [XmlElement] and return the
     /// previous value (if any).
     ///
-    /// If the corresponding child element already exists, it is replaced in place. Otherwise,
-    /// the element is appended as the new last child.
+    /// If the corresponding child element already exists, it is replaced in place and returned
+    /// detached from the document. Otherwise, the element is appended as the new last child.
+    ///
+    /// The new element has to be *detached*: a newly created element, or one taken out of the
+    /// document with [`XmlChild::clear_raw`] (or `clear`, or the replaced value of another `set`).
+    /// An element that still has a parent is refused rather than moved, because moving it would
+    /// silently take it away from its owner - setting a model's `listOfCompartments` to the list
+    /// of another model would leave that model without one. To move a child, clear it from its old
+    /// place first. Setting a child to the element it already is is refused for the same reason:
+    /// the element is attached.
     ///
     /// # Panics
     ///
+    ///  - The inserted element must be detached (see above). This is checked first, so a refused
+    ///    call leaves the document unchanged.
     ///  - The inserted element must have the correct expanded name.
     ///  - Can panic if the underlying document rejects the insertion.
     fn set_raw(&self, value: XmlElement) -> Option<XmlElement> {
+        if let Some(parent) = value.parent() {
+            panic!(
+                "Cannot set XML child `{}` to an element that is attached to `{}`: clear it from \
+                 its current place first.",
+                self.simple_name(),
+                parent.full_name(),
+            );
+        }
         let expected = self.qualified_name(true).unwrap_or_else(|_| {
             panic!(
                 "Cannot ensure valid namespace for `{}`.",
@@ -130,11 +148,8 @@ pub trait XmlChild<T: XmlWrapper> {
 
         match self.get_raw() {
             Some(old) => {
-                // Replacing a child with itself is a no-op; `replace_with` would otherwise
-                // try to insert a node into its own position.
-                if old.element() != value.element() {
-                    old.element().node().replace_with(value.element().node());
-                }
+                // `value` is detached (checked above), so it cannot be `old`, which is attached.
+                old.element().node().replace_with(value.element().node());
                 Some(old)
             }
             None => {
@@ -176,6 +191,7 @@ pub trait RequiredXmlChild<T: XmlWrapper>: XmlChild<T> {
     ///
     /// The method panics if:
     ///  - The child does not exist (there is no old value to return).
+    ///  - The new value is still attached to the document ([`XmlChild::set_raw`] says why).
     ///  - The new value is not compatible with this child (different expanded name).
     fn set(&self, value: T) -> T {
         let Some(old) = self.set_raw(value.into()) else {
@@ -206,7 +222,8 @@ pub trait OptionalXmlChild<T: XmlWrapper>: XmlChild<T> {
     ///
     /// # Panics
     ///
-    /// The method panics if the new value is not compatible with this child (different
+    /// The method panics if the new value is still attached to the document
+    /// ([`XmlChild::set_raw`] says why), or if it is not compatible with this child (different
     /// expanded name).
     fn set(&self, value: T) -> Option<T> {
         // See [RequiredXmlChild::get].
