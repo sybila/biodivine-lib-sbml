@@ -385,6 +385,12 @@ pub fn test_document(document: &str) -> Vec<(String, String)> {
 ///       accepts take part in the comparison. The complete issue list of
 ///       [`TestResults::issues`] is *not* filtered, because it is the only coverage that
 ///       diagnostics outside the specification have.
+///     - A report matches an expectation when the rule **and** the severity agree: the expectation
+///       file states one severity per rule of a document, so a report of the rule under another
+///       severity is a mismatch on both sides - the report is "unexpected" under its own
+///       severity, and the expectation stays for the "missed" side under the severity the file
+///       states. The two lines name both severities, which is what makes a severity disagreement
+///       a finding rather than a silent match.
 ///     - `read_document` reads and validates one document, returning a vector of pairs
 ///       `(rule_id, severity)` indicating all issues that were found in it. [`test_document`]
 ///       is the default — the library's read-and-validate under the complete profile; a caller
@@ -478,20 +484,31 @@ pub fn test_helper<F: Fn(&str) -> Vec<(String, String)>>(
 
                 for (rule_id, severity) in reported.iter() {
                     if filter_rule(rule_id.as_str()) && is_spec_rule(rule_id.as_str()) {
-                        if let Some(entry) = expected.get_mut(rule_id) {
-                            // A report *beyond* what the suite expects is not a mismatch this
-                            // report can express (the expectation is satisfied), and subtracting
-                            // would underflow - in a release build it wrapped to a huge number and
-                            // turned into a fictitious "missed" line. The excess is printed so it
-                            // is visible in the run, and the issue dump records it in full.
-                            if entry.1 == 0 {
-                                println!(
-                                    " >> Reported {} more often than the expectation file lists \
-                                       it (the dump records the report).",
-                                    rule_id
-                                );
-                            } else {
-                                entry.1 -= 1;
+                        // A report matches an expectation when the rule *and* the severity agree:
+                        // the expectation file states one severity per rule of a document (the
+                        // reader asserts it while it reads), so a report of the rule under another
+                        // severity is a report the suite does not expect. It takes the
+                        // "unexpected" side below, and the expectation stays un-decremented for
+                        // the "missed" side, so the pair of lines names both severities.
+                        let severity_agrees = expected
+                            .get(rule_id)
+                            .is_some_and(|(expected_severity, _)| expected_severity == severity);
+                        if severity_agrees {
+                            if let Some(entry) = expected.get_mut(rule_id) {
+                                // A report *beyond* what the suite expects is not a mismatch this
+                                // report can express (the expectation is satisfied), and subtracting
+                                // would underflow - in a release build it wrapped to a huge number and
+                                // turned into a fictitious "missed" line. The excess is printed so it
+                                // is visible in the run, and the issue dump records it in full.
+                                if entry.1 == 0 {
+                                    println!(
+                                        " >> Reported {} more often than the expectation file lists \
+                                           it (the dump records the report).",
+                                        rule_id
+                                    );
+                                } else {
+                                    entry.1 -= 1;
+                                }
                             }
                         } else if let Some(index) = known_differences
                             .iter()
@@ -703,6 +720,41 @@ mod tests {
             vec![0],
             "an entry that covers nothing in a whole-corpus run is stale"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A report matches an expectation when the rule *and* the severity agree, so a report of a
+    /// listed rule under another severity is a mismatch on both sides: the report is "unexpected"
+    /// under its own severity, and the expectation stays for the "missed" side under the severity
+    /// the file states. The two lines name both severities.
+    #[test]
+    fn a_report_under_another_severity_is_a_mismatch_on_both_sides() {
+        let dir = corpus_with_one_document("sev");
+        // The fixture's expectation file lists 10101 under Error.
+        let read = |_document: &str| vec![("10101".to_string(), "Warning".to_string())];
+        let result = test_helper(dir.to_str().unwrap(), None, true, |_id| true, &[], read);
+        assert_eq!(
+            result.warning,
+            vec![
+                "Test 10101/sev-l3v2.xml: Found unexpected issue 10101 (severity \"Warning\")."
+                    .to_string()
+            ],
+            "the report takes the unexpected side under its own severity"
+        );
+        assert_eq!(
+            result.error,
+            vec![
+                "Test 10101/sev-l3v2.xml: Missed issue 10101 (severity \"Error\").".to_string()
+            ],
+            "the expectation stays for the missed side under the severity it states"
+        );
+        // The issue dump records the report in full, whatever the comparison made of it.
+        assert_eq!(result.issues, vec!["10101/sev-l3v2.xml|10101|Warning"]);
+
+        // A report under the severity the file states matches, and nothing is a mismatch.
+        let read = |_document: &str| vec![("10101".to_string(), "Error".to_string())];
+        let result = test_helper(dir.to_str().unwrap(), None, true, |_id| true, &[], read);
+        assert!(result.error.is_empty() && result.warning.is_empty() && result.info.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
