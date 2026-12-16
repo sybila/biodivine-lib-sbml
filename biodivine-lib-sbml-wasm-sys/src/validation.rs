@@ -7,8 +7,8 @@
 //! any row, what it does not.
 
 use biodivine_lib_sbml::{
-    RuleCategory, RuleDescriptor, RuleKind, RuleSet, SbmlIssue as RustSbmlIssue,
-    SbmlIssueSeverity, ValidationProfile as RustValidationProfile,
+    RuleCategory, RuleDescriptor, RuleKind, RuleSet, SbmlIssue as RustSbmlIssue, SbmlIssueSeverity,
+    ValidationProfile as RustValidationProfile,
 };
 use wasm_bindgen::prelude::*;
 
@@ -349,19 +349,14 @@ impl ValidationProfile {
     /// that is not one of the three.
     #[wasm_bindgen]
     pub fn named(name: &str) -> Option<ValidationProfile> {
-        RustValidationProfile::named(name).map(|inner| ValidationProfile {
-            inner: Some(inner),
-        })
+        RustValidationProfile::named(name).map(|inner| ValidationProfile { inner: Some(inner) })
     }
 
     /// This profile with every rule of `category` reported.
     #[wasm_bindgen(js_name = withCategory)]
     pub fn with_category(&self, category: &str) -> Result<ValidationProfile, ValueFailure> {
         Ok(ValidationProfile {
-            inner: Some(
-                self.this()?
-                    .with_category(category_of_name(category)?),
-            ),
+            inner: Some(self.this()?.with_category(category_of_name(category)?)),
         })
     }
 
@@ -371,10 +366,7 @@ impl ValidationProfile {
     #[wasm_bindgen(js_name = withoutCategory)]
     pub fn without_category(&self, category: &str) -> Result<ValidationProfile, ValueFailure> {
         Ok(ValidationProfile {
-            inner: Some(
-                self.this()?
-                    .without_category(category_of_name(category)?),
-            ),
+            inner: Some(self.this()?.without_category(category_of_name(category)?)),
         })
     }
 

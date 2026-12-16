@@ -126,7 +126,10 @@ impl SbmlDocument {
     /// not run), and a filtered report is the complete report minus the excluded rules, in the
     /// same order. The extensions a Rust run can inject are not part of this class's surface.
     #[wasm_bindgen(js_name = validateProfile)]
-    pub fn validate_profile(&self, profile: &ValidationProfile) -> Result<Vec<SbmlIssue>, ValueFailure> {
+    pub fn validate_profile(
+        &self,
+        profile: &ValidationProfile,
+    ) -> Result<Vec<SbmlIssue>, ValueFailure> {
         self.this()?
             .validate_profile(&profile.inner_of()?, &[])
             .map(|issues| issues.into_iter().map(SbmlIssue::from_rust).collect())
