@@ -70,17 +70,15 @@
   stays out of the crate while `src/**/validation/tests/` still ships (`docs/design/decisions.md`,
   D11). `scripts/check_package_set.py` fails when that stops holding.
 - A number that appears in the documentation is derived from an artifact (`spec-coverage/`,
-  `validated-rules.txt`, the rule table) where a test re-derives it: the rule counts of the crate root
-  and `README.md` (`the_root_rule_counts_are_the_matrix_counts`), the README roadmap's per-package
-  ratios (`the_readme_roadmap_ratios_are_the_crate_numbers`), the coverage page's table
-  (`the_page_numbers_are_the_crate_numbers`), and the specification page's core rule counts
-  (`tests/doc_sync.rs`, which also holds the README's program and install block to the example and
-  the manifest). The other surfaces are not guarded that way today: the numbers `VALIDATION.md`
-  prints from corpus snapshots, which its own commands derive rather than a test, and the figures the
-  design pages state about the development process and that no command re-derives (the
-  specification's rule-id total, the unpacked crate's test tallies), which the pages state with the
-  measurement or command that produced them. When a package or a rule changes,
-  `docs/design/package-coverage.md` and the module documentation change in the same commit.
+  `validated-rules.txt`, the rule table) where a test re-derives it: the core count and the
+  per-package ratios of `README.md` and the coverage page's table (`src/documentation/tests.rs`).
+  `tests/doc_sync.rs` holds the README's program and install block to the example and the manifest.
+  The other surfaces are not guarded that way today: the numbers `VALIDATION.md` prints from corpus
+  snapshots, which its own commands derive rather than a test, and the figures the design pages
+  state about the development process and that no command re-derives (the specification's rule-id
+  total, the unpacked crate's test tallies), which the pages state with the measurement or command
+  that produced them. When a package or a rule changes, `docs/design/package-coverage.md` and the
+  module documentation change in the same commit.
 - Test documents for the crate come from `test-inputs/`, never from the specification checkout at
   test time. A new fixture is copied in and its provenance recorded in `test-inputs/README.md`; the
   corpus delta that a new or changed rule produces is audited by rule id and severity before the
