@@ -26,7 +26,7 @@ is not and why). Where the two overlap, the map sends a reader here for the numb
 | compared | the ids of those that `validated-rules.txt` enables, i.e. the ones the corpus gate compares against the SBML test suite | `validated-rules.txt` |
 | elsewhere | rules the crate checks under the id of another rule, so that the package's own count does not include them | the module page of the package |
 | unchecked | rules − reported − elsewhere: no report of this crate names the rule | computed from the three numbers beside it |
-| source | which of three files the reported number comes from: the `rule table`, the package's `module page` (when the module states its ids itself), or the `lint` (when the package has no id at all). The FBC Version 3 row says `nothing to count`, because the version has no schema to count rules in | one of those four tokens, and the test rejects any other value |
+| source | which of three files the reported number comes from: the `rule table`, the package's `module page` (when the module states its ids itself), or the `lint` (when the package has no id at all). The FBC Version 3 row says `nothing to count`, because the version has no schema to count rules in | one of those four tokens |
 
 A "reported" id is not the same as a "compared" one. An id the crate can report is one a check of this
 crate emits; an id `validated-rules.txt` enables is one whose reports are compared with the test
