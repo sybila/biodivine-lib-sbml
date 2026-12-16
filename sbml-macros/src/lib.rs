@@ -321,8 +321,9 @@ fn sbml_object_impl(
 /// (`XmlWrapper::is_list_item`): the elements of the declared identity, in any published version
 /// of its namespace. A class whose subclass has an element name of its own, and whose list holds
 /// both, names the subclass with `list_subtypes = [path::To::Subtype]`. A subtype contributes its
-/// own declared identity (not its own `list_subtypes`), so it must carry a declaration itself;
-/// without a declaration the type keeps the trait's default.
+/// own declared identity (not its own `list_subtypes`), so it must carry a declaration of its own:
+/// naming a type without one is a compile error at the entry. A type that is derived without a
+/// declaration at all keeps the trait's default.
 #[proc_macro_derive(XmlWrapper, attributes(sbml_object))]
 pub fn derive_xml_wrapper(item: TokenStream) -> TokenStream {
     let ast: syn::DeriveInput = match syn::parse(item) {

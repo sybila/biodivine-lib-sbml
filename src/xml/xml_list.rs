@@ -536,4 +536,40 @@ mod tests {
         table.sort();
         assert_eq!(names, table);
     }
+
+    /// An `uncertainty` is an object child in the Distributions draft schema and the item of a
+    /// `listOfUncertainties` in the release, so an untyped list of uncertainties reads its items,
+    /// and an `uncertainty` on another list is still not one of the list's items.
+    #[test]
+    fn an_untyped_list_of_uncertainties_reads_its_items() {
+        let document = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+                     xmlns:distrib="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+                     distrib:required="true">
+                 <model id="m">
+                   <listOfParameters>
+                     <distrib:uncertainty/>
+                     <parameter id="p" constant="true">
+                       <distrib:listOfUncertainties>
+                         <distrib:uncertainty/>
+                         <distrib:uncertainty/>
+                       </distrib:listOfUncertainties>
+                     </parameter>
+                   </listOfParameters>
+                 </model>
+               </sbml>"#,
+        )
+        .expect("The test document is well-formed XML.");
+        let model = document.model().get().unwrap();
+        let parameters = model.parameters().get().unwrap();
+        let untyped = XmlList::<XmlElement>::from(parameters.xml_element().clone());
+        assert_eq!(
+            untyped.len(),
+            1,
+            "the parameter, not the list's own uncertainty"
+        );
+        let uncertainties = parameters.get(0).xml_element().child_elements()[0].clone();
+        let untyped = XmlList::<XmlElement>::from(uncertainties);
+        assert_eq!(untyped.len(), 2);
+    }
 }

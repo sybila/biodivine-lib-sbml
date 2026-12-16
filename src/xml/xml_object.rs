@@ -314,9 +314,24 @@ pub(crate) const OBJECT_CHILDREN: &[(&str, &str)] = &[
 ///
 /// The names are the ones the element tables grant every object
 /// (`crate::constants::element::ALLOWED_SBASE_CHILDREN`), and a test holds the two lists together.
+///
+/// One name is two things: a Distributions `uncertainty` is the child every object carries in the
+/// package's draft schema, and the item of a `listOfUncertainties` in its release. Inside that
+/// list it is the item, so it is not an object child there.
 pub(crate) fn is_object_child(element: &XmlElement) -> bool {
     let tag = element.tag_name();
     let namespace = element.namespace_url();
+    if tag == "uncertainty"
+        && element.parent().is_some_and(|parent| {
+            parent.tag_name() == "listOfUncertainties"
+                && crate::constants::namespaces::is_package_namespace_of(
+                    &parent.namespace_url(),
+                    "distrib",
+                )
+        })
+    {
+        return false;
+    }
     OBJECT_CHILDREN.iter().any(|(package, name)| {
         *name == tag.as_str()
             && if package.is_empty() {
