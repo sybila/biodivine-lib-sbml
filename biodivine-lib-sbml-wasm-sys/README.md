@@ -55,9 +55,11 @@ The rules of the workbench specification (section 5.1), stated as implemented:
 5. **Value types.** `SId`, `MetaId` and `SboTerm` cross as strings and are validated on the way
    in; an invalid value throws, with a message that explains the syntax. Numbers cross as JS
    `number` (a numeric string is accepted too), booleans as `boolean`.
-6. **Memory.** Rely on `wasm-bindgen`'s weak-ref finalisation (`--weak-refs`), and give every
-   class an explicit `free()`. A freed object does not trap: every method of a freed object throws
-   a `JsError` saying so.
+6. **Memory.** Rely on `wasm-bindgen`'s weak-ref finalisation (`--weak-refs`); every class has
+   the `free()` that `wasm-bindgen` generates, which releases the object. A use after `free()`
+   does not trap: `wasm-bindgen` throws an `Error` ("Attempt to use a moved value"). The Rust
+   side keeps an inherent `free()` that empties the handle, after which every method fails with
+   an `SbmlFreedError`; it is not exported, because a second `free` would shadow the releasing one.
 
 ## The manifest and the dispatch table (task A2)
 
@@ -73,7 +75,10 @@ and for the manifest consumers).
 `XmlElement.typed()` (generated `src/generated/dispatch.rs`) answers the typed class of an
 element: the library's own identity check (`SbmlObject::matches_element`) applied most-specific
 first — a subtype always precedes its supertypes, and the `xsi:type` discrimination of the layout
-package falls out of the same order. An element no class claims (a render-package element, a
+package falls out of the same order. A package *view* of a core element (`FbcSpecies`,
+`FbcReaction`: a class of another package that claims only its supertype's tag) is never the
+answer, so a `<species>` stays a `Species` with the core accessors; the view is one
+`castFromSuper()` away. An element no class claims (a render-package element, a
 `<listOf*>` container, a fabricated tag) stays with the generic `XmlElement` wrapper. Every
 generated class also carries its identity surface (`elementName()`, `elementNamespace()`,
 `xsiType()`, `elementNames()`, `matchesElement()`, `isElement()`, `tryFromElement()`) and the

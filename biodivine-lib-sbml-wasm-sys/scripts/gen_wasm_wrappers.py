@@ -259,9 +259,10 @@ GENERATED_HEADER = """//! {what}
 //! by `--report`, and the run fails until it is either given a shape there, moved into the
 //! deferral table of the generator with a reason, or classified in the Python manifest.
 //!
-//! Every class owns its library handle in an `Option`: `free()` empties it, and every method of a
-//! freed object throws an `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-//! rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
+//! Every class owns its library handle in an `Option`: the inherent (not exported) `free()`
+//! empties it, and every method of an emptied object fails with an `SbmlFreedError` instead of
+//! trapping. JavaScript's `free()` is the one `wasm-bindgen` generates (workbench spec, section
+//! 5.1, rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 """
 
 
@@ -905,9 +906,27 @@ class WasmGenerator:
         #: The dispatch order: the most specific class first (a subtype always precedes its
         #: supertypes), alphabetical inside one depth.
         self.chain_order = sorted(self.info, key=lambda js: (-self.info[js].depth, js))
-        #: Which classes claim each element tag, in dispatch order.
+        #: The package views: a class whose supertype lives in another library module and which
+        #: claims only its supertype's own tags, with no `xsi:type` of its own (`FbcSpecies` of
+        #: the core `Species`, `FbcReaction` of `Reaction`). A view claims every element of its
+        #: supertype — it adds the package's attributes to the core element and has no identity
+        #: of its own — so it is reached through its cast (`castFromSuper`) and never answers the
+        #: dispatch: `typed()` on a `<species>` must keep the core accessors. A package subclass
+        #: with a tag of its own (`ModelDefinition` of `Model`) is not a view.
+        self.package_views = {
+            js_name
+            for js_name, super_ in self.supers.items()
+            if js_name in self.info
+            and super_ in self.info
+            and self.info[js_name].module != self.info[super_].module
+            and self.info[js_name].decl.xsi_type is None
+            and set(self.info[js_name].decl.names) <= set(self.info[super_].decl.names)
+        }
+        #: Which classes claim each element tag, in dispatch order (package views excluded).
         self.tag_claimants: dict[str, list[str]] = {}
         for js_name in self.chain_order:
+            if js_name in self.package_views:
+                continue
             for tag in self.info[js_name].decl.names:
                 self.tag_claimants.setdefault(tag, []).append(js_name)
         self._check_tag_claims()
@@ -1134,18 +1153,22 @@ class WasmGenerator:
         lines.append(f"            None => Err(ValueFailure::freed(\"{js_name}\")),")
         lines.append("        }")
         lines.append("    }")
+        lines.append("")
+        lines.append("    /// Empties the handle, for a Rust caller. Every later method fails with the")
+        lines.append("    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`")
+        lines.append("    /// is the one `wasm-bindgen` generates, which releases the object.")
+        lines.append("    pub fn free(&mut self) {")
+        lines.append("        self.inner = None;")
+        lines.append("    }")
         lines.append("}")
         lines.append("")
         lines.append("#[wasm_bindgen]")
         lines.append(f"impl {js_name} {{")
-        lines.append("    /// Empties the handle. Every method of a freed object fails with the")
-        lines.append("    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,")
-        lines.append("    /// rule 6).")
-        lines.append("    pub fn free(&mut self) {")
-        lines.append("        self.inner = None;")
-        lines.append("    }")
+        first = True
         for plan in self.plans[path]:
-            lines.append("")
+            if not first:
+                lines.append("")
+            first = False
             lines.extend(self.render_member(plan, js_name))
         lines.append("}")
         return "\n".join(lines)
@@ -1192,10 +1215,19 @@ class WasmGenerator:
                 f"pub fn get_{name}(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {{",
                 f"    crate::class_macro::prop_get(&{self.call(item)})",
                 "}",
+                f"/// Sets the `{name}` attribute from a JavaScript value, validated on the way in (a value the",
+                "/// type does not accept throws an `SbmlValueError`)."
+                + (
+                    " The attribute is required: `null` and `undefined` are refused."
+                    if required
+                    else " `null` and `undefined` remove the attribute."
+                ),
                 f"#[wasm_bindgen(js_name = {js_set})]",
                 f"pub fn set_{name}(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {{",
                 f"    crate::class_macro::{setter}(&{self.call(item)}, value)",
                 "}",
+                f"/// Removes the `{name}` attribute."
+                + (" The attribute is required, so the document is invalid until it is set again." if required else ""),
                 f"#[wasm_bindgen(js_name = {js_clear})]",
                 f"pub fn clear_{name}(&self) -> Result<(), ValueFailure> {{",
                 f"    crate::class_macro::prop_clear(&{self.call(item)})",
@@ -1228,6 +1260,7 @@ class WasmGenerator:
                     next(path for path, js in self.classes.items() if js == inner)
                 )
                 lines += [
+                    f"/// The `{name}` child element, created empty (and attached) when the element has none.",
                     f"#[wasm_bindgen(js_name = create{js[0].upper() + js[1:]})]",
                     f"pub fn create_{name}(&self) -> Result<{inner}, ValueFailure> {{",
                     "    let this = self.this()?;",
@@ -1246,6 +1279,7 @@ class WasmGenerator:
                 ]
             if not required:
                 lines += [
+                    f"/// Removes the `{name}` child element, with its whole subtree.",
                     f"#[wasm_bindgen(js_name = {js_clear})]",
                     f"pub fn clear_{name}(&self) -> Result<(), ValueFailure> {{",
                     f"    crate::class_macro::child_clear(&{self.call(item)});",
@@ -1269,10 +1303,12 @@ class WasmGenerator:
             ]
             if not required:
                 lines += [
+                    f"/// The `{name}` list, created empty (and attached) when the element has none.",
                     f"#[wasm_bindgen(js_name = create{js[0].upper() + js[1:]}List)]",
                     f"pub fn create_{name}_list(&self) -> Result<{list_js}, ValueFailure> {{",
                     f"    Ok({list_js}::from_rust(crate::class_macro::child_create_list(&{self.call(item)})))",
                     "}",
+                    f"/// Removes the `{name}` list element and every item in it.",
                     f"#[wasm_bindgen(js_name = {js_clear}List)]",
                     f"pub fn clear_{name}_list(&self) -> Result<(), ValueFailure> {{",
                     f"    crate::class_macro::child_clear(&{self.call(item)});",
@@ -1463,7 +1499,7 @@ class WasmGenerator:
         if plan.kind == "value-get":
             value = plan.detail["value"]
             return (docs or [f"/// The `{name}` value, as the type crosses the boundary."]) + [
-                "#[wasm_bindgen]",
+                f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {{",
                 f"    Ok(<{value_type_path(value)} as crate::values::WasmValue>::to_js(&self.this()?.{name}()))",
                 "}",
@@ -1471,7 +1507,7 @@ class WasmGenerator:
         if plan.kind == "value-optional-get":
             value = plan.detail["value"]
             return (docs or [f"/// The `{name}` value, or `undefined` when it is absent."]) + [
-                "#[wasm_bindgen]",
+                f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {{",
                 f"    Ok(match self.this()?.{name}() {{",
                 f"        Some(value) => <{value_type_path(value)} as crate::values::WasmValue>::to_js(&value),",
@@ -1481,7 +1517,7 @@ class WasmGenerator:
             ]
         if plan.kind == "value-count":
             return (docs or [f"/// The `{name}` count, as a number."]) + [
-                "#[wasm_bindgen]",
+                f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {{",
                 f"    Ok(wasm_bindgen::JsValue::from_f64(self.this()?.{name}() as f64))",
                 "}",
@@ -1490,7 +1526,7 @@ class WasmGenerator:
         # so an identifier setter carries the syntax message of section 5.1 rule 5.
         value = plan.detail["value"]
         return (docs or [f"/// Sets the `{name}` value."]) + [
-            "#[wasm_bindgen]",
+            f"#[wasm_bindgen(js_name = {js})]",
             f"pub fn {name}(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {{",
             f"    let parsed = <{value_type_path(value)} as crate::values::WasmValue>::from_js(value)",
             f"        .map_err(|message| ValueFailure::new(\"{js}\", None, message))?;",
@@ -1512,7 +1548,7 @@ class WasmGenerator:
                 else f"self.this()?.{name}().as_vec()"
             )
             return (docs or [f"/// The `{name}` items, as objects of the `{inner}` class."]) + [
-                "#[wasm_bindgen]",
+                f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self) -> Result<Vec<{inner}>, ValueFailure> {{",
                 f"    Ok({read}.into_iter()",
                 f"        .map({inner}::from_rust)",
@@ -1522,7 +1558,7 @@ class WasmGenerator:
         if plan.kind == "class-optional":
             inner = plan.detail["inner"]
             return (docs or [f"/// The `{name}` object, or `null` when it is absent."]) + [
-                "#[wasm_bindgen]",
+                f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self) -> Result<Option<{inner}>, ValueFailure> {{",
                 f"    Ok(self.this()?.{name}().map({inner}::from_rust))",
                 "}",
@@ -1530,15 +1566,21 @@ class WasmGenerator:
         if plan.kind == "class-param":
             inner = plan.detail["inner"]
             return (docs or [f"/// Appends one `{inner}` object."]) + [
-                "#[wasm_bindgen]",
+                f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self, value: &{inner}) -> Result<(), ValueFailure> {{",
-                f"    self.this()?.{name}(value.inner_typed()?);",
+                "    let value = value.inner_typed()?;",
+                "    crate::element::check_attachable(",
+                "        biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),",
+                "        biodivine_lib_sbml::xml::XmlWrapper::xml_element(&value),",
+                f'        "{js_name}",',
+                "    )?;",
+                f"    self.this()?.{name}(value);",
                 "    Ok(())",
                 "}",
             ]
         if plan.kind == "xml-node-list":
             return (docs or [f"/// The `{name}` elements, as generic element handles."]) + [
-                "#[wasm_bindgen]",
+                f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self) -> Result<Vec<crate::element::XmlElement>, ValueFailure> {{",
                 f"    Ok(self.this()?.{name}()",
                 "        .into_iter()",
@@ -1548,15 +1590,21 @@ class WasmGenerator:
             ]
         if plan.kind == "node-param":
             return (docs or [f"/// Sets or appends the formula node of the `{name}` field."]) + [
-                "#[wasm_bindgen]",
+                f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {{",
-                f"    self.this()?.{name}(node.rust()?);",
+                "    let node = node.rust()?;",
+                "    crate::element::check_attachable(",
+                "        biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),",
+                "        node.xml_element(),",
+                f'        "{js_name}",',
+                "    )?;",
+                f"    self.this()?.{name}(node);",
                 "    Ok(())",
                 "}",
             ]
         if plan.kind == "void":
             return (docs or [f"/// The `{name}` operation."]) + [
-                "#[wasm_bindgen]",
+                f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self) -> Result<(), ValueFailure> {{",
                 f"    self.this()?.{name}();",
                 "    Ok(())",
@@ -1639,6 +1687,13 @@ class WasmGenerator:
             "//! generic `XmlElement` wrapper: [`dispatch`] answers `None` and `XmlElement.typed()`",
             "//! answers `undefined`.",
             "//!",
+            "//! A package view is not a candidate: `FbcSpecies` and `FbcReaction` add the FBC",
+            "//! attributes to every core `<species>` and `<reaction>` and have no identity of their",
+            "//! own, so answering them would hide the core accessors of every species. The dispatch",
+            "//! answers the core class, and a caller that wants the package attributes casts",
+            "//! (`FbcSpecies.castFromSuper`). A view is a class whose supertype lives in another",
+            "//! library module and which claims only its supertype's tags.",
+            "//!",
             "//! The order is derived, not hand-written: the subtype map comes from the crate's own",
             "//! `impl XmlSubtype<Super> for Sub` declarations (the same source the Python layer",
             "//! reads), and the tag-to-classes map from the `#[sbml_object(..)]` declarations. A tag",
@@ -1708,8 +1763,10 @@ class WasmGenerator:
         lines.append("    /// The `xsi:type` to write, when the class is told apart that way.")
         lines.append("    pub xsi_type: Option<&'static str>,")
         lines.append("    /// The class `dispatch_class` must answer: the fixture class itself for a")
-        lines.append("    /// concrete class, and the most specific subtype for a supertype row (the")
-        lines.append("    /// dispatch answers the most specific class, by design).")
+        lines.append("    /// concrete class, the most specific subtype for a supertype row (the")
+        lines.append("    /// dispatch answers the most specific class, by design), and the core class")
+        lines.append("    /// for a package view (`FbcSpecies` answers `Species`: a view is reached by")
+        lines.append("    /// its cast, never by the dispatch).")
         lines.append("    pub expected: Option<&'static str>,")
         lines.append("}")
         lines.append("")
@@ -1741,6 +1798,8 @@ class WasmGenerator:
         answered honestly if it ever does.
         """
         for js in self.chain_order:
+            if js in self.package_views:
+                continue
             info = self.info[js]
             if tag not in info.decl.names:
                 continue
@@ -2285,9 +2344,11 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "5. **Value types.** `SId`, `MetaId` and `SboTerm` cross as strings and are validated on",
         "   the way in; an invalid value throws, with a message that explains the syntax. Numbers",
         "   cross as JS `number` (a numeric string is accepted too), booleans as `boolean`.",
-        "6. **Memory.** Rely on `wasm-bindgen`'s weak-ref finalisation (`--weak-refs`), and give",
-        "   every class an explicit `free()`. A freed object does not trap: every method of a",
-        "   freed object throws an `SbmlFreedError`.",
+        "6. **Memory.** Rely on `wasm-bindgen`'s weak-ref finalisation (`--weak-refs`); every class has",
+        "   the `free()` that `wasm-bindgen` generates, which releases the object. A use after `free()`",
+        "   does not trap: `wasm-bindgen` throws an `Error` (\"Attempt to use a moved value\"). The Rust",
+        "   side keeps an inherent `free()` that empties the handle, after which every method fails with",
+        "   an `SbmlFreedError`; it is not exported, because a second `free` would shadow the releasing one.",
         "",
         "## The hand-written special classes",
         "",
@@ -2374,6 +2435,13 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "`rename_sid` / `rename_metaid` directly and answer plain JavaScript objects — the layer",
         "ships no wasm objects to the UI (spec section 4.4), and an exported class does not",
         "implement `JsCast`, so a class instance could not ride inside a plain object anyway.",
+        "",
+        "The `SId` pair works in the document's `<model>`. A `<comp:modelDefinition>` is a model",
+        "of its own, with its own `SId` namespace, so `referencesToIn(scope, sid)` and",
+        "`renameSidIn(scope, old, new)` take the model or model-definition element to work in;",
+        "the `comp` chain references are listed wherever they sit, and a `metaid` is",
+        "document-wide. A `ci` that a local parameter or a `lambda`'s bound variable shadows is",
+        "not a site, and a rename one of them would capture is refused (`alreadyTaken`).",
         "",
         "A **reference site** (`referencesTo`, `referencesToMetaid`):",
         "",

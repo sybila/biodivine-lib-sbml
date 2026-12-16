@@ -1,6 +1,6 @@
 //! The tests of the `references` module.
 //!
-//! Five groups, one per acceptance criterion of the task:
+//! Six groups, one per acceptance criterion of the task and one for the scopes:
 //!
 //!  * **the table's shape**: the pairs are unique, every `Checked` rule is in the rule table, and
 //!    the coverage figures the module page states are re-derived from the table;
@@ -17,7 +17,11 @@
 //!    the metaid pair, the `comp` scope (listed, not rewritten) and the `ci` text of a flagged
 //!    formula;
 //!  * **the identifier spaces**: the unit space renames unit references and refuses predefined
-//!    unit names, and the `SId` space does not count unit identifiers as taken.
+//!    unit names, and the `SId` space does not count unit identifiers as taken;
+//!  * **the scopes**: a local parameter and a `lambda`'s bound variable shadow the model's object,
+//!    a rename a nearer declaration would capture is refused, a value shared by an `SId` object
+//!    and a unit definition renames the `SId` object only, and a `metaid` rename reads the whole
+//!    document.
 
 use std::collections::BTreeMap;
 
@@ -115,7 +119,10 @@ fn path_of_issue(issue: &SbmlIssue) -> String {
 // `REFERENCE_TABLE`, does not call `find_entry`, does not use `scan::collect`, and its pair lists
 // are literal in each test body. The namespaces are read the plain way (the local name of the
 // attribute and the namespace URL of the element), which is how a reader of the fixture would
-// enumerate the sites with a text editor.
+// enumerate the sites with a text editor. The `ci` scoping is the walker's own too: it marks
+// every `ci` under a `lambda` whose `bvar` spells the identifier, and under a kinetic law whose
+// local parameter list declares it, as naming that nearer declaration - a top-down marking, where
+// the module asks each `ci` for its ancestors.
 // ------------------------------------------------------------------------------------------
 
 /// The walker's input: the pair list stated by hand, as (element local tag, attribute local
@@ -130,11 +137,36 @@ fn independent_scan(
     let model = model_of(document);
     let mut elements = vec![model.xml_element().clone()];
     elements.extend(root.recursive_child_elements_outside_payload());
+    // The `ci` elements a nearer declaration of `sid` shadows, marked top-down.
+    let mut shadowed = std::collections::BTreeSet::new();
+    for element in &elements {
+        let binds = match element.tag_name().as_str() {
+            "lambda" => element
+                .child_elements()
+                .iter()
+                .any(|child| child.tag_name() == "bvar" && child.text_content().trim() == sid),
+            "kineticLaw" => element.child_elements().iter().any(|list| {
+                list.child_elements().iter().any(|local| {
+                    matches!(local.tag_name().as_str(), "localParameter" | "parameter")
+                        && local.get_attribute("id").as_deref() == Some(sid)
+                })
+            }),
+            _ => false,
+        };
+        if binds {
+            for inner in element.recursive_child_elements() {
+                if inner.tag_name() == "ci" {
+                    shadowed.insert(structural_path(&inner));
+                }
+            }
+        }
+    }
     for element in elements {
         let tag = element.tag_name();
         if tag == "ci"
             && element.namespace_url() == crate::constants::namespaces::URL_MATHML
             && element.interpreted_text() == sid
+            && !shadowed.contains(&structural_path(&element))
         {
             sites.insert(site_key(&element, None));
         }
@@ -1410,8 +1442,36 @@ fn layout_sites_are_found_by_an_independent_walk() {
 /// no finding lost - and serialises identically when written a second time. The site count the
 /// rename reports equals the number of sites `references_to` found before the rename.
 fn rename_round_trip(path: &str, old: &str, new: &str, expect_listed_not_rewritten: usize) {
+    rename_round_trip_in(path, None, old, new, expect_listed_not_rewritten);
+}
+
+/// The `comp` model definition `id` of a document, as the model a rename is called on.
+fn model_definition(document: &Sbml, id: &str) -> Model {
+    let element = document
+        .root()
+        .recursive_child_elements()
+        .into_iter()
+        .find(|it| {
+            it.tag_name() == "modelDefinition" && it.get_attribute("id").as_deref() == Some(id)
+        })
+        .unwrap_or_else(|| panic!("The fixture declares the model definition {id}"));
+    Model::from(element)
+}
+
+/// [`rename_round_trip`] in the model definition `definition` (the main model when `None`).
+fn rename_round_trip_in(
+    path: &str,
+    definition: Option<&str>,
+    old: &str,
+    new: &str,
+    expect_listed_not_rewritten: usize,
+) {
     let document = fixture(path);
-    let model = model_of(&document);
+    let pick = |document: &Sbml| match definition {
+        Some(id) => model_definition(document, id),
+        None => model_of(document),
+    };
+    let model = pick(&document);
     let before = issue_identity(&document);
     let before_sites = references_to(&model, old).len();
     let xml_before = document.to_xml_string().expect("a fixture serialises");
@@ -1467,7 +1527,7 @@ fn rename_round_trip(path: &str, old: &str, new: &str, expect_listed_not_rewritt
     // The new identifier is now the one the scan finds, in the number of sites the rename
     // rewrote: the listed-but-not-rewritten chain references keep the old value (the comp scope
     // of the version 1 rename), so they are not sites of the new identifier.
-    let model_after = model_of(&renamed);
+    let model_after = pick(&renamed);
     assert_eq!(
         references_to(&model_after, new).len(),
         before_sites - expect_listed_not_rewritten,
@@ -1488,9 +1548,12 @@ fn rename_round_trips_on_the_fixtures() {
     rename_round_trip("test-qual/basic_example.xml", "s_Cl", "renamed_s_Cl", 0);
     // The layout package: the declaration is a core species id, the reference is `layout:species`.
     rename_round_trip("test-layout/layout_example.xml", "__s0", "renamed___s0", 0);
-    // The comp fixture: the chain reference `comp:idRef` is listed and not rewritten.
-    rename_round_trip(
+    // The comp fixture: the parameter is declared in the model definition, so the rename is a
+    // call on the definition; the main model's chain reference `comp:idRef` that spells it is
+    // listed and not rewritten.
+    rename_round_trip_in(
         "comp/comp-21001-pass-00-01-sev1-l3v1.xml",
+        Some("moddef1"),
         "p80",
         "p80_renamed",
         1,
@@ -1755,7 +1818,23 @@ fn rename_metaid_moves_the_declaration_and_the_refs() {
 #[test]
 fn the_comp_chain_references_are_listed_not_rewritten() {
     let document = fixture("comp/comp-21001-pass-00-01-sev1-l3v1.xml");
-    let model = model_of(&document);
+    // The main model declares no `p80`: the parameter belongs to the model definition, whose
+    // `SId` namespace is its own, so a rename in the main model finds nothing and changes
+    // nothing.
+    let main = model_of(&document);
+    let xml_before = document.to_xml_string().expect("serialises");
+    assert_eq!(
+        rename_sid(&main, "p80", "p80_renamed").unwrap_err(),
+        RenameError::Unknown {
+            value: "p80".to_string()
+        }
+    );
+    assert!(references_to(&main, "p80")
+        .iter()
+        .all(|site| site.attribute.as_deref() == Some("idRef")));
+    assert_eq!(document.to_xml_string().expect("serialises"), xml_before);
+
+    let model = model_definition(&document, "moddef1");
     let sites = rename_sid(&model, "p80", "p80_renamed").expect("the rename succeeds");
 
     // The declaration (the model definition's parameter), the rule's variable and the ci text
@@ -1875,4 +1954,161 @@ fn find_entry_answers_the_pairs_the_manifest_needs() {
         "A non-reference pair has no row"
     );
     assert!(find_entry("nope", "nope").is_none());
+}
+
+// ------------------------------------------------------------------------------------------
+// 6. The scopes: what a nearer declaration shadows, and the spaces a rename keeps to.
+// ------------------------------------------------------------------------------------------
+
+/// A model whose global `k` is shadowed twice: by a local parameter `k` of the second kinetic law
+/// and by the bound variable `k` of a function definition. The first kinetic law uses the global.
+const SHADOWED_K: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfFunctionDefinitions>
+      <functionDefinition id="f">
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <lambda><bvar><ci>k</ci></bvar><apply><times/><ci>k</ci><cn>2</cn></apply></lambda>
+        </math>
+      </functionDefinition>
+    </listOfFunctionDefinitions>
+    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="s" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+    <listOfParameters><parameter id="k" value="1" constant="true"/></listOfParameters>
+    <listOfReactions>
+      <reaction id="r1" reversible="false">
+        <listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>k</ci><ci>s</ci></apply></math>
+        </kineticLaw>
+      </reaction>
+      <reaction id="r2" reversible="false">
+        <listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>k</ci><ci>s</ci></apply></math>
+          <listOfLocalParameters><localParameter id="k" value="5"/></listOfLocalParameters>
+        </kineticLaw>
+      </reaction>
+    </listOfReactions>
+  </model>
+</sbml>"#;
+
+#[test]
+fn a_local_parameter_and_a_bound_variable_shadow_the_global() {
+    let document = Sbml::read_str(SHADOWED_K).expect("reads");
+    let model = model_of(&document);
+    // Only the first kinetic law's `ci` names the global `k`.
+    let sites = references_to(&model, "k");
+    assert_eq!(sites.len(), 1, "{sites:#?}");
+    assert_eq!(sites[0].kind, ReferenceSiteKind::MathIdentifier);
+
+    let renamed = rename_sid(&model, "k", "k_global").expect("the rename succeeds");
+    assert_eq!(renamed.len(), 2, "the declaration and one ci: {renamed:#?}");
+    let xml = document.to_xml_string().expect("serialises");
+    // The serialiser orders attributes its own way, so the checks read single attributes.
+    assert_eq!(xml.matches(r#"id="k_global""#).count(), 1, "{xml}");
+    // The local parameter, its use, and the function's bound variable keep `k`.
+    assert_eq!(
+        xml.matches(r#"id="k""#).count(),
+        1,
+        "the local parameter: {xml}"
+    );
+    assert_eq!(xml.matches("<ci>k</ci>").count(), 3, "{xml}");
+    assert_eq!(xml.matches("<ci>k_global</ci>").count(), 1, "{xml}");
+}
+
+#[test]
+fn a_rename_that_a_nearer_declaration_would_capture_is_refused() {
+    // The second kinetic law declares a local parameter `q` and uses the species `s`. Renaming
+    // `s` to `q` would make that law's `ci` name its local parameter: refused, and the document
+    // is unchanged. The local parameter is not "taken" in the model's space, so the refusal is
+    // the capture check's.
+    let source = SHADOWED_K
+        .replace(r#"<localParameter id="k""#, r#"<localParameter id="q""#)
+        .replace(
+            "<ci>k</ci><ci>s</ci></apply></math>\n          <listOfLocalParameters>",
+            "<ci>q</ci><ci>s</ci></apply></math>\n          <listOfLocalParameters>",
+        );
+    let document = Sbml::read_str(&source).expect("reads");
+    let model = model_of(&document);
+    let before = document.to_xml_string().expect("serialises");
+    assert_eq!(
+        rename_sid(&model, "s", "q").unwrap_err(),
+        RenameError::AlreadyTaken {
+            value: "q".to_string()
+        }
+    );
+    assert_eq!(document.to_xml_string().expect("serialises"), before);
+    // A name nothing declares goes through.
+    rename_sid(&model, "s", "x").expect("nothing captures `x`");
+}
+
+#[test]
+fn a_shared_value_renames_the_sid_object_and_leaves_the_unit_definition() {
+    // `u` is both a parameter and a unit definition: two spaces (rules 10302, 10311). The rename
+    // renames the parameter and its references only; the unit definition and the unit
+    // references keep `u`.
+    let document = Sbml::read_str(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfUnitDefinitions>
+      <unitDefinition id="u"><listOfUnits><unit kind="second" exponent="1" scale="0" multiplier="1"/></listOfUnits></unitDefinition>
+    </listOfUnitDefinitions>
+    <listOfParameters>
+      <parameter id="u" value="1" constant="true" units="u"/>
+      <parameter id="p" value="1" constant="false"/>
+    </listOfParameters>
+    <listOfRules>
+      <assignmentRule variable="p"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci>u</ci></math></assignmentRule>
+    </listOfRules>
+  </model>
+</sbml>"#,
+    )
+    .expect("reads");
+    let model = model_of(&document);
+    let sites = rename_sid(&model, "u", "v").expect("the rename succeeds");
+    assert_eq!(sites.len(), 2, "{sites:#?}");
+    let xml = document.to_xml_string().expect("serialises");
+    assert!(
+        xml.contains(r#"id="v""#) && xml.contains(r#"units="u""#),
+        "{xml}"
+    );
+    assert!(xml.contains(r#"<unitDefinition id="u">"#), "{xml}");
+    assert!(xml.contains("<ci>v</ci>"), "{xml}");
+}
+
+#[test]
+fn a_metaid_is_renamed_and_checked_across_the_whole_document() {
+    // The `<sbml>` root and a model definition carry metaids outside the main model: a rename
+    // to either is taken (rule 10307 is document-wide), and a metaid declared outside the main
+    // model is found from it.
+    let document = Sbml::read_str(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+      xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true"
+      metaid="root_meta">
+  <model id="m" metaid="model_meta"/>
+  <comp:listOfModelDefinitions>
+    <comp:modelDefinition id="d" metaid="definition_meta"/>
+  </comp:listOfModelDefinitions>
+</sbml>"#,
+    )
+    .expect("reads");
+    let model = model_of(&document);
+    let before = document.to_xml_string().expect("serialises");
+    for taken in ["root_meta", "definition_meta"] {
+        assert_eq!(
+            rename_metaid(&model, "model_meta", taken).unwrap_err(),
+            RenameError::AlreadyTaken {
+                value: taken.to_string()
+            }
+        );
+    }
+    assert_eq!(document.to_xml_string().expect("serialises"), before);
+    rename_metaid(&model, "definition_meta", "definition_meta_two").expect("found from the model");
+    let xml = document.to_xml_string().expect("serialises");
+    assert!(xml.contains(r#"metaid="definition_meta_two""#), "{xml}");
 }

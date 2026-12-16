@@ -7,9 +7,10 @@
 //! by `--report`, and the run fails until it is either given a shape there, moved into the
 //! deferral table of the generator with a reason, or classified in the Python manifest.
 //!
-//! Every class owns its library handle in an `Option`: `free()` empties it, and every method of a
-//! freed object throws an `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-//! rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
+//! Every class owns its library handle in an `Option`: the inherent (not exported) `free()`
+//! empties it, and every method of an emptied object fails with an `SbmlFreedError` instead of
+//! trapping. JavaScript's `free()` is the one `wasm-bindgen` generates (workbench spec, section
+//! 5.1, rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
 //!
 //! Given a generic element, [`dispatch_class`] answers the JavaScript class its element
@@ -21,6 +22,13 @@
 //! render-package element, a `<listOf*>` container, a fabricated tag) resolves to the
 //! generic `XmlElement` wrapper: [`dispatch`] answers `None` and `XmlElement.typed()`
 //! answers `undefined`.
+//!
+//! A package view is not a candidate: `FbcSpecies` and `FbcReaction` add the FBC
+//! attributes to every core `<species>` and `<reaction>` and have no identity of their
+//! own, so answering them would hide the core accessors of every species. The dispatch
+//! answers the core class, and a caller that wants the package attributes casts
+//! (`FbcSpecies.castFromSuper`). A view is a class whose supertype lives in another
+//! library module and which claims only its supertype's tags.
 //!
 //! The order is derived, not hand-written: the subtype map comes from the crate's own
 //! `impl XmlSubtype<Super> for Sub` declarations (the same source the Python layer
@@ -548,9 +556,6 @@ pub fn dispatch_class(element: &biodivine_lib_sbml::xml::XmlElement) -> Option<&
             }
         }
         "reaction" => {
-            if <biodivine_lib_sbml::constraint::FbcReaction as SbmlObject>::matches_element(element) {
-                return Some("FbcReaction");
-            }
             if <biodivine_lib_sbml::core::Reaction as SbmlObject>::matches_element(element) {
                 return Some("Reaction");
             }
@@ -607,9 +612,6 @@ pub fn dispatch_class(element: &biodivine_lib_sbml::xml::XmlElement) -> Option<&
             }
         }
         "species" => {
-            if <biodivine_lib_sbml::constraint::FbcSpecies as SbmlObject>::matches_element(element) {
-                return Some("FbcSpecies");
-            }
             if <biodivine_lib_sbml::core::Species as SbmlObject>::matches_element(element) {
                 return Some("Species");
             }
@@ -897,8 +899,10 @@ pub struct DispatchFixture {
     /// The `xsi:type` to write, when the class is told apart that way.
     pub xsi_type: Option<&'static str>,
     /// The class `dispatch_class` must answer: the fixture class itself for a
-    /// concrete class, and the most specific subtype for a supertype row (the
-    /// dispatch answers the most specific class, by design).
+    /// concrete class, the most specific subtype for a supertype row (the
+    /// dispatch answers the most specific class, by design), and the core class
+    /// for a package view (`FbcSpecies` answers `Species`: a view is reached by
+    /// its cast, never by the dispatch).
     pub expected: Option<&'static str>,
 }
 
@@ -1196,14 +1200,14 @@ pub const DISPATCH_FIXTURES: &[DispatchFixture] = &[
         tag: "reaction",
         namespace: biodivine_lib_sbml::NS_SBML_CORE,
         xsi_type: None,
-        expected: Some("FbcReaction"),
+        expected: Some("Reaction"),
     },
     DispatchFixture {
         class: "FbcSpecies",
         tag: "species",
         namespace: biodivine_lib_sbml::NS_SBML_CORE,
         xsi_type: None,
-        expected: Some("FbcSpecies"),
+        expected: Some("Species"),
     },
     DispatchFixture {
         class: "FluxObjective",
@@ -1567,7 +1571,7 @@ pub const DISPATCH_FIXTURES: &[DispatchFixture] = &[
         tag: "reaction",
         namespace: biodivine_lib_sbml::NS_SBML_CORE,
         xsi_type: None,
-        expected: Some("FbcReaction"),
+        expected: Some("Reaction"),
     },
     DispatchFixture {
         class: "ReactionGlyph",
@@ -1637,7 +1641,7 @@ pub const DISPATCH_FIXTURES: &[DispatchFixture] = &[
         tag: "species",
         namespace: biodivine_lib_sbml::NS_SBML_CORE,
         xsi_type: None,
-        expected: Some("FbcSpecies"),
+        expected: Some("Species"),
     },
     DispatchFixture {
         class: "SpeciesFeature",

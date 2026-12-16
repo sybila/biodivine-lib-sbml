@@ -63,20 +63,31 @@
 //! A document without a `<model>` element has no references: the scan answers an empty array,
 //! and a rename refuses (there is nothing to rename).
 //!
+//! # The scope
+//!
+//! `referencesTo` and `renameSid` work in the document's `<model>`. A `<comp:modelDefinition>`
+//! is a model of its own, with an `SId` namespace of its own, so its objects are reached with
+//! [`referencesToIn`](SbmlDocument::references_to_in) and
+//! [`renameSidIn`](SbmlDocument::rename_sid_in), which take the model or model-definition
+//! element to work in. The `comp` chain references are listed wherever they sit, and a `metaid`
+//! is document-wide, so the metaid pair needs no scope. The library's `references` module page
+//! states the rest of the scope (shadowing by local parameters and `lambda` bound variables).
+//!
 //! # Cost
 //!
-//! Both families walk the model's subtree (and, when the document declares `comp`, its
-//! `<comp:listOfModelDefinitions>` subtree) once per call — the same walk the library's own
-//! round trips use. On the 320 KB cholesterol fixture a `referencesTo` call measures under a
+//! Both families walk the document once per call — the same walk the library's own round trips
+//! use. On the 320 KB cholesterol fixture a `referencesTo` call measures under a
 //! millisecond (the scan is a tree walk plus one attribute comparison per element); a rename
 //! adds the writes and the site collection. The workbench calls them from the worker on user
 //! action, never per keystroke.
 
+use biodivine_lib_sbml::comp::ModelDefinition;
+use biodivine_lib_sbml::core::Model;
 use biodivine_lib_sbml::references::{
     references_to, references_to_metaid, rename_metaid, rename_sid, ReferenceKind,
     ReferenceSiteKind, RenameSiteKind,
 };
-use biodivine_lib_sbml::xml::OptionalXmlChild;
+use biodivine_lib_sbml::xml::{OptionalXmlChild, SbmlObject};
 use wasm_bindgen::prelude::*;
 
 use crate::document::SbmlDocument;
@@ -275,6 +286,42 @@ impl SbmlDocument {
         self.rename(old, new, false)
     }
 
+    /// [`referencesTo`](SbmlDocument::references_to) in the model or `comp` model definition
+    /// `scope` (an element of this document): the sites that name `sid` in that model's own
+    /// `SId` namespace, plus the `comp` chain references of the document that spell it.
+    ///
+    /// Fails when `scope` is not a `<model>` or `<comp:modelDefinition>` element of this document.
+    #[wasm_bindgen(js_name = referencesToIn)]
+    pub fn references_to_in(
+        &self,
+        scope: &XmlElement,
+        sid: &str,
+    ) -> Result<js_sys::Array, ValueFailure> {
+        let model = self.scope_model(scope)?;
+        let array = js_sys::Array::new();
+        for site in references_to(&model, sid) {
+            array.push(&reference_site_object(&site));
+        }
+        Ok(array)
+    }
+
+    /// [`renameSid`](SbmlDocument::rename_sid) in the model or `comp` model definition `scope`
+    /// (an element of this document): the way to rename an object of a model definition, whose
+    /// `SId` namespace is its own.
+    ///
+    /// Fails like `renameSid`, and when `scope` is not a `<model>` or `<comp:modelDefinition>`
+    /// element of this document.
+    #[wasm_bindgen(js_name = renameSidIn)]
+    pub fn rename_sid_in(
+        &self,
+        scope: &XmlElement,
+        old: &str,
+        new: &str,
+    ) -> Result<js_sys::Array, ValueFailure> {
+        let model = self.scope_model(scope)?;
+        self.rename_in(&model, old, new, false)
+    }
+
     /// Renames the `metaid` value `old` to `new` — the declaration and every `metaidRef`
     /// reference the table lists — and answers the sites the rename acted on.
     ///
@@ -297,10 +344,41 @@ impl SbmlDocument {
                 "the document has no `<model>` element; there is nothing to rename",
             ));
         };
+        self.rename_in(&model, old, new, metaid)
+    }
+
+    /// The model a scoped call works in: `scope` itself, when it is a `<model>` or a
+    /// `<comp:modelDefinition>` element of this document.
+    fn scope_model(&self, scope: &XmlElement) -> Result<Model, ValueFailure> {
+        let document = self.handle()?;
+        let element = scope.rust()?;
+        let ours = element
+            .element()
+            .node()
+            .belongs_to(&document.root().document());
+        let is_model =
+            Model::matches_element(&element) || ModelDefinition::matches_element(&element);
+        if !ours || !is_model {
+            return Err(ValueFailure::refused(
+                "SbmlDocument",
+                "the scope is not a `<model>` or `<comp:modelDefinition>` element of this document",
+            ));
+        }
+        Ok(Model::from(element))
+    }
+
+    /// The library's rename in `model`, with the sites as plain objects.
+    fn rename_in(
+        &self,
+        model: &Model,
+        old: &str,
+        new: &str,
+        metaid: bool,
+    ) -> Result<js_sys::Array, ValueFailure> {
         let sites = if metaid {
-            rename_metaid(&model, old, new)
+            rename_metaid(model, old, new)
         } else {
-            rename_sid(&model, old, new)
+            rename_sid(model, old, new)
         };
         let sites = sites.map_err(|error| {
             ValueFailure::new("", None, refusal_message(old, new)).with_rename(error.into())

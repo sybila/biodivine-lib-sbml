@@ -37,9 +37,11 @@ and the members this generator cannot express yet are listed by
 5. **Value types.** `SId`, `MetaId` and `SboTerm` cross as strings and are validated on
    the way in; an invalid value throws, with a message that explains the syntax. Numbers
    cross as JS `number` (a numeric string is accepted too), booleans as `boolean`.
-6. **Memory.** Rely on `wasm-bindgen`'s weak-ref finalisation (`--weak-refs`), and give
-   every class an explicit `free()`. A freed object does not trap: every method of a
-   freed object throws an `SbmlFreedError`.
+6. **Memory.** Rely on `wasm-bindgen`'s weak-ref finalisation (`--weak-refs`); every class has
+   the `free()` that `wasm-bindgen` generates, which releases the object. A use after `free()`
+   does not trap: `wasm-bindgen` throws an `Error` ("Attempt to use a moved value"). The Rust
+   side keeps an inherent `free()` that empties the handle, after which every method fails with
+   an `SbmlFreedError`; it is not exported, because a second `free` would shadow the releasing one.
 
 ## The hand-written special classes
 
@@ -126,6 +128,13 @@ module (spec section 6.2). They call `references_to` / `references_to_metaid` /
 `rename_sid` / `rename_metaid` directly and answer plain JavaScript objects — the layer
 ships no wasm objects to the UI (spec section 4.4), and an exported class does not
 implement `JsCast`, so a class instance could not ride inside a plain object anyway.
+
+The `SId` pair works in the document's `<model>`. A `<comp:modelDefinition>` is a model
+of its own, with its own `SId` namespace, so `referencesToIn(scope, sid)` and
+`renameSidIn(scope, old, new)` take the model or model-definition element to work in;
+the `comp` chain references are listed wherever they sit, and a `metaid` is
+document-wide. A `ci` that a local parameter or a `lambda`'s bound variable shadows is
+not a site, and a rename one of them would capture is refused (`alreadyTaken`).
 
 A **reference site** (`referencesTo`, `referencesToMetaid`):
 

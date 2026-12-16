@@ -11,37 +11,49 @@
 //!
 //! # What a rename touches
 //!
-//! For an `SId` rename:
+//! For an `SId` rename, within the model it is given (the model's own elements, not the other
+//! models of the document: a `<comp:modelDefinition>` has an `SId` namespace of its own, and a
+//! rename *of* a model definition's object is a call on that definition):
 //!
-//!  * the **declaration**: every `id` attribute in the model's subtree (any namespace, the
-//!    document-wide `SId` space of rule `10301` and the package identifier rules that extend it)
+//!  * the **declaration**: every `id` attribute of the model's elements (any namespace, the
+//!    model-wide `SId` space of rule `10301` and the package identifier rules that extend it)
 //!    whose value is the old identifier. A well-formed model has one; a broken one that repeats
 //!    the value renames every spelling, which is the only reading that leaves the document
-//!    consistent;
+//!    consistent. The objects with an identifier space of their own are not declarations of an
+//!    `SId`: a local parameter (scoped to its kinetic law), a `comp` port, and a unit definition,
+//!    whose identifier is in the unit space below;
 //!  * the **reference attributes**: the rows of the [table](super::table) of kind `SId` whose
 //!    value is the old identifier and whose `rewritten` flag is `true`;
 //!  * the **formulas**: the text of every MathML `ci` element whose trimmed text is the old
-//!    identifier. The `ci` elements of a formula the infix text layer flags as not losslessly
-//!    editable are rewritten like any other: the flag is about the *text form* of a formula, not
-//!    about the identity of what it names, and rewriting the text of a `ci` cannot lose MathML
-//!    structure. The surrounding whitespace of the `ci` text is preserved;
-//!  * the rows whose `rewritten` flag is `false` - the `comp` package's chain references - are
-//!    **listed but not written**, and they come back in the result with `rewritten: false`:
-//!    their values resolve in the namespace of a referenced *submodel* rather than in the
-//!    enclosing model, and rewriting a model-level identifier there would be a guess. This is
-//!    the version 1 scope the module page of [`super`] states.
+//!    identifier, except where a nearer declaration shadows the model's object - a `ci` inside a
+//!    `lambda` that binds the name, and a `ci` inside a kinetic law that declares a local
+//!    parameter of that name, which name the bound variable and the local parameter. The `ci`
+//!    elements of a formula the infix text layer flags as not losslessly editable are rewritten
+//!    like any other: the flag is about the *text form* of a formula, not about the identity of
+//!    what it names, and rewriting the text of a `ci` cannot lose MathML structure. The
+//!    surrounding whitespace of the `ci` text is preserved;
+//!  * the rows whose `rewritten` flag is `false` - the `comp` package's chain references, wherever
+//!    in the document they sit - are **listed but not written**, and they come back in the result
+//!    with `rewritten: false`: their values resolve in the namespace of a referenced *submodel*,
+//!    and whether that submodel is the renamed model is the composition's to decide, so rewriting
+//!    them would be a guess. This is the version 1 scope the module page of [`super`] states.
 //!
-//! A rename to a **predefined unit** name is refused when the renamed declaration is a unit
-//! definition's `id` (rule `20401`'s space); a rename within the `SId` space is refused when the
-//! new value is already the `id` of another object of the model. The check is against the
-//! document-global identifier space - every `id` attribute of the model's subtree - not against
-//! the declaration lists of the typed classes.
+//! The **unit space** is renamed when no object of the `SId` space has the old identifier and a
+//! unit definition does: its declaration and the unit-identifier rows of the table (rules `10302`
+//! and `10311` keep the two spaces apart, so a species and a unit definition may share a value,
+//! and the `SId` object is the one a rename of the shared value renames).
 //!
-//! For a `metaid` rename: the declaration (every `metaid` attribute in the model's subtree whose
-//! value is the old value) and the `metaidRef` attributes of the table whose `rewritten` flag is
-//! `true` (the layout glyphs, the groups member, the dyn element); the `comp` chain references
-//! are listed and not written, as above. A `metaid` is document-wide (rule `10307`), so the
-//! "already taken" check reads every `metaid` of the model.
+//! A rename to a **predefined unit** name is refused in the unit space (rule `20401`); a rename
+//! is refused when the new value is already the identifier of another object in the same space
+//! of the model, and - in the `SId` space - when a rewritten `ci` would be captured by a
+//! `lambda` or a local parameter that already declares the new name.
+//!
+//! For a `metaid` rename, over the whole document (a `metaid` is unique in the document, rule
+//! `10307`, the `<sbml>` root and every model definition included): the declaration (every
+//! `metaid` attribute whose value is the old value) and the `metaidRef` attributes of the table
+//! whose `rewritten` flag is `true` (the layout glyphs, the groups member, the dyn element); the
+//! `comp` chain references are listed and not written, as above. The "already taken" check reads
+//! every `metaid` of the document.
 //!
 //! # The result
 //!
@@ -55,8 +67,12 @@ use std::fmt;
 
 use biodivine_lib_xml_dom::QualifiedName;
 
+use crate::constants::namespaces::is_core_namespace;
+use crate::core::reference::has_own_identifier_space;
 use crate::core::{BaseUnit, MetaId, Model, SId};
-use crate::references::scan::{collect, walk_model};
+use crate::references::scan::{
+    collect, is_local_parameter, is_shadowed, walk_document, Scope, Walked,
+};
 use crate::references::table::ReferenceKind;
 use crate::xml::XmlElement;
 
@@ -109,7 +125,9 @@ pub enum RenameError {
         message: String,
     },
     /// The new value is already taken: it is the `id` of another object of the model (or, for a
-    /// unit identifier, the `id` of another unit definition or the name of a predefined unit).
+    /// unit identifier, the `id` of another unit definition or the name of a predefined unit), or
+    /// a `lambda` or a local parameter around one of the formulas the rename would rewrite
+    /// already declares it, so the rewritten `ci` would name that declaration instead.
     AlreadyTaken {
         /// The value that was refused.
         value: String,
@@ -184,12 +202,27 @@ pub fn rename_sid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSite>
         value: new.to_string(),
         message,
     })?;
-    // 1. The declarations: every `id` attribute in the model's subtree whose value is `old`.
-    let elements = walk_model(model);
-    let declarations: Vec<(XmlElement, QualifiedName)> = elements
+    // 1. The declarations, by space: the `id` attributes of the model's own elements whose value
+    //    is `old`. A unit definition's `id` is a unit identifier (rules 10302 and 10311), a local
+    //    parameter or a port declares nothing in the model's space, and every other `id` is an
+    //    `SId` (rule 10301). The `SId` space wins when both spaces declare the value.
+    let walked = walk_document(model);
+    let in_model: Vec<&XmlElement> = walked
         .iter()
-        .filter_map(|element| declaration_named(element, "id", old))
+        .filter(|it| it.in_model)
+        .map(|it| &it.element)
         .collect();
+    let declarations_in = |space: Space| -> Vec<(XmlElement, QualifiedName)> {
+        in_model
+            .iter()
+            .filter(|element| identifier_space(element) == space)
+            .filter_map(|element| declaration_named(element, "id", old))
+            .collect()
+    };
+    let (space, declarations) = match declarations_in(Space::SId) {
+        sid if !sid.is_empty() => (Space::SId, sid),
+        _ => (Space::Unit, declarations_in(Space::Unit)),
+    };
     if declarations.is_empty() {
         return Err(RenameError::Unknown {
             value: old.to_string(),
@@ -199,31 +232,15 @@ pub fn rename_sid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSite>
         // The declaration exists; renaming it to itself changes nothing.
         return Ok(Vec::new());
     }
+    let unit_space = space == Space::Unit;
 
-    // 2. The identifier space the declaration lives in: a unit definition's `id` is a unit
-    //    identifier (rules 10302 and 10311), every other `id` is an `SId` (rule 10301). A
-    //    document that mixes the two under one value is broken beyond the rename's reach; the
-    //    declarations as a whole decide, and the unit rows of the table are the only ones the
-    //    unit space renames.
-    let unit_space = declarations.iter().all(|(element, _)| {
-        element.tag_name() == "unitDefinition"
-            && crate::constants::namespaces::is_core_namespace(&element.namespace_url())
-    });
-
-    // 3. The "already taken" check, against the document-global space of the rename: every `id`
-    //    of the model's subtree except the old value itself, and - in the unit space - the
-    //    predefined unit names, whose space rule 20401 keeps apart from the unit definitions'.
-    let taken: BTreeSet<String> = elements
+    // 2. The "already taken" check, against the space of the rename in this model: every `id` of
+    //    that space except the old value itself, and - in the unit space - the predefined unit
+    //    names, whose space rule 20401 keeps apart from the unit definitions'.
+    let taken: BTreeSet<String> = in_model
         .iter()
-        .filter_map(|element| {
-            let is_unit_definition = element.tag_name() == "unitDefinition"
-                && crate::constants::namespaces::is_core_namespace(&element.namespace_url());
-            if is_unit_definition != unit_space {
-                // The other space's identifiers are not in this rename's space.
-                return None;
-            }
-            attribute_value(element, "id")
-        })
+        .filter(|element| identifier_space(element) == space)
+        .filter_map(|element| attribute_value(element, "id"))
         .filter(|value| value != old)
         .collect();
     if taken.contains(new) || (unit_space && BaseUnit::try_from(new).is_ok()) {
@@ -232,7 +249,7 @@ pub fn rename_sid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSite>
         });
     }
 
-    // 4. The sites: the reference attributes of the rename's kind, and - in the `SId` space -
+    // 3. The sites: the reference attributes of the rename's kind, and - in the `SId` space -
     //    the text of the `ci` elements that spell the old identifier.
     let kinds = if unit_space {
         [ReferenceKind::UnitSId]
@@ -250,7 +267,17 @@ pub fn rename_sid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSite>
             rewritten: true,
         })
         .collect();
-    let references = collect(model, old, &kinds, !unit_space);
+    let references = collect(&walked, old, &kinds, Scope::Model);
+    // 4. The capture check: a rewritten `ci` inside a `lambda` that binds `new`, or inside a
+    //    kinetic law that declares a local parameter `new`, would name that declaration.
+    let captured = references
+        .iter()
+        .any(|site| site.entry.is_none() && is_shadowed(&site.element, new));
+    if captured {
+        return Err(RenameError::AlreadyTaken {
+            value: new.to_string(),
+        });
+    }
     for site in references {
         let rewritten = site
             .entry
@@ -319,10 +346,12 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
         message,
     })?;
 
-    let elements = walk_model(model);
-    let declarations: Vec<(XmlElement, QualifiedName)> = elements
+    // A metaid is document-wide (rule 10307): the declarations, the taken values and the
+    // references are read from the whole document.
+    let walked = walk_document(model);
+    let declarations: Vec<(XmlElement, QualifiedName)> = walked
         .iter()
-        .filter_map(|element| declaration_named(element, "metaid", old))
+        .filter_map(|Walked { element, .. }| declaration_named(element, "metaid", old))
         .collect();
     if declarations.is_empty() {
         return Err(RenameError::Unknown {
@@ -334,11 +363,10 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
         return Ok(Vec::new());
     }
 
-    // The "already taken" check: a metaid is document-wide (rule 10307), so every `metaid` of
-    // the model's subtree is in the space.
-    let taken: BTreeSet<String> = elements
+    // The "already taken" check: every `metaid` of the document is in the space.
+    let taken: BTreeSet<String> = walked
         .iter()
-        .filter_map(|element| attribute_value(element, "metaid"))
+        .filter_map(|Walked { element, .. }| attribute_value(element, "metaid"))
         .filter(|value| value != old)
         .collect();
     if taken.contains(new) {
@@ -358,7 +386,7 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
             rewritten: true,
         })
         .collect();
-    let references = collect(model, old, &[ReferenceKind::MetaId], false);
+    let references = collect(&walked, old, &[ReferenceKind::MetaId], Scope::Document);
     for site in references {
         let rewritten = site.entry.map(|entry| entry.rewritten).unwrap_or(true);
         sites.push(RenameSite {
@@ -394,6 +422,30 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
         site.element.element().set_attribute(name, new);
     }
     Ok(sites)
+}
+
+/// The identifier space an element's `id` belongs to, for an `SId` rename.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Space {
+    /// The model's `SId` namespace (rule `10301`).
+    SId,
+    /// The unit identifiers of the unit definitions (rules `10302`, `10311`).
+    Unit,
+    /// A space of its own: a local parameter's kinetic law, a `comp` port's port space.
+    Own,
+}
+
+/// The space the `id` of `element` declares an identifier in.
+fn identifier_space(element: &XmlElement) -> Space {
+    let is_unit_definition =
+        element.tag_name() == "unitDefinition" && is_core_namespace(&element.namespace_url());
+    if is_unit_definition {
+        Space::Unit
+    } else if is_local_parameter(element) || has_own_identifier_space(element) {
+        Space::Own
+    } else {
+        Space::SId
+    }
 }
 
 /// The value of the attribute with the local name `local` on `element`, whatever namespace it is

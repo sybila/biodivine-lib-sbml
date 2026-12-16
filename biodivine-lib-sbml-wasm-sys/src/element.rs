@@ -15,6 +15,41 @@ use wasm_bindgen::prelude::*;
 
 use crate::error::ValueFailure;
 
+/// Refuses to attach `child` under `target`, or under a descendant of `target`, where the
+/// library's attaching members would panic.
+///
+/// The library's editing members (`Math::set_expression`, `Math::push`, the package `push_*`
+/// members) attach through the DOM's panicking operations, which refuse a node of another
+/// document, the document root, and a node that is `target` itself or one of its ancestors (a
+/// cycle). A JavaScript caller reaches every one of those cases (a handle kept across a re-parse
+/// belongs to the old document), so the generated members ask this function first and fail with a
+/// [`ValueFailure`] naming `class` instead of trapping.
+pub(crate) fn check_attachable(
+    target: &biodivine_lib_sbml::xml::XmlElement,
+    child: &biodivine_lib_sbml::xml::XmlElement,
+    class: &str,
+) -> Result<(), ValueFailure> {
+    let target = target.element();
+    let child = child.element();
+    let refusal = if !child.node().belongs_to(&target.document()) {
+        Some("the value belongs to another document")
+    } else if target
+        .document()
+        .root()
+        .is_some_and(|root| root.node().ptr_eq(&child.node()))
+    {
+        Some("the value is the document root")
+    } else if child.node().ptr_eq(&target.node()) || child.node().is_ancestor_of(&target.node()) {
+        Some("the value is this object or one of its ancestors")
+    } else {
+        None
+    };
+    match refusal {
+        Some(message) => Err(ValueFailure::refused(class, message)),
+        None => Ok(()),
+    }
+}
+
 /// One element of the document, as a handle that keeps the document alive.
 ///
 /// The wrapper owns the library's `XmlElement` handle, which is cheap to clone and keeps the
@@ -61,14 +96,17 @@ impl XmlElement {
     }
 }
 
-#[wasm_bindgen]
 impl XmlElement {
-    /// Empties the handle. Every method of a freed element fails with the `SbmlFreedError`
-    /// instead of trapping, so a use after free is recoverable.
+    /// Empties the handle, for a Rust caller: every later method fails with the
+    /// `SbmlFreedError` instead of trapping. It is not exported: JavaScript's `free()` is the
+    /// one `wasm-bindgen` generates, which releases the object.
     pub fn free(&mut self) {
         self.inner = None;
     }
+}
 
+#[wasm_bindgen]
+impl XmlElement {
     /// The identity of the underlying node: the fast handle the workbench resolves elements by
     /// while its document is live (workbench spec, section 4.4).
     #[wasm_bindgen(js_name = nodeId)]
@@ -215,10 +253,11 @@ impl XmlElement {
     }
 
     /// The structural path of this element from the document root, for example
-    /// `sbml/model/listOfSpecies/species[12]`.
+    /// `sbml/model[1]/listOfSpecies[3]/species[12]`.
     ///
-    /// Every segment is a local name; the last one carries the element index among its siblings
-    /// (workbench spec, section 4.4). The path survives undo and redo, which re-parse the document
+    /// Every segment is a local name, and every segment below the root carries the element's
+    /// index among *all* child elements of its parent, not only those of the same name (so
+    /// `model[1]` is a model preceded by `<notes>`, workbench spec, section 4.4). The path survives undo and redo, which re-parse the document
     /// and change node ids, so the workbench falls back to it when the live node id no longer
     /// resolves.
     #[wasm_bindgen]

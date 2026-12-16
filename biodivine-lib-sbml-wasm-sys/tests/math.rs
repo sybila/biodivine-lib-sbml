@@ -129,3 +129,48 @@ fn the_operator_and_constant_name_tables_are_the_library_ones() {
     assert!(constants.contains(&"pi".to_string()));
     assert!(constants.contains(&"exponentiale".to_string()));
 }
+
+#[wasm_bindgen_test]
+fn a_node_of_another_document_is_refused_not_trapped() {
+    // `Math.setExpression` and `Math.push` attach through the DOM, which panics on a node of
+    // another document; the generated members check first and fail instead.
+    let mut document = SbmlDocument::read(CHOLESTEROL).unwrap();
+    let mut other = SbmlDocument::read(CHOLESTEROL).unwrap();
+    let reaction = document
+        .model()
+        .unwrap()
+        .unwrap()
+        .get_reactions_list()
+        .unwrap()
+        .unwrap()
+        .get(0)
+        .unwrap();
+    let math = reaction
+        .get_kinetic_law()
+        .unwrap()
+        .expect("the first reaction has a kinetic law")
+        .get_math()
+        .unwrap()
+        .expect("the kinetic law has a formula");
+    let before = document.to_xml_string().unwrap();
+    let foreign = MathNode::parse_infix(&other, "x + 1").unwrap();
+    for failure in [
+        math.set_expression(&foreign)
+            .err()
+            .expect("a foreign expression fails"),
+        math.push(&foreign).err().expect("a foreign push fails"),
+    ] {
+        assert!(
+            failure.message.contains("another document"),
+            "{}",
+            failure.message
+        );
+    }
+    assert_eq!(document.to_xml_string().unwrap(), before);
+    // A node of the same document is accepted.
+    let own = MathNode::parse_infix(&document, "x + 1").unwrap();
+    math.set_expression(&own).unwrap();
+    assert_ne!(document.to_xml_string().unwrap(), before);
+    document.free();
+    other.free();
+}

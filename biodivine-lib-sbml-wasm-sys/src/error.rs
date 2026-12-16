@@ -165,6 +165,13 @@ impl ValueFailure {
         }
     }
 
+    /// A refused operation of `class` that is not about one attribute (attaching a node of
+    /// another document, an index out of range): the thrown message is `{class}: {message}`
+    /// and `attribute` is empty.
+    pub fn refused(class: &str, message: impl std::fmt::Display) -> Self {
+        Self::new("", None, format!("{class}: {message}"))
+    }
+
     /// The failure of a method called on an object whose `free()` already ran.
     pub fn freed(class: impl Into<String>) -> Self {
         let class = class.into();
@@ -199,6 +206,7 @@ impl ValueFailure {
     pub fn into_error(self) -> JsValue {
         let message = match (&self.freed_class, &self.syntax_errors, &self.rename) {
             (Some(_), _, _) | (None, Some(_), _) | (None, None, Some(_)) => self.message.clone(),
+            (None, None, None) if self.attribute.is_empty() => self.message.clone(),
             (None, None, None) => format!(
                 "The value of the attribute `{}` is not usable: {}",
                 self.attribute, self.message
@@ -248,6 +256,7 @@ impl std::fmt::Display for ValueFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.freed_class {
             Some(class) => write!(f, "{class}: {}", self.message),
+            None if self.attribute.is_empty() => write!(f, "{}", self.message),
             None => write!(f, "attribute `{}`: {}", self.attribute, self.message),
         }
     }

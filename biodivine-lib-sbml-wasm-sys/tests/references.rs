@@ -88,22 +88,20 @@ fn references_to_finds_the_attribute_and_the_ci_sites_of_the_fixture() {
             other => panic!("unknown site kind `{other}`"),
         }
     }
-    // The two families are present, and the counts match the library's own enumeration of the
-    // fixture (its `references::tests` states the same pair list by hand: 18 reaction references
-    // and 22 `ci` texts for `species_7`; the bridge answers the same sites, plus the rule
-    // variables the fixture's rules give to the species).
     // The library's own enumeration of the fixture (its `references::tests` states the pair list
-    // by hand) counts 18 reaction references — 12 `speciesReference` and 6
-    // `modifierSpeciesReference` — and 22 `ci` texts for `species_7`; the bridge answers the
-    // same sites.
+    // by hand, and its own `ci` scoping) counts 18 reaction references — 12 `speciesReference`
+    // and 6 `modifierSpeciesReference` — and 6 `ci` texts in kinetic laws for `species_7`. The
+    // fixture's function definitions also spell `species_7`, as the bound variable of a `lambda`
+    // and its uses (16 `ci` elements); those name the bound variable, not the species, so they
+    // are not sites. The bridge answers the same sites.
     assert_eq!(
         species_reference_sites, 18,
         "the reaction references are all found"
     );
-    assert_eq!(ci_sites, 22, "the formula texts are all found");
+    assert_eq!(ci_sites, 6, "the formula texts are all found");
     assert_eq!(
         sites.length() as u32,
-        40,
+        24,
         "the scan answers exactly the sites the library's enumeration states"
     );
     assert!(attribute_sites > 0 && ci_sites > 0);
@@ -336,9 +334,29 @@ fn the_comp_chain_reference_is_listed_and_not_rewritten() {
         "the comp:idRef chain reference is a site of the scan"
     );
 
-    // The rename rewrites the declaration (in the model definition), the rule's `variable`, the
-    // `ci` text — and lists the chain reference without writing it.
-    let sites = document.rename_sid("p80", "zzP80").unwrap();
+    // `p80` is declared in the model definition, whose `SId` namespace is its own: the main
+    // model's rename does not know it, and leaves the document alone.
+    let untouched = document.to_xml_string().unwrap();
+    assert!(
+        document.rename_sid("p80", "zzP80").is_err(),
+        "the main model declares no p80"
+    );
+    assert_eq!(document.to_xml_string().unwrap(), untouched);
+
+    // A scope that is not a model is refused.
+    let root = document.root().unwrap();
+    assert!(document.rename_sid_in(&root, "p80", "zzP80").is_err());
+    assert_eq!(document.to_xml_string().unwrap(), untouched);
+
+    // In the model definition, the rename rewrites the declaration, the rule's `variable`, the
+    // `ci` text — and lists the main model's chain reference without writing it.
+    let definition = model_definition(&document, "moddef1");
+    let scoped = document.references_to_in(&definition, "p80").unwrap();
+    assert!(
+        scoped.length() > before.length(),
+        "the definition's own sites are found"
+    );
+    let sites = document.rename_sid_in(&definition, "p80", "zzP80").unwrap();
     let mut declaration = 0usize;
     let mut rule_variable = 0usize;
     let mut ci_text = 0usize;
@@ -510,6 +528,23 @@ fn issue_multiset(document: &SbmlDocument) -> Vec<(String, String)> {
 }
 
 /// One string field.
+/// The `<comp:modelDefinition>` element with the identifier `id`.
+fn model_definition(
+    document: &SbmlDocument,
+    id: &str,
+) -> biodivine_lib_sbml_wasm_sys::element::XmlElement {
+    let mut stack = vec![document.root().unwrap()];
+    while let Some(element) = stack.pop() {
+        if element.local_name().unwrap() == "modelDefinition"
+            && element.attribute("id", None).unwrap().as_deref() == Some(id)
+        {
+            return element;
+        }
+        stack.extend(element.child_elements().unwrap());
+    }
+    panic!("the fixture declares the model definition {id}");
+}
+
 fn string_field(value: &JsValue, key: &str) -> Option<String> {
     js_sys::Reflect::get(value, &key.into())
         .ok()

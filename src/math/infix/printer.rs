@@ -25,24 +25,25 @@ use crate::xml::{XmlElement, XmlProperty, XmlWrapper};
 use crate::MAX_DOCUMENT_DEPTH;
 use std::fmt::{Display, Formatter};
 
-// The precedence levels of the subset, lowest binding first. The parser implements the same
-// table structurally (its recursive-descent levels mirror these constants in order); the tests
-// of the module pin the two against each other.
-const IMPLIES: u8 = 1;
-/// `or` and `xor`, the flat chain level between `implies` and `and`.
-const BOOLEAN: u8 = 2;
-const AND: u8 = 3;
-const RELATIONAL: u8 = 4;
-const ADDITIVE: u8 = 5;
-const MULTIPLICATIVE: u8 = 6;
-/// Unary minus. It binds tighter than `*` and looser than `^`, so `-x^2` is `-(x^2)` and
-/// `(-x)^2` needs its parentheses.
-const UNARY: u8 = 7;
-const POWER: u8 = 8;
-/// The postfix `!` of `factorial`.
-const POSTFIX: u8 = 9;
+// The precedence levels of the subset, lowest binding first, as libSBML's Level 3 parser ranks
+// them. The parser implements the same table structurally (its recursive-descent levels mirror
+// these constants in order); the tests of the module pin the two against each other.
+/// `&&` and `||`: one level, left-associative, so a nested chain of either carries parentheses.
+const BOOLEAN: u8 = 1;
+/// The comparisons, which do not chain: an operand that is a comparison carries parentheses.
+const RELATIONAL: u8 = 2;
+const ADDITIVE: u8 = 3;
+const MULTIPLICATIVE: u8 = 4;
+/// Unary minus, and a negative number literal. It binds tighter than `*` and looser than `^`.
+const UNARY: u8 = 5;
+/// `^`. Both operands of a power bind tighter than the power itself, so a power inside a power
+/// and a unary minus inside a power always carry parentheses: `(-x) ^ 2`, `-(x ^ 2)`,
+/// `(a ^ b) ^ c`, `a ^ (b ^ c)` — the forms no reader of the text can group differently.
+const POWER: u8 = 6;
 /// Atoms: identifiers, numbers, constants, `csymbol` names and every call form.
-const ATOM: u8 = 10;
+const ATOM: u8 = 7;
+/// The level of a whole formula, and of every argument of a call.
+const LOOSEST: u8 = BOOLEAN;
 
 /// The text of a formula, and the verdict whether it is lossless.
 ///
@@ -109,7 +110,7 @@ pub fn print(node: &MathNode) -> PrintedFormula {
     };
     match node {
         MathNode::Math(math) => printer.math_root(math),
-        other => printer.expression(other, IMPLIES, 0),
+        other => printer.expression(other, LOOSEST, 0),
     }
     PrintedFormula {
         text: printer.out,
@@ -155,7 +156,7 @@ impl Printer {
             0 => self.flag(),
             1 => {
                 match MathNode::try_from_element(children.into_iter().next().expect("one child")) {
-                    Some(child) => self.expression(&child, IMPLIES, 0),
+                    Some(child) => self.expression(&child, LOOSEST, 0),
                     None => self.opaque(),
                 }
             }
@@ -214,6 +215,14 @@ impl Printer {
     /// operator outside an `apply`) answers [`ATOM`]: it prints as the marker, and a marker is an
     /// atom, so it never carries parentheses of its own.
     fn precedence_of(&self, node: &MathNode) -> u8 {
+        if let MathNode::Cn(cn) = node {
+            // A negative literal reads as a minus applied to a number: it binds like one.
+            return if self.is_negative_literal(cn) {
+                UNARY
+            } else {
+                ATOM
+            };
+        }
         let MathNode::Apply(apply) = node else {
             return ATOM;
         };
@@ -229,8 +238,8 @@ impl Printer {
             return ATOM;
         };
         match operator {
-            MathOperator::Plus if arguments >= 1 => ADDITIVE,
-            MathOperator::Times if arguments >= 1 => MULTIPLICATIVE,
+            MathOperator::Plus if arguments >= 2 => ADDITIVE,
+            MathOperator::Times if arguments >= 2 => MULTIPLICATIVE,
             MathOperator::Minus if arguments == 1 => UNARY,
             MathOperator::Minus if arguments == 2 => ADDITIVE,
             MathOperator::Divide if arguments == 2 => MULTIPLICATIVE,
@@ -247,13 +256,20 @@ impl Printer {
                     ATOM
                 }
             }
-            MathOperator::And if arguments >= 1 => AND,
-            MathOperator::Or if arguments >= 1 => BOOLEAN,
-            MathOperator::Xor if arguments >= 1 => BOOLEAN,
-            MathOperator::Implies if arguments == 2 => IMPLIES,
-            MathOperator::Factorial if arguments == 1 => POSTFIX,
+            MathOperator::And | MathOperator::Or if arguments >= 2 => BOOLEAN,
             _ => ATOM,
         }
+    }
+
+    /// Whether `cn` prints with a leading minus: a one-token or e-notation number whose payload is
+    /// negative (a rational prints in call form, `rational(-2, 3)`, which is an atom).
+    fn is_negative_literal(&self, cn: &Cn) -> bool {
+        if cn.type_().get_checked().ok().flatten() == Some(CnType::Rational) {
+            return false;
+        }
+        self.cn_tokens(cn.xml_element())
+            .and_then(|tokens| tokens.into_iter().next())
+            .is_some_and(|first| first.trim_start().starts_with('-'))
     }
 
     /// Writes a `ci`: the identifier, verbatim when the syntax can carry it.
@@ -457,15 +473,16 @@ impl Printer {
                         return;
                     }
                 };
-                let name = match url.as_deref().and_then(MathSymbol::from_url) {
-                    Some(MathSymbol::RateOf) => "rateOf",
-                    Some(MathSymbol::Delay) => "delay",
+                // `rateOf(S)` takes the species, `delay(x, t)` the expression and the delay.
+                let (name, count) = match url.as_deref().and_then(MathSymbol::from_url) {
+                    Some(MathSymbol::RateOf) => ("rateOf", 1),
+                    Some(MathSymbol::Delay) => ("delay", 2),
                     _ => {
                         self.opaque();
                         return;
                     }
                 };
-                if arguments.len() != 1 {
+                if arguments.len() != count {
                     self.opaque();
                     return;
                 }
@@ -480,54 +497,54 @@ impl Printer {
     fn apply_operator(&mut self, operator: MathOperator, arguments: &[MathNode], depth: usize) {
         let count = arguments.len();
         match operator {
-            MathOperator::Plus if count >= 1 => self.chain(ADDITIVE, "+", arguments, depth),
-            MathOperator::Times if count >= 1 => self.chain(MULTIPLICATIVE, "*", arguments, depth),
-            MathOperator::And if count >= 1 => self.chain(AND, "and", arguments, depth),
-            MathOperator::Or if count >= 1 => self.chain(BOOLEAN, "or", arguments, depth),
-            MathOperator::Xor if count >= 1 => self.chain(BOOLEAN, "xor", arguments, depth),
+            // The flat chains need two operands: a one-operand `plus` or `times` has no infix
+            // spelling, and libSBML reads no call form for it.
+            MathOperator::Plus if count >= 2 => self.chain(ADDITIVE, "+", arguments, depth),
+            MathOperator::Times if count >= 2 => self.chain(MULTIPLICATIVE, "*", arguments, depth),
+            MathOperator::And if count >= 2 => self.chain(BOOLEAN, "&&", arguments, depth),
+            MathOperator::Or if count >= 2 => self.chain(BOOLEAN, "||", arguments, depth),
+            // One operand: the call form, which libSBML reads as the same `apply`.
+            MathOperator::And if count == 1 => self.call("and", arguments, depth),
+            MathOperator::Or if count == 1 => self.call("or", arguments, depth),
+            MathOperator::Xor if count >= 1 => self.call("xor", arguments, depth),
+            MathOperator::Implies if count == 2 => self.call("implies", arguments, depth),
+            MathOperator::Factorial if count == 1 => self.call("factorial", arguments, depth),
             MathOperator::Minus if count == 1 => {
-                // The operand binds at the unary level, so a negation of a negation keeps no
-                // parentheses; the two minuses still need a space between them (`- -a`).
+                // The operand binds tighter than a power, so `-(x ^ 2)` and `-(-x)` say their
+                // grouping. A number operand is always parenthesised: `-2` would read back as
+                // the negative literal, while `-(2)` is the minus applied to 2.
                 self.out.push('-');
-                let before = self.out.len();
-                self.expression(&arguments[0], UNARY, depth + 1);
-                if self.out.as_bytes().get(before) == Some(&b'-') {
-                    self.out.insert(before, ' ');
+                if matches!(arguments[0], MathNode::Cn(_)) {
+                    self.out.push('(');
+                    self.emit(&arguments[0], depth + 1);
+                    self.out.push(')');
+                } else {
+                    self.expression(&arguments[0], POWER + 1, depth + 1);
                 }
             }
-            MathOperator::Minus if count == 2 => self.binary(ADDITIVE, "-", arguments, depth),
+            MathOperator::Minus if count == 2 => {
+                self.binary(ADDITIVE, ADDITIVE + 1, "-", arguments, depth);
+            }
             MathOperator::Divide if count == 2 => {
-                self.binary(MULTIPLICATIVE, "/", arguments, depth);
+                self.binary(MULTIPLICATIVE, MULTIPLICATIVE + 1, "/", arguments, depth);
             }
             MathOperator::Power if count == 2 => {
-                // Right-associative; the exponent may carry a unary minus (`x ^ -y`).
-                self.expression(&arguments[0], POWER + 1, depth + 1);
-                self.out.push_str(" ^ ");
-                self.expression(&arguments[1], UNARY, depth + 1);
+                self.binary(POWER + 1, POWER + 1, "^", arguments, depth);
             }
-            MathOperator::Eq if count == 2 => self.binary(RELATIONAL, "=", arguments, depth),
-            MathOperator::Neq if count == 2 => self.binary(RELATIONAL, "<>", arguments, depth),
-            MathOperator::Lt if count == 2 => self.binary(RELATIONAL, "<", arguments, depth),
-            MathOperator::Leq if count == 2 => self.binary(RELATIONAL, "<=", arguments, depth),
-            MathOperator::Gt if count == 2 => self.binary(RELATIONAL, ">", arguments, depth),
-            MathOperator::Geq if count == 2 => self.binary(RELATIONAL, ">=", arguments, depth),
-            MathOperator::Implies if count == 2 => {
-                // Right-associative: `a implies b implies c` is `a implies (b implies c)`.
-                self.expression(&arguments[0], IMPLIES + 1, depth + 1);
-                self.out.push_str(" implies ");
-                self.expression(&arguments[1], IMPLIES, depth + 1);
-            }
-            MathOperator::Factorial if count == 1 => {
-                // The operand may be a factorial of its own (`n!!` chains); anything else
-                // carries parentheses.
-                self.expression(&arguments[0], POSTFIX, depth + 1);
-                self.out.push('!');
-            }
-            MathOperator::Log if count == 1 => self.call("log", arguments, depth),
+            MathOperator::Eq if count == 2 => self.comparison("==", arguments, depth),
+            MathOperator::Neq if count == 2 => self.comparison("!=", arguments, depth),
+            MathOperator::Lt if count == 2 => self.comparison("<", arguments, depth),
+            MathOperator::Leq if count == 2 => self.comparison("<=", arguments, depth),
+            MathOperator::Gt if count == 2 => self.comparison(">", arguments, depth),
+            MathOperator::Geq if count == 2 => self.comparison(">=", arguments, depth),
+            // A `log` without a `logbase` is the base-10 logarithm; `log10` says so whatever the
+            // reader's default for a one-argument `log` is.
+            MathOperator::Log if count == 1 => self.call("log10", arguments, depth),
             MathOperator::Log if count == 2 && arguments[0].kind() == MathNodeKind::Logbase => {
                 self.call_with_base("log", &arguments[0], &arguments[1], depth);
             }
-            MathOperator::Root if count == 1 => self.call("root", arguments, depth),
+            // A `root` without a `degree` is the square root.
+            MathOperator::Root if count == 1 => self.call("sqrt", arguments, depth),
             MathOperator::Root if count == 2 => {
                 if arguments[0].kind() == MathNodeKind::Degree {
                     self.call_with_base("root", &arguments[0], &arguments[1], depth);
@@ -556,7 +573,7 @@ impl Printer {
             if index > 0 {
                 self.out.push_str(", ");
             }
-            self.expression(argument, IMPLIES, depth + 1);
+            self.expression(argument, LOOSEST, depth + 1);
         }
         self.out.push(')');
     }
@@ -579,7 +596,7 @@ impl Printer {
         self.out.push('(');
         self.out.push_str(&base_text);
         self.out.push_str(", ");
-        self.expression(argument, IMPLIES, depth + 1);
+        self.expression(argument, LOOSEST, depth + 1);
         self.out.push(')');
     }
 
@@ -599,13 +616,20 @@ impl Printer {
         }
     }
 
-    /// Writes a left-associative binary application: `left symbol right`.
-    fn binary(&mut self, level: u8, symbol: &str, arguments: &[MathNode], depth: usize) {
-        self.expression(&arguments[0], level, depth + 1);
+    /// Writes a binary application, `left symbol right`, each operand at the level it has to
+    /// bind at (a left-associative operator takes its own level on the left).
+    fn binary(&mut self, left: u8, right: u8, symbol: &str, arguments: &[MathNode], depth: usize) {
+        self.expression(&arguments[0], left, depth + 1);
         self.out.push(' ');
         self.out.push_str(symbol);
         self.out.push(' ');
-        self.expression(&arguments[1], level + 1, depth + 1);
+        self.expression(&arguments[1], right, depth + 1);
+    }
+
+    /// Writes a comparison. Comparisons do not chain, so an operand that is one carries
+    /// parentheses: `(a < b) == true`.
+    fn comparison(&mut self, symbol: &str, arguments: &[MathNode], depth: usize) {
+        self.binary(RELATIONAL + 1, RELATIONAL + 1, symbol, arguments, depth);
     }
 
     /// Writes a `lambda`: the bound variables, then the body.
@@ -663,11 +687,12 @@ impl Printer {
         if !names.is_empty() {
             self.out.push_str(", ");
         }
-        self.expression(&body, IMPLIES, depth + 1);
+        self.expression(&body, LOOSEST, depth + 1);
         self.out.push(')');
     }
 
-    /// Writes a `piecewise`: the `(value, condition)` pairs, then the optional `otherwise`.
+    /// Writes a `piecewise`: the `value, condition` pairs, then the `otherwise` value as the odd
+    /// last argument, as libSBML writes it.
     ///
     /// A `piece` without exactly its two children, an `otherwise` with the wrong content, a
     /// second `otherwise`, or a child outside the subset leaves the element without a text form,
@@ -704,7 +729,7 @@ impl Printer {
                         self.opaque();
                         return;
                     }
-                    segments.push(format!("otherwise({value})"));
+                    segments.push(value);
                 }
                 _ => {
                     self.opaque();
@@ -730,7 +755,7 @@ impl Printer {
     /// when the element is outside the subset (the caller reads the empty output as the refusal).
     fn expression_of(&mut self, raw: &XmlElement, depth: usize) {
         if let Some(node) = MathNode::try_from_element(raw.clone()) {
-            self.expression(&node, IMPLIES, depth);
+            self.expression(&node, LOOSEST, depth);
         }
     }
 
@@ -754,6 +779,7 @@ fn payload_matches(number_type: CnType, payload: &str) -> bool {
 
 /// `true` for the operators whose call form takes exactly one argument and prints under the
 /// element name: `abs`, the trigonometric family, `exp`, `ln`, `not`, `ceiling`, `floor`.
+/// (`factorial`, `sqrt` and `log10` are one-argument call forms too, printed by name above.)
 fn is_call_form(operator: MathOperator) -> bool {
     matches!(
         operator,

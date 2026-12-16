@@ -39,6 +39,8 @@
 //! `panic-hook` feature, so the panics that remain (a library bug the no-panic rule did not
 //! anticipate) print before the worker dies (workbench spec, section 4.5).
 
+#![deny(missing_docs)]
+
 pub mod class_macro;
 pub mod document;
 pub mod element;

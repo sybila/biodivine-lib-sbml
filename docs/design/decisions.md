@@ -909,27 +909,41 @@ one `required` attribute and one URL for the package version behind.
 
 `math::infix` prints a formula tree as text in the libSBML Level 3 formula syntax and parses that
 text back, so a consumer (the SBML Workbench's formula editor, workbench spec task B1) can edit a
-formula without writing MathML. Three decisions shape it, and the module page states each of them
+formula without writing MathML. Four decisions shape it, and the module page states each of them
 where a caller meets it.
 
 **The syntax is a strict subset, and the claim is a design property.** The subset is what the
 crate's typed `math` layer can model: every string the printer emits is spelled the way libSBML's
-*documented* L3 formula syntax spells the construct, and the module page lists the boundaries
-(where the subset is stricter than libSBML, and the two spellings — `rational(a, b)`,
-`quotient`, `rem`, `otherwise(…)` — that libSBML's documentation does not clearly fix). libSBML
-is not available in the development environment, so "libSBML parses every emitted string
-identically" is **not machine-checked here**; the page says what a reference run would need (feed
-every printed string to libSBML's parser and compare trees, up to the associativity of the flat
-operators). The alternative — refusing to print anything whose libSBML reading is uncertain —
-would have left the editor without the constructs the workbench needs, and the uncertainty is
-recorded instead.
+*documented* L3 formula syntax spells the construct — `==` and `!=`, `&&` and `||` (one level,
+left-associative), `!x` or `not(x)`, the call forms `xor`, `implies`, `factorial`, `sqrt`,
+`log10`, `log(base, x)` and `root(degree, x)`, and `piecewise(value, condition, …, default)` with
+the default as the odd last argument. A first version spelled several constructs the way other
+formula syntaxes do (`=`, `<>`, infix `and`/`or`/`xor`/`implies`, postfix `n!`, `otherwise(…)`,
+condition-first pieces, `log(x)` documented as the natural logarithm); a review against libSBML's
+documentation moved every one of them, and the parser now refuses the old operator spellings with
+a hint instead of reading them. libSBML is not available in the development environment, so
+"libSBML parses every emitted string identically" is **not machine-checked here**; the page says
+what a reference run would need (feed every printed string to libSBML's parser and compare trees,
+up to the associativity of the flat operators and the implicit `degree`/`logbase` defaults), and
+names the one spelling — `rational(a, b)` — that libSBML's documentation does not fix. The
+alternative — refusing to print anything whose libSBML reading is uncertain — would have left the
+editor without the constructs the workbench needs, and the uncertainty is recorded instead.
 
-**Flat chains, and parentheses that keep them flat.** `+`, `*`, `and`, `or` and `xor` read back
-as flat n-ary chains (the parser extends the chain node it built; a nested or parenthesised
-operand wraps instead). The printer parenthesises a same-level operand of a chain
-(`(a + b) + c` keeps its parentheses, `a + (b + c)` keeps its own) so the flat reading cannot
-swallow a nested tree. A chain and its nested spelling denote the same formula; the text keeps
-the tree's shape, because the round trip is against the tree, not against the meaning.
+**Parentheses wherever two readers could group differently.** Where libSBML's precedence table and
+other tools' conventions disagree, the printer does not rely on either: a power inside a power, a
+unary minus next to a power, and a comparison inside a comparison always carry parentheses, and
+the parser refuses `a ^ b ^ c` and `a < b < c` instead of picking a grouping. A minus before a
+number literal is the number's sign (`-2` is the `cn` `-2`, as libSBML reads it) except before a
+`^`, so a minus applied to a literal prints as `-(2)`.
+
+**Flat chains, and parentheses that keep them flat.** `+`, `*`, `&&` and `||` read back as flat
+n-ary chains (the parser extends the chain node it built; a nested or parenthesised operand wraps
+instead). The printer parenthesises a same-level operand of a chain (`(a + b) + c` keeps its
+parentheses, `a + (b + c)` keeps its own, and `(a && b) || c` says how the one level groups) so
+the flat reading cannot swallow a nested tree. A chain of fewer than two operands has no infix
+spelling: `and(a)` and `or(a)` print in call form, and a one-operand `plus` or `times` is flagged.
+A chain and its nested spelling denote the same formula; the text keeps the tree's shape, because
+the round trip is against the tree, not against the meaning.
 
 **The verdict is conservative, and the marker makes the loss visible.** `print` answers a
 `PrintedFormula`: the text, and whether parsing it back rebuilds an equal tree under the
@@ -940,7 +954,10 @@ would re-scan differently — prints as `«unsupported»` at its place (or verba
 rendering exists) and drops the verdict, so the consumer offers the raw XML view instead of
 pretending the text is editable. The property test pins the two categories over every `<math>` of
 `test-inputs/` (235 formulas: 226 lossless, 9 flagged at this commit), so a formula that moves
-category fails the suite instead of being skipped silently.
+category fails the suite instead of being skipped silently, and a second walk classifies every
+formula of the syntactic test suite when it is unpacked (5576 formulas of 7825 documents: 5217
+lossless, 359 flagged, none misclassified, measured with the suite this repository's gates use;
+the walk is an ignored test, run with `--ignored`, because it reads the whole corpus).
 
 ## D22 - The reference table cites its basis, and the rename collects before it writes
 
@@ -963,13 +980,20 @@ per package family, a broken and a kept document prove the cited rules fire and 
 whose validator counterpart moved or disappeared, or a validator check the table does not state,
 fails that test.
 
-**Three identifier spaces, and the rename stays inside one.** An `SId`, a `metaid` and a unit
-identifier live in three uniqueness spaces (rules 10301, 10307 and 10302/10311), and
+**Identifier spaces and scopes, and the rename stays inside one.** An `SId`, a `metaid` and a
+unit identifier live in three uniqueness spaces (rules 10301, 10307 and 10302/10311), and
 `rename_sid`/`rename_metaid` rename within one: a unit declaration's rename rewrites the unit
 references and refuses a predefined unit name; an `SId` rename does not count unit identifiers as
-taken, and a `metaid` rename reads every `metaid` of the model. The alternative - one space for
-everything - would refuse renames the specification permits (a species named like a unit
-definition) and allow ones it forbids.
+taken, and when an `SId` object and a unit definition share the value it renames the `SId` object
+only; a `metaid` rename reads every `metaid` of the *document*, the `<sbml>` root and every model
+definition included. The `SId` space is the model's: a `<comp:modelDefinition>` has a namespace of
+its own (a rename of its objects is a call on the definition), a local parameter is scoped to its
+kinetic law and a `lambda`'s bound variable to the lambda, so their declarations are not renamed,
+the `ci` elements they shadow are not sites, and a rename whose new name one of them would capture
+is refused. The scope is the one `resolve` uses for a single reference, and the two share their
+predicates. The alternative - one space for everything - would refuse renames the specification
+permits (a species named like a unit definition) and rewrite identifiers it does not name (a first
+version renamed bound variables and the objects of model definitions, which a review found).
 
 **The `comp` chain references are listed, not rewritten.** The values of `comp:portRef`,
 `comp:idRef`, `comp:unitRef` and `comp:metaIdRef` on the five pointing classes resolve in the
@@ -981,7 +1005,7 @@ the document alone. The references whose target lives in the enclosing model (`c
 the version 1 scope; a version 2 would resolve the chain through `Sbml::model_definitions`.
 
 **The rename collects and checks before it writes, and the `ci` text of a flagged formula is
-rewritten.** Every refusal (an invalid new value, a taken value, an unknown old value) happens
+rewritten.** Every refusal (an invalid new value, a taken or captured value, an unknown old value) happens
 before any write, so a failed call leaves the document byte-identical; the writes themselves
 cannot fail (the attribute names are attributes the document carries, the values passed the
 identifier type's syntax check). The infix text layer flags formulas whose *text form* cannot
