@@ -203,6 +203,18 @@ fn element(name: &str, namespace: Namespace, xsi_type: Option<&str>) -> XmlEleme
     element
 }
 
+/// Whether `url` is the namespace of the core, of MathML or of a package the crate models.
+fn is_modelled_namespace(url: &str) -> bool {
+    use crate::constants::namespaces::{
+        is_core_namespace, is_package_namespace_of, modelled_package_prefixes, URL_MATHML,
+    };
+    is_core_namespace(url)
+        || url == URL_MATHML
+        || modelled_package_prefixes()
+            .iter()
+            .any(|package| is_package_namespace_of(url, package))
+}
+
 /// One row of the identity table: the declared identity of `$type` is checked against elements
 /// that do and do not belong to it.
 macro_rules! check_identity_row {
@@ -213,6 +225,12 @@ macro_rules! check_identity_row {
                 let namespace = <$type as SbmlObject>::ELEMENT_NAMESPACE;
                 let names = <$type as SbmlObject>::element_names();
                 let xsi_type = <$type as SbmlObject>::XSI_TYPE;
+                assert!(
+                    is_modelled_namespace(namespace.1),
+                    "{} declares the namespace '{}', which the crate does not model.",
+                    type_name,
+                    namespace.1
+                );
                 assert!(
                     !names.is_empty(),
                     "{} declares no element name.",
