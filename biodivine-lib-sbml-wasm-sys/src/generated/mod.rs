@@ -20,6 +20,7 @@ pub mod dispatch;
 pub mod distrib;
 pub mod r#dyn;
 pub mod groups;
+mod inherited;
 pub mod layout;
 pub mod manifest;
 pub mod math_elements;

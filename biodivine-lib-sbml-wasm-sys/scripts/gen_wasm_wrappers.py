@@ -15,6 +15,11 @@ What is generated (workbench spec, tasks A1 and A2):
     `FooList` class (the `sbml_wasm_list!` macro of `src/list.rs`);
   * the shared member implementations live in the hand-written `src/class_macro.rs`; this script
     emits one small method per member that calls a helper, so the failure model is written once;
+  * the members a class inherits from a library trait (`SBase`, `SbmlObject`, `XmlWrapper`,
+    `Rule`, `SimpleSpeciesReference`) are written once, as the arms of the
+    `sbml_wasm_inherited!` macro (`src/generated/inherited.rs`), and each class lists the arms it
+    takes: `wasm-bindgen` has no inheritance, and a copy per class was more than half of the
+    generated code. The JavaScript surface is the same as with the copies;
   * the dispatch table (`src/generated/dispatch.rs`): given a generic element, the typed class
     for its tag and namespace, most specific first, falling back to the generic `XmlElement`;
   * the manifest (`src/generated/manifest.rs`): `sbmlManifest()`, the section 5.5 schema with
@@ -249,6 +254,10 @@ EXPRESSED_RULES = {
     "xml-wrapper",
     "math-accessor",
 }
+
+#: The traits whose members every implementing class inherits: their members are written once, in
+#: `inherited.rs`, and each class lists the ones it takes (see `WasmGenerator.render_class`).
+INHERITED_TRAITS = {"SBase", "SbmlObject", "XmlWrapper", "Rule", "SimpleSpeciesReference"}
 
 GENERATED_HEADER = """//! {what}
 //!
@@ -957,6 +966,9 @@ class WasmGenerator:
         self.expressed = 0
         #: The (document name, package) of every manifest member, read from the accessor body.
         self._fact_cache: dict[tuple[str, str, str], tuple[str, str]] = {}
+        #: The inherited members written once, in `inherited.rs`: key -> the member's lines, with
+        #: the class's library path spelled `$t` and its JS name `$name` (see `render_class`).
+        self.inherited: dict[str, list[str]] = {}
         #: The values every enumeration used in the manifest spells, by Rust type name.
         self._enum_cache: dict[str, list[str]] = {}
         self.generate()
@@ -1162,14 +1174,89 @@ class WasmGenerator:
         lines.append("    }")
         lines.append("}")
         lines.append("")
-        lines.append("#[wasm_bindgen]")
-        lines.append(f"impl {js_name} {{")
-        first = True
+        # A member a trait provides renders the same on every class that inherits it, up to the
+        # class's own path and name: it is written once, as an arm of `sbml_wasm_inherited!`
+        # (`inherited.rs`), and the class lists the arms it takes. `wasm-bindgen` has no
+        # inheritance, so without this every class would carry its own copy of the `SBase`
+        # surface. The JavaScript surface is the same either way.
+        own: list[list[str]] = []
+        keys: list[str] = []
         for plan in self.plans[path]:
-            if not first:
+            rendered = self.render_member(plan, js_name)
+            if plan.item.impl_trait in INHERITED_TRAITS:
+                keys.append(self.inherited_key(plan, rendered, path, js_name))
+            else:
+                own.append(rendered)
+        if own:
+            lines.append("#[wasm_bindgen]")
+            lines.append(f"impl {js_name} {{")
+            for index, rendered in enumerate(own):
+                if index:
+                    lines.append("")
+                lines.extend(rendered)
+            lines.append("}")
+        if keys:
+            if own:
                 lines.append("")
-            first = False
-            lines.extend(self.render_member(plan, js_name))
+            lines.append(
+                f"crate::sbml_wasm_inherited!({js_name}, {gw.rust_path(path)}; {' '.join(keys)});"
+            )
+        return "\n".join(lines)
+
+    def inherited_key(self, plan: MemberPlan, rendered: list[str], path: str, js_name: str) -> str:
+        """The `sbml_wasm_inherited!` arm of one inherited member, registered on first use.
+
+        The class's library path becomes `$t` where it is the receiver of the trait call
+        (`<path as Trait>`), and its JS name becomes `$name` in the one member that answers the
+        class itself (`tryFromElement`); a child or list whose type happens to be the class keeps
+        its literal type. Two classes whose member renders differently after that get two arms,
+        so the macro never changes what a class carries.
+        """
+        receiver = "<" + gw.rust_path(path) + " as "
+        template = []
+        for line in rendered:
+            if not line.lstrip().startswith("///"):
+                line = line.replace(receiver, "<$t as ")
+                # An exported macro names this crate's items through `$crate`.
+                line = re.sub(r"(?<![\w$])crate::", "$crate::", line)
+                if plan.kind == "identity-try-from":
+                    line = re.sub(r"\b" + re.escape(js_name) + r"\b", "$name", line)
+            template.append(line)
+        name = plan.item.path.rpartition("::")[2]
+        base = f"{plan.item.impl_trait}_{name}".lower()
+        key, suffix = base, 1
+        while key in self.inherited and self.inherited[key] != template:
+            suffix += 1
+            key = f"{base}_{suffix}"
+        self.inherited[key] = template
+        return key
+
+    def render_inherited(self) -> str:
+        """`src/generated/inherited.rs`: the inherited members, one macro arm each."""
+        lines = [
+            GENERATED_HEADER.format(
+                what="The members the wrapper classes inherit from a library trait, written once."
+            )
+        ]
+        lines += [
+            "",
+            "/// Adds inherited members to a wrapper class: `sbml_wasm_inherited!(Class, library::Path;",
+            "/// key ...)` expands every key into a `#[wasm_bindgen] impl Class` block of its own (a",
+            "/// class may have several), with `$t` the library type the class wraps. The generated",
+            "/// classes call it; the keys are the arms below.",
+            "#[doc(hidden)]",
+            "#[macro_export]",
+            "macro_rules! sbml_wasm_inherited {",
+            "    ($name:ident, $t:ty;) => {};",
+        ]
+        for key in sorted(self.inherited):
+            lines.append(f"    ($name:ident, $t:ty; {key} $($rest:ident)*) => {{")
+            lines.append("        #[wasm_bindgen::prelude::wasm_bindgen]")
+            lines.append("        impl $name {")
+            lines.extend(f"            {line}" if line else "" for line in self.inherited[key])
+            lines.append("        }")
+            lines.append("        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);")
+            lines.append("    };")
         lines.append("}")
         return "\n".join(lines)
 
@@ -2216,6 +2303,7 @@ class WasmGenerator:
         for stem in sorted(stems) + ["dispatch", "manifest"]:
             module = gw.rust_module(stem)
             lines.append(f"pub mod {module};")
+        lines.append("mod inherited;")
         return "\n".join(lines)
 
 
@@ -2653,6 +2741,8 @@ def main() -> int:
 
     stems = sorted({generator.file_stem(path) for path in generator.classes})
     files = {f"{stem}.rs": generator.render_file(stem) for stem in stems}
+    # After the class files: rendering them registers the inherited members.
+    files["inherited.rs"] = generator.render_inherited()
     files["mod.rs"] = generator.render_mod(stems)
     files["dispatch.rs"] = generator.render_dispatch()
     files["manifest.rs"] = generator.render_manifest()

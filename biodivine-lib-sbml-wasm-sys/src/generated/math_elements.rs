@@ -60,32 +60,6 @@ impl Annotation {
 
 #[wasm_bindgen]
 impl Annotation {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Annotation as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Annotation as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Annotation as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Annotation as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
-    }
-
     /// The value of the required encoding attribute, or None if the document omits it.
     ///
     /// (The MathML schema makes the attribute required; no SBML rule enforces that, so a missing
@@ -104,20 +78,6 @@ impl Annotation {
     #[wasm_bindgen(js_name = clearEncoding)]
     pub fn clear_encoding(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.encoding())
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(<biodivine_lib_sbml::math::Annotation as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Annotation as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// The text of the annotation.
@@ -140,24 +100,9 @@ impl Annotation {
         self.this()?.set_payload(&parsed);
         Ok(())
     }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Annotation>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Annotation as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Annotation::from_rust))
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Annotation, biodivine_lib_sbml::math::Annotation; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `annotation-xml` element: an XML annotation of a `semantics` element.
 #[wasm_bindgen]
@@ -204,31 +149,6 @@ impl AnnotationXml {
 
 #[wasm_bindgen]
 impl AnnotationXml {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::AnnotationXml as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME.to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::AnnotationXml as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::AnnotationXml as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::AnnotationXml as biodivine_lib_sbml::xml::SbmlObject>::element_names().iter().map(|name| name.to_string()).collect()
-    }
-
     /// The value of the required encoding attribute, or None if the document omits it.
     #[wasm_bindgen(js_name = getEncoding)]
     pub fn get_encoding(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -245,38 +165,9 @@ impl AnnotationXml {
     pub fn clear_encoding(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.encoding())
     }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(<biodivine_lib_sbml::math::AnnotationXml as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::AnnotationXml as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<AnnotationXml>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::AnnotationXml as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(AnnotationXml::from_rust))
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(AnnotationXml, biodivine_lib_sbml::math::AnnotationXml; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `apply` element: an operator applied to its arguments.
 #[wasm_bindgen]
@@ -323,28 +214,6 @@ impl Apply {
 
 #[wasm_bindgen]
 impl Apply {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Apply as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Apply as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE
-            .1
-            .to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Apply as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
     /// The number of argument elements of this application, i.e. its child elements minus the
     /// operator.
     ///
@@ -374,33 +243,6 @@ impl Apply {
             .collect())
     }
 
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Apply as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Apply as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Apply as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
     /// The operator of this application, as a typed node.
     ///
     /// None when the element has no child at all, or when the first child is outside the subset
@@ -413,24 +255,9 @@ impl Apply {
             .operator()
             .map(crate::math::MathNode::from_rust))
     }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Apply>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Apply as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Apply::from_rust))
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Apply, biodivine_lib_sbml::math::Apply; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `bvar` element: the declaration of a bound variable inside a `lambda`.
 #[wasm_bindgen]
@@ -477,64 +304,6 @@ impl BVar {
 
 #[wasm_bindgen]
 impl BVar {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::BVar as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::BVar as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE
-            .1
-            .to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::BVar as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::BVar as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::BVar as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::BVar as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<BVar>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::BVar as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(BVar::from_rust))
-    }
-
     /// The ci element that names the bound variable.
     ///
     /// The content model requires exactly this child; a bvar without one is reported by the
@@ -543,15 +312,9 @@ impl BVar {
     pub fn variable(&self) -> Result<Option<Ci>, ValueFailure> {
         Ok(self.this()?.variable().map(Ci::from_rust))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(BVar, biodivine_lib_sbml::math::BVar; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `ci` element: a reference to an identifier.
 #[wasm_bindgen]
@@ -598,28 +361,6 @@ impl Ci {
 
 #[wasm_bindgen]
 impl Ci {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Ci as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Ci as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE
-            .1
-            .to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Ci as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
     /// The value of the definitionURL attribute, which bundled MathML uses to identify a symbol.
     ///
     /// Rule 10204 permits the attribute on a ci; SBML does not give it a meaning of its own.
@@ -637,37 +378,6 @@ impl Ci {
     #[wasm_bindgen(js_name = clearDefinitionUrl)]
     pub fn clear_definition_url(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.definition_url())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Ci as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Ci as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(
-            <biodivine_lib_sbml::math::Ci as biodivine_lib_sbml::xml::SbmlObject>::matches_element(
-                &element.rust()?,
-            ),
-        )
     }
 
     /// The value of the multi:representationType attribute, when the document writes one:
@@ -741,15 +451,6 @@ impl Ci {
         ))
     }
 
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Ci>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Ci as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Ci::from_rust))
-    }
-
     /// The value of the SBML units attribute, if the document has one.
     ///
     /// The specification contradicts itself about this attribute: rule 10220 permits units on a
@@ -769,15 +470,9 @@ impl Ci {
             None => wasm_bindgen::JsValue::UNDEFINED,
         })
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Ci, biodivine_lib_sbml::math::Ci; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `cn` element: a number literal.
 #[wasm_bindgen]
@@ -824,59 +519,6 @@ impl Cn {
 
 #[wasm_bindgen]
 impl Cn {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Cn as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Cn as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE
-            .1
-            .to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Cn as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Cn as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Cn as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(
-            <biodivine_lib_sbml::math::Cn as biodivine_lib_sbml::xml::SbmlObject>::matches_element(
-                &element.rust()?,
-            ),
-        )
-    }
-
     /// The number as it is written in the document, with its internal whitespace and sep elements
     /// preserved (a rational or e-notation payload is two tokens).
     ///
@@ -900,15 +542,6 @@ impl Cn {
             .map_err(|message| ValueFailure::new("setPayload", None, message))?;
         self.this()?.set_payload(&parsed);
         Ok(())
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Cn>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Cn as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Cn::from_rust))
     }
 
     /// The value of the type attribute; missing means CnType::Real in MathML, but this
@@ -950,15 +583,9 @@ impl Cn {
     pub fn clear_units(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.units())
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Cn, biodivine_lib_sbml::math::Cn; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `csymbol` element: a symbol defined outside the formula, identified by a URL.
 #[wasm_bindgen]
@@ -1005,26 +632,6 @@ impl Csymbol {
 
 #[wasm_bindgen]
 impl Csymbol {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Csymbol as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Csymbol as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Csymbol as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
     /// The value of the required definitionURL attribute, or None if the document omits it.
     #[wasm_bindgen(js_name = getDefinitionUrl)]
     pub fn get_definition_url(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -1040,15 +647,6 @@ impl Csymbol {
     #[wasm_bindgen(js_name = clearDefinitionUrl)]
     pub fn clear_definition_url(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.definition_url())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Csymbol as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
     }
 
     /// The value of the encoding attribute.
@@ -1072,24 +670,6 @@ impl Csymbol {
         crate::class_macro::prop_clear(&self.this()?.encoding())
     }
 
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Csymbol as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Csymbol as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
     /// Replace the text content of the element with symbol.
     #[wasm_bindgen(js_name = setSymbol)]
     pub fn set_symbol(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
@@ -1106,24 +686,9 @@ impl Csymbol {
             &self.this()?.symbol(),
         ))
     }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Csymbol>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Csymbol as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Csymbol::from_rust))
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Csymbol, biodivine_lib_sbml::math::Csymbol; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `degree` element: the optional degree of a `root`.
 #[wasm_bindgen]
@@ -1170,78 +735,14 @@ impl Degree {
 
 #[wasm_bindgen]
 impl Degree {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Degree as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Degree as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE
-            .1
-            .to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Degree as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Degree as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Degree as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Degree as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Degree>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Degree as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Degree::from_rust))
-    }
-
     /// The expression that gives the degree, as a typed node.
     #[wasm_bindgen(js_name = value)]
     pub fn value(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
         Ok(self.this()?.value().map(crate::math::MathNode::from_rust))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Degree, biodivine_lib_sbml::math::Degree; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `lambda` element: the definition of a function.
 #[wasm_bindgen]
@@ -1288,28 +789,6 @@ impl Lambda {
 
 #[wasm_bindgen]
 impl Lambda {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Lambda as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Lambda as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE
-            .1
-            .to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Lambda as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
     /// The expression that computes the value of this function, as a typed node.
     ///
     /// The content model puts the expression after the bound variables, so this is the first child
@@ -1318,42 +797,6 @@ impl Lambda {
     #[wasm_bindgen(js_name = body)]
     pub fn body(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
         Ok(self.this()?.body().map(crate::math::MathNode::from_rust))
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Lambda as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Lambda as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Lambda as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Lambda>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Lambda as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Lambda::from_rust))
     }
 
     /// The bound variables of this function, in document order.
@@ -1366,15 +809,9 @@ impl Lambda {
             .map(BVar::from_rust)
             .collect())
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Lambda, biodivine_lib_sbml::math::Lambda; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `logbase` element: the optional base of a logarithm.
 #[wasm_bindgen]
@@ -1421,76 +858,14 @@ impl Logbase {
 
 #[wasm_bindgen]
 impl Logbase {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Logbase as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Logbase as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Logbase as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Logbase as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Logbase as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Logbase as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Logbase>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Logbase as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Logbase::from_rust))
-    }
-
     /// The expression that gives the base, as a typed node.
     #[wasm_bindgen(js_name = value)]
     pub fn value(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
         Ok(self.this()?.value().map(crate::math::MathNode::from_rust))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Logbase, biodivine_lib_sbml::math::Logbase; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `math` element: the root of a formula.
 #[wasm_bindgen]
@@ -1537,42 +912,11 @@ impl Math {
 
 #[wasm_bindgen]
 impl Math {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Math as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Math as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE
-            .1
-            .to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Math as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
     /// Detach every child element of this formula.
     #[wasm_bindgen(js_name = clear)]
     pub fn clear(&self) -> Result<(), ValueFailure> {
         self.this()?.clear();
         Ok(())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Math as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
     }
 
     /// The expression this formula contains, or None when it has none this layer can describe.
@@ -1584,24 +928,6 @@ impl Math {
             .this()?
             .expression()
             .map(crate::math::MathNode::from_rust))
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Math as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Math as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
     }
 
     /// This formula as a typed node.
@@ -1663,24 +989,9 @@ impl Math {
         self.this()?.set_expression(node);
         Ok(())
     }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Math>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Math as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Math::from_rust))
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Math, biodivine_lib_sbml::math::Math; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `otherwise` element: the default of a `piecewise`.
 #[wasm_bindgen]
@@ -1727,73 +1038,14 @@ impl Otherwise {
 
 #[wasm_bindgen]
 impl Otherwise {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Otherwise as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Otherwise as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Otherwise as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Otherwise as biodivine_lib_sbml::xml::SbmlObject>::element_names(
-        )
-        .iter()
-        .map(|name| name.to_string())
-        .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(<biodivine_lib_sbml::math::Otherwise as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Otherwise as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Otherwise>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Otherwise as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Otherwise::from_rust))
-    }
-
     /// The value of this case, as a typed node.
     #[wasm_bindgen(js_name = value)]
     pub fn value(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
         Ok(self.this()?.value().map(crate::math::MathNode::from_rust))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Otherwise, biodivine_lib_sbml::math::Otherwise; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `piece` element: one case of a `piecewise`.
 #[wasm_bindgen]
@@ -1840,28 +1092,6 @@ impl Piece {
 
 #[wasm_bindgen]
 impl Piece {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Piece as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Piece as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE
-            .1
-            .to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Piece as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
     /// The condition of this case, as a typed node.
     #[wasm_bindgen(js_name = condition)]
     pub fn condition(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
@@ -1871,56 +1101,14 @@ impl Piece {
             .map(crate::math::MathNode::from_rust))
     }
 
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Piece as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Piece as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Piece as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Piece>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Piece as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Piece::from_rust))
-    }
-
     /// The value of this case, as a typed node.
     #[wasm_bindgen(js_name = value)]
     pub fn value(&self) -> Result<Option<crate::math::MathNode>, ValueFailure> {
         Ok(self.this()?.value().map(crate::math::MathNode::from_rust))
     }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Piece, biodivine_lib_sbml::math::Piece; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `piecewise` element: a piecewise-defined expression.
 #[wasm_bindgen]
@@ -1967,50 +1155,6 @@ impl Piecewise {
 
 #[wasm_bindgen]
 impl Piecewise {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Piecewise as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Piecewise as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Piecewise as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Piecewise as biodivine_lib_sbml::xml::SbmlObject>::element_names(
-        )
-        .iter()
-        .map(|name| name.to_string())
-        .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(<biodivine_lib_sbml::math::Piecewise as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Piecewise as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
     /// The default case, if the expression has one.
     #[wasm_bindgen(js_name = otherwise)]
     pub fn otherwise(&self) -> Result<Option<Otherwise>, ValueFailure> {
@@ -2027,24 +1171,9 @@ impl Piecewise {
             .map(Piece::from_rust)
             .collect())
     }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Piecewise>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Piecewise as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Piecewise::from_rust))
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Piecewise, biodivine_lib_sbml::math::Piecewise; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `semantics` element: an expression with annotations attached to it.
 #[wasm_bindgen]
@@ -2091,26 +1220,6 @@ impl Semantics {
 
 #[wasm_bindgen]
 impl Semantics {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Semantics as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Semantics as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE.1.to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Semantics as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
     /// The annotations of this expression, in document order, as typed nodes.
     ///
     /// Every entry is either MathNode::Annotation or MathNode::AnnotationXml; the content of
@@ -2145,16 +1254,6 @@ impl Semantics {
         crate::class_macro::prop_clear(&self.this()?.definition_url())
     }
 
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Semantics as biodivine_lib_sbml::xml::SbmlObject>::element_names(
-        )
-        .iter()
-        .map(|name| name.to_string())
-        .collect()
-    }
-
     /// The annotated expression, as a typed node.
     ///
     /// The content model puts the expression first and the annotations after it, so this is the
@@ -2166,38 +1265,9 @@ impl Semantics {
             .expression()
             .map(crate::math::MathNode::from_rust))
     }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(<biodivine_lib_sbml::math::Semantics as biodivine_lib_sbml::xml::SbmlObject>::is_element(&value))
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Semantics as biodivine_lib_sbml::xml::SbmlObject>::matches_element(&element.rust()?))
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Semantics>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Semantics as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Semantics::from_rust))
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
 }
+
+crate::sbml_wasm_inherited!(Semantics, biodivine_lib_sbml::math::Semantics; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
 
 /// The MathML `sep` element: the separator of a two-token `cn` payload.
 #[wasm_bindgen]
@@ -2242,75 +1312,4 @@ impl Sep {
     }
 }
 
-#[wasm_bindgen]
-impl Sep {
-    /// The primary local name of the element this type stands for.
-    #[wasm_bindgen(js_name = elementName)]
-    pub fn identity_element_name() -> String {
-        <biodivine_lib_sbml::math::Sep as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAME
-            .to_string()
-    }
-
-    /// The URL of the element namespace this type stands for (the one the crate writes).
-    #[wasm_bindgen(js_name = elementNamespace)]
-    pub fn identity_element_namespace() -> String {
-        <biodivine_lib_sbml::math::Sep as biodivine_lib_sbml::xml::SbmlObject>::ELEMENT_NAMESPACE
-            .1
-            .to_string()
-    }
-
-    /// The written value of `xsi:type` this type is told apart by, when it is.
-    #[wasm_bindgen(js_name = xsiType)]
-    pub fn identity_xsi_type() -> Option<String> {
-        <biodivine_lib_sbml::math::Sep as biodivine_lib_sbml::xml::SbmlObject>::XSI_TYPE
-            .map(|value| value.to_string())
-    }
-
-    /// Every local name this type recognizes, primary first.
-    #[wasm_bindgen(js_name = elementNames)]
-    pub fn identity_element_names() -> Vec<String> {
-        <biodivine_lib_sbml::math::Sep as biodivine_lib_sbml::xml::SbmlObject>::element_names()
-            .iter()
-            .map(|name| name.to_string())
-            .collect()
-    }
-
-    /// Whether this object really is an instance of its type.
-    #[wasm_bindgen(js_name = isElement)]
-    pub fn is_element(&self) -> Result<bool, ValueFailure> {
-        let value = self.inner_typed()?;
-        Ok(
-            <biodivine_lib_sbml::math::Sep as biodivine_lib_sbml::xml::SbmlObject>::is_element(
-                &value,
-            ),
-        )
-    }
-
-    /// Whether an element is an element of this type, by the library's own
-    /// identity check (namespace family, local name and `xsi:type`).
-    #[wasm_bindgen(js_name = matchesElement)]
-    pub fn matches_element(element: &crate::element::XmlElement) -> Result<bool, ValueFailure> {
-        Ok(
-            <biodivine_lib_sbml::math::Sep as biodivine_lib_sbml::xml::SbmlObject>::matches_element(
-                &element.rust()?,
-            ),
-        )
-    }
-
-    /// Views an element as this type, checking the identity instead of trusting
-    /// the caller; `None` when the element is of another type.
-    #[wasm_bindgen(js_name = tryFromElement)]
-    pub fn try_from_element(
-        element: &crate::element::XmlElement,
-    ) -> Result<Option<Sep>, ValueFailure> {
-        Ok(<biodivine_lib_sbml::math::Sep as biodivine_lib_sbml::xml::SbmlObject>::try_from_element(element.rust()?).map(Sep::from_rust))
-    }
-
-    /// The XML element of this object: the escape hatch to the raw document.
-    #[wasm_bindgen]
-    pub fn element(&self) -> Result<crate::element::XmlElement, ValueFailure> {
-        Ok(crate::element::XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?).clone(),
-        ))
-    }
-}
+crate::sbml_wasm_inherited!(Sep, biodivine_lib_sbml::math::Sep; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbmlobject_element_names sbmlobject_is_element sbmlobject_matches_element sbmlobject_try_from_element xmlwrapper_xml_element);
