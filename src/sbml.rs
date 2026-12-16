@@ -658,6 +658,23 @@ impl Sbml {
             &["unused-namespace"],
             || validation::validate_unused_namespaces(&self.sbml_root, &mut issues, &mut check),
         )?;
+
+        // Rule 20104: the container element declares the namespace of every package the document
+        // uses. It is a statement about the root's declarations, so it runs on the root, once per
+        // document, and a profile that leaves the rule out does not run it.
+        validation::run_analysis(
+            profile,
+            "package-namespace-declarations",
+            validation::RuleSet::CORE,
+            &["20104"],
+            || {
+                validation::validate_package_namespace_declarations(
+                    &self.sbml_root,
+                    &mut issues,
+                    &mut check,
+                )
+            },
+        )?;
         validation::run_analysis(
             profile,
             "package-rules",
