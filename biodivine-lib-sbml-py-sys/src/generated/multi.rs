@@ -129,26 +129,17 @@ sbml_class! {
         PyBindingSiteSpeciesType::from(biodivine_lib_sbml::multi::BindingSiteSpeciesType::new_empty(document.rust_document().clone()))
     }
 
-    /// The `new` constructor of the Rust API.
-    #[staticmethod]
-    #[pyo3(signature = (document, id))]
-    fn new(document: &PyDocument, id: &str) -> PyResult<PyBindingSiteSpeciesType> {
-        let document = document.rust_document().clone();
-        let id = SId::try_from(id).map_err(value_err)?;
-        Ok(PyBindingSiteSpeciesType::from(biodivine_lib_sbml::multi::BindingSiteSpeciesType::new(document, &id)))
-    }
-
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::BindingSiteSpeciesType as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
+        let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::multi::BindingSiteSpeciesType as biodivine_lib_sbml::core::SBase>::id(&self.inner);
+        let view = self.inner.id();
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -160,6 +151,15 @@ sbml_class! {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
+    }
+
+    /// The `new` constructor of the Rust API.
+    #[staticmethod]
+    #[pyo3(signature = (document, id))]
+    fn new(document: &PyDocument, id: &str) -> PyResult<PyBindingSiteSpeciesType> {
+        let document = document.rust_document().clone();
+        let id = SId::try_from(id).map_err(value_err)?;
+        Ok(PyBindingSiteSpeciesType::from(biodivine_lib_sbml::multi::BindingSiteSpeciesType::new(document, &id)))
     }
 
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -708,26 +708,17 @@ sbml_class! {
         PyMultiSpeciesType::from(biodivine_lib_sbml::multi::MultiSpeciesType::new_empty(document.rust_document().clone()))
     }
 
-    /// The `new` constructor of the Rust API.
-    #[staticmethod]
-    #[pyo3(signature = (document, id))]
-    fn new(document: &PyDocument, id: &str) -> PyResult<PyMultiSpeciesType> {
-        let document = document.rust_document().clone();
-        let id = SId::try_from(id).map_err(value_err)?;
-        Ok(PyMultiSpeciesType::from(biodivine_lib_sbml::multi::MultiSpeciesType::new(document, &id)))
-    }
-
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::multi::MultiSpeciesType as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
+        let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
         Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `id` attribute; `None` removes it.
     #[setter]
     fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::multi::MultiSpeciesType as biodivine_lib_sbml::core::SBase>::id(&self.inner);
+        let view = self.inner.id();
         match value {
             Some(value) => {
                 let value = SId::try_from(value).map_err(value_err)?;
@@ -739,6 +730,15 @@ sbml_class! {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
+    }
+
+    /// The `new` constructor of the Rust API.
+    #[staticmethod]
+    #[pyo3(signature = (document, id))]
+    fn new(document: &PyDocument, id: &str) -> PyResult<PyMultiSpeciesType> {
+        let document = document.rust_document().clone();
+        let id = SId::try_from(id).map_err(value_err)?;
+        Ok(PyMultiSpeciesType::from(biodivine_lib_sbml::multi::MultiSpeciesType::new(document, &id)))
     }
 
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.

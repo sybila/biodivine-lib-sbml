@@ -4,8 +4,8 @@ use crate::core::SId;
 use crate::distrib::UncertStatistic;
 use crate::math::Math;
 use crate::xml::{
-    Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlProperty,
-    XmlElement, XmlList, XmlNamedSubtype,
+    Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlProperty,
+    RequiredXmlProperty, XmlElement, XmlList, XmlNamedSubtype,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -44,7 +44,7 @@ impl UncertParameter {
     /// the package's types under rule `distrib-20305`.
     pub fn new(document: Document, kind: &str) -> UncertParameter {
         let parameter = UncertParameter::new_empty(document);
-        parameter.kind().set_some(&kind.to_string());
+        parameter.kind().set(&kind.to_string());
         parameter
     }
 
@@ -58,8 +58,8 @@ impl UncertParameter {
     ///
     /// The accessor is named `kind` because `type` is a Rust keyword; the XML attribute is `type`,
     /// and it is written with the Distributions namespace (`distrib:type`).
-    pub fn kind(&self) -> OptionalSbmlProperty<'_, String> {
-        self.optional_package_property("type", NS_DISTRIB, NS_DISTRIB)
+    pub fn kind(&self) -> RequiredSbmlProperty<'_, String> {
+        self.required_package_property("type", NS_DISTRIB, NS_DISTRIB)
     }
 
     /// The `distrib:id` attribute: an identifier for the statistic, in the package's identifier

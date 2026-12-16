@@ -3,7 +3,9 @@ use crate::constants::namespaces::NS_SBML_CORE;
 use crate::constraint::gene_product_association::GeneProductAssociation;
 use crate::core::sbase::SbmlUtils;
 use crate::core::{Reaction, SId};
-use crate::xml::{OptionalSbmlChild, OptionalSbmlProperty, XmlElement, XmlNamedSubtype};
+use crate::xml::{
+    OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlProperty, XmlElement, XmlNamedSubtype,
+};
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The Flux Balance Constraints view of a core `<reaction>` element: the `fbc:lowerFluxBound` and
@@ -21,6 +23,15 @@ pub struct FbcReaction(XmlElement);
 impl XmlNamedSubtype<Reaction> for FbcReaction {}
 
 impl FbcReaction {
+    /// The `id` attribute of this `<reaction>` element, read exactly as [`Reaction::id`] reads it.
+    ///
+    /// The package view carries its own accessor because the attribute is required (rule `21110`)
+    /// and the inherited [`SBase::id`](crate::core::SBase::id) is optional, which would make a
+    /// required attribute look optional to anything reading the view.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
+        self.required_sbml_property("id")
+    }
+
     /// The `lowerFluxBound` attribute of this `<reaction>` element.
     pub fn lower_flux_bound(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("lowerFluxBound", NS_FBC, NS_FBC)

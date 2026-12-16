@@ -361,12 +361,12 @@ impl UncertParameter {
         crate::class_macro::prop_get(&self.this()?.kind())
     }
     /// Sets the `kind` attribute from a JavaScript value, validated on the way in (a value the
-    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
     #[wasm_bindgen(js_name = setKind)]
     pub fn set_kind(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
-        crate::class_macro::prop_set(&self.this()?.kind(), value)
+        crate::class_macro::prop_set_required(&self.this()?.kind(), value)
     }
-    /// Removes the `kind` attribute.
+    /// Removes the `kind` attribute. The attribute is required, so the document is invalid until it is set again.
     #[wasm_bindgen(js_name = clearKind)]
     pub fn clear_kind(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.kind())
@@ -657,19 +657,19 @@ impl UncertSpan {
     /// The distrib:type attribute: which span statistic this element defines.
     ///
     /// The permitted values are confidenceInterval, credibleInterval, interquartileRange,
-    /// range and externalParameter (rule distrib-20552). The accessor is named kind because
-    /// type is a Rust keyword.
+    /// range and externalParameter (rule distrib-20552). The attribute is required (rule
+    /// distrib-20503). The accessor is named kind because type is a Rust keyword.
     #[wasm_bindgen(js_name = getKind)]
     pub fn get_kind(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.kind())
     }
     /// Sets the `kind` attribute from a JavaScript value, validated on the way in (a value the
-    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
     #[wasm_bindgen(js_name = setKind)]
     pub fn set_kind(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
-        crate::class_macro::prop_set(&self.this()?.kind(), value)
+        crate::class_macro::prop_set_required(&self.this()?.kind(), value)
     }
-    /// Removes the `kind` attribute.
+    /// Removes the `kind` attribute. The attribute is required, so the document is invalid until it is set again.
     #[wasm_bindgen(js_name = clearKind)]
     pub fn clear_kind(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.kind())

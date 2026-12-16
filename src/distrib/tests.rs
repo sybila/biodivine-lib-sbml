@@ -11,7 +11,10 @@ use crate::core::{SBase, Species};
 use crate::distrib::{
     DistribInput, DrawFromDistribution, UncertParameter, UncertSpan, UncertStatistic, Uncertainty,
 };
-use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlSubtype, XmlSupertype, XmlWrapper};
+use crate::xml::{
+    OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlProperty, XmlSubtype,
+    XmlSupertype, XmlWrapper,
+};
 use crate::Sbml;
 use std::collections::BTreeSet;
 
@@ -85,10 +88,7 @@ fn the_confidence_interval_example_reads_parameters_and_spans() {
     let deviation: UncertParameter = statistics[0]
         .try_downcast()
         .expect("A standard deviation is a single value");
-    assert_eq!(
-        deviation.kind().get(),
-        Some("standardDeviation".to_string())
-    );
+    assert_eq!(deviation.kind().get(), "standardDeviation");
     assert_eq!(deviation.value().get(), Some(0.3));
     assert!(deviation.var().get().is_none());
 
@@ -107,10 +107,7 @@ fn the_confidence_interval_example_reads_parameters_and_spans() {
         .uncert_statistics()[0]
         .try_downcast()
         .expect("A confidence interval is a span");
-    assert_eq!(
-        interval.kind().get(),
-        Some("confidenceInterval".to_string())
-    );
+    assert_eq!(interval.kind().get(), "confidenceInterval");
     assert_eq!(interval.value_lower().get(), Some(5.0));
     assert_eq!(interval.value_upper().get(), Some(5.32));
     assert!(interval.var_lower().get().is_none());
@@ -133,17 +130,14 @@ fn the_user_defined_example_reads_a_reference_statistic() {
 
     // Both measures are references to parameters of the model, and they name what they mean.
     let mean: UncertParameter = statistics[0].try_downcast().expect("a parameter");
-    assert_eq!(mean.kind().get(), Some("mean".to_string()));
+    assert_eq!(mean.kind().get(), "mean");
     assert!(mean.value().get().is_none());
     assert_eq!(
         mean.var().get().expect("a parameter id").to_string(),
         "V_pop"
     );
     let deviation: UncertParameter = statistics[1].try_downcast().expect("a parameter");
-    assert_eq!(
-        deviation.kind().get(),
-        Some("standardDeviation".to_string())
-    );
+    assert_eq!(deviation.kind().get(), "standardDeviation");
     assert_eq!(
         deviation.var().get().expect("a parameter id").to_string(),
         "V_omega"
@@ -328,11 +322,12 @@ fn every_fixture_survives_an_edit_and_a_write() {
                         .or_else(|| parameter.uncertainty().get());
                     uncertainty.is_some_and(|uncertainty| {
                         uncertainty.uncert_statistics().iter().any(|it| {
-                            it.try_downcast::<UncertParameter>()
-                                .is_some_and(|it| it.kind().get() == Some("sampleSize".to_string()))
-                                || it
-                                    .try_downcast::<UncertSpan>()
-                                    .is_some_and(|it| it.kind().get() == Some("range".to_string()))
+                            it.try_downcast::<UncertParameter>().is_some_and(|it| {
+                                it.kind().get_checked().ok().flatten().as_deref()
+                                    == Some("sampleSize")
+                            }) || it.try_downcast::<UncertSpan>().is_some_and(|it| {
+                                it.kind().get_checked().ok().flatten().as_deref() == Some("range")
+                            })
                         })
                     })
                 });

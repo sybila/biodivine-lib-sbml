@@ -1,8 +1,8 @@
 use crate::constants::namespaces::NS_FBC;
 use crate::constants::namespaces::NS_SBML_CORE;
 use crate::core::sbase::SbmlUtils;
-use crate::core::Species;
-use crate::xml::{OptionalSbmlProperty, XmlElement, XmlNamedSubtype};
+use crate::core::{SId, Species};
+use crate::xml::{OptionalSbmlProperty, RequiredSbmlProperty, XmlElement, XmlNamedSubtype};
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The Flux Balance Constraints view of a core `<species>` element: the `fbc:charge` and
@@ -20,6 +20,15 @@ pub struct FbcSpecies(XmlElement);
 impl XmlNamedSubtype<Species> for FbcSpecies {}
 
 impl FbcSpecies {
+    /// The `id` attribute of this `<species>` element, read exactly as [`Species::id`] reads it.
+    ///
+    /// The package view carries its own accessor because the attribute is required (rule `20623`)
+    /// and the inherited [`SBase::id`](crate::core::SBase::id) is optional, which would make a
+    /// required attribute look optional to anything reading the view.
+    pub fn id(&self) -> RequiredSbmlProperty<'_, SId> {
+        self.required_sbml_property("id")
+    }
+
     /// The `charge` attribute of this `<species>` element.
     pub fn charge(&self) -> OptionalSbmlProperty<'_, u32> {
         self.optional_package_property("charge", NS_FBC, NS_FBC)

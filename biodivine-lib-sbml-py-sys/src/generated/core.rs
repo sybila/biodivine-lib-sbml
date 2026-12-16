@@ -1558,6 +1558,30 @@ sbml_class! {
             .map(PyFunctionDefinition::from)
     }
 
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    #[getter]
+    fn id(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `id` attribute; `None` removes it.
+    #[setter]
+    fn set_id(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.id();
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `math` formula element, or `None` when it is absent.
     #[getter]
     fn math(&self) -> Option<PyMath> {
@@ -1607,30 +1631,6 @@ sbml_class! {
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
         self.inner.math_node().map(PyMathNode::from)
-    }
-
-    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `id` attribute; `None` removes it.
-    #[setter]
-    fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::FunctionDefinition as biodivine_lib_sbml::core::SBase>::id(&self.inner);
-        match value {
-            Some(value) => {
-                let value = SId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
     }
 
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -4964,6 +4964,30 @@ sbml_class! {
         PyUnitDefinition::from(biodivine_lib_sbml::core::UnitDefinition::new_empty(document.rust_document().clone()))
     }
 
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    #[getter]
+    fn id(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `id` attribute; `None` removes it.
+    #[setter]
+    fn set_id(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.id();
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `units` child, as a list of [`Unit`](biodivine_lib_sbml::Unit) objects.
     ///
     /// The list is a view of the document: reading an item reads the element, and appending or
@@ -4993,30 +5017,6 @@ sbml_class! {
                 Ok(PySbmlList::new::<PyUnit>(XmlList::from(created)))
             }
         }
-    }
-
-    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `id` attribute; `None` removes it.
-    #[setter]
-    fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::core::UnitDefinition as biodivine_lib_sbml::core::SBase>::id(&self.inner);
-        match value {
-            Some(value) => {
-                let value = SId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
     }
 
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.

@@ -264,6 +264,30 @@ sbml_class! {
         PyFbcReaction::from(biodivine_lib_sbml::constraint::FbcReaction::new_empty(document.rust_document().clone()))
     }
 
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    #[getter]
+    fn id(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `id` attribute; `None` removes it.
+    #[setter]
+    fn set_id(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.id();
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `lower_flux_bound` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn lower_flux_bound(&self) -> PyResult<Option<String>> {
@@ -333,30 +357,6 @@ sbml_class! {
                 Ok(PyGeneProductAssociation::from(created))
             }
         }
-    }
-
-    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `id` attribute; `None` removes it.
-    #[setter]
-    fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::id(&self.inner);
-        match value {
-            Some(value) => {
-                let value = SId::try_from(value).map_err(value_err)?;
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
     }
 
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -457,6 +457,30 @@ sbml_class! {
         PyFbcSpecies::from(biodivine_lib_sbml::constraint::FbcSpecies::new_empty(document.rust_document().clone()))
     }
 
+    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
+    #[getter]
+    fn id(&self) -> PyResult<Option<String>> {
+        let value = XmlProperty::get_checked(&self.inner.id()).map_err(value_err)?;
+        Ok(value.map(|value| value.as_str().to_string()))
+    }
+
+    /// Sets the `id` attribute; `None` removes it.
+    #[setter]
+    fn set_id(&self, value: Option<&str>) -> PyResult<()> {
+        let view = self.inner.id();
+        match value {
+            Some(value) => {
+                let value = SId::try_from(value).map_err(value_err)?;
+                match XmlPropertyType::set(&value) {
+                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
+                    None => XmlProperty::clear(&view).map_err(value_err)?,
+                }
+            }
+            None => XmlProperty::clear(&view).map_err(value_err)?,
+        }
+        Ok(())
+    }
+
     /// The `charge` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn charge(&self) -> PyResult<Option<u32>> {
@@ -492,30 +516,6 @@ sbml_class! {
         match value {
             Some(value) => {
                 let value = value.to_string();
-                match XmlPropertyType::set(&value) {
-                    Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
-                    None => XmlProperty::clear(&view).map_err(value_err)?,
-                }
-            }
-            None => XmlProperty::clear(&view).map_err(value_err)?,
-        }
-        Ok(())
-    }
-
-    /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
-    #[getter]
-    fn id(&self) -> PyResult<Option<String>> {
-        let value = XmlProperty::get_checked(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::id(&self.inner)).map_err(value_err)?;
-        Ok(value.map(|value| value.as_str().to_string()))
-    }
-
-    /// Sets the `id` attribute; `None` removes it.
-    #[setter]
-    fn set_id(&self, value: Option<&str>) -> PyResult<()> {
-        let view = <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::id(&self.inner);
-        match value {
-            Some(value) => {
-                let value = SId::try_from(value).map_err(value_err)?;
                 match XmlPropertyType::set(&value) {
                     Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
                     None => XmlProperty::clear(&view).map_err(value_err)?,

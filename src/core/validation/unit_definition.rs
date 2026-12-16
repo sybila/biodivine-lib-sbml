@@ -3,8 +3,8 @@ use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{
     apply_rule_10311, is_level_3_version_1, validate_list_of_objects, SbmlValidable,
 };
-use crate::core::{BaseUnit, MetaId, SBase, SId, UnitDefinition};
-use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlList, XmlProperty, XmlWrapper};
+use crate::core::{BaseUnit, MetaId, SId, UnitDefinition};
+use crate::xml::{OptionalXmlChild, XmlList, XmlProperty, XmlWrapper};
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -44,7 +44,7 @@ impl UnitDefinition {
     pub(crate) fn apply_rule_20401(&self, issues: &mut Vec<SbmlIssue>) {
         // An id that is absent or is not an SId is reported by rule 10311 and by the attribute
         // checks of the element, so this check sees an id only through its parsed form.
-        let Some(id) = self.id().get() else {
+        let Some(id) = self.id().get_checked().ok().flatten() else {
             return;
         };
         if BaseUnit::from_str(id.as_str()).is_ok() {
@@ -83,7 +83,7 @@ impl UnitDefinition {
         let mut identifiers: HashSet<SId> = HashSet::new();
 
         for unit_definition in list_of_unit_definitions.iter() {
-            let Some(id) = unit_definition.id().get() else {
+            let Some(id) = unit_definition.id().get_checked().ok().flatten() else {
                 continue;
             };
 
