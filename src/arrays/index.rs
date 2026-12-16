@@ -38,7 +38,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// assert_eq!(index.array_dimension().get(), Some(0));
 /// assert_eq!(index.math().get().unwrap().expression().unwrap().element_name(), "cn");
 /// ```
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "index", namespace = NS_ARRAYS)]
 pub struct Index(XmlElement);
 

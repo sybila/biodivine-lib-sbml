@@ -29,7 +29,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// `source`, `modelRef` and `name` only, so the schema and the rules disagree. This crate follows
 /// the rules and the prose: [`ExternalModelDefinition::md5`] reads the attribute, and
 /// `ALLOWED_ATTRIBUTES` admits it.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "externalModelDefinition", namespace = NS_COMP)]
 pub struct ExternalModelDefinition(XmlElement);
 

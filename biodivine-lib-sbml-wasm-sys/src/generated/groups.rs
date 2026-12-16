@@ -12,12 +12,13 @@
 //! rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
 use crate::error::ValueFailure;
-use crate::generated::arrays::Dimension;
-use crate::generated::arrays::Index;
 use crate::generated::comp::ReplacedBy;
-use crate::generated::comp::ReplacedElement;
 use crate::generated::distrib::Uncertainty;
-use crate::generated::req::ChangedMath;
+use crate::generated::qual::ChangedMathList;
+use crate::generated::qual::DimensionList;
+use crate::generated::qual::IndexList;
+use crate::generated::qual::ReplacedElementList;
+use crate::generated::qual::UncertaintyList;
 use wasm_bindgen::prelude::*;
 
 /// The `&#60;group&#62;` element of the Groups package specification: a set of model components that belong together, with a `kind` that says how.
@@ -1044,30 +1045,4 @@ impl Member {
     }
 }
 
-crate::sbml_wasm_list!(
-    ChangedMathList,
-    biodivine_lib_sbml::req::ChangedMath,
-    ChangedMath
-);
-
-crate::sbml_wasm_list!(
-    DimensionList,
-    biodivine_lib_sbml::arrays::Dimension,
-    Dimension
-);
-
-crate::sbml_wasm_list!(IndexList, biodivine_lib_sbml::arrays::Index, Index);
-
 crate::sbml_wasm_list!(MemberList, biodivine_lib_sbml::groups::Member, Member);
-
-crate::sbml_wasm_list!(
-    ReplacedElementList,
-    biodivine_lib_sbml::comp::ReplacedElement,
-    ReplacedElement
-);
-
-crate::sbml_wasm_list!(
-    UncertaintyList,
-    biodivine_lib_sbml::distrib::Uncertainty,
-    Uncertainty
-);

@@ -69,8 +69,8 @@
   the rule table with the comparison file for every package, and its exception table records every
   id that is not in the simple compared state, with the reason.
 - A test that needs nothing private is an integration target in `tests/`
-  (`extension_example.rs`, `extension_object.rs`, `corpus.rs`, `doc_sync.rs`); a test that reaches a
-  private item or a fixture is in-tree
+  (`extension_example.rs`, `extension_object.rs`, `corpus.rs`, `doc_sync.rs`, `constructors.rs`,
+  `references.rs`); a test that reaches a private item or a fixture is in-tree
   `#[cfg(test)]` code, in one of three shapes, and the shape is a decision: inline
   (`#[cfg(test)] mod tests { .. }`)
   when the tests fit beside the module, a sibling `tests.rs` with `mod tests;` in the parent when

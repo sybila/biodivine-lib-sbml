@@ -278,13 +278,13 @@ with a reason, not a silent gap.
 
 | task | members | what arrives |
 | --- | --- | --- |
-| **C4** | 287 | the editing work: constructors, create/delete, the document handle. A constructor takes the `Document` handle and validates its identifier arguments; the document-handle plumbing and the create/delete dialogs arrive with the editing work (workbench spec, section 9.1 task C4). Lists, getters and the generic element wrapper cover the read-only viewer without it. |
-| **none** | 2 | no task planned; the member is recorded here so the gap is visible. The cast returns the `RuleTypes` Rust enum (a sum of the three rule wrappers and an `Other` arm), which has no JavaScript value of its own yet. The workbench reaches the same answer through the dispatch: `typed()` on a `<rateRule>` element answers the `RateRule` class. Binding `RuleTypes` as a tagged value is only worth it when a consumer asks for it. |
+| **C4** | 287 | the editing work: constructors, create/delete, the document handle. A constructor takes the `Document` handle and validates its identifier arguments; the document-handle plumbing and the create/delete dialogs arrive with the editing work (workbench spec, section 9.1 task C4). Lists, getters and the generic element wrapper cover the read-only viewer without it. The `XmlDefault::default(document)` constructor is the constructor family above: it needs the same document-handle plumbing. The container accessor: the document handle is `SbmlDocument`, and a per-class accessor adds nothing until the editing work (C4) needs it on every class. The lookups (`find_by_sid` and friends) take or return handles the editing work wires; the viewer reaches every object through the lists and the children. |
+| **none** | 2 | no task planned; the member is recorded here so the gap is visible. The cast returns the `RuleTypes` Rust enum (a sum of the three rule wrappers and an `Other` arm), which has no JavaScript value of its own yet. The workbench reaches the same answer through the dispatch: `typed()` on a `<rateRule>` element answers the `RateRule` class. Binding `RuleTypes` as a tagged value is only worth it when a consumer asks for it. The convenience getter panics on a malformed `type` attribute (its own documentation says so), and the no-panic rule of section 5.1 forbids exposing it. The safe form is the `type` property, which the generator already expresses with the checked semantics; a caller that wants the missing-means-real default applies it (`?? "real"`). |
 
 ## Inventory
 
 The inventory is the public surface as rustdoc describes it, classified by the Python
-layer's rules: **6993 items**, of which **3349 are bound**.
+layer's rules: **7434 items**, of which **3350 are bound**.
 The generated layer covers the **108** wrapper types with **2594**
 member groups and **58** list classes; **289** bound members of
 wrapper classes are deferred with the reasons above. Members of the hand-written special

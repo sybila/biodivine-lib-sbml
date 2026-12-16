@@ -16,11 +16,11 @@ use crate::generated::comp::ReplacedBy;
 use crate::generated::core::Reaction;
 use crate::generated::core::Species;
 use crate::generated::distrib::Uncertainty;
-use crate::generated::groups::ChangedMathList;
-use crate::generated::groups::DimensionList;
-use crate::generated::groups::IndexList;
-use crate::generated::groups::ReplacedElementList;
-use crate::generated::groups::UncertaintyList;
+use crate::generated::qual::ChangedMathList;
+use crate::generated::qual::DimensionList;
+use crate::generated::qual::IndexList;
+use crate::generated::qual::ReplacedElementList;
+use crate::generated::qual::UncertaintyList;
 use wasm_bindgen::prelude::*;
 
 /// The `&#60;and&#62;` element of the FBC (Flux Balance Constraints) package specification.

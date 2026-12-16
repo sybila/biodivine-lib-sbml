@@ -89,7 +89,9 @@ impl Sbml {
         // everything below follows the URL that *matched* - an accepted Version 1 document carries
         // `fbc:required` in *its* namespace, so looking for the attribute in the Version 2 one
         // would reject a document that declares the package correctly.
-        let accepted = package_urls_of(package.0);
+        // The accepted URLs include the Level 3 Version 2 alias of each published one, which
+        // libSBML writes; `is_package_namespace_of` answers for both.
+        let known = package_urls_of(package.0).is_some();
         let declaration =
             element
                 .namespace_declarations()
@@ -98,9 +100,13 @@ impl Sbml {
                     let Some(binding) = binding.as_ref() else {
                         return false;
                     };
-                    match accepted {
-                        Some(urls) => urls.contains(&binding.uri()),
-                        None => binding.uri() == package.1,
+                    if known {
+                        crate::constants::namespaces::is_package_namespace_of(
+                            binding.uri(),
+                            package.0,
+                        )
+                    } else {
+                        binding.uri() == package.1
                     }
                 });
         let Some((prefix, binding)) = declaration else {
@@ -195,11 +201,13 @@ impl Sbml {
     /// ```
     pub fn declares_modelled_package(&self, package: Namespace) -> bool {
         self.declared_package_prefix(package) == Ok(package.0.to_string())
-            && crate::constants::namespaces::document_package_namespace_for(
-                self.xml_element().element(),
-                package,
-            )
-            .1 == package.1
+            && crate::constants::namespaces::canonical_package_url(
+                crate::constants::namespaces::document_package_namespace_for(
+                    self.xml_element().element(),
+                    package,
+                )
+                .1,
+            ) == package.1
     }
 
     /// Whether this document declares `package`, in any published version and under any prefix.
@@ -242,8 +250,9 @@ impl Sbml {
     /// declaration that the library introduces itself is never `required`: a document that requires
     /// a package must say so, but a document that merely carries some package content does not.
     ///
-    /// A document that already binds the package URL under a *different* prefix gains the
-    /// conventional declaration as well, which is harmless (two prefixes may bind the same URL) and
+    /// A document that already binds the package version under a *different* prefix gains the
+    /// conventional declaration as well, bound to the URL the document uses (the published URL, or
+    /// its Level 3 Version 2 alias), which is harmless (two prefixes may bind the same URL) and
     /// keeps step 2 of the module rule true. The `required` attribute is keyed by its expanded name,
     /// so an existing `<other>:required` for the same URL is found, and a `"true"` value is never
     /// downgraded to `"false"`; when such an attribute has to be written, it is written with the
@@ -301,16 +310,40 @@ impl Sbml {
             )
         })?;
 
+        // The document may already bind this version of the package, under any prefix and in
+        // either spelling: the published URL or its Level 3 Version 2 alias (the spelling libSBML
+        // writes). The URL it binds is the one the declaration uses, because the write path writes
+        // the package's names in that URL (`written_namespace_for`): declaring the published URL
+        // beside an alias would give the document two bindings of one package version and a
+        // second `required` attribute that can disagree with the first. A binding under the
+        // conventional prefix wins, then the published spelling; a default namespace (no prefix)
+        // cannot carry the `required` attribute, so it is not a declaration of the package.
+        let conventional = namespace.prefix().cloned();
+        let declared_url = element
+            .namespace_declarations()
+            .into_iter()
+            .filter_map(|(prefix, binding)| Some((prefix.clone()?, binding?)))
+            .filter_map(|(prefix, binding)| {
+                crate::constants::packages::PACKAGE_VERSIONS
+                    .iter()
+                    .find(|it| it.url == binding.uri() && it.canonical == package.1)
+                    .map(|it| (Some(prefix) != conventional, it.url != package.1, it.url))
+            })
+            .min()
+            .map(|(_, _, url)| url)
+            .unwrap_or(package.1);
+        let declared = to_xml_namespace((package.0, declared_url))
+            .expect("An accepted URL of a package is a valid XML namespace.");
         let declared_here = element
             .namespace_declarations()
-            .get(&namespace.prefix().cloned())
+            .get(&conventional)
             .and_then(|binding| binding.as_ref())
-            .is_some_and(|binding| binding.has_same_uri(&namespace));
+            .is_some_and(|binding| binding.has_same_uri(&declared));
         if !declared_here {
-            element.declare_namespace(namespace);
+            element.declare_namespace(declared);
         }
 
-        let required_name = qualified_name(package, "required")?;
+        let required_name = qualified_name((package.0, declared_url), "required")?;
         if !element
             .attribute(&required_name)
             .is_some_and(|it| it.as_str() == "true")

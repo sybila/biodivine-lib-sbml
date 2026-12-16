@@ -14,12 +14,12 @@
 use crate::error::ValueFailure;
 use crate::generated::comp::ReplacedBy;
 use crate::generated::distrib::Uncertainty;
-use crate::generated::groups::ChangedMathList;
-use crate::generated::groups::DimensionList;
-use crate::generated::groups::IndexList;
-use crate::generated::groups::ReplacedElementList;
-use crate::generated::groups::UncertaintyList;
 use crate::generated::math_elements::Math;
+use crate::generated::qual::ChangedMathList;
+use crate::generated::qual::DimensionList;
+use crate::generated::qual::IndexList;
+use crate::generated::qual::ReplacedElementList;
+use crate::generated::qual::UncertaintyList;
 use wasm_bindgen::prelude::*;
 
 /// The `&#60;arrays:dimension&#62;` element: one axis of an arrayed object, and the parameter that says how long it is.

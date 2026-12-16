@@ -237,44 +237,18 @@ fn the_specification_page_core_counts_are_the_matrix_counts() {
     );
 }
 
-/// The crate root's `#[cfg(doc)]` imports are all linked somewhere in the crate's docs.
+/// Every `#[cfg(doc)]` import of the crate is linked in the documentation of the file that imports it.
 ///
-/// The two `#[cfg(doc)] use` blocks of `src/lib.rs` exist so the intra-doc links of the module
-/// pages resolve, and rustdoc does not lint an import a `cfg(doc)` build leaves unused, so a dead
-/// name stays silently; this test pins the set's minimality, every imported name being the target
-/// of an intra-doc link under `src/`. The other direction - a name needed but no longer imported -
-/// is a broken link, which `#![deny(rustdoc::broken_intra_doc_links)]` fails the doc build on. The
-/// scan reads a fully qualified link as a mention of its last segment's name, the permissive
-/// direction: a name linked only by its full path keeps its import, a name no link mentions fails.
+/// A module imports, for the documentation build alone, the names its documentation links to
+/// without a path (the comment above the imports of `src/lib.rs` says why). rustdoc does not lint an
+/// import a `cfg(doc)` build leaves unused, so a dead name stays silently; this test pins the
+/// imports' minimality, every imported name being the target of an intra-doc link in the doc
+/// comments of the same file. The other direction - a name needed but no longer imported - is a
+/// broken link, which `#![deny(rustdoc::broken_intra_doc_links)]` fails the doc build on. The scan
+/// reads a fully qualified link as a mention of its last segment's name, the permissive direction.
 #[test]
 fn the_cfg_doc_imports_are_linked_somewhere() {
-    let lib = read("src/lib.rs");
-    let mut names = Vec::new();
-    let mut lines = lib.lines().peekable();
-    while let Some(line) = lines.next() {
-        if line.trim_end() != "#[cfg(doc)]" {
-            continue;
-        }
-        let use_line = lines
-            .next()
-            .unwrap_or_else(|| panic!("a `#[cfg(doc)]` attribute with no use under it"));
-        let (_, rest) = use_line
-            .split_once('{')
-            .unwrap_or_else(|| panic!("the cfg(doc) import is not a braced use: `{use_line}`"));
-        for name in rest.trim_end_matches([';', '}']).split(',') {
-            names.push(name.trim().to_string());
-        }
-    }
-    assert_eq!(
-        names.len(),
-        7,
-        "the crate root's cfg(doc) block imports {} names; seven are expected (two object model \
-         names and five XML layer names). A change to the set must walk every link the module \
-         pages make.",
-        names.len()
-    );
-
-    // Every Rust source under `src/`, as the doc-comment lines it carries.
+    // Every Rust source under `src/`.
     let mut sources = Vec::new();
     fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
         let mut entries = std::fs::read_dir(dir)
@@ -298,29 +272,57 @@ fn the_cfg_doc_imports_are_linked_somewhere() {
         sources.len()
     );
 
+    let mut imports = 0;
     let mut missing = Vec::new();
-    for name in &names {
-        let linked = sources.iter().any(|path| {
-            std::fs::read_to_string(path)
-                .unwrap_or_else(|error| panic!("cannot read `{}`: {error}", path.display()))
-                .lines()
-                .filter(|line| {
-                    line.trim_start().starts_with("///") || line.trim_start().starts_with("//!")
+    for path in &sources {
+        let text = std::fs::read_to_string(path)
+            .unwrap_or_else(|error| panic!("cannot read `{}`: {error}", path.display()));
+        let docs: Vec<&str> = text
+            .lines()
+            .filter(|line| {
+                line.trim_start().starts_with("///") || line.trim_start().starts_with("//!")
+            })
+            .collect();
+        let mut lines = text.lines();
+        while let Some(line) = lines.next() {
+            if line.trim_end() != "#[cfg(doc)]" {
+                continue;
+            }
+            let use_line = lines
+                .next()
+                .unwrap_or_else(|| panic!("a `#[cfg(doc)]` attribute with no item under it"));
+            let Some(path_text) = use_line.trim().strip_prefix("use ") else {
+                continue;
+            };
+            // `crate::a::B;`, `crate::{a::B, C};` or `crate::a::{B, C};`: every imported name is
+            // the last segment of one comma-separated path.
+            for name in path_text
+                .trim_end_matches(';')
+                .replace(['{', '}'], ",")
+                .split(',')
+                .map(|it| {
+                    it.trim()
+                        .rsplit("::")
+                        .next()
+                        .unwrap_or_default()
+                        .to_string()
                 })
-                .any(|line| line_mentions(line, name))
-        });
-        if !linked {
-            missing.push(name.clone());
+                .filter(|it| !it.is_empty() && it != "crate")
+            {
+                imports += 1;
+                if !docs.iter().any(|line| line_mentions(line, &name)) {
+                    missing.push(format!("{} in `{}`", name, path.display()));
+                }
+            }
         }
     }
     assert!(
+        imports > 0,
+        "no `#[cfg(doc)]` import was found; the scan no longer reads the crate's imports"
+    );
+    assert!(
         missing.is_empty(),
-        "the cfg(doc) block imports {} but no documentation link names {}",
-        if missing.len() > 1 {
-            "these names"
-        } else {
-            "one name"
-        },
+        "a `#[cfg(doc)]` import that no documentation link of its file names: {}",
         missing.join(", ")
     );
 }

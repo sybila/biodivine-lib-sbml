@@ -818,6 +818,18 @@ RULES: list[Rule] = [
         rule_sbase_accessor,
     ),
     Rule(
+        "list-item",
+        "the list-item test of `XmlWrapper` and `SbmlObject`",
+        "not bound",
+        "-",
+        "`is_list_item` / `matches_list_item` decide which children an `XmlList` reads as its "
+        "items. Python lists (`SbmlList`) read through the Rust `XmlList` of their item type, so the "
+        "same filtering applies to them without a member of their own; the question \"is this "
+        "element a `Species`?\" is `matches_element`, which is bound.",
+        lambda item: item.kind == "method"
+        and item.path.rsplit("::", 1)[-1] in {"is_list_item", "matches_list_item"},
+    ),
+    Rule(
         "xml-wrapper",
         "the `XmlWrapper` accessor",
         "bound",

@@ -4,7 +4,7 @@ Why the library is built the way it is, and what each decision buys and costs. E
 number in it names where the number was measured; the measurement is reproducible from the command in
 the source named with it.
 
-The decisions are numbered `D1` to `D19`, and the other ten sections, numbered `M1` to `M10`, are
+The decisions are numbered `D1` to `D23`, and the other ten sections, numbered `M1` to `M10`, are
 the mechanisms and policies those decisions rest on. Each series runs in reading order, so a section
 can be cited by its number in a review or in a commit message.
 
@@ -49,8 +49,9 @@ what they find:
    which is why that id's count is treated as a regression signal (`VALIDATION.md`).
 2. **The document-level lints**: `unused-namespace` (a declared SBML namespace that nothing uses),
    `unmodelled-level` (a published level and version this crate does not model, so its content was
-   read but not interpreted) and `unmodelled-package` (a package this crate does not type, so its
-   content was not validated). A lint is a [`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint), so it is never compared with
+   read but not interpreted), `unmodelled-package` (a package this crate does not type, so its
+   content was not validated) and `partially-checked-level` (a Level 2 version, which the crate
+   models but checks against only part of its rules). A lint is a [`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint), so it is never compared with
    the expectation files of the test suite.
 3. **The walk of the object model**, which visits every object whose own element is type-consistent.
    The guard described below decides per object what happens to the others.
@@ -111,6 +112,24 @@ reaches it through a checked cast (`ExtensionCast`). Two design points matter:
   package data, because an editor has to be able to start from an empty model;
 * the editor-side cast (`cast_or_activate`) introduces the declaration itself, through the same public
   `Sbml::activate_package` the library's own package support uses.
+
+An object *of* a package (a `qual:qualitativeSpecies`, a `comp:port`) is an `SBase` like any other, and
+its `id` and `name` are the ones its package declares, usually prefixed (`qual:id`). `SBase::id` and
+`SBase::name` read and write that attribute on a package element and the core one on a core element,
+so code written against `SBase` sees every object's identifier. This follows libSBML, which keeps one
+identifier per object and treats the prefix as a matter of reading and writing, not of the object
+model. The core rules that `validate_sbase` applies to an `id` (`10301`, `10310`) still read the core
+attribute, because a package's identifiers are checked by the package's own rules and by the
+identifier union.
+
+The spelling follows libSBML too. Level 3 Version 2 core moved `id` and `name` onto `SBase`, and
+libSBML writes a package object's `id` and `name` in a Version 2 document unprefixed
+(`<qual:qualitativeSpecies id="s">`), every other package attribute keeping its prefix. So in a
+Version 2 document the unprefixed `id` and `name` of a package object whose class declares them are
+those attributes: the whitelist accepts them, the package checks and the identifier union read them,
+and a new value is written that way. A Version 1 document, another attribute, or both spellings on
+one element are still reported under the package's core-attribute rule (`qual-20301` and its
+siblings). `crate::constants::package_identity` is the one place that decides it.
 
 A package's *rules* are injected the same way as its data: `ExtensionValidation` carries a `RuleSet`
 and the checks, and `Sbml::validate_with` runs them after the library's own phases. See
@@ -344,7 +363,10 @@ declares an extension *outside* the crate through the public API alone. A test t
 private belongs in the second group, and a test that does belongs in the first. A fourth target of
 that group, `doc_sync.rs`, takes the documentation as its subject: it holds the README's program and
 install block to the example and the manifest, and the specification page's core rule counts to the
-matrix; it needs nothing private, so the rule above puts it here as well.
+matrix; it needs nothing private, so the rule above puts it here as well. So do `constructors.rs`,
+which builds every object whose public constructor fills a required child, attaches it to a document
+and reads the written document back, and `references.rs`, which reads documents and resolves their
+reference attributes to the objects they name.
 
 Inside the source tree the crate does *not* put all of its tests in one place: a module picks one of
 three shapes.
@@ -509,6 +531,17 @@ already carries; the alternative that a trait would offer, one list type with th
 implemented per item type, is the same trade with more machinery. The type therefore stays one and
 the impl stays blanket, and the reasoning is written down here rather than carried as a TODO in the
 code (register #7).
+
+Because a list is an object, not every child of it is an item. Beside its items a `listOf…` may
+carry the children every object carries (`notes`, `annotation`, and the ones the `SBase`-extending
+packages add), and an invalid document may put an element of another class there. A list therefore
+reads, counts, indexes and removes only the children its item type accepts
+(`XmlWrapper::is_list_item`): a type with a declared identity accepts the elements of that identity
+in any published version of its namespace, plus the subclasses its declaration names with
+`list_subtypes` (a Multi `intraSpeciesReaction` in a `listOfReactions`), and a type without one -
+`XmlElement`, the item type of an untyped payload list - accepts every child but the object
+children. A child that is not an item stays in the document, where validation reports it if it does
+not belong, and a list refuses to insert an element that would not read back as its item.
 
 ## D13 - The crate root is an index, and the container is a module of its own
 
@@ -835,7 +868,44 @@ requirement with the version in the macros manifest and checks `publish = false`
 and harness manifests. The packaging check runs in CI's `gates` job. A version bump changes both
 manifests, and the gate reports which versions differ.
 
-## D20 - The formula text is a documented strict subset, and the loss is reported, not hidden
+## D20 - libSBML's Level 3 Version 2 package URLs are read as aliases of the published ones
+
+Every package this crate types publishes its namespace against Level 3 Version 1
+(`http://www.sbml.org/sbml/level3/version1/layout/version1`), and the packages say that they are used
+unchanged in a Level 3 Version 2 document, under that URL. libSBML, however, builds a package URL
+from the document's level and version, so a Level 3 Version 2 document written by a libSBML-based
+tool binds `http://www.sbml.org/sbml/level3/version2/layout/version1`, a URL no specification
+defines. Such documents are common outside the test suite (two of the fixtures carry one, one of them
+a BioModels export), and the test suite has none.
+
+Before this decision the crate accepted only the published URLs, and a document that bound the other
+spelling got the worst of both answers: its package content was neither read nor validated, and the
+`unmodelled-package` lint stayed silent because it decided by the package *name*, which the crate
+does type. A clean report then said "checked" about content nobody had looked at.
+
+Two answers were possible. The strict one keeps accepting only published URLs and makes the lint
+decide by URL, so the content is at least reported as unread. The lenient one, taken here, accepts
+the Level 3 Version 2 spelling of every Level 3 Version 1 URL as an **alias** of the version it spells,
+and makes the lint decide by URL as well, so the strict answer still holds for every URL that is
+neither published nor an alias (an unpublished package version, an unknown core level). The lenient
+answer is the one a user of these documents needs, it costs nothing for a document that binds the
+published URL, and it could be withdrawn later only as a breaking change, which is why the alias is
+limited to the one spelling libSBML is known to write rather than to any level and version.
+
+The aliases are rows of the namespace table (`sbml_package_versions!`), each carrying the published
+URL it stands for (`PackageVersion::canonical`), so the questions the crate asks about a *version*
+- whether its tables describe it, whether its appendix withdraws a rule, which FBC version a document
+binds - are asked about the published URL. Element matching and child lookup compare the published
+URL too, because a document may mix the two spellings (`test-inputs/model.sbml` binds the alias on its
+root and the published URL on its lists). The public `*_NAMESPACE_URLS` sets and `package_urls_of`
+keep listing the published versions only: they are indexed by version in the documentation and
+re-exported by the Python bindings, and an alias is not a version. The crate never introduces an alias
+into a document, and it does not rebind one either: a name it adds to a document that binds the alias
+of the version it writes is written in the alias, and when the document binds it under a prefix other
+than the conventional one, the conventional prefix is bound to the same alias URL, so the edit leaves
+one `required` attribute and one URL for the package version behind.
+
+## D21 - The formula text is a documented strict subset, and the loss is reported, not hidden
 
 `math::infix` prints a formula tree as text in the libSBML Level 3 formula syntax and parses that
 text back, so a consumer (the SBML Workbench's formula editor, workbench spec task B1) can edit a
@@ -872,7 +942,7 @@ pretending the text is editable. The property test pins the two categories over 
 `test-inputs/` (235 formulas: 226 lossless, 9 flagged at this commit), so a formula that moves
 category fails the suite instead of being skipped silently.
 
-## D21 - The reference table cites its basis, and the rename collects before it writes
+## D22 - The reference table cites its basis, and the rename collects before it writes
 
 The `references` module states the crate's reference surface in one place: a static table of the
 reference attributes of the typed object model, a scan that finds every site naming an identifier,
@@ -922,7 +992,7 @@ like any other. The alternative - refusing the rename when any site sits in a fl
 would make a model with one distribution `csymbol` unrenamable for a reason that has nothing to do
 with the identifier being moved.
 
-## D22 - The rule table states the package of every rule, and a lint states none
+## D23 - The rule table states the package of every rule, and a lint states none
 
 Workbench task B3 (workbench spec section 6.3) asked whether the rule table should carry the
 package a rule belongs to, or whether a consumer should derive it from the rule id's spelling. The

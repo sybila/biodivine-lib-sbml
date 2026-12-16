@@ -6,12 +6,12 @@ use crate::qual::qual_output::QualOutput;
 use crate::qual::terms::AbstractTerm;
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, RequiredSbmlChild,
-    RequiredXmlChild, XmlElement, XmlList,
+    XmlChild, XmlElement, XmlList,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<transition>` element of the Qual (Qualitative Models) package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "transition", namespace = NS_QUAL)]
 pub struct Transition(XmlElement);
 
@@ -30,19 +30,21 @@ impl Transition {
     /// Creates a new `<transition>` element with the given `function_terms`.
     pub fn new(document: Document, function_terms: XmlList<AbstractTerm>) -> Transition {
         let obj = Transition::new_empty(document);
-        obj.function_terms().set(function_terms);
+        obj.function_terms().set_raw(function_terms.into());
         obj
     }
     /// The `id` attribute this `<transition>` element carries in the Qual namespace.
     ///
-    /// This is `qual:id`, not the core `id` of [`SBase`](crate::core::SBase): the Qual package
-    /// declares the identifier a transition is referenced by inside its own namespace, and a
-    /// transition usually has no core identifier at all.
+    /// This is `qual:id`: the Qual package declares the identifier a transition is referenced by
+    /// inside its own namespace, and a transition usually has no core identifier at all.
+    /// [`SBase::id`](crate::core::SBase::id) reads the same attribute on a package object, so the two
+    /// accessors agree; this one is the name the transition's own API uses.
     pub fn qual_id(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("id", NS_QUAL, NS_QUAL)
     }
 
-    /// The `name` attribute this `<transition>` element carries in the Qual namespace.
+    /// The `name` attribute this `<transition>` element carries in the Qual namespace, which
+    /// [`SBase::name`](crate::core::SBase::name) reads as well.
     pub fn qual_name(&self) -> OptionalSbmlProperty<'_, String> {
         self.optional_package_property("name", NS_QUAL, NS_QUAL)
     }

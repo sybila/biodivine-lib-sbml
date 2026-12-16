@@ -14,7 +14,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// package attributes live in the FBC namespace, which the core
 /// [`Reaction`] accessors do not read - and a reaction of any document
 /// that declares the package is one of these, reached through a cast from the core type.
-#[derive(Clone, Debug, SBase, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, SBase, XmlWrapper)]
 #[sbml_object(name = "reaction", namespace = NS_SBML_CORE)]
 pub struct FbcReaction(XmlElement);
 

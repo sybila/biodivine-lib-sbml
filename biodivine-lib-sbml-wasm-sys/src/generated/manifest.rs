@@ -11656,7 +11656,7 @@ pub static MANIFEST: &[ManifestClass] = &[
             ManifestAttribute {
                 name: "units",
                 js: "units",
-                type_: ManifestType::Plain("String"),
+                type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
             },
@@ -11814,7 +11814,7 @@ pub static MANIFEST: &[ManifestClass] = &[
             ManifestAttribute {
                 name: "units",
                 js: "units",
-                type_: ManifestType::Plain("String"),
+                type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
             },

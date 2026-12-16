@@ -3,9 +3,9 @@
 //! from the rule id's spelling. A library lint belongs to no package, and the layer reports it as
 //! `"lint"` — the same word the issue's `kind` uses.
 //!
-//! The audit this test pins was run over the whole table when the field landed: every one of the
-//! 733 rules maps to `core`, one of the ten typed packages, or `lint` — nothing else. The
-//! assertions below are that audit, kept executable.
+//! The audit this test pins was run over the whole table when the field landed: every rule maps
+//! to `core`, one of the ten typed packages, or `lint` — nothing else. The assertions below are
+//! that audit, kept executable.
 
 use biodivine_lib_sbml_wasm_sys::validation::rules;
 use biodivine_lib_sbml_wasm_sys::SbmlDocument;
@@ -46,10 +46,17 @@ fn every_rule_reports_core_a_typed_package_or_lint() {
             );
         }
     }
-    // The five lints of the library, none of them a package rule.
+    // Every lint of the library's own table, and nothing else, reports "lint". The count is read
+    // from the library rather than written here, so a lint the library adds does not need a second
+    // edit in this test.
+    let library_lints = biodivine_lib_sbml::RuleSet::CORE
+        .rules()
+        .iter()
+        .filter(|rule| rule.kind == biodivine_lib_sbml::RuleKind::LibraryLint)
+        .count();
     assert_eq!(
-        lint_count, 5,
-        "the table holds {lint_count} lints, not the library's five"
+        lint_count, library_lints,
+        "the layer's table holds {lint_count} lints, the library's {library_lints}"
     );
 }
 
@@ -69,6 +76,7 @@ fn the_sampled_rules_report_the_package_their_id_spells() {
         ("unmodelled-level", "lint"),
         ("unmodelled-package", "lint"),
         ("unused-namespace", "lint"),
+        ("partially-checked-level", "lint"),
     ];
     for (id, expected) in cases {
         let found = table

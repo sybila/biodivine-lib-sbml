@@ -1,3 +1,6 @@
+//! The **Arrays** package (`arrays`): the [`Dimension`] axes an object can be an array over, and
+//! the [`Index`] formulas with which a reference names one element of that array.
+//!
 //! ## Overview
 //!
 //! A core SBML model states one number per parameter and one species per compartment. A model of a
@@ -94,8 +97,8 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`Dimension`](crate::arrays::Dimension) first: it is one axis, and its `size` is the parameter
-//! that makes an array finite. Then [`Index`](crate::arrays::Index), which names one element of one,
+//! Read [`Dimension`] first: it is one axis, and its `size` is the parameter
+//! that makes an array finite. Then [`Index`], which names one element of one,
 //! and the two containers [`SBase::dimensions`] and [`SBase::indices`]. [`crate::math`] is the formula
 //! layer whose subset the package widens, and [`crate::distrib`] is another package that extends a
 //! core MathML rule.
@@ -246,6 +249,11 @@
 //! | `arrays-20307` | a `ci` of an index formula that is neither a `dimension` `id` nor a constant | the array operand of a selector, which is not a value of the formula; a `Dimension` `id` of *another* object (the check accepts any id of the document); and any identifier that reaches the model through a `referencedAttribute` outside the seven core `SIdRef` attributes the appendix lists |
 //!
 //!
+
+// The names the documentation above links to without a path, imported for the documentation build
+// alone (see the comment on the `#[cfg(doc)]` imports of `src/lib.rs`).
+#[cfg(doc)]
+use crate::{core::SBase, Sbml};
 
 mod dimension;
 mod index;

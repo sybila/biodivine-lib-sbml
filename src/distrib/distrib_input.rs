@@ -16,7 +16,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// An input has a required [`index`](DistribInput::index), the position of the function parameter it
 /// supplies, and an optional [`id`](DistribInput::id) that the UncertML payload refers to by
 /// `varId`, which is how the payload says "this input is the mean".
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "distribInput", namespace = NS_DISTRIB)]
 pub struct DistribInput(XmlElement);
 

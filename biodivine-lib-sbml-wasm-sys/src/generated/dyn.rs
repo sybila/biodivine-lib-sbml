@@ -14,11 +14,11 @@
 use crate::error::ValueFailure;
 use crate::generated::comp::ReplacedBy;
 use crate::generated::distrib::Uncertainty;
-use crate::generated::groups::ChangedMathList;
-use crate::generated::groups::DimensionList;
-use crate::generated::groups::IndexList;
-use crate::generated::groups::ReplacedElementList;
-use crate::generated::groups::UncertaintyList;
+use crate::generated::qual::ChangedMathList;
+use crate::generated::qual::DimensionList;
+use crate::generated::qual::IndexList;
+use crate::generated::qual::ReplacedElementList;
+use crate::generated::qual::UncertaintyList;
 use wasm_bindgen::prelude::*;
 
 /// The `&#60;dyn:dynElement&#62;` element: one object an event applies to, or one object whose behaviour it changes.

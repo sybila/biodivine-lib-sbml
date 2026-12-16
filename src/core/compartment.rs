@@ -10,7 +10,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<compartment>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "compartment", namespace = NS_SBML_CORE)]
 pub struct Compartment(XmlElement);
 

@@ -2,7 +2,7 @@ use crate::constants::namespaces::{NS_MATHML, NS_QUAL};
 use crate::core::sbase::SbmlUtils;
 use crate::math::{Math, MathNode};
 use crate::xml::{
-    Document, RequiredChild, RequiredSbmlProperty, RequiredXmlChild, RequiredXmlProperty,
+    Document, RequiredChild, RequiredSbmlProperty, RequiredXmlChild, RequiredXmlProperty, XmlChild,
     XmlElement, XmlNamedSubtype, XmlSupertype, XmlWrapper,
 };
 use sbml_macros::{SBase, XmlWrapper};
@@ -13,14 +13,14 @@ use sbml_macros::{SBase, XmlWrapper};
 /// constructor is suppressed: `new_empty(document)` here would build a `<defaultTerm>`, which is
 /// what [`DefaultTerm::new_empty`] is for. A term of a known kind is built through the concrete type
 /// and read back through this supertype with `try_cast_from_super`.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(names = ["defaultTerm", "functionTerm"], namespace = NS_QUAL, constructor = false)]
 pub struct AbstractTerm(XmlElement);
 
 impl XmlSupertype for AbstractTerm {}
 
 /// The `<defaultTerm>` element of the Qual (Qualitative Models) package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "defaultTerm", namespace = NS_QUAL)]
 pub struct DefaultTerm(XmlElement);
 
@@ -41,7 +41,7 @@ impl DefaultTerm {
 }
 
 /// The `<functionTerm>` element of the Qual (Qualitative Models) package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "functionTerm", namespace = NS_QUAL)]
 pub struct FunctionTerm(XmlElement);
 
@@ -52,7 +52,7 @@ impl FunctionTerm {
     pub fn new(document: Document, result_level: u32, math: Math) -> FunctionTerm {
         let obj = FunctionTerm::new_empty(document);
         obj.result_level().set(&result_level);
-        obj.math().set(math);
+        obj.math().set_raw(math.into());
         obj
     }
     /// The `resultLevel` attribute of this `<functionTerm>` element.

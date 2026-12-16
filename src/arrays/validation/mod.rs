@@ -30,9 +30,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::arrays::mathml;
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{
-    is_core_namespace, is_package_namespace_of, NS_ARRAYS, URL_MATHML,
-};
+use crate::constants::namespaces::{is_core_namespace, NS_ARRAYS, URL_MATHML};
 use crate::core::validation::type_check::type_check_problems;
 use crate::validation::{declares_package_namespace, is_package_element};
 use crate::xml::XmlElement;
@@ -57,16 +55,7 @@ pub(crate) fn validate_arrays(
 
 /// The value of the package-namespaced attribute `name` of `element`, if it has one.
 fn arrays_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element
-        .attributes()
-        .into_iter()
-        .find_map(|(attribute, value)| {
-            (attribute.local_name_str() == name
-                && attribute
-                    .namespace()
-                    .is_some_and(|it| is_package_namespace_of(it.uri(), NS_ARRAYS.0)))
-            .then(|| value.as_str().to_string())
-        })
+    crate::constants::package_identity::package_attribute(element, NS_ARRAYS.0, name)
 }
 
 /// The package-namespaced child `name` of `element`, if it has one.

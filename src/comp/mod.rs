@@ -1,16 +1,21 @@
+//! The **Hierarchical Model Composition** package: [`Submodel`] and the model definitions it
+//! instantiates ([`ModelDefinition`], [`ExternalModelDefinition`]), the [ports](crate::comp::Port)
+//! a model exposes, and the [deletions](crate::comp::Deletion) and
+//! [replacements](crate::comp::ReplacedElement) that adapt an instantiation.
+//!
 //! ## Overview
 //!
 //! A document that uses this package contains more than one model: some are *definitions* (a
-//! [`ModelDefinition`](crate::comp::ModelDefinition), an
-//! [`ExternalModelDefinition`](crate::comp::ExternalModelDefinition) in another file, or the `<model>`
+//! [`ModelDefinition`], an
+//! [`ExternalModelDefinition`] in another file, or the `<model>`
 //! of the document), and some are *uses* of one inside another model (a
-//! [`Submodel`](crate::comp::Submodel)). A large model is assembled from tested submodels, one of which
+//! [`Submodel`]). A large model is assembled from tested submodels, one of which
 //! may be used several times. What adapts an instantiation is a
-//! [`Deletion`](crate::comp::Deletion) (a component to leave out), a
-//! [`ReplacedElement`](crate::comp::ReplacedElement) or [`ReplacedBy`](crate::comp::ReplacedBy) (two
-//! objects, one of which stands in for the other), and a [`Port`](crate::comp::Port) (a declared
+//! [`Deletion`] (a component to leave out), a
+//! [`ReplacedElement`] or [`ReplacedBy`] (two
+//! objects, one of which stands in for the other), and a [`Port`] (a declared
 //! interface); all of them name what they refer to through a
-//! [`SBaseRef`](crate::comp::SBaseRef).
+//! [`SBaseRef`].
 //!
 //! This page adapts the *SBML Level 3 Package Specification: Hierarchical Model Composition*, Version 1
 //! Release 3 (14 November 2013), by Lucian P. Smith, Michael Hucka, Stefan Hoops, Andrew Finney, Martin
@@ -88,8 +93,8 @@
 //! ## Where to read next
 //!
 //! Read [`Sbml::model_definitions`](crate::Sbml::model_definitions) first: it is the entry point of a
-//! composed document. Then [`Submodel`](crate::comp::Submodel) (the use of a definition) and
-//! [`SBaseRef`](crate::comp::SBaseRef), what every reference of the package points with.
+//! composed document. Then [`Submodel`] (the use of a definition) and
+//! [`SBaseRef`], what every reference of the package points with.
 //!
 //! ## Outside this crate
 //!
@@ -776,7 +781,7 @@ mod tests {
     }
 
     /// A derived class reads the reference attributes of its supertype through `upcast`, and its
-    /// own `id` is the package's, not the core one.
+    /// own `id` is the package's, not the core one - through the class and through `SBase` alike.
     #[test]
     fn a_derived_class_reaches_the_supertype_and_keeps_its_own_identifier() {
         let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
@@ -795,9 +800,13 @@ mod tests {
             .expect("one port")
             .get(0);
 
-        // `id()` is the package's attribute: a port carries `comp:id` and no core `id` at all.
+        // `id()` is the package's attribute: a port carries `comp:id` and no core `id` at all, and
+        // code that knows the port only as an `SBase` reads the same attribute.
         assert_eq!(port.id().get().to_string(), "port_id");
-        assert_eq!(SBase::id(&port).get(), None);
+        assert_eq!(
+            SBase::id(&port).get().map(String::from),
+            Some("port_id".to_string())
+        );
         // The reference of the port is read through the supertype view.
         assert_eq!(
             port.upcast().id_ref().get().map(String::from),

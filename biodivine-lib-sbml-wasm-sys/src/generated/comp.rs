@@ -14,11 +14,11 @@
 use crate::error::ValueFailure;
 use crate::generated::core::Model;
 use crate::generated::distrib::Uncertainty;
-use crate::generated::groups::ChangedMathList;
-use crate::generated::groups::DimensionList;
-use crate::generated::groups::IndexList;
-use crate::generated::groups::ReplacedElementList;
-use crate::generated::groups::UncertaintyList;
+use crate::generated::qual::ChangedMathList;
+use crate::generated::qual::DimensionList;
+use crate::generated::qual::IndexList;
+use crate::generated::qual::ReplacedElementList;
+use crate::generated::qual::UncertaintyList;
 use wasm_bindgen::prelude::*;
 
 /// The `&#60;deletion&#62;` element of the Comp (Hierarchical Model Composition) package specification: an instruction to remove one component of a submodel when the submodel is instantiated.

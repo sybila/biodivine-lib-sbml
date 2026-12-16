@@ -440,7 +440,7 @@ sbml_class! {
     #[getter]
     fn units(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.units()).map_err(value_err)?;
-        Ok(value)
+        Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `units` attribute; `None` removes it.
@@ -449,7 +449,7 @@ sbml_class! {
         let view = self.inner.units();
         match value {
             Some(value) => {
-                let value = value.to_string();
+                let value = SId::try_from(value).map_err(value_err)?;
                 match XmlPropertyType::set(&value) {
                     Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
                     None => XmlProperty::clear(&view).map_err(value_err)?,
@@ -743,7 +743,7 @@ sbml_class! {
     #[getter]
     fn units(&self) -> PyResult<Option<String>> {
         let value = XmlProperty::get_checked(&self.inner.units()).map_err(value_err)?;
-        Ok(value)
+        Ok(value.map(|value| value.as_str().to_string()))
     }
 
     /// Sets the `units` attribute; `None` removes it.
@@ -752,7 +752,7 @@ sbml_class! {
         let view = self.inner.units();
         match value {
             Some(value) => {
-                let value = value.to_string();
+                let value = SId::try_from(value).map_err(value_err)?;
                 match XmlPropertyType::set(&value) {
                     Some(text) => XmlProperty::set_raw(&view, text).map_err(value_err)?,
                     None => XmlProperty::clear(&view).map_err(value_err)?,

@@ -38,10 +38,19 @@
 //! by that rule instead; this lint still names the package, because the crate still did not check
 //! it.
 //!
-//! Whether a package is *typed* is decided by one fact: whether the crate writes names in the
-//! package's namespace, i.e. whether [`written_url_of`] has an entry for the package's prefix.
-//! Typing a package therefore removes it from this lint by registering it, with no second list to
-//! keep in step.
+//! Whether the content is read is decided by the **URL**, not by the package name: a URL is read
+//! when it is one of the accepted URLs of a package this crate types - a published version, or the
+//! Level 3 Version 2 alias libSBML writes for it ([`package_of_namespace_url`]). Every other package
+//! URL is reported, in one of two shapes:
+//!
+//!  * the package is not one the crate types at all (`render`, `spatial`, an invented package);
+//!    whether a package is typed is whether the crate writes names in its namespace
+//!    ([`written_url_of`]), so typing a package removes it from this case by registering it;
+//!  * the package is one the crate types, but the URL is not one of its accepted URLs: a package
+//!    version no specification publishes (`layout/version2`), or a core level and version the
+//!    crate does not know (`level3/version3/layout/version1`). The crate's readers look for that
+//!    package's names in its accepted URLs, so this content is as unread as an untyped package's,
+//!    and a lint that decided by the package name alone would stay silent about it.
 //!
 //! ## One issue per document, listing every untyped package
 //!
@@ -63,7 +72,8 @@ use std::collections::BTreeMap;
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{
-    is_core_namespace, is_well_formed_sbml_namespace, modelled_package_prefixes, written_url_of,
+    is_core_namespace, is_well_formed_sbml_namespace, modelled_package_prefixes,
+    package_of_namespace_url, written_url_of,
 };
 use crate::constants::version::root_is_published_sbml_root;
 use crate::validation::SbmlIssue;
@@ -93,41 +103,99 @@ pub(crate) fn validate_unmodelled_packages(
         return Ok(());
     }
 
-    let mut packages: BTreeMap<String, String> = BTreeMap::new();
+    let mut packages: BTreeMap<String, (String, Unread)> = BTreeMap::new();
     collect_unmodelled_packages(root, &mut packages, check)?;
     if packages.is_empty() {
         return Ok(());
     }
 
-    let found = packages
-        .values()
-        .map(|package| format!("'{package}'"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let namespaces = packages
-        .keys()
-        .map(|url| format!("[{url}]"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    // The message has to read well for one package and for several, because a document that binds
-    // two of them is as common as one that binds a single one.
-    let (noun, namespace, content) = if packages.len() == 1 {
-        ("package", "namespace", "that package")
-    } else {
-        ("packages", "namespaces", "those packages")
-    };
+    let untyped = packages
+        .iter()
+        .filter(|(_, (_, unread))| *unread == Unread::Package)
+        .map(|(url, (package, _))| (url.as_str(), package.as_str()))
+        .collect::<Vec<_>>();
+    let unknown_urls = packages
+        .iter()
+        .filter(|(_, (_, unread))| *unread == Unread::Url)
+        .map(|(url, (package, _))| (url.as_str(), package.as_str()))
+        .collect::<Vec<_>>();
+
+    let mut sentences = Vec::new();
+    if !untyped.is_empty() {
+        // The message has to read well for one package and for several, because a document that
+        // binds two of them is as common as one that binds a single one.
+        let (found, count, namespaces) = names_and_urls(&untyped);
+        let (noun, content) = if count == 1 {
+            ("package", "that package")
+        } else {
+            ("packages", "those packages")
+        };
+        let namespace = if untyped.len() == 1 {
+            "namespace"
+        } else {
+            "namespaces"
+        };
+        sentences.push(format!(
+            "The document uses the SBML {noun} {found} ({namespace} {namespaces}), which this \
+             library does not model, so the content of {content} is not validated."
+        ));
+    }
+    if !unknown_urls.is_empty() {
+        // The noun counts packages and the namespace counts URLs: one package may be bound under
+        // two unrecognised URLs.
+        let (found, count, namespaces) = names_and_urls(&unknown_urls);
+        let noun = if count == 1 { "package" } else { "packages" };
+        let (namespace, these) = if unknown_urls.len() == 1 {
+            ("namespace", "that namespace")
+        } else {
+            ("namespaces", "those namespaces")
+        };
+        sentences.push(format!(
+            "The document binds the SBML {noun} {found} under the {namespace} {namespaces}, which \
+             this library does not recognise as a published version of the {noun}, so the content \
+             in {these} is not validated."
+        ));
+    }
     let modelled = modelled_package_prefixes()
         .into_iter()
         .map(|package| format!("'{package}'"))
         .collect::<Vec<_>>()
         .join(", ");
-    let message = format!(
-        "The document uses the SBML {noun} {found} ({namespace} {namespaces}), which this library \
-         does not model, so the content of {content} is not validated. The packages this library \
-         models are {modelled}."
-    );
-    issues.push(SbmlIssue::new(UNMODELLED_PACKAGE, root, message));
+    sentences.push(format!("The packages this library models are {modelled}."));
+    issues.push(SbmlIssue::new(
+        UNMODELLED_PACKAGE,
+        root,
+        sentences.join(" "),
+    ));
     Ok(())
+}
+
+/// The quoted package names of `packages`, each named once, how many there are, and the bracketed
+/// namespace URLs, for a message.
+fn names_and_urls(packages: &[(&str, &str)]) -> (String, usize, String) {
+    // One package bound under two unrecognised URLs is named once. The entries are ordered by URL,
+    // so two URLs of one package need not be neighbours: the first mention keeps its place.
+    let mut names: Vec<String> = Vec::new();
+    for (_, package) in packages {
+        let name = format!("'{package}'");
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    let urls = packages
+        .iter()
+        .map(|(url, _)| format!("[{url}]"))
+        .collect::<Vec<_>>();
+    (names.join(", "), names.len(), urls.join(", "))
+}
+
+/// Why the content of a package namespace is not read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unread {
+    /// The crate does not type the package at all.
+    Package,
+    /// The crate types the package, but the URL is not one of the package's accepted URLs.
+    Url,
 }
 
 /// Collects the untyped package namespaces that `element` and its descendants declare, as a map
@@ -142,7 +210,7 @@ pub(crate) fn validate_unmodelled_packages(
 /// current thread has fired.
 fn collect_unmodelled_packages(
     element: &XmlElement,
-    packages: &mut BTreeMap<String, String>,
+    packages: &mut BTreeMap<String, (String, Unread)>,
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
     check.tick()?;
@@ -150,10 +218,10 @@ fn collect_unmodelled_packages(
     let raw = element.element();
     for declaration in raw.namespace_declarations().into_values().flatten() {
         let url = declaration.uri();
-        if let Some(package) = unmodelled_package_of(url) {
+        if let Some((package, unread)) = unmodelled_package_of(url) {
             packages
                 .entry(url.to_string())
-                .or_insert_with(|| package.to_string());
+                .or_insert_with(|| (package.to_string(), unread));
         }
     }
     for child in element.child_elements() {
@@ -163,8 +231,8 @@ fn collect_unmodelled_packages(
     Ok(())
 }
 
-/// The package a namespace URL names, if it is a package namespace of the standard that this crate
-/// does not type.
+/// The package a namespace URL names and why its content is not read, if it is a package namespace
+/// of the standard whose content this crate does not read.
 ///
 /// Three cases are excluded, and each of them is a shape the naive question ("does the URL look
 /// like a package namespace?") answers wrongly:
@@ -173,12 +241,18 @@ fn collect_unmodelled_packages(
 ///  * a namespace of the core of some level and version, including one the crate does not model:
 ///    `.../level3/version3/core` is well formed and is not a published root, so it must not be
 ///    reported as a package called `core`;
-///  * a package the crate types, i.e. one whose prefix it can write with
-///    ([`written_url_of`]). The lookup is by *prefix*, not by URL, because a package publishes one
-///    URL per version and every one of them is the same package: a document that binds FBC
-///    Version 1 uses the FBC package, which this crate types.
-fn unmodelled_package_of(url: &str) -> Option<&str> {
+///  * an accepted URL of a package the crate types ([`package_of_namespace_url`]): every published
+///    version of the package, and the Level 3 Version 2 alias of each, is the same package, so a
+///    document that binds FBC Version 1 uses the FBC package, which this crate types.
+///
+/// A URL of a typed package that is none of its accepted URLs is answered with [`Unread::Url`],
+/// and the URL of a package the crate does not type with [`Unread::Package`].
+fn unmodelled_package_of(url: &str) -> Option<(&str, Unread)> {
     if is_core_namespace(url) || !is_well_formed_sbml_namespace(url) {
+        return None;
+    }
+    // An accepted URL of a typed package - a published version or its alias - is read.
+    if package_of_namespace_url(url).is_some() {
         return None;
     }
     let rest = url.strip_prefix(SBML_NAMESPACE_PREFIX)?;
@@ -199,9 +273,9 @@ fn unmodelled_package_of(url: &str) -> Option<&str> {
         return None;
     }
     if written_url_of(package).is_some() {
-        return None;
+        return Some((package, Unread::Url));
     }
-    Some(package)
+    Some((package, Unread::Package))
 }
 
 #[cfg(test)]
@@ -467,7 +541,10 @@ mod tests {
 
     #[test]
     fn the_package_predicate_names_packages_and_rejects_core_namespaces() {
-        assert_eq!(unmodelled_package_of(RENDER), Some("render"));
+        assert_eq!(
+            unmodelled_package_of(RENDER),
+            Some(("render", Unread::Package))
+        );
         // dyn became a typed package, so a document that binds it is silent too.
         assert_eq!(
             unmodelled_package_of("http://www.sbml.org/sbml/level3/version1/dyn/version1"),
@@ -500,6 +577,106 @@ mod tests {
             unmodelled_package_of("http://www.sbml.org/sbml/level3/version1/render"),
             None
         );
+    }
+
+    /// The Level 3 Version 2 spelling of a typed package's URL (libSBML's) is an accepted URL, so
+    /// its content is read and the lint is silent; a URL of a typed package that is neither
+    /// published nor an alias is reported, under the package's name.
+    ///
+    /// The first loop is the property the package coverage page states: no package the crate
+    /// types is named under any of its accepted URLs, which are the rows of the namespace table
+    /// (every published version and every alias).
+    #[test]
+    fn a_typed_package_is_reported_only_under_a_url_it_does_not_accept() {
+        let mut accepted = 0;
+        for row in crate::constants::packages::PACKAGE_VERSIONS {
+            if crate::written_url_of(row.prefix).is_some() {
+                accepted += 1;
+                assert_eq!(unmodelled_package_of(row.url), None, "{}", row.url);
+            }
+        }
+        // Published versions and aliases of every typed package; an empty table would pass the
+        // loop above vacuously.
+        assert!(accepted > 20, "{accepted} accepted URLs");
+        let alias = "http://www.sbml.org/sbml/level3/version2/layout/version1";
+        assert_eq!(unmodelled_package_of(alias), None);
+        assert_eq!(
+            unmodelled_package_of("http://www.sbml.org/sbml/level3/version2/fbc/version3"),
+            None
+        );
+        // A package version no specification publishes.
+        assert_eq!(
+            unmodelled_package_of("http://www.sbml.org/sbml/level3/version1/layout/version2"),
+            Some(("layout", Unread::Url))
+        );
+        // A core level and version the crate does not know.
+        assert_eq!(
+            unmodelled_package_of("http://www.sbml.org/sbml/level3/version3/qual/version1"),
+            Some(("qual", Unread::Url))
+        );
+        // Comp Version 2 is published against Level 3 Version 2, so it is no alias and no unknown.
+        assert_eq!(
+            unmodelled_package_of("http://www.sbml.org/sbml/level3/version2/comp/version2"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_document_that_binds_a_typed_package_under_an_unknown_url_reports_it() {
+        let unknown = "http://www.sbml.org/sbml/level3/version1/layout/version2";
+        let document = sbml_document(
+            &format!(
+                r#"xmlns:layout="{unknown}" layout:required="false"
+                   xmlns:render="{RENDER}" render:required="false""#
+            ),
+            "",
+        );
+        let issues = lint_issues(&document);
+        assert_eq!(issues.len(), 1);
+        let message = issues.first().unwrap().message();
+        // Both shapes are named, each in its own sentence, in the one issue of the document.
+        assert!(message.contains("'render'"), "{message}");
+        assert!(message.contains("does not model"), "{message}");
+        assert!(message.contains("'layout'"), "{message}");
+        assert!(message.contains(unknown), "{message}");
+        assert!(message.contains("does not recognise"), "{message}");
+
+        let alias = "http://www.sbml.org/sbml/level3/version2/layout/version1";
+        let document = sbml_document(
+            &format!(r#"xmlns:layout="{alias}" layout:required="false""#),
+            "",
+        );
+        assert!(lint_issues(&document).is_empty());
+    }
+
+    /// A package bound under two unrecognised URLs is named once, although the URLs of another
+    /// package sort between them (the entries are ordered by URL, not by package).
+    #[test]
+    fn a_package_under_two_unknown_urls_is_named_once() {
+        let first = "http://www.sbml.org/sbml/level3/version1/layout/version2";
+        let between = "http://www.sbml.org/sbml/level3/version1/qual/version2";
+        let second = "http://www.sbml.org/sbml/level3/version2/layout/version2";
+        let document = sbml_document(
+            &format!(
+                r#"xmlns:layout="{first}" layout:required="false"
+                   xmlns:qual="{between}" qual:required="true""#
+            ),
+            &format!(r#"<listOfParameters xmlns:layout2="{second}"/>"#),
+        );
+        let issues = lint_issues(&document);
+        assert_eq!(issues.len(), 1);
+        let message = issues.first().unwrap().message();
+        // The last sentence lists every modelled package; the names of the report come before it.
+        let reported = message
+            .split("The packages this library models")
+            .next()
+            .unwrap();
+        assert_eq!(reported.matches("'layout'").count(), 1, "{message}");
+        assert_eq!(reported.matches("'qual'").count(), 1, "{message}");
+        assert!(reported.contains("packages 'layout', 'qual'"), "{message}");
+        for url in [first, between, second] {
+            assert!(message.contains(url), "{message}");
+        }
     }
 
     /// The walk of the lint consults the cancellation triggers, so a package pass over a large

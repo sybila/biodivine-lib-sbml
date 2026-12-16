@@ -226,7 +226,11 @@ pub trait SbmlObject: XmlWrapper {
                 // condition with the `unmodelled-level` lint.
                 return false;
             }
-        } else if namespace != Self::ELEMENT_NAMESPACE.1 {
+        } else if crate::constants::namespaces::canonical_package_url(&namespace)
+            != Self::ELEMENT_NAMESPACE.1
+        {
+            // A package element matches in the URL the type is declared in, or in an alias of it
+            // (the Level 3 Version 2 spelling libSBML writes), which stands for the same version.
             return false;
         }
         if !Self::element_names().contains(&element.tag_name().as_str()) {
@@ -236,6 +240,36 @@ pub trait SbmlObject: XmlWrapper {
             None => true,
             Some(expected) => xsi_type_of(element).as_deref() == Some(expected),
         }
+    }
+
+    /// Returns `true` if `element` is an item of an [`XmlList`](crate::xml::XmlList) of this type:
+    /// an element of one of [`SbmlObject::element_names`] and of the declared `xsi:type`, in the
+    /// core namespace of any level and version, or in any published version of the type's
+    /// package.
+    ///
+    /// This is [`SbmlObject::matches_element`] without the two conditions that make a match a
+    /// statement about the *typed view* of the element: the package version the type is declared
+    /// in, and a level the crate models. A list of a Flux Balance Constraints Version 3 document
+    /// keeps its items in the Version 3 namespace, and they are its items; whether their typed
+    /// view describes them is a question of the reads of that view (which follow the document's
+    /// version), not of the list.
+    fn matches_list_item(element: &XmlElement) -> bool {
+        let namespace = element.namespace_url();
+        let in_namespace = if Self::ELEMENT_NAMESPACE.1 == crate::URL_SBML_CORE {
+            crate::constants::namespaces::is_core_namespace(&namespace)
+        } else {
+            crate::constants::namespaces::is_package_namespace_of(
+                &namespace,
+                Self::ELEMENT_NAMESPACE.0,
+            ) || crate::constants::namespaces::canonical_package_url(&namespace)
+                == Self::ELEMENT_NAMESPACE.1
+        };
+        in_namespace
+            && Self::element_names().contains(&element.tag_name().as_str())
+            && match Self::XSI_TYPE {
+                None => true,
+                Some(expected) => xsi_type_of(element).as_deref() == Some(expected),
+            }
     }
 
     /// Returns `true` if this object really is an instance of the type it is wrapped in.
@@ -258,6 +292,54 @@ pub trait SbmlObject: XmlWrapper {
             None
         }
     }
+}
+
+/// The children every SBML object may carry, by the package that defines them: the core `notes`
+/// and `annotation`, and the children the `SBase`-extending packages add to every object.
+pub(crate) const OBJECT_CHILDREN: &[(&str, &str)] = &[
+    ("", "notes"),
+    ("", "annotation"),
+    ("comp", "listOfReplacedElements"),
+    ("comp", "replacedBy"),
+    ("req", "listOfChangedMaths"),
+    ("distrib", "listOfUncertainties"),
+    ("distrib", "uncertainty"),
+    ("arrays", "listOfDimensions"),
+    ("arrays", "listOfIndices"),
+];
+
+/// Whether `element` is one of the children every SBML object may carry ([`OBJECT_CHILDREN`]),
+/// in the namespace that defines it: a core namespace for `notes` and `annotation`, any published
+/// version of the package for the others.
+///
+/// The names are the ones the element tables grant every object
+/// (`crate::constants::element::ALLOWED_SBASE_CHILDREN`), and a test holds the two lists together.
+///
+/// One name is two things: a Distributions `uncertainty` is the child every object carries in the
+/// package's draft schema, and the item of a `listOfUncertainties` in its release. Inside that
+/// list it is the item, so it is not an object child there.
+pub(crate) fn is_object_child(element: &XmlElement) -> bool {
+    let tag = element.tag_name();
+    let namespace = element.namespace_url();
+    if tag == "uncertainty"
+        && element.parent().is_some_and(|parent| {
+            parent.tag_name() == "listOfUncertainties"
+                && crate::constants::namespaces::is_package_namespace_of(
+                    &parent.namespace_url(),
+                    "distrib",
+                )
+        })
+    {
+        return false;
+    }
+    OBJECT_CHILDREN.iter().any(|(package, name)| {
+        *name == tag.as_str()
+            && if package.is_empty() {
+                crate::constants::namespaces::is_core_namespace(&namespace)
+            } else {
+                crate::constants::namespaces::is_package_namespace_of(&namespace, package)
+            }
+    })
 }
 
 /// The value of the `xsi:type` attribute of `element`, if the attribute is present and its prefix

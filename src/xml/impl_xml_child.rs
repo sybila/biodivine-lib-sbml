@@ -314,17 +314,76 @@ mod tests {
 
         let element =
             XmlElement::new_qualified(model.xml_element().document(), "required", NS_EMPTY);
-        let first_element = element.element().clone();
         req_child.set_raw(element.clone());
         assert!(req_child.get_raw().is_some());
 
-        // Replacing a child returns the one it displaced, and the new one is readable in its place.
-        element.set_text_content("Some additional content");
-        let old_child = req_child.set(element);
-        assert_eq!(old_child.element(), &first_element);
+        // Replacing a child returns the one it displaced, detached, and the new one is readable in
+        // its place.
+        let replacement =
+            XmlElement::new_qualified(model.xml_element().document(), "required", NS_EMPTY);
+        replacement.set_text_content("Some additional content");
+        let old_child = req_child.set(replacement);
+        assert_eq!(old_child, element);
+        assert!(old_child.parent().is_none());
         assert_eq!(req_child.get().text_content(), "Some additional content");
 
         req_child.clear_raw();
         assert!(req_child.get_raw().is_none());
+    }
+
+    /// A child is never set to an element that is still attached: the element is not moved away
+    /// from its owner, the document is left as it was, and the same holds for the element the child
+    /// already is. Clearing the element first is the way to move it.
+    #[test]
+    fn a_child_is_not_set_to_an_attached_element() {
+        let doc = Sbml::read_path("test-inputs/model.sbml").unwrap();
+        let model = doc.model().get().unwrap();
+        let compartments = model
+            .compartments()
+            .get()
+            .expect("The model has compartments.");
+        let other =
+            XmlElement::new_qualified(model.xml_element().document(), "model", NS_SBML_CORE);
+        // `Element::clone` copies the handle, so `other` is the node now in the document.
+        doc.root().element().append_child(other.element().clone());
+        assert_eq!(other.parent().as_ref(), Some(doc.root()));
+        let other = crate::core::Model::from(other);
+        let before = doc.to_xml_string().unwrap();
+
+        let moved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            other.compartments().set(compartments.clone())
+        }));
+        assert!(moved.is_err(), "An attached list is refused.");
+        assert_eq!(
+            doc.to_xml_string().unwrap(),
+            before,
+            "A refused set changes nothing."
+        );
+        assert_eq!(model.compartments().get(), Some(compartments.clone()));
+
+        let again = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            model.compartments().set(compartments.clone())
+        }));
+        assert!(
+            again.is_err(),
+            "The element a child already is is attached too."
+        );
+        assert_eq!(doc.to_xml_string().unwrap(), before);
+
+        // Moving is two steps: take the list out, then set it. The list ends up under the second
+        // model of the document, which the serialized document shows.
+        let taken = model.compartments().clear().expect("The list is there.");
+        assert!(taken.xml_element().parent().is_none());
+        assert_eq!(other.compartments().set(taken.clone()), None);
+        assert_eq!(other.compartments().get(), Some(taken.clone()));
+        assert!(model.compartments().get().is_none());
+        assert_eq!(
+            taken.xml_element().parent().as_ref(),
+            Some(other.xml_element())
+        );
+        let after = doc.to_xml_string().unwrap();
+        let second_model = &after[after.rfind("<model").expect("Two models are written.")..];
+        assert!(second_model.contains("<listOfCompartments"), "{after}");
+        assert_eq!(after.matches("<listOfCompartments").count(), 1, "{after}");
     }
 }

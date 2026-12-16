@@ -25,7 +25,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ![UML class diagram from the SBML specification: `Event`, with its trigger, delay, priority and event assignments][sbml-event]
 #[embed_doc_image("sbml-event", "docs-images/uml-event.svg")]
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "event", namespace = NS_SBML_CORE)]
 pub struct Event(XmlElement);
 
@@ -96,7 +96,7 @@ impl Event {
 }
 
 /// The `<trigger>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "trigger", namespace = NS_SBML_CORE)]
 pub struct Trigger(XmlElement);
 
@@ -140,7 +140,7 @@ impl Trigger {
 }
 
 /// The `<priority>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "priority", namespace = NS_SBML_CORE)]
 pub struct Priority(XmlElement);
 
@@ -166,7 +166,7 @@ impl Priority {
 }
 
 /// The `<delay>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "delay", namespace = NS_SBML_CORE)]
 pub struct Delay(XmlElement);
 
@@ -192,7 +192,7 @@ impl Delay {
 }
 
 /// The `<eventAssignment>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "eventAssignment", namespace = NS_SBML_CORE)]
 pub struct EventAssignment(XmlElement);
 

@@ -20,7 +20,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// ![UML class diagram from the SBML specification: `UnitDefinition` and its list of `Unit` objects][sbml-unitdefinition]
 #[embed_doc_image("sbml-unitdefinition", "docs-images/uml-unitdefinition.svg")]
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "unitDefinition", namespace = NS_SBML_CORE)]
 pub struct UnitDefinition(XmlElement);
 

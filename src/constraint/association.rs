@@ -13,14 +13,14 @@ use sbml_macros::{SBase, XmlWrapper};
 /// constructor is suppressed: `new_empty(document)` here would build a `<geneProductRef>`, which is
 /// what [`GeneProductRef::new_empty`] is for. A nested expression is built from [`And`]/[`Or`] and
 /// read back through this supertype with `try_cast_from_super`.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(names = ["geneProductRef", "and", "or"], namespace = NS_FBC, constructor = false)]
 pub struct Association(XmlElement);
 
 impl XmlSupertype for Association {}
 
 /// The `<geneProductRef>` element of the FBC (Flux Balance Constraints) package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "geneProductRef", namespace = NS_FBC)]
 pub struct GeneProductRef(XmlElement);
 
@@ -48,7 +48,7 @@ impl GeneProductRef {
 }
 
 /// The `<and>` element of the FBC (Flux Balance Constraints) package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "and", namespace = NS_FBC)]
 pub struct And(XmlElement);
 
@@ -64,7 +64,7 @@ impl And {
 }
 
 /// The `<or>` element of the FBC (Flux Balance Constraints) package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "or", namespace = NS_FBC)]
 pub struct Or(XmlElement);
 

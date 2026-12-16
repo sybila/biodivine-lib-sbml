@@ -13,12 +13,12 @@
 
 use crate::error::ValueFailure;
 use crate::generated::comp::ReplacedBy;
-use crate::generated::groups::ChangedMathList;
-use crate::generated::groups::DimensionList;
-use crate::generated::groups::IndexList;
-use crate::generated::groups::ReplacedElementList;
-use crate::generated::groups::UncertaintyList;
 use crate::generated::math_elements::Math;
+use crate::generated::qual::ChangedMathList;
+use crate::generated::qual::DimensionList;
+use crate::generated::qual::IndexList;
+use crate::generated::qual::ReplacedElementList;
+use crate::generated::qual::UncertaintyList;
 use wasm_bindgen::prelude::*;
 
 /// The `&#60;distrib:distribInput&#62;` element: one input of a distribution drawn from a function definition.
@@ -1263,6 +1263,10 @@ impl UncertParameter {
     /// The distrib:units attribute: the unit of value, as the
     /// identifier of a unit definition of the model or as one of the SBML base units
     /// (rule distrib-20308).
+    ///
+    /// The value is a UnitSIdRef, which has the syntax of an SId, so it reads as one, like the
+    /// core units attributes: a value that is not a valid identifier reads as absent, and rule
+    /// distrib-20308 (which reads the attribute itself) reports it.
     #[wasm_bindgen(js_name = getUnits)]
     pub fn get_units(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.units())
@@ -1852,6 +1856,9 @@ impl UncertSpan {
     }
 
     /// The distrib:units attribute, the unit of the two ends of the span (rule distrib-20308).
+    ///
+    /// It reads as an SId, as UncertParameter::units
+    /// does, for the reason given there.
     #[wasm_bindgen(js_name = getUnits)]
     pub fn get_units(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.units())

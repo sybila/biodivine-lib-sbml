@@ -221,7 +221,19 @@ impl XmlElement {
     /// Whether this element is `local_name` in the namespace `namespace_url` (the prefix it is
     /// written with does not matter).
     pub(crate) fn has_name(&self, local_name: &str, namespace_url: &str) -> bool {
-        self.0.has_name(local_name, Some(namespace_url))
+        if self.0.has_name(local_name, Some(namespace_url)) {
+            return true;
+        }
+        // A package URL and its alias (the Level 3 Version 2 spelling libSBML writes) name the same
+        // version of the package, in either direction: both sides are canonicalised, as
+        // `find_child_with_name` does, because a caller may pass the namespace of another element
+        // of the document, and a document may bind the alias on one element and the published URL
+        // on another.
+        use crate::constants::namespaces::canonical_package_url;
+        self.0.local_name().as_str() == local_name
+            && self.0.namespace().is_some_and(|namespace| {
+                canonical_package_url(namespace.uri()) == canonical_package_url(namespace_url)
+            })
     }
 
     /// The first child element named `local_name` in one of the SBML core namespaces.
@@ -335,11 +347,6 @@ impl XmlElement {
     /// The `index`-th child element of this element, ignoring text and comments.
     pub fn get_child_at(&self, index: usize) -> Option<XmlElement> {
         self.0.child_element_at(index).map(XmlElement)
-    }
-
-    /// The number of child elements of this element, ignoring text and comments.
-    pub(crate) fn child_element_count(&self) -> usize {
-        self.0.child_element_count()
     }
 
     /// All descendant elements of this element, in document order.
@@ -593,5 +600,32 @@ mod tests {
         // declarations need: the two payload elements, their two parameters, and the model's three
         // objects.
         assert_eq!(model.recursive_child_elements().len(), 7);
+    }
+
+    /// `has_name` matches a package URL and its Level 3 Version 2 alias in both directions: an
+    /// element in either spelling has the name a query in either spelling asks for.
+    #[test]
+    fn has_name_matches_a_package_url_and_its_alias_both_ways() {
+        let published = crate::constants::namespaces::URL_PACKAGE_LAYOUT;
+        let alias = "http://www.sbml.org/sbml/level3/version2/layout/version1";
+        for written in [published, alias] {
+            let document = format!(
+                r#"<sbml xmlns="{core}" level="3" version="2" xmlns:layout="{written}"
+                         layout:required="false"><model><layout:listOfLayouts/></model></sbml>"#,
+                core = crate::constants::namespaces::URL_SBML_CORE,
+            );
+            let list = elements_named(&document, "listOfLayouts").remove(0);
+            for asked in [published, alias] {
+                assert!(
+                    list.has_name("listOfLayouts", asked),
+                    "{written} as {asked}"
+                );
+            }
+            assert!(!list.has_name(
+                "listOfLayouts",
+                crate::constants::namespaces::URL_PACKAGE_QUAL
+            ));
+            assert!(!list.has_name("layout", published));
+        }
     }
 }

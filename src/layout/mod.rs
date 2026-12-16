@@ -1,10 +1,12 @@
+//! The **Layout** package: [`Layout`], the glyphs it draws and the curve segments between them.
+//!
 //! ## Overview
 //!
-//! A layout is a drawing surface with [`Dimensions`](crate::layout::Dimensions). Each object of the model gets a glyph on it - a
-//! [`CompartmentGlyph`](crate::layout::CompartmentGlyph), a [`SpeciesGlyph`](crate::layout::SpeciesGlyph) or a [`ReactionGlyph`](crate::layout::ReactionGlyph) - and a glyph has a [`BoundingBox`](crate::layout::BoundingBox)
-//! on the canvas. A [`SpeciesReferenceGlyph`](crate::layout::SpeciesReferenceGlyph) links a reaction glyph to the species it consumes or
-//! produces, through a [`Curve`](crate::layout::Curve) of [`LineSegment`](crate::layout::LineSegment)s or [`CubicBezier`](crate::layout::CubicBezier)s, and [`TextGlyph`](crate::layout::TextGlyph),
-//! [`GeneralGlyph`](crate::layout::GeneralGlyph) and [`ReferenceGlyph`](crate::layout::ReferenceGlyph) cover the rest of a diagram. The package is optional: a
+//! A layout is a drawing surface with [`Dimensions`]. Each object of the model gets a glyph on it - a
+//! [`CompartmentGlyph`], a [`SpeciesGlyph`] or a [`ReactionGlyph`] - and a glyph has a [`BoundingBox`]
+//! on the canvas. A [`SpeciesReferenceGlyph`] links a reaction glyph to the species it consumes or
+//! produces, through a [`Curve`] of [`LineSegment`]s or [`CubicBezier`]s, and [`TextGlyph`],
+//! [`GeneralGlyph`] and [`ReferenceGlyph`] cover the rest of a diagram. The package is optional: a
 //! document declares it with `layout:required="false"`, because a diagram does not change what a model
 //! computes.
 //!
@@ -96,9 +98,9 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`Layout`](crate::layout::Layout) first: it is the entry point of every diagram, and its four glyph lists are the
-//! parts of the drawing. [`GraphicalObject`](crate::layout::GraphicalObject) is the supertype the glyphs share, [`Curve`](crate::layout::Curve) is how a
-//! connection is drawn, and [`Role`](crate::layout::Role) says what a species does in the reaction its glyph belongs to.
+//! Read [`Layout`] first: it is the entry point of every diagram, and its four glyph lists are the
+//! parts of the drawing. [`GraphicalObject`] is the supertype the glyphs share, [`Curve`] is how a
+//! connection is drawn, and [`Role`] says what a species does in the reaction its glyph belongs to.
 //! The model the diagram belongs to is [`crate::core`], and a package written outside this crate is
 //! [`crate::extension`].
 //!
@@ -118,7 +120,7 @@ use crate::core::sbase::SbmlUtils;
 use crate::core::{MetaId, SId};
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild, RequiredSbmlProperty,
-    RequiredXmlChild, RequiredXmlProperty, XmlElement, XmlList, XmlNamedSubtype, XmlPropertyType,
+    RequiredXmlProperty, XmlChild, XmlElement, XmlList, XmlNamedSubtype, XmlPropertyType,
     XmlSupertype,
 };
 pub use bounding_box::BoundingBox;
@@ -128,7 +130,7 @@ pub use point::Point;
 use sbml_macros::{SBase, XmlWrapper};
 use std::fmt::Display;
 /// The `<layout>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "layout", namespace = NS_LAYOUT)]
 pub struct Layout(XmlElement);
 
@@ -137,7 +139,7 @@ impl Layout {
     pub fn new(document: Document, id: SId, dimensions: Dimensions) -> Self {
         let layout = Layout::new_empty(document);
         layout.id().set(&id);
-        layout.dimensions().set(dimensions);
+        layout.dimensions().set_raw(dimensions.into());
         layout
     }
 
@@ -177,7 +179,7 @@ impl Layout {
 
 /// The `<layout:graphicalObject>` element: the supertype of every glyph of the Layout package, a
 /// shape with an identifier, a bounding box and an optional reference to a model element.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(
     names = [
         "graphicalObject",
@@ -201,7 +203,7 @@ impl GraphicalObject {
         let obj = GraphicalObject::new_empty(document);
 
         obj.id().set(&id);
-        obj.bounding_box().set(bounding_box);
+        obj.bounding_box().set_raw(bounding_box.into());
         obj
     }
 
@@ -220,7 +222,7 @@ impl GraphicalObject {
 }
 
 /// The `<compartmentGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "compartmentGlyph", namespace = NS_LAYOUT)]
 pub struct CompartmentGlyph(XmlElement);
 
@@ -258,7 +260,7 @@ impl CompartmentGlyph {
 }
 
 /// The `<speciesGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesGlyph", namespace = NS_LAYOUT)]
 pub struct SpeciesGlyph(XmlElement);
 
@@ -292,7 +294,7 @@ impl SpeciesGlyph {
 }
 
 /// The `<reactionGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "reactionGlyph", namespace = NS_LAYOUT)]
 pub struct ReactionGlyph(XmlElement);
 
@@ -303,7 +305,7 @@ impl ReactionGlyph {
     pub fn new(document: Document, id: SId, list: XmlList<SpeciesReferenceGlyph>) -> Self {
         let glyph = ReactionGlyph::new_empty(document);
         glyph.id().set(&id);
-        glyph.species_reference_glyphs().set(list);
+        glyph.species_reference_glyphs().set_raw(list.into());
         glyph
     }
 
@@ -337,7 +339,7 @@ impl ReactionGlyph {
 }
 
 /// The `<speciesReferenceGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesReferenceGlyph", namespace = NS_LAYOUT)]
 pub struct SpeciesReferenceGlyph(XmlElement);
 
@@ -465,7 +467,7 @@ impl XmlPropertyType for Role {
 }
 
 /// The `<generalGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "generalGlyph", namespace = NS_LAYOUT)]
 pub struct GeneralGlyph(XmlElement);
 
@@ -511,7 +513,7 @@ impl GeneralGlyph {
 }
 
 /// The `<referenceGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "referenceGlyph", namespace = NS_LAYOUT)]
 pub struct ReferenceGlyph(XmlElement);
 
@@ -558,7 +560,7 @@ impl ReferenceGlyph {
 }
 
 /// The `<textGlyph>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "textGlyph", namespace = NS_LAYOUT)]
 pub struct TextGlyph(XmlElement);
 

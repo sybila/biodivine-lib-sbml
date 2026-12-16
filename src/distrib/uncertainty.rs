@@ -30,7 +30,7 @@ use sbml_macros::{SBase, XmlWrapper};
 ///
 /// The two shapes are the ones this crate found in the specification cost nothing to type together:
 /// the direct children are the documented one, and the container is the one the rule text names.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "uncertainty", namespace = NS_DISTRIB)]
 pub struct Uncertainty(XmlElement);
 

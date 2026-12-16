@@ -128,8 +128,13 @@ fn check_transition_qual_attributes() {
         Some("t1".to_string())
     );
     assert_eq!(transition.qual_name().get(), Some("activation".to_string()));
-    // The core accessors stay empty: the package declares its own attributes.
-    assert!(transition.id().get().is_none());
+    // The `SBase` accessors of a package object read the package's attributes, so they agree with
+    // the transition's own.
+    assert_eq!(
+        transition.id().get().map(|it| it.to_string()),
+        Some("t1".to_string())
+    );
+    assert_eq!(transition.name().get(), Some("activation".to_string()));
 
     let written = document.to_xml_string().unwrap();
     assert!(written.contains(r#"qual:id="t1""#), "{written}");

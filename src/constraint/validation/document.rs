@@ -9,8 +9,8 @@
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{
-    document_package_namespace_for, is_package_namespace_of, uses_modelled_package_version, NS_FBC,
-    URL_PACKAGE_FBC_V3,
+    canonical_package_url, document_package_namespace_for, is_package_namespace_of,
+    uses_modelled_package_version, NS_FBC, URL_PACKAGE_FBC_V3,
 };
 use crate::core::validation::type_check::{
     report_missing_required_package_attributes, validate_allowed_attributes_of,
@@ -83,7 +83,8 @@ pub(crate) fn validate_fbc(
         report_repeated_flux_bounds_container(&model, issues);
         // The Version 2 type check reports this requirement for its own namespace. Version 3
         // imposes the same requirement even though the library does not use its typed tables.
-        if document_package_namespace_for(root.element(), NS_FBC).1 == URL_PACKAGE_FBC_V3
+        if canonical_package_url(document_package_namespace_for(root.element(), NS_FBC).1)
+            == URL_PACKAGE_FBC_V3
             && fbc_attribute(&model, "strict").is_none()
         {
             issues.push(SbmlIssue::new(
@@ -127,13 +128,7 @@ fn strict_of_the_model(root: &XmlElement) -> bool {
 /// what the document wrote, in whichever version of the package namespace it wrote it. An attribute
 /// of another namespace that spells the name the same way is not the package's, so it is not read.
 fn fbc_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element.attributes().into_iter().find_map(|(key, value)| {
-        (key.local_name_str() == name
-            && key
-                .namespace()
-                .is_some_and(|it| is_package_namespace_of(it.uri(), NS_FBC.0)))
-        .then(|| value.as_str().to_string())
-    })
+    crate::constants::package_identity::package_attribute(element, NS_FBC.0, name)
 }
 
 /// The per-element rules of the package that no check of a typed class reaches: the Core-namespace

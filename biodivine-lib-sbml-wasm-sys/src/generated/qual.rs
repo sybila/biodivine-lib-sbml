@@ -12,14 +12,13 @@
 //! rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
 use crate::error::ValueFailure;
+use crate::generated::arrays::Dimension;
+use crate::generated::arrays::Index;
 use crate::generated::comp::ReplacedBy;
+use crate::generated::comp::ReplacedElement;
 use crate::generated::distrib::Uncertainty;
-use crate::generated::groups::ChangedMathList;
-use crate::generated::groups::DimensionList;
-use crate::generated::groups::IndexList;
-use crate::generated::groups::ReplacedElementList;
-use crate::generated::groups::UncertaintyList;
 use crate::generated::math_elements::Math;
+use crate::generated::req::ChangedMath;
 use wasm_bindgen::prelude::*;
 
 /// A term of a qualitative transition: a `defaultTerm` or a `functionTerm`.
@@ -3204,9 +3203,10 @@ impl Transition {
 
     /// The id attribute this <transition> element carries in the Qual namespace.
     ///
-    /// This is qual:id, not the core id of SBase: the Qual package
-    /// declares the identifier a transition is referenced by inside its own namespace, and a
-    /// transition usually has no core identifier at all.
+    /// This is qual:id: the Qual package declares the identifier a transition is referenced by
+    /// inside its own namespace, and a transition usually has no core identifier at all.
+    /// SBase::id reads the same attribute on a package object, so the two
+    /// accessors agree; this one is the name the transition’s own API uses.
     #[wasm_bindgen(js_name = getQualId)]
     pub fn get_qual_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.qual_id())
@@ -3220,7 +3220,8 @@ impl Transition {
         crate::class_macro::prop_clear(&self.this()?.qual_id())
     }
 
-    /// The name attribute this <transition> element carries in the Qual namespace.
+    /// The name attribute this <transition> element carries in the Qual namespace, which
+    /// SBase::name reads as well.
     #[wasm_bindgen(js_name = getQualName)]
     pub fn get_qual_name(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.qual_name())
@@ -3396,6 +3397,20 @@ crate::sbml_wasm_list!(
 );
 
 crate::sbml_wasm_list!(
+    ChangedMathList,
+    biodivine_lib_sbml::req::ChangedMath,
+    ChangedMath
+);
+
+crate::sbml_wasm_list!(
+    DimensionList,
+    biodivine_lib_sbml::arrays::Dimension,
+    Dimension
+);
+
+crate::sbml_wasm_list!(IndexList, biodivine_lib_sbml::arrays::Index, Index);
+
+crate::sbml_wasm_list!(
     QualInputList,
     biodivine_lib_sbml::qual::QualInput,
     QualInput
@@ -3405,4 +3420,16 @@ crate::sbml_wasm_list!(
     QualOutputList,
     biodivine_lib_sbml::qual::QualOutput,
     QualOutput
+);
+
+crate::sbml_wasm_list!(
+    ReplacedElementList,
+    biodivine_lib_sbml::comp::ReplacedElement,
+    ReplacedElement
+);
+
+crate::sbml_wasm_list!(
+    UncertaintyList,
+    biodivine_lib_sbml::distrib::Uncertainty,
+    Uncertainty
 );

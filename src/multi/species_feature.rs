@@ -93,7 +93,7 @@ impl XmlPropertyType for Relation {
 /// The constructor is suppressed because the first of the two names belongs to
 /// [`SpeciesFeature`]: build a feature with [`SpeciesFeature::new`] and a group with
 /// [`SubListOfSpeciesFeatures::new`].
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(
     names = ["speciesFeature", "subListOfSpeciesFeatures"],
     namespace = NS_MULTI,
@@ -117,7 +117,7 @@ impl XmlSupertype for AbstractSpeciesFeature {}
 ///
 /// The states themselves are [`SpeciesFeatureValue`] objects of the required
 /// [`values`](SpeciesFeature::values) list.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesFeature", namespace = NS_MULTI)]
 pub struct SpeciesFeature(XmlElement);
 
@@ -185,7 +185,7 @@ impl XmlNamedSubtype<AbstractSpeciesFeature> for SpeciesFeature {}
 /// (rule `multi-21216`). The [`component`](SubListOfSpeciesFeatures::component) attribute says which
 /// component of the species the group describes, and the [`relation`](SubListOfSpeciesFeatures::relation)
 /// says how the states of the features combine.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "subListOfSpeciesFeatures", namespace = NS_MULTI)]
 pub struct SubListOfSpeciesFeatures(XmlElement);
 
@@ -251,7 +251,7 @@ impl XmlNamedSubtype<AbstractSpeciesFeature> for SubListOfSpeciesFeatures {}
 /// the enclosing feature refers to (rule `multi-21504`). A feature with several values says that
 /// several of them hold at once, which is how the package expresses a component with more than one
 /// site in the same state.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "speciesFeatureValue", namespace = NS_MULTI)]
 pub struct SpeciesFeatureValue(XmlElement);
 

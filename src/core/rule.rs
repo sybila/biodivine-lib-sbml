@@ -62,7 +62,7 @@ pub trait Rule: SBase {
 /// </style>
 ///
 /// ![UML class diagram from the SBML specification: the `AbstractRule` family - algebraic, assignment and rate rules][sbml-rule]
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(
     names = ["algebraicRule", "assignmentRule", "rateRule"],
     namespace = NS_SBML_CORE,
@@ -95,7 +95,7 @@ impl AbstractRule {
 }
 
 /// The `<algebraicRule>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "algebraicRule", namespace = NS_SBML_CORE)]
 pub struct AlgebraicRule(XmlElement);
 
@@ -110,7 +110,7 @@ impl XmlDefault for AlgebraicRule {
 impl XmlNamedSubtype<AbstractRule> for AlgebraicRule {}
 
 /// The `<assignmentRule>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "assignmentRule", namespace = NS_SBML_CORE)]
 pub struct AssignmentRule(XmlElement);
 
@@ -133,7 +133,7 @@ impl AssignmentRule {
 }
 
 /// The `<rateRule>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "rateRule", namespace = NS_SBML_CORE)]
 pub struct RateRule(XmlElement);
 

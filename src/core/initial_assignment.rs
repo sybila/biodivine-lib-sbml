@@ -9,7 +9,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<initialAssignment>` element of the SBML core specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "initialAssignment", namespace = NS_SBML_CORE)]
 pub struct InitialAssignment(XmlElement);
 

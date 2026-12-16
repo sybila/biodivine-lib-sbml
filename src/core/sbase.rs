@@ -249,13 +249,23 @@ impl XmlPropertyType for SboTerm {
 #[embed_doc_image("sbml-sbase", "docs-images/uml-sbase.svg")]
 pub trait SBase: XmlWrapper {
     /// The `id` attribute of this object: its identifier inside the model.
+    ///
+    /// On an object of an SBML package this is the package's `id` (`qual:id` on a
+    /// `qualitativeSpecies`), the attribute the package's own class reads, so code written against
+    /// `SBase` sees the identifier of every object. A read accepts the attribute with or without the
+    /// package prefix, and a write keeps the form the element already has; a new value is written
+    /// the way libSBML writes it, unprefixed in a Level 3 Version 2 document (whose core gives every
+    /// object an `id`) and prefixed in a Version 1 one. On a core object it is the unprefixed core
+    /// `id`.
     fn id(&self) -> OptionalSbmlProperty<'_, SId> {
-        self.optional_sbml_property("id")
+        self.optional_identity_property("id")
     }
 
     /// The `name` attribute of this object: a human-readable name that carries no semantics.
+    ///
+    /// Like [`SBase::id`], it is the package's `name` on an object of an SBML package.
     fn name(&self) -> OptionalSbmlProperty<'_, String> {
-        self.optional_sbml_property("name")
+        self.optional_identity_property("name")
     }
 
     /// The `metaid` attribute of this object: its identifier across the whole document.
@@ -549,6 +559,22 @@ pub(crate) trait SbmlUtils: SBase {
         OptionalSbmlProperty::new(self.xml_element(), name, NS_SBML_CORE, NS_SBML_CORE)
     }
 
+    /// The `id` or `name` attribute (`name`) of this object, in the namespace of the package its
+    /// element belongs to, or the core attribute for a core element.
+    ///
+    /// The SBML packages declare `id` and `name` on their own classes in the package's namespace
+    /// (Level 3 Version 1 core has no `id` on `SBase`), which is what every package class's own
+    /// accessor reads; this is the same accessor for code that only knows the object is an
+    /// [`SBase`]. An element of a namespace that is not a package this crate models, or of a package
+    /// class that declares no such attribute, reads the core attribute.
+    fn optional_identity_property<T: XmlPropertyType>(
+        &self,
+        name: &'static str,
+    ) -> OptionalSbmlProperty<'_, T> {
+        let namespace = identity_namespace(self.xml_element(), name);
+        OptionalSbmlProperty::new(self.xml_element(), name, namespace, namespace)
+    }
+
     fn optional_package_property<T: XmlPropertyType>(
         &self,
         name: &'static str,
@@ -613,6 +639,17 @@ pub(crate) trait SbmlUtils: SBase {
 /// [SBase].
 impl<T: SBase> SbmlUtils for T {}
 
+/// The namespace the attribute `name` (`id` or `name`) of `element` is declared in: the package's,
+/// when the element's package declares the attribute on its class, and the core namespace otherwise.
+/// The core namespace covers a core element, an element of a package this crate does not model, and
+/// a package class without that attribute (a `qual:functionTerm` has no `qual:id`), whose `SBase`
+/// attribute is the core one.
+fn identity_namespace(element: &XmlElement, name: &str) -> Namespace {
+    crate::constants::package_identity::declaring_package(element, name)
+        .map(crate::constants::namespaces::namespace_of_prefix)
+        .unwrap_or(NS_SBML_CORE)
+}
+
 /// A [`SId`] built from a value a test assumes is a valid identifier.
 ///
 /// The type check is what reports an unreadable identifier, so a test that needs one builds it
@@ -623,4 +660,224 @@ impl<T: SBase> SbmlUtils for T {}
 #[cfg(test)]
 pub(crate) fn sid(value: &str) -> SId {
     SId::try_from(value).unwrap()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SBase;
+    use crate::arrays::{Dimension, Index};
+    use crate::comp::{Deletion, ExternalModelDefinition, Port, Submodel};
+    use crate::constants::namespaces::package_of_namespace_url;
+    use crate::constraint::{FluxObjective, GeneProduct, GeneProductAssociation, Objective};
+    use crate::core::{Compartment, SId};
+    use crate::distrib::{DistribInput, UncertParameter, UncertSpan, Uncertainty};
+    use crate::groups::{Group, Member};
+    use crate::layout::{
+        BoundingBox, CompartmentGlyph, Dimensions, GeneralGlyph, Layout, Point, ReactionGlyph,
+        ReferenceGlyph, SpeciesGlyph, SpeciesReferenceGlyph, TextGlyph,
+    };
+    use crate::multi::{
+        CompartmentReference, InSpeciesTypeBond, OutwardBindingSite, PossibleSpeciesFeatureValue,
+        SpeciesFeature, SpeciesFeatureType, SpeciesType, SpeciesTypeComponentIndex,
+        SpeciesTypeComponentMapInProduct, SpeciesTypeInstance, SubListOfSpeciesFeatures,
+    };
+    use crate::qual::{QualInput, QualOutput, QualitativeSpecies, Transition};
+    use crate::r#dyn::{DynElement, SpatialComponent};
+    use crate::req::ChangedMath;
+    use crate::xml::{
+        OptionalXmlProperty, RequiredXmlProperty, SbmlObject, XmlElement, XmlProperty, XmlWrapper,
+    };
+    use crate::Sbml;
+
+    /// An empty Level 3 Version 1 document: a write of a package attribute declares the package
+    /// on its root.
+    fn document() -> Sbml {
+        Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"><model id="m"/></sbml>"#,
+        )
+        .expect("The test document is well-formed XML.")
+    }
+
+    /// A new object of type `T`, built from its declared element identity and attached under the
+    /// root of `sbml`, so that its package attributes resolve against the document.
+    fn attached<T: SbmlObject + From<XmlElement>>(sbml: &Sbml) -> T {
+        let element = XmlElement::new_qualified(
+            sbml.root().document(),
+            T::ELEMENT_NAME,
+            T::ELEMENT_NAMESPACE,
+        );
+        sbml.root()
+            .element()
+            .node()
+            .append_child(element.element().node());
+        T::from(element)
+    }
+
+    /// The package, by its prefix, of the attribute `name` that `element` carries.
+    fn package_of_attribute(element: &XmlElement, name: &str) -> Option<&'static str> {
+        let names = element.attribute_names_with_local_name(name);
+        assert_eq!(names.len(), 1, "one `{name}` attribute is written");
+        names[0]
+            .namespace()
+            .and_then(|namespace| package_of_namespace_url(namespace.uri()))
+    }
+
+    /// Code written against `SBase` writes and reads the identifier a package class declares in its
+    /// package's namespace: the attribute is the prefixed one, the class's own accessor reads the
+    /// value back, and so does `SBase` itself.
+    #[test]
+    fn the_sbase_identifier_of_a_package_object_is_the_package_identifier() {
+        let sbml = document();
+        let id = SId::try_from("x").expect("A valid identifier.");
+
+        macro_rules! check {
+            ($prefix:literal, $($type:ty),+ $(,)?) => {$(
+                let object = attached::<$type>(&sbml);
+                SBase::id(&object).set(Some(&id));
+                let class = stringify!($type);
+                assert_eq!(package_of_attribute(object.xml_element(), "id"), Some($prefix), "{class}");
+                assert_eq!(object.id().get_raw().as_deref(), Some("x"), "{class}");
+                assert_eq!(SBase::id(&object).get(), Some(id.clone()), "{class}");
+            )+};
+        }
+        check!("arrays", Dimension, Index);
+        check!("comp", Deletion, ExternalModelDefinition, Port, Submodel);
+        check!(
+            "distrib",
+            DistribInput,
+            UncertParameter,
+            UncertSpan,
+            Uncertainty
+        );
+        check!("dyn", DynElement, SpatialComponent);
+        check!(
+            "fbc",
+            FluxObjective,
+            GeneProduct,
+            GeneProductAssociation,
+            Objective
+        );
+        check!("groups", Group, Member);
+        check!(
+            "layout",
+            BoundingBox,
+            CompartmentGlyph,
+            Dimensions,
+            GeneralGlyph,
+            Layout,
+            Point,
+            ReactionGlyph,
+            ReferenceGlyph,
+            SpeciesGlyph,
+            SpeciesReferenceGlyph,
+            TextGlyph,
+        );
+        check!(
+            "multi",
+            CompartmentReference,
+            InSpeciesTypeBond,
+            OutwardBindingSite,
+            PossibleSpeciesFeatureValue,
+            SpeciesFeature,
+            SpeciesFeatureType,
+            SpeciesType,
+            SpeciesTypeComponentIndex,
+            SpeciesTypeComponentMapInProduct,
+            SpeciesTypeInstance,
+            SubListOfSpeciesFeatures,
+        );
+        check!(
+            "qual",
+            QualInput,
+            QualOutput,
+            QualitativeSpecies,
+            Transition
+        );
+        check!("req", ChangedMath);
+    }
+
+    /// The `name` follows the `id`, on a sample of the packages, and a core object keeps the core
+    /// attributes.
+    #[test]
+    fn the_sbase_name_follows_the_package_and_a_core_object_keeps_the_core_attributes() {
+        let sbml = document();
+        let species = attached::<QualitativeSpecies>(&sbml);
+        SBase::name(&species).set(Some(&"S".to_string()));
+        assert_eq!(
+            package_of_attribute(species.xml_element(), "name"),
+            Some("qual")
+        );
+        assert_eq!(species.name().get().as_deref(), Some("S"));
+        let layout = attached::<Layout>(&sbml);
+        SBase::name(&layout).set(Some(&"L".to_string()));
+        assert_eq!(
+            package_of_attribute(layout.xml_element(), "name"),
+            Some("layout")
+        );
+
+        let compartment = attached::<Compartment>(&sbml);
+        SBase::id(&compartment).set(Some(&SId::try_from("c").expect("A valid identifier.")));
+        assert_eq!(package_of_attribute(compartment.xml_element(), "id"), None);
+        assert_eq!(compartment.id().get().as_str(), "c");
+    }
+
+    /// A package class whose package declares no `id` or no `name` keeps the core attribute of
+    /// `SBase` for it, rather than a package attribute its rules would reject: a `functionTerm` has
+    /// neither `qual:id` nor `qual:name`, and a `speciesGlyph` has `layout:id` but no `layout:name`.
+    #[test]
+    fn a_package_class_without_an_identity_attribute_keeps_the_core_one() {
+        let sbml = document();
+        let term = attached::<crate::qual::FunctionTerm>(&sbml);
+        SBase::id(&term).set(Some(&SId::try_from("f").expect("A valid identifier.")));
+        SBase::name(&term).set(Some(&"F".to_string()));
+        assert_eq!(package_of_attribute(term.xml_element(), "id"), None);
+        assert_eq!(package_of_attribute(term.xml_element(), "name"), None);
+        assert_eq!(
+            SBase::id(&term).get().map(String::from),
+            Some("f".to_string())
+        );
+
+        let glyph = attached::<SpeciesGlyph>(&sbml);
+        SBase::id(&glyph).set(Some(&SId::try_from("g").expect("A valid identifier.")));
+        SBase::name(&glyph).set(Some(&"G".to_string()));
+        assert_eq!(
+            package_of_attribute(glyph.xml_element(), "id"),
+            Some("layout")
+        );
+        assert_eq!(package_of_attribute(glyph.xml_element(), "name"), None);
+        assert_eq!(SBase::name(&glyph).get().as_deref(), Some("G"));
+    }
+
+    /// A read accepts the unprefixed attribute on a package element too, as the package class's own
+    /// accessor does: a document that writes `id` rather than `qual:id` is still read.
+    #[test]
+    fn the_sbase_identifier_reads_an_unprefixed_package_identifier() {
+        let sbml = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                     xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" qual:required="true">
+                 <model id="m">
+                   <qual:listOfQualitativeSpecies>
+                     <qual:qualitativeSpecies id="plain" qual:compartment="c" qual:constant="false"/>
+                     <qual:qualitativeSpecies qual:id="prefixed" qual:compartment="c" qual:constant="false"/>
+                   </qual:listOfQualitativeSpecies>
+                 </model>
+               </sbml>"#,
+        )
+        .expect("The test document is well-formed XML.");
+        let ids = sbml
+            .root()
+            .recursive_child_elements()
+            .into_iter()
+            .filter(|it| it.tag_name() == "qualitativeSpecies")
+            .map(|it| {
+                SBase::id(&QualitativeSpecies::from(it))
+                    .get()
+                    .map(|id| id.to_string())
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            ids,
+            [Some("plain".to_string()), Some("prefixed".to_string())]
+        );
+    }
 }

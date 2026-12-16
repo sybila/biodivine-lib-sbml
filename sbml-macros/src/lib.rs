@@ -99,6 +99,10 @@ struct SbmlObjectArgs {
     /// The `constructor = <bool>` argument; `true` (the default) means that the declaration
     /// generates an inherent `new_empty(document)`.
     constructor: Option<syn::LitBool>,
+    /// The `list_subtypes = [Type, …]` argument: the types whose elements a list of this type
+    /// holds as well, because their class derives from this one under an element name of its own
+    /// (a Multi `intraSpeciesReaction` in a core `listOfReactions`).
+    list_subtypes: Option<Vec<syn::Path>>,
 }
 
 impl Parse for SbmlObjectArgs {
@@ -134,12 +138,18 @@ impl Parse for SbmlObjectArgs {
                 "namespace" => args.namespace = Some(input.parse()?),
                 "xsi_type" => args.xsi_type = Some(input.parse()?),
                 "constructor" => args.constructor = Some(input.parse()?),
+                "list_subtypes" => {
+                    let content;
+                    bracketed!(content in input);
+                    let types = content.parse_terminated(syn::Path::parse, Token![,])?;
+                    args.list_subtypes = Some(types.into_iter().collect());
+                }
                 other => {
                     return Err(syn::Error::new(
                         key.span(),
                         format!(
                             "unknown `sbml_object` argument `{other}`; expected `name`, `names`, \
-                             `namespace`, `xsi_type` or `constructor`"
+                             `namespace`, `xsi_type`, `constructor` or `list_subtypes`"
                         ),
                     ))
                 }
@@ -306,6 +316,14 @@ fn sbml_object_impl(
 ///
 /// The attribute also generates an inherent `new_empty(document)` constructor for every type that
 /// does not opt out, so that an object is always created as the declaration says it should be.
+///
+/// A declaration also decides which children a list of the type reads as its items
+/// (`XmlWrapper::is_list_item`): the elements of the declared identity, in any published version
+/// of its namespace. A class whose subclass has an element name of its own, and whose list holds
+/// both, names the subclass with `list_subtypes = [path::To::Subtype]`. A subtype contributes its
+/// own declared identity (not its own `list_subtypes`), so it must carry a declaration of its own:
+/// naming a type without one is a compile error at the entry. A type that is derived without a
+/// declaration at all keeps the trait's default.
 #[proc_macro_derive(XmlWrapper, attributes(sbml_object))]
 pub fn derive_xml_wrapper(item: TokenStream) -> TokenStream {
     let ast: syn::DeriveInput = match syn::parse(item) {
@@ -321,6 +339,35 @@ pub fn derive_xml_wrapper(item: TokenStream) -> TokenStream {
     }
 
     let library = library();
+    // The identity is generated first: the list-item override below calls into it, so it is
+    // generated only when the identity is, and an invalid declaration reports its own error alone.
+    let mut identity_errors = quote! {};
+    let mut identity_impl = quote! {};
+    let mut list_item = quote! {};
+    match read_sbml_object_attribute(&ast) {
+        Ok(Some(args)) => {
+            let subtypes = args.list_subtypes.clone().unwrap_or_default();
+            match sbml_object_impl(wrapper_type, args) {
+                Ok(identity) => {
+                    identity_impl = identity;
+                    // A type with a declared identity reads as a list item exactly the elements of
+                    // that identity, and those of the declared identities of the subtypes it
+                    // names. A subtype is asked through `SbmlObject`, not through its own
+                    // `is_list_item`: a type without a declaration has no `SbmlObject`, so naming
+                    // one is a compile error rather than a list that accepts any element.
+                    list_item = quote! {
+                        fn is_list_item(element: &#library::xml::XmlElement) -> bool {
+                            <Self as #library::xml::SbmlObject>::matches_list_item(element)
+                                #(|| <#subtypes as #library::xml::SbmlObject>::matches_list_item(element))*
+                        }
+                    };
+                }
+                Err(error) => identity_errors = error.to_compile_error(),
+            }
+        }
+        Ok(None) => {}
+        Err(error) => identity_errors = error.to_compile_error(),
+    }
     let mut result = quote! {
         impl From<#wrapper_type> for #library::xml::XmlElement {
             fn from(value: #wrapper_type) -> Self {
@@ -338,17 +385,12 @@ pub fn derive_xml_wrapper(item: TokenStream) -> TokenStream {
             fn xml_element(&self) -> &#library::xml::XmlElement {
                 &self.0
             }
+            #list_item
         }
     };
 
-    match read_sbml_object_attribute(&ast) {
-        Ok(Some(args)) => match sbml_object_impl(wrapper_type, args) {
-            Ok(identity) => result.extend(identity),
-            Err(error) => result.extend(error.to_compile_error()),
-        },
-        Ok(None) => {}
-        Err(error) => result.extend(error.to_compile_error()),
-    }
+    result.extend(identity_impl);
+    result.extend(identity_errors);
 
     result.into()
 }

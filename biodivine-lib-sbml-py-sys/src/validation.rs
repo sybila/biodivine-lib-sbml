@@ -222,8 +222,8 @@ impl PySbmlIssue {
     /// The id of the rule that found the issue.
     ///
     /// It is a rule id of the SBML specification for a specification rule, and a word such as
-    /// `not-validated`, `unused-namespace`, `unmodelled-level` or `unmodelled-package` for a library
-    /// lint.
+    /// `not-validated`, `unused-namespace`, `unmodelled-level`, `unmodelled-package` or
+    /// `partially-checked-level` for a library lint.
     #[getter]
     fn rule(&self) -> &'static str {
         self.inner.rule()
@@ -257,6 +257,22 @@ impl PySbmlIssue {
         PyElement::from(self.inner.element().clone())
     }
 
+    /// Where in the document the issue was found, as a path from the model to the element, such
+    /// as `model "m" > reaction "r1" > kineticLaw > math > ci`.
+    ///
+    /// A step carries the element's identifier when it has one and its position among same-named
+    /// siblings otherwise; list containers and the MathML elements between a `math` and the
+    /// element are left out.
+    #[getter]
+    fn location(&self) -> String {
+        self.inner.location()
+    }
+
+    /// The issue as one line: severity, rule, location and message.
+    fn __str__(&self) -> String {
+        self.inner.to_string()
+    }
+
     /// `True` when the issue says that a part of the document was **not** validated, because its
     /// type check failed and the walk could not descend into it.
     ///
@@ -275,10 +291,6 @@ impl PySbmlIssue {
             .name(),
             self.inner.message()
         )
-    }
-
-    fn __str__(&self) -> String {
-        format!("[{}] {}", self.inner.rule(), self.inner.message())
     }
 }
 

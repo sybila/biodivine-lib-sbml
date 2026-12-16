@@ -7,7 +7,7 @@ use crate::xml::{
 use sbml_macros::{SBase, XmlWrapper};
 
 /// The `<dimensions>` element of the Layout package specification.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "dimensions", namespace = NS_LAYOUT)]
 pub struct Dimensions(XmlElement);
 

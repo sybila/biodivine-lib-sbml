@@ -1,10 +1,13 @@
+//! Defines [`Math`], the typed layer over the MathML subset that SBML formulas use: [`MathNode`],
+//! the declared element types of the subset, and the closed operator and constant sets.
+//!
 //! ## Overview
 //!
 //! SBML does not define formulas itself: wherever a model needs an expression, it holds a `math` element
 //! of the MathML namespace with an expression of the subset the SBML specification fixes. This module is
 //! that subset, typed: a formula can be read, navigated, built and edited through Rust types instead of
 //! element names. A `math` element is the one place where that namespace appears, and the only node of a
-//! formula that declares it ([`Math`](crate::math::Math)).
+//! formula that declares it ([`Math`]).
 //!
 //! This page adapts the *SBML Level 3 Version 2 Core* specification and *MathML 2.0*, a W3C
 //! recommendation, as distributed by the SBML Team; the text is reused with the permission of the SBML
@@ -46,8 +49,8 @@
 //! in three groups. 15 **structural elements** (`apply`, `ci`, `cn`, `lambda`, `piecewise`, the two
 //! annotation elements and the rest) are declared types of this module; 52 **operators** and 6
 //! **constants** have no content and are the two closed enumerations
-//! [`MathOperator`](crate::math::MathOperator) and [`MathConstant`](crate::math::MathConstant).
-//! [`MathNode`](crate::math::MathNode) is the sum type over all of them, and the counts and the name list
+//! [`MathOperator`] and [`MathConstant`].
+//! [`MathNode`] is the sum type over all of them, and the counts and the name list
 //! are pinned against the crate's validation constants by the tests in `src/math/tests.rs`, so the typed
 //! layer and the rules cannot drift apart.
 //!
@@ -66,13 +69,12 @@
 //!
 //! ## Where to read next
 //!
-//! Read [`Math`](crate::math::Math) first: it is the root, and it is how a formula is attached to a site
-//! of the object model. Then [`MathNode`](crate::math::MathNode) for navigation and rendering, and
+//! Read [`Math`] first: it is the root, and it is how a formula is attached to a site
+//! of the object model. Then [`MathNode`] for navigation and rendering, and
 //! [`MathNode::apply`](crate::math::MathNode::apply) for building one, in the element order the
-//! specification fixes. The element types ([`Apply`](crate::math::Apply), [`Cn`](crate::math::Cn)) are the
+//! specification fixes. The element types ([`Apply`], [`Cn`]) are the
 //! accessors of a node's content, and [`crate::core`] is where the formula sites are. The text form
-//! of the same formulas — the libSBML Level 3 formula subset, printed and parsed — is
-//! [`infix`](crate::math::infix).
+//! of the same formulas — the libSBML Level 3 formula subset, printed and parsed — is [`infix`].
 //!
 //! ## Outside this crate
 //!
@@ -113,7 +115,7 @@ pub use units::SbmlUnits;
 /// `functionDefinition`, everything else anywhere). This type does not insist on that: a document
 /// with no expression, or with several, is still readable and editable, and the validation layer
 /// reports what is wrong with it.
-#[derive(Clone, Debug, XmlWrapper)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper)]
 #[sbml_object(name = "math", namespace = NS_MATHML)]
 pub struct Math(XmlElement);
 

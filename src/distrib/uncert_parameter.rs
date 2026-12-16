@@ -30,7 +30,7 @@ use sbml_macros::{SBase, XmlWrapper};
 /// The class is also the supertype of [`UncertSpan`](crate::distrib::UncertSpan), which adds the two
 /// ends of a span to the same attribute set; [`UncertStatistic`] is the reading type that accepts
 /// both element names.
-#[derive(Clone, Debug, XmlWrapper, SBase)]
+#[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "uncertParameter", namespace = NS_DISTRIB)]
 pub struct UncertParameter(XmlElement);
 
@@ -100,7 +100,11 @@ impl UncertParameter {
     /// The `distrib:units` attribute: the unit of [`value`](UncertParameter::value), as the
     /// identifier of a unit definition of the model or as one of the SBML base units
     /// (rule `distrib-20308`).
-    pub fn units(&self) -> OptionalSbmlProperty<'_, String> {
+    ///
+    /// The value is a `UnitSIdRef`, which has the syntax of an [`SId`], so it reads as one, like the
+    /// core `units` attributes: a value that is not a valid identifier reads as absent, and rule
+    /// `distrib-20308` (which reads the attribute itself) reports it.
+    pub fn units(&self) -> OptionalSbmlProperty<'_, SId> {
         self.optional_package_property("units", NS_DISTRIB, NS_DISTRIB)
     }
 

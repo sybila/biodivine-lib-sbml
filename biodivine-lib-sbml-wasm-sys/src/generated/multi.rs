@@ -15,11 +15,11 @@ use crate::error::ValueFailure;
 use crate::generated::comp::ReplacedBy;
 use crate::generated::core::Reaction;
 use crate::generated::distrib::Uncertainty;
-use crate::generated::groups::ChangedMathList;
-use crate::generated::groups::DimensionList;
-use crate::generated::groups::IndexList;
-use crate::generated::groups::ReplacedElementList;
-use crate::generated::groups::UncertaintyList;
+use crate::generated::qual::ChangedMathList;
+use crate::generated::qual::DimensionList;
+use crate::generated::qual::IndexList;
+use crate::generated::qual::ReplacedElementList;
+use crate::generated::qual::UncertaintyList;
 use wasm_bindgen::prelude::*;
 
 /// A child of a `listOfSpeciesFeatures`: a `SpeciesFeature` or a `SubListOfSpeciesFeatures`.

@@ -479,6 +479,12 @@ BODY_PATTERNS = (
         r'(?:\s*,\s*&\[[^\]]*\])?\s*,\s*(?:[A-Za-z_0-9]+::)*(NS_[A-Z_]+)'
     ),
     re.compile(r'\b(?:optional|required)_sbml_(?:child|property)\(\s*"([^"]+)"'),
+    # `SBase::id` and `SBase::name`: the identity helper reads the package's own attribute only on a
+    # package class that declares one, and every such class has its own inherent accessor, which is
+    # the member the generator binds for it. Where the trait body is the member bound (a core class,
+    # or a package class that declares no identity attribute), the helper reads the core attribute,
+    # so the call names no package constant.
+    re.compile(r'\b(?:optional|required)_identity_property\(\s*"([^"]+)"'),
     re.compile(
         r'\b(?:optional|required)_(?:math|html|xml)_child(?:_spelled)?\(\s*"([^"]+)"'
     ),
@@ -2527,9 +2533,12 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
     }
     for task in sorted(deferred_by_task):
         members = deferred_by_task[task]
-        reason = members[0][1]
+        # Every distinct reason of the family, sorted: the first member's reason alone would make
+        # the row depend on the order of the inventory, so an unrelated new public item could
+        # silently swap the reason the row prints.
+        reasons = " ".join(sorted({reason for _, reason in members}))
         lines.append(
-            f"| **{task}** | {len(members)} | {task_notes[task]}. {reason} |"
+            f"| **{task}** | {len(members)} | {task_notes[task]}. {reasons} |"
         )
     lines += [
         "",

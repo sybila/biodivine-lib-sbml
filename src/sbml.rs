@@ -179,7 +179,7 @@ fn sbml_error(error: biodivine_lib_xml_dom::XmlError) -> SbmlError {
 /// An SBML document may contain at most one model definition.
 ///
 #[embed_doc_image("sbml-container", "docs-images/uml-sbml-container.svg")]
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sbml {
     /// The root element, which keeps the document it belongs to alive ([`XmlElement::document`]
     /// reaches it), so the container needs no second field.
@@ -589,6 +589,7 @@ impl Sbml {
         validation::validate_unused_namespaces(&self.sbml_root, &mut issues, &mut check)?;
         validation::validate_package_rules(&self.sbml_root, &mut issues, &mut check)?;
         validation::validate_unmodelled_level(&self.sbml_root, &mut issues, &mut check)?;
+        validation::validate_partially_checked_level(&self.sbml_root, &mut issues, &mut check)?;
         validation::validate_unmodelled_packages(&self.sbml_root, &mut issues, &mut check)?;
 
         // The walk runs for every document. What a type-check problem means for it is decided per
