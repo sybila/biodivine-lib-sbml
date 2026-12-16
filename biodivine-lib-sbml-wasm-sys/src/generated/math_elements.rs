@@ -93,6 +93,9 @@ impl Annotation {
     /// The content of the element becomes a single text node; a comment or child element that the
     /// annotation had is removed. A CDATA payload is not text in the XML data model, so it stays
     /// untouched by this accessor and remains visible through the raw element.
+    ///
+    /// `null` and `undefined` are not values of the type: they throw an `SbmlValueError`
+    /// like any other value the type does not accept.
     #[wasm_bindgen(js_name = setPayload)]
     pub fn set_payload(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         let parsed = <String as crate::values::WasmValue>::from_js(value)
@@ -405,6 +408,9 @@ impl Ci {
     ///
     /// The content of the element becomes a single text node holding symbol; any content it had
     /// (text, a comment, child elements) is replaced.
+    ///
+    /// `null` and `undefined` are not values of the type: they throw an `SbmlValueError`
+    /// like any other value the type does not accept.
     #[wasm_bindgen(js_name = setSymbol)]
     pub fn set_symbol(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         let parsed = <String as crate::values::WasmValue>::from_js(value)
@@ -536,6 +542,9 @@ impl Cn {
     /// This removes the sep element of a rational or e-notation number, so a caller that
     /// changes the payload of such a number writes the whole rewritten payload (including the
     /// separator) itself.
+    ///
+    /// `null` and `undefined` are not values of the type: they throw an `SbmlValueError`
+    /// like any other value the type does not accept.
     #[wasm_bindgen(js_name = setPayload)]
     pub fn set_payload(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         let parsed = <String as crate::values::WasmValue>::from_js(value)
@@ -671,6 +680,9 @@ impl Csymbol {
     }
 
     /// Replace the text content of the element with symbol.
+    ///
+    /// `null` and `undefined` are not values of the type: they throw an `SbmlValueError`
+    /// like any other value the type does not accept.
     #[wasm_bindgen(js_name = setSymbol)]
     pub fn set_symbol(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         let parsed = <String as crate::values::WasmValue>::from_js(value)

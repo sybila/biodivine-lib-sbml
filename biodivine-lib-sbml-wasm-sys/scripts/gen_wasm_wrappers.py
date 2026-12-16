@@ -1612,7 +1612,23 @@ class WasmGenerator:
         # value-set: the parameter crosses as a JavaScript value and is validated by `WasmValue`,
         # so an identifier setter carries the syntax message of section 5.1 rule 5.
         value = plan.detail["value"]
-        return (docs or [f"/// Sets the `{name}` value."]) + [
+        # Unlike a property setter (`class_macro::prop_set`), this one calls a typed library
+        # setter, which takes a value: `null` and `undefined` cannot cross as one. The doc says so,
+        # and names the removal when the library pairs the setter with a `clear_` method.
+        owner = plan.item.path.rpartition("::")[0]
+        clear = "clear_" + name[len("set_"):] if name.startswith("set_") else None
+        has_clear = clear is not None and any(
+            other.item.path == f"{owner}::{clear}" for other in self.plans.get(owner, [])
+        )
+        removal = (
+            f" `{camel(clear)}()` removes the value." if has_clear else ""
+        )
+        note = [
+            "///",
+            "/// `null` and `undefined` are not values of the type: they throw an `SbmlValueError`",
+            "/// like any other value the type does not accept." + removal,
+        ]
+        return (docs or [f"/// Sets the `{name}` value."]) + note + [
             f"#[wasm_bindgen(js_name = {js})]",
             f"pub fn {name}(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {{",
             f"    let parsed = <{value_type_path(value)} as crate::values::WasmValue>::from_js(value)",

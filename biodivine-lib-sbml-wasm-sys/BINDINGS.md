@@ -293,8 +293,8 @@ with a reason, not a silent gap.
 ## Inventory
 
 The inventory is the public surface as rustdoc describes it, classified by the Python
-layer's rules: **7434 items**, of which **3350 are bound**.
-The generated layer covers the **108** wrapper types with **2594**
+layer's rules: **7435 items**, of which **3351 are bound**.
+The generated layer covers the **108** wrapper types with **2595**
 member groups and **58** list classes; **289** bound members of
 wrapper classes are deferred with the reasons above. Members of the hand-written special
 classes (`Sbml`, `SbmlIssue`, `RuleSet`, `MathNode`, ...) are bound by the Python rules

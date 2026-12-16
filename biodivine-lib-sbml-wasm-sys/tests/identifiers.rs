@@ -108,3 +108,41 @@ fn a_valid_identifier_round_trips_through_the_document() {
     document.free();
     reread.free();
 }
+
+/// `setActiveObjective` calls the library's typed setter, which takes a value: `null` is refused
+/// and writes nothing, and `clearActiveObjective` is the removal.
+#[wasm_bindgen_test]
+fn the_active_objective_refuses_null_and_is_cleared_by_its_own_member() {
+    let mut document =
+        SbmlDocument::read(include_str!("../../test-inputs/test-fbc/example_fbc.xml")).unwrap();
+    let model = document.model().unwrap().expect("the model reads");
+    assert_eq!(
+        model.active_objective().unwrap().as_string().as_deref(),
+        Some("atp_consume_max")
+    );
+
+    let before = document.to_xml_string().unwrap();
+    assert!(model
+        .set_active_objective(&wasm_bindgen::JsValue::NULL)
+        .is_err());
+    assert!(model
+        .set_active_objective(&wasm_bindgen::JsValue::UNDEFINED)
+        .is_err());
+    assert_eq!(
+        document.to_xml_string().unwrap(),
+        before,
+        "a refusal writes nothing"
+    );
+
+    model.clear_active_objective().unwrap();
+    assert!(model.active_objective().unwrap().is_undefined());
+    let written = document.to_xml_string().unwrap();
+    assert!(
+        !written.contains("activeObjective"),
+        "the attribute is gone"
+    );
+    assert!(written.contains("listOfObjectives"), "the list stays");
+    // Clearing again is a no-op.
+    model.clear_active_objective().unwrap();
+    document.free();
+}

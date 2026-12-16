@@ -2184,6 +2184,11 @@ sbml_class! {
         Ok(())
     }
 
+    /// Removes the `active_objective` of this object.
+    fn clear_active_objective(&self) {
+        self.inner.clear_active_objective();
+    }
+
     /// Creates a detached `<Model>` element of `document`.
     ///
     /// The element is not attached to anything yet: append it to a list or set it as a child.

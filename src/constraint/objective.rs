@@ -160,6 +160,8 @@ impl Model {
     /// the FBC namespace declared and with the attribute under the FBC namespace rather than under a
     /// prefix it does not declare.
     ///
+    /// [`clear_active_objective`](Self::clear_active_objective) removes the attribute again.
+    ///
     /// [`XmlChildDefault::get_or_create`]: crate::xml::XmlChildDefault::get_or_create
     pub fn set_active_objective(&self, objective: &SId) {
         let list_of_objectives = self.objectives().get_or_create();
@@ -170,6 +172,47 @@ impl Model {
             NS_FBC,
         );
         property.set(Some(objective));
+    }
+
+    /// Removes the `fbc:activeObjective` attribute of this model's `listOfObjectives` child, in
+    /// whichever namespace spelling the document uses; the list itself and its objectives stay.
+    /// A model without the list, or a list without the attribute, is left unchanged.
+    ///
+    /// The attribute is required on a `listOfObjectives` (FBC rule `fbc-20206`), so a document
+    /// whose list still holds objectives is invalid until it is set again: the removal is the
+    /// step an editor takes before it picks another objective or removes the list.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use biodivine_lib_sbml::core::SId;
+    /// use biodivine_lib_sbml::xml::XmlChildDefault;
+    /// use biodivine_lib_sbml::Sbml;
+    ///
+    /// let document = Sbml::default();
+    /// let model = document.model().get_or_create();
+    /// model.set_active_objective(&SId::try_from("growth").unwrap());
+    /// model.clear_active_objective();
+    /// assert_eq!(model.active_objective(), None);
+    /// ```
+    pub fn clear_active_objective(&self) {
+        let Some(list_of_objectives) = self.objectives().get_raw() else {
+            return;
+        };
+        let property = OptionalSbmlProperty::<SId>::new(
+            &list_of_objectives,
+            "activeObjective",
+            NS_FBC,
+            NS_FBC,
+        );
+        // The name a *read* resolves, so the removal finds the attribute in the namespace the
+        // document binds (an FBC Version 1 document keeps it under that URL). `XmlProperty::clear`
+        // resolves the written name instead, which declares the crate's FBC version on `<sbml>`
+        // and looks for the attribute under that URL. A name that does not resolve names an
+        // attribute the element cannot carry, so there is nothing to remove.
+        if let Ok(name) = property.qualified_name(false) {
+            list_of_objectives.element().remove_attribute(&name);
+        }
     }
 }
 
@@ -230,6 +273,31 @@ mod tests {
                 "The attribute is in the namespace {version_url} under the prefix {prefix}."
             );
         }
+    }
+
+    /// The removal finds the attribute the way the read does, in the namespace the document binds,
+    /// and keeps the list and its objective; on a model without the list it changes nothing.
+    #[test]
+    fn the_active_objective_is_cleared_through_the_package_resolution() {
+        for (version_url, prefix) in [(FBC_V1, "fbc"), (FBC_V1, "flux")] {
+            let document = Sbml::read_str(&document(version_url, prefix, "obj"))
+                .expect("well-formed document");
+            let model = document.model().get().expect("the document has a model");
+            model.clear_active_objective();
+            assert_eq!(
+                model.active_objective(),
+                None,
+                "{version_url} under {prefix}"
+            );
+            let xml = document.to_xml_string().expect("serialises");
+            assert!(!xml.contains("activeObjective"), "{xml}");
+            assert!(xml.contains(&format!("{prefix}:objective ")), "{xml}");
+        }
+        let document = Sbml::default();
+        let model = document.model().get_or_create();
+        let before = document.to_xml_string().expect("serialises");
+        model.clear_active_objective();
+        assert_eq!(document.to_xml_string().expect("serialises"), before);
     }
 
     #[test]

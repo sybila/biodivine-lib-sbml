@@ -1610,6 +1610,19 @@ impl Model {
         crate::class_macro::prop_clear(&self.this()?.area_units())
     }
 
+    /// Removes the fbc:activeObjective attribute of this model’s listOfObjectives child, in
+    /// whichever namespace spelling the document uses; the list itself and its objectives stay.
+    /// A model without the list, or a list without the attribute, is left unchanged.
+    ///
+    /// The attribute is required on a listOfObjectives (FBC rule fbc-20206), so a document
+    /// whose list still holds objectives is invalid until it is set again: the removal is the
+    /// step an editor takes before it picks another objective or removes the list.
+    #[wasm_bindgen(js_name = clearActiveObjective)]
+    pub fn clear_active_objective(&self) -> Result<(), ValueFailure> {
+        self.this()?.clear_active_objective();
+        Ok(())
+    }
+
     /// The listOfCompartments child of this <model> element, as a list of Compartment.
     #[wasm_bindgen(js_name = getCompartmentsList)]
     pub fn get_compartments_list(&self) -> Result<Option<CompartmentList>, ValueFailure> {
@@ -1985,6 +1998,11 @@ impl Model {
     /// and the attribute is written through the package-aware property, so the document ends up with
     /// the FBC namespace declared and with the attribute under the FBC namespace rather than under a
     /// prefix it does not declare.
+    ///
+    /// clear_active_objective removes the attribute again.
+    ///
+    /// `null` and `undefined` are not values of the type: they throw an `SbmlValueError`
+    /// like any other value the type does not accept. `clearActiveObjective()` removes the value.
     #[wasm_bindgen(js_name = setActiveObjective)]
     pub fn set_active_objective(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         let parsed = <biodivine_lib_sbml::core::SId as crate::values::WasmValue>::from_js(value)
