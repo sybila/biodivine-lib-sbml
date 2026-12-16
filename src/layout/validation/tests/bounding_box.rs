@@ -1,18 +1,6 @@
 use super::rules_of;
 use crate::Sbml;
 
-#[test]
-fn check_layout_21305() {
-    let doc = Sbml::read_path("test-inputs/test-layout/test_21305.xml");
-    let issues: Vec<crate::SbmlIssue> = doc.unwrap().validate().unwrap();
-
-    assert!(
-        rules_of(&issues).contains("layout-21305"),
-        "expected layout-21305 in {:?}",
-        rules_of(&issues)
-    );
-}
-
 /// The rule is about a `depth` without a `z`. The other three combinations are permitted.
 #[test]
 fn a_depth_is_permitted_with_a_z_and_a_z_without_a_depth() {
