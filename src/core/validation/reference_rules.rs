@@ -47,8 +47,8 @@ use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::sbase::SId;
 use crate::core::validation::math::package_mathematical_identifiers;
 use crate::core::{
-    AssignmentRule, EventAssignment, InitialAssignment, Model, RateRule, Reaction, SimpleSpeciesReference,
-    Species,
+    AssignmentRule, EventAssignment, InitialAssignment, Model, RateRule, Reaction,
+    SimpleSpeciesReference, Species,
 };
 use crate::validation::{ModelIndex, ObjectClass};
 use crate::xml::{XmlElement, XmlProperty, XmlWrapper};
@@ -205,11 +205,7 @@ fn check_constant_target(
 /// The value of the attribute `conversionFactor` on a [Model] object must be the identifier of an
 /// existing [Parameter](crate::core::Parameter) object defined in the Model object's
 /// ListOfParameters. A Level 3 rule: the Level 2 specification states no such attribute.
-pub(crate) fn apply_rule_20216(
-    model: &Model,
-    index: &ModelIndex,
-    issues: &mut Vec<SbmlIssue>,
-) {
+pub(crate) fn apply_rule_20216(model: &Model, index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     if !is_level_3(model.xml_element()) {
         return;
     }
@@ -235,11 +231,7 @@ pub(crate) fn apply_rule_20216(
 /// The value of the attribute `conversionFactor` on a [Species] object must be the identifier of
 /// an existing [Parameter](crate::core::Parameter) object defined in the enclosing Model object.
 /// A Level 3 rule, as rule `20216` is.
-pub(crate) fn apply_rule_20617(
-    species: &Species,
-    index: &ModelIndex,
-    issues: &mut Vec<SbmlIssue>,
-) {
+pub(crate) fn apply_rule_20617(species: &Species, index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     if !is_level_3(species.xml_element()) {
         return;
     }
@@ -291,11 +283,7 @@ pub(crate) fn apply_rule_20705(
 /// The value of the attribute `compartment` in a [Species] object must be the identifier of an
 /// existing [Compartment](crate::core::Compartment) object defined in the enclosing Model object.
 /// The text is stated in every level the crate reads, so the check runs wherever the walk does.
-pub(crate) fn apply_rule_20601(
-    species: &Species,
-    index: &ModelIndex,
-    issues: &mut Vec<SbmlIssue>,
-) {
+pub(crate) fn apply_rule_20601(species: &Species, index: &ModelIndex, issues: &mut Vec<SbmlIssue>) {
     let Ok(Some(compartment)) = species.compartment().get_checked() else {
         return;
     };
@@ -600,7 +588,10 @@ mod tests {
             &format!("{COMPARTMENTS}{SPECIES}"),
         );
         let rules = rules_of(&breaking);
-        assert!(rules.contains("20216"), "the document breaks rule 20216: {rules:?}");
+        assert!(
+            rules.contains("20216"),
+            "the document breaks rule 20216: {rules:?}"
+        );
         let fine = document(
             "1",
             r#"conversionFactor="p""#,
@@ -618,18 +609,31 @@ mod tests {
     fn the_species_compartment_names_a_compartment_of_the_model() {
         let breaking = document("1", "", &format!("{COMPARTMENTS}{}", species("nope", None)));
         let rules = rules_of(&breaking);
-        assert!(rules.contains("20601"), "the document breaks rule 20601: {rules:?}");
+        assert!(
+            rules.contains("20601"),
+            "the document breaks rule 20601: {rules:?}"
+        );
         let fine = document("1", "", &format!("{COMPARTMENTS}{SPECIES}"));
         let rules = rules_of(&fine);
-        assert!(!rules.contains("20601"), "the similar document is fine: {rules:?}");
+        assert!(
+            !rules.contains("20601"),
+            "the similar document is fine: {rules:?}"
+        );
     }
 
     /// Rule 20617: the species' `conversionFactor` must name a parameter of the model.
     #[test]
     fn the_species_conversion_factor_names_a_parameter_of_the_model() {
-        let breaking = document("1", "", &format!("{COMPARTMENTS}{}", species("c", Some("p2"))));
+        let breaking = document(
+            "1",
+            "",
+            &format!("{COMPARTMENTS}{}", species("c", Some("p2"))),
+        );
         let rules = rules_of(&breaking);
-        assert!(rules.contains("20617"), "the document breaks rule 20617: {rules:?}");
+        assert!(
+            rules.contains("20617"),
+            "the document breaks rule 20617: {rules:?}"
+        );
         let fine = document(
             "1",
             "",
@@ -652,14 +656,20 @@ mod tests {
             &format!("{COMPARTMENTS}{}{PARAMETERS}", species("c", Some("q"))),
         );
         let rules = rules_of(&breaking);
-        assert!(rules.contains("20705"), "the document breaks rule 20705: {rules:?}");
+        assert!(
+            rules.contains("20705"),
+            "the document breaks rule 20705: {rules:?}"
+        );
         let fine = document(
             "1",
             "",
             &format!("{COMPARTMENTS}{}{PARAMETERS}", species("c", Some("p"))),
         );
         let rules = rules_of(&fine);
-        assert!(!rules.contains("20705"), "the similar document is fine: {rules:?}");
+        assert!(
+            !rules.contains("20705"),
+            "the similar document is fine: {rules:?}"
+        );
     }
 
     /// Rule 20801: the initial assignment's `symbol` must name a variable-target object of the
@@ -677,7 +687,10 @@ mod tests {
             ),
         );
         let rules = rules_of(&breaking);
-        assert!(rules.contains("20801"), "the document breaks rule 20801: {rules:?}");
+        assert!(
+            rules.contains("20801"),
+            "the document breaks rule 20801: {rules:?}"
+        );
         let fine = document(
             "1",
             "",
@@ -689,7 +702,10 @@ mod tests {
             ),
         );
         let rules = rules_of(&fine);
-        assert!(!rules.contains("20801"), "the similar document is fine: {rules:?}");
+        assert!(
+            !rules.contains("20801"),
+            "the similar document is fine: {rules:?}"
+        );
     }
 
     /// Rules 20901 and 20902: the rule's `variable` must name a variable-target object of the
@@ -697,9 +713,10 @@ mod tests {
     /// 20904 either.
     #[test]
     fn the_rule_variable_names_a_variable_target() {
-        for (rule_tag, breaking_id, fine_id) in
-            [("assignmentRule", "20901", "20903"), ("rateRule", "20902", "20904")]
-        {
+        for (rule_tag, breaking_id, fine_id) in [
+            ("assignmentRule", "20901", "20903"),
+            ("rateRule", "20902", "20904"),
+        ] {
             let breaking = document(
                 "1",
                 "",
@@ -775,7 +792,10 @@ mod tests {
             ),
         );
         let rules = rules_of(&fine);
-        assert!(!rules.contains("20903"), "the similar document is fine: {rules:?}");
+        assert!(
+            !rules.contains("20903"),
+            "the similar document is fine: {rules:?}"
+        );
     }
 
     /// Rule 20904: the rate rule's variable must not name a constant object, as rule 20903 asks
@@ -793,7 +813,10 @@ mod tests {
             ),
         );
         let rules = rules_of(&breaking);
-        assert!(rules.contains("20904"), "the document breaks rule 20904: {rules:?}");
+        assert!(
+            rules.contains("20904"),
+            "the document breaks rule 20904: {rules:?}"
+        );
         let fine = document(
             "1",
             "",
@@ -805,7 +828,10 @@ mod tests {
             ),
         );
         let rules = rules_of(&fine);
-        assert!(!rules.contains("20904"), "the similar document is fine: {rules:?}");
+        assert!(
+            !rules.contains("20904"),
+            "the similar document is fine: {rules:?}"
+        );
     }
 
     /// Rule 21107: the reaction's optional `compartment` must name a compartment of the model.
@@ -821,7 +847,10 @@ mod tests {
             ),
         );
         let rules = rules_of(&breaking);
-        assert!(rules.contains("21107"), "the document breaks rule 21107: {rules:?}");
+        assert!(
+            rules.contains("21107"),
+            "the document breaks rule 21107: {rules:?}"
+        );
         let fine = document(
             "1",
             "",
@@ -831,7 +860,10 @@ mod tests {
             ),
         );
         let rules = rules_of(&fine);
-        assert!(!rules.contains("21107"), "the similar document is fine: {rules:?}");
+        assert!(
+            !rules.contains("21107"),
+            "the similar document is fine: {rules:?}"
+        );
     }
 
     /// Rule 21111: the species reference's `species` must name a species of the model, on the
@@ -844,21 +876,35 @@ mod tests {
             "",
             &format!(
                 "{COMPARTMENTS}{SPECIES}{}",
-                reaction("", r#"<speciesReference species="nope" constant="false"/>"#, None)
+                reaction(
+                    "",
+                    r#"<speciesReference species="nope" constant="false"/>"#,
+                    None
+                )
             ),
         );
         let rules = rules_of(&breaking);
-        assert!(rules.contains("21111"), "the document breaks rule 21111: {rules:?}");
+        assert!(
+            rules.contains("21111"),
+            "the document breaks rule 21111: {rules:?}"
+        );
         let fine = document(
             "1",
             "",
             &format!(
                 "{COMPARTMENTS}{SPECIES}{}",
-                reaction("", r#"<speciesReference species="s" constant="false"/>"#, None)
+                reaction(
+                    "",
+                    r#"<speciesReference species="s" constant="false"/>"#,
+                    None
+                )
             ),
         );
         let rules = rules_of(&fine);
-        assert!(!rules.contains("21111"), "the similar document is fine: {rules:?}");
+        assert!(
+            !rules.contains("21111"),
+            "the similar document is fine: {rules:?}"
+        );
 
         let breaking = document(
             "1",
@@ -892,7 +938,10 @@ mod tests {
             ),
         );
         let rules = rules_of(&fine);
-        assert!(!rules.contains("21111"), "the modifier document that is fine: {rules:?}");
+        assert!(
+            !rules.contains("21111"),
+            "the modifier document that is fine: {rules:?}"
+        );
     }
 
     /// Rules 21211 and 21212: the event assignment's `variable` must name a variable-target
@@ -909,21 +958,13 @@ mod tests {
             rules.contains("21211") && !rules.contains("21212"),
             "the document breaks rule 21211 and not 21212: {rules:?}"
         );
-        let breaking = document(
-            "1",
-            "",
-            &format!("{COMPARTMENTS}{SPECIES}{}", event("c")),
-        );
+        let breaking = document("1", "", &format!("{COMPARTMENTS}{SPECIES}{}", event("c")));
         let rules = rules_of(&breaking);
         assert!(
             rules.contains("21212") && !rules.contains("21211"),
             "the constant document breaks rule 21212 and not 21211: {rules:?}"
         );
-        let fine = document(
-            "1",
-            "",
-            &format!("{COMPARTMENTS}{SPECIES}{}", event("s")),
-        );
+        let fine = document("1", "", &format!("{COMPARTMENTS}{SPECIES}{}", event("s")));
         let rules = rules_of(&fine);
         assert!(
             !rules.contains("21211") && !rules.contains("21212"),
