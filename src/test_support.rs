@@ -9,17 +9,19 @@
 //!
 //! The module is test-only: nothing a caller of the crate can reach is declared here.
 
-use crate::Sbml;
+use crate::{Sbml, ValidationProfile};
 use std::collections::BTreeSet;
 
 /// The rule ids `document` reports, as a sorted set.
 ///
-/// `document` is parsed and validated end to end; the set is what a test asserts a rule is in (or
-/// out of) without pinning the order or the count of a whole report.
+/// `document` is parsed and validated end to end under the *complete* profile, like the corpus
+/// tools: a test asserts a rule is in (or out of) the report of the whole rule table, not of the
+/// subset the recommended profile leaves out. The set is what a test asserts a rule is in (or out
+/// of) without pinning the order or the count of a whole report.
 pub(crate) fn rules_of(document: &str) -> BTreeSet<String> {
     Sbml::read_str(document)
         .expect("The test document is well-formed XML.")
-        .validate()
+        .validate_profile(&ValidationProfile::complete(), &[])
         .expect("Validation of a test document cannot be cancelled.")
         .into_iter()
         .map(|issue| issue.rule().to_string())
@@ -32,7 +34,7 @@ pub(crate) fn rules_of(document: &str) -> BTreeSet<String> {
 /// and want the same set without parsing them twice.
 pub(crate) fn rules_of_sbml(document: &Sbml) -> BTreeSet<String> {
     document
-        .validate()
+        .validate_profile(&ValidationProfile::complete(), &[])
         .expect("Validation of a test document cannot be cancelled.")
         .into_iter()
         .map(|issue| issue.rule().to_string())

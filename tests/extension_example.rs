@@ -31,7 +31,9 @@ use std::path::PathBuf;
 use biodivine_lib_sbml::core::Model;
 use biodivine_lib_sbml::extension::{ExtensionCast, ExtensionOf, ExtensionValidation};
 use biodivine_lib_sbml::xml::OptionalXmlChild;
-use biodivine_lib_sbml::{RuleKind, RuleSet, Sbml, SbmlError, SbmlIssueSeverity, URL_SBML_CORE};
+use biodivine_lib_sbml::{
+    RuleKind, RuleSet, Sbml, SbmlError, SbmlIssueSeverity, URL_SBML_CORE, ValidationProfile,
+};
 
 use extension_example::{MyExtensionRules, MY_EXTENSION};
 
@@ -146,9 +148,10 @@ impl Drop for TempCorpus {
     }
 }
 
-/// Reads, validates (with the package's rules injected) and reports a document the way the harness
-/// expects: one `(rule id, severity)` pair per issue, with the severity spelled as the suite spells
-/// it.
+/// Reads, validates (with the package's rules injected, under the complete profile like the
+/// harness's own [`sbml_test_suite::test_document`] does) and reports a document the way the
+/// harness expects: one `(rule id, severity)` pair per issue, with the severity spelled as the
+/// suite spells it.
 ///
 /// A document the XML layer cannot parse is reported as `10101` rather than as a failure, which is
 /// the convention of the suite and not a rule of this package: `10101` is the specification rule "an
@@ -165,7 +168,7 @@ fn validate_with_extension(
         Err(_) => return vec![("10101".to_string(), "Error".to_string())],
     };
     document
-        .validate_with(&[extension])
+        .validate_profile(&ValidationProfile::complete(), &[extension])
         .expect("The harness registers no cancellation trigger.")
         .into_iter()
         .map(|issue| {
