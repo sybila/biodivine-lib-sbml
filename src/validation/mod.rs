@@ -115,6 +115,7 @@ mod issue;
 mod model_index;
 mod package_rules;
 mod partially_checked_level;
+mod profile;
 mod references;
 mod rules;
 mod unmodelled_level;
@@ -122,6 +123,8 @@ mod unmodelled_package;
 mod unused_namespace;
 
 pub use issue::{SbmlIssue, SbmlIssueSeverity};
+pub use profile::{RuleCategory, ValidationProfile};
+pub(crate) use profile::run_analysis;
 
 pub(crate) use identifier_union::{identifier_union_conflicts, IdentifierUnion};
 pub(crate) use model_index::ModelIndex;
@@ -154,6 +157,16 @@ pub struct RuleDescriptor {
     pub id: &'static str,
     /// Whether the rule is part of the SBML specification or a library lint.
     pub kind: RuleKind,
+    /// What kind of requirement the rule states ([`RuleCategory`]): one of the three the
+    /// specification gives its rules, or [`RuleCategory::Diagnostic`] for a lint.
+    ///
+    /// The field is the table's statement of the specification's own classification, and it is
+    /// what a [`ValidationProfile`] filters on. [`RuleDescriptor::new`] assigns it from the
+    /// rule's kind (a specification rule starts as [`RuleCategory::Validation`], a lint is
+    /// [`RuleCategory::Diagnostic`]); [`with_category`](RuleDescriptor::with_category) states
+    /// another, and a test holds the table's categories against the `kind` column of the
+    /// coverage matrix (`spec-coverage/rules.csv`).
+    pub category: RuleCategory,
     /// The SBML package the rule belongs to, as its conventional prefix: `Some("core")` for the
     /// rules of the core specification, `Some("fbc")` for the rules of a package, and `None` for a
     /// [`RuleKind::LibraryLint`], which belongs to no package - it is a diagnostic of this crate,
@@ -187,6 +200,11 @@ impl RuleDescriptor {
     /// package from the id would be the spelling heuristic this field exists to replace. An
     /// extension whose rules belong to a package of their own states that in its documentation;
     /// a constructor that takes the package arrives with the first consumer that needs one.
+    ///
+    /// The [category](RuleDescriptor::category) follows the rule's [kind](RuleDescriptor::kind):
+    /// a specification rule starts as [`RuleCategory::Validation`], a library lint is
+    /// [`RuleCategory::Diagnostic`]. A caller that knows better states the category with
+    /// [`with_category`](RuleDescriptor::with_category).
     pub const fn new(
         id: &'static str,
         kind: RuleKind,
@@ -196,9 +214,28 @@ impl RuleDescriptor {
         RuleDescriptor {
             id,
             kind,
+            category: match kind {
+                RuleKind::SpecRule => RuleCategory::Validation,
+                RuleKind::LibraryLint => RuleCategory::Diagnostic,
+            },
             package: None,
             severity,
             summary,
+        }
+    }
+
+    /// This descriptor with another [category](RuleDescriptor::category).
+    ///
+    /// Everything else about the descriptor survives: the change states what kind of requirement
+    /// the rule is, and nothing else.
+    pub const fn with_category(self, category: RuleCategory) -> Self {
+        RuleDescriptor {
+            id: self.id,
+            kind: self.kind,
+            category,
+            package: self.package,
+            severity: self.severity,
+            summary: self.summary,
         }
     }
 }
