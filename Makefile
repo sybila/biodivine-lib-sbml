@@ -34,6 +34,7 @@ test:
 lint:
 	cargo fmt --check
 	cargo clippy --all-targets --all-features -- -D warnings
+	cargo clippy -p biodivine-lib-sbml-wasm-sys --all-targets -- -D warnings
 
 docs:
 	python3 scripts/gen_rule_coverage_doc.py --check

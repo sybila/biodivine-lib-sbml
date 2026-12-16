@@ -156,9 +156,8 @@ fn a_node_of_another_document_is_refused_not_trapped() {
     let foreign = MathNode::parse_infix(&other, "x + 1").unwrap();
     for failure in [
         math.set_expression(&foreign)
-            .err()
-            .expect("a foreign expression fails"),
-        math.push(&foreign).err().expect("a foreign push fails"),
+            .expect_err("a foreign expression fails"),
+        math.push(&foreign).expect_err("a foreign push fails"),
     ] {
         assert!(
             failure.message.contains("another document"),

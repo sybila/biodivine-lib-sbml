@@ -23,7 +23,7 @@ use crate::validation::SbmlIssue;
 /// packages the library does not type (render, spatial) are not in it — the workbench shows their
 /// content as raw XML with the library's `unmodelled-package` explanation (workbench spec,
 /// section 1.2), and the rule table says what was checked.
-const PACKAGES: &[(&str, (&'static str, &'static str))] = &[
+const PACKAGES: &[(&str, (&str, &str))] = &[
     ("arrays", NS_ARRAYS),
     ("comp", NS_COMP),
     ("distrib", NS_DISTRIB),
@@ -214,7 +214,7 @@ fn declared_url(document: &Sbml, package: (&'static str, &'static str)) -> Optio
     for binding in root.namespace_declarations().into_values().flatten() {
         let uri = binding.uri();
         let matches = match accepted {
-            Some(urls) => urls.iter().any(|accepted| *accepted == uri),
+            Some(urls) => urls.contains(&uri),
             None => uri == package.1,
         };
         if matches {

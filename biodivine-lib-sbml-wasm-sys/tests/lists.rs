@@ -128,12 +128,10 @@ fn an_item_of_another_document_is_refused_not_trapped() {
     for failure in [
         species_list
             .push(&foreign)
-            .err()
-            .expect("a foreign push fails"),
+            .expect_err("a foreign push fails"),
         species_list
             .insert(0, &foreign)
-            .err()
-            .expect("a foreign insert fails"),
+            .expect_err("a foreign insert fails"),
     ] {
         assert!(
             failure.message.contains("SpeciesList"),

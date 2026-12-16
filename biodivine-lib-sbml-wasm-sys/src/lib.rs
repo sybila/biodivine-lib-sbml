@@ -40,6 +40,13 @@
 //! anticipate) print before the worker dies (workbench spec, section 4.5).
 
 #![deny(missing_docs)]
+// Every fallible member returns `Result<_, ValueFailure>`, and `wasm-bindgen` turns the error into
+// a thrown JavaScript `Error` at the boundary. `ValueFailure` is large (its optional fields carry
+// the syntax-error list and the rename refusal) because it is the structured error the JavaScript
+// side reads; it is returned once per failed call and never threaded through a hot path, so the
+// size costs a copy on failure only, and boxing it would hide public fields behind an indirection
+// for no gain.
+#![allow(clippy::result_large_err)]
 
 pub mod class_macro;
 pub mod document;

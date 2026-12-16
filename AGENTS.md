@@ -49,9 +49,12 @@
   `biodivine-lib-sbml-py-sys/scripts/public_surface.py` and never modifies it — and `make
   wasm-bindings` (or `scripts/verify.sh`) regenerates or checks them; a public item that matches no
   rule, and a bound member the generator has no shape for and no recorded deferral for, fails the
-  run exactly as in py-sys. The crate's build gate (`cargo build --target wasm32-unknown-unknown`)
-  and its Node test suites (`wasm-pack test --node`, covering every fixture of `test-inputs/`) are
-  reported skipped by `scripts/verify.sh` when the target or `wasm-pack` is missing. Its tests use
+  run exactly as in py-sys. Its clippy gate (`cargo clippy -p biodivine-lib-sbml-wasm-sys
+  --all-targets -- -D warnings`) always runs on the host, and CI runs it too; the root `cargo
+  clippy` does not reach the crate. The crate's build gate (`cargo build --target
+  wasm32-unknown-unknown`), its `wasm32` clippy run and its Node test suites (`wasm-pack test
+  --node`, covering every fixture of `test-inputs/`) are reported skipped by `scripts/verify.sh`
+  when the target or `wasm-pack` is missing. Its tests use
   `wasm-bindgen-test`; while iterating, `cargo test -p biodivine-lib-sbml-wasm-sys` compiles them
   for the host, where the JavaScript interop does not run.
 - A rule is only checked when its id is in the rule table (`src/validation/rules.rs`), the check

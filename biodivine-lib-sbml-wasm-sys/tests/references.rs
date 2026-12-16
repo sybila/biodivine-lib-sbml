@@ -100,7 +100,7 @@ fn references_to_finds_the_attribute_and_the_ci_sites_of_the_fixture() {
     );
     assert_eq!(ci_sites, 6, "the formula texts are all found");
     assert_eq!(
-        sites.length() as u32,
+        sites.length(),
         24,
         "the scan answers exactly the sites the library's enumeration states"
     );

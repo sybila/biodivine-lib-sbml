@@ -72,7 +72,7 @@ fn the_manifest_follows_the_schema_of_the_specification() {
             );
         }
         let xsi = object_field(&entry, "element")
-            .and_then(|element| js_sys::Reflect::get(&element.into(), &"xsiType".into()).ok());
+            .and_then(|element| js_sys::Reflect::get(&element, &"xsiType".into()).ok());
         match xsi {
             Some(value) => assert!(
                 value.is_null() || value.as_string().is_some(),
@@ -104,7 +104,6 @@ fn the_manifest_follows_the_schema_of_the_specification() {
                 "{class}.{name}: the attribute carries the package of its origin"
             );
             let type_ = js_sys::Reflect::get(&attribute, &"type".into())
-                .ok()
                 .expect("every attribute has a type");
             if let Some(scalar) = type_.as_string() {
                 assert!(
@@ -257,9 +256,7 @@ fn the_manifest_keeps_the_package_origins_the_workbench_gates_on() {
     // `Display` implementations by the generator).
     let qual_input = class_entry(&manifest, "QualInput").expect("QualInput is a class");
     let sign = attribute_entry(&qual_input, "sign").expect("QualInput has sign");
-    let type_ = js_sys::Reflect::get(&sign, &"type".into())
-        .ok()
-        .expect("the type");
+    let type_ = js_sys::Reflect::get(&sign, &"type".into()).expect("the type");
     let values = array_field(&type_, "values").expect("the enumeration lists its values");
     let spelled: Vec<Option<String>> = (0..values.length())
         .map(|index| values.get(index).as_string())

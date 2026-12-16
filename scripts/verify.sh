@@ -11,11 +11,11 @@
 #     and `sbml-test-suite`). The two wrapper crates (`biodivine-lib-sbml-py-sys` and
 #     `biodivine-lib-sbml-wasm-sys`) have gates of their own below: their generated artifacts are
 #     checked, and the wrapper crate's build and Node test suites run when the tooling for them is
-#     installed. The formatter and the linter reach them through the root commands
-#     (`cargo fmt --all` walks every member, and clippy builds both path dependencies with the same
-#     `-D warnings`), while their tests and their documentation need a `-p` command of their own,
-#     because `cargo test` and `cargo doc --no-deps` in the repository root cover the root package
-#     alone. The numbers this file reports stay the library's own.
+#     installed. The formatter reaches them through the root command (`cargo fmt --all` walks every
+#     member), while their tests, their lints and their documentation need a `-p` command of their
+#     own, because `cargo test`, `cargo clippy` and `cargo doc --no-deps` in the repository root
+#     cover the root package alone (the root clippy run builds the two path dependencies, not the
+#     workspace members). The numbers this file reports stay the library's own.
 #   * The SBML syntactic test suite needs an unpacked `./syntactic` folder. With the corpus present,
 #     `cargo test --all-features` walks it and the separate corpus gates compare its reports
 #     (see `VALIDATION.md`). `make coverage` regenerates the specification coverage matrix and
@@ -30,7 +30,8 @@
 #   * CI runs a named subset of these gates, not this file: the `gates` job of
 #     `.github/workflows/build.yml` runs the wrapper crate's tests in both profiles (counted), its
 #     stable ABI, clippy and rustdoc gates, the two path dependencies' tests and docs, the private-items doc
-#     build and `scripts/check_package_set.py`. What stays local-only: the release-profile repeats
+#     build, the WASM wrapper crate's host clippy gate and `scripts/check_package_set.py`. What
+#     stays local-only: the release-profile repeats
 #     of the root gates, the examples, and the specification gates, which need the second checkout.
 #     A full run takes 12 to 16 minutes, carried by the cargo builds rather than by the Python
 #     gates; the specification gates are skipped when the checkout is missing.
@@ -135,8 +136,13 @@ fi
 # run is reported skipped with the reason, as everywhere in this file. `WASM_PACK` points the test
 # gate at a `wasm-pack` binary outside the PATH.
 run "$PYTHON" biodivine-lib-sbml-wasm-sys/scripts/gen_wasm_wrappers.py --check
+# The crate's lints, warnings denied, on the host (no extra tooling) and, with the target, on
+# `wasm32`, where the code behind `cfg(target_arch = "wasm32")` compiles too.
+run cargo clippy -p biodivine-lib-sbml-wasm-sys --all-targets -- -D warnings
 if rustup target list --installed 2>/dev/null | grep -q "wasm32-unknown-unknown"; then
 	run cargo build -p biodivine-lib-sbml-wasm-sys --target wasm32-unknown-unknown
+	run cargo clippy -p biodivine-lib-sbml-wasm-sys --all-targets --target wasm32-unknown-unknown \
+		-- -D warnings
 	wasm_pack="${WASM_PACK:-$(command -v wasm-pack || true)}"
 	if [ -n "$wasm_pack" ]; then
 		run "$wasm_pack" test --node biodivine-lib-sbml-wasm-sys

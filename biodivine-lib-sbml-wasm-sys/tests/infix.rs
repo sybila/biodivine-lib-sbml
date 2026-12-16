@@ -64,14 +64,14 @@ fn the_infix_census_round_trips_and_matches_the_library_census() {
             let math = MathNode::from_element(element)
                 .unwrap_or_else(|failure| panic!("`{}`: {failure}", fixture.name))
                 .unwrap_or_else(|| panic!("`{}`: a MathML `math` must be a node", fixture.name));
-            let infix = to_infix_object(&math, &fixture.name);
+            let infix = to_infix_object(&math, fixture.name);
             let text = string_field(&infix, "text");
             let losslessly_editable = bool_field(&infix, "losslesslyEditable");
             let offenders = offenders_of(&infix);
             if losslessly_editable {
                 // Category (a): the text parses back, through the bridge, to an equal tree.
                 let parsed_node =
-                    MathNode::parse_infix(&mut document, &text).unwrap_or_else(|failure| {
+                    MathNode::parse_infix(&document, &text).unwrap_or_else(|failure| {
                         panic!(
                             "`{}`: the lossless text must parse: {failure}",
                             fixture.name
@@ -523,7 +523,7 @@ fn flagged_formulas(document: &SbmlDocument, who: &str) -> Vec<JsValue> {
 #[wasm_bindgen_test]
 fn an_infix_formula_round_trips_through_the_bridge() {
     let mut document = SbmlDocument::create_blank();
-    let node = MathNode::parse_infix(&mut document, "k1 * S1 + 2")
+    let node = MathNode::parse_infix(&document, "k1 * S1 + 2")
         .expect("the text is a formula of the subset");
     assert_eq!(node.kind().unwrap(), "apply");
     let infix = to_infix_object(&node, "round trip");

@@ -179,10 +179,7 @@ fn a_real_element_dispatches_to_its_typed_class() {
         "the typed instance is not the `FbcSpecies` view"
     );
     // The identity surface agrees with the dispatch.
-    assert_eq!(
-        dispatch_class(&element.rust().unwrap()).as_deref(),
-        Some("Species")
-    );
+    assert_eq!(dispatch_class(&element.rust().unwrap()), Some("Species"));
     // The view stays one cast away.
     let view =
         biodivine_lib_sbml_wasm_sys::generated::constraint::FbcSpecies::cast_from_super(&species)
