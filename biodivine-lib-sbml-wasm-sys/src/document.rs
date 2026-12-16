@@ -57,13 +57,17 @@ impl SbmlDocument {
     }
 }
 
-#[wasm_bindgen]
 impl SbmlDocument {
-    /// Empties the handle; every method of a freed document throws instead of trapping.
+    /// Empties the handle, for a Rust caller: every later method fails with the
+    /// `SbmlFreedError` instead of trapping. It is not exported: JavaScript's `free()` is the
+    /// one `wasm-bindgen` generates, which releases the object.
     pub fn free(&mut self) {
         self.inner = None;
     }
+}
 
+#[wasm_bindgen]
+impl SbmlDocument {
     /// Reads a document from XML text.
     ///
     /// Fails when the text is not a well-formed XML 1.0 document (the message is the parser's);

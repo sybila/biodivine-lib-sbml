@@ -7,9 +7,10 @@
 //! by `--report`, and the run fails until it is either given a shape there, moved into the
 //! deferral table of the generator with a reason, or classified in the Python manifest.
 //!
-//! Every class owns its library handle in an `Option`: `free()` empties it, and every method of a
-//! freed object throws an `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-//! rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
+//! Every class owns its library handle in an `Option`: the inherent (not exported) `free()`
+//! empties it, and every method of an emptied object fails with an `SbmlFreedError` instead of
+//! trapping. JavaScript's `free()` is the one `wasm-bindgen` generates (workbench spec, section
+//! 5.1, rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
 use crate::error::ValueFailure;
 use wasm_bindgen::prelude::*;
@@ -48,17 +49,17 @@ impl Annotation {
             None => Err(ValueFailure::freed("Annotation")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Annotation {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -93,10 +94,13 @@ impl Annotation {
     pub fn get_encoding(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.encoding())
     }
+    /// Sets the `encoding` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setEncoding)]
     pub fn set_encoding(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.encoding(), value)
     }
+    /// Removes the `encoding` attribute.
     #[wasm_bindgen(js_name = clearEncoding)]
     pub fn clear_encoding(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.encoding())
@@ -117,7 +121,7 @@ impl Annotation {
     }
 
     /// The text of the annotation.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = payload)]
     pub fn payload(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         Ok(<String as crate::values::WasmValue>::to_js(
             &self.this()?.payload(),
@@ -129,7 +133,7 @@ impl Annotation {
     /// The content of the element becomes a single text node; a comment or child element that the
     /// annotation had is removed. A CDATA payload is not text in the XML data model, so it stays
     /// untouched by this accessor and remains visible through the raw element.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = setPayload)]
     pub fn set_payload(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         let parsed = <String as crate::values::WasmValue>::from_js(value)
             .map_err(|message| ValueFailure::new("setPayload", None, message))?;
@@ -189,17 +193,17 @@ impl AnnotationXml {
             None => Err(ValueFailure::freed("AnnotationXml")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl AnnotationXml {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -230,10 +234,13 @@ impl AnnotationXml {
     pub fn get_encoding(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.encoding())
     }
+    /// Sets the `encoding` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setEncoding)]
     pub fn set_encoding(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.encoding(), value)
     }
+    /// Removes the `encoding` attribute.
     #[wasm_bindgen(js_name = clearEncoding)]
     pub fn clear_encoding(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.encoding())
@@ -305,17 +312,17 @@ impl Apply {
             None => Err(ValueFailure::freed("Apply")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Apply {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -344,7 +351,7 @@ impl Apply {
     /// This is exactly the count rule 10218 compares against the arity of the operator. It counts
     /// elements, not typed nodes, so it is meaningful for an operator the subset does not contain as
     /// well.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = argumentCount)]
     pub fn argument_count(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         Ok(wasm_bindgen::JsValue::from_f64(
             self.this()?.argument_count() as f64,
@@ -459,17 +466,17 @@ impl BVar {
             None => Err(ValueFailure::freed("BVar")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl BVar {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -532,7 +539,7 @@ impl BVar {
     ///
     /// The content model requires exactly this child; a bvar without one is reported by the
     /// validation layer, and the raw element is available here as well.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = variable)]
     pub fn variable(&self) -> Result<Option<Ci>, ValueFailure> {
         Ok(self.this()?.variable().map(Ci::from_rust))
     }
@@ -580,17 +587,17 @@ impl Ci {
             None => Err(ValueFailure::freed("Ci")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Ci {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -620,10 +627,13 @@ impl Ci {
     pub fn get_definition_url(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.definition_url())
     }
+    /// Sets the `definition_url` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setDefinitionUrl)]
     pub fn set_definition_url(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.definition_url(), value)
     }
+    /// Removes the `definition_url` attribute.
     #[wasm_bindgen(js_name = clearDefinitionUrl)]
     pub fn clear_definition_url(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.definition_url())
@@ -666,6 +676,8 @@ impl Ci {
     pub fn get_representation_type(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.representation_type())
     }
+    /// Sets the `representation_type` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setRepresentationType)]
     pub fn set_representation_type(
         &self,
@@ -673,6 +685,7 @@ impl Ci {
     ) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.representation_type(), value)
     }
+    /// Removes the `representation_type` attribute.
     #[wasm_bindgen(js_name = clearRepresentationType)]
     pub fn clear_representation_type(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.representation_type())
@@ -682,7 +695,7 @@ impl Ci {
     ///
     /// The content of the element becomes a single text node holding symbol; any content it had
     /// (text, a comment, child elements) is replaced.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = setSymbol)]
     pub fn set_symbol(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         let parsed = <String as crate::values::WasmValue>::from_js(value)
             .map_err(|message| ValueFailure::new("setSymbol", None, message))?;
@@ -705,10 +718,13 @@ impl Ci {
     pub fn get_species_reference(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.species_reference())
     }
+    /// Sets the `species_reference` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSpeciesReference)]
     pub fn set_species_reference(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.species_reference(), value)
     }
+    /// Removes the `species_reference` attribute.
     #[wasm_bindgen(js_name = clearSpeciesReference)]
     pub fn clear_species_reference(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.species_reference())
@@ -718,7 +734,7 @@ impl Ci {
     ///
     /// The value is the text content of the element with the surrounding whitespace removed, which
     /// is how the validation rules (10214, 10215, 10216) interpret it.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = symbol)]
     pub fn symbol(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         Ok(<String as crate::values::WasmValue>::to_js(
             &self.this()?.symbol(),
@@ -746,7 +762,7 @@ impl Ci {
     /// The attribute is matched by its local name, which is how rules 10220, 10221, 10311 and 10313
     /// read it, so a document that writes it with a prefix (the spelling the specification requires)
     /// and one that writes it without a prefix are read the same way.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = units)]
     pub fn units(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         Ok(match self.this()?.units() {
             Some(value) => <String as crate::values::WasmValue>::to_js(&value),
@@ -797,17 +813,17 @@ impl Cn {
             None => Err(ValueFailure::freed("Cn")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Cn {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -866,7 +882,7 @@ impl Cn {
     ///
     /// The value is the text content of the element. Reading it does not interpret the number: a
     /// consumer that needs a number has to apply the numeric type of the model itself.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = payload)]
     pub fn payload(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         Ok(<String as crate::values::WasmValue>::to_js(
             &self.this()?.payload(),
@@ -878,7 +894,7 @@ impl Cn {
     /// This removes the sep element of a rational or e-notation number, so a caller that
     /// changes the payload of such a number writes the whole rewritten payload (including the
     /// separator) itself.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = setPayload)]
     pub fn set_payload(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         let parsed = <String as crate::values::WasmValue>::from_js(value)
             .map_err(|message| ValueFailure::new("setPayload", None, message))?;
@@ -901,10 +917,13 @@ impl Cn {
     pub fn get_type_(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.type_())
     }
+    /// Sets the `type_` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setType)]
     pub fn set_type_(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.type_(), value)
     }
+    /// Removes the `type_` attribute.
     #[wasm_bindgen(js_name = clearType)]
     pub fn clear_type_(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.type_())
@@ -920,10 +939,13 @@ impl Cn {
     pub fn get_units(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.units())
     }
+    /// Sets the `units` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setUnits)]
     pub fn set_units(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.units(), value)
     }
+    /// Removes the `units` attribute.
     #[wasm_bindgen(js_name = clearUnits)]
     pub fn clear_units(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.units())
@@ -972,17 +994,17 @@ impl Csymbol {
             None => Err(ValueFailure::freed("Csymbol")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Csymbol {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1008,10 +1030,13 @@ impl Csymbol {
     pub fn get_definition_url(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.definition_url())
     }
+    /// Sets the `definition_url` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setDefinitionUrl)]
     pub fn set_definition_url(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.definition_url(), value)
     }
+    /// Removes the `definition_url` attribute.
     #[wasm_bindgen(js_name = clearDefinitionUrl)]
     pub fn clear_definition_url(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.definition_url())
@@ -1035,10 +1060,13 @@ impl Csymbol {
     pub fn get_encoding(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.encoding())
     }
+    /// Sets the `encoding` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setEncoding)]
     pub fn set_encoding(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.encoding(), value)
     }
+    /// Removes the `encoding` attribute.
     #[wasm_bindgen(js_name = clearEncoding)]
     pub fn clear_encoding(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.encoding())
@@ -1063,7 +1091,7 @@ impl Csymbol {
     }
 
     /// Replace the text content of the element with symbol.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = setSymbol)]
     pub fn set_symbol(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         let parsed = <String as crate::values::WasmValue>::from_js(value)
             .map_err(|message| ValueFailure::new("setSymbol", None, message))?;
@@ -1072,7 +1100,7 @@ impl Csymbol {
     }
 
     /// The text content of the element, i.e. the name of the symbol as it appears in the document.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = symbol)]
     pub fn symbol(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         Ok(<String as crate::values::WasmValue>::to_js(
             &self.this()?.symbol(),
@@ -1131,17 +1159,17 @@ impl Degree {
             None => Err(ValueFailure::freed("Degree")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Degree {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1249,17 +1277,17 @@ impl Lambda {
             None => Err(ValueFailure::freed("Lambda")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Lambda {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1329,7 +1357,7 @@ impl Lambda {
     }
 
     /// The bound variables of this function, in document order.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = variables)]
     pub fn variables(&self) -> Result<Vec<BVar>, ValueFailure> {
         Ok(self
             .this()?
@@ -1382,17 +1410,17 @@ impl Logbase {
             None => Err(ValueFailure::freed("Logbase")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Logbase {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1498,17 +1526,17 @@ impl Math {
             None => Err(ValueFailure::freed("Math")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Math {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1532,7 +1560,7 @@ impl Math {
     }
 
     /// Detach every child element of this formula.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = clear)]
     pub fn clear(&self) -> Result<(), ValueFailure> {
         self.this()?.clear();
         Ok(())
@@ -1606,9 +1634,15 @@ impl Math {
     /// Prefer Math::set_expression for a formula with a single expression, which is what the
     /// specification describes; this method is here for the (invalid, but editable) documents that
     /// have more than one, and for a caller that wants to build the content step by step.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = push)]
     pub fn push(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
-        self.this()?.push(node.rust()?);
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "Math",
+        )?;
+        self.this()?.push(node);
         Ok(())
     }
 
@@ -1618,9 +1652,15 @@ impl Math {
     /// describe) and expression is attached in its place. The expression is given the MathML
     /// namespace declaration if the root does not already make it visible, which is what keeps a
     /// formula correct when the root is written with a prefix (see MathNode::push).
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = setExpression)]
     pub fn set_expression(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
-        self.this()?.set_expression(node.rust()?);
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "Math",
+        )?;
+        self.this()?.set_expression(node);
         Ok(())
     }
 
@@ -1676,17 +1716,17 @@ impl Otherwise {
             None => Err(ValueFailure::freed("Otherwise")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Otherwise {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1789,17 +1829,17 @@ impl Piece {
             None => Err(ValueFailure::freed("Piece")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Piece {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1916,17 +1956,17 @@ impl Piecewise {
             None => Err(ValueFailure::freed("Piecewise")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Piecewise {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1972,13 +2012,13 @@ impl Piecewise {
     }
 
     /// The default case, if the expression has one.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = otherwise)]
     pub fn otherwise(&self) -> Result<Option<Otherwise>, ValueFailure> {
         Ok(self.this()?.otherwise().map(Otherwise::from_rust))
     }
 
     /// The cases of this expression, in document order.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = pieces)]
     pub fn pieces(&self) -> Result<Vec<Piece>, ValueFailure> {
         Ok(self
             .this()?
@@ -2040,17 +2080,17 @@ impl Semantics {
             None => Err(ValueFailure::freed("Semantics")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Semantics {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -2093,10 +2133,13 @@ impl Semantics {
     pub fn get_definition_url(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.definition_url())
     }
+    /// Sets the `definition_url` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setDefinitionUrl)]
     pub fn set_definition_url(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.definition_url(), value)
     }
+    /// Removes the `definition_url` attribute.
     #[wasm_bindgen(js_name = clearDefinitionUrl)]
     pub fn clear_definition_url(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.definition_url())
@@ -2190,17 +2233,17 @@ impl Sep {
             None => Err(ValueFailure::freed("Sep")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Sep {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {

@@ -39,13 +39,17 @@ impl SbmlIssue {
     }
 }
 
-#[wasm_bindgen]
 impl SbmlIssue {
-    /// Empties the handle; every method of a freed issue throws instead of trapping.
+    /// Empties the handle, for a Rust caller: every later method fails with the
+    /// `SbmlFreedError` instead of trapping. It is not exported: JavaScript's `free()` is the
+    /// one `wasm-bindgen` generates, which releases the object.
     pub fn free(&mut self) {
         self.inner = None;
     }
+}
 
+#[wasm_bindgen]
+impl SbmlIssue {
     /// The rule id: the specification's rule id for a specification rule, and a word for a
     /// library lint.
     #[wasm_bindgen]
@@ -167,13 +171,17 @@ impl RuleInfo {
     }
 }
 
-#[wasm_bindgen]
 impl RuleInfo {
-    /// Empties the handle; every method of a freed row throws instead of trapping.
+    /// Empties the handle, for a Rust caller: every later method fails with the
+    /// `SbmlFreedError` instead of trapping. It is not exported: JavaScript's `free()` is the
+    /// one `wasm-bindgen` generates, which releases the object.
     pub fn free(&mut self) {
         self.inner = None;
     }
+}
 
+#[wasm_bindgen]
+impl RuleInfo {
     /// The rule id.
     #[wasm_bindgen]
     pub fn id(&self) -> Result<String, ValueFailure> {

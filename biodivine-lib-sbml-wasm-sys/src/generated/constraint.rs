@@ -7,9 +7,10 @@
 //! by `--report`, and the run fails until it is either given a shape there, moved into the
 //! deferral table of the generator with a reason, or classified in the Python manifest.
 //!
-//! Every class owns its library handle in an `Option`: `free()` empties it, and every method of a
-//! freed object throws an `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-//! rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
+//! Every class owns its library handle in an `Option`: the inherent (not exported) `free()`
+//! empties it, and every method of an emptied object fails with an `SbmlFreedError` instead of
+//! trapping. JavaScript's `free()` is the one `wasm-bindgen` generates (workbench spec, section
+//! 5.1, rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
 use crate::error::ValueFailure;
 use crate::generated::comp::ReplacedBy;
@@ -57,17 +58,17 @@ impl And {
             None => Err(ValueFailure::freed("And")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl And {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -97,6 +98,7 @@ impl And {
             );
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -110,7 +112,7 @@ impl And {
     /// The operands of this <and> element, as a list of Association.
     ///
     /// An <and> relates two or more associations (rule fbc-21003), and the specification writes them as its direct child elements, whatever their kind: a list over the <and> itself is the whole content model, the same view the three operand accessors of GeneProductAssociation hand out for the single operand of the association. Each item is one operand, and try_cast_from_super on it says which of the three kinds it is; the operands of a nested operator are reached the same way from the cast of that item.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = associations)]
     pub fn associations(&self) -> Result<Vec<Association>, ValueFailure> {
         Ok(self
             .this()?
@@ -148,6 +150,8 @@ impl And {
             ),
         )
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -157,6 +161,7 @@ impl And {
             value,
         )
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -177,10 +182,12 @@ impl And {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?));
@@ -198,10 +205,12 @@ impl And {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -240,6 +249,8 @@ impl And {
             ),
         )
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -249,6 +260,7 @@ impl And {
             value,
         )
     }
+    /// Removes the `id` attribute.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -268,6 +280,7 @@ impl And {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(
@@ -276,6 +289,7 @@ impl And {
             ),
         )))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -309,6 +323,8 @@ impl And {
             ),
         )
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -318,6 +334,7 @@ impl And {
             value,
         )
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -336,6 +353,8 @@ impl And {
             ),
         )
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -345,6 +364,7 @@ impl And {
             value,
         )
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -362,6 +382,7 @@ impl And {
         );
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -381,6 +402,7 @@ impl And {
             );
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -399,6 +421,7 @@ impl And {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -417,10 +440,12 @@ impl And {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -436,6 +461,8 @@ impl And {
             ),
         )
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -445,6 +472,7 @@ impl And {
             value,
         )
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -486,10 +514,12 @@ impl And {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::And as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?));
@@ -505,6 +535,7 @@ impl And {
             );
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -523,6 +554,7 @@ impl And {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -586,17 +618,17 @@ impl Association {
             None => Err(ValueFailure::freed("Association")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Association {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -621,6 +653,7 @@ impl Association {
         let view = <biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::annotation(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
@@ -632,10 +665,13 @@ impl Association {
     pub fn get_cbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?), value)
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
@@ -649,10 +685,12 @@ impl Association {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?));
@@ -667,10 +705,12 @@ impl Association {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?));
@@ -692,6 +732,8 @@ impl Association {
             ),
         )
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -701,6 +743,7 @@ impl Association {
             value,
         )
     }
+    /// Removes the `id` attribute.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -717,10 +760,12 @@ impl Association {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::indices(self.this()?))))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
@@ -746,10 +791,13 @@ impl Association {
     pub fn get_meta_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?), value)
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
@@ -764,6 +812,8 @@ impl Association {
             ),
         )
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -773,6 +823,7 @@ impl Association {
             value,
         )
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -791,6 +842,7 @@ impl Association {
             );
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::notes(self.this()?));
@@ -803,6 +855,7 @@ impl Association {
         let view = <biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -818,6 +871,7 @@ impl Association {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?));
@@ -832,10 +886,12 @@ impl Association {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -847,10 +903,13 @@ impl Association {
     pub fn get_sbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?), value)
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
@@ -873,10 +932,12 @@ impl Association {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?));
@@ -889,6 +950,7 @@ impl Association {
         let view = <biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -904,6 +966,7 @@ impl Association {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Association as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?));
@@ -953,17 +1016,17 @@ impl FbcReaction {
             None => Err(ValueFailure::freed("FbcReaction")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl FbcReaction {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -988,6 +1051,7 @@ impl FbcReaction {
         let view = <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::annotation(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
@@ -1017,10 +1081,13 @@ impl FbcReaction {
     pub fn get_cbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?), value)
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
@@ -1034,10 +1101,12 @@ impl FbcReaction {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?));
@@ -1052,10 +1121,12 @@ impl FbcReaction {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?));
@@ -1085,6 +1156,7 @@ impl FbcReaction {
         let view = self.this()?.gene_product_association();
         Ok(crate::class_macro::child_get(&view).map(GeneProductAssociation::from_library))
     }
+    /// The `gene_product_association` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createGeneProductAssociation)]
     pub fn create_gene_product_association(&self) -> Result<GeneProductAssociation, ValueFailure> {
         let this = self.this()?;
@@ -1100,6 +1172,7 @@ impl FbcReaction {
         );
         Ok(GeneProductAssociation::from_rust(created))
     }
+    /// Removes the `gene_product_association` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearGeneProductAssociation)]
     pub fn clear_gene_product_association(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&self.this()?.gene_product_association());
@@ -1115,6 +1188,8 @@ impl FbcReaction {
             ),
         )
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -1124,6 +1199,7 @@ impl FbcReaction {
             value,
         )
     }
+    /// Removes the `id` attribute.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -1140,10 +1216,12 @@ impl FbcReaction {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::indices(self.this()?))))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
@@ -1162,10 +1240,13 @@ impl FbcReaction {
     pub fn get_lower_flux_bound(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.lower_flux_bound())
     }
+    /// Sets the `lower_flux_bound` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setLowerFluxBound)]
     pub fn set_lower_flux_bound(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.lower_flux_bound(), value)
     }
+    /// Removes the `lower_flux_bound` attribute.
     #[wasm_bindgen(js_name = clearLowerFluxBound)]
     pub fn clear_lower_flux_bound(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.lower_flux_bound())
@@ -1183,10 +1264,13 @@ impl FbcReaction {
     pub fn get_meta_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?), value)
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
@@ -1201,6 +1285,8 @@ impl FbcReaction {
             ),
         )
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -1210,6 +1296,7 @@ impl FbcReaction {
             value,
         )
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -1228,6 +1315,7 @@ impl FbcReaction {
             );
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::notes(self.this()?));
@@ -1240,6 +1328,7 @@ impl FbcReaction {
         let view = <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -1255,6 +1344,7 @@ impl FbcReaction {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?));
@@ -1269,10 +1359,12 @@ impl FbcReaction {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -1284,10 +1376,13 @@ impl FbcReaction {
     pub fn get_sbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?), value)
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
@@ -1322,10 +1417,12 @@ impl FbcReaction {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?));
@@ -1338,6 +1435,7 @@ impl FbcReaction {
         let view = <biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -1353,6 +1451,7 @@ impl FbcReaction {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcReaction as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?));
@@ -1374,10 +1473,13 @@ impl FbcReaction {
     pub fn get_upper_flux_bound(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.upper_flux_bound())
     }
+    /// Sets the `upper_flux_bound` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setUpperFluxBound)]
     pub fn set_upper_flux_bound(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.upper_flux_bound(), value)
     }
+    /// Removes the `upper_flux_bound` attribute.
     #[wasm_bindgen(js_name = clearUpperFluxBound)]
     pub fn clear_upper_flux_bound(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.upper_flux_bound())
@@ -1426,17 +1528,17 @@ impl FbcSpecies {
             None => Err(ValueFailure::freed("FbcSpecies")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl FbcSpecies {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1461,6 +1563,7 @@ impl FbcSpecies {
         let view = <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::annotation(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
@@ -1490,10 +1593,13 @@ impl FbcSpecies {
     pub fn get_cbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?), value)
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
@@ -1507,10 +1613,12 @@ impl FbcSpecies {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?));
@@ -1522,10 +1630,13 @@ impl FbcSpecies {
     pub fn get_charge(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.charge())
     }
+    /// Sets the `charge` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCharge)]
     pub fn set_charge(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.charge(), value)
     }
+    /// Removes the `charge` attribute.
     #[wasm_bindgen(js_name = clearCharge)]
     pub fn clear_charge(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.charge())
@@ -1539,10 +1650,12 @@ impl FbcSpecies {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?));
@@ -1569,10 +1682,13 @@ impl FbcSpecies {
     pub fn get_formula(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.formula())
     }
+    /// Sets the `formula` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setFormula)]
     pub fn set_formula(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.formula(), value)
     }
+    /// Removes the `formula` attribute.
     #[wasm_bindgen(js_name = clearFormula)]
     pub fn clear_formula(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.formula())
@@ -1587,6 +1703,8 @@ impl FbcSpecies {
             ),
         )
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -1596,6 +1714,7 @@ impl FbcSpecies {
             value,
         )
     }
+    /// Removes the `id` attribute.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -1612,10 +1731,12 @@ impl FbcSpecies {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::indices(self.this()?))))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
@@ -1641,10 +1762,13 @@ impl FbcSpecies {
     pub fn get_meta_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?), value)
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
@@ -1659,6 +1783,8 @@ impl FbcSpecies {
             ),
         )
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -1668,6 +1794,7 @@ impl FbcSpecies {
             value,
         )
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -1686,6 +1813,7 @@ impl FbcSpecies {
             );
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -1702,6 +1830,7 @@ impl FbcSpecies {
         let view = <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -1717,6 +1846,7 @@ impl FbcSpecies {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?));
@@ -1731,10 +1861,12 @@ impl FbcSpecies {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -1746,10 +1878,13 @@ impl FbcSpecies {
     pub fn get_sbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?), value)
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
@@ -1784,10 +1919,12 @@ impl FbcSpecies {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?));
@@ -1800,6 +1937,7 @@ impl FbcSpecies {
         let view = <biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -1815,6 +1953,7 @@ impl FbcSpecies {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FbcSpecies as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?));
@@ -1876,17 +2015,17 @@ impl FluxObjective {
             None => Err(ValueFailure::freed("FluxObjective")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl FluxObjective {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -1911,6 +2050,7 @@ impl FluxObjective {
         let view = <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::annotation(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
@@ -1922,10 +2062,13 @@ impl FluxObjective {
     pub fn get_cbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?), value)
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
@@ -1939,10 +2082,12 @@ impl FluxObjective {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?));
@@ -1954,10 +2099,13 @@ impl FluxObjective {
     pub fn get_coefficient(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.coefficient())
     }
+    /// Sets the `coefficient` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
     #[wasm_bindgen(js_name = setCoefficient)]
     pub fn set_coefficient(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set_required(&self.this()?.coefficient(), value)
     }
+    /// Removes the `coefficient` attribute. The attribute is required, so the document is invalid until it is set again.
     #[wasm_bindgen(js_name = clearCoefficient)]
     pub fn clear_coefficient(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.coefficient())
@@ -1971,10 +2119,12 @@ impl FluxObjective {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?));
@@ -1992,10 +2142,13 @@ impl FluxObjective {
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.id())
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.id(), value)
     }
+    /// Removes the `id` attribute.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.id())
@@ -2008,10 +2161,12 @@ impl FluxObjective {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::indices(self.this()?))))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
@@ -2037,10 +2192,13 @@ impl FluxObjective {
     pub fn get_meta_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?), value)
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
@@ -2051,10 +2209,13 @@ impl FluxObjective {
     pub fn get_name(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.name())
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.name(), value)
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.name())
@@ -2066,6 +2227,7 @@ impl FluxObjective {
         let view = <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::notes(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::notes(self.this()?));
@@ -2077,10 +2239,13 @@ impl FluxObjective {
     pub fn get_reaction(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.reaction())
     }
+    /// Sets the `reaction` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
     #[wasm_bindgen(js_name = setReaction)]
     pub fn set_reaction(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set_required(&self.this()?.reaction(), value)
     }
+    /// Removes the `reaction` attribute. The attribute is required, so the document is invalid until it is set again.
     #[wasm_bindgen(js_name = clearReaction)]
     pub fn clear_reaction(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.reaction())
@@ -2092,6 +2257,7 @@ impl FluxObjective {
         let view = <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -2107,6 +2273,7 @@ impl FluxObjective {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?));
@@ -2121,10 +2288,12 @@ impl FluxObjective {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -2136,10 +2305,13 @@ impl FluxObjective {
     pub fn get_sbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?), value)
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
@@ -2162,10 +2334,12 @@ impl FluxObjective {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?));
@@ -2178,6 +2352,7 @@ impl FluxObjective {
         let view = <biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -2193,6 +2368,7 @@ impl FluxObjective {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::FluxObjective as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?));
@@ -2242,17 +2418,17 @@ impl GeneProduct {
             None => Err(ValueFailure::freed("GeneProduct")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl GeneProduct {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -2277,6 +2453,7 @@ impl GeneProduct {
         let view = <biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::annotation(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
@@ -2288,6 +2465,8 @@ impl GeneProduct {
     pub fn get_associated_species(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.associated_species())
     }
+    /// Sets the `associated_species` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setAssociatedSpecies)]
     pub fn set_associated_species(
         &self,
@@ -2295,6 +2474,7 @@ impl GeneProduct {
     ) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.associated_species(), value)
     }
+    /// Removes the `associated_species` attribute.
     #[wasm_bindgen(js_name = clearAssociatedSpecies)]
     pub fn clear_associated_species(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.associated_species())
@@ -2305,10 +2485,13 @@ impl GeneProduct {
     pub fn get_cbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?), value)
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
@@ -2322,10 +2505,12 @@ impl GeneProduct {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?));
@@ -2340,10 +2525,12 @@ impl GeneProduct {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?));
@@ -2361,10 +2548,13 @@ impl GeneProduct {
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.id())
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set_required(&self.this()?.id(), value)
     }
+    /// Removes the `id` attribute. The attribute is required, so the document is invalid until it is set again.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.id())
@@ -2377,10 +2567,12 @@ impl GeneProduct {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::indices(self.this()?))))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
@@ -2399,10 +2591,13 @@ impl GeneProduct {
     pub fn get_label(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.label())
     }
+    /// Sets the `label` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
     #[wasm_bindgen(js_name = setLabel)]
     pub fn set_label(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set_required(&self.this()?.label(), value)
     }
+    /// Removes the `label` attribute. The attribute is required, so the document is invalid until it is set again.
     #[wasm_bindgen(js_name = clearLabel)]
     pub fn clear_label(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.label())
@@ -2420,10 +2615,13 @@ impl GeneProduct {
     pub fn get_meta_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?), value)
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
@@ -2434,10 +2632,13 @@ impl GeneProduct {
     pub fn get_name(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.name())
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.name(), value)
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.name())
@@ -2452,6 +2653,7 @@ impl GeneProduct {
             );
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::notes(self.this()?));
@@ -2464,6 +2666,7 @@ impl GeneProduct {
         let view = <biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -2479,6 +2682,7 @@ impl GeneProduct {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?));
@@ -2493,10 +2697,12 @@ impl GeneProduct {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -2508,10 +2714,13 @@ impl GeneProduct {
     pub fn get_sbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?), value)
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
@@ -2534,10 +2743,12 @@ impl GeneProduct {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?));
@@ -2550,6 +2761,7 @@ impl GeneProduct {
         let view = <biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -2565,6 +2777,7 @@ impl GeneProduct {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProduct as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?));
@@ -2620,17 +2833,17 @@ impl GeneProductAssociation {
             None => Err(ValueFailure::freed("GeneProductAssociation")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl GeneProductAssociation {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -2657,12 +2870,14 @@ impl GeneProductAssociation {
             AssociationList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `and` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createAndList)]
     pub fn create_and_list(&self) -> Result<AssociationList, ValueFailure> {
         Ok(AssociationList::from_rust(
             crate::class_macro::child_create_list(&self.this()?.and()),
         ))
     }
+    /// Removes the `and` list element and every item in it.
     #[wasm_bindgen(js_name = clearAndList)]
     pub fn clear_and_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&self.this()?.and());
@@ -2675,6 +2890,7 @@ impl GeneProductAssociation {
         let view = <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::annotation(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
@@ -2686,10 +2902,13 @@ impl GeneProductAssociation {
     pub fn get_cbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?), value)
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
@@ -2703,10 +2922,12 @@ impl GeneProductAssociation {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?));
@@ -2721,10 +2942,12 @@ impl GeneProductAssociation {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?));
@@ -2743,6 +2966,7 @@ impl GeneProductAssociation {
         let view = self.this()?.gene_product_ref();
         Ok(crate::class_macro::child_get(&view).map(GeneProductRef::from_library))
     }
+    /// The `gene_product_ref` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createGeneProductRef)]
     pub fn create_gene_product_ref(&self) -> Result<GeneProductRef, ValueFailure> {
         let this = self.this()?;
@@ -2758,6 +2982,7 @@ impl GeneProductAssociation {
         );
         Ok(GeneProductRef::from_rust(created))
     }
+    /// Removes the `gene_product_ref` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearGeneProductRef)]
     pub fn clear_gene_product_ref(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&self.this()?.gene_product_ref());
@@ -2769,10 +2994,13 @@ impl GeneProductAssociation {
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.id())
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.id(), value)
     }
+    /// Removes the `id` attribute.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.id())
@@ -2785,10 +3013,12 @@ impl GeneProductAssociation {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::indices(self.this()?))))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
@@ -2814,10 +3044,13 @@ impl GeneProductAssociation {
     pub fn get_meta_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?), value)
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
@@ -2828,10 +3061,13 @@ impl GeneProductAssociation {
     pub fn get_name(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.name())
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.name(), value)
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.name())
@@ -2843,6 +3079,7 @@ impl GeneProductAssociation {
         let view = <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::notes(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::notes(self.this()?));
@@ -2857,12 +3094,14 @@ impl GeneProductAssociation {
             AssociationList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `or` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createOrList)]
     pub fn create_or_list(&self) -> Result<AssociationList, ValueFailure> {
         Ok(AssociationList::from_rust(
             crate::class_macro::child_create_list(&self.this()?.or()),
         ))
     }
+    /// Removes the `or` list element and every item in it.
     #[wasm_bindgen(js_name = clearOrList)]
     pub fn clear_or_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&self.this()?.or());
@@ -2875,6 +3114,7 @@ impl GeneProductAssociation {
         let view = <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -2890,6 +3130,7 @@ impl GeneProductAssociation {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?));
@@ -2904,10 +3145,12 @@ impl GeneProductAssociation {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -2919,10 +3162,13 @@ impl GeneProductAssociation {
     pub fn get_sbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?), value)
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
@@ -2945,10 +3191,12 @@ impl GeneProductAssociation {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?));
@@ -2961,6 +3209,7 @@ impl GeneProductAssociation {
         let view = <biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -2976,6 +3225,7 @@ impl GeneProductAssociation {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductAssociation as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?));
@@ -3027,17 +3277,17 @@ impl GeneProductRef {
             None => Err(ValueFailure::freed("GeneProductRef")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl GeneProductRef {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -3062,6 +3312,7 @@ impl GeneProductRef {
         let view = <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::annotation(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
@@ -3091,10 +3342,13 @@ impl GeneProductRef {
     pub fn get_cbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?), value)
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
@@ -3108,10 +3362,12 @@ impl GeneProductRef {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?));
@@ -3126,10 +3382,12 @@ impl GeneProductRef {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?));
@@ -3153,10 +3411,13 @@ impl GeneProductRef {
     pub fn get_gene_product(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.gene_product())
     }
+    /// Sets the `gene_product` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
     #[wasm_bindgen(js_name = setGeneProduct)]
     pub fn set_gene_product(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set_required(&self.this()?.gene_product(), value)
     }
+    /// Removes the `gene_product` attribute. The attribute is required, so the document is invalid until it is set again.
     #[wasm_bindgen(js_name = clearGeneProduct)]
     pub fn clear_gene_product(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.gene_product())
@@ -3167,10 +3428,13 @@ impl GeneProductRef {
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.id())
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.id(), value)
     }
+    /// Removes the `id` attribute.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.id())
@@ -3183,10 +3447,12 @@ impl GeneProductRef {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::indices(self.this()?))))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
@@ -3212,10 +3478,13 @@ impl GeneProductRef {
     pub fn get_meta_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?), value)
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
@@ -3226,10 +3495,13 @@ impl GeneProductRef {
     pub fn get_name(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.name())
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.name(), value)
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.name())
@@ -3241,6 +3513,7 @@ impl GeneProductRef {
         let view = <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::notes(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::notes(self.this()?));
@@ -3253,6 +3526,7 @@ impl GeneProductRef {
         let view = <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -3268,6 +3542,7 @@ impl GeneProductRef {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?));
@@ -3282,10 +3557,12 @@ impl GeneProductRef {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -3297,10 +3574,13 @@ impl GeneProductRef {
     pub fn get_sbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?), value)
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
@@ -3332,10 +3612,12 @@ impl GeneProductRef {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?));
@@ -3348,6 +3630,7 @@ impl GeneProductRef {
         let view = <biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -3363,6 +3646,7 @@ impl GeneProductRef {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::GeneProductRef as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?));
@@ -3418,17 +3702,17 @@ impl Objective {
             None => Err(ValueFailure::freed("Objective")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Objective {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -3454,6 +3738,7 @@ impl Objective {
         let view = <biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::annotation(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::annotation(self.this()?));
@@ -3465,10 +3750,13 @@ impl Objective {
     pub fn get_bound_type(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.bound_type())
     }
+    /// Sets the `bound_type` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
     #[wasm_bindgen(js_name = setBoundType)]
     pub fn set_bound_type(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set_required(&self.this()?.bound_type(), value)
     }
+    /// Removes the `bound_type` attribute. The attribute is required, so the document is invalid until it is set again.
     #[wasm_bindgen(js_name = clearBoundType)]
     pub fn clear_bound_type(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.bound_type())
@@ -3479,10 +3767,13 @@ impl Objective {
     pub fn get_cbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?), value)
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::cbo_term(self.this()?))
@@ -3496,10 +3787,12 @@ impl Objective {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?));
@@ -3514,10 +3807,12 @@ impl Objective {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?));
@@ -3544,10 +3839,13 @@ impl Objective {
     pub fn get_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.id())
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). The attribute is required: `null` and `undefined` are refused.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set_required(&self.this()?.id(), value)
     }
+    /// Removes the `id` attribute. The attribute is required, so the document is invalid until it is set again.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.id())
@@ -3563,10 +3861,12 @@ impl Objective {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::indices(self.this()?))))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::indices(self.this()?));
@@ -3592,10 +3892,13 @@ impl Objective {
     pub fn get_meta_id(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?), value)
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::meta_id(self.this()?))
@@ -3606,10 +3909,13 @@ impl Objective {
     pub fn get_name(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&self.this()?.name())
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&self.this()?.name(), value)
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.name())
@@ -3624,6 +3930,7 @@ impl Objective {
             );
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -3640,6 +3947,7 @@ impl Objective {
         let view = <biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -3655,6 +3963,7 @@ impl Objective {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::replaced_by(self.this()?));
@@ -3669,10 +3978,12 @@ impl Objective {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -3684,10 +3995,13 @@ impl Objective {
     pub fn get_sbo_term(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         crate::class_macro::prop_get(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?), value)
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
@@ -3710,10 +4024,12 @@ impl Objective {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?));
@@ -3726,6 +4042,7 @@ impl Objective {
         let view = <biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?);
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -3741,6 +4058,7 @@ impl Objective {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Objective as biodivine_lib_sbml::core::SBase>::uncertainty(self.this()?));
@@ -3790,17 +4108,17 @@ impl Or {
             None => Err(ValueFailure::freed("Or")),
         }
     }
+
+    /// Empties the handle, for a Rust caller. Every later method fails with the
+    /// `SbmlFreedError` instead of trapping. Not exported: JavaScript's `free()`
+    /// is the one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
 }
 
 #[wasm_bindgen]
 impl Or {
-    /// Empties the handle. Every method of a freed object fails with the
-    /// `SbmlFreedError` instead of trapping (workbench spec, section 5.1,
-    /// rule 6).
-    pub fn free(&mut self) {
-        self.inner = None;
-    }
-
     /// The primary local name of the element this type stands for.
     #[wasm_bindgen(js_name = elementName)]
     pub fn identity_element_name() -> String {
@@ -3830,6 +4148,7 @@ impl Or {
             );
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `annotation` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearAnnotation)]
     pub fn clear_annotation(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -3843,7 +4162,7 @@ impl Or {
     /// The operands of this <or> element, as a list of Association.
     ///
     /// An <or> relates two or more associations (rule fbc-21103), and the specification writes them as its direct child elements, whatever their kind: a list over the <or> itself is the whole content model, the same view the three operand accessors of GeneProductAssociation hand out for the single operand of the association. Each item is one operand, and try_cast_from_super on it says which of the three kinds it is; the operands of a nested operator are reached the same way from the cast of that item.
-    #[wasm_bindgen]
+    #[wasm_bindgen(js_name = associations)]
     pub fn associations(&self) -> Result<Vec<Association>, ValueFailure> {
         Ok(self
             .this()?
@@ -3881,6 +4200,8 @@ impl Or {
             ),
         )
     }
+    /// Sets the `cbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setCboTerm)]
     pub fn set_cbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -3890,6 +4211,7 @@ impl Or {
             value,
         )
     }
+    /// Removes the `cbo_term` attribute.
     #[wasm_bindgen(js_name = clearCboTerm)]
     pub fn clear_cbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -3910,10 +4232,12 @@ impl Or {
             ChangedMathList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `changed_maths` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createChangedMathsList)]
     pub fn create_changed_maths_list(&self) -> Result<ChangedMathList, ValueFailure> {
         Ok(ChangedMathList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::core::SBase>::changed_maths(self.this()?))))
     }
+    /// Removes the `changed_maths` list element and every item in it.
     #[wasm_bindgen(js_name = clearChangedMathsList)]
     pub fn clear_changed_maths_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -3935,10 +4259,12 @@ impl Or {
             DimensionList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `dimensions` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createDimensionsList)]
     pub fn create_dimensions_list(&self) -> Result<DimensionList, ValueFailure> {
         Ok(DimensionList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::core::SBase>::dimensions(self.this()?))))
     }
+    /// Removes the `dimensions` list element and every item in it.
     #[wasm_bindgen(js_name = clearDimensionsList)]
     pub fn clear_dimensions_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -3976,6 +4302,8 @@ impl Or {
             ),
         )
     }
+    /// Sets the `id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setId)]
     pub fn set_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -3985,6 +4313,7 @@ impl Or {
             value,
         )
     }
+    /// Removes the `id` attribute.
     #[wasm_bindgen(js_name = clearId)]
     pub fn clear_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -4003,6 +4332,7 @@ impl Or {
         Ok(crate::class_macro::child_get(&view)
             .map(|element| IndexList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))))
     }
+    /// The `indices` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createIndicesList)]
     pub fn create_indices_list(&self) -> Result<IndexList, ValueFailure> {
         Ok(IndexList::from_rust(crate::class_macro::child_create_list(
@@ -4011,6 +4341,7 @@ impl Or {
             ),
         )))
     }
+    /// Removes the `indices` list element and every item in it.
     #[wasm_bindgen(js_name = clearIndicesList)]
     pub fn clear_indices_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -4048,6 +4379,8 @@ impl Or {
             ),
         )
     }
+    /// Sets the `meta_id` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setMetaId)]
     pub fn set_meta_id(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -4057,6 +4390,7 @@ impl Or {
             value,
         )
     }
+    /// Removes the `meta_id` attribute.
     #[wasm_bindgen(js_name = clearMetaId)]
     pub fn clear_meta_id(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -4075,6 +4409,8 @@ impl Or {
             ),
         )
     }
+    /// Sets the `name` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setName)]
     pub fn set_name(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -4084,6 +4420,7 @@ impl Or {
             value,
         )
     }
+    /// Removes the `name` attribute.
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -4101,6 +4438,7 @@ impl Or {
         );
         Ok(crate::class_macro::child_get(&view).map(crate::element::XmlElement::from_rust))
     }
+    /// Removes the `notes` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearNotes)]
     pub fn clear_notes(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -4120,6 +4458,7 @@ impl Or {
             );
         Ok(crate::class_macro::child_get(&view).map(ReplacedBy::from_library))
     }
+    /// The `replaced_by` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedBy)]
     pub fn create_replaced_by(&self) -> Result<ReplacedBy, ValueFailure> {
         let this = self.this()?;
@@ -4138,6 +4477,7 @@ impl Or {
         );
         Ok(ReplacedBy::from_rust(created))
     }
+    /// Removes the `replaced_by` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearReplacedBy)]
     pub fn clear_replaced_by(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -4156,10 +4496,12 @@ impl Or {
             ReplacedElementList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `replaced_elements` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createReplacedElementsList)]
     pub fn create_replaced_elements_list(&self) -> Result<ReplacedElementList, ValueFailure> {
         Ok(ReplacedElementList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?))))
     }
+    /// Removes the `replaced_elements` list element and every item in it.
     #[wasm_bindgen(js_name = clearReplacedElementsList)]
     pub fn clear_replaced_elements_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(&<biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::core::SBase>::replaced_elements(self.this()?));
@@ -4175,6 +4517,8 @@ impl Or {
             ),
         )
     }
+    /// Sets the `sbo_term` attribute from a JavaScript value, validated on the way in (a value the
+    /// type does not accept throws an `SbmlValueError`). `null` and `undefined` remove the attribute.
     #[wasm_bindgen(js_name = setSboTerm)]
     pub fn set_sbo_term(&self, value: &wasm_bindgen::JsValue) -> Result<(), ValueFailure> {
         crate::class_macro::prop_set(
@@ -4184,6 +4528,7 @@ impl Or {
             value,
         )
     }
+    /// Removes the `sbo_term` attribute.
     #[wasm_bindgen(js_name = clearSboTerm)]
     pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(
@@ -4225,10 +4570,12 @@ impl Or {
             UncertaintyList::from_rust(biodivine_lib_sbml::xml::XmlList::from(element))
         }))
     }
+    /// The `uncertainties` list, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertaintiesList)]
     pub fn create_uncertainties_list(&self) -> Result<UncertaintyList, ValueFailure> {
         Ok(UncertaintyList::from_rust(crate::class_macro::child_create_list(&<biodivine_lib_sbml::constraint::Or as biodivine_lib_sbml::core::SBase>::uncertainties(self.this()?))))
     }
+    /// Removes the `uncertainties` list element and every item in it.
     #[wasm_bindgen(js_name = clearUncertaintiesList)]
     pub fn clear_uncertainties_list(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(
@@ -4248,6 +4595,7 @@ impl Or {
             );
         Ok(crate::class_macro::child_get(&view).map(Uncertainty::from_library))
     }
+    /// The `uncertainty` child element, created empty (and attached) when the element has none.
     #[wasm_bindgen(js_name = createUncertainty)]
     pub fn create_uncertainty(&self) -> Result<Uncertainty, ValueFailure> {
         let this = self.this()?;
@@ -4266,6 +4614,7 @@ impl Or {
         );
         Ok(Uncertainty::from_rust(created))
     }
+    /// Removes the `uncertainty` child element, with its whole subtree.
     #[wasm_bindgen(js_name = clearUncertainty)]
     pub fn clear_uncertainty(&self) -> Result<(), ValueFailure> {
         crate::class_macro::child_clear(

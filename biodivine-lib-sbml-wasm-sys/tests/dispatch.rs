@@ -87,7 +87,8 @@ fn every_class_of_the_manifest_is_exercised_by_dispatch() {
     );
     log(&format!(
         "dispatch: {} classes, {} fixture rows, {most_specific} resolve to themselves, \
-         {supertype_rows} supertype rows resolve to their most specific subtype",
+         {supertype_rows} rows resolve to another class (a supertype to its most specific \
+         subtype, a package view to its core class)",
         manifest.len(),
         DISPATCH_FIXTURES.len()
     ));
@@ -160,18 +161,26 @@ fn a_real_element_dispatches_to_its_typed_class() {
         !typed.is_undefined(),
         "a `<species>` element has a typed class"
     );
-    // The instance is the most specific class of the tag: `FbcSpecies`, the species view that
-    // carries the fbc attributes (the workbench upcasts to `Species` when it wants the base).
-    let method = js_sys::Reflect::get(&typed, &"getCharge".into()).ok();
-    assert!(
-        method.map(|it| it.is_function()).unwrap_or(false),
-        "the typed instance carries the `FbcSpecies` methods"
-    );
+    // The instance is the core `Species`, with the core accessors, even though the document
+    // declares fbc: `FbcSpecies` is a package view of every species, reached by its cast, and
+    // answering it would hide the compartment, the amounts and the flags.
+    let has = |name: &str| {
+        js_sys::Reflect::get(&typed, &name.into())
+            .ok()
+            .map(|it| it.is_function())
+            .unwrap_or(false)
+    };
+    assert!(has("getCompartment"), "the typed instance carries the core `Species` methods");
+    assert!(!has("getCharge"), "the typed instance is not the `FbcSpecies` view");
     // The identity surface agrees with the dispatch.
     assert_eq!(
         dispatch_class(&element.rust().unwrap()).as_deref(),
-        Some("FbcSpecies")
+        Some("Species")
     );
+    // The view stays one cast away.
+    let view = biodivine_lib_sbml_wasm_sys::generated::constraint::FbcSpecies::cast_from_super(&species)
+        .expect("a species of an fbc document casts to its fbc view");
+    assert!(view.get_charge().is_ok());
     assert!(species.is_element().expect("the identity check runs"));
     // `dispatch` wraps the same element the class the dispatch names.
     assert!(dispatch(&element.rust().unwrap()).is_some());

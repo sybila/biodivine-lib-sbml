@@ -9,9 +9,10 @@
 //! The generator emits one [`sbml_wasm_list!`] invocation per list element type; the invocations
 //! live in `src/generated/` beside the classes that return the lists.
 //!
-//! The list operations of the library panic on an index outside the list; the generated methods
-//! check the index first and fail with a [`ValueFailure`](crate::error::ValueFailure) instead, so
-//! no panic crosses the boundary.
+//! The list operations of the library panic on an index outside the list, and on a value that
+//! cannot be attached to it (one of another document, or an ancestor of the list); the generated
+//! methods check the index first and attach through the DOM's checked operations, failing with a
+//! [`ValueFailure`](crate::error::ValueFailure) instead, so no panic crosses the boundary.
 
 /// Writes one list class of the generated layer.
 ///
@@ -22,6 +23,10 @@
 #[macro_export]
 macro_rules! sbml_wasm_list {
     ($list:ident, $rust:ty, $js:ident) => {
+        #[doc = concat!(
+            "A `<listOf..>` container of `", stringify!($js), "` items, as a typed list: ",
+            "indexed reads, insertion, removal and iteration that fail instead of trapping."
+        )]
         #[wasm_bindgen::prelude::wasm_bindgen]
         pub struct $list {
             inner: Option<biodivine_lib_sbml::xml::XmlList<$rust>>,
@@ -42,15 +47,56 @@ macro_rules! sbml_wasm_list {
                     None => Err($crate::error::ValueFailure::freed(stringify!($list))),
                 }
             }
+
+            /// Places `value` before the item at `index`, or after every child of the list when
+            /// `index` is `None` (or the length of the list).
+            ///
+            /// The library's `XmlList::insert` panics when the value cannot be attached: it
+            /// belongs to another document, it is the list itself or one of its ancestors, or it
+            /// is the document root. A JavaScript caller reaches every one of those cases (a
+            /// handle kept across a re-parse belongs to the old document), so the attachment goes
+            /// through the DOM's checked operations and the refusal comes back as a
+            /// [`ValueFailure`](crate::error::ValueFailure), the way the Python layer's list does.
+            fn attach(
+                list: &biodivine_lib_sbml::xml::XmlList<$rust>,
+                index: Option<usize>,
+                value: $rust,
+            ) -> Result<(), $crate::error::ValueFailure> {
+                use biodivine_lib_sbml::xml::XmlWrapper;
+                if !<$rust as XmlWrapper>::is_list_item(value.xml_element()) {
+                    return Err($crate::error::ValueFailure::new(
+                        stringify!($list),
+                        None,
+                        "the value is not an item of this list",
+                    ));
+                }
+                let child = value.xml_element().element().node();
+                let parent = list.xml_element().element();
+                // The DOM moves the item relative to a sibling in one operation, including when
+                // both elements are already in this list.
+                match index.and_then(|index| list.get_checked(index)) {
+                    Some(sibling) => {
+                        parent.insert_before_checked(sibling.xml_element().element().node(), child)
+                    }
+                    None => parent.append_child_checked(child),
+                }
+                .map_err(|error| {
+                    $crate::error::ValueFailure::refused(stringify!($list), error)
+                })
+            }
+        }
+
+        impl $list {
+            /// Empties the handle, for a Rust caller: every later method fails instead of
+            /// trapping. It is not exported: JavaScript's `free()` is the one `wasm-bindgen`
+            /// generates, which releases the object.
+            pub fn free(&mut self) {
+                self.inner = None;
+            }
         }
 
         #[wasm_bindgen::prelude::wasm_bindgen]
         impl $list {
-            /// Empties the handle; every method of a freed list fails instead of trapping.
-            pub fn free(&mut self) {
-                self.inner = None;
-            }
-
             /// The number of items in the list.
             #[wasm_bindgen]
             pub fn length(&self) -> Result<u32, $crate::error::ValueFailure> {
@@ -90,8 +136,7 @@ macro_rules! sbml_wasm_list {
                         format!("index {index} is outside a list of {} item(s)", list.len()),
                     ));
                 }
-                list.insert(index as usize, value);
-                Ok(())
+                Self::attach(list, Some(index as usize), value)
             }
 
             /// Removes and returns the item at `index`.
@@ -117,8 +162,7 @@ macro_rules! sbml_wasm_list {
             #[wasm_bindgen]
             pub fn push(&self, value: &$js) -> Result<(), $crate::error::ValueFailure> {
                 let value = value.inner_typed()?;
-                self.this()?.push(value);
-                Ok(())
+                Self::attach(self.this()?, None, value)
             }
 
             /// Removes and returns the last item, or fails when the list is empty.

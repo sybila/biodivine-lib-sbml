@@ -56,13 +56,17 @@ impl MathNode {
     }
 }
 
-#[wasm_bindgen]
 impl MathNode {
-    /// Empties the handle; every method of a freed node throws instead of trapping.
+    /// Empties the handle, for a Rust caller: every later method fails with the
+    /// `SbmlFreedError` instead of trapping. It is not exported: JavaScript's `free()` is the
+    /// one `wasm-bindgen` generates, which releases the object.
     pub fn free(&mut self) {
         self.inner = None;
     }
+}
 
+#[wasm_bindgen]
+impl MathNode {
     /// Views an element as a formula node, or answers `null` when the element is outside the
     /// subset the library models (a `<math>` in another namespace, an element the subset does not
     /// declare).

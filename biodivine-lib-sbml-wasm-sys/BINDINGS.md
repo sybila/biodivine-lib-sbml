@@ -37,9 +37,11 @@ and the members this generator cannot express yet are listed by
 5. **Value types.** `SId`, `MetaId` and `SboTerm` cross as strings and are validated on
    the way in; an invalid value throws, with a message that explains the syntax. Numbers
    cross as JS `number` (a numeric string is accepted too), booleans as `boolean`.
-6. **Memory.** Rely on `wasm-bindgen`'s weak-ref finalisation (`--weak-refs`), and give
-   every class an explicit `free()`. A freed object does not trap: every method of a
-   freed object throws an `SbmlFreedError`.
+6. **Memory.** Rely on `wasm-bindgen`'s weak-ref finalisation (`--weak-refs`); every class has
+   the `free()` that `wasm-bindgen` generates, which releases the object. A use after `free()`
+   does not trap: `wasm-bindgen` throws an `Error` ("Attempt to use a moved value"). The Rust
+   side keeps an inherent `free()` that empties the handle, after which every method fails with
+   an `SbmlFreedError`; it is not exported, because a second `free` would shadow the releasing one.
 
 ## The hand-written special classes
 
