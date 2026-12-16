@@ -344,7 +344,9 @@ mod tests {
             .expect("The model has compartments.");
         let other =
             XmlElement::new_qualified(model.xml_element().document(), "model", NS_SBML_CORE);
+        // `Element::clone` copies the handle, so `other` is the node now in the document.
         doc.root().element().append_child(other.element().clone());
+        assert_eq!(other.parent().as_ref(), Some(doc.root()));
         let other = crate::core::Model::from(other);
         let before = doc.to_xml_string().unwrap();
 
@@ -368,10 +370,20 @@ mod tests {
         );
         assert_eq!(doc.to_xml_string().unwrap(), before);
 
-        // Moving is two steps: take the list out, then set it.
+        // Moving is two steps: take the list out, then set it. The list ends up under the second
+        // model of the document, which the serialized document shows.
         let taken = model.compartments().clear().expect("The list is there.");
+        assert!(taken.xml_element().parent().is_none());
         assert_eq!(other.compartments().set(taken.clone()), None);
-        assert_eq!(other.compartments().get(), Some(taken));
+        assert_eq!(other.compartments().get(), Some(taken.clone()));
         assert!(model.compartments().get().is_none());
+        assert_eq!(
+            taken.xml_element().parent().as_ref(),
+            Some(other.xml_element())
+        );
+        let after = doc.to_xml_string().unwrap();
+        let second_model = &after[after.rfind("<model").expect("Two models are written.")..];
+        assert!(second_model.contains("<listOfCompartments"), "{after}");
+        assert_eq!(after.matches("<listOfCompartments").count(), 1, "{after}");
     }
 }
