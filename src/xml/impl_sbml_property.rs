@@ -307,6 +307,91 @@ mod tests {
     };
     use crate::Sbml;
 
+    /// A Level 3 Version 1 document whose FBC content is bound to `fbc_url` under `prefix`, with
+    /// one objective whose `type` is written unprefixed when `unprefixed_type` is set.
+    fn fbc_document(fbc_url: &str, prefix: &str, unprefixed_type: bool) -> String {
+        let type_attribute = if unprefixed_type {
+            r#"type="maximize""#.to_string()
+        } else {
+            format!(r#"{prefix}:type="maximize""#)
+        };
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:{prefix}="{fbc_url}"
+                    {prefix}:required="false" level="3" version="1">
+                 <model id="m" {prefix}:strict="false">
+                   <{prefix}:listOfObjectives {prefix}:activeObjective="obj">
+                     <{prefix}:objective {prefix}:id="obj" {type_attribute}/>
+                   </{prefix}:listOfObjectives>
+                 </model>
+               </sbml>"#
+        )
+    }
+
+    const FBC_V1: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version1";
+    const FBC_V2: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version2";
+
+    /// The opening `<sbml ...>` tag of a serialised document: where a namespace declaration lands.
+    fn root_tag(document: &Sbml) -> String {
+        let xml = document.to_xml_string().expect("serialises");
+        let start = xml.find("<sbml").expect("an sbml element");
+        let end = start + xml[start..].find('>').expect("the tag closes");
+        xml[start..=end].to_string()
+    }
+
+    /// A clear removes the attribute a read sees, in the package version and under the prefix the
+    /// document binds, and declares nothing: on an FBC Version 1 document the attribute is under
+    /// the Version 1 URL, which the crate does not write with.
+    #[test]
+    fn a_clear_removes_the_attribute_of_the_bound_package_version() {
+        for (url, prefix) in [(FBC_V1, "fbc"), (FBC_V1, "flux"), (FBC_V2, "fbc")] {
+            let document =
+                Sbml::read_str(&fbc_document(url, prefix, false)).expect("well-formed document");
+            let model = document.model().get().expect("a model");
+            let root = root_tag(&document);
+            assert!(model.strict().is_set(), "{url} under {prefix}");
+
+            model.strict().clear().expect("the clear succeeds");
+            assert!(!model.strict().is_set(), "{url} under {prefix}");
+            let xml = document.to_xml_string().expect("serialises");
+            assert!(!xml.contains(":strict="), "{url} under {prefix}: {xml}");
+            assert_eq!(
+                root_tag(&document),
+                root,
+                "{url} under {prefix}: nothing declared"
+            );
+        }
+    }
+
+    /// The unprefixed spelling an FBC element may use for its own attribute is the one cleared.
+    #[test]
+    fn a_clear_removes_the_unprefixed_spelling_of_a_package_attribute() {
+        let document =
+            Sbml::read_str(&fbc_document(FBC_V1, "fbc", true)).expect("well-formed document");
+        let model = document.model().get().expect("a model");
+        let objective = model.objectives().get().expect("the list").get(0);
+        assert!(objective.bound_type().is_set());
+        objective.bound_type().clear().expect("the clear succeeds");
+        assert!(!objective.bound_type().is_set());
+        let xml = document.to_xml_string().expect("serialises");
+        assert!(!xml.contains("type="), "{xml}");
+    }
+
+    /// A clear of a package attribute on a document that does not bind the package has nothing to
+    /// remove: it succeeds and leaves the document byte-identical (no declaration is added).
+    #[test]
+    fn a_clear_of_an_unbound_package_changes_nothing() {
+        let document = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+                 <model id="m"/>
+               </sbml>"#,
+        )
+        .expect("well-formed document");
+        let model = document.model().get().expect("a model");
+        let before = document.to_xml_string().expect("serialises");
+        model.strict().clear().expect("the clear succeeds");
+        assert_eq!(document.to_xml_string().expect("serialises"), before);
+    }
+
     /// An optional property reads, clears and rewrites the attribute behind it: `is_set`, `get`,
     /// `get_raw`, `set_some` and `set_raw` on one attribute of a real model.
     #[test]

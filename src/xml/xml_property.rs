@@ -133,14 +133,26 @@ pub trait XmlProperty<T: XmlPropertyType>: Sized {
 
     /// Remove the underlying XML attribute completely.
     ///
+    /// The attribute removed is the one the readers ([XmlProperty::is_set],
+    /// [XmlProperty::get_checked], [XmlProperty::get_raw]) see: the name is resolved the way a
+    /// read resolves it, so a package attribute is found in the package version and under the
+    /// prefix the document binds, and the call declares nothing. A name that does not resolve
+    /// (a package the document does not bind) names an attribute the element cannot carry, so
+    /// there is nothing to remove and the call succeeds without a change.
+    ///
     /// # Document validity
     ///
     /// This function can make the underlying property *invalid* if a missing attribute
     /// does not map to any valid property value.
     fn clear(&self) -> Result<(), String> {
         let element = self.element();
-        let name = self.qualified_name(true)?;
-        element.element().remove_attribute(&name);
+        // Not `qualified_name(true)`: the written name of a package attribute is in the version
+        // of the package this crate writes, and resolving it declares that version on `<sbml>`.
+        // On a document bound to another version (FBC Version 1, say) that removed nothing and
+        // added a second declaration of the package.
+        if let Ok(name) = self.qualified_name(false) {
+            element.element().remove_attribute(&name);
+        }
         Ok(())
     }
 
