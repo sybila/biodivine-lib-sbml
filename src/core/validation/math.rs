@@ -579,8 +579,14 @@ impl Math {
         for apply in apply_elements {
             let children = apply.child_elements();
             if children.is_empty() {
-                let message = "No operator specified in <apply>.".to_string();
-                issues.push(SbmlIssue::new("10218", &apply, message));
+                // An `<apply>` with no child carries no operator, and this rule is about the
+                // number of arguments supplied *to an operator*: with no operator there is no
+                // "appropriate number of arguments" to violate, so the rule has nothing to say
+                // about it. The suite agrees - its only documents with an empty `<apply/>` are
+                // function definitions whose body is therefore neither Boolean nor numeric, which
+                // 20305 reports, and they list no 10218 - and libSBML reports none either. An
+                // empty `<apply/>` is still a malformed formula; it is simply not this rule's
+                // report to make.
                 continue;
             }
             let operator = children[0].tag_name();
@@ -627,13 +633,35 @@ impl Math {
         for e in piecewise_elements {
             // Explicitly handle the piecewise operator that is technically n-ary, but must
             // have at least one child.
-            let arg_count = e.child_elements().len();
-            if arg_count < 1 {
+            let children = e.child_elements();
+            if children.is_empty() {
                 let message = format!(
-                    "Invalid number ({arg_count}) of arguments for the operator <piecewise>. \
-                        The operator <piecewise> must contain at least one <piece> or <otherwise> element."
+                    "Invalid number ({}) of arguments for the operator <piecewise>. \
+                        The operator <piecewise> must contain at least one <piece> or <otherwise> element.",
+                    children.len()
                 );
                 issues.push(SbmlIssue::new("10218", &e, message));
+                continue;
+            }
+
+            // A `<piece>` supplies exactly two arguments: the condition and the value. The suite
+            // reports a malformed piece once per `<piecewise>` - 10218-fail-02-10 holds two
+            // malformed pieces and its expectation file lists a single 10218 - so the first
+            // malformed piece of a piecewise is the one reported, and the reading the suite's
+            // documents support. libSBML goes further and reports an argument-count violation at
+            // most once per document; that multiplicity is libSBML's own and is not reproduced
+            // here, but no suite document reaches it.
+            if let Some(bad) = children
+                .iter()
+                .find(|child| child.tag_name() == "piece" && child.child_elements().len() != 2)
+            {
+                let arg_count = bad.child_elements().len();
+                let message = format!(
+                    "Invalid number ({arg_count}) of arguments for the operator <piece>. \
+                        The operator <piece> must contain exactly two elements, the condition \
+                        and the value."
+                );
+                issues.push(SbmlIssue::new("10218", bad, message));
             }
         }
     }

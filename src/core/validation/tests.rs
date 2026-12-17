@@ -66,6 +66,58 @@ fn a_logbase_is_not_an_argument_of_log() {
     }
 }
 
+/// A `<piece>` supplies exactly two arguments, the condition and the value (rule 10218). The
+/// suite reports a malformed piece once per `<piecewise>`: 10218-fail-02-10 holds two malformed
+/// pieces and lists a single 10218, so the first malformed piece of a piecewise is the report.
+#[test]
+fn a_piece_supplies_two_arguments() {
+    let piecewise = |pieces: &str| {
+        initial_value(&format!(
+            "<piecewise>{pieces}<otherwise><cn>0</cn></otherwise></piecewise>"
+        ))
+    };
+    // A well-formed piece carries a value and a Boolean condition: two children, no report.
+    let issues = validate(&piecewise("<piece><cn>1</cn><true/></piece>"));
+    assert_eq!(
+        issues.iter().filter(|it| it.rule() == "10218").count(),
+        0,
+        "{issues:?}"
+    );
+    // One child and three children each break the rule, once apiece.
+    for piece in [
+        "<piece><cn>1</cn></piece>",
+        "<piece><cn>1</cn><true/><cn>0</cn></piece>",
+    ] {
+        let issues = validate(&piecewise(piece));
+        assert_eq!(
+            issues.iter().filter(|it| it.rule() == "10218").count(),
+            1,
+            "{piece}: {issues:?}"
+        );
+    }
+    // Two malformed pieces in one piecewise are reported once.
+    let issues = validate(&piecewise(
+        "<piece><cn>1</cn></piece><piece><true/></piece>",
+    ));
+    assert_eq!(
+        issues.iter().filter(|it| it.rule() == "10218").count(),
+        1,
+        "{issues:?}"
+    );
+}
+
+/// An `<apply>` with no child carries no operator, and rule 10218 is about the number of
+/// arguments supplied to an operator, so an empty `<apply/>` is not this rule's report.
+#[test]
+fn an_empty_apply_is_not_an_argument_count_violation() {
+    let issues = validate(&initial_value("<apply/>"));
+    assert_eq!(
+        issues.iter().filter(|it| it.rule() == "10218").count(),
+        0,
+        "{issues:?}"
+    );
+}
+
 /// Rule 10225 reads the species a `rateOf` names and the compartment of that species, and neither
 /// of them is the object whose type check guards the read.
 #[test]
