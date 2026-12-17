@@ -62,7 +62,14 @@ helpers of `test_support`. The user-facing `Sbml::validate` and `Sbml::validate_
 **recommended** profile, which leaves out the seven undeclared-unit ids of
 `RECOMMENDED_EXCLUDED_RULES` in `src/validation/profile.rs`; none of the seven is checked yet, so
 the corpus reports are identical under the two profiles today, and a rule that joins the table
-with one of those ids must be compared by a tool that asks for the complete profile.
+with one of those ids must be compared by a tool that asks for the complete profile. The seven are
+adjudicated `#` lines in the comparison file (20511, 20512, 20513, 20518, 20616, 20702, 21174):
+the specification states them unconditionally and a working spec-faithful check exists, but the
+reference implementation suppresses them on core errors and duplicates them per submodel
+instantiation, so a spec-faithful check cannot agree with the suite's expectations; the reason is
+recorded in the module documentation of `crate::validation` ("Recorded rules that are not emitted:
+the undeclared-unit family") and the check is preserved outside the tree for a possible future
+maintainer decision.
 
 The ids that are emitted but not compared (the `partial` state) are the `layout` ids
 `layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
