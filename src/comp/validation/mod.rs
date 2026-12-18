@@ -310,7 +310,9 @@ fn document_model_identifier(element: &XmlElement) -> Option<(String, &'static s
     {
         element.get_attribute("id").map(|it| (it, "model"))
     } else if tag.as_str() == "modelDefinition" && is_package_element(element, NS_COMP.0) {
-        element.get_attribute("id").map(|it| (it, "modelDefinition"))
+        element
+            .get_attribute("id")
+            .map(|it| (it, "modelDefinition"))
     } else if tag.as_str() == "externalModelDefinition" && is_package_element(element, NS_COMP.0) {
         comp_attribute(element, "id").map(|it| (it, "externalModelDefinition"))
     } else {
@@ -321,13 +323,10 @@ fn document_model_identifier(element: &XmlElement) -> Option<(String, &'static s
 /// The value of the unprefixed attribute `local` of `element`, if it carries one. A core attribute
 /// is in no namespace: an unprefixed attribute never inherits the document's default one.
 fn unprefixed_attribute(element: &XmlElement, local: &str) -> Option<String> {
-    element
-        .attributes()
-        .into_iter()
-        .find_map(|(key, value)| {
-            (key.local_name_str() == local && key.namespace().is_none())
-                .then(|| value.as_str().to_string())
-        })
+    element.attributes().into_iter().find_map(|(key, value)| {
+        (key.local_name_str() == local && key.namespace().is_none())
+            .then(|| value.as_str().to_string())
+    })
 }
 
 /// One model-shaped scope of the document: a `<model>` or a `<comp:modelDefinition>`.
@@ -698,7 +697,11 @@ impl CompCollection {
                         name_of(first),
                         name_of(second)
                     );
-                    issues.push(SbmlIssue::new("comp-20617", &self.scopes[first].element, message));
+                    issues.push(SbmlIssue::new(
+                        "comp-20617",
+                        &self.scopes[first].element,
+                        message,
+                    ));
                 }
             }
         }
@@ -2442,10 +2445,7 @@ mod tests {
             r#"<comp:modelDefinition id="md"/>"#,
         );
         let reported = comp_issues(&document);
-        assert!(
-            reported.contains(&"comp-10301".to_string()),
-            "{reported:?}"
-        );
+        assert!(reported.contains(&"comp-10301".to_string()), "{reported:?}");
 
         // The same document with a distinct submodel identifier is fine.
         let document = definitions_document(
@@ -2722,7 +2722,10 @@ mod tests {
         );
         let reported = comp_issues(&document);
         for rule in ["comp-21004", "comp-21005", "comp-21006"] {
-            assert!(!reported.contains(&rule.to_string()), "{rule}: {reported:?}");
+            assert!(
+                !reported.contains(&rule.to_string()),
+                "{rule}: {reported:?}"
+            );
         }
     }
 
@@ -2922,7 +2925,10 @@ mod tests {
             "comp-21011",
             "comp-21105",
         ] {
-            assert!(!reported.contains(&rule.to_string()), "{rule}: {reported:?}");
+            assert!(
+                !reported.contains(&rule.to_string()),
+                "{rule}: {reported:?}"
+            );
         }
     }
 
@@ -2932,19 +2938,18 @@ mod tests {
     /// comp-20805's.
     #[test]
     fn the_missing_identifier_of_a_port_is_reported_under_its_versions_rule() {
-        let document = sbml_document(r#"<comp:listOfPorts><comp:port comp:idRef="c"/></comp:listOfPorts>"#);
+        let document =
+            sbml_document(r#"<comp:listOfPorts><comp:port comp:idRef="c"/></comp:listOfPorts>"#);
         assert!(
             comp_issues(&document).contains(&"comp-20803".to_string()),
             "{:?}",
             comp_issues(&document)
         );
 
-        let document = v2_document(r#"<comp:listOfPorts><comp:port comp:idRef="c"/></comp:listOfPorts>"#);
+        let document =
+            v2_document(r#"<comp:listOfPorts><comp:port comp:idRef="c"/></comp:listOfPorts>"#);
         let reported = comp_issues(&document);
-        assert!(
-            reported.contains(&"comp-20805".to_string()),
-            "{reported:?}"
-        );
+        assert!(reported.contains(&"comp-20805".to_string()), "{reported:?}");
         assert!(
             !reported.contains(&"comp-20803".to_string()),
             "the Version 2 text of comp-20803 does not state the identifier requirement: \
