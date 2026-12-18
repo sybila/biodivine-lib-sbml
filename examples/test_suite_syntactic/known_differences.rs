@@ -446,4 +446,14 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         reason: "Rule 21173 is stated by Level 3 Version 2 alone, and the check applies only to the version whose text states it; the suite expects the rule on this Level 3 Version 1 document at Warning severity (the reference implementation reports a rule of another version as a warning, which the rule table's one severity per id cannot express). The expectation lists 21173 and libSBML's own shadowing warning 81121; the crate reports neither, by design.",
         documents: &["21173/21173-fail-01-04-sev1-l3v1.xml"],
     },
+    KnownDifferenceGroup {
+        rule: "comp-20617",
+        direction: DifferenceDirection::Missed,
+        reason: "The cycle of these documents runs through an external model: the document's submodel references a `<comp:externalModelDefinition>`, whose `comp:source` names a second document the crate never opens, and the chain back to the original model is stated in that document. The check reports nothing it cannot establish from the document it was given (task brief 3.4); the expectation file, produced by a reference implementation that resolves the external file, lists comp-20617.",
+        documents: &[
+            "comp-20617/comp-20617-fail-01-03-sev2-l3v1.xml",
+            "comp-20617/comp-20617-fail-01-04-sev2-l3v1.xml",
+            "comp-20617/comp-20617-fail-01-05-sev2-l3v1.xml",
+        ],
+    },
 ];
