@@ -130,11 +130,13 @@ long validation are written down on [the design page](crate::documentation::desi
   computes a steady state or a trajectory.
 * **It does not implement every rule of the standard.** Of the `validation` rules it can report
   the ones [`rule_coverage`] lists as `implemented`, for the core and for ten packages, and that
-  page counts them and names the gaps. The standard's `consistency` and `modeling` rules are not
-  checked yet; every rule of the table states its [`RuleCategory`](crate::RuleCategory) - the
-  standard's kind, or `Diagnostic` for a lint - and a `ValidationProfile` filters a run by those
-  categories and by rule ids, so the two kinds join the report as their stages land. The lints
-  this library raises on its own initiative are reported with a different
+  page counts them and names the gaps. The standard's `consistency` and `modeling` rules join the
+  report as the stages of the rule-coverage programme land - the SBO-branch, unit-consistency and
+  declared-unit families are reported, and the recorded ids name their reasons on the
+  [validation page](crate::documentation::validation); every rule of the table states its
+  [`RuleCategory`](crate::RuleCategory) - the standard's kind, or `Diagnostic` for a lint - and a
+  [`ValidationProfile`](crate::ValidationProfile) filters a run by those categories and by rule
+  ids. The lints this library raises on its own initiative are reported with a different
   [`RuleKind`](crate::RuleKind) and never take part in a comparison against the standard.
 * **It does not model the Rendering and Spatial Processes packages with typed objects.** Their
   elements are readable and editable through the raw XML layer and the general structural rules apply

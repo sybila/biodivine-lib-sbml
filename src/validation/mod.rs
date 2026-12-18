@@ -66,14 +66,17 @@
 //!    does not type, so the content of that package was not validated. A document that uses several
 //!    such packages gets one issue naming all of them.
 //!  * `partially-checked-level` (`Info`, one per document): the document declares a Level 2
-//!    version, which the crate models but checks against only part of its rules, so a report
-//!    without errors says less than it does for Level 3.
+//!    version, which the crate models and checks against the rules of its appendices; a report
+//!    without errors still leaves the recorded and excluded rules, the XML schema as a whole and -
+//!    at Version 1 - the rules the revision states inline in its main document open, and the note
+//!    says so.
 //!
 //! The last three exist for the same reason and are independent: a document of a modelled level can
 //! carry an unmodelled package, a document of an unmodelled level carries nothing the crate can
-//! check at all, and a Level 2 document is checked against a small part of its rules. Without them,
-//! "no issues" would mean "not checked" for a whole class of documents. The rest of the report is a
-//! verdict on what *was* checked.
+//! check at all, and a Level 2 document is checked against the rules of its appendices but not
+//! against the recorded and excluded ids, the schema as a whole, or - at Version 1 - the inline-
+//! stated rules. Without them, "no issues" would mean "not checked" for a whole class of
+//! documents. The rest of the report is a verdict on what *was* checked.
 //!
 //! ## Recorded rules that are not emitted: the undeclared-unit family
 //!

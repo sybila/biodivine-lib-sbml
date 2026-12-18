@@ -51,7 +51,8 @@ what they find:
    `unmodelled-level` (a published level and version this crate does not model, so its content was
    read but not interpreted), `unmodelled-package` (a package this crate does not type, so its
    content was not validated) and `partially-checked-level` (a Level 2 version, which the crate
-   models but checks against only part of its rules). A lint is a [`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint), so it is never compared with
+   models and checks against the rules of its appendices; the note names what a report without
+   errors still leaves open). A lint is a [`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint), so it is never compared with
    the expectation files of the test suite.
 3. **The walk of the object model**, which visits every object whose own element is type-consistent.
    The guard described below decides per object what happens to the others.

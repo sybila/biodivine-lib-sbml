@@ -116,7 +116,9 @@ Simulation and conversion between SBML levels are outside the library's scope.
 - **Core.** The [`core` module](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/core/index.html)
   provides typed access to compartments, species, reactions, parameters, rules and events.
   It covers Level 3 Versions 1 and 2 and Level 2 Versions 1–5. Level 2 documents are checked
-  against only part of their rules and carry a `partially-checked-level` note saying so. Level 1
+  against the rules of their appendices - every machine-readable rule the Level 2 appendices state
+  is implemented, recorded with its reason, or excluded from the programme - and carry a
+  `partially-checked-level` note saying what a report without errors still leaves open. Level 1
   documents open as XML and produce an `unmodelled-level` diagnostic.
 - **Formulas.** Use [`math::MathNode`](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/math/enum.MathNode.html)
   to traverse, build and edit the MathML expressions SBML uses in kinetic laws and other formulas.
@@ -144,9 +146,9 @@ means the checks that ran found no issues. Coverage varies by level, version and
 `spec-coverage/rules.csv` and 9 are not. Every rule of the rule table also states its
 *category* — the standard's `validation`, `consistency` or `modeling` kind, or `diagnostic` for
 this library's own lints — and a validation run filters by a `ValidationProfile` over those
-categories and rule ids. Some of the standard's `consistency` and `modeling`
-rules are checked (`comp-20711` is the first consistency rule the crate reports); the rest join the
-report as the coverage stages land, and the profile is what decides which of them a report carries. See [rule coverage](docs/design/rule-coverage.md) for
+categories and rule ids. The standard's `consistency` and `modeling`
+rules join the report as the coverage stages land - the SBO-branch, unit-consistency and
+declared-unit families are reported - and the profile is what decides which of them a report carries. See [rule coverage](docs/design/rule-coverage.md) for
 individual rule IDs, partial checks and gaps.
 
 By default (`Sbml::validate` and `Sbml::validate_with`) a run reports the *recommended* profile:
@@ -182,10 +184,10 @@ core rule `10205`.
 ## Roadmap
 
 - **High priority** — Python bindings with PyO3 (in progress) and Rendering support.
-- **Medium priority** — WebAssembly and JavaScript bindings, Extended MathML and
-  `consistency` checks (the category and profile mechanism for them has landed).
-- **Low priority** — Spatial Processes, `modeling` checks (the mechanism covers them), Level 1
-  support and automated migration between SBML levels.
+- **Medium priority** — WebAssembly and JavaScript bindings, Extended MathML.
+- **Low priority** — Spatial Processes, Level 1 support and automated migration between SBML
+  levels. (The `consistency` and `modeling` rule families have landed; the category and profile
+  mechanism filters them.)
 
 ## Project documentation
 

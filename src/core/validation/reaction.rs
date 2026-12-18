@@ -367,7 +367,7 @@ fn apply_rule_21122(kinetic_law: &KineticLaw, issues: &mut Vec<SbmlIssue>) {
     }
 }
 
-/// The `constant` attribute on a [LocalParameter](crate::core::LocalParameter) local to a
+/// The `constant` attribute on a [LocalParameter] local to a
 /// [KineticLaw] cannot have a value other than true: the values of the parameters local to a
 /// kinetic law cannot be changed, and therefore they are always constant. The rule is stated
 /// by Level 2 Versions 2 to 5 (the Version 5 appendix states the Version 2 text with the word
