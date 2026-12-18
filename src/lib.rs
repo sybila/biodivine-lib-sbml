@@ -19,10 +19,11 @@
 //!  * Validation of the specification rules this crate implements - the numbered rules of the SBML
 //!    specification, as distinct from this library's own lints - under the specification's own rule
 //!    ids. [Rule coverage](documentation::rule_coverage) counts the rules that are checked and names
-//!    the gaps. Only rules of kind `validation` are checked; the standard's `consistency` and
-//!    `modeling` rules are not, and neither is a rule the page lists as missing. A document that
-//!    declares `render` or `spatial` is reported once with the `unmodelled-package` lint, because
-//!    this crate types neither of them.
+//!    the gaps. The `consistency` and `modeling` families join the report as the stages of the
+//!    rule-coverage programme land - the SBO-branch, unit-consistency and declared-unit families
+//!    are reported - and a `ValidationProfile` filters a run by the rule categories and ids; a rule
+//!    the page lists as missing is not checked. A document that declares `render` or `spatial` is
+//!    reported once with the `unmodelled-package` lint, because this crate types neither of them.
 //!  * Editing of invalid documents: a document that breaks a rule still reads, and can be repaired.
 //!  * The raw XML of every object, through [biodivine_lib_xml_dom] and the [xml] layer: `notes`,
 //!    `annotation` and anything this crate does not type are reachable as elements.
