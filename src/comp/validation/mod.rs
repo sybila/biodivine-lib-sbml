@@ -529,13 +529,18 @@ impl CompCollection {
             .is_some_and(|it| is_package_namespace_of(it.uri(), NS_COMP.0));
         let scope = &mut self.scopes[index];
         if is_core {
-            let id = unprefixed_attribute(element, "id");
-            if let Some(id) = &id {
-                if self.package_declared && classes.core.contains(&tag.as_str()) {
-                    Self::register_identifier(scope, id, &tag, false, element, issues);
-                }
-                if tag.as_str() == "parameter" {
-                    scope.parameters.insert(id.clone());
+            // The attribute read is gated on what the element can contribute: a document without
+            // the package needs nothing but the parameters of the scope, and a large model of a
+            // document that does not use the package holds many elements the rules never name.
+            let contributes = self.package_declared && classes.core.contains(&tag.as_str());
+            if contributes || tag.as_str() == "parameter" {
+                if let Some(id) = unprefixed_attribute(element, "id") {
+                    if contributes {
+                        Self::register_identifier(scope, &id, &tag, false, element, issues);
+                    }
+                    if tag.as_str() == "parameter" {
+                        scope.parameters.insert(id);
+                    }
                 }
             }
         }
