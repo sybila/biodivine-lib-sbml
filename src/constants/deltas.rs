@@ -406,7 +406,20 @@ pub(crate) static ALLOWED_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
         // be taken back out of: this row states that, so that a Version 1 document that writes a
         // `<listOfSpeciesTypes>` is reported as an unknown child exactly as it was before the
         // package was typed.
-        NameDelta { versions: L2_V1, added: &[], removed: &["listOfSpeciesTypes"] },
+        NameDelta {
+            versions: L2_V1,
+            added: &[],
+            removed: &[
+                "listOfSpeciesTypes",
+                // Initial assignments and constraints are Level 2 Version 2 additions: the
+                // Version 1 content model has neither (the suite's documents of the shape -
+                // `10102-fail-01-12-sev2-l2v1` and `10102-fail-01-15-sev2-l2v1` - expect the
+                // unknown-child report), and the base row carries them because Version 2 and
+                // later, and Level 3, have them.
+                "listOfInitialAssignments",
+                "listOfConstraints",
+            ],
+        },
         // Level 2 Version 2 added the species and compartment types. `listOfSpeciesTypes` is the
         // species-type list, and it is already in the base row (see above); only the compartment
         // list is left to add.

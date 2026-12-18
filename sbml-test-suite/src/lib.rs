@@ -195,8 +195,8 @@ impl CorpusDocument {
 /// The SBML levels the harness does not read, each with the reason it is left out.
 ///
 /// The suite names every document with the level and version it is for, and the harness reads
-/// Level 3 Version 2 always, Level 3 Version 1 and the Level 2 versions W9 has landed (Versions 5,
-/// 4, 3 and 2 so far) with `all_versions`; every other level appears here, with the reason. A run prints these entries, so a reader of its report cannot
+/// Level 3 Version 2 always, Level 3 Version 1 and the Level 2 versions W9 has landed (all five)
+/// with `all_versions`; every other level appears here, with the reason. A run prints these entries, so a reader of its report cannot
 /// mistake the corpus coverage for the whole syntactic suite.
 pub fn unread_levels() -> Vec<(&'static str, &'static str)> {
     vec![
@@ -208,12 +208,6 @@ pub fn unread_levels() -> Vec<(&'static str, &'static str)> {
         (
             "Level 1 Version 2",
             "the library does not model that level yet (see the row above)",
-        ),
-        (
-            "Level 2 Version 1",
-            "the library models that level, but the comparison of its half and the dispositions of \
-             the classes it reports are the next step; reading it without them would turn the \
-             filtered gate red",
         ),
     ]
 }
@@ -228,14 +222,15 @@ fn is_read_level(test_name: &str, all_versions: bool) -> bool {
             || test_name.contains("l2v5")
             || test_name.contains("l2v4")
             || test_name.contains("l2v3")
-            || test_name.contains("l2v2"))
+            || test_name.contains("l2v2")
+            || test_name.contains("l2v1"))
 }
 
 /// Enumerate the documents of the syntactic test suite that the harness reads.
 ///
 /// The corpus is a directory per rule, each containing one XML document per test case. The `l3v2`
-/// documents are read always, and the `l3v1` and the landed Level 2 version documents (`l2v5`,
-/// `l2v4`, `l2v3`, `l2v2`, ...) with `all_versions`. The documents are read **as they are** - the version a
+/// documents are read always, and the `l3v1` and the five Level 2 version documents with
+/// `all_versions`. The documents are read **as they are** - the version a
 /// document declares is the version it is validated as, and it is compared against its own
 /// expectation file, which is what makes the
 /// suite's `l3v1` half part of the gate rather than a dump. The remaining documents (other SBML

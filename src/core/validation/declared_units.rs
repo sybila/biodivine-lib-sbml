@@ -82,11 +82,16 @@
 //! * `20217` to `20221` are stated for Level 3 Versions 1 and 2 only;
 //! * `20233` is stated for Level 3 Version 2 only - a Version 1 document reports nothing under it
 //!   (pinned by a test);
-//! * `20507` to `20509` and `20608` are stated for Level 2 Versions 2 to 5 and Level 3 Versions 1
-//!   and 2. The Level 2 Version 1 documents of the suite (for example
-//!   `20507-fail-01-01-sev2-l2v1`) expect reports the Version 1 specification states no rule for -
-//!   the Version 1 text is absent from the coverage matrix, and a rule applies only where its text
-//!   states it - so the checks stay silent there and Level 2 Version 1 stays W9's adjudication.
+//! * `20507` to `20509` and `20608` are stated for Level 2 Versions 1 to 5 and Level 3 Versions 1
+//!   and 2. The Version 1 specification states no numbered rule of these (the coverage matrix
+//!   holds no Version 1 row), but its prose states the requirements - the compartment-units
+//!   section: the units of the compartment size must agree with the number of spatial dimensions;
+//!   the species-units section: the substance units must be a variant of mole or item - and the
+//!   suite's Version 1 fail documents expect the reports, so W9 adjudicated the missing rows in
+//!   favour of the prose and the suite (the numbering is a Version 2 artifact, as the `10801`
+//!   precedent shows). The Version 1 text is narrower than the Version 2 one for `20608`, and the
+//!   suite's Version 1 documents do not tell the readings apart; the check keeps the Level 2
+//!   target table, the reports-less side of the two.
 //!
 //! The severities and the categories of the ten rows are the suite's: `Warning` and
 //! [`crate::RuleCategory::Modeling`] (the newest Level 3 kind of every
@@ -356,8 +361,8 @@ pub(crate) fn check_declared_units(
     }
 
     // The compartments and the species: `20507` to `20509` and `20608` are stated for Level 2
-    // Versions 2 to 5 and both Level 3 versions; the Version 1 documents stay silent (the module
-    // documentation).
+    // Versions 1 to 5 (the Version 1 prose states the requirements; the module documentation
+    // names the adjudication) and both Level 3 versions.
     if applies_to_level(level_version) {
         if let Some(compartments) = model.compartments().get() {
             for compartment in compartments.iter() {
@@ -377,7 +382,8 @@ pub(crate) fn check_declared_units(
 fn applies_to_level(level_version: LevelVersion) -> bool {
     matches!(
         level_version,
-        LevelVersion::L2V2
+        LevelVersion::L2V1
+            | LevelVersion::L2V2
             | LevelVersion::L2V3
             | LevelVersion::L2V4
             | LevelVersion::L2V5
@@ -523,7 +529,11 @@ fn check_species(
 fn level_version_matches_l2(level_version: LevelVersion) -> bool {
     matches!(
         level_version,
-        LevelVersion::L2V2 | LevelVersion::L2V3 | LevelVersion::L2V4 | LevelVersion::L2V5
+        LevelVersion::L2V1
+            | LevelVersion::L2V2
+            | LevelVersion::L2V3
+            | LevelVersion::L2V4
+            | LevelVersion::L2V5
     )
 }
 
@@ -744,7 +754,13 @@ mod tests {
 
     /// A Level 2 document of the given version.
     fn l2(version: &str, body: &str) -> String {
-        let namespace = format!("http://www.sbml.org/sbml/level2/version{version}");
+        // Level 2 Version 1's namespace carries no version suffix (the one without a suffix is
+        // the Version 1 namespace; `version1` is not a published namespace and 20101 reports it).
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
         format!(
             r#"<sbml xmlns="{namespace}" level="2" version="{version}"><model>{body}</model></sbml>"#
         )
@@ -1269,21 +1285,29 @@ mod tests {
         }
     }
 
-    /// The Level 2 Version 1 documents stay silent: the Version 1 specification states no text
-    /// for these rules (the coverage matrix holds no Version 1 row), and a rule applies only
-    /// where its text states it. W9 owns the adjudication of the suite's Version 1 documents.
+    /// The Level 2 Version 1 documents are checked with the Level 2 reading: the Version 1
+    /// specification states the requirements in its prose (the compartment-units and
+    /// species-units sections: the units of the compartment size must agree with the number of
+    /// spatial dimensions, and the substance units must be a variant of mole or item), the suite's
+    /// Version 1 fail documents expect the reports (`20507-fail-01-01-sev2-l2v1` and the
+    /// `20608-fail-01-01-sev2-l2v1` shape), and W9 adjudicated the coverage matrix's missing
+    /// Version 1 rows in favour of the prose and the suite (the numbering is a Version 2 artifact,
+    /// as the 10801 precedent shows). The Version 1 text is narrower than the Version 2 one for
+    /// `20608` ("a variant of mole or item units", no gram or dimensionless), and the suite's
+    /// Version 1 documents do not tell the two readings apart; the check keeps the Level 2 target
+    /// table, the reports-less side of the two.
     #[test]
-    fn the_level_2_version_1_documents_stay_silent() {
+    fn the_level_2_version_1_documents_are_checked_with_the_level_2_reading() {
         let document = l2_with_compartment("1", &compartment("1", "area"), "");
         assert!(
-            !reports(&document, "20507"),
-            "the Version 1 compartment is silent: {:?}",
+            reports(&document, "20507"),
+            "the Version 1 compartment is reported: {:?}",
             rule_ids(&document)
         );
         let species = l2_with_species("1", Some("time"), "");
         assert!(
-            !reports(&species, "20608"),
-            "the Version 1 species is silent: {:?}",
+            reports(&species, "20608"),
+            "the Version 1 species is reported: {:?}",
             rule_ids(&species)
         );
     }

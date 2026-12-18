@@ -100,9 +100,6 @@ fn species_flag_map(model: &Model) -> HashMap<SId, SpeciesFlags> {
 /// however many references or rules name it. A modifier reference names a different class, and
 /// the rule text says "referenced by a SpeciesReference object".
 pub(crate) fn apply_rule_20610(model: &Model, issues: &mut Vec<SbmlIssue>) {
-    if is_level_2_version_1(model.xml_element()) {
-        return;
-    }
     // The species a species reference of the model names: the reactants and the products of the
     // model's own reactions.
     let mut referenced: HashSet<SId> = HashSet::new();
@@ -158,9 +155,6 @@ pub(crate) fn apply_rule_20610(model: &Model, issues: &mut Vec<SbmlIssue>) {
 /// documents state it. A reference to an identifier no species carries is rule `21111`'s report
 /// and stays silent here (task brief 3.5).
 pub(crate) fn apply_rule_20611(model: &Model, issues: &mut Vec<SbmlIssue>) {
-    if is_level_2_version_1(model.xml_element()) {
-        return;
-    }
     let Some(reactions) = model.reactions().get() else {
         return;
     };
@@ -288,9 +282,6 @@ pub(crate) fn apply_rule_21121(
     index: &ModelIndex,
     issues: &mut Vec<SbmlIssue>,
 ) {
-    if is_level_2_version_1(reaction.xml_element()) {
-        return;
-    }
     // The identifiers the reaction declares: its own reactants, products and modifiers.
     let mut declared: HashSet<String> = HashSet::new();
     for list in [reaction.reactants().get(), reaction.products().get()]

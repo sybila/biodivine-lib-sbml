@@ -99,9 +99,16 @@ const L2_V2_PLUS: &[LevelVersion] = &[
     LevelVersion::L2V5,
 ];
 
+/// Level 2 Versions 1 to 3 - the versions whose suite documents state the Error severity of the
+/// `105xx` family (Version 4 turned the family into Warnings, which the rows already carry).
+/// Version 1 states no numbered rule (the coverage matrix holds no Version 1 row), but the
+/// Version 1 prose states the unit requirements and the suite's Version 1 documents pin the
+/// severity - W9 adjudicated the missing rows in favour of the prose and the suite, as it did
+/// for the checks themselves.
+const L2_V1_TO_V3: &[LevelVersion] = &[LevelVersion::L2V1, LevelVersion::L2V2, LevelVersion::L2V3];
+
 /// Level 2 Versions 2 and 3 - the versions whose suite documents state the Error severity of the
-/// `105xx`/`107xx` family (Version 4 turned the family into Warnings, which the rows already
-/// carry).
+/// `107xx` family (Version 4 turned the family into Warnings, which the rows already carry).
 const L2_V2_V3: &[LevelVersion] = &[LevelVersion::L2V2, LevelVersion::L2V3];
 
 /// Level 2 Version 3 alone - the first version whose text states `10561` to `10563` and
@@ -135,6 +142,9 @@ pub(crate) static SEVERITY_EXCEPTIONS: &[SeverityException] = &[
     // validity rule.
     SeverityException::severity("10212", L2_V1, SbmlIssueSeverity::Warning),
     SeverityException::category("10212", L2_ALL, RuleCategory::Validation),
+    // 10218 (the malformed-MathML rule): the suite's Version 1 documents state it as a Warning
+    // (the rows carry the Level 3 Error), as they state 10209-10213 at Version 1.
+    SeverityException::severity("10218", L2_V1, SbmlIssueSeverity::Warning),
     // The unit-consistency family (`105xx`): validation rules of the Level 2 appendices, Errors
     // of Level 2 Versions 2 and 3, Warnings from Version 4 on (the rows carry the Level 3
     // values: Consistency, Warning). `10561` to `10563` state no Version 2 text, so their
@@ -143,29 +153,29 @@ pub(crate) static SEVERITY_EXCEPTIONS: &[SeverityException] = &[
     // Version 2 and later), and the suite's Version 1 expectations of them are known
     // differences rather than exceptions.
     SeverityException::severity("10501", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10501", L2_V2_PLUS, RuleCategory::Validation),
-    SeverityException::severity("10511", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10511", L2_V2_PLUS, RuleCategory::Validation),
-    SeverityException::severity("10512", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10512", L2_V2_PLUS, RuleCategory::Validation),
-    SeverityException::severity("10513", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10513", L2_V2_PLUS, RuleCategory::Validation),
+    SeverityException::category("10501", L2_ALL, RuleCategory::Validation),
+    SeverityException::severity("10511", L2_V1_TO_V3, SbmlIssueSeverity::Error),
+    SeverityException::category("10511", L2_ALL, RuleCategory::Validation),
+    SeverityException::severity("10512", L2_V1_TO_V3, SbmlIssueSeverity::Error),
+    SeverityException::category("10512", L2_ALL, RuleCategory::Validation),
+    SeverityException::severity("10513", L2_V1_TO_V3, SbmlIssueSeverity::Error),
+    SeverityException::category("10513", L2_ALL, RuleCategory::Validation),
     SeverityException::severity("10521", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10521", L2_V2_PLUS, RuleCategory::Validation),
+    SeverityException::category("10521", L2_ALL, RuleCategory::Validation),
     SeverityException::severity("10522", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10522", L2_V2_PLUS, RuleCategory::Validation),
+    SeverityException::category("10522", L2_ALL, RuleCategory::Validation),
     SeverityException::severity("10523", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10523", L2_V2_PLUS, RuleCategory::Validation),
-    SeverityException::severity("10531", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10531", L2_V2_PLUS, RuleCategory::Validation),
-    SeverityException::severity("10532", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10532", L2_V2_PLUS, RuleCategory::Validation),
-    SeverityException::severity("10533", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10533", L2_V2_PLUS, RuleCategory::Validation),
-    SeverityException::severity("10541", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10541", L2_V2_PLUS, RuleCategory::Validation),
-    SeverityException::severity("10551", L2_V2_V3, SbmlIssueSeverity::Error),
-    SeverityException::category("10551", L2_V2_PLUS, RuleCategory::Validation),
+    SeverityException::category("10523", L2_ALL, RuleCategory::Validation),
+    SeverityException::severity("10531", L2_V1_TO_V3, SbmlIssueSeverity::Error),
+    SeverityException::category("10531", L2_ALL, RuleCategory::Validation),
+    SeverityException::severity("10532", L2_V1_TO_V3, SbmlIssueSeverity::Error),
+    SeverityException::category("10532", L2_ALL, RuleCategory::Validation),
+    SeverityException::severity("10533", L2_V1_TO_V3, SbmlIssueSeverity::Error),
+    SeverityException::category("10533", L2_ALL, RuleCategory::Validation),
+    SeverityException::severity("10541", L2_V1_TO_V3, SbmlIssueSeverity::Error),
+    SeverityException::category("10541", L2_ALL, RuleCategory::Validation),
+    SeverityException::severity("10551", L2_V1_TO_V3, SbmlIssueSeverity::Error),
+    SeverityException::category("10551", L2_ALL, RuleCategory::Validation),
     SeverityException::severity("10561", L2_V3, SbmlIssueSeverity::Error),
     SeverityException::category("10561", L2_V3_PLUS, RuleCategory::Validation),
     SeverityException::severity("10562", L2_V3, SbmlIssueSeverity::Error),
@@ -207,31 +217,32 @@ pub(crate) static SEVERITY_EXCEPTIONS: &[SeverityException] = &[
     SeverityException::severity("10717", L2_V3, SbmlIssueSeverity::Error),
     SeverityException::category("10717", L2_V3_PLUS, RuleCategory::Validation),
     // The declared-unit rules (`20507` to `20509`, `20608`): validation rules of the Level 2
-    // appendices (modeling practices at Level 3), Errors at every Level 2 version that states
-    // them - Version 2 and later, which is where the checks run. The suite's Version 1 documents
-    // of these rules expect a rule no Version 1 text states; they stay known differences rather
-    // than exceptions (the checks gate to Version 2 and later).
+    // appendices (modeling practices at Level 3), Errors at every Level 2 version - the Version 1
+    // specification states no numbered rule of them, but its prose states the requirements (the
+    // compartment-units and species-units sections) and the suite's Version 1 documents expect the
+    // reports, so W9.1 turned the checks on at Version 1 too (the module documentation of
+    // `declared_units.rs` names the adjudication).
     SeverityException {
         rule: "20507",
-        versions: L2_V2_PLUS,
+        versions: L2_ALL,
         severity: Some(SbmlIssueSeverity::Error),
         category: Some(RuleCategory::Validation),
     },
     SeverityException {
         rule: "20508",
-        versions: L2_V2_PLUS,
+        versions: L2_ALL,
         severity: Some(SbmlIssueSeverity::Error),
         category: Some(RuleCategory::Validation),
     },
     SeverityException {
         rule: "20509",
-        versions: L2_V2_PLUS,
+        versions: L2_ALL,
         severity: Some(SbmlIssueSeverity::Error),
         category: Some(RuleCategory::Validation),
     },
     SeverityException {
         rule: "20608",
-        versions: L2_V2_PLUS,
+        versions: L2_ALL,
         severity: Some(SbmlIssueSeverity::Error),
         category: Some(RuleCategory::Validation),
     },

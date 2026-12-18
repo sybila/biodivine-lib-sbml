@@ -764,7 +764,9 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10214/10214-pass-00-04-sev1-l2v4.xml",
             "10219/10219-pass-00-01-sev1-l2v4.xml",
             "99503/99503-pass-00-24-sev1-l2v4.xml",
-            "99503/99503-pass-00-26-sev1-l2v4.xml"],
+            "99503/99503-pass-00-26-sev1-l2v4.xml",
+            "99503/99503-pass-00-01-sev1-l2v1.xml",
+            "99503/99503-pass-00-03-sev1-l2v1.xml"],
     },
     KnownDifferenceGroup {
         rule: "10501",
@@ -797,8 +799,11 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         rule: "10601",
         direction: DifferenceDirection::Reported,
         reason: "This document carries a 10304 error (a variable assigned by two rules), and the reference implementation suppresses the consistency warnings of a document that carries errors (the W4/W6 finding; the suppression experiment of 10601); the crate reports both the error rule, which the suite lists, and the overdetermination. Adjudicated by W9.1 at the Level 2 half (Version 5 and Version 4 documents).",
-        documents: &["10304/10304-fail-01-09-sev2-l2v5.xml",
-            "10304/10304-fail-01-07-sev2-l2v4.xml"],
+        documents: &[
+            "10304/10304-fail-01-09-sev2-l2v5.xml",
+            "10304/10304-fail-01-07-sev2-l2v4.xml",
+            "10304/10304-fail-01-01-sev2-l2v1.xml",
+            "10304/10304-fail-02-01-sev2-l2v1.xml"],
     },
     KnownDifferenceGroup {
         rule: "20212",
@@ -827,7 +832,8 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10103/10103-fail-02-04-sev2-l2v4.xml",
             "10103/10103-fail-02-03-sev2-l2v3.xml",
             "10103/10103-fail-02-02-sev2-l2v2.xml",
-        ],
+            "01015/01015-fail-01-05-sev2-l2v1.xml",
+            "10103/10103-fail-02-01-sev2-l2v1.xml"],
     },
     KnownDifferenceGroup {
         rule: "20623",
@@ -840,7 +846,7 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10103/10103-fail-01-25-sev2-l2v3.xml",
             "10103/10103-fail-01-30-sev2-l2v3.xml",
             "10103/10103-fail-01-97-sev2-l2v3.xml",
-        ],
+            "10102/10102-fail-01-09-10103-sev2-l2v1.xml"],
     },
     //  W9.1 (Level 2 Version 4): the new groups of the Version 4 wave. The 10103-family
     //  documents of the shape the Version 5 groups name (empty metaid, unknown attribute or
@@ -861,7 +867,23 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "01014/01014-fail-01-04-sev2-l2v4.xml",
             "01023/01023-fail-01-06-sev2-l2v4.xml",
             "01023/01023-fail-01-07-sev2-l2v4.xml",
-        ],
+            "01006/01006-fail-01-01-sev2-l2v1.xml",
+            "01006/01006-fail-01-02-sev2-l2v1.xml",
+            "01006/01006-fail-01-03-sev2-l2v1.xml",
+            "01009/01009-fail-01-01-sev2-l2v1.xml",
+            "01009/01009-fail-01-02-sev2-l2v1.xml",
+            "01009/01009-fail-01-03-sev2-l2v1.xml",
+            "01009/01009-fail-01-04-sev2-l2v1.xml",
+            "01010/01010-fail-01-01-sev2-l2v1.xml",
+            "01010/01010-fail-01-02-sev2-l2v1.xml",
+            "01011/01011-fail-01-01-sev2-l2v1.xml",
+            "01013/01013-fail-01-01-sev2-l2v1.xml",
+            "01013/01013-fail-01-02-sev2-l2v1.xml",
+            "01013/01013-fail-01-03-sev2-l2v1.xml",
+            "01013/01013-fail-01-04-sev2-l2v1.xml",
+            "01013/01013-fail-01-05-sev2-l2v1.xml",
+            "01014/01014-fail-01-01-sev2-l2v1.xml",
+            "01023/01023-fail-01-01-sev2-l2v1.xml"],
     },
     KnownDifferenceGroup {
         rule: "10102",
@@ -876,7 +898,9 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         rule: "20201",
         direction: DifferenceDirection::Reported,
         reason: "This schema-violating document carries three `model` elements, and the unique-child rule of the root (20201) reports the duplicates; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 4.",
-        documents: &["10103/10103-fail-02-27-sev2-l2v4.xml"],
+        documents: &[
+            "10103/10103-fail-02-27-sev2-l2v4.xml",
+            "10103/10103-fail-02-30-sev2-l2v1.xml"],
     },
     KnownDifferenceGroup {
         rule: "10208",
@@ -938,7 +962,9 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10103/10103-fail-01-94-sev2-l2v3.xml",
             "10103/10103-fail-01-95-sev2-l2v3.xml",
             "10103/10103-fail-01-96-sev2-l2v3.xml",
-        ],
+            "10103/10103-fail-01-82-sev2-l2v1.xml",
+            "10103/10103-fail-01-84-sev2-l2v1.xml",
+            "10103/10103-fail-01-87-sev2-l2v1.xml"],
     },
     KnownDifferenceGroup {
         rule: "10311",
@@ -966,12 +992,6 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "20906/20906-fail-01-28-sev2-l2v4.xml",
             "20906/20906-fail-01-58-sev2-l2v5.xml",
         ],
-    },
-    KnownDifferenceGroup {
-        rule: "10551",
-        direction: DifferenceDirection::Reported,
-        reason: "This schema-violating document carries a delay formula whose units the crate compares against the unit of time and reports under 10551; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 3.",
-        documents: &["10103/10103-fail-01-79-sev2-l2v3.xml"],
     },
     KnownDifferenceGroup {
         rule: "10708",
@@ -1016,7 +1036,9 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10561/10561-fail-01-03-sev2-l2v2.xml",
             "10561/10561-fail-01-04-sev2-l2v2.xml",
             "10561/10561-fail-02-08-sev2-l2v2.xml",
-        ],
+            "10561/10561-fail-01-01-sev2-l2v1.xml",
+            "10561/10561-fail-01-02-sev2-l2v1.xml",
+            "10561/10561-fail-02-07-sev2-l2v1.xml"],
     },
     KnownDifferenceGroup {
         rule: "10562",
@@ -1027,7 +1049,12 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10562/10562-fail-01-05-sev2-l2v2.xml",
             "10562/10562-fail-01-06-sev2-l2v2.xml",
             "10562/10562-fail-02-10-sev2-l2v2.xml",
-        ],
+            "10562/10562-fail-01-01-sev2-l2v1.xml",
+            "10562/10562-fail-01-02-sev2-l2v1.xml",
+            "10562/10562-fail-01-03-sev2-l2v1.xml",
+            "10562/10562-fail-02-09-sev2-l2v1.xml",
+            "99505/99505-fail-01-11-10562-sev2-l2v1.xml",
+            "99505/99505-fail-01-12-10562-sev2-l2v1.xml"],
     },
     KnownDifferenceGroup {
         rule: "10563",
@@ -1036,7 +1063,8 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         documents: &[
             "10563/10563-fail-01-02-sev2-l2v2.xml",
             "10563/10563-fail-02-05-sev2-l2v2.xml",
-        ],
+            "10563/10563-fail-01-01-sev2-l2v1.xml",
+            "10563/10563-fail-02-04-sev2-l2v1.xml"],
     },
     KnownDifferenceGroup {
         rule: "10703",
@@ -1082,5 +1110,90 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10311/10311-fail-01-04-sev2-l2v2.xml",
             "10311/10311-fail-01-13-sev2-l2v2.xml",
         ],
+    },
+    //  W9.1 (Level 2 Version 1): the twelve groups of the Version 1 wave that no earlier version
+    //  needed. The Version 1 specification states no numbered rule at all (the coverage matrix
+    //  holds no Version 1 row), and the suite's Version 1 documents are the record of what the
+    //  reference implementation applies to them; W9.1 turned the version gates off where the
+    //  Version 1 prose states the requirement (20609/20610/20611/20301/21121/21203, the container
+    //  rules, the 105xx family, 20507-20509/20608) and the exception table's severities cover the
+    //  version. The groups below are the shapes where the two still disagree after those fixes.
+    KnownDifferenceGroup {
+        rule: "10212",
+        direction: DifferenceDirection::Missed,
+        reason: "This document's trigger is a piecewise whose first argument is a call of the function definition `f` (Boolean by its body) and whose other arguments are Booleans too: the crate infers every argument's type from the formula and reads them consistent, and stays silent. The reference implementation reports a type mismatch (10212, Warning) - its own message notes that Level 2 Version 1 does not explicitly define the rule - because it does not resolve the call's type through the function body the way the crate does. The crate's inference is the one the body supports; recorded as a known difference.",
+        documents: &["21202/21202-pass-00-03-sev1-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10218",
+        direction: DifferenceDirection::Missed,
+        reason: "The call `apply(ci pow3, cn, cn, cn)` supplies three arguments to a function definition taking one: the crate attributes the arity fault to the function-call rule (10219 - the call names `pow3`, and 10219 is the rule of a function call's argument count), and the reference implementation attributes the same fault to the MathML operator rule (10218). The crate's attribution is the specific rule the text states for a call; recorded as a known difference (the 10219 report is the companion group).",
+        documents: &["10218/10218-fail-01-05-sev1-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10219",
+        direction: DifferenceDirection::Reported,
+        reason: "The call `apply(ci pow3, cn, cn, cn)` supplies three arguments to a function definition taking one: the crate reports the function-call rule (10219), the reference implementation reports the MathML operator rule (10218) for the same fault. The crate's attribution is the specific rule the text states for a call; recorded as a known difference (the 10218 miss is the companion group).",
+        documents: &["10218/10218-fail-01-05-sev1-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10404",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries two `<annotation>` children of the model; the crate reports the duplicate-child rule (10404), and the suite lists only 10103 (the XML-schema rule this crate does not implement). The crate's report is the one the text states; recorded as a known difference, as the 10103-family documents of the earlier versions are.",
+        documents: &["10103/10103-fail-01-01-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10805",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries an attribute or child the Level 2 Version 1 content model does not know; the crate reports the rule of the offending shape, and the suite lists only 10103 (the XML-schema rule this crate does not implement). Recorded as a known difference, as the 10103-family documents of the earlier versions are.",
+        documents: &["10103/10103-fail-01-02-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20205",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries two `<listOfCompartments>` children of the model; the crate reports the duplicate-child rule (20205), and the suite lists only 10103 (the XML-schema rule this crate does not implement). The crate's report is the one the text states; recorded as a known difference, as the 10103-family documents of the earlier versions are.",
+        documents: &["10103/10103-fail-01-08-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20801",
+        direction: DifferenceDirection::Reported,
+        reason: "This document carries a `<listOfInitialAssignments>` - a Level 2 Version 2 element the Version 1 content model does not know, which rule 10102 reports (the content-model fix of W9.1 turned it on) - and the crate's walk still validates the container's contents, reporting the initialAssignment's dangling symbol (20801). The reference implementation reports the unknown-child rule alone. Recorded as a known difference; the walk's descent into unknown containers is pre-existing behaviour the earlier versions' corpora never exercised.",
+        documents: &["10102/10102-fail-01-12-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "21001",
+        direction: DifferenceDirection::Reported,
+        reason: "This document carries a `<listOfConstraints>` - a Level 2 Version 2 element the Version 1 content model does not know, which rule 10102 reports (the content-model fix of W9.1 turned it on) - and the crate's walk still validates the container's contents, reporting the constraint's non-Boolean formula (21001). The reference implementation reports the unknown-child rule alone. Recorded as a known difference, as the 20801 group above.",
+        documents: &["10102/10102-fail-01-15-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20906",
+        direction: DifferenceDirection::Reported,
+        reason: "This malformed document's parameter formula references itself (`p` references `p`): the crate reports the dependency cycle (20906), and the suite lists only the reference implementation's own error code (99106). The crate's report is the one the text states; recorded as a known difference, as the 01015/99219/99301 family documents of the earlier versions are.",
+        documents: &["99106/99106-fail-01-02-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20908",
+        direction: DifferenceDirection::Reported,
+        reason: "This malformed document's assignmentRule carries no `variable` attribute: the crate's required-attribute guard reports the rule of the element (20908) together with the not-validated note, and the suite lists only the reference implementation's own error code (01015). Recorded as a known difference, as the 01015 family documents of the earlier versions are.",
+        documents: &["01015/01015-fail-01-07-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "21106",
+        direction: DifferenceDirection::Reported,
+        reason: "These schema-violating documents carry a shape the Level 2 content model does not know; the crate reports the rule of the offending shape, and the suite lists only 10103 (the XML-schema rule this crate does not implement). Recorded as a known difference, as the 10103-family documents of the earlier versions are.",
+        documents: &["10103/10103-fail-01-09-sev2-l2v1.xml", "10103/10103-fail-01-10-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "21214",
+        direction: DifferenceDirection::Reported,
+        reason: "This malformed document's eventAssignment carries no `variable` attribute: the crate's required-attribute guard reports the rule of the element (21214) together with the not-validated note, and the suite lists only the reference implementation's own error code (01015). Recorded as a known difference, as the 01015 family documents of the earlier versions are.",
+        documents: &["01015/01015-fail-01-06-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10218",
+        direction: DifferenceDirection::Reported,
+        reason: "This document's formula carries `delay(A)` - the delay symbol applied to one argument, where the text of every level states the delay function's form as `delay(x, d)`, taking two arguments (the built-in symbols section): the crate reports the arity fault under 10218, and the reference implementation stays silent on this document because it carries errors (20518) and suppresses the consistency warnings of error-carrying documents (the W4/W6 finding). The crate's report is the one the text states; recorded as a known difference.",
+        documents: &["qual-10202/qual-10202-fail-01-02-sev1-l3v1.xml"],
     },
 ];

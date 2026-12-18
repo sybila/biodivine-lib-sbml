@@ -237,9 +237,25 @@ fn containers_of_rule_20203(version: LevelVersion) -> Option<&'static [&'static 
             "listOfReactions",
             "listOfEvents",
         ],
-        // The Level 3 Version 2 text withdrew the rule, a Level 2 Version 1 document states no
-        // such rule, and a document the crate cannot resolve states nothing.
-        LevelVersion::L2V1 | LevelVersion::L3V2 => return None,
+        // The Level 2 Version 1 list is the ten-container one: the type containers arrive with
+        // Version 2 (the Version 1 specification has no `listOfCompartmentTypes`/
+        // `listOfSpeciesTypes` - the delta of the child tables says so), and the Version 1 prose
+        // states the requirement through its `[1..*]` notation, which the suite's Version 1
+        // documents pin. The Level 3 Version 2 text withdrew the rule, and a document the crate
+        // cannot resolve states nothing.
+        LevelVersion::L2V1 => &[
+            "listOfFunctionDefinitions",
+            "listOfUnitDefinitions",
+            "listOfCompartments",
+            "listOfSpecies",
+            "listOfParameters",
+            "listOfInitialAssignments",
+            "listOfRules",
+            "listOfConstraints",
+            "listOfReactions",
+            "listOfEvents",
+        ],
+        LevelVersion::L3V2 => return None,
     })
 }
 

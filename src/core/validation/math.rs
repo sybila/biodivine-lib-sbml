@@ -20,6 +20,11 @@ use crate::{Sbml, SbmlIssue, SbmlResult};
 /// call of the symbol by this URL, so it is spelled once.
 const RATE_OF_DEFINITION_URL: &str = "http://www.sbml.org/sbml/symbols/rateOf";
 
+/// The definition URL of the delay csymbol: the Level 2 text states the delay function's form
+/// (`delay(x, d)`, two arguments), and rule 10218 checks the argument count of an apply headed
+/// by it.
+const DELAY_SYMBOL_URL: &str = "http://www.sbml.org/sbml/symbols/delay";
+
 impl Math {
     /// ### Applies rules:
     ///  - **[10202](Math::apply_rule_10202)** - Validates list of permitted elements within [Math] element, plus the elements a declared package adds to it.
@@ -641,6 +646,16 @@ impl Math {
                 continue;
             }
             let operator = children[0].tag_name();
+            // The delay csymbol: the Level 2 text states its form - "the delay function has the
+            // form delay(x, d), taking two arguments" (the built-in symbols section, stated
+            // identically from Version 2 on) - and an apply headed by it is an operator
+            // application like any other, so a wrong argument count is this rule's subject. The
+            // check reads the written definitionURL; a malformed or absent one is another rule's
+            // shape and stays silent (brief 3.4).
+            let delay_arity = operator.as_str() == "csymbol"
+                && children[0]
+                    .get_attribute("definitionURL")
+                    .is_some_and(|url| url.trim() == DELAY_SYMBOL_URL);
             // The `<logbase>` of a `<log>` is a qualifier that names the base of the logarithm, not
             // an argument of it.
             let arg_count = children[1..]
@@ -648,6 +663,16 @@ impl Math {
                 .filter(|child| !(operator == "log" && child.tag_name() == "logbase"))
                 .count();
 
+            if delay_arity {
+                if arg_count != 2 {
+                    let message = format!(
+                        "Invalid number ({arg_count}) of arguments for the delay operator. The \
+                         delay function has the form delay(x, d) and takes two arguments."
+                    );
+                    issues.push(SbmlIssue::new("10218", &apply, message));
+                }
+                continue;
+            }
             if MATHML_UNARY_OPERATORS.contains(&operator.as_str()) {
                 // <minus> is allowed to have 1 OR 2 arguments
                 if operator == "minus" && arg_count != 1 && arg_count != 2 {

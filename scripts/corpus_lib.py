@@ -292,11 +292,11 @@ def parse_expectation(path: str) -> collections.Counter | None:
     return expected
 
 
-def corpus_documents(corpus: str, versions=("l3v2", "l3v1", "l2v5", "l2v4", "l2v3", "l2v2")):
+def corpus_documents(corpus: str, versions=("l3v2", "l3v1", "l2v5", "l2v4", "l2v3", "l2v2", "l2v1")):
     """Yield `(document, rule_directory, expectation_path)` for every document the harness reads.
 
     The harness reads a document whose file name contains `l3v2`, one that contains `l3v1` and one
-    per Level 2 version W9 has landed (`l2v5`, `l2v4`, `l2v3`, `l2v2`, ...) **as they are** - each is validated as
+    the five Level 2 versions (`l2v5` down to `l2v1`) **as they are** - each is validated as
     the level and version it declares, and compared against its own expectation file - and skips
     every other file name. This function mirrors that selection (the harness's own selection is
     `is_read_level` in `sbml-test-suite/src/lib.rs`; the two walkers must walk the same

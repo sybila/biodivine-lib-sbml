@@ -81,7 +81,8 @@ impl SbmlValidable for Event {
 fn apply_rule_21203(event: &Event, issues: &mut Vec<SbmlIssue>) {
     let level_2 = matches!(
         crate::constants::version::document_level_version(event.xml_element()),
-        Some(crate::constants::version::LevelVersion::L2V2)
+        Some(crate::constants::version::LevelVersion::L2V1)
+            | Some(crate::constants::version::LevelVersion::L2V2)
             | Some(crate::constants::version::LevelVersion::L2V3)
             | Some(crate::constants::version::LevelVersion::L2V4)
             | Some(crate::constants::version::LevelVersion::L2V5)

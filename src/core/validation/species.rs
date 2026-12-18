@@ -1,5 +1,4 @@
 use crate::cancellation::CancellationCheck;
-use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{
@@ -38,9 +37,11 @@ impl SbmlValidable for Species {
             }
         });
 
-        // Rule 20609: initialConcentration and initialAmount are mutually exclusive. The text is
-        // stated from Level 2 Version 2 on, and a Version 1 document states none of it.
-        if document_level_version(xml_element) != Some(LevelVersion::L2V1) {
+        // Rule 20609: initialConcentration and initialAmount are mutually exclusive. The Level 2
+        // Version 1 text states it ("These fields are mutually exclusive; i.e., only one can be
+        // used", the component section of the Version 1 specification), and the suite's Version 1
+        // documents expect the report, so the check runs at every Level 2 version.
+        {
             let amount = self.initial_amount().get_checked();
             let concentration = self.initial_concentration().get_checked();
             if matches!((&amount, &concentration), (Ok(Some(_)), Ok(Some(_)))) {

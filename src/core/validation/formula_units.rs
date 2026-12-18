@@ -322,11 +322,6 @@ pub(crate) fn check_formula_units(
     check.tick()?;
     let element = model.xml_element();
     let level_version = document_level_version_or_base(element);
-    // No rule of the twenty-two is stated for Level 2 Version 1 (the coverage matrix has no V1
-    // rows), so nothing runs there.
-    if matches!(level_version, LevelVersion::L2V1) {
-        return Ok(());
-    }
     let facts = ModelUnits::collect(model, level_version);
     let mut walker = Walker {
         facts: &facts,
@@ -1145,8 +1140,7 @@ impl Walker<'_> {
             operator_name.as_str(),
             "eq" | "neq" | "gt" | "lt" | "geq" | "leq"
         ) {
-            // Reached only where no same-units check runs (Level 2 Version 1 is excluded before
-            // the walk); the relationals are Boolean results.
+            // Reached only where no same-units check runs; the relationals are Boolean results.
             return ResolvedUnit::Known(CanonicalUnit::dimensionless());
         }
         ResolvedUnit::Unknown
@@ -2232,10 +2226,13 @@ fn check_event(walker: &mut Walker<'_>, event: &crate::core::Event) {
 
 /// `10551`: the units of a delay formula against the unit of time, the full units (the suite's
 /// fail documents mismatch in the factor alone). The unit of time is the model's written
-/// `timeUnits` at Level 3 (absent, nothing - brief 3.4); at Level 2 Version 2 the event's own
-/// `timeUnits` attribute (the schema carries it until Version 3), and at the other Level 2
-/// versions the predefined role identifier `time` - a UnitDefinition redefines it and the second
-/// stands when nothing does (the Level 2 model carries no `timeUnits` attribute at any version).
+/// `timeUnits` at Level 3 (absent, nothing - brief 3.4); at Level 2 it is the event's own
+/// `timeUnits` attribute when written - the Level 2 schema carries it at every version, and the
+/// suite's Level 2 documents state it (W9.1: the Version 1 pass documents of the shape pass
+/// because the delay matches the event's time unit; the Versions 3 to 5 documents of this rule
+/// carry no event attribute, so reading it at every Level 2 version moves no report there) - and
+/// the predefined role identifier `time` otherwise, a UnitDefinition redefining it and the second
+/// standing when nothing does (the Level 2 model carries no `timeUnits` attribute at any version).
 fn check_10551(
     walker: &mut Walker<'_>,
     delay_element: &XmlElement,
@@ -2244,13 +2241,13 @@ fn check_10551(
     level_version: LevelVersion,
 ) {
     let time = match level_version {
-        LevelVersion::L2V2 => match event.xml_element().get_attribute("timeUnits") {
+        // Level 2: the event's own `timeUnits` attribute when written (the schema carries it at
+        // every version), the predefined role identifier `time` otherwise - resolved through a
+        // UnitDefinition that redefines it, and the second when nothing does.
+        level if level.level() == 2 => match event.xml_element().get_attribute("timeUnits") {
             Some(value) => l2_unit(&walker.facts.resolver, &value),
             None => walker.facts.time_unit.clone(),
         },
-        // The predefined role identifier `time`, resolved through a UnitDefinition that
-        // redefines it and the second otherwise - the reading `ModelUnits::collect` states.
-        level if level.level() == 2 => walker.facts.time_unit.clone(),
         _ => walker.facts.time_unit.clone(),
     };
     if let (Some(actual), Some(expected)) = (units.known(), time.known()) {
@@ -2507,7 +2504,13 @@ mod tests {
 
     /// A Level 2 document of the given version.
     fn l2(version: &str, body: &str) -> String {
-        let namespace = format!("http://www.sbml.org/sbml/level2/version{version}");
+        // Level 2 Version 1's namespace carries no version suffix (the one without a suffix is
+        // the Version 1 namespace; `version1` is not a published namespace and 20101 reports it).
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
         format!(
             r#"<sbml xmlns="{namespace}" level="2" version="{version}"><model>{body}</model></sbml>"#
         )
@@ -3697,20 +3700,35 @@ mod tests {
     // The level and version gating
     // ------------------------------------------------------------------
 
-    /// The Level 2 Version 1 documents state no rule of the twenty-two: the shapes stay silent.
+    /// The Level 2 Version 1 documents are checked with the Level 2 reading: the Version 1
+    /// specification states no numbered rule of the twenty-two (the coverage matrix holds no
+    /// Version 1 row), but its unit-definitions prose states the requirement the family
+    /// formalizes ("by default, SBML mathematical entities have units composed from built-in
+    /// units in a consistent fashion"), and the suite's Version 1 fail documents expect the
+    /// reports - W9 adjudicated the missing rows in favour of the prose and the suite (the
+    /// numbering is a Version 2 artifact, as the `10801` precedent shows). The fixture's
+    /// assignment rule assigns an ampere to a litre compartment, and `10511` reports it.
     #[test]
-    fn the_level_2_version_1_documents_stay_silent() {
+    fn the_level_2_version_1_documents_are_checked_with_the_level_2_reading() {
         let document = l2(
             "1",
             r#"<listOfCompartments><compartment id="c" units="litre" constant="false"/></listOfCompartments>
                <listOfParameters><parameter id="p" value="1" units="ampere" constant="false"/></listOfParameters>
                <listOfRules><assignmentRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></assignmentRule></listOfRules>"#,
         );
+        assert!(
+            reports(&document, "10511"),
+            "the Version 1 assignment is reported: {:?}",
+            rule_ids(&document)
+        );
+        // The Level 3 only rules stay out at every Level 2 version.
         for id in [
-            "10501", "10503", "10511", "10512", "10513", "10514", "10521", "10522", "10523",
-            "10524", "10531", "10532", "10533", "10534", "10541", "10542", "10551", "10561",
-            "10562", "10563", "10564", "10565",
+            "10503", "10514", "10524", "10534", "10542", "10564", "10565",
         ] {
+            assert!(!reports(&document, id), "L2V1 stays silent on {id}");
+        }
+        // And the Version 3-gated rules stay out at Version 1 as they do at Version 2.
+        for id in ["10561", "10562", "10563"] {
             assert!(!reports(&document, id), "L2V1 stays silent on {id}");
         }
     }
