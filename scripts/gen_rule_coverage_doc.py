@@ -269,15 +269,18 @@ GAPS = {
     ("3", "1", "core"): "The Level 3 Version 1 core is a *delta* over the Version 2 tables, and the "
     "matrix holds the remainder: {missing} core rules are still missing at Version 1 - the unit-consistency "
     "family (the `105xx` formula-unit rules and the unit-reference rules `20217` to `20221`, `20507` to "
-    "`20509`, `20608`, `20701`), the two dependency-cycle rules (`20303`, `20906`) and the overdetermined "
-    "model rule (`10601`), all of which need a whole-model view, and a handful of one-offs (`10802`, "
-    "`20411` - whose rule file states that the rule does not apply in this version - and `21004`). The "
-    "expression-typing family the Version 1 text states (`10209` to `10213`, `10217`, `20305`, `21001`, "
-    "`21202`) is reported: one inference answers the value type of a formula "
-    "(`src/core/validation/formula_type.rs`) and the rules read it.",
+    "`20509`, `20608`, `20701`) and a handful of one-offs (`10802`, `20411` - whose rule file states "
+    "that the rule does not apply in this version - and `21004`). The expression-typing family the "
+    "Version 1 text states (`10209` to `10213`, `10217`, `20305`, `21001`, `21202`) is reported: one "
+    "inference answers the value type of a formula (`src/core/validation/formula_type.rs`) and the "
+    "rules read it. The whole-model rules of the dependency graphs - the recursive function rule "
+    "`20303`, the circular-dependency rule `20906` and the overdetermined-model rule `10601` - are "
+    "reported by one graph pass per model (`src/core/validation/dependency_graph.rs`).",
     ("3", "2", "core"): "The Level 3 Version 2 core is the crate's base and the best-covered part, but "
-    "the matrix holds {missing} rules that are still missing, most of them the unit-consistency and "
-    "circular-dependency families that need a whole-model view.",
+    "the matrix holds {missing} rules that are still missing, most of them the unit-consistency family. "
+    "The whole-model rules of the dependency graphs - the recursive function rule `20303`, the "
+    "circular-dependency rules `20906` and `20912` and the overdetermined-model rule `10601` - are "
+    "reported by one graph pass per model (`src/core/validation/dependency_graph.rs`).",
 }
 
 

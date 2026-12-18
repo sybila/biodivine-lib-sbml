@@ -140,8 +140,8 @@ a typed `get()` can panic. Use `XmlProperty::get_checked()` or inspect the raw X
 
 An empty [validation report](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/validation/index.html)
 means the checks that ran found no issues. Coverage varies by level, version and package.
-175 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
-`spec-coverage/rules.csv` and 14 are not. Every rule of the rule table also states its
+179 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
+`spec-coverage/rules.csv` and 10 are not. Every rule of the rule table also states its
 *category* — the standard's `validation`, `consistency` or `modeling` kind, or `diagnostic` for
 this library's own lints — and a validation run filters by a `ValidationProfile` over those
 categories and rule ids. Some of the standard's `consistency` and `modeling`
