@@ -78,19 +78,26 @@ for one, so a document that parses never shows a DOCTYPE in its tree; the invest
 `a_doctype_inside_notes_leaves_no_trace_in_the_tree` of `crate::core::validation::sbase`, whose
 documentation carries the record. Neither rule has a suite document at any level.
 
-Four ids were adjudicated `#` lines by the Level 2 stages (W9.2 and W9.3), for the reasons the
+Seven ids were adjudicated `#` lines by the Level 2 stages (W9.2, W9.3 and W9.4), for the reasons the
 module documentation of `crate::validation` ("Recorded rules that are not emitted: the schema
-catch-all, the advisory exponent, and the two Level 2 duplicates") carries in full: `10103`
+catch-all, the advisory exponent, the two Level 2 duplicates, and three more Level 2
+adjudications") carries in full: `10103`
 (conformance to the XML Schema - a catch-all the crate answers with the element-specific rule each
 violation actually breaks, by the design the type check's module documentation states; the suite's
 documents of it are known differences where the crate reports an element-specific rule and
 unasked-for expectations elsewhere), `10502` ("the use of non-integer exponents may result in
 incorrect units" - an advisory sentence with no prose around it, no suite document at any level,
-and a reference implementation that reports it on none tried), and the two Level 2 duplicates
+and a reference implementation that reports it on none tried), the two Level 2 duplicates
 `20905` and `21112` (the Version 3+ texts removed them "because it was effectively a duplicate of
 10304/20611"; the library reports both shapes under 10304/20611 - its checks run at Level 2 and
 match the suite's Level 2 documents there - so a parallel emission would report one fault under
-two ids and add unexpected reports to those documents).
+two ids and add unexpected reports to those documents), `20615` (no text in the released Level 2
+sources - the coverage matrix holds the row with kind `unknown`, the appendices state no rule of
+the number, and the suite holds pass documents alone), and `21125`/`21126` (the `substanceUnits`
+and `timeUnits` fields removed from a kinetic law as of Version 2: the fields exist at Level 2
+Version 1 alone, where they are legal, and at Version 2 and up the type check owns the shape -
+the reference implementation answers it with its schema catch-all, not with the two ids - and the
+suite holds no fail document of either).
 
 `10222` (the value of a `ci` element may not be the identifier of a Compartment with a
 `spatialDimensions` value of 0 - a Level 2 Version 5 rule with one suite document) joined the

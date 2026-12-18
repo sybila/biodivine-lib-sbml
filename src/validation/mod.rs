@@ -121,10 +121,12 @@
 //! for them, so the exclusion holds trivially: no profile reports any of the seven until a
 //! future change implements the family.
 //!
-//! ## Recorded rules that are not emitted: the schema catch-all, the advisory exponent, and the two Level 2 duplicates
+//! ## Recorded rules that are not emitted: the schema catch-all, the advisory exponent, the two
+//! Level 2 duplicates, and three more Level 2 adjudications
 //!
-//! Four more core ids are `#` lines, adjudicated by the Level 2 stages of the rule-coverage
-//! programme (W9.2 and W9.3), for the reasons the comparison file's own convention asks for:
+//! Seven more core ids are `#` lines, adjudicated by the Level 2 stages of the rule-coverage
+//! programme (W9.2, W9.3 and W9.4), for the reasons the comparison file's own convention asks
+//! for:
 //!
 //!  * **`10103`** - "An SBML XML document must conform to the XML Schema for the corresponding
 //!    SBML Level, Version and Release" (Level 2 Versions 3 to 5; the Level 3 specifications
@@ -154,6 +156,13 @@
 //!    the reference implementation agree on - the W7.3 adjudication). A check would have to
 //!    invent its trigger and its severity, and a false report is worse than a missed one
 //!    (brief 3.4).
+//!  * **`20615`** - no text in the released sources (Level 2 Versions 3 and 4: the coverage
+//!    matrix holds a row of the number with kind `unknown`, but the released Level 2
+//!    appendices state no rule of it - the Version 3 and 4 rule lists run 20610 to 20614, and
+//!    no file of the Level 2 specification tree carries the number). The suite holds pass
+//!    documents of the rule directory alone (Versions 3 to 5), and they expect no report.
+//!    There is no requirement to check against, and a check would have to invent one (brief
+//!    3.4: unknown means silent).
 //!  * **`20905`** - "A given identifier cannot appear as the value of more than one `variable`
 //!    field across the combined set of AssignmentRules and RateRules in a model" (Level 2
 //!    Version 2; the Version 3 to 5 texts removed the rule "because it was effectively a
@@ -177,6 +186,17 @@
 //!    and the suite's documents), so "a SpeciesReference" is the reactant and product
 //!    references - exactly the scope of `20611`. Emitting `21112` beside `20611` would report
 //!    one fault under two ids.
+//!  * **`21125`** and **`21126`** - "The substanceUnits field on KineticLaw, previously
+//!    available in SBML Level 1 and Level 2 Version 1, has been removed as of SBML Level 2
+//!    Version 2" and the same for `timeUnits` (Level 2 Version 2; the Version 3 to 5 texts
+//!    withdrew the rules). The two fields exist at Level 2 Version 1 alone - the crate's
+//!    content model admits them on a kinetic law at Version 1 only - so at Version 1 they are
+//!    legal, and at Version 2 and up an attribute the version does not define is the type
+//!    check's document (`10102` and its derivatives own the shape; the reference implementation
+//!    answers it with its schema catch-all `10103`, not with `21125`/`21126` - the W9.4 oracle
+//!    experiment). The suite holds no fail document of either rule at any level. No document of
+//!    the crate can violate the rules and have nothing else report it, so there is no shape to
+//!    check.
 //!
 //! # Examples
 //!
