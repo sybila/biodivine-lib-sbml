@@ -223,9 +223,10 @@ element table's core half; the two halves are reported under the *two* rules the
 them, so a stray core attribute on an `<objective>` is `fbc-20501` and a stray Flux Balance
 Constraints one is `fbc-20503`, and the same pair exists for a `fluxObjective`
 (`fbc-20601`/`-20603`), a `geneProductRef` (`fbc-20901`/`-20903`) and a `geneProduct`
-(`fbc-21201`/`-21203`). A `geneProductAssociation` is the one class left out: its core half
-(`fbc-20801`) is not reported at all, so its stray core attributes are answered with `fbc-20803`,
-and `fbc-20801/fbc-20801-fail-01-01` is the corpus document the crate adjudicates for it.
+(`fbc-21201`/`-21203`). A `geneProductAssociation` states its core half (`fbc-20801`) beside the
+package half (`fbc-20803`) like the four; the two gene-product operators `GeneAnd` and `GeneOr`
+state theirs alone (`fbc-21001`, `fbc-21101`), they carrying no attribute of the package's own
+namespace in any version.
 
 The six elements of the Version 3 appendix this crate has no element table for have no row — the
 four user-defined-constraint classes, `listOfKeyValuePairs` (whose attribute set is two rules,

@@ -377,3 +377,63 @@ fn a_second_gene_product_association_is_reported_by_fbc_20701() {
         );
     }
 }
+
+/// The three classes of the gene-product association family state their Core half in one sentence
+/// each - `fbc-20801` for the association, `fbc-21001` for a `GeneAnd`, `fbc-21101` for a `GeneOr` -
+/// and the sentence is the same in every published version: only `metaid` and `sboTerm` of the Core
+/// are permitted, so a stray Core attribute is reported under the class's own rule and not under
+/// the package-half rule of the association (`fbc-20803`, which is about the attributes of the
+/// package's namespace).
+///
+/// The typed walk reaches the three classes of a Version 2 document and the package's element walk
+/// reaches them in every version, so the tests run the pair over all three published versions.
+#[test]
+fn the_association_family_reports_its_core_halves_on_every_version() {
+    for version in FBC_NAMESPACE_URLS {
+        // The association: a stray Core attribute is `fbc-20801`, and the two attributes the
+        // sentence permits keep the document quiet.
+        let header = Header {
+            association: r#"species="s""#,
+            ..Header::default()
+        };
+        let reported = rules_of(version, r#"fbc:strict="false""#, header);
+        assert!(
+            reported.contains("fbc-20801") && !reported.contains("fbc-20803"),
+            "`species=\"s\"` on a gene product association in {version}: {reported:?}"
+        );
+        let header = Header {
+            association: r#"metaid="q" sboTerm="SBO:0000001""#,
+            ..Header::default()
+        };
+        let reported = rules_of(version, r#"fbc:strict="false""#, header);
+        assert!(
+            !reported.contains("fbc-20801"),
+            "the permitted Core attributes of a gene product association in {version}: {reported:?}"
+        );
+
+        // The two operators: the same sentence, on a document whose association holds an `and` or
+        // an `or` over two gene-product references.
+        for (tag, rule) in [("and", "fbc-21001"), ("or", "fbc-21101")] {
+            let operator = |extra: &str| {
+                document(version, r#"fbc:strict="false""#, Header::default()).replace(
+                    "<fbc:geneProductRef fbc:geneProduct=\"g\" />",
+                    &format!(
+                        "<fbc:{tag} {extra}>\n                   \
+                         <fbc:geneProductRef fbc:geneProduct=\"g\"/>\n                   \
+                         <fbc:geneProductRef fbc:geneProduct=\"g\"/>\n                 </fbc:{tag}>"
+                    ),
+                )
+            };
+            let reported = crate::test_support::rules_of(&operator(r#"id="q""#));
+            assert!(
+                reported.contains(rule),
+                "`id=\"q\"` on a <{tag}> of {version}: {reported:?}"
+            );
+            let reported = crate::test_support::rules_of(&operator(r#"metaid="q""#));
+            assert!(
+                !reported.contains(rule),
+                "the permitted Core attribute of a <{tag}> of {version}: {reported:?}"
+            );
+        }
+    }
+}

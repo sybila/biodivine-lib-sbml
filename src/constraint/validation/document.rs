@@ -485,11 +485,20 @@ const FBC_20201: &str = "fbc-20201";
 /// Version 1 and Version 2 set (which is why the report the crate prints for `fbc-20603` names the
 /// Version 3 addition in its message). A Version 3 document that omits it is therefore not
 /// reported, exactly as it was not before this walk existed.
+///
+/// The three classes the gene-product association family states its Core half in -
+/// `fbc-20801` for the association, `fbc-21001` for a `GeneAnd` and `fbc-21101` for a `GeneOr` -
+/// joined the list when those rules landed: their sentences are the same in every version, and
+/// none of the three has a required attribute in any version, so the requirement half of the walk
+/// has no row to read for them and stays silent.
 const FBC_CLASSES: &[&str] = &[
     "objective",
     "fluxObjective",
     "geneProductRef",
     "geneProduct",
+    "geneProductAssociation",
+    "and",
+    "or",
 ];
 
 /// The id of the rule [`validate_fbc_elements`] reports for a `<listOfFluxBounds>`: the constructor

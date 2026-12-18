@@ -94,17 +94,19 @@
 //!    and not initial-assignment targets (`fbc-20714` to `fbc-20716`), and a gene-product reference
 //!    names a gene product that exists (`fbc-20908`). Each of them is one sentence in every published
 //!    version, and each reads an attribute of one object and an object of another class;
-//!  * the **attribute-set rules of the classes** as the package's element walk states them, for the
-//!    four classes whose set is the same sentence in every version: a stray Core attribute on an
-//!    `objective`, a `fluxObjective`, a `geneProductRef` or a `geneProduct` is reported under the
-//!    class's Core-half rule (`fbc-20501`, `-20601`, `-20901`, `-21201`), a missing required package
-//!    attribute under its package-half rule (`fbc-20503`, `-20603`, `-20903`, `-21203`), and both on
-//!    the documents of every version. The Core half is the class's `ALLOWED_ATTRIBUTES` row, which
-//!    names `metaid` and `sboTerm` and nothing else of the Core - these classes carry an `fbc:id`
-//!    and no Core `id` - so the rows are written out by hand, and the whitelist check is what
-//!    reports the Core `id` and `name` under the Core-half rule. The typed walk cannot ask the
-//!    question of a class of a version it does not model - it hands out no typed view of one - so
-//!    `constraint::validation`'s element walk asks it of the elements instead.
+//!  * the **attribute-set rules of the classes** as the package's element walk states them, for
+//!    the seven classes whose set is the same sentence in every version: a stray Core attribute on
+//!    an `objective`, a `fluxObjective`, a `geneProductRef`, a `geneProduct`, a
+//!    `geneProductAssociation`, a `GeneAnd` or a `GeneOr` is reported under the class's Core-half
+//!    rule (`fbc-20501`, `-20601`, `-20901`, `-21201`, `-20801`, `-21001`, `-21101`), a missing
+//!    required package attribute under its package-half rule (`fbc-20503`, `-20603`, `-20903`,
+//!    `-21203` - the three association classes state no required attribute in any version), and
+//!    both on the documents of every version. The Core half is the class's `ALLOWED_ATTRIBUTES`
+//!    row, which names `metaid` and `sboTerm` and nothing else of the Core - these classes carry
+//!    an `fbc:id` and no Core `id` - so the rows are written out by hand, and the whitelist check
+//!    is what reports the Core `id` and `name` under the Core-half rule. The typed walk cannot ask
+//!    the question of a class of a version it does not model - it hands out no typed view of one -
+//!    so `constraint::validation`'s element walk asks it of the elements instead.
 //!
 //! The **content model and the requirements** are the other side of that split and stay with the
 //! modelled version: a Version 1 or Version 3 document is not reported for a child or an attribute
