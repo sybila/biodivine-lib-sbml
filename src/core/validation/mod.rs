@@ -25,6 +25,7 @@ pub(crate) mod declared_units;
 pub(crate) mod dependency_graph;
 mod event;
 pub(crate) mod formula_type;
+pub(crate) mod formula_units;
 mod function_definition;
 mod initial_assignment;
 mod math;
