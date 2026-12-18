@@ -13,13 +13,14 @@
 //! 5.1, rule 6). The failure model itself is written once, in `src/class_macro.rs` and `src/error.rs`.
 
 use crate::error::ValueFailure;
-use crate::generated::arrays::Dimension;
-use crate::generated::arrays::Index;
+use crate::generated::arrays::ChangedMathList;
+use crate::generated::arrays::DimensionList;
+use crate::generated::arrays::IndexList;
+use crate::generated::arrays::ReplacedElementList;
+use crate::generated::arrays::UncertaintyList;
 use crate::generated::comp::ReplacedBy;
-use crate::generated::comp::ReplacedElement;
 use crate::generated::distrib::Uncertainty;
 use crate::generated::math_elements::Math;
-use crate::generated::req::ChangedMath;
 use wasm_bindgen::prelude::*;
 
 /// A term of a qualitative transition: a `defaultTerm` or a `functionTerm`.
@@ -913,20 +914,6 @@ crate::sbml_wasm_list!(
 );
 
 crate::sbml_wasm_list!(
-    ChangedMathList,
-    biodivine_lib_sbml::req::ChangedMath,
-    ChangedMath
-);
-
-crate::sbml_wasm_list!(
-    DimensionList,
-    biodivine_lib_sbml::arrays::Dimension,
-    Dimension
-);
-
-crate::sbml_wasm_list!(IndexList, biodivine_lib_sbml::arrays::Index, Index);
-
-crate::sbml_wasm_list!(
     QualInputList,
     biodivine_lib_sbml::qual::QualInput,
     QualInput
@@ -936,16 +923,4 @@ crate::sbml_wasm_list!(
     QualOutputList,
     biodivine_lib_sbml::qual::QualOutput,
     QualOutput
-);
-
-crate::sbml_wasm_list!(
-    ReplacedElementList,
-    biodivine_lib_sbml::comp::ReplacedElement,
-    ReplacedElement
-);
-
-crate::sbml_wasm_list!(
-    UncertaintyList,
-    biodivine_lib_sbml::distrib::Uncertainty,
-    Uncertainty
 );
