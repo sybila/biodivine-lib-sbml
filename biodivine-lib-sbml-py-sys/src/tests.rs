@@ -1126,6 +1126,81 @@ fn issues_and_descriptors_are_constructed_by_calling_the_class() {
     });
 }
 
+/// A Level 3 Version 2 document with one validity error (the compartment lacks the required
+/// `constant`, rule `20517`) and one library lint (the `qual` namespace is declared and never used,
+/// `unused-namespace`).
+const PROFILE_DOCUMENT: &str = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" level="3" version="2"><model><listOfCompartments><compartment id="c"/></listOfCompartments></model></sbml>"#;
+
+#[test]
+fn rule_categories_and_validation_profiles_filter_the_report() {
+    Python::attach(|py| {
+        let module = module(py);
+        let namespace = pyo3::types::PyDict::new(py);
+        namespace.set_item("sbml", &module).unwrap();
+        namespace.set_item("SOURCE", PROFILE_DOCUMENT).unwrap();
+        py.run(
+            c"
+Category = sbml.RuleCategory
+Profile = sbml.ValidationProfile
+
+# The four categories are hashable values with an upper-case name.
+categories = [Category.VALIDATION, Category.CONSISTENCY, Category.MODELING, Category.DIAGNOSTIC]
+assert [c.name for c in categories] == ['VALIDATION', 'CONSISTENCY', 'MODELING', 'DIAGNOSTIC']
+assert repr(Category.MODELING) == 'RuleCategory.MODELING'
+assert len(set(categories)) == 4 and Category.MODELING == Category.MODELING
+
+# Every descriptor of the table states a category; a lint is a diagnostic.
+for rule in sbml.RuleSet.CORE.rules():
+    assert rule.category in categories, rule.id
+    if rule.kind == sbml.RuleKind.LIBRARY_LINT:
+        assert rule.category == Category.DIAGNOSTIC, rule.id
+assert sbml.RuleSet.CORE.get('20517').category == Category.VALIDATION
+
+# The named profiles, and the refusal of any other name.
+for name in ['validity', 'recommended', 'complete']:
+    assert isinstance(Profile.named(name), Profile), name
+try:
+    Profile.named('everything')
+    raise AssertionError('an unknown profile name is refused')
+except ValueError:
+    pass
+
+# The default constructor and validate() are the recommended profile: it leaves out the
+# undeclared-unit rules and nothing else.
+unit_rule = sbml.RuleDescriptor('20702', sbml.RuleKind.SPEC_RULE,
+                                sbml.SbmlIssueSeverity.WARNING, 'x').with_category(Category.MODELING)
+assert unit_rule.category == Category.MODELING
+assert not Profile().includes(unit_rule)
+assert not Profile.recommended().includes(unit_rule)
+assert Profile.complete().includes(unit_rule)
+assert not Profile.validity().includes(unit_rule)
+assert Profile.validity().with_category(Category.MODELING).includes(unit_rule)
+# A rule setting beats a category setting.
+assert Profile.complete().without_category(Category.MODELING).with_rule('20702').includes(unit_rule)
+
+document = sbml.Sbml.read_str(SOURCE)
+rules = lambda issues: [issue.rule for issue in issues]
+complete = document.validate_profile(Profile.complete())
+assert '20517' in rules(complete) and 'unused-namespace' in rules(complete), rules(complete)
+assert rules(document.validate()) == rules(complete)
+assert rules(document.validate_profile(Profile())) == rules(complete)
+lint = [issue for issue in complete if issue.rule == 'unused-namespace'][0]
+assert lint.category == Category.DIAGNOSTIC
+assert [i for i in complete if i.rule == '20517'][0].category == Category.VALIDATION
+
+# A filtered report is the complete report minus the excluded rules, in the same order.
+without_lints = document.validate_profile(Profile.complete().without_category(Category.DIAGNOSTIC))
+assert rules(without_lints) == [r for r in rules(complete) if r != 'unused-namespace']
+without_rule = document.validate_profile(Profile.validity().without_rule('20517'))
+assert rules(without_rule) == [r for r in rules(complete) if r != '20517']
+",
+            None,
+            Some(&namespace),
+        )
+        .expect("the categories and the profiles behave as the Rust API states");
+    });
+}
+
 #[test]
 fn the_operator_arity_is_a_math_arity_value() {
     Python::attach(|py| {

@@ -146,8 +146,9 @@ impl PyRuleCategory {
         )
     }
 
-    /// The name of this category, as it appears in `repr` and as the coverage matrix spells the
-    /// kind it states.
+    /// The name of this category, as it appears in `repr`, in the upper-case spelling the other
+    /// enumerations of this module use (the library's `Display` and the coverage matrix spell the
+    /// same kind in lower case).
     #[getter]
     fn name(&self) -> String {
         // `RuleCategory` is `#[non_exhaustive]`: a category this wrapper does not know yet takes
