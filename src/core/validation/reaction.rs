@@ -174,6 +174,10 @@ impl SbmlValidable for KineticLaw {
             // Version 1 rule; the check gates itself).
             crate::core::validation::formula_type::apply_rule_10217(math.xml_element(), issues);
         }
+        // Rules 21122 and 21124 (Level 2): the order of the kinetic law's subelements and the
+        // constant attribute of its local parameters; the checks gate themselves.
+        apply_rule_21122(self, issues);
+        apply_rule_21124(self, issues);
         Ok(())
     }
 }
@@ -301,6 +305,109 @@ fn apply_rule_21102(reaction: &Reaction, issues: &mut Vec<SbmlIssue>) {
             issues.push(SbmlIssue::new("21102", &child, &message));
         }
         furthest = Some(furthest.map(|it| it.max(position)).unwrap_or(position));
+    }
+}
+
+/// The order of the subelements within a [KineticLaw] instance must be the following, where
+/// every one is optional: `math`, `listOfParameters`. The rule is stated by Level 2 Versions 2
+/// to 5; the Version 1 prose shows the structure but states no ordering requirement, and the
+/// suite's Version 1 document of the rule expects the report without a caveat, so the check
+/// runs at Version 1 too (the W9.1 reading of the Version 1 documents, as for the compartment
+/// family). Level 3 states no order rule for the kinetic law (the schema carries the order),
+/// and the check is silent there.
+///
+/// The shape is the reaction order rule `21102`'s: only the two listed subelements take part,
+/// a subelement that appears twice is the type check's document and the second appearance
+/// neither reports nor moves the order (task brief 3.5), and the report sits on the misplaced
+/// element, one per element the prescribed order places after an element that precedes it. The
+/// kinetic law admits at most one misplacement (the list before the formula), so the count the
+/// suite's documents pin and the per-element reading agree here.
+///
+/// The `math` subelement is a MathML element: a document gives it the MathML namespace or lets
+/// it inherit the core namespace, and both count - the order is about the subelement's position,
+/// not its namespace declaration. A child in any other namespace is not one of the two and its
+/// position is nobody's business here, as in `21102`.
+fn apply_rule_21122(kinetic_law: &KineticLaw, issues: &mut Vec<SbmlIssue>) {
+    use crate::constants::version::document_level_version;
+    let Some(version) = document_level_version(kinetic_law.xml_element()) else {
+        return;
+    };
+    if version.level() != 2 {
+        return;
+    }
+    const ORDER: &[&str] = &["math", "listOfParameters"];
+    let xml_element = kinetic_law.xml_element();
+    let own_namespace = xml_element.namespace_url();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut furthest: Option<usize> = None;
+    for child in xml_element.child_elements() {
+        let namespace = child.namespace_url();
+        if namespace != own_namespace && namespace != crate::constants::namespaces::URL_MATHML {
+            continue;
+        }
+        let tag = child.tag_name();
+        let Some(position) = ORDER.iter().position(|it| *it == tag.as_str()) else {
+            continue;
+        };
+        if !seen.insert(tag.to_string()) {
+            continue;
+        }
+        if furthest.is_some_and(|furthest| position < furthest) {
+            let message = format!(
+                "The <{tag}> element of the <kineticLaw> appears after an element whose \
+                 subelement the prescribed order places after it: the subelements of the \
+                 kinetic law must follow the order math, listOfParameters."
+            );
+            issues.push(SbmlIssue::new("21122", &child, &message));
+        }
+        furthest = Some(furthest.map(|it| it.max(position)).unwrap_or(position));
+    }
+}
+
+/// The `constant` attribute on a [LocalParameter](crate::core::LocalParameter) local to a
+/// [KineticLaw] cannot have a value other than true: the values of the parameters local to a
+/// kinetic law cannot be changed, and therefore they are always constant. The rule is stated
+/// by Level 2 Versions 2 to 5 (the Version 5 appendix states the Version 2 text with the word
+/// "field" and the later ones with the word "attribute"); the suite's Version 1 document of
+/// the rule expects the report with the bracketed note that the Version 1 text does not define
+/// the shape as an error - the severity the exception table states for Version 1 (the W9.1
+/// reading of the Version 1 documents, as for the compartment family). Level 3 states no rule
+/// of this number - its kinetic law carries no such attribute - and the check is silent there.
+///
+/// The written attribute is the fact the rule reads (an absent attribute is fine - the
+/// default is the rule's concern, not a violation), and a value the type check reports stays
+/// invisible here (brief 3.4): the boolean type reads `0` and `1` as false and true, so both
+/// spellings of false report and the rest stay silent. The report sits on the parameter, one
+/// per violating parameter.
+fn apply_rule_21124(kinetic_law: &KineticLaw, issues: &mut Vec<SbmlIssue>) {
+    use crate::constants::version::document_level_version;
+    let Some(version) = document_level_version(kinetic_law.xml_element()) else {
+        return;
+    };
+    if version.level() != 2 {
+        return;
+    }
+    let xml_element = kinetic_law.xml_element();
+    // Level 2 states the local parameters as `<parameter>` children of `<listOfParameters>`.
+    let Some(list) = xml_element.core_child("listOfParameters") else {
+        return;
+    };
+    let own_namespace = xml_element.namespace_url();
+    for child in list.child_elements() {
+        if child.tag_name() != "parameter" || child.namespace_url() != own_namespace {
+            continue;
+        }
+        let written_false = matches!(
+            child.get_attribute("constant").as_deref(),
+            Some("false") | Some("0")
+        );
+        if written_false {
+            let message = "The <parameter> local to the <kineticLaw> carries a constant value \
+                 other than true: the values of the parameters local to a kinetic law cannot \
+                 be changed, and therefore they are always constant."
+                .to_string();
+            issues.push(SbmlIssue::new("21124", &child, &message));
+        }
     }
 }
 /// ### Rule 21113
@@ -730,6 +837,100 @@ mod tests {
         assert!(
             !rules_of(&l3).contains("21113"),
             "level 3: the text states no rule of this number"
+        );
+    }
+
+    /// ### Rule 21122
+    /// The order of the kinetic law's subelements: `math`, then `listOfParameters`. Stated at
+    /// every Level 2 version (the suite's Version 1 document expects the report without a
+    /// caveat); the kinetic law admits at most one misplacement, so the count is one per
+    /// document however the per-element reading counts.
+    #[test]
+    fn the_kinetic_law_subelement_order_is_reported() {
+        let math = r#"<math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>"#;
+        let params = r#"<listOfParameters><parameter id="k" value="1"/></listOfParameters>"#;
+        for version in ["1", "2", "3", "4", "5"] {
+            // The list before the formula: the formula is the misplaced element.
+            let breaking = l2_document(
+                version,
+                &l2_reaction(&format!("<kineticLaw>{params}{math}</kineticLaw>")),
+            );
+            assert_eq!(
+                rule_ids(&breaking)
+                    .iter()
+                    .filter(|it| *it == "21122")
+                    .count(),
+                1,
+                "version {version}: the list before the formula reports 21122 once"
+            );
+            // The prescribed order, and the formula alone, report nothing.
+            for fine in [
+                format!("<kineticLaw>{math}{params}</kineticLaw>"),
+                format!("<kineticLaw>{math}</kineticLaw>"),
+            ] {
+                let document = l2_document(version, &l2_reaction(&fine));
+                assert!(
+                    !rules_of(&document).contains("21122"),
+                    "version {version}: {fine} is fine"
+                );
+            }
+        }
+        // Level 3 states no order rule for the kinetic law (the schema carries the order).
+        let l3 = document(
+            "1",
+            &format!(
+                r#"<listOfReactions><reaction id="r" reversible="false" fast="false"><kineticLaw>{params}{math}</kineticLaw></reaction></listOfReactions>"#
+            ),
+        );
+        assert!(
+            !rules_of(&l3).contains("21122"),
+            "level 3: the text states no rule of this number"
+        );
+    }
+
+    /// ### Rule 21124
+    /// The `constant` attribute of a local parameter of the kinetic law: false (in either
+    /// spelling the boolean type admits) violates, true and absent are fine, at every Level 2
+    /// version. The Version 1 severity is the exception table's Warning; the suite's Version 1
+    /// document and the Versions 2 to 5 documents state the Error.
+    #[test]
+    fn the_local_parameter_constant_reports_21124() {
+        let math = r#"<math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>"#;
+        let law = |parameter: &str| {
+            format!(
+                r#"<kineticLaw>{math}<listOfParameters><parameter id="k" value="1" {parameter}/></listOfParameters></kineticLaw>"#
+            )
+        };
+        for version in ["1", "2", "3", "4", "5"] {
+            for false_spelling in [r#"constant="false""#, r#"constant="0""#] {
+                let breaking = l2_document(version, &l2_reaction(&law(false_spelling)));
+                assert_eq!(
+                    rule_ids(&breaking)
+                        .iter()
+                        .filter(|it| *it == "21124")
+                        .count(),
+                    1,
+                    "version {version}: {false_spelling} reports 21124 once"
+                );
+            }
+            for fine_spelling in [r#"constant="true""#, r#"constant="1""#, ""] {
+                let fine = l2_document(version, &l2_reaction(&law(fine_spelling)));
+                assert!(
+                    !rules_of(&fine).contains("21124"),
+                    "version {version}: {fine_spelling} is fine"
+                );
+            }
+        }
+        // A model-level parameter carrying constant="false" is not the rule's subject.
+        let model_parameter = l2_document(
+            "2",
+            &format!(
+                r#"{L2_BOILERPLATE}<listOfParameters><parameter id="p" value="1" constant="false"/></listOfParameters><listOfReactions><reaction id="r" reversible="true" fast="false"><kineticLaw>{math}</kineticLaw></reaction></listOfReactions>"#
+            ),
+        );
+        assert!(
+            !rules_of(&model_parameter).contains("21124"),
+            "the model-level parameter is not local to a kinetic law"
         );
     }
 }
