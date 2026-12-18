@@ -647,6 +647,92 @@ mod tests {
         }
         assert!(checked > 0, "the table holds no specification rule");
     }
+
+    /// The version exceptions of `src/validation/severity_exceptions.rs` are consulted when an
+    /// issue is created, and by the profile through the issue's own category.
+    ///
+    /// The `20608` rule row carries the Level 3 values - a Warning of the Modeling category - and
+    /// the Level 2 exception states Error and Validation for it. Under `complete()` the same
+    /// violation of the same rule therefore reads differently by level: the Level 2 issue carries
+    /// Error and Validation, the Level 3 one Warning and Modeling. A profile that leaves the
+    /// Validation category out filters the Level 2 issue (its category there is Validation) and
+    /// keeps the Level 3 one - the report filter asks [`includes_id`](ValidationProfile::includes_id)
+    /// of the issue's category, which is the one the table states at the document's version.
+    ///
+    /// One contract the test also pins: the work-skipping of [`ValidationProfile::enabled_for`]
+    /// reads the *descriptor's* category, without a document to read a version from, so a profile
+    /// that excludes the row's category never runs the analysis - the Level 2 exception cannot
+    /// bring a skipped analysis back. `validity()` (which excludes the Modeling category the row
+    /// carries) therefore reports no `20608` at either level.
+    #[test]
+    fn the_version_exceptions_change_what_the_profile_sees() {
+        let species_with = |units: &str| {
+            format!(
+                r#"<listOfSpecies><species id="s" compartment="c" substanceUnits="{units}"/></listOfSpecies>"#
+            )
+        };
+        let compartment = r#"<listOfCompartments><compartment id="c" spatialDimensions="3" units="volume"/></listOfCompartments>"#;
+        let l2 = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level2/version2" level="2" version="2"><model>{compartment}{body}</model></sbml>"#,
+            body = species_with("litre")
+        );
+        let l3 = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model>{compartment}{body}</model></sbml>"#,
+            body = species_with("litre")
+        );
+
+        let issues_of = |document: &str, profile: &ValidationProfile| {
+            let doc = crate::Sbml::read_str(document).expect("the fixture is well-formed XML");
+            doc.validate_profile(profile, &[])
+                .expect("validation runs")
+                .into_iter()
+                .filter(|issue| issue.rule() == "20608")
+                .collect::<Vec<_>>()
+        };
+
+        // Level 2: the exception states Error and Validation at issue creation.
+        let l2_complete = issues_of(&l2, &ValidationProfile::complete());
+        assert_eq!(
+            l2_complete.len(),
+            1,
+            "the fixture violates 20608 at Level 2"
+        );
+        assert_eq!(l2_complete[0].severity(), crate::SbmlIssueSeverity::Error);
+        assert_eq!(l2_complete[0].category(), RuleCategory::Validation);
+        // `recommended()` leaves the rule in (it excludes only the undeclared-unit ids), so the
+        // analysis runs and the report keeps the issue.
+        assert_eq!(issues_of(&l2, &ValidationProfile::recommended()).len(), 1);
+
+        // Level 3: no exception applies, the row's Warning/Modeling values stand.
+        let l3_complete = issues_of(&l3, &ValidationProfile::complete());
+        assert_eq!(
+            l3_complete.len(),
+            1,
+            "the fixture violates 20608 at Level 3"
+        );
+        assert_eq!(l3_complete[0].severity(), crate::SbmlIssueSeverity::Warning);
+        assert_eq!(l3_complete[0].category(), RuleCategory::Modeling);
+
+        // The profile consults the table through the issue's category: a profile without the
+        // Validation category filters the Level 2 issue and keeps the Level 3 one.
+        let without_validation =
+            ValidationProfile::complete().without_category(RuleCategory::Validation);
+        assert!(
+            issues_of(&l2, &without_validation).is_empty(),
+            "the Level 2 issue carries the Validation category the profile leaves out"
+        );
+        assert_eq!(
+            issues_of(&l3, &without_validation).len(),
+            1,
+            "the Level 3 issue carries the Modeling category the profile keeps"
+        );
+
+        // The work-skipping contract: `validity()` excludes the Modeling category the descriptor
+        // carries, so the declared-units analysis never runs and neither level reports `20608`
+        // under it - the Level 2 exception cannot bring a skipped analysis back.
+        assert!(issues_of(&l2, &ValidationProfile::validity()).is_empty());
+        assert!(issues_of(&l3, &ValidationProfile::validity()).is_empty());
+    }
 }
 /// The rule ids [`ValidationProfile::recommended`] leaves out, and the only ones it leaves out.
 ///

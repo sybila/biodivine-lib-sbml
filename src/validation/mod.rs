@@ -165,6 +165,7 @@ mod partially_checked_level;
 pub(crate) mod profile;
 mod references;
 mod rules;
+mod severity_exceptions;
 mod unmodelled_level;
 mod unmodelled_package;
 pub(crate) use unmodelled_package::declares_unmodelled_package;

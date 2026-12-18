@@ -6,12 +6,18 @@ use biodivine_lib_xml_dom::Element;
 
 use crate::validation::{RuleCategory, RuleKind, RuleSet};
 use crate::xml::{XmlElement, XmlWrapper};
+use crate::{constants::version::document_level_version, validation::severity_exceptions};
 
 /// The severity a [rule](crate::RuleDescriptor) assigns to the issues it produces.
 ///
 /// The severity is a property of the rule rather than of the report: an issue inherits it from its
 /// [`RuleDescriptor`](crate::RuleDescriptor), so one rule cannot be an error in one place and a
-/// note in another.
+/// note in another. One exception to the inheritance: the version table of
+/// `src/validation/severity_exceptions.rs` states, for a few rules, the severity (and the
+/// category) the specification states at another level and version than the one the rule row is
+/// written for - the Level 2 appendices state the `105xx`/`107xx`/`205xx` rules with values of
+/// their own - and an issue of such a rule takes its severity from that table when the document
+/// it is reported on declares one of those versions.
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum SbmlIssueSeverity {
     /// An issue that makes the document impossible to read correctly (e.g. a function is
@@ -61,7 +67,9 @@ pub struct SbmlIssue {
 impl SbmlIssue {
     /// Creates an issue that [`RuleSet::CORE`] attributes to `id`.
     ///
-    /// The kind and the severity come from the descriptor of `id` in the core rule set.
+    /// The kind and the severity come from the descriptor of `id` in the core rule set, unless
+    /// the version exceptions of `src/validation/severity_exceptions.rs` state other values for
+    /// that rule at the level and version the document of `element` declares.
     ///
     /// # Panics
     ///
@@ -78,7 +86,8 @@ impl SbmlIssue {
     ///
     /// This is the constructor for rules that are not in [`RuleSet::CORE`]: pass the rule set that
     /// describes them (for example the combination of [`RuleSet::CORE`] with the rules of an SBML
-    /// extension) together with the id of the rule.
+    /// extension) together with the id of the rule. The version exceptions apply by id as well,
+    /// so an extension rule that reuses a core id of the exceptions table takes them too.
     ///
     /// # Panics
     ///
@@ -92,12 +101,29 @@ impl SbmlIssue {
         let rule = rules.get(id).unwrap_or_else(|| {
             panic!("The rule id '{id}' is not registered in the rule set used to report it.")
         });
+        // The version exceptions of `src/validation/severity_exceptions.rs` state the severity
+        // and the category the specification gives a rule at another level and version than the
+        // one the rule row is written for (the Level 2 appendices are the reason the table
+        // exists). The document's level and version are read from the reported element; a
+        // document that is not a well-formed SBML root has none, and the descriptor's own values
+        // stand. The exceptions table names Level 2 rules only, so a Level 3 document - and an
+        // extension's rule - always takes the descriptor's values.
+        let xml_element = element.xml_element();
+        let (mut severity, mut category) = (rule.severity, rule.category);
+        if let Some(level_version) = document_level_version(xml_element) {
+            if let Some((exception_severity, exception_category)) =
+                severity_exceptions::exceptions_for(rule.id, level_version)
+            {
+                severity = exception_severity.unwrap_or(severity);
+                category = exception_category.unwrap_or(category);
+            }
+        }
         SbmlIssue {
-            element: element.xml_element().element().clone(),
+            element: xml_element.element().clone(),
             rule: rule.id,
             kind: rule.kind,
-            category: rule.category,
-            severity: rule.severity,
+            category,
+            severity,
             message: message.to_string(),
         }
     }
