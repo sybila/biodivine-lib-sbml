@@ -328,6 +328,98 @@ pub(crate) fn apply_rule_21121(
     }
 }
 
+/// ### Rule 21131
+/// All species referenced in the StoichiometryMath formula of a given reaction must first be
+/// declared using [SpeciesReference](crate::core::SpeciesReference) or
+/// [ModifierSpeciesReference](crate::core::ModifierSpeciesReference) objects of that same
+/// reaction: if a species identifier appears in a `ci` element of a reaction's
+/// stoichiometryMath formula, the same identifier must also appear in at least one of the
+/// reaction's two reference classes. The rule is stated by Level 2 at every version (the suite
+/// has a fail document at each of the five, and the Version 1 document carries the bracketed
+/// note that the Version 1 text does not define the shape as an error - the severity the
+/// exception table states for Version 1); Level 3 states no rule of this number, its content
+/// model carries no stoichiometryMath child at all, and the check is silent there.
+///
+/// The check is the kinetic-law rule `21121`'s with the formula moved to the stoichiometryMath
+/// children of the reaction's species references (the content model places the child there at
+/// Level 2; a reaction carries no stoichiometryMath child of its own): the same declaration set
+/// (the reaction's own reactants, products and modifiers), the same question of the model index
+/// (an identifier the index does not carry as a species is not a species the model declares,
+/// and an identifier that is no identifier at all is rule `10311`'s document), and the same
+/// per-occurrence count (the reference implementation reports a species named twice in one
+/// formula twice; the suite's documents carry one undeclared species each).
+///
+/// The local parameters of the kinetic law do not shadow here, as they do in `21121`: the
+/// scoping the Level 3 Version 2 text and rule `10216` give a local parameter reaches the
+/// kinetic law's own formula, not a species reference's. The report sits on the `ci` element.
+pub(crate) fn apply_rule_21131(
+    reaction: &Reaction,
+    index: &ModelIndex,
+    issues: &mut Vec<SbmlIssue>,
+) {
+    use crate::constants::version::document_level_version;
+    let Some(version) = document_level_version(reaction.xml_element()) else {
+        return;
+    };
+    if version.level() != 2 {
+        return;
+    }
+    // The identifiers the reaction declares: its own reactants, products and modifiers.
+    let mut declared: HashSet<String> = HashSet::new();
+    for list in [reaction.reactants().get(), reaction.products().get()]
+        .into_iter()
+        .flatten()
+    {
+        collect_species_names(&list, &mut declared);
+    }
+    if let Some(list) = reaction.modifiers().get() {
+        collect_species_names(&list, &mut declared);
+    }
+    for list in [reaction.reactants().get(), reaction.products().get()]
+        .into_iter()
+        .flatten()
+    {
+        for reference in list.as_vec() {
+            let Some(stoichiometry_math) = reference.xml_element().core_child("stoichiometryMath")
+            else {
+                continue;
+            };
+            // The math child is a MathML element: a document gives it the MathML namespace or
+            // lets it inherit the core namespace, and both count (as in the order rule 21122).
+            let Some(math) = stoichiometry_math
+                .child_elements()
+                .into_iter()
+                .find(|child| {
+                    child.tag_name().as_str() == "math"
+                        && (crate::constants::namespaces::is_core_namespace(&child.namespace_url())
+                            || child.namespace_url() == crate::constants::namespaces::URL_MATHML)
+                })
+            else {
+                continue;
+            };
+            for element in math
+                .recursive_child_elements_outside_payload()
+                .into_iter()
+                .filter(|child| child.tag_name() == "ci")
+            {
+                let name = element.interpreted_text();
+                if name.is_empty() || declared.contains(&name) {
+                    continue;
+                }
+                if !index.has_class(&name, ObjectClass::Species) {
+                    continue;
+                }
+                let message = format!(
+                    "The species ('{name}') named by a <ci> of a <stoichiometryMath> of the \
+                     reaction is not declared by a <speciesReference> or a \
+                     <modifierSpeciesReference> of the reaction."
+                );
+                issues.push(SbmlIssue::new("21131", &element, &message));
+            }
+        }
+    }
+}
+
 /// ### Rule 21173
 /// The `id` of a local parameter of a reaction may not be the same as the `species` attribute of
 /// any [SpeciesReference](crate::core::SpeciesReference) of the same reaction: the local

@@ -261,6 +261,7 @@ pub(crate) static SEVERITY_EXCEPTIONS: &[SeverityException] = &[
     // documents. Their categories need no row: the Level 2 appendices state them as validation
     // rules, which is what the rows carry.
     SeverityException::severity("21124", L2_V1, SbmlIssueSeverity::Warning),
+    SeverityException::severity("21131", L2_V1, SbmlIssueSeverity::Warning),
 ];
 
 /// Level 2 Versions 3 to 5 - the versions whose text states `10561` to `10563` and

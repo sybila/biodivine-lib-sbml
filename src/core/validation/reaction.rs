@@ -38,6 +38,9 @@ impl SbmlValidable for Reaction {
         crate::validation::with_model_index_of(self.xml_element(), |index| {
             reference_rules::apply_rule_21107(self, index, issues);
             uniqueness::apply_rule_21121(self, index, issues);
+            // Rule 21131 (Level 2): the species of a stoichiometryMath formula must be declared
+            // by the reaction's own references; the check gates itself.
+            uniqueness::apply_rule_21131(self, index, issues);
         });
         uniqueness::apply_rule_21173(self, issues);
         apply_rules_21101_and_21103(self, issues);
@@ -931,6 +934,101 @@ mod tests {
         assert!(
             !rules_of(&model_parameter).contains("21124"),
             "the model-level parameter is not local to a kinetic law"
+        );
+    }
+
+    /// A Level 2 document of the given version: species `s` and `h` in one compartment, a
+    /// model-level parameter `p`, and one reaction whose reactant reference `s` carries a
+    /// stoichiometryMath formula with `body` as its MathML content.
+    fn stoichiometry_l2(version: &str, body: &str, modifiers: &str) -> String {
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="{namespace}" level="2" version="{version}">
+  <model>
+    <listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="s" compartment="c" initialConcentration="1" boundaryCondition="false" constant="false"/>
+      <species id="h" compartment="c" initialConcentration="1" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+    <listOfParameters><parameter id="p" value="1" constant="false"/></listOfParameters>
+    <listOfReactions>
+      <reaction id="r" reversible="true" fast="false">
+        <listOfReactants>
+          <speciesReference species="s">
+            <stoichiometryMath>
+              <math xmlns="http://www.w3.org/1998/Math/MathML">{body}</math>
+            </stoichiometryMath>
+          </speciesReference>
+        </listOfReactants>
+        {modifiers}
+      </reaction>
+    </listOfReactions>
+  </model>
+</sbml>"#
+        )
+    }
+
+    /// ### Rule 21131
+    /// The species of a stoichiometryMath formula must be declared by the reaction's own
+    /// references: the `21121` question asked of the stoichiometryMath children. The reference
+    /// implementation reports a species named twice in one formula twice, and stays silent on an
+    /// identifier that names no species (a parameter, nothing at all) and on one the reaction
+    /// declares (a reactant, a product or a modifier).
+    #[test]
+    fn the_stoichiometry_math_species_are_reported() {
+        for version in ["1", "2", "3", "4", "5"] {
+            // An undeclared species of the model: one report per ci occurrence.
+            let breaking = stoichiometry_l2(version, r#"<ci> h </ci>"#, "");
+            assert_eq!(
+                rule_ids(&breaking)
+                    .iter()
+                    .filter(|it| *it == "21131")
+                    .count(),
+                1,
+                "version {version}: an undeclared species reports 21131"
+            );
+            let twice = stoichiometry_l2(
+                version,
+                r#"<apply><plus/><ci> h </ci><ci> h </ci></apply>"#,
+                "",
+            );
+            assert_eq!(
+                rule_ids(&twice).iter().filter(|it| *it == "21131").count(),
+                2,
+                "version {version}: a species named twice reports twice"
+            );
+            // The declared species, a parameter, an unknown identifier and a modifier: silent.
+            for body in [r#"<ci> s </ci>"#, r#"<ci> p </ci>"#, r#"<ci> zzz </ci>"#] {
+                let fine = stoichiometry_l2(version, body, "");
+                assert!(
+                    !rules_of(&fine).contains("21131"),
+                    "version {version}: {body} is not a species of the reaction"
+                );
+            }
+            let modifier =
+                r#"<listOfModifiers><modifierSpeciesReference species="h"/></listOfModifiers>"#;
+            let fine = stoichiometry_l2(version, r#"<ci> h </ci>"#, modifier);
+            assert!(
+                !rules_of(&fine).contains("21131"),
+                "version {version}: a modifier reference declares the species"
+            );
+        }
+        // Level 3 states no rule of this number (and its content model carries no
+        // stoichiometryMath child at all).
+        let l3 = document(
+            "1",
+            r#"<listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/><species id="h" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>
+               <listOfReactions><reaction id="r" reversible="false" fast="false"><listOfReactants><speciesReference species="s" stoichiometry="1" constant="false"/></listOfReactants></reaction></listOfReactions>"#,
+        );
+        assert!(
+            !rules_of(&l3).contains("21131"),
+            "level 3: the text states no rule of this number"
         );
     }
 }
