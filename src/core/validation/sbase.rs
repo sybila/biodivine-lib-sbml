@@ -454,8 +454,11 @@ const XHTML_ELEMENT_NAMES: &[&str] = &[
 
 /// ### Rule 10801
 /// The contents of a Notes object must be explicitly placed in the XHTML XML namespace. The rule
-/// is stated from Level 2 Version 3 on and by both Level 3 versions; a Level 2 Version 1 document
-/// states none of it, and a document whose level and version the crate cannot resolve gets the
+/// is stated by the Level 2 prose from Version 2 on (the Version 2 specification's component
+/// section requires the XHTML content and the suite's documents of the shape pin it; the Version 3
+/// rule file states it as a numbered rule) and by both Level 3 versions; a Level 2 Version 1
+/// document states nothing the suite pins (its two documents of the rule are pass documents with
+/// compliant content), and a document whose level and version the crate cannot resolve gets the
 /// conservative answer (no report), as the version predicates of `src/constants/version.rs` keep.
 ///
 /// The check reads the **top-level child elements** of `<notes>`, the same boundary rule 10401
@@ -493,7 +496,8 @@ pub(crate) fn apply_rule_10801(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) 
     };
     if !matches!(
         version,
-        crate::constants::version::LevelVersion::L2V3
+        crate::constants::version::LevelVersion::L2V2
+            | crate::constants::version::LevelVersion::L2V3
             | crate::constants::version::LevelVersion::L2V4
             | crate::constants::version::LevelVersion::L2V5
             | crate::constants::version::LevelVersion::L3V1

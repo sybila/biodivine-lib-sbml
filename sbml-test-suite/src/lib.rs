@@ -196,7 +196,7 @@ impl CorpusDocument {
 ///
 /// The suite names every document with the level and version it is for, and the harness reads
 /// Level 3 Version 2 always, Level 3 Version 1 and the Level 2 versions W9 has landed (Versions 5,
-/// 4 and 3 so far) with `all_versions`; every other level appears here, with the reason. A run prints these entries, so a reader of its report cannot
+/// 4, 3 and 2 so far) with `all_versions`; every other level appears here, with the reason. A run prints these entries, so a reader of its report cannot
 /// mistake the corpus coverage for the whole syntactic suite.
 pub fn unread_levels() -> Vec<(&'static str, &'static str)> {
     vec![
@@ -215,10 +215,6 @@ pub fn unread_levels() -> Vec<(&'static str, &'static str)> {
              the classes it reports are the next step; reading it without them would turn the \
              filtered gate red",
         ),
-        (
-            "Level 2 Version 2",
-            "the library models that level (see the row above)",
-        ),
     ]
 }
 
@@ -231,14 +227,15 @@ fn is_read_level(test_name: &str, all_versions: bool) -> bool {
         && (test_name.contains("l3v1")
             || test_name.contains("l2v5")
             || test_name.contains("l2v4")
-            || test_name.contains("l2v3"))
+            || test_name.contains("l2v3")
+            || test_name.contains("l2v2"))
 }
 
 /// Enumerate the documents of the syntactic test suite that the harness reads.
 ///
 /// The corpus is a directory per rule, each containing one XML document per test case. The `l3v2`
 /// documents are read always, and the `l3v1` and the landed Level 2 version documents (`l2v5`,
-/// `l2v4`, `l2v3`, ...) with `all_versions`. The documents are read **as they are** - the version a
+/// `l2v4`, `l2v3`, `l2v2`, ...) with `all_versions`. The documents are read **as they are** - the version a
 /// document declares is the version it is validated as, and it is compared against its own
 /// expectation file, which is what makes the
 /// suite's `l3v1` half part of the gate rather than a dump. The remaining documents (other SBML

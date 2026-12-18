@@ -272,6 +272,7 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10103/10103-fail-02-26-sev2-l3v1.xml",
             "10103/10103-fail-02-23-sev2-l2v3.xml",
             "10103/10103-fail-02-28-sev2-l2v3.xml",
+            "10103/10103-fail-02-29-sev2-l2v2.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -291,6 +292,13 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "01014/01014-fail-01-03-sev2-l2v3.xml",
             "01023/01023-fail-01-02-sev2-l2v3.xml",
             "01023/01023-fail-01-03-sev2-l2v3.xml",
+            "01009/01009-fail-01-05-sev2-l2v2.xml",
+            "01010/01010-fail-01-04-sev2-l2v2.xml",
+            "01013/01013-fail-01-06-sev2-l2v2.xml",
+            "01013/01013-fail-01-09-sev2-l2v2.xml",
+            "01014/01014-fail-01-02-sev2-l2v2.xml",
+            "01023/01023-fail-01-04-sev2-l2v2.xml",
+            "01023/01023-fail-01-05-sev2-l2v2.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -572,6 +580,7 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10304/10304-fail-01-08-sev2-l3v1.xml",
             "10304/10304-fail-01-10-sev2-l3v2.xml",
             "10304/10304-fail-01-03-sev2-l2v3.xml",
+            "10304/10304-fail-01-02-sev2-l2v2.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -616,6 +625,7 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10501/10501-fail-01-71-sev1-l3v2.xml",
             "10501/10501-fail-01-36-sev2-l2v3.xml",
             "80701/80701-fail-01-04-sev1-l2v3.xml",
+            "80701/80701-fail-01-03-sev1-l2v2.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -646,6 +656,11 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "80701/80701-fail-01-04-sev1-l2v3.xml",
             "99503/99503-pass-00-11-sev1-l2v3.xml",
             "99503/99503-pass-00-13-sev1-l2v3.xml",
+            "10214/10214-pass-00-01-sev1-l2v2.xml",
+            "10215/10215-pass-00-03-sev1-l2v2.xml",
+            "80701/80701-fail-01-03-sev1-l2v2.xml",
+            "99503/99503-pass-00-06-sev1-l2v2.xml",
+            "99503/99503-pass-00-08-sev1-l2v2.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -774,7 +789,9 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10201/10201-fail-01-15-sev2-l2v5.xml",
             "10201/10201-fail-01-16-sev2-l2v5.xml",
             "10201/10201-fail-01-09-sev2-l2v4.xml",
-            "10201/10201-fail-01-10-sev2-l2v4.xml"],
+            "10201/10201-fail-01-10-sev2-l2v4.xml",
+            "20906/20906-fail-01-30-sev2-l2v2.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "10601",
@@ -798,6 +815,7 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10103/10103-fail-01-124-sev2-l2v5.xml",
             "10103/10103-fail-01-99-sev2-l2v4.xml",
             "10103/10103-fail-01-15-sev2-l2v3.xml",
+            "10103/10103-fail-01-14-sev2-l2v2.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -808,6 +826,7 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10103/10103-fail-02-125-sev2-l2v5.xml",
             "10103/10103-fail-02-04-sev2-l2v4.xml",
             "10103/10103-fail-02-03-sev2-l2v3.xml",
+            "10103/10103-fail-02-02-sev2-l2v2.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -884,6 +903,7 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         documents: &[
             "01015/01015-fail-01-11-sev2-l2v4.xml",
             "01015/01015-fail-01-10-sev2-l2v3.xml",
+            "01015/01015-fail-01-04-sev2-l2v2.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -961,12 +981,106 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10523/10523-fail-01-03-sev2-l2v3.xml",
             "10523/10523-pass-00-06-l2v3.xml",
             "10541/10541-pass-00-38-l2v3.xml",
+            "10523/10523-fail-01-04-sev2-l2v2.xml",
+            "10523/10523-pass-00-07-l2v2.xml",
         ],
     },
     KnownDifferenceGroup {
         rule: "20410",
         direction: DifferenceDirection::Reported,
         reason: "This schema-violating document carries a `kind` value on a `<unit>` that does not conform to the UnitKind data type, which rule 20410 reports; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 3.",
-        documents: &["10103/10103-fail-01-18-20412-sev2-l2v3.xml"],
+        documents: &[
+            "10103/10103-fail-01-18-20412-sev2-l2v3.xml",
+            "10103/10103-fail-01-16-20412-sev2-l2v2.xml",
+        ],
+    },
+    //  W9.1 (Level 2 Version 2): the new groups of the Version 2 wave; the 10103-family,
+    //  the not-well-formed documents and the 10501/10541/10601/10708 shapes joined the groups
+    //  of the earlier commits (their reasons read version-neutral).
+    KnownDifferenceGroup {
+        rule: "10311",
+        direction: DifferenceDirection::Missed,
+        reason: "These documents carry an event `timeUnits` value whose syntax is invalid, and their expectation files list 10311 for it: the reference implementation checks the event attribute, but the rule texts enumerate the shapes the rule states (Level 2 Version 2: the UnitDefinition id, the Compartment units, the Parameter units and the Species substanceUnits; the Level 3 texts add the LocalParameter, the MathML cn and the six Model attributes) and the event `timeUnits` is in neither list; the crate checks the shapes the text enumerates. Adjudicated by W9.1 at Level 2 Version 2 (section 5: the suite and the text disagree, the text decides).",
+        documents: &[
+            "10311/10311-fail-01-02-sev2-l2v2.xml",
+            "10311/10311-fail-01-04-sev2-l2v2.xml",
+            "10311/10311-fail-01-11-sev2-l2v2.xml",
+            "10311/10311-fail-01-13-sev2-l2v2.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10561",
+        direction: DifferenceDirection::Missed,
+        reason: "The Level 2 Version 2 specification states no rule of this number (the rule file reaches the Level 2 line at Version 3, and the Version 2 prose has nothing on it), so the check gates to Version 3 and stays silent; the reference implementation applies the Version 3 rule to the Version 2 documents and the suite's expectation files list it. Adjudicated by W9.1 at Level 2 Version 2 (section 5: the text decides).",
+        documents: &[
+            "10561/10561-fail-01-03-sev2-l2v2.xml",
+            "10561/10561-fail-01-04-sev2-l2v2.xml",
+            "10561/10561-fail-02-08-sev2-l2v2.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10562",
+        direction: DifferenceDirection::Missed,
+        reason: "The Level 2 Version 2 specification states no rule of this number (the rule file reaches the Level 2 line at Version 3, and the Version 2 prose has nothing on it), so the check gates to Version 3 and stays silent; the reference implementation applies the Version 3 rule to the Version 2 documents and the suite's expectation files list it. Adjudicated by W9.1 at Level 2 Version 2 (section 5: the text decides).",
+        documents: &[
+            "10562/10562-fail-01-04-sev2-l2v2.xml",
+            "10562/10562-fail-01-05-sev2-l2v2.xml",
+            "10562/10562-fail-01-06-sev2-l2v2.xml",
+            "10562/10562-fail-02-10-sev2-l2v2.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10563",
+        direction: DifferenceDirection::Missed,
+        reason: "The Level 2 Version 2 specification states no rule of this number (the rule file reaches the Level 2 line at Version 3, and the Version 2 prose has nothing on it), so the check gates to Version 3 and stays silent; the reference implementation applies the Version 3 rule to the Version 2 documents and the suite's expectation files list it. Adjudicated by W9.1 at Level 2 Version 2 (section 5: the text decides).",
+        documents: &[
+            "10563/10563-fail-01-02-sev2-l2v2.xml",
+            "10563/10563-fail-02-05-sev2-l2v2.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10703",
+        direction: DifferenceDirection::Missed,
+        reason: "The expectation file (produced by an older reference implementation on an older SBO version) states that SBO:0000006 is not derived from SBO:0000002; the supplied current SBO table (reference/sbo/SBO_OBO.obo, the source of the crate's ontology table) states that it is, and the crate follows the supplied table. Adjudicated by W9.1 at Level 2 Version 2.",
+        documents: &["99702/99702-fail-01-01-10703-sev2-l2v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10712",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries a compartment `sboTerm` the branch check reports under 10712; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 2.",
+        documents: &["10103/10103-fail-01-59-sev2-l2v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10713",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries a species `sboTerm` the branch check reports under 10713; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 2.",
+        documents: &["10103/10103-fail-01-63-sev2-l2v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10716",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries a trigger `sboTerm` the branch check reports under 10716; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 2.",
+        documents: &["10103/10103-fail-01-69-sev2-l2v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10717",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries a delay `sboTerm` the branch check reports under 10717; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 2.",
+        documents: &["10103/10103-fail-01-71-sev2-l2v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20304",
+        direction: DifferenceDirection::Reported,
+        reason: "This malformed document uses a function-body identifier that its `bvar` list does not declare (20304); the suite lists only 99301, the reference implementation's own error code for the same document. Adjudicated by W9.1 at Level 2 Version 2.",
+        documents: &["99301/99301-fail-01-01-sev2-l2v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "21212",
+        direction: DifferenceDirection::Reported,
+        reason: "These documents assign to a parameter whose `constant` attribute the Level 2 schema defaults to true (21212, the L2 constant-default reading the Version 5 documents pin); the suite's files for them list only 10311, the rule the documents are about, because the reference implementation stops at the first problem of a document. Adjudicated by W9.1 at Level 2 Version 2.",
+        documents: &[
+            "10311/10311-fail-01-04-sev2-l2v2.xml",
+            "10311/10311-fail-01-13-sev2-l2v2.xml",
+        ],
     },
 ];
