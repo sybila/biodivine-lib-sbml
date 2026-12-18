@@ -46,12 +46,12 @@ impl Math {
     /// Rule **10201** is applied as part of the type check, because without it,
     /// we cannot create a valid [Math] element.
     ///
-    /// ### Ignored rules as of SBML Level 3 Version 1 Core:
+    /// ### The rule the containers state: 10217
     /// - **10217** - "The MathML formulas in the following elements must yield numeric values" - is
     ///   checked, but not here: it is a rule of the *containers* (the kinetic law, the rules, the
     ///   event delay and the event assignments must carry numeric formulas), and the container
     ///   checks report it from each container's own validation (`src/core/validation/
-    ///   formula_type.rs`).
+    ///   formula_type.rs`). Every rule this formula walk once ignored is checked now.
     ///
     ///
     /// # Errors
