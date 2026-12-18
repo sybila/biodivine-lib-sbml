@@ -48,6 +48,7 @@ pub(crate) fn validate_package_rules(
     crate::distrib::validation::validate_distrib(root, issues, check)?;
     crate::r#dyn::validation::validate_dyn(root, issues, check)?;
     crate::groups::validation::validate_groups(root, issues, check)?;
+    crate::layout::validation::validate_layout(root, issues, check)?;
     crate::multi::validation::validate_multi(root, issues, check)?;
     crate::qual::validation::validate_qual(root, issues, check)?;
     crate::req::validation::validate_req(root, issues, check)?;

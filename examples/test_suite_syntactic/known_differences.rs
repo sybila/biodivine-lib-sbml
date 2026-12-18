@@ -369,6 +369,15 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         documents: &["layout-20703/layout-20703-fail-01-03-sev2-l3v1.xml"],
     },
     KnownDifferenceGroup {
+        rule: "layout-10301",
+        direction: DifferenceDirection::Reported,
+        reason: "Each document gives two boundingBox objects the same layout:id, and that pair is part of the structure that breaks the 'exactly one BoundingBox' rule the document is about (layout-20407 for a GraphicalObject, layout-20903 for a TextGlyph). Rule layout-10301 extends core rule 10301, so the layout:id of the boundingBox objects takes part in the identifier uniqueness of the model, and its text states the collision unconditionally. The reference implementation reports layout-10301 for a duplicated boundingBox identifier when the duplicate is not part of an invalid structure (verified with the oracle on a clean document, and the rule's own layout-10301 documents test duplicated boundingBox ids), but suppresses the identifier rule behind the document's primary error here. The crate follows the specification text.",
+        documents: &[
+            "layout-20407/layout-20407-fail-01-01-sev2-l3v1.xml",
+            "layout-20903/layout-20903-fail-01-02-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
         rule: "groups-10301",
         direction: DifferenceDirection::Reported,
         reason: "The document gives two <member> objects of one <listOfMembers> the same `groups:id` ('m_1_2'), which rule groups-10301 forbids: it extends core rule 10301 so that the `groups:id` values of the Group, ListOfMembers and Member objects take part in the identifier uniqueness of the model. The expectation file lists only the circularity rule the document is about.",
