@@ -60,7 +60,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [fbc](#package-fbc) | yes | 109 | 73 | 71 | 0 | 36 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
-| [layout](#package-layout) | yes | 145 | 125 | 117 | 0 | 20 | rule table |
+| [layout](#package-layout) | yes | 145 | 130 | 122 | 0 | 15 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
 | [qual](#package-qual) | yes | 72 | 58 | 55 | 0 | 14 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
@@ -294,11 +294,10 @@ coverage](crate::documentation::rule_coverage) and `VALIDATION.md`). The module'
 reference attributes of
 every glyph (the `metaidRef` pair, the class's SId reference and the element it has to name, the
 same-element rule that pairs them), the content models, and the `xsi:type` discrimination of the curve
-segments. The 20 that are not reported are, in decreasing size, the eight attribute and content halves
-of the `boundingBox`, `curve`, `lineSegment` and `cubicBezier` classes, the `layout:required` trio on
-the root, the three rules whose value is `xs:string`, the identifier-union rule `layout-10301` and
-its `SId` syntax half, the namespace-declaration pair, the `layout:order` data type, and the
-`layout:role` value rule. An attribute of the Layout namespace is checked by one row of the
+segments. The 15 that are not reported are, in decreasing size, the eight attribute and content halves
+of the `boundingBox`, `curve`, `lineSegment` and `cubicBezier` classes, the identifier-union rule
+`layout-10301`, the rule `layout-20101` that the root carries `layout:required`, the three rules
+whose value is `xs:string`, and the namespace-declaration pair. An attribute of the Layout namespace is checked by one row of the
 package-attribute table per class, from `layout-20204` (the `listOfLayouts` container, which permits
 none) to `layout-21703` (a `dimensions`); the row states the Layout half of the class's
 attribute-set rule, and the other half is the element table's row, which grants the package's classes

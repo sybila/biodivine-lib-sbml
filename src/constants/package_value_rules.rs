@@ -553,6 +553,81 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         requirement: "The attributes 'layout:width', 'layout:height' and 'layout:depth' of a <dimensions> element must be of the data type 'double'.",
         constraint: ValueConstraint::Double,
     },
+    //  `layout-10302` is the syntax half of the package's identifier rule: every element that
+    //  carries a `layout:id` writes an SId there. The row names the ten classes the rule takes
+    //  into the identifier union, plus the five names of the point class, which carry an optional
+    //  `layout:id` (rule `layout-21203`); the typed read of `layout:id` answers `None` for a value
+    //  that does not parse, which is why the row exists (see the module documentation).
+    AttributeValueRule {
+        elements: &[
+            "layout",
+            "boundingBox",
+            "position",
+            "start",
+            "end",
+            "basePoint1",
+            "basePoint2",
+            "graphicalObject",
+            "compartmentGlyph",
+            "generalGlyph",
+            "reactionGlyph",
+            "referenceGlyph",
+            "speciesGlyph",
+            "speciesReferenceGlyph",
+            "textGlyph",
+        ],
+        attribute: "layout:id",
+        package: NS_LAYOUT,
+        rule: "layout-10302",
+        requirement: "The value of the layout:id attribute must always conform to the syntax of the SBML data type SId.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["compartmentGlyph"],
+        attribute: "layout:order",
+        package: NS_LAYOUT,
+        rule: "layout-20510",
+        requirement: "The attribute 'layout:order' of a CompartmentGlyph must be of the data type 'double'.",
+        constraint: ValueConstraint::Double,
+    },
+    AttributeValueRule {
+        elements: &["speciesReferenceGlyph"],
+        attribute: "layout:role",
+        package: NS_LAYOUT,
+        rule: "layout-21012",
+        requirement: "The attribute 'layout:role' of a SpeciesReferenceGlyph must be of the data type 'SpeciesReferenceRole', i.e. it must have one of the following values: substrate, product, sidesubstrate, sideproduct, modifier, activator, inhibitor or undefined.",
+        constraint: ValueConstraint::OneOf(&[
+            "substrate",
+            "product",
+            "sidesubstrate",
+            "sideproduct",
+            "modifier",
+            "activator",
+            "inhibitor",
+            "undefined",
+        ]),
+    },
+    //  The two `<sbml>` rows of the Layout package: `layout-20101` (the attribute must be there
+    //  at all) is the document pass's, because a row answers only about a value the document
+    //  writes; these two are about the value it writes. The partition of `layout-20103` is the one
+    //  `ValueConstraint::BooleanFalse` documents: a value that is not a boolean at all belongs to
+    //  `layout-20102`.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "layout:required",
+        package: NS_LAYOUT,
+        rule: "layout-20102",
+        requirement: "The value of attribute 'layout:required' on the SBML object must be of the data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "layout:required",
+        package: NS_LAYOUT,
+        rule: "layout-20103",
+        requirement: "The value of attribute 'layout:required' on the SBML object must be set to false.",
+        constraint: ValueConstraint::BooleanFalse,
+    },
     AttributeValueRule {
         elements: &["qualitativeSpecies"],
         attribute: "qual:constant",
@@ -1874,6 +1949,56 @@ mod tests {
              </sbml>"#,
             &[("layout-21204", 3), ("layout-21704", 3)],
         ),
+        // layout: the order of a compartment glyph is a double, and the role of a species
+        // reference glyph is one of the eight literals of `SpeciesReferenceRole`.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+                 level="3" version="1" layout:required="false">
+               <model id="m">
+                 <layout:listOfLayouts>
+                   <layout:layout layout:id="l">
+                     <layout:dimensions layout:width="1" layout:height="1"/>
+                     <layout:listOfCompartmentGlyphs>
+                       <layout:compartmentGlyph layout:id="cg" layout:order="true">
+                         <layout:boundingBox>
+                           <layout:position layout:x="0" layout:y="0"/>
+                           <layout:dimensions layout:width="1" layout:height="1"/>
+                         </layout:boundingBox>
+                       </layout:compartmentGlyph>
+                     </layout:listOfCompartmentGlyphs>
+                     <layout:listOfReactionGlyphs>
+                       <layout:reactionGlyph layout:id="rg">
+                         <layout:listOfSpeciesReferenceGlyphs>
+                           <layout:speciesReferenceGlyph layout:id="srg"
+                                                         layout:role="normalsubstrate"/>
+                         </layout:listOfSpeciesReferenceGlyphs>
+                       </layout:reactionGlyph>
+                     </layout:listOfReactionGlyphs>
+                   </layout:layout>
+                 </layout:listOfLayouts>
+               </model>
+             </sbml>"#,
+            &[("layout-20510", 1), ("layout-21012", 1)],
+        ),
+        // layout: the two halves of the `layout:required` partition on the root - a value that is
+        // not a boolean at all, and the well-formed boolean the rule forbids.
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+                 level="3" version="1" layout:required="string">
+               <model id="m"/>
+             </sbml>"#,
+            &[("layout-20102", 1)],
+        ),
+        (
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+                 level="3" version="1" layout:required="true">
+               <model id="m"/>
+             </sbml>"#,
+            &[("layout-20103", 1)],
+        ),
         // qual: the type rows first - a boolean that is not one, two levels that are not
         // integers, the three enumerations, and the level attributes of a transition's terms.
         (
@@ -1987,12 +2112,12 @@ mod tests {
     ///
     /// The count is four more than the number of rules the table states, because two of the
     /// `layout` rules are one row per attribute (`layout-21204` and `layout-21704` three times each,
-    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 108 rows over 104 rules.
+    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 113 rows over 109 rules.
     #[test]
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             PACKAGE_VALUE_RULES.len(),
-            108,
+            113,
             "A row was added to or dropped from the value-rule table."
         );
     }
@@ -2467,6 +2592,33 @@ mod tests {
                    </distrib:uncertainty>
                  </distrib:listOfUncertainties>
                </parameter></listOfParameters>
+             </model>
+           </sbml>"#,
+        // layout: the identifier syntax half (`layout-10302`), one document that breaks it on the
+        // layout class and on a glyph at once, so the row is pinned on both an identifier-bearing
+        // class the union names and one of the glyph classes.
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+                 layout:required="false">
+             <model id="m">
+               <listOfCompartments><compartment id="c" constant="true" size="1"/></listOfCompartments>
+               <listOfSpecies>
+                 <species id="s" compartment="c" constant="false" hasOnlySubstanceUnits="false"
+                          boundaryCondition="false"/>
+               </listOfSpecies>
+               <layout:listOfLayouts>
+                 <layout:layout layout:id="1bad">
+                   <layout:dimensions layout:width="1" layout:height="1"/>
+                   <layout:listOfSpeciesGlyphs>
+                     <layout:speciesGlyph layout:id="2bad" layout:species="s">
+                       <layout:boundingBox>
+                         <layout:position layout:x="0" layout:y="0"/>
+                         <layout:dimensions layout:width="1" layout:height="1"/>
+                       </layout:boundingBox>
+                     </layout:speciesGlyph>
+                   </layout:listOfSpeciesGlyphs>
+                 </layout:layout>
+               </layout:listOfLayouts>
              </model>
            </sbml>"#,
     ];
