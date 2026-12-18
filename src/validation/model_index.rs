@@ -485,7 +485,7 @@ fn collect_objects(model: &Model, objects: &mut BTreeMap<String, ModelObject>) {
 // The indices the validation walk holds open, one per model it is inside, innermost last.
 //
 // The index of a model lives exactly as long as the walk of that model runs: `Registration`
-// pops it when the walk returns, however it returns, so no index outlives a validation call and
+// removes it when the walk returns, however it returns, so no index outlives a validation call and
 // nothing is cached on a document (task brief 3.3): a document edited between two calls is
 // indexed again by the next one.
 //
@@ -501,17 +501,27 @@ thread_local! {
     static CONSTRUCTIONS: Cell<usize> = const { Cell::new(0) };
 }
 
-/// A registered index of one model: the walk of that model holds it, and dropping the guard pops
-/// the registration when the walk returns.
-pub(crate) struct Registration;
+/// A registered index of one model: the walk of that model holds it, and dropping the guard
+/// removes the registration when the walk returns.
+///
+/// The guard removes the entry it pushed, found by the identity of its index, not the top of the
+/// stack: the walks drop their guards innermost first today, but a guard that outlived another
+/// would otherwise remove the wrong index and leave a stale one behind.
+#[must_use = "the registration ends when the guard drops; bind it for the duration of the walk"]
+pub(crate) struct Registration {
+    index: std::rc::Rc<ModelIndex>,
+}
 
 impl Drop for Registration {
     fn drop(&mut self) {
-        // The registrations are stack-disciplined: every walk registers its model before it
-        // descends and drops the guard when it returns, so the guard of the innermost model is
-        // the one on top when any of them drops.
         OPEN.with(|open| {
-            open.borrow_mut().pop();
+            let mut open = open.borrow_mut();
+            if let Some(position) = open
+                .iter()
+                .rposition(|(_, index)| std::rc::Rc::ptr_eq(index, &self.index))
+            {
+                open.remove(position);
+            }
         });
     }
 }
@@ -524,12 +534,12 @@ impl Drop for Registration {
 pub(crate) fn register_for_walk(model: &XmlElement) -> Registration {
     #[cfg(test)]
     CONSTRUCTIONS.with(|count| count.set(count.get() + 1));
-    let index = ModelIndex::of_model(model);
+    let index = std::rc::Rc::new(ModelIndex::of_model(model));
     OPEN.with(|open| {
         open.borrow_mut()
-            .push((model.clone(), std::rc::Rc::new(index)))
+            .push((model.clone(), std::rc::Rc::clone(&index)))
     });
-    Registration
+    Registration { index }
 }
 
 /// The number of indices this thread has built so far (test observation only).
@@ -999,6 +1009,44 @@ mod tests {
         });
         assert_eq!(nested, (true, 2));
         drop(registration);
+        assert_eq!(open_registrations(), 0);
+    }
+
+    /// A guard removes its own registration, whatever order the guards drop in: dropping the
+    /// outer guard first removes the outer model's index and leaves the inner one registered.
+    #[test]
+    fn a_guard_removes_its_own_registration_in_any_order() {
+        use super::{
+            index_constructions, open_registrations, register_for_walk, with_model_index_of,
+        };
+
+        let sbml = Sbml::read_str(&document(
+            r#"<listOfParameters><parameter id="p" constant="true"/></listOfParameters>"#,
+        ))
+        .expect("the document is well-formed XML");
+        let model = sbml
+            .root()
+            .core_child("model")
+            .expect("the document has a model");
+        let parameter = model
+            .core_child("listOfParameters")
+            .expect("the model has a list of parameters");
+        // A second registered element that no lookup of this document resolves to: it stands in
+        // for another model's walk.
+        let other = model
+            .core_child("listOfCompartments")
+            .expect("the model has a list of compartments");
+
+        let outer = register_for_walk(&model);
+        let inner = register_for_walk(&other);
+        drop(outer);
+        assert_eq!(open_registrations(), 1);
+        // The model's own index is gone, so a lookup in the model builds one for its call; had
+        // the outer guard popped the top of the stack, the model's index would still be found.
+        let before = index_constructions();
+        assert!(with_model_index_of(&parameter, |index| index.contains_core_id("p")));
+        assert_eq!(index_constructions(), before + 1);
+        drop(inner);
         assert_eq!(open_registrations(), 0);
     }
 
