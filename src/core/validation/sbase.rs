@@ -36,11 +36,14 @@ pub(crate) fn validate_sbase<T: SBase>(
     if let Some(annotation) = object.annotation().get() {
         apply_rule_10401(&annotation, issues);
         apply_rule_10402(&annotation, issues);
+        apply_rule_10403(&annotation, issues);
     }
     // Rule 10801: the content of a Notes object is explicitly placed in the XHTML namespace. It
-    // runs beside the annotation content rules, on every object that carries notes.
+    // runs beside the annotation content rules, on every object that carries notes. Rule 10804
+    // runs beside it: the general form the XHTML content of a Notes object may take.
     if let Some(notes) = object.notes().get() {
         apply_rule_10801(&notes, issues);
+        apply_rule_10804(&notes, issues);
     }
 }
 
@@ -519,6 +522,180 @@ pub(crate) fn apply_rule_10801(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) 
     }
 }
 
+/// The element names that no version of the XHTML 1.0 specification permits within a `<body>`:
+/// the document-structure and metadata elements. Rule 10804 reads it beside the name table of
+/// rule 10801: a top-level element of `<notes>` whose name is one of them is content that belongs
+/// to the document structure, not to the body content the rule's third form permits.
+///
+/// The set is the one the reference implementation's behaviour pins (the oracle experiments of
+/// W9.2, recorded in `/sandbox/notes/open-rules.md`): `head`, `title`, `meta`, `link`, `base`,
+/// `frameset` and `frame` in the top-level position report, while `style`, `script`, `object`,
+/// `iframe` and `noframes` do not - the reference implementation admits them as body content -
+/// and `html`/`body` without the XHTML namespace fall to the third form, where rule 10801 owns
+/// their namespace.
+const NOTES_BODY_FORBIDDEN: &[&str] =
+    &["base", "frame", "frameset", "head", "link", "meta", "title"];
+
+/// ### Rule 10804
+/// The XHTML content inside a Notes object can only take one of three general forms: a complete
+/// XHTML document beginning with the `html` element, the `body` portion of a document, or XHTML
+/// content that is permitted within a `body` element. The rule is stated by Level 2 Versions 3 to
+/// 5; the Version 2 specification states no numbered rule of it, but its prose states the three
+/// forms ("the content of notes in SBML can consist only of the following possibilities") and the
+/// suite's Version 2 documents expect the reports, so the check runs at Version 2 too (the W9.1
+/// reading of the Version 2 prose). Level 3 states no rule of this number, and its suite documents
+/// carry the violating shapes without expecting a report: the check is silent there.
+///
+/// The check reads the **top-level child elements** of `<notes>`, the boundary rule 10801 and the
+/// annotation rules read as well:
+///
+///  * a top-level `html` element in the XHTML namespace states the first form: the content is a
+///    complete XHTML document, so no other top-level element may sit beside it, and the document
+///    carries its `head` and `body` parts in that order and nothing else among its own children,
+///    the `head` carrying its `title` (the suite's documents pin the missing parts and the
+///    missing title; the reference implementation pins the order and the strays among the
+///    children of `html`, the oracle experiments of W9.2). The names *below* the `head` and
+///    `body` parts are not validated: a name the XHTML vocabulary does not hold is tolerated
+///    there when the structure holds (the suite's pass documents carry one inside the `head`,
+///    and the reference implementation stays silent on one inside the `body`);
+///  * a top-level `body` element in the XHTML namespace states the second form: no other top-level
+///    element may sit beside it;
+///  * anything else states the third form: every top-level element must be XHTML content permitted
+///    within a body - a name the XHTML vocabulary does not hold at all violates it whatever its
+///    namespace is, and a name of the document-structure set above violates it as well. An element
+///    whose name the vocabulary holds but whose namespace is not the XHTML one is rule 10801's
+///    document and stays silent here (the two rules report different faults: the wrong namespace
+///    of a known name, and a name or structure the form does not permit).
+///
+/// A `<notes>` element without top-level elements states no content, and the check is silent on
+/// it: the third form permits an empty body (the reference implementation reports the empty
+/// `<notes>`, and the prose's own analogy - an empty `body` inside a complete document is legal -
+/// supports the silence; no suite document carries the shape either way). The report sits on the
+/// `<notes>` element, one per notes element whose content takes none of the three forms.
+pub(crate) fn apply_rule_10804(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    use crate::constants::namespaces::URL_HTML;
+    use crate::constants::version::{document_level_version, LevelVersion};
+    let Some(version) = document_level_version(notes) else {
+        return;
+    };
+    if version.level() != 2 || version == LevelVersion::L2V1 {
+        return;
+    }
+    let children = notes.child_elements();
+    if children.is_empty() {
+        return;
+    }
+    let in_xhtml = |element: &XmlElement, name: &str| {
+        element.tag_name() == name && element.namespace_url() == URL_HTML
+    };
+    let violation = if let Some(position) = children.iter().position(|it| in_xhtml(it, "html")) {
+        // The first form: a complete XHTML document, alone in the notes. Its structure is the
+        // one the XHTML vocabulary gives a complete document: a `head` part followed by a `body`
+        // part, no element beside them, and the `head` carrying its `title` (the suite's
+        // documents pin the missing parts and the missing title; the reference implementation
+        // pins the order and the strays, the oracle experiments of W9.2). The content below the
+        // `body` part is not validated: a name the vocabulary does not hold inside it is content
+        // of the document the modeler wrote (the oracle experiments of W9.2 stay silent there).
+        let html = &children[position];
+        let mut seen_head = false;
+        let mut seen_body = false;
+        let mut structure = true;
+        let mut titled = false;
+        for part in html.child_elements() {
+            match part.tag_name().as_str() {
+                "head" => {
+                    if seen_head || seen_body {
+                        structure = false;
+                    }
+                    seen_head = true;
+                    titled = part
+                        .child_elements()
+                        .iter()
+                        .any(|it| it.tag_name() == "title");
+                }
+                "body" => {
+                    if seen_body || !seen_head {
+                        structure = false;
+                    }
+                    seen_body = true;
+                }
+                _ => structure = false,
+            }
+        }
+        children.len() != 1 || !structure || !seen_head || !seen_body || !titled
+    } else if children.iter().any(|it| in_xhtml(it, "body")) {
+        // The second form: the body portion, alone in the notes.
+        children.len() != 1
+    } else {
+        // The third form: content permitted within a body.
+        children.iter().any(|element| {
+            let name = element.tag_name();
+            NOTES_BODY_FORBIDDEN.contains(&name.as_str())
+                || !XHTML_ELEMENT_NAMES.contains(&name.as_str())
+        })
+    };
+    if violation {
+        let message = "The XHTML content of the <notes> takes none of the three general forms the \
+             rule states: a complete XHTML document beginning with the html element, the body \
+             portion of a document, or XHTML content that is permitted within a body element."
+            .to_string();
+        issues.push(SbmlIssue::new("10804", notes, message));
+    }
+}
+
+/// ### Rule 10403
+/// Top-level elements within an Annotation object cannot use any SBML namespace, whether
+/// explicitly (by declaring one of the SBML namespace URIs) or implicitly (by failing to declare
+/// any namespace and inheriting the document's). The rule is stated by Level 2 Versions 2 to 5;
+/// Level 3 states no rule of this number - its suite documents carry the shape without expecting
+/// a report - and the check is silent there.
+///
+/// "Using" a namespace has the two shapes the text names: the element's own resolved namespace is
+/// an SBML one (the implicit shape - an unprefixed element inheriting the document's core
+/// namespace, which is how the suite's `10401-*-10403` documents read it), or one of the
+/// declarations written on the element binds an SBML URI (the explicit shape - the suite's
+/// `10403-fail-*` documents declare `xmlns:sbml` to an SBML URI on their top-level `rdf:RDF`
+/// element without using the prefix). The package namespaces are not SBML core namespaces and
+/// stay out of the set (the reference implementation admits them, the oracle experiments of W9.2);
+/// the set is [`SBML_ROOT_NAMESPACES`](crate::constants::namespaces::SBML_ROOT_NAMESPACES), the
+/// published core namespaces of every level and version.
+///
+/// A namespace declared on an element *below* the top level is nobody's business here (the rule
+/// names the top-level elements), and the report sits on the offending element, one per element.
+pub(crate) fn apply_rule_10403(annotation: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    use crate::constants::namespaces::SBML_ROOT_NAMESPACES;
+    use crate::constants::version::{document_level_version, LevelVersion};
+    let Some(version) = document_level_version(annotation) else {
+        return;
+    };
+    if version.level() != 2 || version == LevelVersion::L2V1 {
+        return;
+    }
+    for element in annotation.child_elements() {
+        let resolved = element.namespace_url();
+        let declared = element
+            .element()
+            .namespace_declarations()
+            .into_values()
+            .flatten()
+            .find(|ns| SBML_ROOT_NAMESPACES.contains(&ns.uri()));
+        let offending = if SBML_ROOT_NAMESPACES.contains(&resolved.as_str()) {
+            Some(resolved)
+        } else {
+            declared.map(|ns| ns.uri().to_string())
+        };
+        if let Some(uri) = offending {
+            let message = format!(
+                "The top-level element '{}' of the <annotation> uses the SBML namespace '{}': \
+                 annotation content must not use any SBML namespace, explicitly or implicitly.",
+                element.full_name(),
+                uri
+            );
+            issues.push(SbmlIssue::new("10403", &element, message));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::test_support::rules_of;
@@ -753,5 +930,256 @@ mod tests {
         let children = notes.child_elements();
         assert_eq!(children.len(), 1, "the DOCTYPE left no element behind");
         assert_eq!(children[0].tag_name(), "body");
+    }
+}
+
+/// The Level 2 documents of the annotation-namespace rule (10403) and the notes-form rule
+/// (10804): both are stated by Level 2 only, from Version 2 on (the Version 2 prose states the
+/// three notes forms; the Version 1 prose states no form requirement, and no suite document of
+/// either rule carries Version 1).
+#[cfg(test)]
+mod annotation_and_notes_tests {
+    use crate::Sbml;
+
+    /// The specification rules `document` reports, without the library's own diagnostics (the
+    /// Level 2 documents carry the `partially-checked-level` lint).
+    fn spec_rules(document: &str) -> Vec<String> {
+        let sbml = Sbml::read_str(document).expect("the test document is well-formed XML");
+        sbml.validate()
+            .expect("validation runs")
+            .iter()
+            .map(|issue| issue.rule().to_string())
+            .filter(|id| {
+                crate::validation::RuleSet::CORE
+                    .get(id)
+                    .map(|rule| rule.kind != crate::validation::RuleKind::LibraryLint)
+                    .unwrap_or(true)
+            })
+            .collect()
+    }
+
+    /// A Level 2 document of the given version whose model body is `body`.
+    fn l2(version: &str, body: &str) -> String {
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
+        format!(
+            r#"<sbml xmlns="{namespace}" level="2" version="{version}"><model>{body}</model></sbml>"#
+        )
+    }
+
+    const RDF: &str = r#"xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#""#;
+
+    /// Rule 10403: a top-level element of the annotation must not use an SBML namespace, whether
+    /// by declaring one or by inheriting the document's.
+    #[test]
+    fn the_annotation_must_not_use_an_sbml_namespace() {
+        for version in ["2", "3", "4", "5"] {
+            // The explicit shape (the suite's `10403-fail-*` documents): the prefix is declared
+            // to an SBML URI on the top-level element, used or not.
+            let explicit = l2(
+                version,
+                &format!(
+                    "<annotation><rdf:RDF {RDF} xmlns:sbml=\"http://www.sbml.org/sbml/level2\">\
+                       <rdf:Description rdf:about=\"#x\"/></rdf:RDF></annotation>"
+                ),
+            );
+            assert_eq!(
+                spec_rules(&explicit),
+                vec!["10403".to_string()],
+                "L2V{version}: the explicit declaration reports only 10403"
+            );
+            // The implicit shape (the suite's `10401-*-10403` documents): an unprefixed element
+            // inherits the document's core namespace - and rule 10401 reports the undeclared
+            // namespace beside it, as the suite's documents state.
+            let implicit = l2(version, "<annotation><cytoplasm/></annotation>");
+            let rules = spec_rules(&implicit);
+            assert!(
+                rules.contains(&"10403".to_string()) && rules.contains(&"10401".to_string()),
+                "L2V{version}: the inherited namespace reports 10403 beside 10401: {rules:?}"
+            );
+            // A package namespace is not an SBML core namespace: silent.
+            let package = l2(
+                version,
+                &format!(
+                    "<annotation><rdf:RDF {RDF} xmlns:sbml=\"http://www.sbml.org/sbml/level3/version1/fbc/version2\"/></annotation>"
+                ),
+            );
+            let rules = spec_rules(&package);
+            assert!(
+                !rules.contains(&"10403".to_string()),
+                "L2V{version}: a package namespace is not the rule's: {rules:?}"
+            );
+            // A non-SBML annotation is silent.
+            let passing = l2(
+                version,
+                &format!(
+                    "<annotation><rdf:RDF {RDF}><rdf:Description rdf:about=\"#x\"/></rdf:RDF></annotation>"
+                ),
+            );
+            assert_eq!(
+                spec_rules(&passing),
+                Vec::<String>::new(),
+                "L2V{version}: a non-SBML annotation is silent"
+            );
+        }
+        // Version 1 and Level 3: silent (the rule is stated from Version 2 on, and Level 3 states
+        // no rule of this number).
+        let version_1 = l2(
+            "1",
+            &format!(
+                "<annotation><rdf:RDF {RDF} xmlns:sbml=\"http://www.sbml.org/sbml/level2\"/></annotation>"
+            ),
+        );
+        let rules = spec_rules(&version_1);
+        assert!(
+            !rules.contains(&"10403".to_string()),
+            "L2V1: the rule is stated from Version 2 on: {rules:?}"
+        );
+        let level_3 = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model>
+    <annotation><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:sbml="http://www.sbml.org/sbml/level2/version3"><rdf:Description/></rdf:RDF></annotation>
+  </model>
+</sbml>"#;
+        let rules = spec_rules(level_3);
+        assert!(
+            !rules.contains(&"10403".to_string()),
+            "Level 3 states no 10403 (the suite's pass document carries the shape): {rules:?}"
+        );
+    }
+
+    /// Rule 10804: the general form of the XHTML content of a notes element.
+    #[test]
+    fn the_notes_content_must_take_one_of_the_three_forms() {
+        let xhtml = "http://www.w3.org/1999/xhtml";
+        for version in ["2", "3", "4", "5"] {
+            // Form 1, broken: a complete document needs its head and body in that order, the
+            // head its title, no element beside the two parts among the children of html, and
+            // no element beside the html element in the notes.
+            for body in [
+                format!(
+                    r#"<html xmlns="{xhtml}"><center xmlns="{xhtml}"/><p xmlns="{xhtml}"/></html>"#
+                ),
+                format!(r#"<html xmlns="{xhtml}"><head/><body xmlns="{xhtml}"/></html>"#),
+                format!(
+                    r#"<html xmlns="{xhtml}"><head><title/></head><body xmlns="{xhtml}"/><p xmlns="{xhtml}"/></html>"#
+                ),
+                format!(r#"<html xmlns="{xhtml}"><head><title/></head><body/><p>x</p></html>"#),
+                format!(
+                    r#"<html xmlns="{xhtml}"><body><p>x</p></body><head><title/></head></html>"#
+                ),
+                format!(
+                    r#"<html xmlns="{xhtml}"><head><title/></head><head><title/></head><body/></html>"#
+                ),
+            ] {
+                let breaking = l2(version, &format!("<notes>{body}</notes>"));
+                assert_eq!(
+                    spec_rules(&breaking),
+                    vec!["10804".to_string()],
+                    "L2V{version}: the broken form 1 reports only 10804: {body}"
+                );
+            }
+            // The suite's first failing shape: an XHTML element beside a name the vocabulary does
+            // not hold.
+            let suite_shape = l2(
+                version,
+                &format!(r#"<notes><center xmlns="{xhtml}"/><invalidTag>x</invalidTag></notes>"#),
+            );
+            assert_eq!(
+                spec_rules(&suite_shape),
+                vec!["10804".to_string()],
+                "L2V{version}: the suite's shape reports only 10804"
+            );
+            // A name the vocabulary does not hold, in the XHTML namespace: the same report.
+            let unknown_xhtml = l2(version, &format!(r#"<notes><zz xmlns="{xhtml}"/></notes>"#));
+            assert_eq!(
+                spec_rules(&unknown_xhtml),
+                vec!["10804".to_string()],
+                "L2V{version}: an unknown XHTML-namespace name reports only 10804"
+            );
+            // A document-structure element in the top-level position.
+            let structure = l2(
+                version,
+                &format!(r#"<notes><title xmlns="{xhtml}">t</title></notes>"#),
+            );
+            assert_eq!(
+                spec_rules(&structure),
+                vec!["10804".to_string()],
+                "L2V{version}: a top-level title reports only 10804"
+            );
+            // The three forms, whole: silent.
+            for content in [
+                format!(
+                    r#"<html xmlns="{xhtml}"><head><title/></head><body><center><h2>t</h2></center><p>x</p></body></html>"#
+                ),
+                format!(r#"<p xmlns="{xhtml}"/><h2 xmlns="{xhtml}">t</h2>"#),
+                format!(
+                    r#"<html xmlns="{xhtml}"><head><other xmlns="{xhtml}"/><title/></head><body><h2>t</h2></body></html>"#
+                ),
+                format!(r#"<body xmlns="{xhtml}"><p>x</p></body>"#),
+                format!(r#"<html xmlns="{xhtml}"><head><title/></head><body/></html>"#),
+                format!(
+                    r#"<html xmlns="{xhtml}"><head><meta/><title/></head><body><p>x</p></body></html>"#
+                ),
+                format!(
+                    r#"<html xmlns="{xhtml}"><head><title/></head><body><p>x</p><invalidTag/></body></html>"#
+                ),
+            ] {
+                let passing = l2(version, &format!("<notes>{content}</notes>"));
+                assert_eq!(
+                    spec_rules(&passing),
+                    Vec::<String>::new(),
+                    "L2V{version}: a form the rule permits is silent: {content}"
+                );
+            }
+            // A name the vocabulary holds but the namespace does not: rule 10801's document, not
+            // this rule's.
+            let wrong_namespace = l2(version, r#"<notes><p>x</p></notes>"#);
+            let rules = spec_rules(&wrong_namespace);
+            assert!(
+                !rules.contains(&"10804".to_string()),
+                "L2V{version}: the wrong namespace is 10801's: {rules:?}"
+            );
+            // Content below the top level is not this rule's: silent.
+            let nested = l2(
+                version,
+                &format!(r#"<notes><div xmlns="{xhtml}"><invalidTag>x</invalidTag></div></notes>"#),
+            );
+            assert_eq!(
+                spec_rules(&nested),
+                Vec::<String>::new(),
+                "L2V{version}: nested content is not the rule's"
+            );
+            // An empty notes element states no content: silent (the module documentation records
+            // the reading).
+            let empty = l2(version, "<notes></notes>");
+            assert_eq!(
+                spec_rules(&empty),
+                Vec::<String>::new(),
+                "L2V{version}: an empty notes element is silent"
+            );
+        }
+        // Version 1: silent (its prose states no form requirement, and no document of it exists).
+        let version_1 = l2("1", r#"<notes><invalidTag>x</invalidTag></notes>"#);
+        let rules = spec_rules(&version_1);
+        assert!(
+            !rules.contains(&"10804".to_string()),
+            "L2V1: the rule is stated from Version 2 on: {rules:?}"
+        );
+        // Level 3: silent (no rule of this number; the suite's pass documents carry the shapes).
+        let level_3 = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model>
+    <notes><center xmlns="http://www.w3.org/1999/xhtml"/><invalidTag>x</invalidTag></notes>
+  </model>
+</sbml>"#;
+        let rules = spec_rules(level_3);
+        assert!(
+            !rules.contains(&"10804".to_string()),
+            "Level 3 states no 10804: {rules:?}"
+        );
     }
 }
