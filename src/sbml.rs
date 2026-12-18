@@ -822,9 +822,10 @@ impl Sbml {
             },
         )?;
 
-        // The units of the formulas of every model, after the declared-unit rules: the twelve
-        // rules that compare the unit a formula computes to the unit an object or the model
-        // expects (rules 10501, 10503, 10511 to 10514, 10521 to 10524, 10541 and 10542). One
+        // The units of the formulas of every model, after the declared-unit rules: the rules
+        // that compare the unit a formula computes to the unit an object or the model expects
+        // (10501, 10503, 10511 to 10514, 10521 to 10524, 10531 to 10534, 10541, 10542, 10551 and
+        // 10561 to 10565). One
         // resolver and one set of facts per model, built inside the check (task brief 3.3); a
         // model definition is a model with unit definitions of its own, as the passes above
         // treat it, and gets its own facts.
@@ -834,7 +835,8 @@ impl Sbml {
             validation::RuleSet::CORE,
             &[
                 "10501", "10503", "10511", "10512", "10513", "10514", "10521", "10522", "10523",
-                "10524", "10541", "10542",
+                "10524", "10531", "10532", "10533", "10534", "10541", "10542", "10551", "10561",
+                "10562", "10563", "10564", "10565",
             ],
             || {
                 if let Some(model) = self.model().get() {
