@@ -11,7 +11,7 @@
 use crate::arrays::{Dimension, Index};
 use crate::comp::{ReplacedBy, ReplacedElement};
 use crate::constants::namespaces::{
-    Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_HTML, NS_MATHML, NS_REQ, NS_SBML_CORE,
+    Namespace, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_MATHML, NS_REQ, NS_SBML_CORE,
 };
 use crate::core::validation::{
     matches_sboterm_pattern, matches_sid_pattern, matches_xml_id_pattern,
@@ -531,12 +531,6 @@ pub(crate) trait SbmlUtils: SBase {
     #[inline(always)]
     fn optional_math_child<T: XmlWrapper>(&self, name: &'static str) -> OptionalChild<'_, T> {
         OptionalChild::new(self.xml_element(), name, NS_MATHML)
-    }
-
-    /// Create an instance of [OptionalChild] with the given `name` and using the HTML namespace.
-    #[inline(always)]
-    fn optional_html_child<T: XmlWrapper>(&self, name: &'static str) -> OptionalChild<'_, T> {
-        OptionalChild::new(self.xml_element(), name, NS_HTML)
     }
 
     /// Create an instance of a [RequiredProperty](crate::xml::RequiredProperty) with the given `name` which adheres to

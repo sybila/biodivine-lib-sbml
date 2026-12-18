@@ -631,6 +631,14 @@ impl Constraint {
     }
 
     /// The message child of this <constraint> element.
+    ///
+    /// The message element is an SBML core element (the Level 2 XML schema declares it inside
+    /// the Constraint complexType, unprefixed in every document of the test suite); its
+    /// content is the XHTML one (the schema’s xsd:any namespace="http://www.w3.org/1999/xhtml"
+    /// and the classbox’s message: (any: { namespace=... }) describe the content, not the
+    /// element). The accessor reads it through the document’s own core namespace, as every core
+    /// child accessor does: the Level 2 namespaces differ from the one this crate writes with, and
+    /// a fixed-namespace lookup would find no message in a Level 2 document.
     #[wasm_bindgen(js_name = getMessage)]
     pub fn get_message(&self) -> Result<Option<crate::element::XmlElement>, ValueFailure> {
         let view = self.this()?.message();

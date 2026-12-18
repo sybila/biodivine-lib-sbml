@@ -307,8 +307,8 @@ pub const MAX_DOCUMENT_DEPTH: usize = 256;
 #[cfg(test)]
 mod tests {
     use crate::constants::namespaces::{
-        NS_FBC, NS_HTML, NS_LAYOUT, NS_SBML_CORE, SBML_ROOT_NAMESPACES, URL_PACKAGE_FBC,
-        URL_PACKAGE_LAYOUT, URL_SBML_CORE,
+        NS_FBC, NS_LAYOUT, NS_SBML_CORE, SBML_ROOT_NAMESPACES, URL_PACKAGE_FBC, URL_PACKAGE_LAYOUT,
+        URL_SBML_CORE,
     };
     use crate::constraint::FbcSpecies;
     use crate::core::sbase::{sid, SbmlUtils};
@@ -1895,10 +1895,12 @@ mod tests {
         constraints.get(1).id().set_some(&sid("constraint2"));
 
         let constraint_top = constraints.top();
+        // The `message` element is an SBML core element (the Level 2 schema declares it inside
+        // the Constraint complexType); its content is the XHTML one.
         constraint_top.message().set(XmlElement::new_qualified(
             model.xml_element().document(),
             "message",
-            NS_HTML,
+            NS_SBML_CORE,
         ));
         constraint_top.math().ensure();
     }
@@ -2469,7 +2471,9 @@ mod tests {
         assert!(!single.message().is_set());
 
         let math_el = Math::default(model.xml_element().document());
-        let msg_el = XmlElement::new_qualified(model.xml_element().document(), "message", NS_HTML);
+        // The `message` element is an SBML core element (its content is the XHTML one).
+        let msg_el =
+            XmlElement::new_qualified(model.xml_element().document(), "message", NS_SBML_CORE);
         msg_el.set_text_content("Warning: Unsatisfied constraint.");
         single.math().set(math_el);
         single.message().set(msg_el);
