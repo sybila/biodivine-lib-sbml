@@ -488,8 +488,13 @@ fn collect_objects(model: &Model, objects: &mut BTreeMap<String, ModelObject>) {
 // pops it when the walk returns, however it returns, so no index outlives a validation call and
 // nothing is cached on a document (task brief 3.3): a document edited between two calls is
 // indexed again by the next one.
+//
+// Each index is held behind an `Rc` so that a lookup can take its own handle and release the
+// borrow of the stack before it runs the caller's check: a check that registered another model
+// while a lookup still held the borrow would panic.
 thread_local! {
-    static OPEN: RefCell<Vec<(XmlElement, ModelIndex)>> = const { RefCell::new(Vec::new()) };
+    static OPEN: RefCell<Vec<(XmlElement, std::rc::Rc<ModelIndex>)>> =
+        const { RefCell::new(Vec::new()) };
     /// The number of indices this thread has built; a test observation of the work-skipping
     /// guarantee, never read by the library itself.
     #[cfg(test)]
@@ -520,7 +525,10 @@ pub(crate) fn register_for_walk(model: &XmlElement) -> Registration {
     #[cfg(test)]
     CONSTRUCTIONS.with(|count| count.set(count.get() + 1));
     let index = ModelIndex::of_model(model);
-    OPEN.with(|open| open.borrow_mut().push((model.clone(), index)));
+    OPEN.with(|open| {
+        open.borrow_mut()
+            .push((model.clone(), std::rc::Rc::new(index)))
+    });
     Registration
 }
 
@@ -548,22 +556,25 @@ pub(crate) fn open_registrations() -> usize {
 pub(crate) fn with_model_index_of<T>(element: &XmlElement, f: impl FnOnce(&ModelIndex) -> T) -> T {
     let model = Model::for_child_element(element).unwrap();
     let model_element = model.xml_element();
-    OPEN.with(|open| {
-        let open = open.borrow();
-        if let Some((_, index)) = open
+    // The borrow of the stack ends before `f` runs, on both paths, so a check inside `f` may
+    // register or look up an index of its own.
+    let registered = OPEN.with(|open| {
+        open.borrow()
             .iter()
             .rev()
             .find(|(registered, _)| registered == model_element)
-        {
-            return f(index);
+            .map(|(_, index)| std::rc::Rc::clone(index))
+    });
+    match registered {
+        Some(index) => f(&index),
+        None => {
+            // A fallback index is a construction too: the counter observes every index built on
+            // this thread, registered or not.
+            #[cfg(test)]
+            CONSTRUCTIONS.with(|count| count.set(count.get() + 1));
+            f(&ModelIndex::of_model(model_element))
         }
-        drop(open);
-        // A fallback index is a construction too: the counter observes every index built on this
-        // thread, registered or not.
-        #[cfg(test)]
-        CONSTRUCTIONS.with(|count| count.set(count.get() + 1));
-        f(&ModelIndex::of_model(model_element))
-    })
+    }
 }
 
 #[cfg(test)]
@@ -958,6 +969,36 @@ mod tests {
         let hit = with_model_index_of(&parameter, |index| index.contains_core_id("p"));
         assert!(hit);
         assert_eq!(index_constructions(), before + 2);
+        assert_eq!(open_registrations(), 0);
+    }
+
+    /// A lookup that finds a registered index releases the registry before it runs the check, so
+    /// a check may register (and drop) an index of its own without a `RefCell` borrow panic.
+    #[test]
+    fn a_check_inside_a_lookup_may_register_another_index() {
+        use super::{open_registrations, register_for_walk, with_model_index_of};
+
+        let sbml = Sbml::read_str(&document(
+            r#"<listOfParameters><parameter id="p" constant="true"/></listOfParameters>"#,
+        ))
+        .expect("the document is well-formed XML");
+        let model = sbml
+            .root()
+            .core_child("model")
+            .expect("the document has a model");
+        let parameter = model
+            .core_child("listOfParameters")
+            .expect("the model has a list of parameters");
+
+        let registration = register_for_walk(&model);
+        let nested = with_model_index_of(&parameter, |index| {
+            let inner = register_for_walk(&model);
+            let depth = open_registrations();
+            drop(inner);
+            (index.contains_core_id("p"), depth)
+        });
+        assert_eq!(nested, (true, 2));
+        drop(registration);
         assert_eq!(open_registrations(), 0);
     }
 
