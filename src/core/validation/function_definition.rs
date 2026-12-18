@@ -41,6 +41,7 @@ impl SbmlValidable for FunctionDefinition {
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
             apply_rule_20304(self, math.xml_element(), issues);
+            apply_rule_20302(self, math.xml_element(), issues);
             apply_rule_20301(self, math.xml_element(), issues);
             apply_rule_20308(math.xml_element(), issues);
             apply_rule_20305(self, issues);
@@ -273,6 +274,96 @@ fn nearest_lambda(element: &XmlElement, math: &XmlElement) -> Option<XmlElement>
         current = ancestor.parent();
     }
     None
+}
+
+/// ### Rule 20302
+/// Inside the `lambda` of a [FunctionDefinition], a `ci` that is the first element within a
+/// MathML `apply` may only name a function definition defined prior to that point in the model:
+/// forward references to user-defined functions are not permitted. The rule is stated by Level 2
+/// Versions 2 and 3, and the Version 1 prose states the same requirement ("the function is only
+/// available for use in other MathML elements that follow the FunctionDefinition structure ...
+/// these restrictions prevent recursive and mutually-recursive functions"), which the suite's
+/// Version 1 documents pin; the Version 4 and 5 texts state "Rule does not apply", and the check
+/// is silent there. Level 3 states no rule of this number.
+///
+/// A `ci` whose value is one of the `bvar`s of the `lambda` stays silent in the operator
+/// position: the suite's `20302-fail-01-05-sev2-l2v1` carries exactly that shape (the operator
+/// of the outer `apply` is the bound variable `x`, and the single report names the inner
+/// operator `add`), and the text does not state the rule for names the `lambda` itself binds -
+/// with two readings open, the one the suite's document supports is the one taken (task brief
+/// 3.6). A `ci` naming the function's own identifier stays silent too: rule 20303 owns that
+/// shape, and the suite's documents of it list 20303 alone (task brief 3.5).
+///
+/// The report sits on the `ci`, one per offending `apply`, as rule 20304 reports its `ci`s.
+fn apply_rule_20302(function: &FunctionDefinition, math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    use crate::constants::version::{document_level_version, LevelVersion};
+    let Some(version) = document_level_version(math) else {
+        return;
+    };
+    if version.level() != 2 || version == LevelVersion::L2V4 || version == LevelVersion::L2V5 {
+        return;
+    }
+    // The lambda is the rule's scope; a formula that is not a lambda at all is rule 20301's
+    // document and states no body whose references this rule could read.
+    let Some(lambda) =
+        crate::core::validation::formula_type::lambda_of_function(function.xml_element())
+    else {
+        return;
+    };
+    // The identifiers of the function definitions the model lists before this one. The list is
+    // read in document order and stopped at this definition (element identity is pointer
+    // identity), so "prior to that point" is the position in `listOfFunctionDefinitions`.
+    let Some(model) = crate::core::Model::for_child_element(function.xml_element()) else {
+        return;
+    };
+    let Some(list) = model.function_definitions().get() else {
+        return;
+    };
+    let mut prior: HashSet<String> = HashSet::new();
+    let mut self_listed = false;
+    for definition in list.as_vec() {
+        if definition.xml_element() == function.xml_element() {
+            self_listed = true;
+            break;
+        }
+        if let Some(id) = definition.xml_element().get_attribute("id") {
+            prior.insert(id);
+        }
+    }
+    // A definition the model's own list does not hold states no position: nothing is prior to it
+    // in any readable order, and the check stays silent (task brief 3.4).
+    if !self_listed {
+        return;
+    }
+    let bound = bvar_names(&lambda);
+    // The function's own identifier inside its own lambda is rule 20303's document: the suite's
+    // `20303-fail-01-*` documents carry exactly that shape (a function whose nested apply
+    // operators name it) and list 20303 alone, so this check stays silent on it (task brief 3.5).
+    let own_id = function
+        .xml_element()
+        .get_attribute("id")
+        .unwrap_or_default();
+    for element in lambda.recursive_child_elements() {
+        if element.tag_name() != "apply" {
+            continue;
+        }
+        let Some(first) = element.get_child_at(0) else {
+            continue;
+        };
+        if first.tag_name() != "ci" {
+            continue;
+        }
+        let name = first.interpreted_text();
+        if bound.contains(&name) || prior.contains(&name) || name == own_id {
+            continue;
+        }
+        let message = format!(
+            "The <ci> ('{name}') is the operator of an <apply> inside the lambda of this \
+             <functionDefinition> but is not the identifier of a <functionDefinition> defined \
+             prior to it: forward references to user-defined functions are not permitted."
+        );
+        issues.push(SbmlIssue::new("20302", &first, &message));
+    }
 }
 
 /// The names the `bvar`s of `lambda` declare, as written (surrounding whitespace removed).
@@ -592,6 +683,191 @@ mod tests {
             reported.iter().filter(|it| *it == "20305").count(),
             1,
             "only the empty body is reported: {reported:?}"
+        );
+    }
+}
+
+/// The Level 2 documents of the forward-reference rule (20302): stated by Versions 2 and 3, by
+/// the Version 1 prose ("the function is only available for use in other MathML elements that
+/// follow the FunctionDefinition structure"), and withdrawn by the Version 4 and 5 texts.
+#[cfg(test)]
+mod forward_reference_tests {
+    use crate::Sbml;
+
+    /// The specification rules `document` reports, without the library's own diagnostics (the
+    /// Level 2 documents carry the `partially-checked-level` lint).
+    fn spec_rules(document: &str) -> Vec<String> {
+        let sbml = Sbml::read_str(document).expect("the test document is well-formed XML");
+        sbml.validate()
+            .expect("validation runs")
+            .iter()
+            .map(|issue| issue.rule().to_string())
+            .filter(|id| {
+                crate::validation::RuleSet::CORE
+                    .get(id)
+                    .map(|rule| rule.kind != crate::validation::RuleKind::LibraryLint)
+                    .unwrap_or(true)
+            })
+            .collect()
+    }
+
+    /// A Level 2 document of the given version whose model body is `body`.
+    fn l2(version: &str, body: &str) -> String {
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
+        format!(
+            r#"<sbml xmlns="{namespace}" level="2" version="{version}"><model>{body}</model></sbml>"#
+        )
+    }
+
+    const MATH: &str = r#"http://www.w3.org/1998/Math/MathML"#;
+
+    /// One function definition whose lambda binds `x` and applies `operator` to `x`.
+    fn function_with(operator: &str) -> String {
+        format!(
+            r#"<listOfFunctionDefinitions>
+                 <functionDefinition id="pow">
+                   <math xmlns="{MATH}">
+                     <lambda><bvar><ci>x</ci></bvar>
+                       <apply><ci>{operator}</ci><ci>x</ci></apply>
+                     </lambda>
+                   </math>
+                 </functionDefinition>
+               </listOfFunctionDefinitions>"#
+        )
+    }
+
+    /// Rule 20302: a forward or dangling reference in the operator position.
+    #[test]
+    fn the_forward_reference_is_reported() {
+        for version in ["1", "2", "3"] {
+            // The suite's shape: the operator names a function the model does not define.
+            let dangling = l2(version, &function_with("add"));
+            assert_eq!(
+                spec_rules(&dangling),
+                vec!["20302".to_string()],
+                "L2V{version}: the dangling operator reports only 20302"
+            );
+            // A forward reference: `add` is defined, but after `pow`.
+            let forward = l2(
+                version,
+                &format!(
+                    "<listOfFunctionDefinitions>\
+                       <functionDefinition id=\"pow\"><math xmlns=\"{MATH}\"><lambda>\
+                         <bvar><ci>x</ci></bvar><apply><ci>add</ci><ci>x</ci></apply>\
+                       </lambda></math></functionDefinition>\
+                       <functionDefinition id=\"add\"><math xmlns=\"{MATH}\"><lambda>\
+                         <bvar><ci>x</ci></bvar><ci>x</ci>\
+                       </lambda></math></functionDefinition>\
+                     </listOfFunctionDefinitions>"
+                ),
+            );
+            assert_eq!(
+                spec_rules(&forward),
+                vec!["20302".to_string()],
+                "L2V{version}: the forward reference reports only 20302"
+            );
+            // A self-reference: the function's own identifier inside its own lambda is rule
+            // 20303's document (the suite's `20303-fail-01-*` documents state it so), and this
+            // check stays silent on it.
+            let self_reference = l2(version, &function_with("pow"));
+            let rules = spec_rules(&self_reference);
+            assert!(
+                rules.contains(&"20303".to_string()) && !rules.contains(&"20302".to_string()),
+                "L2V{version}: the self-reference is 20303's document: {rules:?}"
+            );
+        }
+        // A backward reference is legal: `add` before `pow`.
+        for version in ["1", "2", "3", "4", "5"] {
+            let backward = l2(
+                version,
+                &format!(
+                    "<listOfFunctionDefinitions>\
+                       <functionDefinition id=\"add\"><math xmlns=\"{MATH}\"><lambda>\
+                         <bvar><ci>x</ci></bvar><ci>x</ci>\
+                       </lambda></math></functionDefinition>\
+                       <functionDefinition id=\"pow\"><math xmlns=\"{MATH}\"><lambda>\
+                         <bvar><ci>x</ci></bvar><apply><ci>add</ci><ci>x</ci></apply>\
+                       </lambda></math></functionDefinition>\
+                     </listOfFunctionDefinitions>"
+                ),
+            );
+            assert_eq!(
+                spec_rules(&backward),
+                Vec::<String>::new(),
+                "L2V{version}: the backward reference is silent"
+            );
+        }
+        // The suite's `fail-01-05` shape: the bound variable in the operator position stays
+        // silent, the dangling operator of the nested apply reports - one report in total.
+        for version in ["1", "2", "3"] {
+            let nested = l2(
+                version,
+                &format!(
+                    r#"<listOfFunctionDefinitions>
+                         <functionDefinition id="pow">
+                           <math xmlns="{MATH}">
+                             <lambda><bvar><ci>x</ci></bvar>
+                               <apply><ci>x</ci><apply><ci>add</ci><ci>x</ci></apply></apply>
+                             </lambda>
+                           </math>
+                         </functionDefinition>
+                       </listOfFunctionDefinitions>"#
+                ),
+            );
+            assert_eq!(
+                spec_rules(&nested),
+                vec!["20302".to_string()],
+                "L2V{version}: only the dangling operator reports"
+            );
+            // The bound variable alone in the operator position: silent.
+            let bound_only = l2(
+                version,
+                &format!(
+                    r#"<listOfFunctionDefinitions>
+                         <functionDefinition id="pow">
+                           <math xmlns="{MATH}">
+                             <lambda><bvar><ci>x</ci></bvar><apply><ci>x</ci><ci>x</ci></apply></lambda>
+                           </math>
+                         </functionDefinition>
+                       </listOfFunctionDefinitions>"#
+                ),
+            );
+            assert_eq!(
+                spec_rules(&bound_only),
+                Vec::<String>::new(),
+                "L2V{version}: the bound variable in the operator position is silent"
+            );
+        }
+        // Versions 4 and 5 state "Rule does not apply": silent.
+        for version in ["4", "5"] {
+            let withdrawn = l2(version, &function_with("add"));
+            let rules = spec_rules(&withdrawn);
+            assert!(
+                !rules.contains(&"20302".to_string()),
+                "L2V{version}: the rule does not apply: {rules:?}"
+            );
+        }
+        // Level 3 states no rule of this number: silent.
+        let level_3 = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model>
+    <listOfFunctionDefinitions>
+      <functionDefinition id="pow">
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <lambda><bvar><ci>x</ci></bvar><apply><ci>add</ci><ci>x</ci></apply></lambda>
+        </math>
+      </functionDefinition>
+    </listOfFunctionDefinitions>
+  </model>
+</sbml>"#;
+        let rules = spec_rules(level_3);
+        assert!(
+            !rules.contains(&"20302".to_string()),
+            "Level 3 states no 20302: {rules:?}"
         );
     }
 }
