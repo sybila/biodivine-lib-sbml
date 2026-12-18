@@ -534,12 +534,7 @@ mod order_tests {
             // The suite's shape: the species list before the compartment list.
             let breaking = l2(
                 version,
-                &format!(
-                    "<listOfSpecies><species id=\"s\" compartment=\"c\" initialConcentration=\"1\" \
-                     hasOnlySubstanceUnits=\"false\" boundaryCondition=\"false\" \
-                     constant=\"false\"/></listOfSpecies>\
-                     <listOfCompartments><compartment id=\"c\" size=\"1\"/></listOfCompartments>"
-                ),
+                r#"<listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies><listOfCompartments><compartment id="c" size="1"/></listOfCompartments>"#,
             );
             assert_eq!(
                 spec_rules(&breaking),
@@ -549,12 +544,7 @@ mod order_tests {
             // The prescribed order: silent.
             let passing = l2(
                 version,
-                &format!(
-                    "<listOfCompartments><compartment id=\"c\" size=\"1\"/></listOfCompartments>\
-                     <listOfSpecies><species id=\"s\" compartment=\"c\" initialConcentration=\"1\" \
-                     hasOnlySubstanceUnits=\"false\" boundaryCondition=\"false\" \
-                     constant=\"false\"/></listOfSpecies>"
-                ),
+                r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments><listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>"#,
             );
             assert_eq!(
                 spec_rules(&passing),
@@ -565,16 +555,7 @@ mod order_tests {
             // the compartment list, and the parameter list after a rule).
             let two_faults = l2(
                 version,
-                &format!(
-                    "<listOfSpecies><species id=\"s\" compartment=\"c\" initialConcentration=\"1\" \
-                     hasOnlySubstanceUnits=\"false\" boundaryCondition=\"false\" \
-                     constant=\"false\"/></listOfSpecies>\
-                     <listOfCompartments><compartment id=\"c\" size=\"1\"/></listOfCompartments>\
-                     <listOfRules><assignmentRule variable=\"p\">\
-                       <math xmlns=\"http://www.w3.org/1998/Math/MathML\"><cn>1</cn></math>\
-                     </assignmentRule></listOfRules>\
-                     <listOfParameters><parameter id=\"p\" value=\"1\" constant=\"false\"/></listOfParameters>"
-                ),
+                r#"<listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies><listOfCompartments><compartment id="c" size="1"/></listOfCompartments><listOfRules><assignmentRule variable="p"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></assignmentRule></listOfRules><listOfParameters><parameter id="p" value="1" constant="false"/></listOfParameters>"#,
             );
             assert_eq!(
                 spec_rules(&two_faults),
@@ -584,13 +565,7 @@ mod order_tests {
             // A notes element between containers is not a container of the rule: silent.
             let with_notes = l2(
                 version,
-                &format!(
-                    "<listOfCompartments><compartment id=\"c\" size=\"1\"/></listOfCompartments>\
-                     <notes><p xmlns=\"http://www.w3.org/1999/xhtml\">hi</p></notes>\
-                     <listOfSpecies><species id=\"s\" compartment=\"c\" initialConcentration=\"1\" \
-                     hasOnlySubstanceUnits=\"false\" boundaryCondition=\"false\" \
-                     constant=\"false\"/></listOfSpecies>"
-                ),
+                r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments><notes><p xmlns="http://www.w3.org/1999/xhtml">hi</p></notes><listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>"#,
             );
             assert_eq!(
                 spec_rules(&with_notes),

@@ -102,7 +102,7 @@ pub(crate) fn zero_dimensional_compartment_ids(model: &Model) -> HashSet<String>
 /// The text states: "The outside attribute value of a given Compartment instance cannot be a
 /// compartment having a spatialDimensions value of 0, unless both compartments have
 /// spatialDimensions=0" - and the Level 2 prose of the attribute agrees ("a compartment with
-/// spatialDimensions of 0 has no size, [so] such a compartment cannot act as the 'outside' of any
+/// spatialDimensions of 0 has no size, and therefore such a compartment cannot act as the 'outside' of any
 /// other compartment except compartments that also have spatialDimensions values of 0"). With the
 /// semantics the prose of the attribute itself fixes (`X.outside=Y` means Y surrounds X), the
 /// violation is a zero-dimensional compartment acting as the outside of a compartment with

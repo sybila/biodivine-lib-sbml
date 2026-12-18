@@ -1022,7 +1022,7 @@ impl Math {
     /// `ci` the model cannot place, or a compartment whose value the type check reports, states
     /// nothing and stays silent (brief 3.4).
     ///
-    /// The formula of a [FunctionDefinition](crate::core::FunctionDefinition) states no reference
+    /// The formula of a [FunctionDefinition] states no reference
     /// of its own and stays out: inside a lambda every `ci` is either a `bvar` of the lambda - a
     /// name the lambda binds, not a reference (the oracle experiment of W9.2: a `bvar` named like
     /// a zero-dimensional compartment reports nothing) - or a reference the rules of the lambda own
