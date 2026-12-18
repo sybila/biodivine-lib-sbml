@@ -40,6 +40,31 @@ impl SbmlValidable for Compartment {
 // The Level 2 compartment family: 20501 to 20506 and 20510 (W9.2)
 // ---------------------------------------------------------------------------------------------
 
+/// The identifiers of the model's compartments whose written `spatialDimensions` is 0.
+///
+/// The rules that read the set (10222 and 20806 at Level 2 Version 5) ask for compartments that
+/// *have* a value of 0, and the attribute's default is 3 at every Level 2 version, so only a
+/// written 0 qualifies; a value the type check reports stays invisible here (brief 3.4), like
+/// everywhere in this family.
+pub(crate) fn zero_dimensional_compartment_ids(model: &Model) -> HashSet<String> {
+    let mut ids = HashSet::new();
+    let Some(compartments) = model.compartments().get() else {
+        return ids;
+    };
+    for compartment in compartments.as_vec() {
+        let Ok(Some(sd)) = XmlProperty::get_checked(&compartment.spatial_dimensions()) else {
+            continue;
+        };
+        if (sd - 0.0).abs() > EXPONENT_ABSOLUTE_TOLERANCE {
+            continue;
+        }
+        if let Ok(Some(id)) = XmlProperty::get_checked(&compartment.id()) {
+            ids.insert(id.as_str().to_string());
+        }
+    }
+    ids
+}
+
 /// The Level 2 rules of the compartment family, run once per model.
 ///
 /// The family is stated by the Level 2 appendices (Version 2 and up) and by the Version 1 prose,

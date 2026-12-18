@@ -108,6 +108,9 @@ impl Math {
             self.apply_rule_10224(issues);
             self.apply_rule_10225(issues);
         }
+        // Rule 10222 (Level 2 Version 5 alone): no ci may name a zero-dimensional compartment.
+        // The check gates itself.
+        self.apply_rule_10222(issues);
         self.apply_rule_10311(issues);
         self.apply_rule_10313(issues);
 
@@ -1001,6 +1004,69 @@ impl Math {
             .collect()
     }
 
+    /// ### Rule 10222
+    /// The value of a `ci` element may not be the identifier of a [Compartment](crate::core::Compartment)
+    /// with a `spatialDimensions` value of 0. The rule is stated by Level 2 Version 5 alone - the
+    /// Version 5 text, its single suite document - and the check is silent at every other level and
+    /// version.
+    ///
+    /// A zero-dimensional compartment has no size (the family of rules 20501 and 20502 states as
+    /// much), so a formula that names one as a quantity has nothing to name. The check walks every
+    /// `ci` of the formula - the object walk reaches every `<math>` element as somebody's child, so
+    /// every formula the walk validates is covered (the rules, the kinetic laws, the event
+    /// formulas, the constraint and the initial assignment; the `stoichiometryMath` of the content
+    /// model carries no typed class in this crate and the walk does not reach it) - and compares
+    /// its value (whitespace removed, as every reading of a `ci` here does) with the written
+    /// `spatialDimensions` of the model's compartments, through the helper
+    /// `core::validation::compartment::zero_dimensional_compartment_ids` shared with rule 20806. A
+    /// `ci` the model cannot place, or a compartment whose value the type check reports, states
+    /// nothing and stays silent (brief 3.4).
+    ///
+    /// The formula of a [FunctionDefinition](crate::core::FunctionDefinition) states no reference
+    /// of its own and stays out: inside a lambda every `ci` is either a `bvar` of the lambda - a
+    /// name the lambda binds, not a reference (the oracle experiment of W9.2: a `bvar` named like
+    /// a zero-dimensional compartment reports nothing) - or a reference the rules of the lambda own
+    /// (20304 for the arguments, 20302 for the call positions, 20303 for the definition's own
+    /// identifier), and a reference to a model entity there is already reported by one of them
+    /// (brief 3.5: the reference implementation reports 20304 alone on such a document). The
+    /// report sits on the `ci`, one per violating `ci`.
+    pub(crate) fn apply_rule_10222(&self, issues: &mut Vec<SbmlIssue>) {
+        use crate::constants::version::{document_level_version, LevelVersion};
+        let Some(version) = document_level_version(self.xml_element()) else {
+            return;
+        };
+        if version != LevelVersion::L2V5 {
+            return;
+        }
+        let xml_element = self.xml_element();
+        if xml_element
+            .parent()
+            .is_some_and(|parent| parent.tag_name() == "functionDefinition")
+        {
+            return;
+        }
+        let Some(model) = crate::core::Model::for_child_element(xml_element) else {
+            return;
+        };
+        let zero = crate::core::validation::compartment::zero_dimensional_compartment_ids(&model);
+        if zero.is_empty() {
+            return;
+        }
+        for element in xml_element.recursive_child_elements() {
+            if element.tag_name() != "ci" {
+                continue;
+            }
+            let name = element.interpreted_text();
+            if zero.contains(&name) {
+                let message = format!(
+                    "The <ci> ('{name}') names a <compartment> with a spatialDimensions of 0: a \\
+                     formula may not use a compartment with no dimensions as a quantity."
+                );
+                issues.push(SbmlIssue::new("10222", &element, &message));
+            }
+        }
+    }
+
     /// ### Rule 10311
     /// The SBML *units* attribute on MathML **cn** elements must always conform to the syntax of the
     /// SBML data type **UnitSId**. Full description of the rule [here](crate::core::validation::apply_rule_10311).
@@ -1716,5 +1782,168 @@ mod tests {
         assert_eq!(rules_of_formula(piecewise), ["10215", "10215"]);
         let root = "<apply><root/><degree><ci>q</ci></degree><ci>p</ci></apply>";
         assert_eq!(rules_of_formula(root), ["10215"]);
+    }
+}
+
+/// The Level 2 Version 5 documents of the zero-dimensional compartment rule (10222): stated by
+/// the Version 5 text alone, its single suite document among them.
+#[cfg(test)]
+mod zero_dimensional_tests {
+    use crate::Sbml;
+
+    /// The specification rules `document` reports, without the library's own diagnostics (the
+    /// Level 2 documents carry the `partially-checked-level` lint).
+    fn spec_rules(document: &str) -> Vec<String> {
+        let sbml = Sbml::read_str(document).expect("the test document is well-formed XML");
+        sbml.validate()
+            .expect("validation runs")
+            .iter()
+            .map(|issue| issue.rule().to_string())
+            .filter(|id| {
+                crate::validation::RuleSet::CORE
+                    .get(id)
+                    .map(|rule| rule.kind != crate::validation::RuleKind::LibraryLint)
+                    .unwrap_or(true)
+            })
+            .collect()
+    }
+
+    /// A Level 2 document of the given version whose model body is `body`.
+    fn l2(version: &str, body: &str) -> String {
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
+        format!(
+            r#"<sbml xmlns="{namespace}" level="2" version="{version}"><model>{body}</model></sbml>"#
+        )
+    }
+
+    const MATH: &str = "http://www.w3.org/1998/Math/MathML";
+
+    /// The suite's shape: an assignment whose formula multiplies a parameter by a zero-dimensional
+    /// compartment.
+    fn suite_shape(version: &str) -> String {
+        l2(
+            version,
+            &format!(
+                r#"<listOfCompartments>
+                     <compartment id="c" spatialDimensions="0"/>
+                     <compartment id="d" spatialDimensions="2" size="1"/>
+                   </listOfCompartments>
+                   <listOfParameters>
+                     <parameter id="p" value="1" constant="false"/>
+                     <parameter id="p1" value="1" constant="false"/>
+                   </listOfParameters>
+                   <listOfRules>
+                     <assignmentRule variable="p">
+                       <math xmlns="{MATH}"><apply><times/><ci>p1</ci><ci> c </ci></apply></math>
+                     </assignmentRule>
+                   </listOfRules>"#
+            ),
+        )
+    }
+
+    /// Rule 10222: no `ci` of a formula may name a zero-dimensional compartment.
+    #[test]
+    fn the_ci_may_not_name_a_zero_dimensional_compartment() {
+        // The suite's document (Version 5): the breaking shape reports only 10222, and the
+        // whitespace around the ci value does not hide it.
+        let breaking = suite_shape("5");
+        assert_eq!(
+            spec_rules(&breaking),
+            vec!["10222".to_string()],
+            "L2V5: the suite's shape reports only 10222"
+        );
+        // The same formula over a compartment with dimensions: silent.
+        let passing = l2(
+            "5",
+            &format!(
+                r#"<listOfCompartments><compartment id="d" spatialDimensions="2" size="1"/></listOfCompartments>
+                   <listOfParameters>
+                     <parameter id="p" value="1" constant="false"/>
+                     <parameter id="p1" value="1" constant="false"/>
+                   </listOfParameters>
+                   <listOfRules>
+                     <assignmentRule variable="p">
+                       <math xmlns="{MATH}"><apply><times/><ci>p1</ci><ci>d</ci></apply></math>
+                     </assignmentRule>
+                   </listOfRules>"#
+            ),
+        );
+        assert_eq!(
+            spec_rules(&passing),
+            Vec::<String>::new(),
+            "L2V5: a compartment with dimensions is silent"
+        );
+        // Two violating cis: two reports, one per ci.
+        let two = l2(
+            "5",
+            &format!(
+                r#"<listOfCompartments>
+                     <compartment id="c" spatialDimensions="0"/>
+                     <compartment id="c2" spatialDimensions="0"/>
+                   </listOfCompartments>
+                   <listOfParameters><parameter id="p" value="1" constant="false"/></listOfParameters>
+                   <listOfRules>
+                     <assignmentRule variable="p">
+                       <math xmlns="{MATH}"><apply><times/><ci>c</ci><ci>c2</ci></apply></math>
+                     </assignmentRule>
+                   </listOfRules>"#
+            ),
+        );
+        assert_eq!(
+            spec_rules(&two),
+            vec!["10222".to_string(), "10222".to_string()],
+            "L2V5: two violating cis report twice"
+        );
+        // The formula of a function definition states no reference of its own: the lambda's rules
+        // own it (20304 reports the compartment as a non-bvar), and this check stays silent.
+        let function_body = l2(
+            "5",
+            &format!(
+                r#"<listOfCompartments><compartment id="c" spatialDimensions="0"/></listOfCompartments>
+                   <listOfFunctionDefinitions>
+                     <functionDefinition id="f">
+                       <math xmlns="{MATH}">
+                         <lambda><bvar><ci>x</ci></bvar>
+                           <apply><times/><ci>c</ci><ci>x</ci></apply>
+                         </lambda>
+                       </math>
+                     </functionDefinition>
+                   </listOfFunctionDefinitions>"#
+            ),
+        );
+        let rules = spec_rules(&function_body);
+        assert!(
+            !rules.contains(&"10222".to_string()),
+            "L2V5: the function body is the lambda rules' document: {rules:?}"
+        );
+        // Versions 2 to 4 and Level 3: silent (the rule is stated by Version 5 alone).
+        for version in ["2", "3", "4"] {
+            let rules = spec_rules(&suite_shape(version));
+            assert!(
+                !rules.contains(&"10222".to_string()),
+                "L2V{version}: the rule is stated by Version 5 alone: {rules:?}"
+            );
+        }
+        let level_3 = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model>
+    <listOfCompartments><compartment id="c" spatialDimensions="0"/></listOfCompartments>
+    <listOfParameters><parameter id="p" value="1" constant="false"/></listOfParameters>
+    <listOfRules>
+      <assignmentRule variable="p">
+        <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>p</ci><ci>c</ci></apply></math>
+      </assignmentRule>
+    </listOfRules>
+  </model>
+</sbml>"#;
+        let rules = spec_rules(level_3);
+        assert!(
+            !rules.contains(&"10222".to_string()),
+            "Level 3 states no 10222: {rules:?}"
+        );
     }
 }
