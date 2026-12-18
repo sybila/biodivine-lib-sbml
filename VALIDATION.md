@@ -136,7 +136,7 @@ in `examples/test_suite_syntactic/known_differences.rs`, so each reason is writt
 
 | number | value | command |
 | --- | --- | --- |
-| `KnownDifference` entries | **228** (178 `Reported`, 50 `Missed`), recorded as **84** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test_suite_syntactic/known_differences.rs`) |
+| `KnownDifference` entries | **267** (211 `Reported`, 56 `Missed`), recorded as **93** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test_suite_syntactic/known_differences.rs`) |
 
 Adding or removing a known difference requires bumping `KNOWN_DIFFERENCE_DOCUMENTS` in
 `scripts/corpus.py` in the same commit, so a shape change fails loudly instead of dropping a

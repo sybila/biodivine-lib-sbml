@@ -198,8 +198,16 @@ impl Math {
     /// **definitionURL** attribute. An SBML package may allow the definitionURL attribute on other
     /// elements, and if so, the package must define **required="true"** on the SBML container
     /// element [**sbml**](crate::Sbml).
+    ///
+    /// The permitted elements are the ones the document's own level states: the Level 2 texts
+    /// narrow the set by version - Version 2 permits `csymbol` alone, Versions 3 and 4 add
+    /// `semantics`, and Version 5 (like both Level 3 versions) adds `ci` - and the suite's
+    /// documents of the rule pin each of them (`10204-fail-01-01` to `-06` against the Level 2
+    /// versions, `10204-pass-00-13-sev1-l2v5` and the Level 3 pass documents against the wider
+    /// set). A document whose level does not resolve keeps the widest set.
     pub(crate) fn apply_rule_10204(&self, issues: &mut Vec<SbmlIssue>) {
-        let allowed = MATHML_ALLOWED_CHILDREN_BY_ATTR["definitionURL"];
+        let allowed = allowed_definition_url_elements(self.xml_element());
+        let allowed_names = allowed.join(", ");
         let relevant_children = self
             .xml_element()
             .recursive_child_elements_filtered(|it| it.has_attribute("definitionURL"));
@@ -209,7 +217,7 @@ impl Math {
             if !allowed.contains(&name.as_str()) {
                 let message = format!(
                     "Attribute [definitionURL] found on element <{name}>, which is forbidden. \
-                        Attribute [definitionURL] is only permitted on <ci>, <csymbol> and <semantics>."
+                        Attribute [definitionURL] is only permitted on {allowed_names}."
                 );
                 issues.push(SbmlIssue::new("10204", &child, message));
             }
@@ -292,6 +300,19 @@ fn core_definition_urls(element: &XmlElement) -> &'static [&'static str] {
         Some(level_version) if level_version.level() == 2 => &[TIME, DELAY],
         Some(LevelVersion::L3V1) => &[TIME, DELAY, AVOGADRO],
         _ => crate::constants::element::MATHML_ALLOWED_DEFINITION_URLS,
+    }
+}
+
+/// The elements that may carry a `definitionURL` at the level of `element`'s document: rule
+/// `10204` states a wider set at Level 3 (and Level 2 Version 5) than at the earlier Level 2
+/// versions, whose texts permit `csymbol` alone (Version 2) or `csymbol` and `semantics`
+/// (Versions 3 and 4). A document whose level does not resolve keeps the widest set.
+fn allowed_definition_url_elements(element: &XmlElement) -> &'static [&'static str] {
+    use crate::constants::version::{document_level_version, LevelVersion};
+    match document_level_version(element) {
+        Some(LevelVersion::L2V1) | Some(LevelVersion::L2V2) => &["csymbol"],
+        Some(LevelVersion::L2V3) | Some(LevelVersion::L2V4) => &["csymbol", "semantics"],
+        _ => MATHML_ALLOWED_CHILDREN_BY_ATTR["definitionURL"],
     }
 }
 
