@@ -233,6 +233,7 @@ def parse_sidebar(doc_root: str) -> list[Item]:
     items: list[Item] = []
     for directory, dirs, files in os.walk(doc_root):
         dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
+        files.sort()  # and deterministic file order inside a directory, for the same reason
         if "sidebar-items.js" not in files:
             continue
         if os.path.basename(directory) == "src" or f"{os.sep}src{os.sep}" in directory + os.sep:
@@ -443,6 +444,7 @@ def mark_foreign_reexports(src_root: str, items: list[Item]) -> None:
     pattern = re.compile(r"pub use (biodivine_lib_[a-z_]+)::(\{[^}]*\}|[A-Za-z_0-9]+)", re.S)
     for directory, dirs, files in os.walk(src_root):
         dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
+        files.sort()  # and deterministic file order inside a directory, for the same reason
         for name in files:
             if not name.endswith(".rs"):
                 continue
@@ -478,6 +480,7 @@ def mark_wrapper_types(src_root: str, items: list[Item]) -> None:
     struct_after = re.compile(r"pub struct ([A-Za-z_0-9]+)")
     for directory, dirs, files in os.walk(src_root):
         dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
+        files.sort()  # and deterministic file order inside a directory, for the same reason
         for name in files:
             if not name.endswith(".rs"):
                 continue
@@ -543,6 +546,7 @@ def read_inheritance(src_root: str) -> dict[str, str]:
     )
     for directory, dirs, files in os.walk(src_root):
         dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
+        files.sort()  # and deterministic file order inside a directory, for the same reason
         for name in files:
             if not name.endswith(".rs"):
                 continue
@@ -1857,6 +1861,7 @@ def source_scan(src_root: str) -> dict:
     )
     for directory, dirs, files in os.walk(src_root):
         dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
+        files.sort()  # and deterministic file order inside a directory, for the same reason
         for name in files:
             if not name.endswith(".rs"):
                 continue
