@@ -624,4 +624,25 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         reason: "The other half of the same document: the reference implementation returns the units of the last operand of a `plus` that carries an undeclared one (mole^4) and compares them with the parameter's declared units (mole^5), reporting the mismatch. This crate returns Unknown for a `plus` whose known operands mismatch (the 10501 report above is the fault it carries), so there is nothing to compare against the parameter; the text gives the mismatching `plus` a report, not a value.",
         documents: &["99505/99505-fail-01-17-10523-sev1-l3v1.xml"],
     },
+    KnownDifferenceGroup {
+        rule: "10531",
+        direction: DifferenceDirection::Reported,
+        reason: "The parameter `p1` of this document carries the units `time`, which names an empty unit definition - the empty product, dimensionless in this crate's algebra (`units.rs`). The rate rule's right-hand side therefore computes henry, and the compartment (spatial dimensions 1, no written units) inherits the model's `lengthUnits` (metre), so rule 10531 reports henry against metre per second. The reference implementation leaves an empty definition indeterminable and stays silent (its 99508 warning is the marker); the algebra's reading is the one the 10521 group above records, pinned by its tests and the text deciding (task brief section 5).",
+        documents: &["99508/99508-fail-01-14-99505-sev1-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10561",
+        direction: DifferenceDirection::Reported,
+        reason: "The compartment of this document writes no `units` and inherits the model's `areaUnits`, which names an empty unit definition - the empty product, dimensionless in this crate's algebra (`units.rs`). The event assignment's formula computes ampere, so rule 10561 reports the mismatch against the dimensionless size. The reference implementation leaves an empty definition indeterminable and stays silent (its 99508 warning is the marker); the algebra's reading is the one the 10521 group above records, pinned by its tests and the text deciding (task brief section 5).",
+        documents: &["20219/20219-fail-01-05-99508-sev1-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10565",
+        direction: DifferenceDirection::Reported,
+        reason: "The parameter `k3` of these documents carries the units `myUD`, which names an empty unit definition - the empty product, dimensionless in this crate's algebra (`units.rs`). The priority divides the species quantity (mole per litre) by it, so rule 10565 reports the non-dimensionless result. The reference implementation leaves an empty definition indeterminable and stays silent (its 99508/99505 warnings are the markers); the algebra's reading is the one the 10521 group above records, pinned by its tests and the text deciding (task brief section 5).",
+        documents: &[
+            "99508/99508-fail-01-05-99505-sev1-l3v1.xml",
+            "99508/99508-fail-01-10-99505-sev1-l3v2.xml",
+        ],
+    },
 ];
