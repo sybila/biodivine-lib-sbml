@@ -2,9 +2,9 @@ use std::str::FromStr;
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::element::{
-    MATHEMATICAL_IDENTIFIER_EXTENSIONS, MATHML_ALLOWED_CHILDREN_BY_ATTR,
-    MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES, MATHML_BINARY_OPERATORS,
-    MATHML_PACKAGE_DEFINITION_URLS, MATHML_PACKAGE_PERMITTED_ELEMENTS, MATHML_UNARY_OPERATORS,
+    MATHEMATICAL_IDENTIFIER_EXTENSIONS, MATHML_ALLOWED_CHILDREN_BY_ATTR, MATHML_ALLOWED_TYPES,
+    MATHML_BINARY_OPERATORS, MATHML_PACKAGE_DEFINITION_URLS, MATHML_PACKAGE_PERMITTED_ELEMENTS,
+    MATHML_UNARY_OPERATORS,
 };
 use crate::core::validation::{
     apply_rule_10313, get_allowed_children, is_level_3_version_1, matches_unit_sid_pattern,
@@ -224,6 +224,11 @@ impl Math {
     /// "**<http://www.sbml.org/sbml/symbols/rateOf>**". An SBML package may allow new values for the
     /// definitionURL attribute of a csymbol, and if so, the package must define **required="true"**
     /// on the SBML container element [**sbml**](crate::Sbml).
+    ///
+    /// The permitted set is the one the document's own level states: the Level 2 texts permit
+    /// `time` and `delay` alone (the suite's `10205-fail-01-08-10215-sev2-l2v5` is the `avogadro`
+    /// symbol on a Level 2 document), the Level 3 Version 1 text adds `avogadro`, and the Level 3
+    /// Version 2 text adds `rateOf`. A document whose level does not resolve keeps the full set.
     pub(crate) fn apply_rule_10205(&self, issues: &mut Vec<SbmlIssue>) {
         let children_of_interest = self
             .xml_element()
@@ -233,17 +238,18 @@ impl Math {
 
         // The permitted set is the core list for every document, and the package rows of
         // `MATHML_PACKAGE_DEFINITION_URLS` for the packages the document declares. It is built at
-        // most once per formula, and only when a value is not one of the four core symbols, so a
+        // most once per formula, and only when a value is not one of the core symbols, so a
         // document that uses no package symbol never pays for it.
         let mut permitted: Option<Vec<&'static str>> = None;
+        let core_urls = core_definition_urls(self.xml_element());
         for child in children_of_interest {
             // Unwrap is safe, because we only consider children where the attribute is set.
             let value = child.get_attribute("definitionURL").unwrap();
-            if MATHML_ALLOWED_DEFINITION_URLS.contains(&value.as_str()) {
+            if core_urls.contains(&value.as_str()) {
                 continue;
             }
             let permitted = permitted.get_or_insert_with(|| {
-                let mut permitted = MATHML_ALLOWED_DEFINITION_URLS.to_vec();
+                let mut permitted = core_urls.to_vec();
                 for extension in MATHML_PACKAGE_DEFINITION_URLS {
                     // A package extends the rule only for the documents that declare it, which is
                     // the specification's own condition ("the package must define
@@ -270,7 +276,26 @@ impl Math {
             issues.push(SbmlIssue::new("10205", &child, message));
         }
     }
+}
 
+/// The `definitionURL` values the core rule `10205` permits at the level of `element`'s document:
+/// the Level 2 texts name `time` and `delay` alone, the Level 3 Version 1 text adds `avogadro`,
+/// and the Level 3 Version 2 text adds `rateOf`. A document whose level does not resolve keeps the
+/// full set (the reports-less side of brief 3.4: an unreadable root has its own report, and the
+/// formula checks do not invent a version for it).
+fn core_definition_urls(element: &XmlElement) -> &'static [&'static str] {
+    use crate::constants::version::{document_level_version, LevelVersion};
+    const TIME: &str = "http://www.sbml.org/sbml/symbols/time";
+    const DELAY: &str = "http://www.sbml.org/sbml/symbols/delay";
+    const AVOGADRO: &str = "http://www.sbml.org/sbml/symbols/avogadro";
+    match document_level_version(element) {
+        Some(level_version) if level_version.level() == 2 => &[TIME, DELAY],
+        Some(LevelVersion::L3V1) => &[TIME, DELAY, AVOGADRO],
+        _ => crate::constants::element::MATHML_ALLOWED_DEFINITION_URLS,
+    }
+}
+
+impl Math {
     // The package-extension sentence is data, not code: no package of the registry extends
     // this rule today (the registry's two extensions are rule 10202's permitted elements
     // and rule 10205's definition URLs), so the permitted set is the core one until a row

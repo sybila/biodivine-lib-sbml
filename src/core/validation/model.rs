@@ -129,6 +129,29 @@ impl SbmlValidable for Model {
         if let Some(list_of_species_types) = self.species_types().get() {
             validate_list_of_objects(&list_of_species_types, issues, identifiers, meta_ids, check)?;
         }
+        // The two Level 2 type classes whose identifiers rule `10301` names: the core
+        // `listOfCompartmentTypes` and `listOfSpeciesTypes` containers (the typed view above is
+        // the multi package's species-type list, and the crate carries no typed class for the
+        // core Level 2 ones), so the walk reads them as elements and runs the SBase checks of
+        // every object it finds under them - the identifier uniqueness of `10301` among them,
+        // whose Level 2 class list names the two classes. Level 3 keeps the reports it has: the
+        // walk is the Level 2 reading, and the L3 class lists do not name these tags.
+        if document_level_version(self.xml_element()).is_some_and(|version| version.level() == 2) {
+            for list_name in ["listOfCompartmentTypes", "listOfSpeciesTypes"] {
+                if let Some(list) = self.xml_element().core_child(list_name) {
+                    // A list wrapper is the one SBase view an arbitrary element has; it reads
+                    // properties, not items, so the container's own checks are all it runs.
+                    let container = crate::xml::XmlList::<XmlElement>::from(list.clone());
+                    validate_sbase(&container, issues, identifiers, meta_ids);
+                    for child in list.child_elements().into_iter().filter(|child| {
+                        crate::constants::namespaces::is_core_namespace(&child.namespace_url())
+                    }) {
+                        let item = crate::xml::XmlList::<XmlElement>::from(child.clone());
+                        validate_sbase(&item, issues, identifiers, meta_ids);
+                    }
+                }
+            }
+        }
         if let Some(reactions) = self.reactions().get() {
             for reaction in reactions.as_vec() {
                 if let Some(intra) = reaction.try_downcast::<crate::multi::IntraSpeciesReaction>() {

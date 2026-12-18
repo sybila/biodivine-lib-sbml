@@ -7,8 +7,10 @@ use std::hash::Hash;
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::deltas;
-use crate::constants::version::document_level_version_or_base;
 pub(crate) use crate::constants::version::is_level_3_version_1;
+use crate::constants::version::{
+    document_level_version, document_level_version_or_base, LevelVersion,
+};
 use crate::core::sbase::SId;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::type_check::validate_version_required_children;
@@ -313,6 +315,16 @@ pub(crate) fn apply_rule_10311(
 // `gray`, `henry`, `hertz`, `item`, `joule`, `katal`, `kelvin`, `kilogram`, `litre`, `lumen`,
 // `lux`, `metre`, `mole`, `newton`, `ohm`, `pascal`, `radian`, `second`, `siemens`, `sievert`,
 // `steradian`, `tesla`, `volt`, `watt`, or `weber`.
+///
+/// The rule applies where its text is stated: Level 3 (both versions) and Level 2 Version 5. The
+/// Level 2 Versions 1 to 4 state no rule of this number (their unit-reference check is `10311`
+/// alone - the rule file reaches the Level 2 line at Version 5), and the check stays silent there.
+/// At Level 2 Version 5 the token set is the Level 2 base-unit table - the Level 3 enum minus
+/// `avogadro`, which the Level 2 text does not list - plus the five predefined role identifiers
+/// the component section lists as values of the type `UnitSId` (`substance`, `volume`, `area`,
+/// `length`, `time`); the suite's documents pin both halves (the `10313-fail-01-*-sev2-l2v5`
+/// documents report a dangling `mm` and pass `litre`/`volt`/`mole`, and the `10551`/`10531` pass
+/// documents over the role identifiers expect no report).
 pub(crate) fn apply_rule_10313(
     attr_name: &str,
     unit_ref: Option<SId>,
@@ -328,17 +340,39 @@ pub(crate) fn apply_rule_10313(
     let Some(model) = Model::for_child_element(xml_element) else {
         return;
     };
+    // The rule text decides where the rule applies: Level 3 and Level 2 Version 5 (the rule
+    // documentation above names the evidence).
+    let Some(level_version) = document_level_version(xml_element) else {
+        return;
+    };
+    if level_version.level() != 3 && level_version != LevelVersion::L2V5 {
+        return;
+    }
     // The identifiers are re-collected per call: models hold a handful of unit definitions, and
     // the corpus walk shows no measurable cost in collecting them per attribute.
     let unit_definition_ids = model.unit_definition_identifiers();
 
-    if !unit_definition_ids.contains(&unit_ref) && BaseUnit::try_from(unit_ref.as_str()).is_err() {
+    let known = unit_definition_ids.contains(&unit_ref)
+        || admits_unit_token(unit_ref.as_str(), level_version);
+    if !known {
         let message = format!(
             "The [{attr_name}] attribute value ('{unit_ref}') is not a \
         known <unitDefinition> identifier nor a valid base unit."
         );
         issues.push(SbmlIssue::new("10313", xml_element, message));
     }
+}
+
+/// Whether `token` is one of the predefined unit identifiers the document's version admits for
+/// rule `10313`: at Level 3, any [BaseUnit]; at Level 2 Version 5, the Level 2 base-unit table -
+/// the enum minus `avogadro`, which the Level 2 text does not list - plus the five predefined role
+/// identifiers the component section states as values of the type `UnitSId`.
+fn admits_unit_token(token: &str, level_version: LevelVersion) -> bool {
+    if level_version.level() == 3 {
+        return BaseUnit::try_from(token).is_ok();
+    }
+    matches!(token, "substance" | "volume" | "area" | "length" | "time")
+        || (BaseUnit::try_from(token).is_ok() && token != "avogadro")
 }
 
 #[cfg(test)]

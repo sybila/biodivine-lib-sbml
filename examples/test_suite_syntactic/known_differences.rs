@@ -316,11 +316,12 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
     KnownDifferenceGroup {
         rule: "10216",
         direction: DifferenceDirection::Reported,
-        reason: "The crate reports rule 10216 for a local parameter whose identifier is used outside its `kineticLaw`; the suite's file for this *pass* document does not list it, so the document is one the reference implementation accepts and the crate does not. Adjudicated as a documented difference on the Level 3 Version 2 half by the earlier unit.",
+        reason: "The crate reports rule 10216 for a local parameter whose identifier is used outside its `kineticLaw`; the suite's file for this *pass* document does not list it, so the document is one the reference implementation accepts and the crate does not. Adjudicated as a documented difference on the Level 3 Version 2 half by the earlier unit. W9.1 extends the group to the Level 2 Version 5 document of the same shape (the identifier also names a `speciesReference`, which rule 10215 permits in the formula outside the kinetic law).",
         documents: &[
             "10216/10216-pass-00-09-sev1-l3v1.xml",
             "10216/10216-pass-00-10-sev1-l3v1.xml",
             "10216/10216-pass-00-11-sev1-l3v1.xml",
+            "10216/10216-pass-00-12-sev1-l2v5.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -684,5 +685,87 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         direction: DifferenceDirection::Missed,
         reason: "The replacement of this document resolves through a `<comp:externalModelDefinition>`: the compartment the replaced element names lives in the model file the `comp:source` attribute references, and the crate does no file access, so there is nothing to compare (task brief 3.4; external documents are the S2 stage). The expectation file, produced by a reference implementation that resolves the file, lists comp-10501.",
         documents: &["comp-10501/comp-10501-fail-01-12-sev1-l3v1.xml"],
+    },
+    //  W9.1 (Level 2 Version 5): the first comparison of the Level 2 half of the suite. The ten
+    //  groups below are its accepted disagreements; the per-rule triage record is in the commit
+    //  message and in /sandbox/notes/open-rules.md (the 10501 power/root adjudication material:
+    //  the experiments /sandbox/tmp-w91/t2_*.xml and the level-dependent libSBML readings they
+    //  pin).
+    KnownDifferenceGroup {
+        rule: "10201",
+        direction: DifferenceDirection::Missed,
+        reason: "These documents write their `<math>` element with a prefix (`<math:math>` bound to the MathML namespace): rule 10201 is about the namespace, not the prefix, and the namespace is the MathML one, so the crate stays silent; the reference implementation refuses a prefixed math element and lists 10201. The text decides (the rule names the namespace); adjudicated by W9.1 at Level 2 Version 5.",
+        documents: &[
+            "10201/10201-fail-01-15-sev2-l2v5.xml",
+            "10201/10201-fail-01-16-sev2-l2v5.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10309",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries an empty `metaid` on the model and on a compartment, which rule 10309 (a metaid must conform to the syntax of XML ID) reports once per element; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 5.",
+        documents: &["10103/10103-fail-02-127-sev2-l2v5.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10501",
+        direction: DifferenceDirection::Reported,
+        reason: "These documents carry a power whose base the Level 2 default reading establishes (a compartment identifier with the default size of its spatial dimensions, or a function argument bound to it) and whose exponent the walk does not establish as a constant number: the crate reports it under the Level 3-calibrated case (3) of rule 10501, and the reference implementation stays silent on the Level 2 half (the suite's own pass files; the experiments /sandbox/tmp-w91/t2_*.xml). The Level 2 adjudication of the power cases is recorded for W10 in open-rules.md.",
+        documents: &[
+            "10219/10219-pass-00-04-sev1-l2v5.xml",
+            "10214/10214-pass-00-06-sev1-l2v5.xml",
+            "99503/99503-pass-00-29-sev1-l2v5.xml",
+            "99503/99503-pass-00-31-sev1-l2v5.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10501",
+        direction: DifferenceDirection::Missed,
+        reason: "These documents' expectation files list rule 10501 for shapes the reference implementation reports at Level 2 (decimal and rational exponents on a dimensional base, the binary `root` form, a function call whose argument units do not match its definition); the crate's power/root/call cases - calibrated on the Level 3 suite, whose own document (`10501-pass-00-60-sev1-l3v1`) passes the same decimal shape - stay silent on them. The two levels' suites contradict each other on the same formula shapes; the Level 2 adjudication is recorded for W10 in open-rules.md (the experiments /sandbox/tmp-w91/t2_*.xml pin the reference implementation's level-dependent readings).",
+        documents: &[
+            "10501/10501-fail-01-57-sev1-l2v5.xml",
+            "10501/10501-fail-01-81-sev1-l2v5.xml",
+            "10501/10501-fail-01-58-sev1-l2v5.xml",
+            "10501/10501-fail-01-59-sev1-l2v5.xml",
+            "10501/10501-fail-01-61-sev1-l2v5.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10541",
+        direction: DifferenceDirection::Reported,
+        reason: "These documents' kinetic law carries a prefixed `<math:math>` element: the crate reads the namespace (MathML), checks the formula and reports the extent-per-time mismatch; the reference implementation does not parse the prefixed element and lists only 10201 (the group above names the same documents for that rule). Same root cause, adjudicated by W9.1 at Level 2 Version 5.",
+        documents: &[
+            "10201/10201-fail-01-15-sev2-l2v5.xml",
+            "10201/10201-fail-01-16-sev2-l2v5.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10601",
+        direction: DifferenceDirection::Reported,
+        reason: "This document carries a 10304 error (a variable assigned by two rules), and the reference implementation suppresses the consistency warnings of a document that carries errors (the W4/W6 finding; the suppression experiment of 10601); the crate reports both the error rule, which the suite lists, and the overdetermination. Adjudicated by W9.1 at Level 2 Version 5.",
+        documents: &["10304/10304-fail-01-09-sev2-l2v5.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20212",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries a `rateRule` in a namespace other than the document's core namespace, which the container's unknown-child rule (20212) reports; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 5.",
+        documents: &["10103/10103-fail-02-129-sev2-l2v5.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20421",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries an `offset` attribute on a `<unit>`, which the attribute rule of the element (20421) reports as unknown; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 5.",
+        documents: &["10103/10103-fail-01-124-sev2-l2v5.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20517",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries an `other` attribute on a `<compartment>`, which the attribute rule of the element (20517) reports as unknown; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 5.",
+        documents: &["10103/10103-fail-02-125-sev2-l2v5.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20623",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries a `spatialSizeUnits` attribute on a `<species>` - an attribute of Level 3 Version 2, unknown at Level 2 - which the attribute rule of the element (20623) reports; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 5.",
+        documents: &["10103/10103-fail-01-123-sev2-l2v5.xml"],
     },
 ];

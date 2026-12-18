@@ -87,15 +87,44 @@ pub(crate) fn apply_rule_10301(
     // classes and the Version 2 text names the longer list below, so a Version 1 document is
     // checked against its own list (a conflict on a class only Version 2 names is not a 10301
     // there).
+    // The class list is a property of the document's version: the Level 3 Version 1 text names nine
+    // classes, the Version 2 text names the longer list below, and the Level 2 texts name their own
+    // list (the Level 3 Version 1 list plus the two type classes), so a document is checked against
+    // the list of its own version (a conflict on a class only another version names is not a 10301
+    // there).
     let classes = if is_level_3_version_1(xml_element) {
         RULES_10301_CLASSES_L3V1
+    } else if crate::constants::version::document_level_version(xml_element)
+        .is_some_and(|version| version.level() == 2)
+    {
+        RULES_10301_CLASSES_L2
     } else {
         RULES_10301_CLASSES
     };
     if !classes.contains(&xml_element.tag_name().as_str()) {
         return;
     }
+    // The Level 2 kinetic law states its local parameters as `<parameter>` elements, and the rule
+    // text names them as the exception ("parameters defined inside a reaction are treated
+    // separately" - rule 10303 owns them); at Level 3 the `localParameter` tag is out of the list
+    // already. A local parameter sharing an identifier with a model object is the legal shadowing
+    // rules 10216 and 81121's shape, not a uniqueness conflict.
+    if xml_element.tag_name() == "parameter" && is_parameter_of_a_kinetic_law(xml_element) {
+        return;
+    }
     check_identifier_uniqueness("10301", "id", id, xml_element, issues, identifiers);
+}
+
+/// Whether `element` is a parameter defined inside a reaction: a `<parameter>` child of the
+/// `<listOfParameters>` container of a `<kineticLaw>` (the Level 2 shape of a local parameter).
+fn is_parameter_of_a_kinetic_law(element: &XmlElement) -> bool {
+    let Some(list) = element.parent() else {
+        return false;
+    };
+    list.tag_name() == "listOfParameters"
+        && list
+            .parent()
+            .is_some_and(|parent| parent.tag_name() == "kineticLaw")
 }
 
 /// The classes whose `id` has to be unique across a model, as the Level 3 Version 1 rule 10301
@@ -108,6 +137,30 @@ pub(crate) fn apply_rule_10301(
 pub(crate) const RULES_10301_CLASSES_L3V1: &[&str] = &[
     "model",
     "functionDefinition",
+    "compartment",
+    "species",
+    "reaction",
+    "speciesReference",
+    "modifierSpeciesReference",
+    "event",
+    "parameter",
+];
+
+/// The classes whose `id` has to be unique across a model, as the Level 2 rule `10301` names them
+/// (the rule text of Version 2 through Version 5, which the specification states in the prose of
+/// the component section at every one of them).
+///
+/// The list is the Level 3 Version 1 list plus the two type classes (`compartmentType`,
+/// `speciesType`), and it deliberately does not contain `UnitDefinition` or the parameters defined
+/// inside a reaction: the rule text names both as exceptions ("the identifiers of instances of
+/// UnitDefinition, and parameters defined inside a reaction, are treated separately"), and the
+/// parameters of a kinetic law reach this check under the `parameter` tag at Level 2 - the
+/// ancestor guard of [`apply_rule_10301`] keeps them out.
+pub(crate) const RULES_10301_CLASSES_L2: &[&str] = &[
+    "model",
+    "functionDefinition",
+    "compartmentType",
+    "speciesType",
     "compartment",
     "species",
     "reaction",
@@ -239,12 +292,27 @@ pub(crate) fn apply_rule_10310(
 /// Every top-level XML element within an **Annotation** object must have an XML namespace declared.
 pub(crate) fn apply_rule_10401(annotation: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let top_level_elements = annotation.child_elements();
+    // The namespace the document's root declares as its default. At Level 2 an element written
+    // without a prefix carries that namespace by inheritance, and an inherited namespace is not a
+    // namespace declared for the element: the suite's Level 2 documents of this rule read it so -
+    // the `<cytoplasm/>` and `<top>` top-level elements of their annotations inherit the document's
+    // core namespace and are reported under 10401 (together with 10403, which names the SBML
+    // namespace explicitly), while a prefixed element with a locally declared namespace - the
+    // `<rdf:RDF>` of the same documents - is not. The Level 3 half reads it the other way: the
+    // suite's `10402-pass-00-05-sev1-l3v1` carries the same unprefixed `<top>` element under the
+    // document's default namespace and lists nothing (the comment in the document says "valid:
+    // default namespace"), so at Level 3 only an element in *no* namespace violates the rule, and
+    // `namespace_url` answers "" exactly for that element.
+    let root_default = annotation.document_root().map(|root| root.namespace_url());
+    let inherited_is_not_declared = crate::constants::version::document_level_version(annotation)
+        .is_some_and(|version| version.level() == 2);
 
     for element in top_level_elements {
-        // "Declared" includes a namespace an ancestor declares: an element that inherits the
-        // document's default namespace has one, and only an element in *no* namespace violates
-        // the rule. `namespace_url` answers "" exactly for that element.
-        if element.namespace_url().is_empty() {
+        let namespace = element.namespace_url();
+        let inherited_from_the_root_default = inherited_is_not_declared
+            && element.full_name() == element.tag_name()
+            && root_default.as_deref() == Some(namespace.as_str());
+        if namespace.is_empty() || inherited_from_the_root_default {
             let message = format!(
                 "XML namespace not declared for '{0}' in annotation.",
                 element.full_name()

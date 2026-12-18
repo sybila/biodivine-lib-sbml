@@ -78,6 +78,13 @@ for one, so a document that parses never shows a DOCTYPE in its tree; the invest
 `a_doctype_inside_notes_leaves_no_trace_in_the_tree` of `crate::core::validation::sbase`, whose
 documentation carries the record. Neither rule has a suite document at any level.
 
+`10222` (the value of a `ci` element may not be the identifier of a Compartment with a
+`spatialDimensions` value of 0 - a Level 2 Version 5 rule with one suite document) is an adjudicated
+`#` line for the opposite reason: no check exists for it yet. The rule belongs to the Level 2 stages
+of the rule-coverage programme (W9), which add it with the check; until then the id has no descriptor
+in the rule table and no emission, and comparing it would ask the corpus for a rule the crate does
+not have. The line joins the comparison set as a bare id in the change set that lands the check.
+
 The ids that are emitted but not compared (the `partial` state) are the `layout` ids
 `layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
 the `qual` ids `qual-20310`, `-20508`, `-20607`: each is emitted by a check whose reports disagree
@@ -129,7 +136,7 @@ in `examples/test_suite_syntactic/known_differences.rs`, so each reason is writt
 
 | number | value | command |
 | --- | --- | --- |
-| `KnownDifference` entries | **208** (165 `Reported`, 43 `Missed`), recorded as **74** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test_suite_syntactic/known_differences.rs`) |
+| `KnownDifference` entries | **228** (178 `Reported`, 50 `Missed`), recorded as **84** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test_suite_syntactic/known_differences.rs`) |
 
 Adding or removing a known difference requires bumping `KNOWN_DIFFERENCE_DOCUMENTS` in
 `scripts/corpus.py` in the same commit, so a shape change fails loudly instead of dropping a

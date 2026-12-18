@@ -93,9 +93,12 @@
 //! # The Level 2 rows
 //!
 //! The table carries the Level 2 branches too (`10701` to `10717`, and `10714`/`10715`, the
-//! `CompartmentType` and `SpeciesType` rules), as data: the Level 2 checks are not emitted yet -
-//! the harness does not read Level 2 documents, and [`check_sbo_branch`] is gated to Level 3 -
-//! and stage W9 consumes the rows when it turns the levels on. The Level 2 Version 2 rows mirror
+//! `CompartmentType` and `SpeciesType` rules), and stage W9 turned the levels on: the rows of the
+//! emitted rules (`10701` to `10713`, `10716`, `10717`) are checked at Level 2 like the Level 3
+//! ones, with the Level 2 severity the exception table of `src/validation/severity_exceptions.rs`
+//! states. The `10714`/`10715` rows stay data: no call site emits those ids yet (the W9 stages
+//! that implement them own them), and [`check_sbo_branch`] holds the guard that keeps the walk
+//! from reporting them at Level 2 in the meantime. The Level 2 Version 2 rows mirror
 //! the Version 3 ones (the Version 2 specification states its requirements in the prose of each
 //! class section, without numbered rules, and the suite's Version 2 documents agree with the
 //! Version 3 branches); the one place the Version 2 prose and its suite documents disagree is the
@@ -157,11 +160,11 @@ struct SboBranch {
 
 /// The branches every subject of the table states, keyed by (subject, level and version).
 ///
-/// The Level 3 rows are the emitted ones. The Level 2 rows are data for W9 and nothing emits
-/// them yet: [`check_sbo_branch`] is gated to Level 3, and the harness does not read Level 2
-/// documents. The rows carry no rule id on purpose - the id a check emits sits at its call site,
-/// as the crate's other checks do it - but the table is grouped by rule so a reader can see which
-/// rule each row feeds.
+/// The Level 2 rows are checked too (stage W9 turned the levels on), except the
+/// `CompartmentType`/`SpeciesType` rows of `10714`/`10715`, which stay data until the W9 stages
+/// that implement those ids land: [`check_sbo_branch`] holds the guard. The rows carry no rule id
+/// on purpose - the id a check emits sits at its call site, as the crate's other checks do it -
+/// but the table is grouped by rule so a reader can see which rule each row feeds.
 static SBO_BRANCHES: &[SboBranch] = &[
     // 10701, the Model: Version 1 states the single interaction branch; Version 2 added the
     // modeling-framework branch. Level 2: Version 3 states the framework branch, Versions 4 and 5
@@ -813,10 +816,11 @@ fn branches_phrase(branches: &[&'static str]) -> String {
 /// `rule` is the id of the rule the object's class reports, and the call sites of the check hold
 /// it as a literal, as the crate's other checks do it. The check reports nothing when:
 ///
-///  * the document is not Level 3 (the Level 2 rows of the table are data for W9, and the Level 2
-///    checks are not emitted yet);
+///  * the rule is `10714` or `10715` and the document is not Level 3 (their Level 2 rows are
+///    data until the W9 stages that implement those ids land);
 ///  * the table states no branch for the subject in the document's version (the rule does not
-///    apply there - `10719` in a Version 1 document, say);
+///    apply there - `10719` in a Version 1 document, say; `10718` at Level 2, where the table
+///    states no row);
 ///  * the object carries no `sboTerm` attribute, or a malformed one (`10308` reports that);
 ///  * the term is not one the ontology table holds (task brief 3.4: an unknown fact is reported
 ///    nowhere);
@@ -831,7 +835,10 @@ pub(crate) fn check_sbo_branch<T: SBase>(
     let Some(level_version) = document_level_version(element) else {
         return;
     };
-    if level_version.level() != 3 {
+    // The two Level 2 classes (`10714`, `10715`): the branch table carries their Level 2 rows,
+    // but no call site emits those ids yet - the W9 stages that implement them own the Level 2
+    // severity and the L2V3/V4/V5 texts - and until then the walk must not report them at Level 2.
+    if level_version.level() != 3 && (rule == "10714" || rule == "10715") {
         return;
     }
     let Some(branches) = branches_for(subject, level_version) else {

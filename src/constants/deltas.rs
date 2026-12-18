@@ -506,7 +506,24 @@ pub(crate) static REQUIRED_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
     "delay" => &[NameDelta { versions: L3V1, added: &["math"], removed: &[] }],
     "eventAssignment" => &[NameDelta { versions: L3V1, added: &["math"], removed: &[] }],
     "priority" => &[NameDelta { versions: L3V1, added: &["math"], removed: &[] }],
-    "event" => &[NameDelta { versions: L3V1, added: &["trigger"], removed: &[] }],
+    // An Event states a Trigger in every version whose text requires one: Level 3 Version 1 (its
+    // text: "must contain exactly one Trigger") and Level 2 Versions 2 to 5 (the rule file of
+    // `21201` reaches the Level 2 line at Version 2, and the suite's Level 2 fail documents of it
+    // start there). Level 3 Version 2 states "may contain at most one" - a missing trigger is
+    // legal there, and the suite has no Version 2 document without one - and the Level 2 Version 1
+    // file says nothing of a trigger and no Version 1 document tests the shape, so both stay
+    // silent.
+    "event" => &[NameDelta {
+        versions: &[
+            LevelVersion::L3V1,
+            LevelVersion::L2V2,
+            LevelVersion::L2V3,
+            LevelVersion::L2V4,
+            LevelVersion::L2V5,
+        ],
+        added: &["trigger"],
+        removed: &[],
+    }],
 };
 
 /// The per-element deltas of the unique-children table.

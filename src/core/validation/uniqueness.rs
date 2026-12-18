@@ -305,15 +305,13 @@ pub(crate) fn apply_rule_21121(
     let Some(kinetic_law) = reaction.kinetic_law().get() else {
         return;
     };
-    // The identifiers the kinetic law's own local parameters shadow.
-    let mut shadowed: HashSet<String> = HashSet::new();
-    if let Some(parameters) = kinetic_law.local_parameters().get() {
-        for parameter in parameters.as_vec() {
-            if let Ok(Some(id)) = XmlProperty::get_checked(&parameter.id()) {
-                shadowed.insert(id.as_str().to_string());
-            }
-        }
-    }
+    // The identifiers the kinetic law's own local parameters shadow, at every level (Level 2
+    // states them as `<parameter>` children of `<listOfParameters>`).
+    let shadowed: HashSet<String> = kinetic_law
+        .local_parameter_identifiers()
+        .into_iter()
+        .map(|id| id.as_str().to_string())
+        .collect();
     let Some(math) = kinetic_law.math().get() else {
         return;
     };
@@ -369,11 +367,11 @@ pub(crate) fn apply_rule_21173(reaction: &Reaction, issues: &mut Vec<SbmlIssue>)
     let Some(kinetic_law) = reaction.kinetic_law().get() else {
         return;
     };
-    let Some(parameters) = kinetic_law.local_parameters().get() else {
-        return;
-    };
-    for parameter in parameters.as_vec() {
-        let Some(id) = XmlProperty::get_checked(&parameter.id()).ok().flatten() else {
+    for element in kinetic_law.local_parameter_elements() {
+        let Some(id) = element
+            .get_attribute("id")
+            .and_then(|value| SId::try_from(value.as_str()).ok())
+        else {
             continue;
         };
         if referenced.contains(&id) {
@@ -382,7 +380,7 @@ pub(crate) fn apply_rule_21173(reaction: &Reaction, issues: &mut Vec<SbmlIssue>)
                  same reaction: inside the kinetic law the local parameter would shadow the \
                  species."
             );
-            issues.push(SbmlIssue::new("21173", parameter.xml_element(), message));
+            issues.push(SbmlIssue::new("21173", &element, message));
         }
     }
 }

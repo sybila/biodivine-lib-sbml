@@ -152,9 +152,12 @@ fn check_class_reference(
 /// Three cases stay silent, and each has its reason: the identifier names a package object (the
 /// core index carries no `constant` for it), it names no object of a permitted class (the class
 /// reference of the same attribute reports it, task brief 3.5), or the `constant` attribute is not
-/// written at all (the object's own required-attribute rule reports that, and the default of an
-/// absent attribute is class- and version-dependent - task brief 3.4; the index states what is
-/// written and not what is concluded from it).
+/// written at all at Level 3 (the object's own required-attribute rule reports that, and at Level 3
+/// the default of an absent attribute is not the rule's reading - task brief 3.4; the index states
+/// what is written and not what is concluded from it). At Level 2 an unwritten attribute reads as
+/// the default the Level 2 schema states for the target's class (compartment and parameter `true`,
+/// species `false`), which the suite's Level 2 documents of these rules pin; the default is the
+/// rule's reading, and the function applies it.
 ///
 /// Under an identifier carried by objects of more than one class the first object's attribute is
 /// the one stated, as the index documents; rule `10301` reports the duplicate identifier of one
@@ -180,10 +183,36 @@ fn check_constant_target(
     {
         return;
     }
-    let wrong = match index.object_constant(id.as_str()) {
-        Some(Some(true)) => !must_be_constant,
-        Some(Some(false)) => must_be_constant,
-        _ => false,
+    // The `constant` value the rule reads: the written attribute, or - at Level 2, where the
+    // schema states a default for it and the suite's Level 2 documents of these rules read an
+    // unwritten attribute as its default - the default of the target's class (the component
+    // section of the Level 2 specification: compartment and parameter `constant` default to
+    // `true`, species to `false`). The default is the rule's reading, which is what the module
+    // documentation assigns to it; at Level 3 the check reads the written attribute only, as it
+    // always has. An identifier carrying objects of more than one class takes the first class of
+    // the index's set that has a default (the set is ordered, so the reading is deterministic).
+    let written = index.object_constant(id.as_str());
+    let effective = match written {
+        Some(Some(value)) => Some(value),
+        Some(None)
+            if crate::constants::version::document_level_version(element)
+                .is_some_and(|version| version.level() == 2) =>
+        {
+            index
+                .classes_of(id.as_str())
+                .into_iter()
+                .flatten()
+                .find_map(|class| match class {
+                    ObjectClass::Compartment | ObjectClass::Parameter => Some(true),
+                    ObjectClass::Species => Some(false),
+                    _ => None,
+                })
+        }
+        _ => None,
+    };
+    let wrong = match effective {
+        Some(value) => value != must_be_constant,
+        None => false,
     };
     if !wrong {
         return;

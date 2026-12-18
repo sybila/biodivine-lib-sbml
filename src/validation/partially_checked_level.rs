@@ -12,7 +12,10 @@
 //!
 //! The lint fires once per document whose declared level and version resolve to a Level 2 version.
 //! A level the crate does not model at all is `unmodelled-level`'s case, and the two never fire
-//! together.
+//! together. The corpus harness reads the Level 2 versions one at a time as W9 lands them
+//! (Version 5 first), so a Level 2 document is now also a gated document: the lint is part of the
+//! report the gate records for it, a reminder that a report without errors on a Level 2 document
+//! says less than the same report on a Level 3 one.
 //!
 //! Like the other library lints of this crate, it is a
 //! [`LibraryLint`](crate::validation::RuleKind::LibraryLint) of

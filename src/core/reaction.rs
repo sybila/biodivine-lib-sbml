@@ -5,8 +5,8 @@ use crate::math::{Math, MathNode};
 use crate::multi::SpeciesTypeComponentMapInProduct;
 use crate::xml::{
     Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild,
-    RequiredSbmlProperty, RequiredXmlProperty, XmlDefault, XmlElement, XmlList, XmlProperty,
-    XmlSupertype,
+    RequiredSbmlProperty, RequiredXmlProperty, XmlDefault, XmlElement, XmlList, XmlSupertype,
+    XmlWrapper,
 };
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
@@ -209,15 +209,62 @@ impl KineticLaw {
         self.optional_sbml_child("listOfLocalParameters")
     }
 
-    pub(crate) fn local_parameter_identifiers(&self) -> Vec<SId> {
-        if let Some(local_parameters) = self.local_parameters().get() {
-            local_parameters
-                .iter()
-                .filter_map(|param| XmlProperty::get_checked(&param.id()).ok().flatten())
-                .collect()
+    /// The local parameters of this kinetic law, as the elements that carry them, at every level.
+    ///
+    /// Level 3 states them as `<localParameter>` children of `<listOfLocalParameters>`; Level 2
+    /// states them as `<parameter>` children of `<listOfParameters>` (the child-name delta of
+    /// `crate::constants::deltas`), and the typed [`local_parameters`](Self::local_parameters)
+    /// view - bound to the Level 3 tag - hands out none of them. The checks and the object index
+    /// that read the local parameters of a kinetic law go through this, so they see the
+    /// parameters at both levels; the typed view stays the Level 3 view its documentation names.
+    pub(crate) fn local_parameter_elements(&self) -> Vec<XmlElement> {
+        let version = crate::constants::version::document_level_version_or_base(self.xml_element());
+        let item_name = if version.level() == 2 {
+            "parameter"
         } else {
-            Vec::new()
+            "localParameter"
+        };
+        match self.local_parameter_list_element() {
+            Some(list) => list
+                .child_elements()
+                .into_iter()
+                .filter(|child| {
+                    child.tag_name() == item_name
+                        && crate::constants::namespaces::is_core_namespace(&child.namespace_url())
+                })
+                .collect(),
+            None => Vec::new(),
         }
+    }
+
+    /// The container element of the kinetic law's local parameters, at every level:
+    /// `<listOfLocalParameters>` at Level 3, `<listOfParameters>` at Level 2 (the child-name
+    /// delta of `crate::constants::deltas`).
+    pub(crate) fn local_parameter_list_element(&self) -> Option<XmlElement> {
+        let version = crate::constants::version::document_level_version_or_base(self.xml_element());
+        let list_name = if version.level() == 2 {
+            "listOfParameters"
+        } else {
+            "listOfLocalParameters"
+        };
+        self.xml_element()
+            .child_elements()
+            .into_iter()
+            .find(|child| {
+                child.tag_name() == list_name
+                    && crate::constants::namespaces::is_core_namespace(&child.namespace_url())
+            })
+    }
+
+    pub(crate) fn local_parameter_identifiers(&self) -> Vec<SId> {
+        self.local_parameter_elements()
+            .into_iter()
+            .filter_map(|element| {
+                element
+                    .get_attribute("id")
+                    .and_then(|value| SId::try_from(value.as_str()).ok())
+            })
+            .collect()
     }
 }
 

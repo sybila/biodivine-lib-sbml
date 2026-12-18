@@ -471,6 +471,11 @@ pub(crate) struct UnitResolver {
 }
 
 impl UnitResolver {
+    /// The level and version the resolver admits tokens for.
+    pub(crate) fn version(&self) -> LevelVersion {
+        self.version
+    }
+
     /// The resolver of one model: its version and its unit definitions.
     pub(crate) fn of_model(model: &Model) -> Self {
         let version = document_level_version_or_base(model.xml_element());

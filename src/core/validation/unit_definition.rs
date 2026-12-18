@@ -40,14 +40,24 @@ impl UnitDefinition {
     /// predefined in SBML; that is, it must not name a [BaseUnit]. (The Version 1 text opens with
     /// a sentence that requires the id to be a `UnitSId` as well, which rule 10311 reports.) The
     /// half about the predefined units is the same in Level 3 Version 1 and Version 2, so the
-    /// check asks no version.
+    /// check asks no version of Level 3 - but it asks the level: the Level 2 base-unit table does
+    /// not name `avogadro`, which the Level 3 enum does, and a Level 2 document with a
+    /// UnitDefinition of that id names no predefined unit (the suite's
+    /// `20401-pass-00-18-l2v5` is exactly that document and lists nothing). The five redefinable
+    /// role identifiers (`substance`, `length`, `area`, `time`, `volume`) are forbidden at no
+    /// level: a UnitDefinition carrying one of them redefines the model-wide default unit, which
+    /// the component section of the Level 2 specification states.
     pub(crate) fn apply_rule_20401(&self, issues: &mut Vec<SbmlIssue>) {
         // An id that is absent or is not an SId is reported by rule 10311 and by the attribute
         // checks of the element, so this check sees an id only through its parsed form.
         let Some(id) = self.id().get_checked().ok().flatten() else {
             return;
         };
-        if BaseUnit::from_str(id.as_str()).is_ok() {
+        let predefined = BaseUnit::from_str(id.as_str()).is_ok()
+            && !(crate::constants::version::document_level_version(self.xml_element())
+                .is_some_and(|version| version.level() == 2)
+                && id.as_str() == "avogadro");
+        if predefined {
             let message = format!(
                 "The identifier ('{id}') of <unitDefinition> is a unit predefined in SBML. \
                  A <unitDefinition> id must not be the name of a base unit."

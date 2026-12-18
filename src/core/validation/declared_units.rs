@@ -103,7 +103,7 @@ use crate::cancellation::CancellationCheck;
 use crate::constants::version::{document_level_version_or_base, LevelVersion};
 use crate::core::sbase::SId;
 use crate::core::validation::units::{
-    read_attribute, Read, ResolvedUnit, UnitResolver, EXPONENT_ABSOLUTE_TOLERANCE,
+    read_attribute, CanonicalUnit, Read, ResolvedUnit, UnitResolver, EXPONENT_ABSOLUTE_TOLERANCE,
 };
 use crate::core::{Compartment, Model, Species, Unit};
 use crate::xml::{OptionalSbmlProperty, OptionalXmlChild, XmlElement, XmlProperty, XmlWrapper};
@@ -445,12 +445,17 @@ fn check_compartment(
     level_version: LevelVersion,
     issues: &mut Vec<SbmlIssue>,
 ) {
+    // The rule text is about a compartment "having" 1, 2 or 3 spatial dimensions; the tolerance
+    // is the algebra's exponent tolerance, so a written `3.0` reads as `3`. Level 2 states the
+    // default of the attribute (the component section of the Level 2 specification gives it the
+    // value 3), so an absent attribute reads as 3 there; at Level 3 the checks read the written
+    // value only - the Level 3 Version 2 text withdrew the default, and the Level 3 report is
+    // pinned by the corpus.
     let written_sd = match compartment.spatial_dimensions().get_checked() {
         Ok(Some(value)) => value,
+        Ok(None) if level_version.level() == 2 => 3.0,
         _ => return,
     };
-    // The rule text is about a compartment "having" 1, 2 or 3 spatial dimensions; the tolerance
-    // is the algebra's exponent tolerance, so a written `3.0` reads as `3`.
     let (rule, dims) = if (written_sd - 1.0).abs() <= EXPONENT_ABSOLUTE_TOLERANCE {
         (&COMPARTMENT_LENGTH, 1)
     } else if (written_sd - 2.0).abs() <= EXPONENT_ABSOLUTE_TOLERANCE {
@@ -605,12 +610,34 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
     if rule.literals.contains(&value) {
         return Verdict::Compliant;
     }
-    if !resolver.admits_token(value) {
+    // The unit the value names: a predefined token the version admits, one of the five
+    // predefined role identifiers of Level 2, or a definition of the model. A value that is
+    // none of them names nothing - rules `10311` and `10313` report that shape and this rule
+    // stays silent on it (brief 3.5): the suite's `10313-fail-01-02-sev2-l2v5` expects `10313`
+    // alone on a dangling `substanceUnits`, and no Level 2 document of these rules expects a
+    // report on a value that names no definition.
+    let resolved = if resolver.admits_token(value) {
+        resolver.resolve_unit_string(value)
+    } else if let Some(canonical) = l2_role_identifier_unit(resolver, value) {
+        ResolvedUnit::Known(canonical)
+    } else {
         let Ok(sid) = SId::try_from(value) else {
-            return Verdict::Violation;
+            // Not even an identifier: rule `10311` states that shape at every version that
+            // states it (Version 2 and later), and this rule stays silent (brief 3.5).
+            return Verdict::Unknown;
         };
         let Some(definition) = resolver.definition(&sid) else {
-            return Verdict::Violation;
+            // A value that names nothing: an identifier no definition carries. At Level 2
+            // Version 5 rule `10313` states the dangling reference and the suite's
+            // `10313-fail-01-02-sev2-l2v5` expects `10313` alone, so this rule stays silent
+            // (brief 3.5); at Versions 2 to 4 no rule of that number is stated (the rule text
+            // reaches Version 5), the value violates this rule's own text, and the reference
+            // implementation reports it here (the W7.2 oracle experiment on `avogadro`).
+            return if resolver.version() == LevelVersion::L2V5 {
+                Verdict::Unknown
+            } else {
+                Verdict::Violation
+            };
         };
         // The definition exists: the structural layer owns a kind it does not admit and a
         // malformed attribute value, so the checks stay silent on those shapes.
@@ -621,8 +648,9 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
                 }
             }
         }
-    }
-    match resolver.resolve_unit_string(value) {
+        resolver.resolve_unit_string(value)
+    };
+    match resolved {
         ResolvedUnit::Unknown => Verdict::Unknown,
         ResolvedUnit::Known(unit) => {
             if unit.is_dimensionless() {
@@ -641,6 +669,33 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
             }
             Verdict::Violation
         }
+    }
+}
+
+/// The unit one of the five predefined role identifiers of Level 2 stands for: `length` is
+/// metre, `area` square metre, `volume` cubic metre (the predefined `volume` unit is the litre,
+/// which is dimensionally cubic metre and the rules of this family compare dimensions), `substance`
+/// mole and `time` second.
+///
+/// The identifiers are values of the type `UnitSId` the component section of the Level 2
+/// specification lists (the redefinable ones, Table "SBML's predefined units"); a rule's own
+/// `literals` name the ones it admits bare, and the rest reach this table: what they may stand
+/// for is the rule's targets, and a value that is none of a token, a role identifier or a
+/// definition names nothing and stays silent (see [`l2_verdict`]).
+fn l2_role_identifier_unit(resolver: &UnitResolver, token: &str) -> Option<CanonicalUnit> {
+    let power = |name: &str, exponent: f64| -> Option<CanonicalUnit> {
+        resolver
+            .resolve_unit_string(name)
+            .known()
+            .and_then(|base| base.pow(exponent))
+    };
+    match token {
+        "length" => power("metre", 1.0),
+        "area" => power("metre", 2.0),
+        "volume" => power("metre", 3.0),
+        "substance" => power("mole", 1.0),
+        "time" => power("second", 1.0),
+        _ => None,
     }
 }
 

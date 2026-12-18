@@ -840,25 +840,55 @@ fn an_absent_or_malformed_term_causes_no_branch_report() {
     );
 }
 
-/// The Level 2 rows of the table are data for W9: the Level 2 checks are not emitted yet.
+/// Stage W9 turned the levels on: a Level 2 document is checked against the branches of its own
+/// version, and the two classes `10714`/`10715` own stay silent until the W9 stages that
+/// implement those ids land (no call site emits them, and the guard in `check_sbo_branch` holds
+/// the walk off them at Level 2).
 #[test]
-fn a_level_2_document_is_left_to_its_own_levels_rules() {
+fn a_level_2_document_is_checked_against_its_own_branches() {
     let document = r#"<?xml version="1.0" encoding="UTF-8"?>
 <sbml xmlns="http://www.sbml.org/sbml/level2/version3" level="2" version="3">
   <model sboTerm="SBO:0000064">
-    <listOfCompartments><compartment id="c" constant="true" sboTerm="SBO:0000064"/></listOfCompartments>
+    <listOfCompartmentTypes><compartmentType id="ct" sboTerm="SBO:0000064"/></listOfCompartmentTypes>
+    <listOfSpeciesTypes><speciesType id="st" sboTerm="SBO:0000064"/></listOfSpeciesTypes>
+    <listOfCompartments><compartment id="c" compartmentType="ct" constant="true" sboTerm="SBO:0000064"/></listOfCompartments>
     <listOfSpecies>
-      <species id="s" compartment="c" initialConcentration="1" boundaryCondition="false" constant="false" sboTerm="SBO:0000064"/>
+      <species id="s" compartment="c" speciesType="st" initialConcentration="1" boundaryCondition="false" constant="false" sboTerm="SBO:0000064"/>
     </listOfSpecies>
   </model>
 </sbml>"#;
     let rules = rules_of(document);
-    for id in [
-        "10701", "10712", "10713", "10703", "10707", "10708", "10709", "10718",
-    ] {
+    // The Level 2 branches of the emitted rules report the term `SBO:0000064`, which is derived
+    // from neither the Level 2 Version 3 model branch (`SBO:0000004`) nor the compartment and
+    // species branch (`SBO:0000236`).
+    for id in ["10701", "10712", "10713"] {
+        assert!(
+            rules.contains(id),
+            "the Level 2 check of {id} reports the violating term, but the document does not"
+        );
+    }
+    // `10718` states no Level 2 branch (the table has no row for it), and `10714`/`10715` - the
+    // two classes this document carries - stay silent until their stages land.
+    for id in ["10714", "10715", "10718"] {
         assert!(
             !rules.contains(id),
-            "the Level 2 check of {id} is not emitted yet, but the document reports it"
+            "{id} must not fire at Level 2 before its stage lands, but the document reports it"
         );
+    }
+    // A document whose terms sit on the Level 2 Version 3 branches reports none of them.
+    let compliant = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level2/version3" level="2" version="3">
+  <model sboTerm="SBO:0000004">
+    <listOfCompartmentTypes><compartmentType id="ct" sboTerm="SBO:0000236"/></listOfCompartmentTypes>
+    <listOfSpeciesTypes><speciesType id="st" sboTerm="SBO:0000236"/></listOfSpeciesTypes>
+    <listOfCompartments><compartment id="c" compartmentType="ct" constant="true" sboTerm="SBO:0000236"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="s" compartment="c" speciesType="st" initialConcentration="1" boundaryCondition="false" constant="false" sboTerm="SBO:0000236"/>
+    </listOfSpecies>
+  </model>
+</sbml>"#;
+    let rules = rules_of(compliant);
+    for id in ["10701", "10712", "10713", "10714", "10715"] {
+        assert!(!rules.contains(id), "the compliant document reports {id}");
     }
 }
