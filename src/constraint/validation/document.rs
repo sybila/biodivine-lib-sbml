@@ -79,6 +79,7 @@ pub(crate) fn validate_fbc(
             conflict.message,
         ));
     }
+    report_package_declaration(root, issues);
     if let Some(model) = root.core_child("model") {
         report_repeated_flux_bounds_container(&model, issues);
         // The Version 2 type check reports this requirement for its own namespace. Version 3
@@ -107,6 +108,41 @@ pub(crate) fn validate_fbc(
         check,
     )
 }
+
+/// ### Rule fbc-20101
+/// "In all SBML documents using the FBC Package, the `SBML` object must have the `fbc:required`
+/// attribute." (`apdx-validation.tex`, rule `fbc-20101`.)
+///
+/// The check cannot live in the walk over fbc elements, because the element it is about is the
+/// core `<sbml>` root, and it reads the attribute in the namespace the *document* binds, so a
+/// document that spells the package with a prefix of its own is checked just the same. The
+/// sentence is the same in every published version of the package - the Version 3 appendix states
+/// it without a withdrawal - and the corpus's documents for it bind all three versions and expect
+/// the report in all three, so the check is version-independent. The two rules about the value of
+/// the attribute (`fbc-20102`, `fbc-20103`) are rows of the value-rule table; this one is about
+/// the attribute being there at all, which a row cannot answer.
+///
+/// The gate is the declaration of a published namespace of the package, the same one the package's
+/// document pass opens with ([`declares_package_namespace`]): a document that declares no version
+/// of the package has no content this crate reads as the package's, and a document that declares
+/// one and omits the attribute is exactly the case the rule exists for.
+fn report_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    if !crate::validation::declares_package_namespace(root, NS_FBC.0)
+        || fbc_attribute(root, "required").is_some()
+    {
+        return;
+    }
+    issues.push(SbmlIssue::new(
+        FBC_20101,
+        root,
+        "The document uses the Flux Balance Constraints package but the <sbml> object has no \
+         value for the attribute 'fbc:required'. (Rule fbc-20101.)",
+    ));
+}
+
+/// The id of the rule [`report_package_declaration`] reports: the constructor of an issue
+/// resolves it against the crate's rule table, so the id is written where the rule is.
+const FBC_20101: &str = "fbc-20101";
 
 /// The value of the `fbc:strict` attribute of the document's `<model>`, which the strict rules of
 /// the package are conditioned on.

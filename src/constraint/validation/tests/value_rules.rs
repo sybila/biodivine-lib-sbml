@@ -205,6 +205,44 @@ fn the_required_attribute_of_the_root_is_partitioned_between_20102_and_20103() {
     }
 }
 
+/// `fbc-20101`: a document that uses the package must carry `fbc:required` on the `<sbml>` root.
+///
+/// The sentence is the same in every published version of the package and the corpus's documents
+/// for it bind all three, so the check is version-independent; a document that declares no version
+/// of the package at all is not a document that uses it, and reports nothing.
+#[test]
+fn a_document_that_uses_the_package_must_carry_the_required_attribute() {
+    for version in FBC_NAMESPACE_URLS {
+        let document = format!(
+            r#"<sbml xmlns="{core}" level="3" version="2" xmlns:fbc="{version}">
+                 <model id="m"/>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+        );
+        let reported = crate::test_support::rules_of(&document);
+        assert!(reported.contains("fbc-20101"), "on {version}: {reported:?}");
+
+        let document = format!(
+            r#"<sbml xmlns="{core}" level="3" version="2" xmlns:fbc="{version}"
+                     fbc:required="false">
+                 <model id="m"/>
+               </sbml>"#,
+            core = crate::URL_SBML_CORE,
+        );
+        let reported = crate::test_support::rules_of(&document);
+        assert!(!reported.contains("fbc-20101"), "on {version}: {reported:?}");
+    }
+
+    // A document that declares no version of the package has no content the crate reads as the
+    // package's, and the rule about the missing attribute never fires.
+    let document = format!(
+        r#"<sbml xmlns="{core}" level="3" version="2"><model id="m"/></sbml>"#,
+        core = crate::URL_SBML_CORE,
+    );
+    let reported = crate::test_support::rules_of(&document);
+    assert!(!reported.contains("fbc-20101"), "{reported:?}");
+}
+
 /// `fbc-20804` is the `fbc:id` of the gene-product association: a malformed one is reported once,
 /// on the association, and the well-formed one the fixture writes reports nothing.
 #[test]
