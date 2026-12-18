@@ -298,9 +298,8 @@ fn validate_fbc_elements(
     if is_fbc
         && element.tag_name() == "fluxObjective"
         && fbc_attribute(element, "reaction2").is_some()
-        && fbc_attribute(element, "variableType").is_some_and(|variable_type| {
-            !variable_type.trim().eq_ignore_ascii_case("quadratic")
-        })
+        && fbc_attribute(element, "variableType")
+            .is_some_and(|variable_type| !variable_type.trim().eq_ignore_ascii_case("quadratic"))
     {
         issues.push(SbmlIssue::new(
             FBC_20650,
@@ -396,18 +395,19 @@ fn is_core_element(element: &XmlElement) -> bool {
     element
         .element()
         .namespace()
-        .is_some_and(|namespace| {
-            crate::constants::namespaces::is_core_namespace(namespace.uri())
-        })
+        .is_some_and(|namespace| crate::constants::namespaces::is_core_namespace(namespace.uri()))
 }
 
 /// The value of the core attribute `name` of `element`, as the document writes it: a core attribute
 /// lives in no namespace, so one that does is another namespace's.
 fn core_attribute(element: &XmlElement, name: &str) -> Option<String> {
-    element.attributes().into_iter().find_map(|(attribute, value)| {
-        (attribute.local_name_str() == name && attribute.namespace().is_none())
-            .then(|| value.as_str().to_string())
-    })
+    element
+        .attributes()
+        .into_iter()
+        .find_map(|(attribute, value)| {
+            (attribute.local_name_str() == name && attribute.namespace().is_none())
+                .then(|| value.as_str().to_string())
+        })
 }
 
 /// The id of the rule [`validate_fbc_elements`] reports for an `fbc:activeObjective` that names no

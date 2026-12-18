@@ -345,13 +345,7 @@ fn a_flux_bound_that_is_not_an_identifier_is_reported_by_the_reference_rule() {
     // expectation is what it reports).
     assert_eq!(
         reported,
-        vec![
-            "fbc-20703",
-            "fbc-20704",
-            "21101",
-            "fbc-20705",
-            "fbc-20706"
-        ],
+        vec!["fbc-20703", "fbc-20704", "21101", "fbc-20705", "fbc-20706"],
         "{issues:#?}"
     );
 }

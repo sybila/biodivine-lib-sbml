@@ -2060,7 +2060,9 @@ mod tests {
                     .unwrap_or_else(|| panic!("the element tables have no row for <{element}>"));
                 let (prefix, name) = separate_prefix_name(rule.attribute);
                 let in_rules = PACKAGE_ATTRIBUTE_RULES.iter().any(|row| {
-                    row.element == *element && row.package.0 == prefix && row.permitted.contains(&name)
+                    row.element == *element
+                        && row.package.0 == prefix
+                        && row.permitted.contains(&name)
                 });
                 assert!(
                     permitted.contains(&rule.attribute) || in_rules,

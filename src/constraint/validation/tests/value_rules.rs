@@ -11,8 +11,8 @@
 //! every published version of its package (the module documentation of the table states the
 //! reach), so every test runs the pair over [`FBC_NAMESPACE_URLS`].
 use crate::constants::namespaces::FBC_NAMESPACE_URLS;
-use crate::SbmlIssue;
 use crate::Sbml;
+use crate::SbmlIssue;
 use std::collections::BTreeSet;
 
 /// A document that reports nothing: one compartment, one reaction with a gene-product association
@@ -160,7 +160,11 @@ const VALUE_RULES: &[ValueRule] = &[
 fn a_broken_value_is_reported_under_its_rule_and_a_well_formed_one_is_silent() {
     for version in FBC_NAMESPACE_URLS {
         for case in VALUE_RULES {
-            let broken = rules(version, "false", Inject::clean().with(case.slot, case.broken));
+            let broken = rules(
+                version,
+                "false",
+                Inject::clean().with(case.slot, case.broken),
+            );
             assert!(
                 broken.contains(case.rule),
                 "`{}` does not report {} on {version}: {broken:?}",
@@ -230,7 +234,10 @@ fn a_document_that_uses_the_package_must_carry_the_required_attribute() {
             core = crate::URL_SBML_CORE,
         );
         let reported = crate::test_support::rules_of(&document);
-        assert!(!reported.contains("fbc-20101"), "on {version}: {reported:?}");
+        assert!(
+            !reported.contains("fbc-20101"),
+            "on {version}: {reported:?}"
+        );
     }
 
     // A document that declares no version of the package has no content the crate reads as the
@@ -272,7 +279,10 @@ fn a_quadratic_objective_requires_the_quadratic_variable_type() {
                 r#"fbc:reaction="r" fbc:reaction2="r" fbc:variableType="quadratic""#,
             ),
         );
-        assert!(!reported.contains("fbc-20650"), "on {version}: {reported:?}");
+        assert!(
+            !reported.contains("fbc-20650"),
+            "on {version}: {reported:?}"
+        );
 
         // No reaction2: the rule is not armed, and a linear variableType is the value `fbc-20609`
         // admits.
@@ -284,7 +294,10 @@ fn a_quadratic_objective_requires_the_quadratic_variable_type() {
                 r#"fbc:reaction="r" fbc:variableType="linear""#,
             ),
         );
-        assert!(!reported.contains("fbc-20650"), "on {version}: {reported:?}");
+        assert!(
+            !reported.contains("fbc-20650"),
+            "on {version}: {reported:?}"
+        );
 
         // reaction2 and no variableType: the absence is the attribute-set rule's and the syntax
         // rule's business, and this one stays silent.
@@ -296,7 +309,10 @@ fn a_quadratic_objective_requires_the_quadratic_variable_type() {
                 r#"fbc:reaction="r" fbc:reaction2="r""#,
             ),
         );
-        assert!(!reported.contains("fbc-20650"), "on {version}: {reported:?}");
+        assert!(
+            !reported.contains("fbc-20650"),
+            "on {version}: {reported:?}"
+        );
     }
 }
 
@@ -309,10 +325,7 @@ fn a_malformed_identifier_of_the_association_is_reported_under_fbc_20804() {
             r#"<fbc:geneProductAssociation fbc:id="a">"#,
             r#"<fbc:geneProductAssociation fbc:id="2gg">"#,
         );
-        let issues = Sbml::read_str(&document)
-            .unwrap()
-            .validate()
-            .unwrap();
+        let issues = Sbml::read_str(&document).unwrap().validate().unwrap();
         let reported: Vec<&SbmlIssue> = issues
             .iter()
             .filter(|issue| issue.rule() == "fbc-20804")
@@ -335,7 +348,10 @@ fn a_malformed_reference_value_reports_its_syntax_rule() {
         let reported = rules(
             version,
             "false",
-            Inject::clean().with(|it| &mut it.list_of_objectives, r#"fbc:activeObjective="1obj""#),
+            Inject::clean().with(
+                |it| &mut it.list_of_objectives,
+                r#"fbc:activeObjective="1obj""#,
+            ),
         );
         assert!(reported.contains("fbc-20207"), "on {version}: {reported:?}");
 
@@ -368,13 +384,19 @@ fn a_dangling_reference_is_reported_and_a_resolved_one_is_silent() {
         let reported = rules(
             version,
             "false",
-            Inject::clean().with(|it| &mut it.list_of_objectives, r#"fbc:activeObjective="nope""#),
+            Inject::clean().with(
+                |it| &mut it.list_of_objectives,
+                r#"fbc:activeObjective="nope""#,
+            ),
         );
         assert!(reported.contains("fbc-20208"), "on {version}: {reported:?}");
 
         // The fixture's own reference resolves, and the clean document reports nothing.
         let reported = rules(version, "false", Inject::clean());
-        assert!(!reported.contains("fbc-20208"), "on {version}: {reported:?}");
+        assert!(
+            !reported.contains("fbc-20208"),
+            "on {version}: {reported:?}"
+        );
 
         // A well-formed identifier that names no reaction of the model (the fixture's one
         // reaction is `r`).
@@ -386,7 +408,10 @@ fn a_dangling_reference_is_reported_and_a_resolved_one_is_silent() {
         assert!(reported.contains("fbc-20606"), "on {version}: {reported:?}");
 
         let reported = rules(version, "false", Inject::clean());
-        assert!(!reported.contains("fbc-20606"), "on {version}: {reported:?}");
+        assert!(
+            !reported.contains("fbc-20606"),
+            "on {version}: {reported:?}"
+        );
 
         // The absence of the attribute is the attribute-set rule's business: a document that
         // writes neither attribute reports neither reference rule (the two attributes are absent,
@@ -414,7 +439,10 @@ fn a_malformed_reference_value_reports_the_syntax_rule_and_the_reference_rule() 
         let reported = rules(
             version,
             "false",
-            Inject::clean().with(|it| &mut it.list_of_objectives, r#"fbc:activeObjective="1obj""#),
+            Inject::clean().with(
+                |it| &mut it.list_of_objectives,
+                r#"fbc:activeObjective="1obj""#,
+            ),
         );
         assert!(
             reported.contains("fbc-20207") && reported.contains("fbc-20208"),
