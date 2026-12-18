@@ -155,7 +155,8 @@ impl UnitDefinition {
     /// at all (the required-children check owns that shape).
     ///
     /// Rules 20407 and 20408 (the `volume` role, Versions 1 to 3 only - the Version 4 text
-    /// incorporated them into `20406`, which this crate does not check yet) are conditional: the
+    /// incorporated them into `20406`, which this crate checks under `apply_rule_20406`) are
+    /// conditional: the
     /// rule reports only a definition that simplifies to a single `litre` with an exponent other
     /// than 1 (`20407`) or a single `metre` with an exponent other than 3 (`20408`); every other
     /// shape - `dimensionless`, `gram`, two units - is rule `20406`'s business and stays silent
