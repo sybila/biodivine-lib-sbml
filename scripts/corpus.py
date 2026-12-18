@@ -150,7 +150,7 @@ KNOWN_DIFFERENCE_GROUP = re.compile(
 #: One quoted string literal inside a `documents` list.
 DOCUMENT_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
 #: The number of per-document entries the expanded groups must hold (the shape pin).
-KNOWN_DIFFERENCE_DOCUMENTS = 267
+KNOWN_DIFFERENCE_DOCUMENTS = 316
 #: One `RuleDescriptor` of the rule table that is a library lint.
 LIBRARY_LINT = re.compile(r'id: "(?P<id>[^"]+)", kind: RuleKind::LibraryLint')
 

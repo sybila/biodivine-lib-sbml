@@ -540,11 +540,24 @@ pub(crate) static UNIQUE_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {};
 /// five names and was invisible to the element-name completeness scan, which is the duplication
 /// this module exists to prevent.
 pub(crate) static MATHML_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
-    "math" => &[NameDelta {
-        versions: L3V1,
-        added: &[],
-        removed: &["implies", "max", "min", "quotient", "rem"],
-    }],
+    "math" => &[
+        NameDelta {
+            versions: L3V1,
+            added: &[],
+            removed: &["implies", "max", "min", "quotient", "rem"],
+        },
+        // The Level 2 subset text (the rule file of `10202`, stated identically from Version 2 on)
+        // names none of the five either - they are Level 3 Version 2 additions and no Level 2 rule
+        // adds them - and the suite's document of the shape (`10202-fail-01-13-sev2-l2v3`) expects
+        // the report. `lambda` stays in the base set: the Level 2 function-definition rule requires
+        // it, the subset list of `10202` does not name it (the list predates the construct), and no
+        // Level 2 suite document expects 10202 on a lambda.
+        NameDelta {
+            versions: L2_ALL,
+            added: &[],
+            removed: &["implies", "max", "min", "quotient", "rem"],
+        },
+    ],
 };
 
 /// Apply the delta rows of `deltas` for `element` in `version` to the base row `base`.

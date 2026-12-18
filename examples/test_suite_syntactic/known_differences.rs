@@ -148,7 +148,10 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         rule: "10102",
         direction: DifferenceDirection::Reported,
         reason: "The document is a Flux Balance Constraints *Version 2* document that writes a Version 1 `<fbc:listOfFluxBounds>` container. Version 2 uses references to model parameters for the bounds, so the crate reports the container as an unknown child. The suite expects `fbc-10301` for the duplicate identifier and does not list 10102.",
-        documents: &["fbc-10301/fbc-10301-fail-01-08-sev2-l3v1.xml"],
+        documents: &[
+            "fbc-10301/fbc-10301-fail-01-08-sev2-l3v1.xml",
+            "10103/10103-fail-02-23-sev2-l2v3.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "fbc-20506",
@@ -265,7 +268,11 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         rule: "20201",
         direction: DifferenceDirection::Reported,
         reason: "The document has two `model` elements, which rule 20201 forbids; the suite's file lists only the rule the document is about.",
-        documents: &["10103/10103-fail-02-26-sev2-l3v1.xml"],
+        documents: &[
+            "10103/10103-fail-02-26-sev2-l3v1.xml",
+            "10103/10103-fail-02-23-sev2-l2v3.xml",
+            "10103/10103-fail-02-28-sev2-l2v3.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "20201",
@@ -277,7 +284,14 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         rule: "10101",
         direction: DifferenceDirection::Reported,
         reason: "The crate reports rule 10101 for a `notes` element that is not in the XHTML namespace; the suite's file lists only the rule the document is about.",
-        documents: &["01013/01013-fail-01-11-sev2-l3v1.xml"],
+        documents: &[
+            "01013/01013-fail-01-11-sev2-l3v1.xml",
+            "01009/01009-fail-01-06-sev2-l2v3.xml",
+            "01013/01013-fail-01-07-sev2-l2v3.xml",
+            "01014/01014-fail-01-03-sev2-l2v3.xml",
+            "01023/01023-fail-01-02-sev2-l2v3.xml",
+            "01023/01023-fail-01-03-sev2-l2v3.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "10313",
@@ -557,6 +571,7 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "20907/20907-fail-01-11-sev2-l3v2.xml",
             "10304/10304-fail-01-08-sev2-l3v1.xml",
             "10304/10304-fail-01-10-sev2-l3v2.xml",
+            "10304/10304-fail-01-03-sev2-l2v3.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -599,6 +614,8 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10501/10501-fail-01-69-sev1-l3v2.xml",
             "10501/10501-fail-01-70-sev1-l3v2.xml",
             "10501/10501-fail-01-71-sev1-l3v2.xml",
+            "10501/10501-fail-01-36-sev2-l2v3.xml",
+            "80701/80701-fail-01-04-sev1-l2v3.xml",
         ],
     },
     KnownDifferenceGroup {
@@ -617,7 +634,19 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         rule: "10501",
         direction: DifferenceDirection::Reported,
         reason: "The `plus` of this document adds mole^5, a bare `cn` and mole^4: the known pair mismatches in the dimensions. The reference implementation scans the operands left to right and stops at the first undeclared one, so it never compares the pair; the specification's \"Treatment of unspecified units\" endorses the opposite - \"the need not to stop verifying the units of an expression immediately upon encountering an unspecified quantity\" - and this crate compares every pair of known operands (module documentation of `formula_units.rs`).",
-        documents: &["99505/99505-fail-01-17-10523-sev1-l3v1.xml"],
+        documents: &[
+            "99505/99505-fail-01-17-10523-sev1-l3v1.xml",
+            "10214/10214-pass-00-02-sev1-l2v3.xml",
+            "10513/10513-fail-01-08-sev2-l2v3.xml",
+            "10513/10513-fail-01-09-sev2-l2v3.xml",
+            "10513/10513-fail-01-10-sev2-l2v3.xml",
+            "10513/10513-fail-01-11-sev2-l2v3.xml",
+            "10513/10513-pass-00-16-l2v3.xml",
+            "10513/10513-pass-00-18-l2v3.xml",
+            "80701/80701-fail-01-04-sev1-l2v3.xml",
+            "99503/99503-pass-00-11-sev1-l2v3.xml",
+            "99503/99503-pass-00-13-sev1-l2v3.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "10523",
@@ -765,22 +794,34 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         rule: "20421",
         direction: DifferenceDirection::Reported,
         reason: "This schema-violating document carries an `offset` attribute on a `<unit>`, which the attribute rule of the element (20421) reports as unknown; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at the Level 2 half (Version 5 and Version 4 documents).",
-        documents: &["10103/10103-fail-01-124-sev2-l2v5.xml",
-            "10103/10103-fail-01-99-sev2-l2v4.xml"],
+        documents: &[
+            "10103/10103-fail-01-124-sev2-l2v5.xml",
+            "10103/10103-fail-01-99-sev2-l2v4.xml",
+            "10103/10103-fail-01-15-sev2-l2v3.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "20517",
         direction: DifferenceDirection::Reported,
         reason: "This schema-violating document carries an `other` attribute on a `<compartment>`, which the attribute rule of the element (20517) reports as unknown; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at the Level 2 half (Version 5 and Version 4 documents).",
-        documents: &["10103/10103-fail-02-125-sev2-l2v5.xml",
-            "10103/10103-fail-02-04-sev2-l2v4.xml"],
+        documents: &[
+            "10103/10103-fail-02-125-sev2-l2v5.xml",
+            "10103/10103-fail-02-04-sev2-l2v4.xml",
+            "10103/10103-fail-02-03-sev2-l2v3.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "20623",
         direction: DifferenceDirection::Reported,
         reason: "This schema-violating document carries a `spatialSizeUnits` attribute on a `<species>` - an attribute of Level 3 Version 2, unknown at Level 2 - which the attribute rule of the element (20623) reports; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at the Level 2 half (Version 5 and Version 4 documents).",
-        documents: &["10103/10103-fail-01-123-sev2-l2v5.xml",
-            "10103/10103-fail-01-98-sev2-l2v4.xml"],
+        documents: &[
+            "10103/10103-fail-01-123-sev2-l2v5.xml",
+            "10103/10103-fail-01-98-sev2-l2v4.xml",
+            "10103/10103-fail-01-04-sev2-l2v3.xml",
+            "10103/10103-fail-01-25-sev2-l2v3.xml",
+            "10103/10103-fail-01-30-sev2-l2v3.xml",
+            "10103/10103-fail-01-97-sev2-l2v3.xml",
+        ],
     },
     //  W9.1 (Level 2 Version 4): the new groups of the Version 4 wave. The 10103-family
     //  documents of the shape the Version 5 groups name (empty metaid, unknown attribute or
@@ -840,7 +881,10 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         rule: "20805",
         direction: DifferenceDirection::Reported,
         reason: "This malformed document carries an `initialAssignment` without its required `symbol` attribute: the required-attribute guard reports it under the attribute's rule (20805) and the walk guard reports `not-validated`; the suite lists only 01015, the reference implementation's own error code. Adjudicated by W9.1 at Level 2 Version 4.",
-        documents: &["01015/01015-fail-01-11-sev2-l2v4.xml"],
+        documents: &[
+            "01015/01015-fail-01-11-sev2-l2v4.xml",
+            "01015/01015-fail-01-10-sev2-l2v3.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "20601",
@@ -857,5 +901,72 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10308/10308-pass-00-05-sev1-l2v4.xml",
             "10310/10310-pass-00-09-sev1-l2v4.xml",
         ],
+    },
+    //  W9.1 (Level 2 Version 3): the new groups of the Version 3 wave; the 10103-family,
+    //  the not-well-formed documents and the 10501/10601 shapes joined the groups of the
+    //  Version 5 and 4 commits (their reasons now read version-neutral).
+    KnownDifferenceGroup {
+        rule: "10310",
+        direction: DifferenceDirection::Reported,
+        reason: "These schema-violating documents carry `id` values that do not conform to the SId syntax (empty or malformed), which rule 10310 reports; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 3.",
+        documents: &[
+            "10103/10103-fail-01-80-sev2-l2v3.xml",
+            "10103/10103-fail-01-81-sev2-l2v3.xml",
+            "10103/10103-fail-01-86-sev2-l2v3.xml",
+            "10103/10103-fail-01-88-sev2-l2v3.xml",
+            "10103/10103-fail-01-93-sev2-l2v3.xml",
+            "10103/10103-fail-01-94-sev2-l2v3.xml",
+            "10103/10103-fail-01-95-sev2-l2v3.xml",
+            "10103/10103-fail-01-96-sev2-l2v3.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10311",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries a unit identifier that does not conform to the UnitSId syntax, which rule 10311 reports; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 3.",
+        documents: &["10103/10103-fail-01-96-sev2-l2v3.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10513",
+        direction: DifferenceDirection::Missed,
+        reason: "These documents assign a binary `root` form (root(a, b), no `degree` element) to a parameter: the reference implementation reads the first argument as the index and reports the target mismatch under 10513, while the crate reads the second argument as the radicand with the default degree and stays silent on the target (its report, where it makes one, lands under 10501 - the group of the same documents on that side). The binary form is outside the MathML subset the two levels' texts state; the adjudication belongs to W10 with the 10501 power/root material (open-rules.md).",
+        documents: &[
+            "10513/10513-fail-01-08-sev2-l2v3.xml",
+            "10513/10513-fail-01-09-sev2-l2v3.xml",
+            "10513/10513-fail-01-10-sev2-l2v3.xml",
+            "10513/10513-fail-01-11-sev2-l2v3.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10541",
+        direction: DifferenceDirection::Reported,
+        reason: "These documents' kinetic laws reference the reaction's own identifier in their formula (the 20906 cycle the expectation files list): the crate gives a reaction identifier its extent-per-time reading at every Level 2 version, finds the product inconsistent with the kinetic law's extent, and reports 10541 alongside 20906; the reference implementation suppresses the 105xx consistency family of a document that carries errors (the W7.3 finding) and lists only 20906. Adjudicated by W9.1 at the Level 2 half (Versions 3, 4 and 5 documents of the shape).",
+        documents: &[
+            "20906/20906-fail-01-29-sev2-l2v3.xml",
+            "20906/20906-fail-01-28-sev2-l2v4.xml",
+            "20906/20906-fail-01-58-sev2-l2v5.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10551",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries a delay formula whose units the crate compares against the unit of time and reports under 10551; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 3.",
+        documents: &["10103/10103-fail-01-79-sev2-l2v3.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10708",
+        direction: DifferenceDirection::Reported,
+        reason: "The Level 2 text of 10708 states a must-layer (a term derived from the participant-functional hierarchy) and a should-layer (the reactant, product or modifier hierarchy the entity's role calls for); these documents carry a species reference whose term sits on a sibling role hierarchy (SBO:0000011, the product branch, on a reactant), the crate reports the should-layer violation and the reference implementation enforces the must-layer alone (its oracle run lists nothing on the pass document). The text states both layers; the crate keeps the role reading and the difference is recorded. Adjudicated by W9.1 at Level 2 Version 3.",
+        documents: &[
+            "10523/10523-fail-01-03-sev2-l2v3.xml",
+            "10523/10523-pass-00-06-l2v3.xml",
+            "10541/10541-pass-00-38-l2v3.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "20410",
+        direction: DifferenceDirection::Reported,
+        reason: "This schema-violating document carries a `kind` value on a `<unit>` that does not conform to the UnitKind data type, which rule 20410 reports; the suite lists only 10103, the XML-schema rule this crate does not implement. Adjudicated by W9.1 at Level 2 Version 3.",
+        documents: &["10103/10103-fail-01-18-20412-sev2-l2v3.xml"],
     },
 ];

@@ -428,7 +428,9 @@ pub(crate) struct ModelUnits {
     parameters: HashMap<String, ResolvedUnit>,
     /// The identifiers that name a species reference: the stoichiometry is dimensionless.
     species_references: HashSet<String>,
-    /// The identifiers that name a reaction (Level 3 only).
+    /// The identifiers that name a reaction: in a formula they carry the extent per time, the
+    /// Level 3 reading of the two model unit attributes and the Level 2 reading of the role
+    /// identifiers (`ModelUnits::collect` resolves both).
     reactions: HashSet<String>,
     /// The function definitions of the model, by id (the first of a duplicated id wins).
     functions: HashMap<String, XmlElement>,
@@ -613,10 +615,12 @@ impl ModelUnits {
         let mut reactions = HashSet::new();
         if let Some(list) = model.reactions().get() {
             for reaction in list.iter() {
-                if level_version.level() == 3 {
-                    if let Some(id) = written_id(&reaction.id()) {
-                        reactions.insert(id);
-                    }
+                // A reaction identifier names its kinetic law's quantity (extent per time,
+                // `extent_per_time`) in every level: the Level 2 model carries no `extentUnits`
+                // attribute, and the module documentation states the Level 2 reading (the
+                // substance role over the unit of time), which `ModelUnits::collect` resolves.
+                if let Some(id) = written_id(&reaction.id()) {
+                    reactions.insert(id);
                 }
                 for reference_list in [reaction.reactants().get(), reaction.products().get()]
                     .into_iter()

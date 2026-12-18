@@ -353,10 +353,17 @@ impl Math {
     /// "**e-notation**", "**real**", "**integer**", and "**rational**". An SBML package may
     /// allow new values for the type attribute, and if so, the package must define
     /// **required="true"** on the SBML container element [**sbml**](crate::Sbml).
+    ///
+    /// The rule reads the attribute on the `cn` elements only: a `type` on any other element is
+    /// the misplaced-attribute report of rule 10206, and the value on it is nothing this rule's
+    /// text states (the suite's `10206-fail-01-08-sev2-l2v3` lists 10206 alone on a `type` carried
+    /// by an `apply`).
     pub(crate) fn apply_rule_10207(&self, issues: &mut Vec<SbmlIssue>) {
         let children_of_interest = self
             .xml_element()
-            .recursive_child_elements_filtered(|child| child.has_attribute("type"));
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "cn" && child.has_attribute("type")
+            });
 
         for child in children_of_interest {
             let value = child.get_attribute("type").unwrap();
