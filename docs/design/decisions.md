@@ -62,12 +62,15 @@ Every phase shares one cancellation countdown (D8), so a caller that asks a call
 wherever it is, and a cancelled call returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled)
 rather than a partial report. The lints are appended after the type check on purpose: a document
 whose typed view is unusable still has a dead namespace declaration to report, and a fatal problem
-stays the first issue of the report. Between the walk and the package checks two whole-model passes
-run: the `sboTerm` of the container element itself (`10719`), and the dependency graphs of every
+stays the first issue of the report. Between the walk and the package checks three whole-model
+passes run: the `sboTerm` of the container element itself (`10719`); the dependency graphs of every
 model - the recursive function rule (`20303`), the circular-dependency rules (`20906` and, in Level
 3 Version 2, `20912`) and the overdetermined-model rule (`10601`), statements about a whole model
 that are built once per model per call and never cached on the document
-(`src/core/validation/dependency_graph.rs`).
+(`src/core/validation/dependency_graph.rs`); and the declared-unit rules of every model (`20217` to
+`20221`, `20233`, `20507` to `20509` and `20608`) - what the unit attributes of a model, its
+compartments and its species may name, read against one unit resolver per model
+(`src/core/validation/declared_units.rs`).
 
 ## D3 - Levels are modules, versions are deltas
 
