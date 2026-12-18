@@ -1064,9 +1064,29 @@ fn check_20303(facts: &Facts, level_version: LevelVersion, issues: &mut Vec<Sbml
 }
 
 /// 10601: the overdetermined model, by the method the Level 3 Version 2 core specification's
-/// appendix `apdx-overdetermined.tex` states. The module documentation quotes the appendix's
-/// definitions of its equation and variable vertices and its edges, and the three readings the
-/// suite's documents force on its prose.
+/// appendix `apdx-overdetermined.tex` states. Its definitions, quoted:
+///
+/// *Equation vertices* - "Every Species object having boundaryCondition=false, constant=false, and
+/// which is referenced as a reactant or product in one or more Reaction objects containing
+/// KineticLaw objects"; "Every AssignmentRule object"; "Every RateRule object"; "Every AlgebraicRule
+/// object"; "Every KineticLaw object".
+///
+/// *Variable vertices* - "Every Species object having constant=false"; "Every Compartment object
+/// having constant=false"; "Every global Parameter having constant=false"; "Every SpeciesReference
+/// object having constant=false"; "Every Reaction object". The local-vs-global scope: the appendix's
+/// example excludes the local parameters of a kinetic law on purpose - they "are local to a
+/// particular reaction and cannot be affected by rules" - so step 2(c) is the *global* parameters
+/// alone, and no local parameter of any kinetic law is a vertex or an edge target.
+///
+/// *Edges* - from each variable vertex of step (a) to that species' equation vertex; from each
+/// assignment-rule and rate-rule equation vertex to the variable vertex its `variable` attribute
+/// names; from each kinetic-law equation vertex to its enclosing reaction's variable vertex; and
+/// from the variable vertex each `ci` of an algebraic rule names to that algebraic rule's equation
+/// vertex. "If the maximal matching of the bipartite graph leaves any equation vertex unconnected,
+/// then the model is considered overdetermined" - the matching is the maximum one (the appendix
+/// cites Hopcroft-Karp), computed below on an explicit stack. The three readings the suite's
+/// documents force on the prose (identifier keying, the math-less algebraic rule, the unresolvable
+/// rule variable) are stated in the module documentation and pinned there to documents.
 fn check_10601(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     // The variable vertices, in the appendix's order: species, compartments, global parameters,
     // species references, reactions. A vertex represents its identifier - the species, the
