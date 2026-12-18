@@ -59,7 +59,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
 | [fbc](#package-fbc) | yes | 109 | 73 | 71 | 0 | 36 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
-| [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
+| [groups](#package-groups) | yes | 32 | 27 | 27 | 0 | 5 | module page |
 | [layout](#package-layout) | yes | 145 | 140 | 132 | 0 | 5 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
 | [qual](#package-qual) | yes | 72 | 58 | 55 | 0 | 14 | rule table |

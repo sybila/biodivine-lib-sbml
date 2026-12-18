@@ -184,3 +184,168 @@ fn a_conflict_between_two_core_identifiers_is_not_a_groups_report() {
     let rules = groups_rules(&document(&body));
     assert!(!rules.contains("groups-10301"), "{rules:?}");
 }
+
+/// Two lists of members of different groups that reference one object carry the `sboTerm` the rule
+/// compares: two terms of different branches of the ontology are inconsistent, a term and its
+/// descendant or two terms of one branch are consistent, and the report names the list that
+/// introduced the inconsistency, once per object.
+#[test]
+fn two_lists_referencing_one_object_must_carry_consistent_sbo_terms() {
+    /// Two groups whose lists carry the given terms, each with one member that names the species.
+    /// An empty term writes no `sboTerm` attribute at all.
+    fn two_groups(term1: &str, term2: &str) -> String {
+        let attr = |term: &str| match term {
+            "" => String::new(),
+            term => format!(r#" sboTerm="{term}""#),
+        };
+        format!(
+            r#"<groups:listOfGroups>
+                 <groups:group groups:id="g1" groups:kind="collection">
+                   <groups:listOfMembers{a1}>
+                     <groups:member groups:idRef="s"/>
+                   </groups:listOfMembers>
+                 </groups:group>
+                 <groups:group groups:id="g2" groups:kind="collection">
+                   <groups:listOfMembers{a2}>
+                     <groups:member groups:idRef="s"/>
+                   </groups:listOfMembers>
+                 </groups:group>
+               </groups:listOfGroups>"#,
+            a1 = attr(term1),
+            a2 = attr(term2),
+        )
+    }
+    // SBO:0000003 (participant role) and SBO:0000002 (parameter) stand in different branches: the
+    // corpus's own documents for the rule are exactly this pair.
+    let inconsistent = groups_rules(&document(&two_groups("SBO:0000003", "SBO:0000002")));
+    assert_eq!(
+        inconsistent,
+        BTreeSet::from(["groups-20312".to_string()]),
+        "the two terms of different branches are the report: {inconsistent:?}"
+    );
+    // The same pair in the other order blames the same list: the second one in the document.
+    let other_order = groups_rules(&document(&two_groups("SBO:0000002", "SBO:0000003")));
+    assert_eq!(
+        other_order,
+        BTreeSet::from(["groups-20312".to_string()]),
+        "{other_order:?}"
+    );
+    // SBO:0000044 and SBO:0000045 are two children of one term (mass action rate laws for
+    // irreversible reactions, first and second order): the corpus's pass document is this pair,
+    // and a term and its descendant are consistent as well (SBO:0000041 above SBO:0000044).
+    for (term1, term2) in [
+        ("SBO:0000044", "SBO:0000045"),
+        ("SBO:0000041", "SBO:0000044"),
+        ("SBO:0000003", "SBO:0000003"),
+    ] {
+        let consistent = groups_rules(&document(&two_groups(term1, term2)));
+        assert!(
+            consistent.is_empty(),
+            "{term1} and {term2} are consistent: {consistent:?}"
+        );
+    }
+    // A term the ontology does not hold is not compared: the rule cannot establish what its
+    // consistency would mean, and reports nothing.
+    let unknown = groups_rules(&document(&two_groups("SBO:9999999", "SBO:0000003")));
+    assert!(
+        unknown.is_empty(),
+        "an unknown term is not compared: {unknown:?}"
+    );
+    // One list without a term and one with: the pair is inconsistent.
+    let missing = groups_rules(&document(&two_groups("", "SBO:0000003")));
+    assert_eq!(
+        missing,
+        BTreeSet::from(["groups-20312".to_string()]),
+        "a term and no term are not consistent: {missing:?}"
+    );
+}
+
+/// A list of members that is itself referenced by a member takes part in the comparison through the
+/// term it carries: the list that references it must be consistent with it, and a referenced list
+/// without a term of its own carries no requirement.
+#[test]
+fn a_referenced_list_carries_its_own_term_into_the_comparison() {
+    /// Two groups: the first's list carries `term1` and is named by the second's member; the
+    /// second's list carries `term2`.
+    fn referenced(term1: &str, term2: &str) -> String {
+        format!(
+            r#"<groups:listOfGroups>
+                 <groups:group groups:id="g1" groups:kind="collection">
+                   <groups:listOfMembers {attr1} groups:id="lom1">
+                     <groups:member groups:idRef="s"/>
+                   </groups:listOfMembers>
+                 </groups:group>
+                 <groups:group groups:id="g2" groups:kind="collection">
+                   <groups:listOfMembers {attr2} groups:id="lom2">
+                     <groups:member groups:idRef="lom1"/>
+                   </groups:listOfMembers>
+                 </groups:group>
+               </groups:listOfGroups>"#,
+            attr1 = match term1 {
+                "" => String::new(),
+                term => format!(r#"sboTerm="{term}""#),
+            },
+            attr2 = match term2 {
+                "" => String::new(),
+                term => format!(r#"sboTerm="{term}""#),
+            },
+        )
+    }
+    // The corpus's fail-01-04: the referenced list carries SBO:0000003 and the referencing one
+    // SBO:0000002.
+    let reported = groups_rules(&document(&referenced("SBO:0000003", "SBO:0000002")));
+    assert_eq!(
+        reported,
+        BTreeSet::from(["groups-20312".to_string()]),
+        "the referencing list is inconsistent with the referenced one: {reported:?}"
+    );
+    // The reference the other way round: the referenced list carries no term, and the corpus's
+    // pass documents state that no requirement arises.
+    let clean = groups_rules(&document(&referenced("", "SBO:0000002")));
+    assert!(
+        clean.is_empty(),
+        "a referenced list without a term carries no requirement: {clean:?}"
+    );
+    let consistent = groups_rules(&document(&referenced("SBO:0000041", "SBO:0000044")));
+    assert!(
+        consistent.is_empty(),
+        "a descendant is consistent with its ancestor: {consistent:?}"
+    );
+}
+
+/// A member that names an object by `groups:idRef` and a member that names it by
+/// `groups:metaIdRef` name it all the same, so the two lists' terms are compared.
+#[test]
+fn an_id_reference_and_a_meta_reference_name_the_same_object() {
+    let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                            xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1"
+                            level="3" version="1" groups:required="false">
+                         <model>
+                           <listOfCompartments>
+                             <compartment id="c" constant="true"/>
+                           </listOfCompartments>
+                           <listOfSpecies>
+                             <species id="s" metaid="__s" compartment="c" constant="false"
+                                      hasOnlySubstanceUnits="false" boundaryCondition="false"/>
+                           </listOfSpecies>
+                           <groups:listOfGroups>
+                             <groups:group groups:kind="collection">
+                               <groups:listOfMembers sboTerm="SBO:0000003">
+                                 <groups:member groups:idRef="s"/>
+                               </groups:listOfMembers>
+                             </groups:group>
+                             <groups:group groups:kind="collection">
+                               <groups:listOfMembers sboTerm="SBO:0000002">
+                                 <groups:member groups:metaIdRef="__s"/>
+                               </groups:listOfMembers>
+                             </groups:group>
+                           </groups:listOfGroups>
+                         </model>
+                       </sbml>"#;
+    let reported = groups_rules(document);
+    assert_eq!(
+        reported,
+        BTreeSet::from(["groups-20312".to_string()]),
+        "the two spellings name one object: {reported:?}"
+    );
+}

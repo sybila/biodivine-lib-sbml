@@ -114,6 +114,7 @@
 //! | identifier uniqueness across the model | `groups-10301`, `groups-10302` | `groups-10302` is a value row; `groups-10301` is `src/groups/validation`, because it needs the identifiers of the whole model |
 //! | a reference that must resolve | `groups-20405`, `groups-20406` | `src/groups/validation`, because the objects a member may name are the whole model |
 //! | membership that must not be circular | `groups-20313` | `src/groups/validation`, because the rule spans the reference graph of the model |
+//! | the `sboTerm` of the lists that reference one object | `groups-20312` | `src/groups/validation`, because the rule compares the terms of every list that references the same object, and the comparison is a statement about the ontology ([`crate::constants::sbo`](crate::constants::sbo)) |
 //!
 //! ### The rules this crate does not check, per id
 //!
@@ -121,9 +122,8 @@
 //! | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `groups-10101`, `groups-10102`: the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer, and `Sbml::declared_package_prefix` resolves the declaration |
 //! | the value is `xs:string`, so no XML text violates it | `groups-20306`, `groups-20311`, `groups-20404`: each states that a `groups:name` "must have a value of data type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; the three ids are not in `validated-rules.txt` at all |
-//! | the rule is a consistency (`should`) rule rather than a validation rule | `groups-20312`: the crate does not report consistency rules at all |
 //!
-//! The count (26 checked, 6 not, 32 defined) is stated here; the generic rule-list test of
+//! The count (27 checked, 5 not, 32 defined) is stated here; the generic rule-list test of
 //! `crate::validation` (`the_rule_table_and_the_comparison_set_agree_for_every_package`) keeps the
 //! rule table and `validated-rules.txt` in agreement, so a rule that is wired without a comparison
 //! line fails the build. The generated coverage page ([`crate::documentation::rule_coverage`]) is
