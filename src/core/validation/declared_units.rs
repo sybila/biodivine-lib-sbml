@@ -1233,6 +1233,39 @@ mod tests {
         );
     }
 
+    /// The fault shapes the structural layer owns: a malformed attribute value (the type check
+    /// reports it under 20416 and its family) and a `kind` that names a definition identifier
+    /// (the cycle shape the non-hierarchical rule forbids; 20410 reports it). These checks stay
+    /// silent on both (briefs 3.4/3.5) - the Level 3 kind check never reads the exponent at all,
+    /// and the Level 2 dimension check cannot establish a unit whose attributes are malformed.
+    #[test]
+    fn the_fault_shapes_the_structural_layer_owns_stay_silent() {
+        let malformed =
+            l2_with_compartment("3", &compartment("1", "t"), &ud("t", &unit("metre", "abc")));
+        assert!(
+            !reports(&malformed, "20507") && reports(&malformed, "20416"),
+            "the malformed exponent is 20416's report: {:?}",
+            rule_ids(&malformed)
+        );
+        let malformed_l3 =
+            l3_with_compartment("2", &compartment("1", "t"), &ud("t", &unit("metre", "abc")));
+        assert!(
+            !reports(&malformed_l3, "20507") && reports(&malformed_l3, "20416"),
+            "the Level 3 kind check is silent on the malformed exponent: {:?}",
+            rule_ids(&malformed_l3)
+        );
+        let cycle = l3(
+            "2",
+            r#"timeUnits="t""#,
+            &udefs(&(ud("t", &unit("s", "1")) + &ud("s", &unit("t", "1")))),
+        );
+        assert!(
+            !reports(&cycle, "20217") && reports(&cycle, "20410"),
+            "the kind cycle is 20410's report: {:?}",
+            rule_ids(&cycle)
+        );
+    }
+
     /// The `declared-units` phase does no work when the profile excludes all ten rules, and runs
     /// under the complete profile.
     #[test]
