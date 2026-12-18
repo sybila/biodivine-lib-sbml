@@ -115,7 +115,7 @@
 //! | a container that must not be empty | `req-20104` | `REQUIRED_CHILDREN`, read by the pass |
 //! | at most one container on any object | `req-20101` | `UNIQUE_CHILDREN`, reported by the **parent's** type check |
 //! | a `changedBy` that names a package that cannot change a model | `req-20205` | the package's document pass, which reads the root's declarations. It reports the two literals that are a boolean *false*; a `required` value that is not a boolean at all is left to the rule that states that package's data type (its own `required` rule if the crate models it, and no rule of this crate if it does not) |
-//! | identifier uniqueness across the model | `req-10201` | the shared identifier-union walk ([`crate::validation::identifier_union_conflicts`]), called from the package's document pass with the `changedMath` elements of the `req` namespace; the core half of the union is the class list the core rule states for the document's version |
+//! | identifier uniqueness across the model | `req-10201` | the crate's shared identifier-union walk (`src/validation/identifier_union.rs`), called from the package's document pass with the `changedMath` elements of the `req` namespace; the core half of the union is the class list the core rule states for the document's version |
 //!
 //! The division of labour is comp's, not groups': the two elements of this package are reachable
 //! only through a child that *any* object may carry, so no walk visits them, and the pass in

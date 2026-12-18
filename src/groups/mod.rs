@@ -114,7 +114,7 @@
 //! | identifier uniqueness across the model | `groups-10301`, `groups-10302` | `groups-10302` is a value row; `groups-10301` is `src/groups/validation`, because it needs the identifiers of the whole model |
 //! | a reference that must resolve | `groups-20405`, `groups-20406` | `src/groups/validation`, because the objects a member may name are the whole model |
 //! | membership that must not be circular | `groups-20313` | `src/groups/validation`, because the rule spans the reference graph of the model |
-//! | the `sboTerm` of the lists that reference one object | `groups-20312` | `src/groups/validation`, because the rule compares the terms of every list that references the same object, and the comparison is a statement about the ontology ([`crate::constants::sbo`](crate::constants::sbo)) |
+//! | the `sboTerm` of the lists that reference one object | `groups-20312` | `src/groups/validation`, because the rule compares the terms of every list that references the same object, and the comparison is a statement about the ontology, and the ontology's parent table is the crate's generated SBO table (`src/constants/sbo.rs`) |
 //!
 //! ### The rules this crate does not check, per id
 //!

@@ -211,6 +211,34 @@ mod tests {{
 """
 
 
+def rustfmt(content):
+    """Format the generated content with the toolchain's rustfmt.
+
+    The crate's format gate reaches every file of the source tree, and a generated file that the
+    gate reformats is a generated file whose `--check` comparison fails the moment the gate runs:
+    the committed table is what the script produces *after* rustfmt, so the script runs rustfmt
+    itself (the toolchain's, which the repository pins) and the comparison is between two
+    rustfmt-stable texts.
+    """
+    import os
+    import subprocess
+    import tempfile
+
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".rs", delete=False, encoding="utf-8"
+    ) as handle:
+        handle.write(content)
+        path = handle.name
+    try:
+        subprocess.run(
+            ["rustfmt", "--edition", "2021", "--quiet", path], check=True
+        )
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    finally:
+        os.unlink(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--obo", required=True, help="the ontology file to read")
@@ -226,7 +254,7 @@ def main():
     )
     args = parser.parse_args()
 
-    content = generate(args.obo)
+    content = rustfmt(generate(args.obo))
     if args.check:
         try:
             with open(args.out, encoding="utf-8") as handle:
