@@ -78,15 +78,19 @@ for one, so a document that parses never shows a DOCTYPE in its tree; the invest
 `a_doctype_inside_notes_leaves_no_trace_in_the_tree` of `crate::core::validation::sbase`, whose
 documentation carries the record. Neither rule has a suite document at any level.
 
-Two further ids were adjudicated `#` lines by the Level 2 stage (W9.2), for the reasons the module
-documentation of `crate::validation` ("Recorded rules that are not emitted: the schema catch-all
-and the advisory exponent") carries in full: `10103` (conformance to the XML Schema - a catch-all
-the crate answers with the element-specific rule each violation actually breaks, by the design the
-type check's module documentation states; the suite's documents of it are known differences where
-the crate reports an element-specific rule and unasked-for expectations elsewhere) and `10502`
-("the use of non-integer exponents may result in incorrect units" - an advisory sentence with no
-prose around it, no suite document at any level, and a reference implementation that reports it on
-none tried).
+Four ids were adjudicated `#` lines by the Level 2 stages (W9.2 and W9.3), for the reasons the
+module documentation of `crate::validation` ("Recorded rules that are not emitted: the schema
+catch-all, the advisory exponent, and the two Level 2 duplicates") carries in full: `10103`
+(conformance to the XML Schema - a catch-all the crate answers with the element-specific rule each
+violation actually breaks, by the design the type check's module documentation states; the suite's
+documents of it are known differences where the crate reports an element-specific rule and
+unasked-for expectations elsewhere), `10502` ("the use of non-integer exponents may result in
+incorrect units" - an advisory sentence with no prose around it, no suite document at any level,
+and a reference implementation that reports it on none tried), and the two Level 2 duplicates
+`20905` and `21112` (the Version 3+ texts removed them "because it was effectively a duplicate of
+10304/20611"; the library reports both shapes under 10304/20611 - its checks run at Level 2 and
+match the suite's Level 2 documents there - so a parallel emission would report one fault under
+two ids and add unexpected reports to those documents).
 
 `10222` (the value of a `ci` element may not be the identifier of a Compartment with a
 `spatialDimensions` value of 0 - a Level 2 Version 5 rule with one suite document) joined the
@@ -145,7 +149,7 @@ in `examples/test_suite_syntactic/known_differences.rs`, so each reason is writt
 
 | number | value | command |
 | --- | --- | --- |
-| `KnownDifference` entries | **426** (321 `Reported`, 105 `Missed`), recorded as **128** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test_suite_syntactic/known_differences.rs`) |
+| `KnownDifference` entries | **433** (321 `Reported`, 112 `Missed`), recorded as **130** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test_suite_syntactic/known_differences.rs`) |
 
 Adding or removing a known difference requires bumping `KNOWN_DIFFERENCE_DOCUMENTS` in
 `scripts/corpus.py` in the same commit, so a shape change fails loudly instead of dropping a
