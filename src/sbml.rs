@@ -850,6 +850,34 @@ impl Sbml {
             },
         )?;
 
+        // The removed predefined unit Celsius (rule 20412, Level 2 Version 2 alone): the three
+        // unit-bearing attributes of the Level 2 object model that can reference it. Its own
+        // analysis, because the declared-units phase above carries only Modeling-category rules
+        // and its work-skipping contract (a `validity()` profile never runs it) must not change
+        // for a Validation-category rule.
+        validation::run_analysis(
+            profile,
+            "removed-units",
+            validation::RuleSet::CORE,
+            &["20412"],
+            || {
+                if let Some(model) = self.model().get() {
+                    crate::core::validation::declared_units::check_celsius_references(
+                        &model,
+                        &mut issues,
+                    );
+                }
+                for definition in self.model_definition_items() {
+                    let model: crate::core::Model = definition.upcast();
+                    crate::core::validation::declared_units::check_celsius_references(
+                        &model,
+                        &mut issues,
+                    );
+                }
+                Ok(())
+            },
+        )?;
+
         // The units of the formulas of every model, after the declared-unit rules: the rules
         // that compare the unit a formula computes to the unit an object or the model expects
         // (10501, 10503, 10511 to 10514, 10521 to 10524, 10531 to 10534, 10541, 10542, 10551 and
