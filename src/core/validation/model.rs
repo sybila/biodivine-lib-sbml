@@ -136,6 +136,11 @@ impl SbmlValidable for Model {
         // every object it finds under them - the identifier uniqueness of `10301` among them,
         // whose Level 2 class list names the two classes. Level 3 keeps the reports it has: the
         // walk is the Level 2 reading, and the L3 class lists do not name these tags.
+        //
+        // The same walk runs the SBO branch rules of the two classes (`10714`, `10715`): the
+        // table of `core::validation::sbo` carries their Level 2 rows (Version 3 states the
+        // participant-physical-type branch, Versions 4 and 5 the material-entity one; Version 2
+        // states no numbered rule and the table carries no row, so the check stays silent there).
         if document_level_version(self.xml_element()).is_some_and(|version| version.level() == 2) {
             for list_name in ["listOfCompartmentTypes", "listOfSpeciesTypes"] {
                 if let Some(list) = self.xml_element().core_child(list_name) {
@@ -148,6 +153,16 @@ impl SbmlValidable for Model {
                     }) {
                         let item = crate::xml::XmlList::<XmlElement>::from(child.clone());
                         validate_sbase(&item, issues, identifiers, meta_ids);
+                        if list_name == "listOfCompartmentTypes" {
+                            sbo::check_sbo_branch(
+                                &item,
+                                SboSubject::CompartmentType,
+                                "10714",
+                                issues,
+                            );
+                        } else {
+                            sbo::check_sbo_branch(&item, SboSubject::SpeciesType, "10715", issues);
+                        }
                     }
                 }
             }
