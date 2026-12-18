@@ -290,14 +290,20 @@ fn every_branch_of_the_table_is_a_term_of_the_ontology() {
 
 #[test]
 fn a_term_with_two_parents_is_derived_when_any_chain_reaches_the_branch() {
-    // `SBO:0000225` has two parents, `SBO:0000346` and `SBO:0000002`; the chain through
-    // `SBO:0000002` reaches `SBO:0000545`, the chain through `SBO:0000346` does not. A check
-    // that followed one parent only would report a parameter whose term is `SBO:0000225` in a
-    // Level 3 Version 2 document; the corpus carries such a document
-    // (`10703-pass-00-04-sev1-l3v1`), and the suite expects no report for it.
+    // `SBO:0000243` ("gene") has two parents, `SBO:0000240` ("material entity") and
+    // `SBO:0000404` ("unit of genetic information"), and only the first of the two chains
+    // reaches `SBO:0000240`: the chain through `SBO:0000404` runs
+    // `SBO:0000241` -> `SBO:0000236` -> the root and stops there. A check that followed one
+    // parent chain only would report a species whose term is `SBO:0000243` in a Level 3
+    // Version 1 document; the walk follows every parent.
+    assert!(is_derived_from("SBO:0000243", &["SBO:0000240"]));
+    assert!(is_derived_from("SBO:0000243", &["SBO:0000236"]));
+    assert!(!is_derived_from("SBO:0000243", &["SBO:0000004"]));
+    // `SBO:0000225` is the suite's own calibration: the pass document
+    // `10703-pass-00-04-sev1-l3v1` carries it on a parameter and expects no report, and both
+    // of its parent chains (`SBO:0000346` and `SBO:0000002`) reach the parameter branches.
     assert!(is_derived_from("SBO:0000225", &["SBO:0000545"]));
     assert!(is_derived_from("SBO:0000225", &["SBO:0000002"]));
-    assert!(!is_derived_from("SBO:0000225", &["SBO:0000004"]));
     // A term whose parents never reach the branch is not derived from it.
     assert!(!is_derived_from(
         "SBO:0000225",
@@ -725,6 +731,10 @@ fn the_species_term_must_be_derived_from_its_branch() {
     assert!(rules_of(&document_of("SBO:0000241", 1)).contains("10713"));
     assert!(!rules_of(&document_of("SBO:0000236", 2)).contains("10713"));
     assert!(rules_of(&document_of("SBO:0000236", 1)).contains("10713"));
+    // `SBO:0000243` ("gene") reaches the branch through one of its two parents only; the walk
+    // follows every parent, so the term passes both versions (see the multi-parent test).
+    assert!(!rules_of(&document_of("SBO:0000243", 1)).contains("10713"));
+    assert!(!rules_of(&document_of("SBO:0000243", 2)).contains("10713"));
     assert!(rules_of(&document_of("SBO:0000064", 1)).contains("10713"));
     assert!(rules_of(&document_of("SBO:0000064", 2)).contains("10713"));
 }
