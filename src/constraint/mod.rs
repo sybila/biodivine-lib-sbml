@@ -85,7 +85,8 @@
 //! [`Sbml::declares_modelled_package`](crate::Sbml::declares_modelled_package) states:
 //!
 //!  * the **value rules** of the package's attributes (`crate::constants::package_value_rules`), and
-//!    with them the rule about a flux objective's coefficient (`fbc-20608`), which the package's
+//!    with them the two rules that read more than one attribute of an element - a flux objective's
+//!    coefficient (`fbc-20608`) and the quadratic-objective rule (`fbc-20650`) - which the package's
 //!    document pass reports for the same reason: a value rule is bound by the version the document's
 //!    own appendix states it in, and no version of the package changes what a `double` is;
 //!  * the **cross-element rules** of the object walk - a bound names a parameter that exists
@@ -94,6 +95,11 @@
 //!    and not initial-assignment targets (`fbc-20714` to `fbc-20716`), and a gene-product reference
 //!    names a gene product that exists (`fbc-20908`). Each of them is one sentence in every published
 //!    version, and each reads an attribute of one object and an object of another class;
+//!  * the two reference rules of the **document walk** - an `fbc:activeObjective` names an existing
+//!    `Objective` (`fbc-20208`) and a flux objective's `fbc:reaction` names an existing `Reaction`
+//!    (`fbc-20606`) - for the same reason the attribute-set rules below are its: the documents of
+//!    both rules bind all three published versions, and the typed walk hands out no typed view of a
+//!    class of a version this crate does not model;
 //!  * the **attribute-set rules of the classes** as the package's element walk states them, for
 //!    the seven classes whose set is the same sentence in every version: a stray Core attribute on
 //!    an `objective`, a `fluxObjective`, a `geneProductRef`, a `geneProduct`, a

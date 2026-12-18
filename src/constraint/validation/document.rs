@@ -130,9 +130,9 @@ pub(crate) fn validate_fbc(
 /// the attribute being there at all, which a row cannot answer.
 ///
 /// The gate is the declaration of a published namespace of the package, the same one the package's
-/// document pass opens with ([`declares_package_namespace`]): a document that declares no version
-/// of the package has no content this crate reads as the package's, and a document that declares
-/// one and omits the attribute is exactly the case the rule exists for.
+/// document pass opens with ([`crate::validation::declares_package_namespace`]): a document that
+/// declares no version of the package has no content this crate reads as the package's, and a
+/// document that declares one and omits the attribute is exactly the case the rule exists for.
 fn report_package_declaration(root: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     if !crate::validation::declares_package_namespace(root, NS_FBC.0)
         || fbc_attribute(root, "required").is_some()

@@ -255,16 +255,14 @@ documents whose `<objective>` spells the Version 1 container (`<fbc:listOfFluxes
 element's check reports as an objective content rule and which keeps the flux objectives out of the
 typed walk.
 
-The 53 that are not reported are, in decreasing size, the Version 3 rules this crate does not model
-(the user-defined constraints, plus the rules the Version 3 appendix itself retired), the value,
-syntax and reference rules of the package's own attributes (the integer `fbc:charge` rule of Version
-1 and Version 2, `fbc-20302`, the `xs:string` value rules, the `SId` syntax of `fbc:id` and of the
-bounds, the references an `activeObjective` and a fluxObjective's `fbc:reaction` name, and the two
-attributes Version 3 added to a fluxObjective), the core-attribute half of the
-`geneProductAssociation` class and of the `listOfGeneProducts` container (each reported under the
-element's own attribute rule as the closest available id), the `fbc:required` trio on the `<sbml>`
-root reported under other ids, the geneProduct label uniqueness `fbc-21205`, and the
-`fbc-10101`/`fbc-10102` namespace rules. [Rule coverage](crate::documentation::rule_coverage)
+The 36 that are not reported are, in decreasing size, the Version 3 rules this crate does not model
+(the user-defined constraints, the key-value pairs and the containers and class rules of those two
+constructs), the rules the Version 3 appendix itself retired or moved to a later version's rule
+(`fbc-20202`, `-20203`, and the integer `fbc:charge` rule `fbc-20302` of Version 1 and Version 2),
+the five `xs:string` value rules that no XML text violates, the two namespace rules
+`fbc-10101`/`fbc-10102`, and the two core-attribute halves of the `listOfGeneProducts` and
+`listOfFluxObjectives` containers, whose closest ids (`fbc-20212`, `fbc-20509`) are gated with the
+corpus expectations they miss. [Rule coverage](crate::documentation::rule_coverage)
 lists every id. Version 1 is partly typed (`listOfFluxBounds` has no type).
 Read [`crate::constraint`](crate::constraint) next.
 
