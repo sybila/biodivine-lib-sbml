@@ -547,4 +547,15 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         reason: "The species of this document carries `sboTerm=\"SBO:0000236\"` (\"physical entity representation\"), which is the Level 3 Version 2 branch rule 10713 states, and a branch term counts as derived from itself, so the check reports nothing. libSBML 5.22 still applies the Version 1 branch SBO:0000240 (\"material entity\") to Version 2 documents as well (oracle-verified: it reports a Version 2 species whose term is SBO:0000236 or SBO:0000241, a child of SBO:0000236 that is not under SBO:0000240), and the expectation file was produced by it. The Version 2 text moved the branch, and the text decides (task brief section 5).",
         documents: &["20623/20623-pass-00-04-sev1-l3v2.xml"],
     },
+    KnownDifferenceGroup {
+        rule: "10601",
+        direction: DifferenceDirection::Reported,
+        reason: "These documents carry an error (20907: the algebraic rule holds two math elements; 10304: two assignment rules share one variable), and libSBML suppresses the overdetermined-model check of any document that carries an error (suppression experiment: adding an undefined initialAssignment symbol to 10601-fail-01-07 makes libSBML drop its 10601 report). By the appendix's method both documents are overdetermined - the algebraic rule of 20907-fail-01-05/11 names no variable, and the two assignment rules of 10304-fail-01-08/10 compete for one - and the crate reports it; the text decides (task brief section 5).",
+        documents: &[
+            "20907/20907-fail-01-05-sev2-l3v1.xml",
+            "20907/20907-fail-01-11-sev2-l3v2.xml",
+            "10304/10304-fail-01-08-sev2-l3v1.xml",
+            "10304/10304-fail-01-10-sev2-l3v2.xml",
+        ],
+    },
 ];
