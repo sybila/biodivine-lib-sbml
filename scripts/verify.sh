@@ -206,6 +206,18 @@ else
     skip "specification checkout not found at $SPEC (set SPEC=...)"
 fi
 
+# --- Systems Biology Ontology table ------------------------------------------------------------
+# The generated SBO parent table is checked against the ontology file it was generated from, as
+# the coverage matrix is checked against the specification checkout. The ontology file is a
+# download and not a source of this repository, so it is not committed and the gate skips when it
+# is absent (set SBO_OBO=/path/to/SBO_OBO.obo to run the gate).
+SBO_OBO="${SBO_OBO:-$ROOT/../reference/sbo/SBO_OBO.obo}"
+if [ -f "$SBO_OBO" ]; then
+    run "$PYTHON" scripts/gen_sbo_table.py --obo "$SBO_OBO" --check
+else
+    skip "the Systems Biology Ontology file is not found at $SBO_OBO (set SBO_OBO=...)"
+fi
+
 # --- SBML syntactic test suite ----------------------------------------------------------------
 if [ -d "$ROOT/syntactic" ]; then
     # Only the *enabled* rule ids are passed (a bare id; `#`-commented ones are documented but not
