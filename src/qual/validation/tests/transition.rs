@@ -120,3 +120,74 @@ fn check_transition_qual_attributes() {
     assert!(written.contains(r#"qual:id="t1""#), "{written}");
     assert!(written.contains(r#"qual:name="activation""#), "{written}");
 }
+
+/// ### Rule qual-10202
+/// The math of a function term must not use the `time` or `delay` csymbol: a qualitative model has
+/// no clock, and a term that reads one has stepped outside what the package models. The avogadro
+/// and rateOf symbols, and a formula without a csymbol, are the clean counterparts.
+#[test]
+fn a_function_term_that_uses_time_or_delay_is_reported() {
+    /// A Level 3 Version 1 document whose one transition has a function term with `formula` as
+    /// its math, and nothing else the package's rules could object to.
+    fn document(formula: &str) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                     xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
+                     level="3" version="1" qual:required="true">
+                 <model id="m">
+                   <listOfCompartments>
+                     <compartment id="cytosol" constant="true" units="dimensionless"/>
+                   </listOfCompartments>
+                   <qual:listOfQualitativeSpecies>
+                     <qual:qualitativeSpecies qual:compartment="cytosol" qual:constant="false"
+                                              qual:id="A" qual:maxLevel="2" qual:initialLevel="0"/>
+                   </qual:listOfQualitativeSpecies>
+                   <qual:listOfTransitions>
+                     <qual:transition qual:id="tr">
+                       <qual:listOfFunctionTerms>
+                         <qual:functionTerm qual:resultLevel="1">
+                           <math xmlns="http://www.w3.org/1998/Math/MathML">{formula}</math>
+                         </qual:functionTerm>
+                         <qual:defaultTerm qual:resultLevel="0"/>
+                       </qual:listOfFunctionTerms>
+                     </qual:transition>
+                   </qual:listOfTransitions>
+                 </model>
+               </sbml>"#
+        )
+    }
+    fn rules(document: &str) -> Vec<String> {
+        Sbml::read_str(document)
+            .expect("The document is well-formed XML.")
+            .validate()
+            .expect("Validation cannot be cancelled.")
+            .into_iter()
+            .map(|issue| issue.rule().to_string())
+            .collect()
+    }
+    let time = rules(&document(
+        r#"<apply><geq/><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time">t</csymbol><ci>A</ci></apply>"#,
+    ));
+    assert_eq!(
+        time,
+        vec!["qual-10202".to_string()],
+        "the time symbol is the one report: {time:?}"
+    );
+    let delay = rules(&document(
+        r#"<apply><geq/><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/delay">t</csymbol><ci>A</ci></apply>"#,
+    ));
+    assert_eq!(
+        delay,
+        vec!["qual-10202".to_string()],
+        "the delay symbol is the one report: {delay:?}"
+    );
+    let avogadro = rules(&document(
+        r#"<apply><geq/><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/avogadro">N</csymbol><ci>A</ci></apply>"#,
+    ));
+    assert!(
+        avogadro.is_empty(),
+        "the avogadro symbol is not time: {avogadro:?}"
+    );
+    let plain = rules(&document(r#"<ci>A</ci>"#));
+    assert!(plain.is_empty(), "a formula without a csymbol: {plain:?}");
+}

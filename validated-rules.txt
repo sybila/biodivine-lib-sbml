@@ -379,7 +379,11 @@ layout-21701
 layout-21702
 layout-21703
 layout-21704
+qual-10202
 qual-10301
+qual-20101
+qual-20102
+qual-20103
 qual-20201
 qual-20202
 qual-20203
@@ -394,6 +398,7 @@ qual-20306
 qual-20307
 qual-20308
 qual-20309
+qual-20311
 qual-20312
 qual-20313
 qual-20401

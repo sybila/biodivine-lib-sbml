@@ -16,11 +16,14 @@
 use std::collections::BTreeSet;
 
 /// A Qualitative Models document in the crate's own core namespace, with `body` as the content of
-/// its `<model>`. `qual:required="false"` states the declaration the package rules read.
+/// its `<model>`. `qual:required="true"` states the declaration the package rules read, and is the
+/// value `qual-20103` asks for: the bodies below carry transitions, and a document that declared
+/// the package optional while its model has a transition violates that rule on its declaration
+/// alone, which is no class test's point.
 fn document(body: &str) -> String {
     format!(
         r#"<sbml xmlns="{core}" level="3" version="2"
-                 xmlns:qual="{qual}" qual:required="false">
+                 xmlns:qual="{qual}" qual:required="true">
              <model id="m">
                <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
                {body}

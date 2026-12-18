@@ -5,7 +5,7 @@
      and the initial assignment reads the qualitative species' id; neither is a core identifier, so
      a rule 10215 check that knows only the core classes reports both. -->
 <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
-      xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" qual:required="false">
+      xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" qual:required="true">
     <model id="m">
         <listOfCompartments>
             <compartment id="c" constant="true"/>

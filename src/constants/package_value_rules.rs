@@ -628,6 +628,18 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         requirement: "The value of attribute 'layout:required' on the SBML object must be set to false.",
         constraint: ValueConstraint::BooleanFalse,
     },
+    //  The `<sbml>` row of the Qualitative Models package: `qual-20101` (the attribute must be
+    //  there at all) and `qual-20103` (the value the model asks for when it has a transition) are
+    //  the document pass's, because a row answers only about a value the document writes and a
+    //  row cannot see the model; this one is about the value it writes.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "qual:required",
+        package: NS_QUAL,
+        rule: "qual-20102",
+        requirement: "The value of attribute 'qual:required' on the SBML object must be of the data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
     AttributeValueRule {
         elements: &["qualitativeSpecies"],
         attribute: "qual:constant",
@@ -2112,12 +2124,12 @@ mod tests {
     ///
     /// The count is four more than the number of rules the table states, because two of the
     /// `layout` rules are one row per attribute (`layout-21204` and `layout-21704` three times each,
-    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 113 rows over 109 rules.
+    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 114 rows over 110 rules.
     #[test]
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             PACKAGE_VALUE_RULES.len(),
-            113,
+            114,
             "A row was added to or dropped from the value-rule table."
         );
     }

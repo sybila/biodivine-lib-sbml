@@ -174,3 +174,156 @@ fn a_document_that_does_not_declare_the_package_is_not_checked() {
         "the collision is not the rule's to report without the declaration: {reported:?}"
     );
 }
+
+/// A Level 3 Version 1 document that declares the Qualitative Models package with the given value
+/// of `qual:required` - or with no value at all when it is `None` - and whose model holds the given
+/// transitions. The rest of the model is the smallest content the package's classes accept: one
+/// compartment with units, one species, and whatever transitions the test asks for.
+fn qual_document(required: Option<&str>, transitions: &str) -> String {
+    let declaration = match required {
+        Some(value) => format!(r#" qual:required="{value}""#),
+        None => String::new(),
+    };
+    format!(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                 xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
+                 level="3" version="1"{declaration}>
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="cytosol" constant="true" units="dimensionless"/>
+               </listOfCompartments>
+               <qual:listOfQualitativeSpecies>
+                 <qual:qualitativeSpecies qual:compartment="cytosol" qual:constant="false"
+                                          qual:id="A" qual:maxLevel="1" qual:initialLevel="0"/>
+                 <qual:qualitativeSpecies qual:compartment="cytosol" qual:constant="false"
+                                          qual:id="B" qual:maxLevel="1" qual:initialLevel="0"/>
+               </qual:listOfQualitativeSpecies>
+               {transitions}
+             </model>
+           </sbml>"#
+    )
+}
+
+/// One transition that assigns `species` with `effect` and has a default term.
+fn transition_assigning(id: &str, species: &str, effect: &str) -> String {
+    format!(
+        r#"<qual:transition qual:id="{id}">
+             <qual:listOfOutputs>
+               <qual:output qual:qualitativeSpecies="{species}"
+                            qual:transitionEffect="{effect}" qual:outputLevel="1"/>
+             </qual:listOfOutputs>
+             <qual:listOfFunctionTerms>
+               <qual:defaultTerm qual:resultLevel="0"/>
+             </qual:listOfFunctionTerms>
+           </qual:transition>"#
+    )
+}
+
+/// The list of transitions that holds the given transitions: the model may carry one
+/// `listOfTransitions` (`qual-20201`), so the tests build their transitions inside one.
+fn transitions(body: &str) -> String {
+    format!("<qual:listOfTransitions>{body}</qual:listOfTransitions>")
+}
+
+/// ### Rule qual-20101
+/// The root of a document that declares the package must carry `qual:required`: a document that
+/// binds the namespace and omits the attribute is exactly the case the rule exists for.
+#[test]
+fn the_root_of_a_document_that_declares_the_package_must_carry_qual_required() {
+    let reported = rules(&qual_document(
+        None,
+        &transitions(&transition_assigning("tr", "A", "assignmentLevel")),
+    ));
+    assert_eq!(
+        reported,
+        vec!["qual-20101".to_string()],
+        "the missing attribute is the one report: {reported:?}"
+    );
+}
+
+/// ### Rule qual-20102
+/// The value the document writes for `qual:required` must be a boolean: `notbool` is the
+/// data-type rule's report, and it is the only one - the attribute is there, so `qual-20101` has
+/// nothing to say, and it does not read as a boolean, so `qual-20103` stays silent.
+#[test]
+fn a_qual_required_that_is_not_a_boolean_is_reported() {
+    let reported = rules(&qual_document(
+        Some("notbool"),
+        &transitions(&transition_assigning("tr", "A", "assignmentLevel")),
+    ));
+    assert_eq!(
+        reported,
+        vec!["qual-20102".to_string()],
+        "the unreadable value is the one report: {reported:?}"
+    );
+}
+
+/// ### Rule qual-20103
+/// A model that has a transition cannot declare the package optional: `qual:required="false"` with
+/// a transition in the model is the violation, and the true value - or a false value in a model
+/// without a transition - is the clean counterpart.
+#[test]
+fn a_false_qual_required_with_a_transition_is_reported() {
+    let reported = rules(&qual_document(
+        Some("false"),
+        &transitions(&transition_assigning("tr", "A", "assignmentLevel")),
+    ));
+    assert_eq!(
+        reported,
+        vec!["qual-20103".to_string()],
+        "the false declaration with a transition is the one report: {reported:?}"
+    );
+    let clean = rules(&qual_document(
+        Some("true"),
+        &transitions(&transition_assigning("tr", "A", "assignmentLevel")),
+    ));
+    assert!(clean.is_empty(), "the true declaration is clean: {clean:?}");
+    let without_transition = rules(&qual_document(Some("false"), ""));
+    assert!(
+        without_transition.is_empty(),
+        "a model without a transition may declare the package optional: {without_transition:?}"
+    );
+}
+
+/// ### Rule qual-20311
+/// Two outputs that assign one species overwrite each other, so the second of them is reported;
+/// one species assigned once, and two species each assigned once, are clean.
+#[test]
+fn a_species_assigned_by_two_outputs_is_reported_on_the_second() {
+    let two = transitions(&format!(
+        "{}{}",
+        transition_assigning("tr1", "A", "assignmentLevel"),
+        transition_assigning("tr2", "A", "assignmentLevel"),
+    ));
+    let reported = rules(&qual_document(Some("true"), &two));
+    assert_eq!(
+        reported,
+        vec!["qual-20311".to_string()],
+        "the second assignment is the one report: {reported:?}"
+    );
+
+    let clean = rules(&qual_document(
+        Some("true"),
+        &transitions(&format!(
+            "{}{}",
+            transition_assigning("tr1", "A", "assignmentLevel"),
+            transition_assigning("tr2", "B", "assignmentLevel"),
+        )),
+    ));
+    assert!(
+        clean.is_empty(),
+        "one assignment per species is clean: {clean:?}"
+    );
+    let production = rules(&qual_document(
+        Some("true"),
+        &transitions(&format!(
+            "{}{}",
+            transition_assigning("tr1", "A", "assignmentLevel"),
+            transition_assigning("tr2", "A", "production"),
+        )),
+    ));
+    assert!(
+        production.is_empty(),
+        "an assignment and a production of one species are not two assignments: {production:?}"
+    );
+}
