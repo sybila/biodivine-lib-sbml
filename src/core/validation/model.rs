@@ -3,8 +3,8 @@ use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, reference_rules, uniqueness, validate_list_of_objects,
-    SbmlValidable,
+    apply_rule_10311, apply_rule_10313, compartment, reference_rules, uniqueness,
+    validate_list_of_objects, SbmlValidable,
 };
 use crate::core::{AbstractRule, MetaId, Model, SId, UnitDefinition};
 use crate::xml::{
@@ -83,6 +83,10 @@ impl SbmlValidable for Model {
         if let Some(list_of_compartments) = self.compartments().get() {
             validate_list_of_objects(&list_of_compartments, issues, identifiers, meta_ids, check)?;
         }
+        // The Level 2 compartment family (`20501` to `20506`, `20510`): the spatialDimensions-0
+        // implications and the `outside`/`compartmentType` references. The function gates itself
+        // to Level 2 and, per rule, to the versions whose text states it.
+        compartment::apply_level_2_compartment_rules(self, issues);
         if let Some(list_of_species) = self.species().get() {
             validate_list_of_objects(&list_of_species, issues, identifiers, meta_ids, check)?;
         }
