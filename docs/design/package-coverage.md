@@ -281,9 +281,9 @@ exists, this is a small addition to `src/constraint` rather than a new module.
 ## Package: groups
 
 Typed: `src/groups`, all four elements (the two classes, their two list containers). The table above
-counts its rules; the six that are not reported are the
-namespace-declaration pair, three whose value is `xs:string`, and one consistency rule (the crate
-reports no consistency rule yet). Read [`crate::groups`](crate::groups) next.
+counts its rules; the five that are not reported are the
+namespace-declaration pair and three whose value is `xs:string`. The package's one consistency rule,
+`groups-20312`, is reported. Read [`crate::groups`](crate::groups) next.
 
 ## Package: layout
 

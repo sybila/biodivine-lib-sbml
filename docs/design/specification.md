@@ -130,8 +130,8 @@ long validation are written down on [the design page](crate::documentation::desi
   computes a steady state or a trajectory.
 * **It does not implement every rule of the standard.** Of the `validation` rules it can report
   the ones [`rule_coverage`] lists as `implemented`, for the core and for ten packages, and that
-  page counts them and names the gaps. The standard's `consistency` and `modeling` rules join the
-  report as the stages of the rule-coverage programme land - the SBO-branch, unit-consistency and
+  page counts them and names the gaps. The standard's `consistency` and `modeling` rules joined the
+  report as the stages of the rule-coverage programme landed - the SBO-branch, unit-consistency and
   declared-unit families are reported, and the recorded ids name their reasons on the
   [validation page](crate::documentation::validation); every rule of the table states its
   [`RuleCategory`](crate::RuleCategory) - the standard's kind, or `Diagnostic` for a lint - and a
