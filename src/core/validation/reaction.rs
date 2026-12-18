@@ -41,6 +41,9 @@ impl SbmlValidable for Reaction {
         });
         uniqueness::apply_rule_21173(self, issues);
         apply_rules_21101_and_21103(self, issues);
+        // Rule 21102 (Level 2 Versions 2 and up): the order of the reaction's subelements; the
+        // check gates itself.
+        apply_rule_21102(self, issues);
         if let Some(list_of_reactants) = self.reactants().get() {
             validate_list_of_objects(&list_of_reactants, issues, identifiers, meta_ids, check)?;
         }
@@ -83,6 +86,9 @@ impl SbmlValidable for SpeciesReference {
         crate::validation::with_model_index_of(self.xml_element(), |index| {
             reference_rules::apply_rule_21111(self, index, issues);
         });
+        // Rule 21113 (Level 2 only): stoichiometry and stoichiometryMath are mutually exclusive;
+        // the check gates itself.
+        apply_rule_21113(self, issues);
         if let Some(list_of_maps) = self.species_type_component_maps().get() {
             validate_list_of_objects(&list_of_maps, issues, identifiers, meta_ids, check)?;
         }
@@ -238,6 +244,106 @@ fn apply_rules_21101_and_21103(reaction: &Reaction, issues: &mut Vec<SbmlIssue>)
             issues.push(SbmlIssue::new("21103", reaction.xml_element(), message));
         }
     }
+}
+
+/// ### Rule 21102
+/// The order of the subelements within a [Reaction] instance must be the following, where
+/// every one is optional: `listOfReactants`, `listOfProducts`, `listOfModifiers`,
+/// `kineticLaw`. The rule is stated by Level 2 Versions 2 to 5; the Version 1 prose shows the
+/// structure in its figure but states no ordering requirement (the same reading the model
+/// order rule `20202` carries), and the suite's Version 1 documents of the rule are known
+/// differences. Level 3 states no order rule for the reaction (the schema carries the order),
+/// and the check is silent there.
+///
+/// Only the four listed subelements take part: a package child of the reaction, or a child in
+/// another namespace, is not one of them and its position is nobody's business here. A
+/// subelement that appears twice is the type check's document, and the second appearance
+/// neither reports nor moves the order (task brief 3.5), as in the model order rule `20202`.
+/// The report sits on the misplaced element, one per element the prescribed order places after
+/// an element that precedes it - the shape the suite's counts pin (its documents carry one,
+/// two and three misplaced elements with one, two and three expected reports).
+fn apply_rule_21102(reaction: &Reaction, issues: &mut Vec<SbmlIssue>) {
+    use crate::constants::version::{document_level_version, LevelVersion};
+    let Some(version) = document_level_version(reaction.xml_element()) else {
+        return;
+    };
+    if version.level() != 2 || version == LevelVersion::L2V1 {
+        return;
+    }
+    const ORDER: &[&str] = &[
+        "listOfReactants",
+        "listOfProducts",
+        "listOfModifiers",
+        "kineticLaw",
+    ];
+    let xml_element = reaction.xml_element();
+    let own_namespace = xml_element.namespace_url();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut furthest: Option<usize> = None;
+    for child in xml_element.child_elements() {
+        if child.namespace_url() != own_namespace {
+            continue;
+        }
+        let tag = child.tag_name();
+        let Some(position) = ORDER.iter().position(|it| *it == tag.as_str()) else {
+            continue;
+        };
+        if !seen.insert(tag.to_string()) {
+            continue;
+        }
+        if furthest.is_some_and(|furthest| position < furthest) {
+            let message = format!(
+                "The <{tag}> element of the <reaction> appears after an element whose \
+                 subelement the prescribed order places after it: the subelements of the \
+                 reaction must follow the order listOfReactants, listOfProducts, \
+                 listOfModifiers, kineticLaw."
+            );
+            issues.push(SbmlIssue::new("21102", &child, &message));
+        }
+        furthest = Some(furthest.map(|it| it.max(position)).unwrap_or(position));
+    }
+}
+/// ### Rule 21113
+/// A [SpeciesReference] must not have a value for both `stoichiometry` and `stoichiometryMath`;
+/// they are mutually exclusive. The rule is stated by Level 2 Versions 1 to 5: the Version 1
+/// prose states the requirement ("Only one of the stoichiometry and stoichiometryMath fields
+/// should be used on a given SpeciesReference structure") and the suite's Version 1 documents
+/// expect the reports, so the check runs at Version 1 too (the W9.1 reading of the Version 1
+/// prose, as for the unit-redefinition family). Level 3 states no rule of this number - its
+/// suite documents of the rule directory are Level 2 documents alone - and the check is silent
+/// there.
+///
+/// "Having a value" is the written attribute and the present child element: a reference that
+/// carries `stoichiometryMath` and no written `stoichiometry` is legal (the formula gives the
+/// stoichiometry), and one that carries neither takes the default of 1. A `stoichiometry` value
+/// the type check reports (`21114`) stays invisible here (brief 3.4), as does a
+/// `stoichiometryMath` element the content model does not permit (the type check's document).
+/// The report sits on the reference, one per reference that carries both.
+fn apply_rule_21113(reference: &SpeciesReference, issues: &mut Vec<SbmlIssue>) {
+    use crate::constants::version::document_level_version;
+    let Some(version) = document_level_version(reference.xml_element()) else {
+        return;
+    };
+    if version.level() != 2 {
+        return;
+    }
+    // A written stoichiometry the type check reports stays silent (brief 3.4).
+    let Ok(Some(_)) = XmlProperty::get_checked(&reference.stoichiometry()) else {
+        return;
+    };
+    // The stoichiometryMath child: the content model admits it at Level 2 (the version delta
+    // adds it), and the walk never reads its formula (no typed class carries it).
+    if reference
+        .xml_element()
+        .core_child("stoichiometryMath")
+        .is_none()
+    {
+        return;
+    }
+    let message = "The <speciesReference> carries both a stoichiometry value and a \
+         stoichiometryMath subelement: the two are mutually exclusive."
+        .to_string();
+    issues.push(SbmlIssue::new("21113", reference.xml_element(), &message));
 }
 
 impl KineticLaw {
@@ -482,6 +588,148 @@ mod tests {
         assert!(
             !rules.contains("21123"),
             "Version 2 withdrew the rule: {rules:?}"
+        );
+    }
+
+    /// A Level 2 document of the given version whose `<model>` carries `body`.
+    fn l2_document(version: &str, body: &str) -> String {
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="{namespace}" level="2" version="{version}">
+  <model>{body}</model>
+</sbml>"#
+        )
+    }
+
+    const L2_BOILERPLATE: &str = r#"<listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
+    <listOfSpecies><species id="s" compartment="c" initialConcentration="1" boundaryCondition="false" constant="false"/></listOfSpecies>"#;
+
+    fn l2_reaction(content: &str) -> String {
+        format!(
+            r#"{L2_BOILERPLATE}
+    <listOfReactions>
+      <reaction id="r" reversible="true" fast="false">{content}</reaction>
+    </listOfReactions>"#
+        )
+    }
+
+    /// The specification rule ids `document` reports, with multiplicity (`rules_of` returns a
+    /// set, and the order rules report once per misplaced element).
+    fn rule_ids(document: &str) -> Vec<String> {
+        use crate::Sbml;
+        Sbml::read_str(document)
+            .expect("the test document is well-formed XML")
+            .validate()
+            .expect("validation runs")
+            .iter()
+            .map(|issue| issue.rule().to_string())
+            .filter(|it| it.chars().all(|c| c.is_ascii_digit() || c == '-'))
+            .collect()
+    }
+
+    /// ### Rule 21102
+    /// The order of the reaction's subelements, from Version 2 on (the Version 1 prose states no
+    /// ordering requirement - the reading the model order rule `20202` carries - and the suite's
+    /// Version 1 documents are known differences); the prescribed order and Level 3 state no
+    /// report. The counts follow the suite's documents: one report per element the prescribed
+    /// order places after an element that precedes it.
+    #[test]
+    fn the_reaction_subelement_order_is_reported_from_version_2_on() {
+        let reactants = r#"<listOfReactants><speciesReference species="s" stoichiometry="1"/></listOfReactants>"#;
+        let products =
+            r#"<listOfProducts><speciesReference species="s" stoichiometry="1"/></listOfProducts>"#;
+        let modifiers =
+            r#"<listOfModifiers><modifierSpeciesReference species="s"/></listOfModifiers>"#;
+        let law = r#"<kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></kineticLaw>"#;
+        for version in ["2", "3", "4", "5"] {
+            // One misplaced element: products before reactants.
+            let breaking = l2_document(
+                version,
+                &l2_reaction(&format!("{products}{reactants}{law}")),
+            );
+            let rules = rule_ids(&breaking);
+            assert_eq!(
+                rules.iter().filter(|it| *it == "21102").count(),
+                1,
+                "version {version}: one misplaced element reports 21102 once"
+            );
+            // The suite's fail-02 shape: modifiers, products, reactants, kineticLaw - two of the
+            // four sit before the furthest position the order has seen.
+            let breaking = l2_document(
+                version,
+                &l2_reaction(&format!("{modifiers}{products}{reactants}{law}")),
+            );
+            let rules = rule_ids(&breaking);
+            assert_eq!(
+                rules.iter().filter(|it| *it == "21102").count(),
+                2,
+                "version {version}: two misplaced elements report 21102 twice"
+            );
+            // The prescribed order reports nothing.
+            let fine = l2_document(
+                version,
+                &l2_reaction(&format!("{reactants}{products}{modifiers}{law}")),
+            );
+            assert!(
+                !rules_of(&fine).contains("21102"),
+                "version {version}: the prescribed order reports nothing"
+            );
+        }
+        // Version 1: the prose states no ordering requirement.
+        let v1 = l2_document("1", &l2_reaction(&format!("{products}{reactants}")));
+        assert!(
+            !rules_of(&v1).contains("21102"),
+            "version 1: the prose states no ordering requirement"
+        );
+        // Level 3 states no order rule for the reaction.
+        let l3_products = r#"<listOfProducts><speciesReference species="s" stoichiometry="1" constant="false"/></listOfProducts>"#;
+        let l3_reactants = r#"<listOfReactants><speciesReference species="s" stoichiometry="1" constant="false"/></listOfReactants>"#;
+        let l3 = document("2", &reaction(&format!("{l3_products}{l3_reactants}")));
+        assert!(
+            !rules_of(&l3).contains("21102"),
+            "level 3: the schema carries the order, the text states no rule"
+        );
+    }
+
+    /// ### Rule 21113
+    /// A species reference that carries both a written `stoichiometry` and a `stoichiometryMath`
+    /// subelement reports the rule, at every Level 2 version (the Version 1 prose states the
+    /// requirement and the suite's Version 1 documents expect it); either field alone is legal,
+    /// and Level 3 states no rule of this number.
+    #[test]
+    fn a_species_reference_with_both_stoichiometry_fields_reports_21113() {
+        let both = r#"<listOfReactants><speciesReference species="s" stoichiometry="2"><stoichiometryMath><math xmlns="http://www.w3.org/1998/Math/MathML"><ci>c</ci></math></stoichiometryMath></speciesReference></listOfReactants>"#;
+        let stoichiometry_only = r#"<listOfReactants><speciesReference species="s" stoichiometry="2"/></listOfReactants>"#;
+        let math_only = r#"<listOfReactants><speciesReference species="s"><stoichiometryMath><math xmlns="http://www.w3.org/1998/Math/MathML"><ci>c</ci></math></stoichiometryMath></speciesReference></listOfReactants>"#;
+        for version in ["1", "2", "3", "4", "5"] {
+            let breaking = l2_document(version, &l2_reaction(both));
+            let rules = rule_ids(&breaking);
+            assert_eq!(
+                rules.iter().filter(|it| *it == "21113").count(),
+                1,
+                "version {version}: the reference carrying both fields reports 21113 once"
+            );
+            for passing in [stoichiometry_only, math_only] {
+                let fine = l2_document(version, &l2_reaction(passing));
+                assert!(
+                    !rules_of(&fine).contains("21113"),
+                    "version {version}: one field alone is legal"
+                );
+            }
+        }
+        // Level 3 states no rule of this number.
+        // Level 3 states no rule of this number (and its content model carries no
+        // `stoichiometryMath` child at all, so the shape does not even arise there).
+        let l3_both = r#"<listOfReactants><speciesReference species="s" stoichiometry="2" constant="false"/></listOfReactants>"#;
+        let l3 = document("2", &reaction(l3_both));
+        assert!(
+            !rules_of(&l3).contains("21113"),
+            "level 3: the text states no rule of this number"
         );
     }
 }
