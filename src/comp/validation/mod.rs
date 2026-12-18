@@ -80,9 +80,11 @@
 //! once per element, so they are not repeated here and are not reported by the type check: the type
 //! check never reaches a comp element, and the read of an `SId` answers `None` for a value that does
 //! not parse. The rules that need the composed model (`comp-20701`-`comp-20705`, `comp-20714`,
-//! `comp-20804`, `comp-21010`, `comp-21201`-`comp-21204`) and the rules about the *content* of a
-//! list (the allowed-children, unique-children and non-empty-container families) are not checked,
-//! and [`crate::comp`] states which of the package's 101 rules are covered.
+//! `comp-20804`, `comp-21010`, `comp-21201`-`comp-21204` and the consistency rule `comp-10501`)
+//! are checked by [`composition`], the pass that resolves every reference with the [`resolver`]
+//! over the same collections; the rules about the *content* of a list (the allowed-children,
+//! unique-children and non-empty-container families) are not checked, and [`crate::comp`] states
+//! which of the package's 101 rules are covered.
 //!
 //! # Errors
 //!
@@ -107,6 +109,9 @@ use crate::validation::{declares_package_namespace, is_package_element};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
+
+mod composition;
+mod resolver;
 
 /// The attributes a class may point at another object with, and the two rules about the count.
 ///
@@ -173,12 +178,14 @@ const MODEL_REF_RULE: &str = "comp-20615";
 
 /// Reports the comp rules this crate checks.
 ///
-/// Two walks: the first collects the identifiers the reference rules resolve against - the models
+/// The collection walk collects the identifiers the reference rules resolve against - the models
 /// a `comp:modelRef` may name, and the objects of every model scope - and reports the identifier
 /// uniqueness rules and the reference cycles, which are statements about a whole scope or the
-/// whole document; the second checks every comp element against the tables above, with the scope
-/// of the model the element stands in. Both walks account for one step per element, so the pass is
-/// cancellable like every other phase of [`crate::Sbml::validate`].
+/// whole document; the check walk then checks every comp element against the tables above, with
+/// the scope of the model the element stands in; and the composition pass ([`composition`])
+/// reports the rules that are statements about the composed model, resolving every reference with
+/// the [`resolver`]. All three walks account for one step per element, so the pass is cancellable
+/// like every other phase of [`crate::Sbml::validate`].
 ///
 /// # Errors
 ///
@@ -193,6 +200,7 @@ pub(crate) fn validate_comp(
     let collection = CompCollection::collect(root, issues, check)?;
     collection.report_reference_cycles(issues);
     check_rules(root, &collection, issues, None, check)?;
+    composition::check_composition(root, &collection, issues, check)?;
     Ok(())
 }
 
@@ -358,6 +366,30 @@ struct ModelScope {
     /// The `comp:modelRef` value of every submodel of the scope, with the submodel itself (rule
     /// `comp-20616`).
     submodel_refs: Vec<(Option<String>, XmlElement)>,
+    /// Every identifier of the `SId` namespace the scope holds, to the elements that hold it: the
+    /// core `id` of a core object, the `comp:id` of a comp object (a Version 1 document writes it
+    /// prefixed; a Version 2 document writes it unprefixed, which the core spelling already holds),
+    /// and the `package:id` of an object of another package, which rules `comp-20702` in both
+    /// versions admit (see the resolver module for the calibration). A value two elements hold is
+    /// kept twice: the resolver reports nothing an ambiguous identifier names (brief 3.4), and the
+    /// duplicate is the uniqueness rules' report (brief 3.5). The `<port>` objects are not here -
+    /// their identifiers are a namespace of their own ([`Self::ports`]).
+    objects: BTreeMap<String, Vec<XmlElement>>,
+    /// Every `metaid` the scope holds, to the elements that hold it, for the `metaIdRef` of rule
+    /// `comp-20704`. As above, a value two elements hold is kept twice and resolves to nothing.
+    metaids: BTreeMap<String, Vec<XmlElement>>,
+    /// The `<port>` objects of the scope, by their own identifier (rule `comp-10303`), for the
+    /// `portRef` of rule `comp-20701`.
+    port_elements: BTreeMap<String, Vec<XmlElement>>,
+    /// The `<submodel>` objects of the scope, by identifier: the target a `comp:submodelRef`
+    /// names, which the resolver follows to the model the submodel instantiates. An identifier
+    /// two submodels hold names no single submodel (rule `comp-10301` reports the duplicate), and
+    /// the resolver resolves no reference through it.
+    submodel_elements: BTreeMap<String, Vec<XmlElement>>,
+    /// The `<deletion>` objects the scope holds, by identifier: the target the `comp:deletion`
+    /// attribute of a replaced element names (rule `comp-21005`). As above, an identifier two
+    /// deletions hold resolves to nothing.
+    deletion_elements: BTreeMap<String, Vec<XmlElement>>,
 }
 
 /// One identifier of a scope, as rule `comp-10301` holds it.
@@ -478,6 +510,11 @@ impl CompCollection {
             ports: BTreeSet::new(),
             identifiers,
             submodel_refs: Vec::new(),
+            objects: BTreeMap::new(),
+            metaids: BTreeMap::new(),
+            port_elements: BTreeMap::new(),
+            submodel_elements: BTreeMap::new(),
+            deletion_elements: BTreeMap::new(),
         });
         index
     }
@@ -553,7 +590,12 @@ impl CompCollection {
             match tag.as_str() {
                 "submodel" => {
                     if let Some(id) = comp_attribute(element, "id") {
-                        scope.submodels.insert(id);
+                        scope.submodels.insert(id.clone());
+                        scope
+                            .submodel_elements
+                            .entry(id)
+                            .or_default()
+                            .push(element.clone());
                     }
                     scope
                         .submodel_refs
@@ -561,7 +603,12 @@ impl CompCollection {
                 }
                 "deletion" => {
                     if let Some(id) = comp_attribute(element, "id") {
-                        scope.deletions.insert(id);
+                        scope.deletions.insert(id.clone());
+                        scope
+                            .deletion_elements
+                            .entry(id)
+                            .or_default()
+                            .push(element.clone());
                     }
                 }
                 "port" => {
@@ -573,9 +620,46 @@ impl CompCollection {
                             );
                             issues.push(SbmlIssue::new("comp-10303", element, message));
                         }
+                        if self.package_declared {
+                            scope
+                                .port_elements
+                                .entry(id)
+                                .or_default()
+                                .push(element.clone());
+                        }
                     }
                 }
                 _ => {}
+            }
+        }
+        // The resolution sets of the composition rules (the `resolver` module): every identifier
+        // of the `SId` namespace the scope holds and every `metaid`, for rules `comp-20701` to
+        // `comp-20704`. Gated on the package, as the cycle and uniqueness rules are: a document
+        // that does not use the package reports none of them, and its walk collects nothing. The
+        // scope-opening elements are not members of their own scope, and a `<port>` holds an
+        // identifier of a namespace of its own (`comp-10303`), which no `idRef` may name.
+        if self.package_declared && scope_kind(element).is_none() {
+            for (name, value) in element.attributes() {
+                let local = name.local_name_str();
+                if local == "id" {
+                    // A `<port>` holds an identifier of a namespace of its own (rule comp-10303),
+                    // which no `idRef` may name; every other element's `id` joins the set.
+                    if !(is_comp && tag.as_str() == "port") {
+                        scope
+                            .objects
+                            .entry(value.as_str().to_string())
+                            .or_default()
+                            .push(element.clone());
+                    }
+                } else if local == "metaid" {
+                    // A metaid is a document-wide identifier like any other: a port holds one,
+                    // and a `metaIdRef` may name it.
+                    scope
+                        .metaids
+                        .entry(value.as_str().to_string())
+                        .or_default()
+                        .push(element.clone());
+                }
             }
         }
     }
@@ -1733,12 +1817,16 @@ mod tests {
                        </comp:listOfDeletions>
                      </comp:submodel>
                    </comp:listOfSubmodels>
-                   <comp:listOfPorts>
-                     <comp:port comp:id="p" comp:idRef="s"/>
-                   </comp:listOfPorts>
                  </model>
                  <comp:listOfModelDefinitions>
-                   <comp:modelDefinition id="outer"/>
+                   <comp:modelDefinition id="outer">
+                     <listOfCompartments>
+                       <compartment id="C" spatialDimensions="3" size="1" constant="true"/>
+                     </listOfCompartments>
+                     <comp:listOfPorts>
+                       <comp:port comp:id="p" comp:idRef="C"/>
+                     </comp:listOfPorts>
+                   </comp:modelDefinition>
                  </comp:listOfModelDefinitions>
                </sbml>"#
         );
@@ -2216,7 +2304,7 @@ mod tests {
                    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
                    <comp:listOfSubmodels><comp:submodel comp:id="s" comp:modelRef="md">
                      <comp:listOfDeletions>
-                       <comp:port comp:id="p" comp:idRef="m"/>
+                       <comp:port comp:id="p" comp:idRef="c"/>
                      </comp:listOfDeletions>
                    </comp:submodel></comp:listOfSubmodels>
                  </model>
@@ -2967,5 +3055,600 @@ mod tests {
             "the Version 2 text of comp-20803 does not state the identifier requirement: \
              {reported:?}"
         );
+    }
+
+    // ---------------------------------------------------------------------------
+    // The composition rules: the resolver (the `resolver` module) and the pass that reports
+    // (the `composition` module). One document that breaks each rule and one similar document
+    // that is fine, per the test layout of docs/design/decisions.md (D10).
+    // ---------------------------------------------------------------------------
+
+    /// A document whose model instantiates one model definition: the base of the reference
+    /// tests. The definition holds a compartment `C`, a species `S1`, a port `p1` pointing at
+    /// `S1` and a unit definition `u1`, and the rules resolve against it.
+    fn composed_document(model: &str, definition: &str) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true" level="3" version="1">
+                 <model id="m"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>{model}</model>
+                 <comp:listOfModelDefinitions><comp:modelDefinition id="mod1"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments><listOfSpecies><species id="S1" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies><comp:listOfPorts><comp:port comp:id="p1" comp:idRef="S1"/></comp:listOfPorts><listOfUnitDefinitions><unitDefinition id="u1"><listOfUnits><unit kind="metre" scale="0" exponent="1" multiplier="1"/></listOfUnits></unitDefinition></listOfUnitDefinitions>{definition}</comp:modelDefinition></comp:listOfModelDefinitions>
+               </sbml>"#
+        )
+    }
+
+    /// A second document shape: the model and the definitions are written out, for the shapes
+    /// that need more than one model definition or objects of their own.
+    fn plain_document(model: &str, definitions: &str) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true" level="3" version="1">
+                 <model id="m">{model}</model>
+                 <comp:listOfModelDefinitions>{definitions}</comp:listOfModelDefinitions>
+               </sbml>"#
+        )
+    }
+
+    /// The submodel every reference test points through: it instantiates `mod1`.
+    const SUB1: &str = "<comp:listOfSubmodels><comp:submodel comp:id=\"sub1\" comp:modelRef=\"mod1\"/></comp:listOfSubmodels>";
+
+    /// The submodel with a deletion list: the submodel the deletion tests stand in.
+    fn sub_with_deletions(deletions: &str) -> String {
+        format!(
+            r#"<comp:listOfSubmodels><comp:submodel comp:id="sub1" comp:modelRef="mod1"><comp:listOfDeletions>{deletions}</comp:listOfDeletions></comp:submodel></comp:listOfSubmodels>"#
+        )
+    }
+
+    /// `comp-20701`: the portRef must name a Port of the referenced model.
+    #[test]
+    fn a_port_ref_that_names_no_port_of_the_referenced_model_is_reported() {
+        // The deletion resolves in the model its submodel instantiates: `port1` is no port of
+        // `mod1`, which holds `p1`.
+        let document = composed_document(
+            &sub_with_deletions(r#"<comp:deletion comp:id="d" comp:portRef="port1"/>"#),
+            "",
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20701".to_string()]);
+
+        // The same deletion naming the port that exists: no report.
+        let document = composed_document(
+            &sub_with_deletions(r#"<comp:deletion comp:id="d" comp:portRef="p1"/>"#),
+            "",
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-20702`: the idRef must name an object of the referenced model's SId namespace.
+    #[test]
+    fn an_id_ref_that_names_nothing_is_reported() {
+        let document = composed_document(
+            &sub_with_deletions(r#"<comp:deletion comp:id="d" comp:idRef="nope"/>"#),
+            "",
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20702".to_string()]);
+
+        let document = composed_document(
+            &sub_with_deletions(r#"<comp:deletion comp:id="d" comp:idRef="C"/>"#),
+            "",
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-20702` and the version texts: the resolution set of the idRef holds the core `id`,
+    /// the comp identifier and the `package:id` of another package, in both versions. The
+    /// Version 2 text adds "or package:id attributes" to the Version 1 text's "id attributes
+    /// defined in packages other than" the core and the package; the two readings overlap on
+    /// every object the crate can read, the reference implementation resolves a `package:id`
+    /// target on a Version 1 document without reporting it (the calibration of 2026-10,
+    /// experiment `e4`), and the reports-less reading lands the same way: the set is the same in
+    /// both versions, and the test pins that, with the dangling shape reported in both.
+    #[test]
+    fn the_id_ref_resolves_a_package_identifier_in_both_versions() {
+        let fbc = r#"xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2""#;
+        let v1 = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" {fbc} level="3" version="1" comp:required="true">
+                 <model id="m">
+                   <comp:listOfSubmodels><comp:submodel comp:id="sub1" comp:modelRef="mod1"><comp:listOfDeletions><comp:deletion comp:id="d" comp:idRef="g1"/></comp:listOfDeletions></comp:submodel></comp:listOfSubmodels>
+                 </model>
+                 <comp:listOfModelDefinitions><comp:modelDefinition id="mod1"><fbc:listOfGeneProducts><fbc:geneProduct fbc:id="g1" fbc:label="G1"/></fbc:listOfGeneProducts></comp:modelDefinition></comp:listOfModelDefinitions>
+               </sbml>"#
+        );
+        // The fbc gene product is identified by its `fbc:id` alone: the idRef names it.
+        assert_eq!(comp_issues(&v1), Vec::<String>::new());
+
+        let v2 = v1
+            .replace(
+                "http://www.sbml.org/sbml/level3/version1/core",
+                "http://www.sbml.org/sbml/level3/version2/core",
+            )
+            .replace(
+                "http://www.sbml.org/sbml/level3/version1/comp/version1",
+                "http://www.sbml.org/sbml/level3/version2/comp/version2",
+            )
+            .replace(r#"level="3" version="1""#, r#"level="3" version="2""#);
+        assert_eq!(comp_issues(&v2), Vec::<String>::new());
+
+        // The dangling shape is reported in both versions.
+        let dangling = v1.replace(r#"comp:idRef="g1""#, r#"comp:idRef="nope""#);
+        assert_eq!(comp_issues(&dangling), vec!["comp-20702".to_string()]);
+        let dangling = v2.replace(r#"comp:idRef="g1""#, r#"comp:idRef="nope""#);
+        assert_eq!(comp_issues(&dangling), vec!["comp-20702".to_string()]);
+    }
+
+    /// `comp-20703`: the unitRef must name a UnitDefinition of the referenced model - an
+    /// identifier that holds another class of object breaks it just the same.
+    #[test]
+    fn a_unit_ref_that_names_no_unit_definition_is_reported() {
+        let document = composed_document(
+            SUB1,
+            r#"<comp:listOfPorts><comp:port comp:id="p2" comp:unitRef="nope"/></comp:listOfPorts>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20703".to_string()]);
+
+        let document = composed_document(
+            SUB1,
+            r#"<comp:listOfPorts><comp:port comp:id="p2" comp:unitRef="S1"/></comp:listOfPorts>"#,
+        );
+        // `S1` is a species, not a UnitDefinition.
+        assert_eq!(comp_issues(&document), vec!["comp-20703".to_string()]);
+
+        let document = composed_document(
+            SUB1,
+            r#"<comp:listOfPorts><comp:port comp:id="p2" comp:unitRef="u1"/></comp:listOfPorts>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-20704`: the metaIdRef must name a metaid of the referenced model.
+    #[test]
+    fn a_meta_id_ref_that_names_no_metaid_is_reported() {
+        let document = composed_document(
+            &sub_with_deletions(r#"<comp:deletion comp:id="d" comp:metaIdRef="nope"/>"#),
+            r#"<listOfSpecies><species id="S2" compartment="C" metaid="mm" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20704".to_string()]);
+
+        let document = composed_document(
+            &sub_with_deletions(r#"<comp:deletion comp:id="d" comp:metaIdRef="mm"/>"#),
+            r#"<listOfSpecies><species id="S2" compartment="C" metaid="mm" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-20705`: the parent of an sBaseRef child must point to a submodel, or to a port that
+    /// itself points to one.
+    #[test]
+    fn a_nested_reference_under_a_non_submodel_parent_is_reported() {
+        // The deletion names a species; the child under it has no submodel to resolve in.
+        let document = composed_document(
+            &sub_with_deletions(
+                r#"<comp:deletion comp:id="d" comp:idRef="S1"><comp:sBaseRef comp:idRef="C"/></comp:deletion>"#,
+            ),
+            "",
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20705".to_string()]);
+
+        // A port that points to a species steps nowhere either.
+        let document = composed_document(
+            &sub_with_deletions(
+                r#"<comp:deletion comp:id="d" comp:portRef="pS"><comp:sBaseRef comp:idRef="C"/></comp:deletion>"#,
+            ),
+            r#"<comp:listOfPorts><comp:port comp:id="pS" comp:idRef="C"/></comp:listOfPorts>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20705".to_string()]);
+
+        // The parent points to a submodel: the child resolves inside it.
+        let document = plain_document(
+            &format!(
+                r#"<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>{}"#,
+                sub_with_deletions(
+                    r#"<comp:deletion comp:id="d" comp:idRef="subIn"><comp:sBaseRef comp:idRef="C2"/></comp:deletion>"#
+                )
+            ),
+            r#"<comp:modelDefinition id="mod1"><comp:listOfSubmodels><comp:submodel comp:id="subIn" comp:modelRef="mod2"/></comp:listOfSubmodels></comp:modelDefinition><comp:modelDefinition id="mod2"><listOfCompartments><compartment id="C2" spatialDimensions="3" size="1" constant="true"/></listOfCompartments></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+
+        // The parent points to a port that points to a submodel: the child resolves inside it.
+        let document = plain_document(
+            &format!(
+                r#"<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>{}"#,
+                sub_with_deletions(
+                    r#"<comp:deletion comp:id="d" comp:portRef="pIn"><comp:sBaseRef comp:idRef="C2"/></comp:deletion>"#
+                )
+            ),
+            r#"<comp:modelDefinition id="mod1"><comp:listOfSubmodels><comp:submodel comp:id="subIn" comp:modelRef="mod2"/></comp:listOfSubmodels><comp:listOfPorts><comp:port comp:id="pIn" comp:idRef="subIn"/></comp:listOfPorts></comp:modelDefinition><comp:modelDefinition id="mod2"><listOfCompartments><compartment id="C2" spatialDimensions="3" size="1" constant="true"/></listOfCompartments></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-20714`: an object may only be referenced in one way.
+    #[test]
+    fn an_object_referenced_in_two_ways_is_reported() {
+        // The species `S1` of the definition is both the target of the port `p1` and the target
+        // of the replaced element of `S2`: two ways, one report.
+        let document = plain_document(
+            &format!(
+                r#"<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+                   <listOfSpecies><species id="S2" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="S1"/></comp:listOfReplacedElements></species></listOfSpecies>
+                   {SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments><listOfSpecies><species id="S1" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies><comp:listOfPorts><comp:port comp:id="p1" comp:idRef="S1"/></comp:listOfPorts></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20714".to_string()]);
+
+        // The same shape with the replacement naming another object: one way each, no report.
+        let document = plain_document(
+            &format!(
+                r#"<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+                   <listOfSpecies><species id="S2" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="S3"/></comp:listOfReplacedElements></species></listOfSpecies>
+                   {SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments><listOfSpecies><species id="S1" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/><species id="S3" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies><comp:listOfPorts><comp:port comp:id="p1" comp:idRef="S1"/></comp:listOfPorts></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-20804`: no two ports of a model reference the same object.
+    #[test]
+    fn two_ports_on_one_object_are_reported() {
+        let document = plain_document(
+            r#"<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments><comp:listOfPorts><comp:port comp:id="pC" comp:idRef="C"/><comp:port comp:id="p2" comp:idRef="C"/></comp:listOfPorts>"#,
+            r#"<comp:modelDefinition id="mod1"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-20804".to_string()]);
+
+        // Two ports naming different objects: no report.
+        let document = plain_document(
+            r#"<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments><listOfSpecies><species id="S1" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies><comp:listOfPorts><comp:port comp:id="pC" comp:idRef="C"/><comp:port comp:id="pS" comp:idRef="S1"/></comp:listOfPorts>"#,
+            r#"<comp:modelDefinition id="mod1"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-21010`: no two replaced elements of a model reference the same object, unless the
+    /// object is a Deletion - and unless the two reach it through different submodels, which
+    /// name different objects of the composition.
+    #[test]
+    fn two_replaced_elements_on_one_object_are_reported() {
+        let document = plain_document(
+            &format!(
+                r#"<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+                   <listOfSpecies>
+                     <species id="S2" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="S1"/></comp:listOfReplacedElements></species>
+                     <species id="S3" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="S1"/></comp:listOfReplacedElements></species>
+                   </listOfSpecies>
+                   {SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments><listOfSpecies><species id="S1" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-21010".to_string()]);
+
+        // Four submodels of one model, each instantiating the same definition, each replacing
+        // their own instance's compartment: four references, four objects, no report (the `dyn`
+        // fixture of this crate is that shape).
+        let grid = (1..=4)
+            .map(|i| format!(r#"<comp:submodel comp:id="grid{i}" comp:modelRef="cell"/>"#))
+            .collect::<Vec<_>>()
+            .join("");
+        let holders = (1..=4)
+            .map(|i| {
+                format!(
+                    r#"<compartment id="G{i}" spatialDimensions="3" size="1" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="grid{i}" comp:idRef="C"/></comp:listOfReplacedElements></compartment>"#
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("");
+        let document = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true" level="3" version="1">
+                 <model id="m"><listOfCompartments>{holders}</listOfCompartments><comp:listOfSubmodels>{grid}</comp:listOfSubmodels></model>
+                 <comp:listOfModelDefinitions><comp:modelDefinition id="cell"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="false"/></listOfCompartments></comp:modelDefinition></comp:listOfModelDefinitions>
+               </sbml>"#
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+
+        // Two replaced elements naming one Deletion through the deletion attribute: the exception
+        // the rule states, and no class comparison for it (experiment e6).
+        let document = composed_document(
+            &format!(
+                r#"<listOfSpecies><species id="S2" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:deletion="d"/></comp:listOfReplacedElements></species><species id="S3" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:deletion="d"/></comp:listOfReplacedElements></species></listOfSpecies>{}"#,
+                r#"<comp:listOfSubmodels><comp:submodel comp:id="sub1" comp:modelRef="mod1"><comp:listOfDeletions><comp:deletion comp:id="d" comp:idRef="C"/></comp:listOfDeletions></comp:submodel></comp:listOfSubmodels>"#
+            ),
+            "",
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-21201`: the class of the replacement must match the class of the replaced element,
+    /// with the exceptions the rule and its two versions state.
+    #[test]
+    fn a_replacement_of_the_wrong_class_is_reported() {
+        // The Parameter replaces a Compartment: the mathematical-meaning exception runs the
+        // other way (a math class may replace a Parameter), so the classes conflict.
+        let document = plain_document(
+            &format!(
+                r#"<listOfParameters><parameter id="param1" constant="true"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="subC"/></comp:listOfReplacedElements></parameter></listOfParameters>{SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfCompartments><compartment id="subC" spatialDimensions="3" size="1" constant="true"/></listOfCompartments></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-21201".to_string()]);
+
+        // A species may replace a Parameter: the exception the Version 1 text states.
+        let document = plain_document(
+            &format!(
+                r#"<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+                   <listOfSpecies><species id="S2" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="param1"/></comp:listOfReplacedElements></species></listOfSpecies>
+                   {SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfParameters><parameter id="param1" constant="true"/></listOfParameters></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-21201` and the LocalParameter exceptions of Version 2: a Parameter may replace a
+    /// LocalParameter in Version 2, and may not in Version 1.
+    #[test]
+    fn the_local_parameter_exception_follows_the_version() {
+        let v1 = plain_document(
+            &format!(
+                r#"<listOfParameters><parameter id="P1" constant="true"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="lp1"/></comp:listOfReplacedElements></parameter></listOfParameters>{SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfReactions><reaction id="R1" reversible="true" fast="false"><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><cn type="integer">1</cn></math><listOfLocalParameters><localParameter id="lp1" value="1" constant="true"/></listOfLocalParameters></kineticLaw></reaction></listOfReactions></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&v1), vec!["comp-21201".to_string()]);
+
+        let v2 = v1
+            .replace(
+                "http://www.sbml.org/sbml/level3/version1/core",
+                "http://www.sbml.org/sbml/level3/version2/core",
+            )
+            .replace(
+                "http://www.sbml.org/sbml/level3/version1/comp/version1",
+                "http://www.sbml.org/sbml/level3/version2/comp/version2",
+            )
+            .replace(r#"level="3" version="1""#, r#"level="3" version="2""#);
+        assert_eq!(comp_issues(&v2), Vec::<String>::new());
+    }
+
+    /// `comp-21202`: the core `id` of the replaced element must survive into the replacement.
+    #[test]
+    fn a_replacement_without_the_id_of_the_replaced_element_is_reported() {
+        let document = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true" level="3" version="1">
+                 <model id="m">
+                   <listOfParameters><parameter id="px" constant="true"/></listOfParameters>
+                   <listOfInitialAssignments>
+                     <initialAssignment symbol="px">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML"><cn type="integer">1</cn></math>
+                       <comp:listOfReplacedElements>
+                         <comp:replacedElement comp:submodelRef="sub1" comp:idRef="ia1"/>
+                       </comp:listOfReplacedElements>
+                     </initialAssignment>
+                   </listOfInitialAssignments>
+                   {}
+                 </model>
+                 <comp:listOfModelDefinitions>
+                   <comp:modelDefinition id="mod1">
+                     <listOfParameters><parameter id="py" constant="true"/></listOfParameters>
+                     <listOfInitialAssignments>
+                       <initialAssignment id="ia1" symbol="py">
+                         <math xmlns="http://www.w3.org/1998/Math/MathML"><cn type="integer">1</cn></math>
+                       </initialAssignment>
+                     </listOfInitialAssignments>
+                   </comp:modelDefinition>
+                 </comp:listOfModelDefinitions>
+               </sbml>"#,
+            SUB1
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-21202".to_string()]);
+
+        // The replacement carries an id of its own: no report.
+        let document = document.replace(
+            r#"<initialAssignment symbol="px">"#,
+            r#"<initialAssignment id="ia2" symbol="px">"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-21203`: the metaid of the replaced element must survive into the replacement.
+    #[test]
+    fn a_replacement_without_the_metaid_of_the_replaced_element_is_reported() {
+        let model = r#"<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+                         <listOfSpecies><species id="S2" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="S1"/></comp:listOfReplacedElements></species></listOfSpecies>"#;
+        let document = plain_document(
+            &format!("{model}{}", SUB1),
+            r#"<comp:modelDefinition id="mod1"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments><listOfSpecies><species id="S1" compartment="C" metaid="mm" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-21203".to_string()]);
+
+        // Neither element carries a metaid: no report.
+        let document = plain_document(
+            &format!("{model}{}", SUB1),
+            r#"<comp:modelDefinition id="mod1"><listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments><listOfSpecies><species id="S1" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-21204`: a package identifier attribute of the replaced element must survive into
+    /// the replacement. The comp package's own identifier is not one of them: the suite's one
+    /// document of the shape expects no report for it (the calibration of 2026-10).
+    #[test]
+    fn a_replacement_without_the_package_identifier_of_the_replaced_element_is_reported() {
+        let fbc = r#"xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2""#;
+        let document = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" {fbc} level="3" version="1" comp:required="true">
+                 <model id="m">
+                   <fbc:listOfGeneProducts>
+                     <fbc:geneProductAssociation>
+                       <comp:listOfReplacedElements>
+                         <comp:replacedElement comp:submodelRef="sub1" comp:idRef="assoc1"/>
+                       </comp:listOfReplacedElements>
+                     </fbc:geneProductAssociation>
+                   </fbc:listOfGeneProducts>
+                   {}
+                 </model>
+                 <comp:listOfModelDefinitions>
+                   <comp:modelDefinition id="mod1">
+                     <fbc:listOfGeneProducts>
+                       <fbc:geneProductAssociation fbc:id="assoc1"/>
+                     </fbc:listOfGeneProducts>
+                   </comp:modelDefinition>
+                 </comp:listOfModelDefinitions>
+               </sbml>"#,
+            SUB1
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-21204".to_string()]);
+
+        // The replacement carries its own fbc identifier: no report.
+        let document = document.replace(
+            "<fbc:geneProductAssociation>\n",
+            "<fbc:geneProductAssociation fbc:id=\"assoc2\">\n",
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// `comp-10501`: the units of the replaced element, times the units of any conversion
+    /// factor, must equal the units of the replacement.
+    #[test]
+    fn a_replacement_whose_units_do_not_match_is_reported() {
+        // param1 (metre) replaces param2 (mole): the units differ.
+        let document = plain_document(
+            &format!(
+                r#"<listOfParameters><parameter id="param1" constant="true" units="metre"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="param2"/></comp:listOfReplacedElements></parameter></listOfParameters>{SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfParameters><parameter id="param2" constant="true" units="mole"/></listOfParameters></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-10501".to_string()]);
+
+        // The same units: no report.
+        let document = plain_document(
+            &format!(
+                r#"<listOfParameters><parameter id="param1" constant="true" units="metre"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="param2"/></comp:listOfReplacedElements></parameter></listOfParameters>{SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfParameters><parameter id="param2" constant="true" units="metre"/></listOfParameters></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+
+        // The conversion factor: param2 (metre * second^exponent) times cf (second) is param1
+        // (metre) exactly when the exponent is -1.
+        let factor = |exponent: &str| {
+            plain_document(
+                &format!(
+                    r#"<listOfParameters><parameter id="param1" constant="true" units="metre"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="param2" comp:conversionFactor="cf"/></comp:listOfReplacedElements></parameter><parameter id="cf" constant="true" units="second"/></listOfParameters>{SUB1}"#
+                ),
+                &format!(
+                    r#"<comp:modelDefinition id="mod1"><listOfUnitDefinitions><unitDefinition id="m_s"><listOfUnits><unit kind="metre" scale="0" exponent="1" multiplier="1"/><unit kind="second" scale="0" exponent="{exponent}" multiplier="1"/></listOfUnits></unitDefinition></listOfUnitDefinitions><listOfParameters><parameter id="param2" constant="true" units="m_s"/></listOfParameters></comp:modelDefinition>"#
+                ),
+            )
+        };
+        // metre * second^-1 * second = metre: the units match.
+        assert_eq!(comp_issues(&factor("-1")), Vec::<String>::new());
+        // metre * second^-2 * second is metre per second, not metre: they do not.
+        assert_eq!(comp_issues(&factor("-2")), vec!["comp-10501".to_string()]);
+
+        // The replacedBy direction carries no factor: param1 (metre) is replaced by param2 (mole).
+        let document = plain_document(
+            &format!(
+                r#"<listOfParameters><parameter id="param1" constant="true" units="metre"><comp:replacedBy comp:submodelRef="sub1" comp:idRef="param2"/></parameter></listOfParameters>{SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfParameters><parameter id="param2" constant="true" units="mole"/></listOfParameters></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), vec!["comp-10501".to_string()]);
+
+        // Compartments with undeclared units on both sides: nothing is established, and the rule
+        // stays silent (brief 3.4) - the suite's comp-10501-fail-01-03/07 documents are the
+        // known difference of this shape.
+        let document = plain_document(
+            &format!(
+                r#"<listOfCompartments><compartment id="CX" spatialDimensions="3" size="1" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:submodelRef="sub1" comp:idRef="CY"/></comp:listOfReplacedElements></compartment></listOfCompartments>{SUB1}"#
+            ),
+            r#"<comp:modelDefinition id="mod1"><listOfCompartments><compartment id="CY" spatialDimensions="3" size="1" constant="false"/></listOfCompartments></comp:modelDefinition>"#,
+        );
+        assert_eq!(comp_issues(&document), Vec::<String>::new());
+    }
+
+    /// The resolver terminates on a cyclic submodel graph: `comp-20616`/`comp-20617` own the
+    /// cycle report (brief 3.5), and the resolver must neither recurse forever nor report a
+    /// cycle of its own.
+    #[test]
+    fn a_cyclic_submodel_graph_terminates_and_reports_no_resolver_rule() {
+        // Model `m` holds sub_B, which instantiates `B`; `B` holds sub_A, which instantiates `m`
+        // again: the reference graph is a two-model cycle. A replaced element walks the cycle:
+        // through sub_B into B, then into sub_A, then back into m - and the walk ends, because
+        // the chain is the document's own finite tree of sBaseRef children.
+        let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true" level="3" version="1">
+                 <model id="m">
+                   <listOfSpecies><species id="S2" compartment="C" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false">
+                     <comp:listOfReplacedElements>
+                       <comp:replacedElement comp:submodelRef="sub_B" comp:idRef="sub_A">
+                         <comp:sBaseRef comp:idRef="sub_B"/>
+                       </comp:replacedElement>
+                     </comp:listOfReplacedElements>
+                   </species></listOfSpecies>
+                   <listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+                   <comp:listOfSubmodels>
+                     <comp:submodel comp:id="sub_B" comp:modelRef="B"/>
+                   </comp:listOfSubmodels>
+                 </model>
+                 <comp:listOfModelDefinitions>
+                   <comp:modelDefinition id="B">
+                     <listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+                     <comp:listOfSubmodels>
+                       <comp:submodel comp:id="sub_A" comp:modelRef="m"/>
+                     </comp:listOfSubmodels>
+                   </comp:modelDefinition>
+                 </comp:listOfModelDefinitions>
+               </sbml>"#;
+        let reported = comp_issues(document);
+        for rule in [
+            "comp-20701",
+            "comp-20702",
+            "comp-20703",
+            "comp-20704",
+            "comp-20705",
+            "comp-20714",
+        ] {
+            assert!(
+                !reported.contains(&rule.to_string()),
+                "the resolver reported {rule} on a cyclic graph: {reported:?}"
+            );
+        }
+
+        // The port cycle: p1 names p2's metaid and p2 names p1's, so a deletion that steps
+        // through p1 recurses - and the visited set ends it with an unknown result, silently.
+        let document = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true" level="3" version="1">
+                 <model id="m">
+                   <listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+                   <comp:listOfSubmodels>
+                     <comp:submodel comp:id="sub1" comp:modelRef="mod1">
+                       <comp:listOfDeletions>
+                         <comp:deletion comp:id="d" comp:portRef="p1">
+                           <comp:sBaseRef comp:idRef="C"/>
+                         </comp:deletion>
+                       </comp:listOfDeletions>
+                     </comp:submodel>
+                   </comp:listOfSubmodels>
+                 </model>
+                 <comp:listOfModelDefinitions>
+                   <comp:modelDefinition id="mod1">
+                     <listOfCompartments><compartment id="C" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+                     <comp:listOfPorts>
+                       <comp:port comp:id="p1" metaid="m1" comp:metaIdRef="m2"/>
+                       <comp:port comp:id="p2" metaid="m2" comp:metaIdRef="m1"/>
+                     </comp:listOfPorts>
+                   </comp:modelDefinition>
+                 </comp:listOfModelDefinitions>
+               </sbml>"#;
+        let reported = comp_issues(document);
+        for rule in [
+            "comp-20701",
+            "comp-20702",
+            "comp-20703",
+            "comp-20704",
+            "comp-20705",
+            "comp-20714",
+        ] {
+            assert!(
+                !reported.contains(&rule.to_string()),
+                "the resolver reported {rule} on a cyclic port chain: {reported:?}"
+            );
+        }
     }
 }

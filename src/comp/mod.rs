@@ -125,14 +125,17 @@
 //! | the shape of one element | `comp-21011` (the Version 1 text: a replaced element may not set both `comp:deletion` and `comp:conversionFactor`) | the comp validation module |
 //! | the deprecated spelling of an `SBaseRef` child | `comp-20711` (a consistency rule) | the comp validation module |
 //! | the core half of the attribute set of the five classes the Version 2 appendix adds | `comp-20715`, `comp-20805`, `comp-20904`, `comp-21011` and `comp-21105` (their Version 2 texts) | the `CORE_ATTRIBUTE_RULES` table of the comp validation module, gated to a Version 2 document |
+//! | what every reference of the package names in the model it resolves in | `comp-20701`, `comp-20702`, `comp-20703`, `comp-20704` (a `portRef`, `idRef`, `unitRef`, `metaIdRef`), `comp-20705` (the parent of an `sBaseRef` child) | the composition pass of the comp validation module, over the resolver (`validation::resolver`): the broken-reference family |
+//! | what may reference an object, and how often | `comp-20714`, `comp-20804`, `comp-21010` | the composition pass, over the resolver and the instantiation paths it returns: a reference way is counted on the object the reference names through the submodels it passes through |
+//! | what a replacement must match in the element it replaces | `comp-21201`, `comp-21202`, `comp-21203`, `comp-21204` (the class, the `id`, the `metaid` and the package identifier attributes) and `comp-10501` (a consistency rule: the units of the replaced element, times the units of any conversion factor, against the units of the replacement) | the composition pass, over the resolver and the unit algebra of the core validation module (`formula_units`) |
 //!
 //! ### The rules this crate does not check, per id
 //!
 //! The list below is the complement of the table above for the 101 rules of Version 1, one row per
-//! rule, with the reason and the mechanism the rule would need: the gap it states is 27 rules,
-//! because three of the 77 checked ids (`comp-20715`, `comp-20805` and `comp-20904`) are rules the
+//! rule, with the reason and the mechanism the rule would need: the gap it states is 14 rules,
+//! because three of the 90 checked ids (`comp-20715`, `comp-20805` and `comp-20904`) are rules the
 //! Version 2 appendix adds and the Version 1 matrix does not hold, while the count the coverage
-//! page carries subtracts all 77 from the 101 (77 checked, 24 not, 101 defined). The generic
+//! page carries subtracts all 90 from the 101 (90 checked, 11 not, 101 defined). The generic
 //! rule-list test of `crate::validation`
 //! (`the_rule_table_and_the_comparison_set_agree_for_every_package`) keeps the rule table and
 //! `validated-rules.txt` in agreement, so a rule that is wired without a comparison line fails the
@@ -161,33 +164,34 @@
 //! | the appendix records the rule as removed, because it duplicated another rule | `comp-21007`, `comp-21008`, `comp-21009` (duplicates of `comp-10308`, `:881`-`:887`) | nothing: the rule it duplicated is the one that is checked. The fourth id the Version 1 appendix records this way, `comp-21105` (`:934`), is a checked id: the Version 2 appendix gives it the attribute rule of the table above |
 //! | the rule is about the declaration of the namespace itself | `comp-10101`, `comp-10102` | a check of the *declaration* on the root; the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer |
 //! | the rule reads a second document | `comp-20304`, `comp-20305`, `comp-20306`, `comp-20310` | the document the `comp:source` attribute names, which this crate never opens (it does not do I/O outside the document it was given) |
-//! | the rule needs the composed model | `comp-20701`, `comp-20702`, `comp-20703`, `comp-20704`, `comp-20705`, `comp-20714`, `comp-20804`, `comp-21010`, `comp-21201`, `comp-21202`, `comp-21203`, `comp-21204` | the model the package describes, with every submodel instantiated and every reference resolved: this is the flattening step the specification describes and this crate does not build |
-//! | the rule compares the units of the objects a replacement links | `comp-10501` (a consistency rule) | the unit algebra of the model: the rule asks that the units of the replaced element, multiplied by the units of any conversion factor, equal the units of the replacement - a comparison of two derived units the crate does not compute yet, and a reference that needs the resolved replacement (the flattened-model group below) to name it |
 //!
-//! Two of the groups are worth a sentence more than a row. The `string` ids cannot be violated
+//! One of the groups is worth a sentence more than a row. The `string` ids cannot be violated
 //! rather than not being implemented: each states that an attribute "must have a value of data type
 //! `string`", and `xs:string` is the value space of every character sequence XML admits, so a
 //! document the parser accepted has no way to break one (core rule `10312` is the same sentence for
-//! a core `name`, and it is documented as a disabled rule for the same reason). The flattened-model
-//! group is the largest and the most expensive: it is 12 rules, half of them about whether a
-//! reference names an object of the submodel it points into, and the crate reads a document rather
-//! than a composition. The identifier, cycle and scope rules the checked table above names are not
-//! part of that cost: each compares identifiers the document itself holds.
+//! a core `name`, and it is documented as a disabled rule for the same reason). The composition
+//! rules the checked table above names cost a resolution, not a flattening: the resolver of the
+//! comp validation module resolves every reference against the collections the package's own walk
+//! built, and the rules it feeds stay silent on a reference into an external model file the crate
+//! never opens (task brief 3.4).
 //!
 //! The generated coverage page ([`crate::documentation::rule_coverage`]) is the maintained version
 //! of this count, per level and package.
 //!
 //! The measurement on the syntactic corpus (`scripts/corpus.py check` against the recorded
-//! baseline) agrees rule by rule: for every one of the 77 ids the crate reports the rule on exactly
-//! the documents whose expectation file lists it (91 events over the corpus), and no document gains
-//! a report the suite does not expect - including the 3668 documents whose name says `pass`, none of
-//! which reports anything it did not report before. The one exception is the three documents whose
-//! cycle of submodel references runs through an external model file the crate never opens: the
-//! expectation file, produced by a reference implementation that resolves the file, lists
-//! `comp-20617`, and the crate reports nothing it cannot establish (the known-difference list of
-//! the harness records them). Twenty-nine of the 77 are exercised by no corpus document and are
-//! pinned by a test that breaks exactly one rule per document, in `comp::validation` for the rules
-//! of this package and in `constants::package_value_rules` for the data types, so no enabled id is
+//! baseline) agrees rule by rule: for every one of the 90 ids the crate reports the rule on exactly
+//! the documents whose expectation file lists it (133 events over the corpus), and no document gains
+//! a report the suite does not expect and the known-difference list does not name - including the
+//! 3668 documents whose name says `pass`, none of which reports anything it did not report before.
+//! The exceptions are the twelve documents the known-difference list names for this package: the
+//! three whose cycle of submodel references runs through an external model file the crate never
+//! opens (the expectation file, produced by a reference implementation that resolves the file,
+//! lists `comp-20617`, and the crate reports nothing it cannot establish), and the nine of 2026-10
+//! the composition rules brought - five stop-after-error suppressions (`comp-20702`, `comp-20704`,
+//! `comp-20714`), two undeclared-unit compartment comparisons and one external-model replacement
+//! (`comp-10501`). Thirty-three of the 90 are exercised by no corpus document and are pinned by a
+//! test that breaks exactly one rule per document, in `comp::validation` for the rules of this
+//! package and in `constants::package_value_rules` for the data types, so no enabled id is
 //! "wired on paper only".
 //!
 //! Four of the rules in the table above (`comp-20713`, `comp-20903`, `comp-21003` and

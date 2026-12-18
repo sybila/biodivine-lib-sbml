@@ -198,6 +198,30 @@ enum Unread {
     Url,
 }
 
+/// Whether the document of `root` declares a package whose content this crate does not read.
+///
+/// The composition rules of [`crate::comp::validation`] ask this before they resolve a reference:
+/// an identifier they cannot see may name an object of the unmodelled package, so "names nothing"
+/// is not a fact the crate can establish about a document that uses one (task brief 3.4). The
+/// lint itself reports the declaration; this predicate is the same question, answered for a check
+/// that needs a yes or no.
+///
+/// # Errors
+///
+/// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of the
+/// current thread has fired; the walk accounts for one step per element.
+pub(crate) fn declares_unmodelled_package(
+    root: &XmlElement,
+    check: &mut CancellationCheck,
+) -> SbmlResult<bool> {
+    if !root_is_published_sbml_root(root) {
+        return Ok(false);
+    }
+    let mut packages: BTreeMap<String, (String, Unread)> = BTreeMap::new();
+    collect_unmodelled_packages(root, &mut packages, check)?;
+    Ok(!packages.is_empty())
+}
+
 /// Collects the untyped package namespaces that `element` and its descendants declare, as a map
 /// from the namespace URI to the package's conventional name.
 ///

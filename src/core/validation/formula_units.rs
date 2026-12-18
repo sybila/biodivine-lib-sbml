@@ -410,7 +410,7 @@ struct SpeciesUnits {
 }
 
 /// The units of one model's identifiers, built once per model per validation call.
-struct ModelUnits {
+pub(crate) struct ModelUnits {
     resolver: UnitResolver,
     level_version: LevelVersion,
     /// The unit of the model's time, when `timeUnits` is written and resolves.
@@ -452,7 +452,8 @@ struct ModelUnits {
 }
 
 impl ModelUnits {
-    fn collect(model: &Model, level_version: LevelVersion) -> ModelUnits {
+    /// The unit facts of one model, built once per model per validation call (brief 3.3).
+    pub(crate) fn collect(model: &Model, level_version: LevelVersion) -> ModelUnits {
         let resolver = UnitResolver::of_model(model);
         let written = |property: &OptionalSbmlProperty<'_, SId>| -> Option<String> {
             match XmlProperty::get_checked(property) {
@@ -736,6 +737,49 @@ impl ModelUnits {
             return ResolvedUnit::Known(CanonicalUnit::dimensionless());
         }
         self.extent_per_time.clone()
+    }
+
+    /// The unit `element` carries as an object of this model, for `comp-10501` of the comp
+    /// package: the composition pass reads one element at a time, by its element rather than by
+    /// the identifier it names.
+    ///
+    /// The classes are the ones the package's prose names as elements with defined units: a
+    /// compartment (its size, with the `spatialDimensions` and model-attribute inheritance), a
+    /// species (its quantity: its substance, over the size of its compartment when it reads as a
+    /// concentration), a parameter (its written `units`) and a reaction (extent per time, when
+    /// both model attributes resolve). Every other class - a species reference, a local parameter,
+    /// a rule, a comp object - carries no unit of its own here, and the rule compares nothing for
+    /// it (brief 3.4); a parameter without a written `units` is undeclared, and unknown never
+    /// reports. The species-reference answer of [`Self::identifier_unit`] is a formula reading
+    /// (the stoichiometry is dimensionless in a formula) and is not this rule's: the prose gives a
+    /// species reference no defined units to compare.
+    pub(crate) fn element_unit(&self, element: &XmlElement) -> ResolvedUnit {
+        let id = element.attributes().into_iter().find_map(|(name, value)| {
+            (name.local_name_str() == "id" && name.namespace().is_none())
+                .then(|| value.as_str().to_string())
+        });
+        let Some(id) = id else {
+            return ResolvedUnit::Unknown;
+        };
+        match element.tag_name().as_str() {
+            "compartment" => self
+                .compartments
+                .get(&id)
+                .cloned()
+                .unwrap_or(ResolvedUnit::Unknown),
+            "species" => self
+                .species
+                .get(&id)
+                .map(|entry| entry.quantity.clone())
+                .unwrap_or(ResolvedUnit::Unknown),
+            "parameter" => self
+                .parameters
+                .get(&id)
+                .cloned()
+                .unwrap_or(ResolvedUnit::Unknown),
+            "reaction" if self.reactions.contains(&id) => self.extent_per_time.clone(),
+            _ => ResolvedUnit::Unknown,
+        }
     }
 }
 
