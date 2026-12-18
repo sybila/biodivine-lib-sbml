@@ -102,10 +102,14 @@ GAPS = {
     "attributes each class requires, the data type of every attribute the package defines (reported "
     "under the package's own ids), the content model of every class (the child a class permits, the "
     "child it permits at most once and the container it must not leave empty), the single target "
-    "each pointing class must name, and the resolution of a submodel's `comp:modelRef`. The rest are "
-    "not checked: three data-type rules are about values no XML document can violate (`xs:string` "
-    "and `xs:anyURI`), one rule is commented out in the released appendix, and the flattening rules "
-    "need a composed model rather than a document.",
+    "each pointing class must name, the resolution of a submodel's `comp:modelRef`, the identifier "
+    "namespaces of the package and of the core, the cycles of submodel references, the objects a "
+    "reference names in the model that contains it, the `anyURI` syntax of `comp:source` and the "
+    "deprecated `sbaseRef` spelling. The rest are not checked: two data-type rules are about values "
+    "no XML document can violate (`xs:string`), one rule is commented out in the released appendix, "
+    "five rules are withdrawn or recorded as duplicates, two are about the declaration of the "
+    "namespace itself, four read a second document the crate never opens, one compares the units of "
+    "a replacement, and the twelve flattening rules need a composed model rather than a document.",
     ("3", "2", "comp"): "See the Level 3 Version 1 note: the crate's tables for the package describe "
     "Version 1, and this checkout ships no Version 2 schema to extend them from.",
     ("3", "1", "distrib"): "The package has a typed module (`src/distrib`), and the rules this crate "
