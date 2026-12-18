@@ -674,45 +674,13 @@ RULES: list[Rule] = [
         lambda item: item.impl_trait.startswith("@biodivine"),
     ),
     Rule(
-        "infix-formula",
-        "the `math::infix` formula text surface",
-        "not bound",
-        "-",
-        "The printer and the parser of the libSBML Level 3 formula subset (workbench spec "
-        "section 6.1, task B1). The WASM side owns this surface (task A3 has landed): "
-        "`biodivine-lib-sbml-wasm-sys/src/math.rs` hand-writes the bridge `MathNode.toInfix` / "
-        "`MathNode.parseInfix` — a hand-written special class, as spec sections 5.2 and 5.3 "
-        "allow — calling `infix::print` / `infix::parse` directly; its contract is that crate's "
-        "`BINDINGS.md`. The items stay not bound in Python: binding `parse` would need the "
-        "`Document` handle plumbing of the constructor family and a shape for "
-        "`Result<MathNode, Vec<InfixError>>` in `gen_wrappers.py`, and binding `print` one for "
-        "`PrintedFormula`, and no Python consumer exists yet. No capability is lost for a Python "
-        "caller today: the typed tree (`MathNode`) is bound, and the text form is an editor "
-        "convenience the WASM layer owns.",
-        lambda item: item.path == "math::infix"
-        or item.path.startswith("math::infix::"),
-    ),
-    Rule(
-        "sid-references",
-        "the identifier-reference surface (`references`)",
-        "not bound",
-        "-",
-        "The static reference table, the scan and the rename of identifier references (workbench "
-        "spec section 6.2, task B2). The WASM side owns this surface (task A4 has landed): "
-        "`biodivine-lib-sbml-wasm-sys/src/references.rs` hand-writes the bridge "
-        "`SbmlDocument.referencesTo` / `referencesToMetaid` / `renameSid` / `renameMetaid` — a "
-        "hand-written special class, as spec sections 5.2 and 5.3 allow — calling "
-        "`references_to` / `references_to_metaid` / `rename_sid` / `rename_metaid` directly, and "
-        "the WASM manifest reads the table through `references::find_entry` at run time for its "
-        "`refTargets`; its contract is that crate's `BINDINGS.md`. The items stay not bound in "
-        "Python: no Python consumer exists, and binding the table's row types and the rename's "
-        "error enum would need `gen_wrappers.py` shapes this change set does not add. No "
-        "capability is lost for a Python caller today: the typed model and the validation report "
-        "are bound, and a Python caller can resolve a reference with the document's own lookup "
-        "(`SbmlUtils::find_element_by_attribute` family) while the table stays the WASM layer's "
-        "statement of what each reference attribute may name.",
-        lambda item: item.path == "references"
-        or item.path.startswith("references::"),
+        "editing",
+        "the formula and identifier editing API",
+        "bound",
+        "functions and value classes in biodivine.sbml",
+        "The native editing bridge delegates to Rust; biodivine-py presents result records "
+        "and structured errors as Python values.",
+        lambda item: item.path in EDITING_NAMES and not item.impl_trait,
     ),
     Rule(
         "document",
@@ -1267,29 +1235,11 @@ RULES: list[Rule] = [
         lambda item: item.kind == "enum",
     ),
     Rule(
-        "rule-package",
-        "the package statement of a rule descriptor (`RuleDescriptor::package`)",
-        "not bound",
-        "-",
-        "The package a rule belongs to (workbench spec section 6.3, task B3): `Some(\"core\")` for "
-        "the core rules, the package prefix for the rules of a package, `None` for a library lint, "
-        "which belongs to no package. The WASM side consumes it: "
-        "`biodivine-lib-sbml-wasm-sys/src/validation.rs` reads the field for "
-        "`SbmlIssue.rulePackage()` / `RuleInfo.rulePackage()` — the hand-written special classes of "
-        "spec section 5.3 — so the workbench groups issues and the rule table by the table's own "
-        "statement instead of deriving a package from the rule id's spelling. The item stays not "
-        "bound in Python: no Python consumer exists, and the four sibling fields keep the `field` "
-        "rule's row; binding this one later is the same attribute those already are.",
-        lambda item: item.kind == "structfield"
-        and item.owner == "RuleDescriptor"
-        and item.path.endswith("::package"),
-    ),
-    Rule(
         "field",
         "a public field",
         "bound",
         "attribute of the class",
-        "A public field of a value type (`RuleDescriptor::id`, `::kind`, `::severity`, `::summary`); "
+        "A public field of a value type (`RuleDescriptor::id`, `::kind`, `::package`, `::severity`, `::summary`); "
         "Python reads it as an attribute of the instance.",
         lambda item: item.kind == "structfield",
     ),
@@ -1324,6 +1274,36 @@ def screaming_snake(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).upper()
 
 
+# Keep the hand-written entry points and record members explicit. A new Rust editing item must
+# receive its own mapping before the public-surface check can classify it as part of this API.
+EDITING_NAMES = {
+    "math::infix::parse": "parse_infix",
+    "math::infix::print": "print_infix",
+    "math::infix::OPAQUE_MARKER": "OPAQUE_MARKER",
+    "references::scan::references_to": "references_to",
+    "references::scan::references_to_metaid": "references_to_metaid",
+    "references::rename::rename_sid": "rename_sid",
+    "references::rename::rename_metaid": "rename_metaid",
+    "references::table::find_entry": "find_entry",
+    "references::table::REFERENCE_TABLE": "REFERENCE_TABLE",
+}
+for _path, _name, _members in (
+    ("math::infix::InfixError", "InfixDiagnostic", ("start", "end", "message")),
+    ("math::infix::PrintedFormula", "PrintedFormula", ("text", "is_losslessly_editable")),
+    ("references::scan::ReferenceSite", "ReferenceSite", ("element", "attribute", "namespace", "kind", "value")),
+    ("references::scan::ReferenceSiteKind", "ReferenceSiteKind", ("Attribute", "MathIdentifier")),
+    ("references::rename::RenameSite", "RenameSite", ("element", "attribute", "kind", "old", "new", "rewritten")),
+    ("references::rename::RenameSiteKind", "RenameSiteKind", ("Declaration", "Attribute", "MathIdentifier")),
+    ("references::rename::RenameError", "RenameError", ("InvalidNewId", "AlreadyTaken", "Unknown")),
+    ("references::table::ReferenceEntry", "ReferenceEntry", ("class", "class_package", "attribute", "attribute_package", "targets", "target_package", "kind", "rewritten", "basis")),
+    ("references::table::ReferenceKind", "ReferenceKind", ("SId", "MetaId", "UnitSId")),
+    ("references::table::ReferenceBasis", "ReferenceBasis", ("Checked", "SpecRule", "SpecRequirement")),
+):
+    EDITING_NAMES[_path] = _name
+    for _member in _members:
+        EDITING_NAMES[f"{_path}::{_member}"] = f"{_name}.{_member}"
+
+
 def owner_name(item: Item) -> str:
     """The type an item is a member of, as it appears in the Python class name."""
     return item.path.rpartition("::")[0].rpartition("::")[2]
@@ -1333,6 +1313,17 @@ def python_for(item: Item) -> str:
     """The concrete Python name (or names) an item is bound to."""
     name = item.path.rpartition("::")[2]
     rule = item.rule
+    if rule == "editing":
+        name = EDITING_NAMES[item.path]
+        if item.kind == "variant":
+            if item.owner == "RenameError":
+                return "RenameError.reason"
+            if item.owner == "ReferenceKind":
+                member = name.rsplit(".", 1)[1]
+                variant = {"SId": "SID", "MetaId": "METAID", "UnitSId": "UNIT_SID"}[member]
+                return f"ReferenceKind.{variant}"
+            return name.rsplit(".", 1)[0] + "." + screaming_snake(name.rsplit(".", 1)[1])
+        return "ReferenceEntry.class_name" if name == "ReferenceEntry.class" else name
     if item.kind in {"struct", "enum", "trait", "type"} and rule != "foreign":
         return name
     if rule == "foreign":
@@ -1379,6 +1370,7 @@ BOUND_TYPES: set[str] = set()
 #: bound only when its owner is one of these: a re-exported type, a view struct, the element newtype
 #: and the list container have no class of their own, so their members inherit their status.
 MEMBER_OWNER_RULES = {
+    "editing",
     "wrapper-type",
     "document",
     "math-node-type",

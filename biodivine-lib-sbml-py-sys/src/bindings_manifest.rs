@@ -147,6 +147,15 @@ const HAND_WRITTEN_CLASSES: &[(&str, &str)] = &[
 /// reason it is there. The census accounts for every one of them, so a module-level name nobody
 /// declared reddens the test.
 const MODULE_NAMES: &[(&str, &str)] = &[
+    ("OPAQUE_MARKER", "formula and reference editing API"),
+    ("REFERENCE_TABLE", "formula and reference editing API"),
+    ("parse_infix", "formula and reference editing API"),
+    ("print_infix", "formula and reference editing API"),
+    ("find_entry", "formula and reference editing API"),
+    ("references_to", "formula and reference editing API"),
+    ("references_to_metaid", "formula and reference editing API"),
+    ("rename_sid", "formula and reference editing API"),
+    ("rename_metaid", "formula and reference editing API"),
     ("__version__", "the version of the library this crate wraps"),
     (
         "MAX_DOCUMENT_DEPTH",
