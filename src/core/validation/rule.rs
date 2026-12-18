@@ -1,6 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::SbmlValidable;
+use crate::core::validation::{reference_rules, SbmlValidable};
 use crate::core::{AbstractRule, MetaId, Rule, RuleTypes, SId};
 use crate::xml::{OptionalXmlChild, XmlList, XmlProperty, XmlWrapper};
 use crate::SbmlIssue;
@@ -17,6 +17,19 @@ impl SbmlValidable for AbstractRule {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rules 20901 to 20904: the variable of an assignment or a rate rule must name a
+        // variable-target object of the model, and that object must not be constant.
+        crate::validation::with_model_index_of(self.xml_element(), |index| {
+            match self.clone().cast() {
+                RuleTypes::Assignment(rule) => {
+                    reference_rules::apply_rule_20901_and_20903(&rule, index, issues);
+                }
+                RuleTypes::Rate(rule) => {
+                    reference_rules::apply_rule_20902_and_20904(&rule, index, issues);
+                }
+                _ => {}
+            }
+        });
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
         }

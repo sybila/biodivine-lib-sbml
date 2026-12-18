@@ -415,4 +415,14 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         reason: "The document's first `<qualitativeSpecies>` has no `id` (the defect the document is about), so the function term's `<ci>A</ci>` names an identifier that no class of the model defines, which rule 10215 forbids. The expectation file lists `qual-20303` only.",
         documents: &["qual-20303/qual-20303-fail-01-03-sev2-l3v1.xml"],
     },
+    KnownDifferenceGroup {
+        rule: "21111",
+        direction: DifferenceDirection::Reported,
+        reason: "The reaction of each of these Spatial-package documents references the species `id_10`, and the model defines only `species_1`: the `<speciesReference>` names no existing Species, which L3 rule 21111 forbids, so the crate reports the rule. The expectation files list the Spatial rule the document is about only, and libSBML is silent about 21111 on all three - a structurally identical document without the Spatial content is reported under 21111 by libSBML, so its silence is bound to the Spatial package content and not to the dangling reference. The specification text states the rule and decides (task document section 5).",
+        documents: &[
+            "spatial-20601/spatial-20601-fail-01-01-sev2-l3v1.xml",
+            "spatial-20601/spatial-20601-fail-01-02-sev2-l3v1.xml",
+            "spatial-20602/spatial-20602-fail-01-01-sev2-l3v1.xml",
+        ],
+    },
 ];

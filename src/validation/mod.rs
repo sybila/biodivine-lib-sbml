@@ -113,6 +113,7 @@ use crate::xml::XmlElement;
 mod identifier_union;
 mod issue;
 mod model_index;
+mod package_namespace_declarations;
 mod package_rules;
 mod partially_checked_level;
 mod profile;
@@ -128,6 +129,7 @@ pub use profile::{RuleCategory, ValidationProfile};
 
 pub(crate) use identifier_union::{identifier_union_conflicts, IdentifierUnion};
 pub(crate) use model_index::{register_for_walk, with_model_index_of, ModelIndex, ObjectClass};
+pub(crate) use package_namespace_declarations::validate_package_namespace_declarations;
 pub(crate) use package_rules::validate_package_rules;
 pub(crate) use partially_checked_level::validate_partially_checked_level;
 pub(crate) use references::{check_reference, check_reference_with_message};

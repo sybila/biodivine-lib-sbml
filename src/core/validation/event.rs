@@ -1,6 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
-use crate::core::validation::{validate_list_of_objects, SbmlValidable};
+use crate::core::validation::{reference_rules, validate_list_of_objects, SbmlValidable};
 use crate::core::{Delay, Event, EventAssignment, MetaId, Model, Priority, SId, Trigger};
 use crate::xml::{OptionalXmlChild, XmlList, XmlProperty, XmlWrapper};
 use crate::SbmlIssue;
@@ -167,6 +167,11 @@ impl SbmlValidable for EventAssignment {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rules 21211 and 21212: the variable must name a variable-target object of the model,
+        // and that object must not be constant.
+        crate::validation::with_model_index_of(self.xml_element(), |index| {
+            reference_rules::apply_rule_21211_and_21212(self, index, issues);
+        });
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
         }

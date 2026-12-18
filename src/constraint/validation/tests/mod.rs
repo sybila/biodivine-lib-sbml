@@ -32,18 +32,25 @@ pub(super) fn example_fbc_with(edits: &[(&str, &str)]) -> String {
 }
 
 /// The rules each fixture reports, in the order of the report.
+///
+/// The minimal models of these fixtures carry initial assignments whose symbols (`mu_H`,
+/// `delta_M`) name no compartment, species, parameter or species reference of the model, so rule
+/// 20801 reports them before the rule each fixture is about (and `test_fbc_20710` assigns to the
+/// parameter `LB_R1`, which exists, so only `mu_H` is reported). libSBML is silent about the
+/// dangling symbols; the specification text states the rule and decides (task document section
+/// 5). The fixture documents are verbatim copies; only the expected lists state the new reports.
 #[test]
 fn every_fixture_reports_exactly_its_rules() {
     for (name, expected) in [
         ("strict_model", &["fbc-20716"][..]),
-        ("test_fbc_20705", &["fbc-20705"][..]),
-        ("test_fbc_20707", &["fbc-20707"][..]),
-        ("test_fbc_20708", &["fbc-20708"][..]),
-        ("test_fbc_20709", &["fbc-20709"][..]),
-        ("test_fbc_20710", &["fbc-20710"][..]),
-        ("test_fbc_20711", &["fbc-20711"][..]),
-        ("test_fbc_20712", &["fbc-20712"][..]),
-        ("test_fbc_20713", &["fbc-20713"][..]),
+        ("test_fbc_20705", &["20801", "20801", "fbc-20705"][..]),
+        ("test_fbc_20707", &["20801", "20801", "fbc-20707"][..]),
+        ("test_fbc_20708", &["20801", "20801", "fbc-20708"][..]),
+        ("test_fbc_20709", &["20801", "20801", "fbc-20709"][..]),
+        ("test_fbc_20710", &["20801", "fbc-20710"][..]),
+        ("test_fbc_20711", &["20801", "20801", "fbc-20711"][..]),
+        ("test_fbc_20712", &["20801", "20801", "fbc-20712"][..]),
+        ("test_fbc_20713", &["20801", "20801", "fbc-20713"][..]),
     ] {
         let path = format!("test-inputs/test-fbc/{name}.xml");
         let issues = Sbml::read_path(&path).unwrap().validate().unwrap();
