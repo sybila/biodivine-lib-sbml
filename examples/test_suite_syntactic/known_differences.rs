@@ -603,7 +603,7 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
     KnownDifferenceGroup {
         rule: "10513",
         direction: DifferenceDirection::Missed,
-        reason: "The assignment rule of this document names the parameter `param1`, which carries a `comp:replacedBy` pointing at `param2` of the model definition `Mod1`: the reference implementation resolves the replacement and compares the right-hand side with `param2`'s units (metre per second), while this crate reads the written `units` of the parameter it names (metre) and finds them consistent. Resolving a pointing object is the composition machinery the W8 stage owns; until it lands the check stays on the written attributes (task brief 3.4).",
+        reason: "The assignment rule of this document names the parameter `param1`, which carries a `comp:replacedBy` pointing at `param2` of the model definition `Mod1`: the reference implementation resolves the replacement and compares the right-hand side with `param2`'s units (metre per second), while this crate reads the written `units` of the parameter it names (metre) and finds them consistent. The resolver that resolves such a reference landed with W8 for the comp package's own rules - `comp-10501` reports this document - and the core `105xx` family still reads the written attributes; consuming the resolver there is a candidate for a later stage (task brief 3.4).",
         documents: &["comp-10501/comp-10501-fail-01-10-sev1-l3v1.xml"],
     },
     KnownDifferenceGroup {
@@ -644,5 +644,45 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "99508/99508-fail-01-05-99505-sev1-l3v1.xml",
             "99508/99508-fail-01-10-99505-sev1-l3v2.xml",
         ],
+    },
+    KnownDifferenceGroup {
+        rule: "comp-20704",
+        direction: DifferenceDirection::Reported,
+        reason: "The `<port>` of these documents names a metaid no element of the model it resolves in carries, and the text requires the report. The reference implementation reports the document's first comp error (`comp-20701`, `comp-21002`) and checks no comp rule after it - the stop-after-error artifact recorded since W2.2, confirmed by the suppression experiments of 2026-10 (fixing the first error makes the reference implementation report this one); the crate reports every dangling reference it can establish.",
+        documents: &[
+            "comp-20701/comp-20701-fail-01-02-sev2-l3v1.xml",
+            "comp-21002/comp-21002-fail-01-01-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "comp-20702",
+        direction: DifferenceDirection::Reported,
+        reason: "The `comp:idRef` of these documents names no object of the SId namespace of the model the reference resolves in, and the text requires the report. The reference implementation reports the document's first comp error (`comp-10301`, `comp-10303`, `comp-20704`) and checks no comp rule after it - the stop-after-error artifact recorded since W2.2, confirmed by the suppression experiments of 2026-10; the crate reports every dangling reference it can establish.",
+        documents: &[
+            "comp-20704/comp-20704-fail-01-05-sev2-l3v1.xml",
+            "comp-10301/comp-10301-fail-01-02-sev2-l3v1.xml",
+            "comp-10303/comp-10303-fail-01-01-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "comp-20714",
+        direction: DifferenceDirection::Reported,
+        reason: "The submodel holds two `listOfDeletions` - the `comp-20603` violation the expectation file lists - and each holds one deletion naming the same rate rule by metaid: two deletions reference one object, which rule `comp-20714` states as referenced by a single one. The reference implementation reports nothing here: it stops after the content-model error, or does not instantiate the second list (the two deletions in one valid list are reported by it - the experiment N of 2026-10). The crate reads the document it was given.",
+        documents: &["comp-20603/comp-20603-fail-01-01-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "comp-10501",
+        direction: DifferenceDirection::Missed,
+        reason: "Both compartments of these documents write no `units`, and their models name no `volumeUnits`/`areaUnits` to inherit, so no unit is established on either side and the crate stays silent: the rule compares the units of the replaced element with the units of the replacement, and undeclared units are nothing to compare (task brief 3.4). The reference implementation reports the spatialDimensions mismatch of the two undeclared compartments ('although the Compartment ... has no units declared it has spatialDimensions of 3 which is inconsistent with ...'); the text gives no units to compare.",
+        documents: &[
+            "comp-10501/comp-10501-fail-01-03-sev1-l3v1.xml",
+            "comp-10501/comp-10501-fail-01-07-sev1-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "comp-10501",
+        direction: DifferenceDirection::Missed,
+        reason: "The replacement of this document resolves through a `<comp:externalModelDefinition>`: the compartment the replaced element names lives in the model file the `comp:source` attribute references, and the crate does no file access, so there is nothing to compare (task brief 3.4; external documents are the S2 stage). The expectation file, produced by a reference implementation that resolves the file, lists comp-10501.",
+        documents: &["comp-10501/comp-10501-fail-01-12-sev1-l3v1.xml"],
     },
 ];
