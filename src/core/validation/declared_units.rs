@@ -127,7 +127,7 @@ use crate::{SbmlIssue, SbmlResult};
 
 /// The answer of one attribute value against one rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Verdict {
+pub(crate) enum Verdict {
     /// The value names what the rule admits.
     Compliant,
     /// The value names something the rule does not admit: report.
@@ -783,6 +783,97 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
     }
 }
 
+/// The Level 2 verdict of one unit-attribute value against a list of dimension targets: the
+/// `spatialSizeUnits` rules (`20605` to `20607`) and the event `timeUnits` rule (`21204`).
+///
+/// The shape is [`l2_verdict`]'s with the differences the suite's documents pin for this family,
+/// whose texts state the admitted values closed:
+///
+///   * a value that names neither a token the version admits, nor one of the five predefined role
+///     identifiers, nor a definition of the model is a violation - the suite's `21204-fail-01-01`
+///     and `-03` over `parsec`, and the W9.4 experiment over a dangling `spatialSizeUnits`,
+///     report. (The declared-unit family answers a dangling value `Unknown` at Version 5, where
+///     `10313` states the shape; these rules are stated at Versions 1 and 2 alone, where no rule
+///     of that number exists, so there is no shape for another rule to own.)
+///   * a definition with no `listOfUnits` child at all is a violation: a definition that carries
+///     no unit derives nothing, and the suite's `21204-fail-01-02` and `-04` over an empty
+///     `minutes` report.
+///   * a `listOfUnits` that is present but empty stays `Unknown`: rule `20409` reports that
+///     shape (task brief 3.5, and the suite's `20409` documents carry it).
+///
+/// A definition whose `kind` the version does not admit, or whose attributes are malformed, stays
+/// `Unknown` as in [`l2_verdict`] (the structural layer reports those shapes), and a value that
+/// is not even an identifier stays `Unknown` (rule `10311` states that shape).
+pub(crate) fn l2_attribute_verdict(
+    resolver: &UnitResolver,
+    value: &str,
+    targets: &[(&'static str, f64)],
+) -> Verdict {
+    if resolver.admits_token(value) {
+        return match resolver.resolve_unit_string(value) {
+            ResolvedUnit::Known(unit) => dimension_verdict(&unit, resolver, targets),
+            ResolvedUnit::Unknown => Verdict::Unknown,
+        };
+    }
+    if let Some(unit) = l2_role_identifier_unit(resolver, value) {
+        return dimension_verdict(&unit, resolver, targets);
+    }
+    let Ok(sid) = SId::try_from(value) else {
+        // Not even an identifier: rule 10311 states that shape at every version that states it,
+        // and this family stays silent on it (brief 3.5).
+        return Verdict::Unknown;
+    };
+    let Some(definition) = resolver.definition(&sid) else {
+        // The text states the admitted values closed, and a value that names no definition is
+        // none of them.
+        return Verdict::Violation;
+    };
+    match definition.units().get() {
+        // No listOfUnits child at all: the definition carries no unit and derives nothing.
+        None => Verdict::Violation,
+        Some(list) if list.is_empty() => {
+            // Present but empty: rule 20409 reports that shape.
+            Verdict::Unknown
+        }
+        Some(list) => {
+            for unit in list.iter() {
+                if unit_kind_unadmitted(resolver, &unit) {
+                    return Verdict::Unknown;
+                }
+            }
+            match resolver.resolve_unit_string(value) {
+                ResolvedUnit::Known(unit) => dimension_verdict(&unit, resolver, targets),
+                ResolvedUnit::Unknown => Verdict::Unknown,
+            }
+        }
+    }
+}
+
+/// One resolved unit against the rule's dimension targets: dimensionless is admitted whatever
+/// the rule's text says of it (every text of this family admits it), and so is a unit with the
+/// dimensions of one of the targets raised to their exponent.
+fn dimension_verdict(
+    unit: &CanonicalUnit,
+    resolver: &UnitResolver,
+    targets: &[(&'static str, f64)],
+) -> Verdict {
+    if unit.is_dimensionless() {
+        return Verdict::Compliant;
+    }
+    for (token, exponent) in targets {
+        let admitted = resolver
+            .resolve_unit_string(token)
+            .known()
+            .and_then(|base| base.pow(*exponent));
+        if let Some(target) = admitted {
+            if unit.dimensions_equal(&target) {
+                return Verdict::Compliant;
+            }
+        }
+    }
+    Verdict::Violation
+}
+
 /// The unit one of the five predefined role identifiers of Level 2 stands for: `length` is
 /// metre, `area` square metre, `volume` cubic metre (the predefined `volume` unit is the litre,
 /// which is dimensionally cubic metre and the rules of this family compare dimensions), `substance`
@@ -793,7 +884,10 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
 /// `literals` name the ones it admits bare, and the rest reach this table: what they may stand
 /// for is the rule's targets, and a value that is none of a token, a role identifier or a
 /// definition names nothing and stays silent (see [`l2_verdict`]).
-fn l2_role_identifier_unit(resolver: &UnitResolver, token: &str) -> Option<CanonicalUnit> {
+pub(crate) fn l2_role_identifier_unit(
+    resolver: &UnitResolver,
+    token: &str,
+) -> Option<CanonicalUnit> {
     let power = |name: &str, exponent: f64| -> Option<CanonicalUnit> {
         resolver
             .resolve_unit_string(name)
