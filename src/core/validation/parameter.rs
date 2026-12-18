@@ -95,8 +95,8 @@ fn apply_rule_20701(parameter: &Parameter, issues: &mut Vec<SbmlIssue>) {
         return;
     }
     let message = format!(
-        "The value of the 'units' attribute on the <parameter> ('{value}') is not a predefined \\
-         unit, the identifier of a <unitDefinition> in the model, or one of the base units in \\
+        "The value of the 'units' attribute on the <parameter> ('{value}') is not a predefined \
+         unit, the identifier of a <unitDefinition> in the model, or one of the base units in \
          SBML.",
         value = value.as_str()
     );
