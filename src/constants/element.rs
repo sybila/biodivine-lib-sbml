@@ -651,7 +651,7 @@ pub(crate) const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     //  `lowerFluxBound` and `upperFluxBound` are attributes of the *Flux Balance Constraints*
     //  package; the rows for them here spelled them without a prefix, so they could never match an
     //  attribute a document writes. The package's own value rules report a bad `fbc:lowerFluxBound`
-    //  (`fbc-20703`).
+    //  (`fbc-20703`) and a bad `fbc:upperFluxBound` (`fbc-20704`).
     "reaction" => &[("reversible", "boolean"), ("multi:isIntraSpeciesReaction", "boolean")],
     //  The `required_sid` rows are the *required* references of the core. Their accessors panic on a
     //  value that is not an `SId`, so the type check has to see it first; an optional reference
@@ -1896,7 +1896,7 @@ pub(crate) const ATTRIBUTE_RULES: &[ElementAttrRule] = &[
     ElementAttrRule { tag: "rateRule", exact: &[], prefixes: &[], default: Some("20909") },
     ElementAttrRule { tag: "algebraicRule", exact: &[], prefixes: &[], default: Some("20910") },
     ElementAttrRule { tag: "constraint", exact: &[], prefixes: &[], default: Some("21009") },
-    ElementAttrRule { tag: "reaction", exact: &[("lowerFluxBound", "fbc-20703")], prefixes: &[], default: Some("21110") },
+    ElementAttrRule { tag: "reaction", exact: &[("lowerFluxBound", "fbc-20703"), ("upperFluxBound", "fbc-20704")], prefixes: &[], default: Some("21110") },
     ElementAttrRule { tag: "listOfGroups", exact: &[], prefixes: &[], default: Some("groups-20204") },
     ElementAttrRule { tag: "group", exact: &[("groups:kind", "groups-20303")], prefixes: &[], default: Some("groups-20301") },
     ElementAttrRule { tag: "listOfMembers", exact: &[], prefixes: &[], default: Some("groups-20309") },

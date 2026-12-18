@@ -167,7 +167,7 @@ specification versions and which rules the project compares against the SBML tes
 | Hierarchical Model Composition | Submodels, ports and replacements | `comp`: 77 of its 101 rules |
 | Distributions | Uncertainty and probability distributions | `distrib`: 46 of its 52 rules |
 | Dynamic Structures (draft) | Event targets and spatial components | `dyn`: 24 of its 50 rules |
-| Flux Balance Constraints (FBC) | Flux bounds, objectives and gene associations | `constraint`: 56 of its 109 rules |
+| Flux Balance Constraints (FBC) | Flux bounds, objectives and gene associations | `constraint`: 73 of its 109 rules |
 | Groups | Collections of related model components | `groups`: 26 of its 32 rules |
 | Layout | Positions and shapes in a model diagram | `layout`: 125 of its 145 rules |
 | Multistate, Multicomponent and Multicompartment Species | Molecular components and their possible states | `multi`: 147 of its 151 rules |
