@@ -281,6 +281,33 @@ fn validate_fbc_elements(
             }
         }
     }
+    // Rule fbc-20650: "If the `fbc:reaction2` attribute of a `FluxObjective` object is defined,
+    // its `fbc:variableType` attribute must have the value `quadratic`." (`apdx-validation.tex`,
+    // rule `fbc-20650`; the entry cites the Version 2 sources.)
+    //
+    // The rule reads two attributes of one element and no object of the model, so a row of the
+    // value-rule table - one attribute per row - cannot state it, and it sits beside `fbc-20608`,
+    // the other rule that asks more than one attribute. A `fbc:variableType` the document does not
+    // write is left to the rules that state the attribute's presence and syntax (`fbc-20603`,
+    // `fbc-20609`): one mistake, one report. The version the reference implementation admits the
+    // two attributes in is Version 3 alone - it reports Version 1 and Version 2 documents that
+    // write either as `fbc-20603` - but the crate's `fbc-20603` row permits both in every version
+    // (the union the row documents), so the rule applies wherever a document writes the two
+    // attributes, and the suite has no document for it.
+    if is_fbc
+        && element.tag_name() == "fluxObjective"
+        && fbc_attribute(element, "reaction2").is_some()
+        && fbc_attribute(element, "variableType").is_some_and(|variable_type| {
+            !variable_type.trim().eq_ignore_ascii_case("quadratic")
+        })
+    {
+        issues.push(SbmlIssue::new(
+            FBC_20650,
+            element,
+            "The <fluxObjective> object defines the attribute 'fbc:reaction2', so \
+             its 'fbc:variableType' attribute must have the value 'quadratic'.",
+        ));
+    }
     if strict && is_fbc && element.tag_name() == "fluxObjective" {
         // The same conversion the `f64` property makes, which is what rule `fbc-20607` types.
         if let Some(coefficient) = fbc_attribute(element, "coefficient")
@@ -391,6 +418,11 @@ const FBC_20208: &str = "fbc-20208";
 /// reaction: the constructor of an issue resolves it against the crate's rule table, so the id is
 /// written where the rule is.
 const FBC_20606: &str = "fbc-20606";
+
+/// The id of the rule [`validate_fbc_elements`] reports for a `fbc:variableType` that is not
+/// `quadratic` under an `fbc:reaction2`: the constructor of an issue resolves it against the
+/// crate's rule table, so the id is written where the rule is.
+const FBC_20650: &str = "fbc-20650";
 
 /// ### Rule fbc-20201, the flux-bounds half
 ///

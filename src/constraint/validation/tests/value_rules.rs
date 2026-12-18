@@ -243,6 +243,63 @@ fn a_document_that_uses_the_package_must_carry_the_required_attribute() {
     assert!(!reported.contains("fbc-20101"), "{reported:?}");
 }
 
+/// `fbc-20650`: a flux objective that defines `fbc:reaction2` must set `fbc:variableType` to
+/// `quadratic`. The rule has no suite document; the four cases below are the partition the text
+/// and the two neighbouring rules make: the report is for a `fbc:variableType` the document writes
+/// and that is not `quadratic`, and the attribute's absence is `fbc-20603`'s and `fbc-20609`'s.
+#[test]
+fn a_quadratic_objective_requires_the_quadratic_variable_type() {
+    for version in FBC_NAMESPACE_URLS {
+        // reaction2 under a linear variableType: the violation, in every published version (the
+        // crate's `fbc-20603` row permits both attributes in every version, the union the row
+        // documents; the reference implementation admits them in Version 3 alone).
+        let reported = rules(
+            version,
+            "false",
+            Inject::clean().with(
+                |it| &mut it.flux_objective,
+                r#"fbc:reaction="r" fbc:reaction2="r" fbc:variableType="linear""#,
+            ),
+        );
+        assert!(reported.contains("fbc-20650"), "on {version}: {reported:?}");
+
+        // The value the rule requires reports nothing.
+        let reported = rules(
+            version,
+            "false",
+            Inject::clean().with(
+                |it| &mut it.flux_objective,
+                r#"fbc:reaction="r" fbc:reaction2="r" fbc:variableType="quadratic""#,
+            ),
+        );
+        assert!(!reported.contains("fbc-20650"), "on {version}: {reported:?}");
+
+        // No reaction2: the rule is not armed, and a linear variableType is the value `fbc-20609`
+        // admits.
+        let reported = rules(
+            version,
+            "false",
+            Inject::clean().with(
+                |it| &mut it.flux_objective,
+                r#"fbc:reaction="r" fbc:variableType="linear""#,
+            ),
+        );
+        assert!(!reported.contains("fbc-20650"), "on {version}: {reported:?}");
+
+        // reaction2 and no variableType: the absence is the attribute-set rule's and the syntax
+        // rule's business, and this one stays silent.
+        let reported = rules(
+            version,
+            "false",
+            Inject::clean().with(
+                |it| &mut it.flux_objective,
+                r#"fbc:reaction="r" fbc:reaction2="r""#,
+            ),
+        );
+        assert!(!reported.contains("fbc-20650"), "on {version}: {reported:?}");
+    }
+}
+
 /// `fbc-20804` is the `fbc:id` of the gene-product association: a malformed one is reported once,
 /// on the association, and the well-formed one the fixture writes reports nothing.
 #[test]
