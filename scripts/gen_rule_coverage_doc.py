@@ -105,11 +105,13 @@ GAPS = {
     "each pointing class must name, the resolution of a submodel's `comp:modelRef`, the identifier "
     "namespaces of the package and of the core, the cycles of submodel references, the objects a "
     "reference names in the model that contains it, the `anyURI` syntax of `comp:source` and the "
-    "deprecated `sbaseRef` spelling. The rest are not checked: two data-type rules are about values "
+    "deprecated `sbaseRef` spelling - and, with the resolver of the composition pass, what every "
+    "reference of the package names in the model it resolves in, what may reference an object and "
+    "how often, what a replacement must match in the element it replaces, and the units its "
+    "conversion factor has to connect. The rest are not checked: two data-type rules are about values "
     "no XML document can violate (`xs:string`), one rule is commented out in the released appendix, "
     "five rules are withdrawn or recorded as duplicates, two are about the declaration of the "
-    "namespace itself, four read a second document the crate never opens, one compares the units of "
-    "a replacement, and the twelve flattening rules need a composed model rather than a document.",
+    "namespace itself, and four read a second document the crate never opens.",
     ("3", "2", "comp"): "See the Level 3 Version 1 note: the crate's tables for the package describe "
     "Version 1, and this checkout ships no Version 2 schema to extend them from.",
     ("3", "1", "distrib"): "The package has a typed module (`src/distrib`), and the rules this crate "
