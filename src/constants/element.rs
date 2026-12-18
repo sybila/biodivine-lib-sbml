@@ -2892,16 +2892,35 @@ pub(crate) const PACKAGE_ATTRIBUTE_RULES: &[PackageAttributeRule] = &[
                   'layout:y' and may have the optional attributes 'layout:id' and 'layout:z'; no \
                   other attribute of the Layout namespace is permitted on it.",
     },
-    // Four Layout attribute-set rules are *not* rows of this table. `layout-21304` ("A BoundingBox
-    // object may have the optional attribute `layout:id`. No other attributes from the SBML Level 3
-    // Layout namespace are permitted"), `-21404` (no Layout attribute on a `Curve`), and the two
-    // curve segments (`-21504` for a `LineSegment`, `-21604` for a `CubicBezier`) are rules the
-    // crate has no `RuleDescriptor` for, so a row would panic on the first document that reached it;
-    // they belong to the change set that registers the id. `-21504` and `-21604` are unreachable for
-    // a second reason as well, because a curve segment's rules depend on its `xsi:type`. The
-    // ninth container, `layout-21405` for a `listOfCurveSegments`, *has* a descriptor and the same
-    // sentence as the eight above, but no corpus document writes a Layout attribute on one, so its
-    // row would be a statement the corpus cannot confirm; it is owed to the change set that can.
+    // The bounding box and the curve state their package half in one sentence each: a boundingBox
+    // may carry the optional `layout:id` and no other Layout attribute, and a curve carries no
+    // Layout attribute at all. The core half of both sentences (`metaid` and `sboTerm` only) is the
+    // element table's row, which grants those two and nothing else.
+    PackageAttributeRule {
+        id: "layout-21304",
+        element: "boundingBox",
+        package: NS_LAYOUT,
+        permitted: &["id"],
+        message: "A <boundingBox> object may have the optional attribute 'layout:id'; no other \
+                  attribute of the Layout namespace is permitted on it.",
+    },
+    PackageAttributeRule {
+        id: "layout-21404",
+        element: "curve",
+        package: NS_LAYOUT,
+        permitted: &[],
+        message: "No attribute of the Layout namespace is permitted on a <curve> object.",
+    },
+    // Two Layout attribute-set rules are *not* rows of this table: the curve segments, `-21504` for
+    // a `LineSegment` and `-21604` for a `CubicBezier`. They are unreachable here for a structural
+    // reason rather than a missing descriptor: a `<curveSegment>` is one element whose two shapes
+    // the `xsi:type` discriminator names, so the rule an attribute of one breaks depends on that
+    // discriminator, and a row of this table - which is keyed on the element name alone - would
+    // report one id for both shapes. The crate reports them from the curve-segment check that reads
+    // the discriminator (`crate::layout::validation::curve`). The ninth container, `layout-21405`
+    // for a `listOfCurveSegments`, *has* a descriptor and the same sentence as the eight container
+    // rows above, but no corpus document writes a Layout attribute on one, so its row would be a
+    // statement the corpus cannot confirm; it is owed to the change set that can.
     // FBC, section 3.3, rule `fbc-20205`: "A `<listOfFluxBounds>` object may have the optional
     // attributes 'metaid' and 'sboTerm' defined by SBML Level 3 Core. No other attributes from the
     // SBML Level 3 Core namespace or the Flux Balance Constraints namespace are permitted on a
@@ -4484,7 +4503,7 @@ mod tests {
     /// The table has the measured number of rows, so a row that is dropped fails a test instead of
     /// silently narrowing what the crate checks.
     ///
-    /// The count is 108 rows over 103 rules, because a class of the specification can be several
+    /// The count is 110 rows over 105 rules, because a class of the specification can be several
     /// element names: the two reference elements of the multi package (`speciesReference` and
     /// `modifierSpeciesReference`) share its one rule `multi-21701`, and the five `<point>`s of the
     /// Layout package (`position`, `start`, `end`, `basePoint1`, `basePoint2`) share `layout-21203`.
@@ -4493,7 +4512,7 @@ mod tests {
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             PACKAGE_ATTRIBUTE_RULES.len(),
-            108,
+            110,
             "A row was added to or dropped from the attribute-rule table."
         );
     }

@@ -1,3 +1,4 @@
+mod attribute_rules;
 mod bounding_box;
 mod curve;
 mod document;

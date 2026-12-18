@@ -88,13 +88,14 @@
 //!    glyphs, the layout, the five point names and the dimensions (`layout-20305`, `-20404`,
 //!    `-20504`, `-20604`, `-20704`, `-20804`, `-20904`, `-21004`, `-21104`, `-21203`, `-21703`) and
 //!    an empty one for nine of the ten list containers (`layout-20204`, `-20307`, `-20309`,
-//!    `-20311`, `-20313`, `-20316`, `-20711`, `-20811`, `-20813`). Four attribute-set rules have no
-//!    row because this crate registers no id for them (`layout-21304` for a `boundingBox`,
-//!    `-21404` for a `curve`, `-21504` and `-21604` for the two curve segments), and the tenth
-//!    container (`layout-21405`) has none because no corpus document writes an attribute on one;
-//!    so a stray `layout:id` on a `<boundingBox>` or a `layout:name` on a `<curve>` is reported by
-//!    no rule although the appendix forbids it. Those five are the `layout` attribute-set ids this
-//!    crate registers no id for ([rule coverage](crate::documentation::rule_coverage)).
+//!    `-20311`, `-20313`, `-20316`, `-20711`, `-20811`, `-20813`), and now one for a `boundingBox`
+//!    (`layout-21304`, which permits the optional `layout:id` and no other Layout attribute) and an
+//!    empty one for a `curve` (`layout-21404`). Two attribute-set rules have no row because their
+//!    id depends on the `xsi:type` discriminator rather than on the element name, which is all this
+//!    table is keyed on: `-21504` and `-21604` for the two curve segments. The tenth container
+//!    (`layout-21405`) has no row because no corpus document writes an attribute on one; a stray
+//!    Layout attribute there is reported by no rule although the appendix forbids it
+//!    ([rule coverage](crate::documentation::rule_coverage)).
 //!
 //! ## Where to read next
 //!

@@ -2,8 +2,8 @@
 //! whole model, which no check of one element can answer.
 //!
 //! Both rules are stated over more than one element, so they live here rather than in the typed
-//! walk: the identifier union ([`layout-10301`]) is a statement about every identifier of the
-//! model, and the root declaration ([`layout-20101`]) is about the `<sbml>` root, which the walk
+//! walk: the identifier union (`layout-10301`) is a statement about every identifier of the
+//! model, and the root declaration (`layout-20101`) is about the `<sbml>` root, which the walk
 //! over the package's own elements does not stand on.
 //!
 //! Called once per document from [`crate::validation::validate_package_rules`], next to the other
