@@ -121,6 +121,40 @@
 //! for them, so the exclusion holds trivially: no profile reports any of the seven until a
 //! future change implements the family.
 //!
+//! ## Recorded rules that are not emitted: the schema catch-all and the advisory exponent
+//!
+//! Two more core ids are `#` lines, adjudicated by the Level 2 stage of the rule-coverage
+//! programme (W9.2), for the reasons the comparison file's own convention asks for:
+//!
+//!  * **`10103`** - "An SBML XML document must conform to the XML Schema for the corresponding
+//!    SBML Level, Version and Release" (Level 2 Versions 3 to 5; the Level 3 specifications
+//!    state no rule of this number, although the suite carries Level 3 documents of it). The
+//!    rule is a catch-all over the whole schema, and the crate's design answers a schema
+//!    violation with the element-specific rule the violation actually breaks: the type check
+//!    maps every attribute, child and multiplicity fault it can establish to its own id
+//!    (`10102` and its derivatives, `10404`/`10805` for a duplicated `annotation`/`notes`, the
+//!    identifier rules for an empty one, …), and the module documentation of
+//!    `crate::core::validation::type_check` states that design. A parallel `10103` emission
+//!    would report the same fault twice under two ids, and the shapes the type check does not
+//!    model (the order of `annotation` and `notes`, a namespace declared below the root, a
+//!    second `model` element) are schema-order facts the DOM walk does not treat as rules at
+//!    any level. The suite's documents of the rule are already accounted for: the ones where
+//!    the crate reports an element-specific rule are known differences (the W9.1 adjudication,
+//!    whose reason names `10103` as "the XML-schema rule this crate does not implement"), and
+//!    the ones where it reports nothing carry an expectation the comparison set does not ask
+//!    for. Full schema conformance would need the schemas themselves in the crate, which is
+//!    outside the library's no-new-dependencies design.
+//!  * **`10502`** - "The use of non-integer exponents may result in incorrect units" (Level 2
+//!    Versions 2 to 4; the Version 5 appendix states no rule of this number). The sentence is
+//!    advisory - it names no prohibition, and the specification sources carry no prose around
+//!    it - the suite holds no document for it at any level, and the reference implementation
+//!    reports it on none tried (the W9.2 oracle experiments: a unit definition with a
+//!    non-integer exponent draws the reference implementation's own attribute-type rule, not
+//!    `10502`, and the decimal exponents of a formula are legal at every level the suite and
+//!    the reference implementation agree on - the W7.3 adjudication). A check would have to
+//!    invent its trigger and its severity, and a false report is worse than a missed one
+//!    (brief 3.4).
+//!
 //! # Examples
 //!
 //! A report is a list of issues, and the two kinds are visible on a document that has one of

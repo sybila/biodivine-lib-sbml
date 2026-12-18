@@ -78,12 +78,21 @@ for one, so a document that parses never shows a DOCTYPE in its tree; the invest
 `a_doctype_inside_notes_leaves_no_trace_in_the_tree` of `crate::core::validation::sbase`, whose
 documentation carries the record. Neither rule has a suite document at any level.
 
+Two further ids were adjudicated `#` lines by the Level 2 stage (W9.2), for the reasons the module
+documentation of `crate::validation` ("Recorded rules that are not emitted: the schema catch-all
+and the advisory exponent") carries in full: `10103` (conformance to the XML Schema - a catch-all
+the crate answers with the element-specific rule each violation actually breaks, by the design the
+type check's module documentation states; the suite's documents of it are known differences where
+the crate reports an element-specific rule and unasked-for expectations elsewhere) and `10502`
+("the use of non-integer exponents may result in incorrect units" - an advisory sentence with no
+prose around it, no suite document at any level, and a reference implementation that reports it on
+none tried).
+
 `10222` (the value of a `ci` element may not be the identifier of a Compartment with a
-`spatialDimensions` value of 0 - a Level 2 Version 5 rule with one suite document) is an adjudicated
-`#` line for the opposite reason: no check exists for it yet. The rule belongs to the Level 2 stages
-of the rule-coverage programme (W9), which add it with the check; until then the id has no descriptor
-in the rule table and no emission, and comparing it would ask the corpus for a rule the crate does
-not have. The line joins the comparison set as a bare id in the change set that lands the check.
+`spatialDimensions` value of 0 - a Level 2 Version 5 rule with one suite document) joined the
+comparison set as a bare id in W9.2, which landed the check: the formula walk reports every `ci`
+of every formula the object walk validates, the formula of a function definition excluded (its
+`ci`s are the lambda rules' document), and the report agrees with the suite's document.
 
 The ids that are emitted but not compared (the `partial` state) are the `layout` ids
 `layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
