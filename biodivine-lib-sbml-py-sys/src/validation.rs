@@ -488,6 +488,12 @@ impl PyRuleDescriptor {
         }
     }
 
+    /// The SBML package prefix, or None for a rule without a package.
+    #[getter]
+    fn package(&self) -> Option<&'static str> {
+        self.inner.package
+    }
+
     /// A one-line summary of what the rule requires.
     #[getter]
     fn summary(&self) -> &'static str {
