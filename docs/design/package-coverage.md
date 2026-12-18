@@ -151,7 +151,9 @@ describes rather than a document (twelve rules), the nine reference and shape ch
 object of the parent model by identifier (the same lookup `comp-20615` already runs), the
 identifier-uniqueness extension the core pass does not collect, the `comp-10101`/`comp-10102` pair
 about the declaration of the namespace itself (which the crate answers with the half of core rule
-10102 it can), or a consistency (`should`) rule the crate reports for no package. Version 2 (98 rules
+10102 it can), or a consistency (`should`) rule - the crate reports no consistency rule yet, and
+the category and profile mechanism the consistency rules will be filtered by is `D24` of the
+design decisions. Version 2 (98 rules
 of its own in the matrix, three of them new) has no schema in this checkout. Read
 [`crate::comp`](crate::comp) next.
 
@@ -279,8 +281,8 @@ exists, this is a small addition to `src/constraint` rather than a new module.
 
 Typed: `src/groups`, all four elements (the two classes, their two list containers). The table above
 counts its rules; the six that are not reported are the
-namespace-declaration pair, three whose value is `xs:string`, and one consistency rule (the crate does
-not report consistency rules at all). Read [`crate::groups`](crate::groups) next.
+namespace-declaration pair, three whose value is `xs:string`, and one consistency rule (the crate
+reports no consistency rule yet). Read [`crate::groups`](crate::groups) next.
 
 ## Package: layout
 
@@ -334,7 +336,7 @@ Models one is `qual-20303`, and the same pair exists for a `transition` (`qual-2
 (`qual-20701`/`-20703`) and a `functionTerm` (`qual-20801`/`-20803`). The 14
 that are not reported are, in decreasing size, the four `xs:string` value rules of `qual:name` that no
 XML text can violate,
-the three consistency rules the crate does not report for any package (`qual-10201`, `qual-10202`
+the three consistency rules the crate does not report (`qual-10201`, `qual-10202`
 about a function term's formula, `qual-20311` about assignment-level outputs), the
 `qual-20101`/`qual-20102`/`qual-20103` trio about `qual:required` on the `<sbml>` root, the two
 rules that need the logical model the transitions define (`qual-20413`, `qual-20414`, the level

@@ -7,7 +7,10 @@
 //! compares `issue.severity == SbmlIssueSeverity.ERROR` rather than a magic string.
 
 use biodivine_lib_sbml::xml::XmlElement;
-use biodivine_lib_sbml::{RuleDescriptor, RuleKind, RuleSet, SbmlIssue, SbmlIssueSeverity};
+use biodivine_lib_sbml::{
+    RuleCategory, RuleDescriptor, RuleKind, RuleSet, SbmlIssue, SbmlIssueSeverity,
+    ValidationProfile,
+};
 use pyo3::prelude::*;
 
 use crate::element::PyElement;
@@ -73,6 +76,98 @@ impl PyRuleKind {
             RuleKind::SpecRule => "SPEC_RULE",
             RuleKind::LibraryLint => "LIBRARY_LINT",
         }
+    }
+}
+
+/// What kind of requirement a rule states: one of the three the SBML specification gives its
+/// rules, plus the diagnostics this library raises on its own initiative.
+#[pyclass(
+    name = "RuleCategory",
+    module = "biodivine_sys.sbml",
+    eq,
+    frozen,
+    from_py_object
+)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PyRuleCategory {
+    pub(crate) inner: RuleCategory,
+}
+
+#[pymethods]
+impl PyRuleCategory {
+    /// A validity rule: a requirement a document must meet to be a correct instance of the
+    /// specification.
+    #[classattr]
+    #[pyo3(name = "VALIDATION")]
+    fn validation(py: Python<'_>) -> PyResult<Py<PyRuleCategory>> {
+        Py::new(
+            py,
+            PyRuleCategory {
+                inner: RuleCategory::Validation,
+            },
+        )
+    }
+
+    /// A consistency rule: a requirement the specification states with "should" rather than
+    /// "must".
+    #[classattr]
+    #[pyo3(name = "CONSISTENCY")]
+    fn consistency(py: Python<'_>) -> PyResult<Py<PyRuleCategory>> {
+        Py::new(
+            py,
+            PyRuleCategory {
+                inner: RuleCategory::Consistency,
+            },
+        )
+    }
+
+    /// A modeling-practice rule: a requirement about how a model is built rather than whether it
+    /// parses.
+    #[classattr]
+    #[pyo3(name = "MODELING")]
+    fn modeling(py: Python<'_>) -> PyResult<Py<PyRuleCategory>> {
+        Py::new(
+            py,
+            PyRuleCategory {
+                inner: RuleCategory::Modeling,
+            },
+        )
+    }
+
+    /// A diagnostic of this library rather than a rule of the standard: a lint.
+    #[classattr]
+    #[pyo3(name = "DIAGNOSTIC")]
+    fn diagnostic(py: Python<'_>) -> PyResult<Py<PyRuleCategory>> {
+        Py::new(
+            py,
+            PyRuleCategory {
+                inner: RuleCategory::Diagnostic,
+            },
+        )
+    }
+
+    /// The name of this category, as it appears in `repr`, in the upper-case spelling the other
+    /// enumerations of this module use (the library's `Display` and the coverage matrix spell the
+    /// same kind in lower case).
+    #[getter]
+    fn name(&self) -> String {
+        // `RuleCategory` is `#[non_exhaustive]`: a category this wrapper does not know yet takes
+        // the name the library gives it through `Display`, upper-cased like the known ones.
+        match self.inner {
+            RuleCategory::Validation => "VALIDATION".to_string(),
+            RuleCategory::Consistency => "CONSISTENCY".to_string(),
+            RuleCategory::Modeling => "MODELING".to_string(),
+            RuleCategory::Diagnostic => "DIAGNOSTIC".to_string(),
+            other => other.to_string().to_uppercase(),
+        }
+    }
+
+    fn __repr__(&self) -> String {
+        format!("RuleCategory.{}", self.name())
+    }
+
+    fn __hash__(&self) -> isize {
+        crate::py_hash(&self.inner)
     }
 }
 
@@ -237,6 +332,15 @@ impl PySbmlIssue {
         }
     }
 
+    /// What kind of requirement the rule that found the issue states: one of the three the
+    /// specification gives its rules, or a diagnostic of this library.
+    #[getter]
+    fn category(&self) -> PyRuleCategory {
+        PyRuleCategory {
+            inner: self.inner.category(),
+        }
+    }
+
     /// The severity the rule assigns to the issue.
     #[getter]
     fn severity(&self) -> PyIssueSeverity {
@@ -361,6 +465,22 @@ impl PyRuleDescriptor {
         }
     }
 
+    /// What kind of requirement the rule states: one of the three the specification gives its
+    /// rules, or a diagnostic of this library for a lint.
+    #[getter]
+    fn category(&self) -> PyRuleCategory {
+        PyRuleCategory {
+            inner: self.inner.category,
+        }
+    }
+
+    /// This descriptor with another category; everything else survives.
+    fn with_category(&self, category: &PyRuleCategory) -> PyRuleDescriptor {
+        PyRuleDescriptor {
+            inner: self.inner.with_category(category.inner),
+        }
+    }
+
     /// The severity of every issue this rule produces.
     #[getter]
     fn severity(&self) -> PyIssueSeverity {
@@ -470,5 +590,117 @@ impl PyRuleSet {
 
     fn __repr__(&self) -> String {
         format!("RuleSet({} rules)", self.inner.len())
+    }
+}
+
+/// The rules a validation run reports: the rule selection that `Sbml.validate_profile` takes.
+///
+/// The three named profiles are the vocabulary: `ValidationProfile.complete()` reports every
+/// rule, `ValidationProfile.recommended()` (the constructor's default, and what
+/// `Sbml.validate()` runs with) leaves out the undeclared-unit rules, and
+/// `ValidationProfile.validity()` reports the validity rules and the diagnostics only. The
+/// `with_category`, `without_category`, `with_rule` and `without_rule` methods narrow or widen a
+/// profile and return the result, so the settings read in the order they are applied; a rule
+/// setting beats a category setting, the last call wins within one level, and an id the library
+/// does not know is kept with no effect.
+///
+/// The extensions a run can inject are a Rust-side mechanism (as for
+/// `Sbml.validate_with`): the Python `validate_profile` takes the profile alone.
+#[pyclass(
+    name = "ValidationProfile",
+    module = "biodivine_sys.sbml",
+    from_py_object
+)]
+#[derive(Debug, Clone)]
+pub struct PyValidationProfile {
+    pub(crate) inner: ValidationProfile,
+}
+
+#[pymethods]
+impl PyValidationProfile {
+    /// The recommended profile: every rule the library checks except the undeclared-unit rules,
+    /// which is also what `Sbml.validate()` runs with.
+    #[new]
+    fn new() -> Self {
+        PyValidationProfile {
+            inner: ValidationProfile::recommended(),
+        }
+    }
+
+    /// The profile that reports every rule.
+    #[staticmethod]
+    fn complete() -> PyValidationProfile {
+        PyValidationProfile {
+            inner: ValidationProfile::complete(),
+        }
+    }
+
+    /// The recommended profile: every rule except the undeclared-unit rules.
+    #[staticmethod]
+    fn recommended() -> PyValidationProfile {
+        PyValidationProfile {
+            inner: ValidationProfile::recommended(),
+        }
+    }
+
+    /// The profile that answers "is this legal SBML?": the validity rules and the library's
+    /// diagnostics, and none of the consistency or modeling rules.
+    #[staticmethod]
+    fn validity() -> PyValidationProfile {
+        PyValidationProfile {
+            inner: ValidationProfile::validity(),
+        }
+    }
+
+    /// The named profile: `"validity"`, `"recommended"` or `"complete"`.
+    ///
+    /// Raises:
+    ///     ValueError: for a name that is not one of the three.
+    #[staticmethod]
+    fn named(name: &str) -> PyResult<PyValidationProfile> {
+        ValidationProfile::named(name)
+            .map(|inner| PyValidationProfile { inner })
+            .ok_or_else(|| value_err(format!("`{name}` is not a validation profile")))
+    }
+
+    /// This profile with every rule of `category` reported.
+    fn with_category(&self, category: &PyRuleCategory) -> PyValidationProfile {
+        PyValidationProfile {
+            inner: self.inner.clone().with_category(category.inner),
+        }
+    }
+
+    /// This profile with every rule of `category` left out. The two lints that say part of the
+    /// document was not checked (`SANITY_CHECK`, `not-validated`) survive the removal; only
+    /// `without_rule` with their id removes them.
+    fn without_category(&self, category: &PyRuleCategory) -> PyValidationProfile {
+        PyValidationProfile {
+            inner: self.inner.clone().without_category(category.inner),
+        }
+    }
+
+    /// This profile with the rule `id` reported, whatever its category says. An id the library
+    /// does not know is kept with no effect.
+    fn with_rule(&self, id: &str) -> PyValidationProfile {
+        PyValidationProfile {
+            inner: self.inner.clone().with_rule(id),
+        }
+    }
+
+    /// This profile with the rule `id` left out, whatever its category says. An id the library
+    /// does not know is kept with no effect.
+    fn without_rule(&self, id: &str) -> PyValidationProfile {
+        PyValidationProfile {
+            inner: self.inner.clone().without_rule(id),
+        }
+    }
+
+    /// Whether `rule` takes part in a validation run with this profile.
+    fn includes(&self, rule: &PyRuleDescriptor) -> bool {
+        self.inner.includes(&rule.inner)
+    }
+
+    fn __repr__(&self) -> String {
+        format!("ValidationProfile({:?})", self.inner)
     }
 }

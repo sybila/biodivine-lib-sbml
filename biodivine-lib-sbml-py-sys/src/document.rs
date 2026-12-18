@@ -28,7 +28,7 @@ use crate::generated::distrib::PyUncertainty;
 use crate::generated::req::PyChangedMath;
 use crate::interrupt::run_interruptible;
 use crate::list::PySbmlList;
-use crate::validation::PySbmlIssue;
+use crate::validation::{PySbmlIssue, PyValidationProfile};
 use biodivine_lib_sbml::core::Model;
 
 /// An SBML document: the `<sbml>` container, its model and the validation report.
@@ -622,7 +622,10 @@ impl PySbml {
         }
     }
 
-    /// Validates the document against the rules of the SBML specification and returns the issues.
+    /// Validates the document against the rules of the SBML specification and returns the issues
+    /// the [recommended](ValidationProfile.recommended) profile holds: every rule the library
+    /// checks except the undeclared-unit rules, whose reports would repeat "no unit declared" for
+    /// most documents. `validate_profile` runs another profile.
     ///
     /// An empty list means the document is valid. An issue of a specification rule has the id the
     /// specification gives that rule; an issue of a library lint has an id of its own (such as
@@ -644,6 +647,37 @@ impl PySbml {
         let document = self.inner.clone();
         let issues = run_interruptible(py, self.inner.root().document().node_count(), move || {
             document.validate()
+        })?;
+        Ok(issues
+            .into_iter()
+            .map(|inner| PySbmlIssue { inner })
+            .collect())
+    }
+
+    /// Validates the document under `profile` and returns the issues the profile holds.
+    ///
+    /// This is `validate` with the rule selection as a parameter: the report holds exactly the
+    /// issues of the rules `profile.includes` admits, in the order the checks produce them, and
+    /// the profile also decides which analyses run at all. `ValidationProfile.complete()` is what
+    /// the corpus tools run; `ValidationProfile.recommended()` (the default constructor, and what
+    /// `validate` runs with) leaves out the undeclared-unit rules.
+    ///
+    /// The extensions a Rust run can inject are not bindable from Python (as for `validate`'s
+    /// package checks): this method takes the profile alone.
+    ///
+    /// Raises:
+    ///     SbmlCancelledError: if a cancellation trigger fires.
+    ///     SbmlNestingDepthError: if the document nests deeper than the library validates.
+    ///     BaseException: whatever a Python signal handler raises to interrupt the walk.
+    fn validate_profile(
+        &self,
+        py: Python<'_>,
+        profile: &PyValidationProfile,
+    ) -> PyResult<Vec<PySbmlIssue>> {
+        let document = self.inner.clone();
+        let profile = profile.inner.clone();
+        let issues = run_interruptible(py, self.inner.root().document().node_count(), move || {
+            document.validate_profile(&profile, &[])
         })?;
         Ok(issues
             .into_iter()

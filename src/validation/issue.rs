@@ -4,7 +4,7 @@ use std::fmt::Display;
 
 use biodivine_lib_xml_dom::Element;
 
-use crate::validation::{RuleKind, RuleSet};
+use crate::validation::{RuleCategory, RuleKind, RuleSet};
 use crate::xml::{XmlElement, XmlWrapper};
 
 /// The severity a [rule](crate::RuleDescriptor) assigns to the issues it produces.
@@ -53,6 +53,7 @@ pub struct SbmlIssue {
     element: Element,
     rule: &'static str,
     kind: RuleKind,
+    category: RuleCategory,
     severity: SbmlIssueSeverity,
     message: String,
 }
@@ -95,6 +96,7 @@ impl SbmlIssue {
             element: element.xml_element().element().clone(),
             rule: rule.id,
             kind: rule.kind,
+            category: rule.category,
             severity: rule.severity,
             message: message.to_string(),
         }
@@ -123,6 +125,14 @@ impl SbmlIssue {
     /// Whether the rule that found this issue is a specification rule or a library lint.
     pub fn kind(&self) -> RuleKind {
         self.kind
+    }
+
+    /// What kind of requirement the rule that found this issue states ([`RuleCategory`]): one of
+    /// the three the specification gives its rules, or a diagnostic of this library. The issue
+    /// inherits it from its [`RuleDescriptor`](crate::RuleDescriptor), like its kind and its
+    /// severity, and it is what a [`ValidationProfile`](crate::ValidationProfile) filters on.
+    pub fn category(&self) -> RuleCategory {
+        self.category
     }
 
     /// The severity the rule assigns to this issue.

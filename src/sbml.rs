@@ -502,6 +502,14 @@ impl Sbml {
     /// the validation through [`Sbml::validate_with`], which runs the checks of every
     /// [`ExtensionValidation`] it is given after the checks above.
     ///
+    /// The report is the one the [recommended](crate::ValidationProfile::recommended) profile holds:
+    /// every rule this crate checks except the undeclared-unit rules, whose reports repeat "no
+    /// unit declared" for most documents and bury the findings a caller acts on. A caller that
+    /// wants another selection - only the validity rules, or every rule - passes it to
+    /// [`Sbml::validate_profile`]; the SBML test-suite harness and the corpus tools run the
+    /// complete profile, because a comparison against the suite's expectation files needs every
+    /// rule the crate can report.
+    ///
     /// ## Cancellation
     ///
     /// The whole call is cancellable through the same mechanism as reading and writing: a
@@ -526,33 +534,40 @@ impl Sbml {
     /// [`MAX_DOCUMENT_DEPTH`]. A document that violates rules of the specification is *not* an
     /// error: it is reported through the returned issues.
     pub fn validate(&self) -> SbmlResult<Vec<SbmlIssue>> {
-        self.validate_with(&[])
+        self.validate_profile(&validation::ValidationProfile::recommended(), &[])
     }
 
-    /// Validates the document as [`Sbml::validate`] and then runs the checks of the SBML packages in
+    /// Validates the document under `profile`, then runs the checks of the SBML packages in
     /// `extensions`, in order, adding their issues to the same report.
     ///
-    /// The result is the report of the whole document: the issues of this crate's rules (all of
-    /// which are checked, exactly as [`Sbml::validate`] does) followed by the issues the package
-    /// checks pushed. Each issue names its own rule, and the id, the kind and the severity of a rule
-    /// of a package are the ones its
-    /// [`RuleDescriptor`](crate::RuleDescriptor) gives it - a package rule is reported through
-    /// [`SbmlIssue::new_in`] with the package's [rule set](crate::ExtensionValidation::rules), which
-    /// is what makes an injected rule indistinguishable from a built-in one at the report.
+    /// This is the validation call with the rule selection as a parameter: [`Sbml::validate`] and
+    /// [`Sbml::validate_with`] run it with the [recommended](crate::ValidationProfile::recommended)
+    /// profile, and a caller that wants another selection - every rule, or only the validity
+    /// rules - passes it here. The report holds exactly the issues of the rules
+    /// [`ValidationProfile::includes`](crate::ValidationProfile::includes) admits, and a filtered report is the complete report with
+    /// the excluded rules removed, in the same order. The profile also decides which *analyses*
+    /// run at all: a phase whose rules the profile excludes entirely is not run.
+    ///
+    /// The result is the report of the whole document: the issues of this crate's rules followed
+    /// by the issues the package checks pushed. Each issue names its own rule, and the id, the
+    /// kind, the [category](SbmlIssue::category) and the severity of a rule of a package are the
+    /// ones its [`RuleDescriptor`](crate::RuleDescriptor) gives it - a package rule is reported
+    /// through [`SbmlIssue::new_in`] with the package's [rule set](crate::ExtensionValidation::rules),
+    /// which is what makes an injected rule indistinguishable from a built-in one at the report.
     ///
     /// The packages are described by [`ExtensionValidation`], which is
     /// also where the contract of a check (the order of the phases, the shared cancellation
     /// countdown, the documents a check can be called on) is written down. A package's checks are
     /// called for **every** document, including the ones that do not declare the package, because
-    /// whether the package's content is relevant is a question only the package can answer.
+    /// whether the package's content is relevant is a question only the package can answer; a
+    /// check whose rules the profile excludes entirely is not called.
     ///
     /// ## Cancellation
     ///
-    /// The extension checks are part of the same cancellable operation as the built-in phases: they
-    /// receive the countdown of the call, so the walk of a package honours a request to stop, and a
-    /// trigger that has fired aborts the call before the next package check starts. A cancelled call
-    /// reports [`SbmlError::Cancelled`] instead of a partial report, exactly as [`Sbml::validate`]
-    /// does.
+    /// The whole call is cancellable through the same mechanism as reading and writing: a
+    /// [`cancel_this`] trigger registered on the current thread aborts it, and the caller sees
+    /// [`SbmlError::Cancelled`] instead of a report. The extension checks receive the countdown of
+    /// the call, so a request to stop reaches a package's walk as well.
     ///
     /// ## The rules of a validation run
     ///
@@ -564,21 +579,46 @@ impl Sbml {
     ///
     /// ## Depth
     ///
-    /// As [`Sbml::validate`], the depth of the document is measured before the first pass and a
-    /// document deeper than [`MAX_DOCUMENT_DEPTH`] is refused: an extension check receives a report
-    /// of the built-in phases, and those phases are the recursive ones.
+    /// The passes of this call walk the document recursively, so a document nested deeper than the
+    /// stack allows cannot be validated: the walks would overflow it, and a Rust stack overflow
+    /// aborts the process. A document deeper than [`MAX_DOCUMENT_DEPTH`] elements is therefore
+    /// refused with [`SbmlError::NestingTooDeep`] before the first pass runs, which is reported
+    /// instead of the process dying. See [`MAX_DOCUMENT_DEPTH`] for the measurements behind the
+    /// number.
     ///
     /// # Errors
     ///
     /// Returns [`SbmlError::Cancelled`] if a cancellation trigger registered on the current thread
     /// has fired, including one that fires inside a package's check, and
-    /// [`SbmlError::NestingTooDeep`] if the document nests deeper than [`MAX_DOCUMENT_DEPTH`].
-    pub fn validate_with(
+    /// [`SbmlError::NestingTooDeep`] if the document nests deeper than [`MAX_DOCUMENT_DEPTH`]. A
+    /// document that violates rules of the specification is *not* an error: it is reported through
+    /// the returned issues.
+    pub fn validate_profile(
         &self,
+        profile: &validation::ValidationProfile,
         extensions: &[&dyn ExtensionValidation],
     ) -> SbmlResult<Vec<SbmlIssue>> {
         let mut check = CancellationCheck::new();
         let mut issues: Vec<SbmlIssue> = vec![];
+
+        // The ids of the analyses that report the whole object model: every rule of the table,
+        // the lints included (the type check reports `SANITY_CHECK` and the walk guard reports
+        // `not-validated`). An analysis is skipped only when the profile excludes all of them,
+        // which no named profile does; the question is asked once per phase and answers whether
+        // the phase runs at all.
+        let model_rules: Vec<&str> = validation::RuleSet::CORE
+            .rules()
+            .iter()
+            .map(|rule| rule.id)
+            .collect();
+        // The ids of the package pass, which reports no lint: its rules are the specification
+        // rules of the table.
+        let spec_rules: Vec<&str> = validation::RuleSet::CORE
+            .rules()
+            .iter()
+            .filter(|rule| rule.kind == crate::RuleKind::SpecRule)
+            .map(|rule| rule.id)
+            .collect();
 
         // The first step of the call consults the triggers, before any phase does any work: a
         // trigger that has already fired aborts the call instead of producing a report.
@@ -596,40 +636,95 @@ impl Sbml {
             });
         }
 
-        self.type_check(&mut issues, &mut check)?;
+        validation::run_analysis(
+            profile,
+            "type-check",
+            validation::RuleSet::CORE,
+            &model_rules,
+            || self.type_check(&mut issues, &mut check),
+        )?;
 
         // The library lints are reported for every document: a document whose typed view is
         // unusable still has a dead namespace declaration to report, and a lint must not depend on
         // the type check's outcome. They are appended after the type check so that a fatal problem
-        // stays the first issue of the report.
-        validation::validate_unused_namespaces(&self.sbml_root, &mut issues, &mut check)?;
-        validation::validate_package_rules(&self.sbml_root, &mut issues, &mut check)?;
-        validation::validate_unmodelled_level(&self.sbml_root, &mut issues, &mut check)?;
-        validation::validate_partially_checked_level(&self.sbml_root, &mut issues, &mut check)?;
-        validation::validate_unmodelled_packages(&self.sbml_root, &mut issues, &mut check)?;
+        // stays the first issue of the report. Each pass runs only if the profile leaves its lint
+        // in; the two lints that say part of the document was not checked survive the removal of
+        // the `Diagnostic` category, so they keep the type check and the walk running even under a
+        // profile without lints.
+        validation::run_analysis(
+            profile,
+            "unused-namespace",
+            validation::RuleSet::CORE,
+            &["unused-namespace"],
+            || validation::validate_unused_namespaces(&self.sbml_root, &mut issues, &mut check),
+        )?;
+        validation::run_analysis(
+            profile,
+            "package-rules",
+            validation::RuleSet::CORE,
+            &spec_rules,
+            || validation::validate_package_rules(&self.sbml_root, &mut issues, &mut check),
+        )?;
+        validation::run_analysis(
+            profile,
+            "unmodelled-level",
+            validation::RuleSet::CORE,
+            &["unmodelled-level"],
+            || validation::validate_unmodelled_level(&self.sbml_root, &mut issues, &mut check),
+        )?;
+        validation::run_analysis(
+            profile,
+            "partially-checked-level",
+            validation::RuleSet::CORE,
+            &["partially-checked-level"],
+            || {
+                validation::validate_partially_checked_level(
+                    &self.sbml_root,
+                    &mut issues,
+                    &mut check,
+                )
+            },
+        )?;
+        validation::run_analysis(
+            profile,
+            "unmodelled-package",
+            validation::RuleSet::CORE,
+            &["unmodelled-package"],
+            || validation::validate_unmodelled_packages(&self.sbml_root, &mut issues, &mut check),
+        )?;
 
         // The walk runs for every document. What a type-check problem means for it is decided per
         // object by the guard of `SbmlValidable::validate`: the object whose element is not
         // type-consistent is skipped and reported as `not-validated`, instead of a type-check
         // problem anywhere in the document suppressing the walk of the whole document.
-        let mut identifiers: HashSet<SId> = HashSet::new();
-        let mut meta_ids: HashSet<MetaId> = HashSet::new();
+        validation::run_analysis(
+            profile,
+            "object-model",
+            validation::RuleSet::CORE,
+            &model_rules,
+            || {
+                let mut identifiers: HashSet<SId> = HashSet::new();
+                let mut meta_ids: HashSet<MetaId> = HashSet::new();
 
-        validate_sbase(self, &mut issues, &mut identifiers, &mut meta_ids);
+                validate_sbase(self, &mut issues, &mut identifiers, &mut meta_ids);
 
-        if let Some(model) = self.model().get() {
-            model.validate(&mut issues, &mut identifiers, &mut meta_ids, &mut check)?;
-        }
-        // Every model definition is a model with identifiers of its own, so each one starts with an
-        // empty set. A `metaid` is unique in the whole document, so that set is shared.
-        for definition in self.model_definition_items() {
-            definition.upcast().validate(
-                &mut issues,
-                &mut HashSet::new(),
-                &mut meta_ids,
-                &mut check,
-            )?;
-        }
+                if let Some(model) = self.model().get() {
+                    model.validate(&mut issues, &mut identifiers, &mut meta_ids, &mut check)?;
+                }
+                // Every model definition is a model with identifiers of its own, so each one starts
+                // with an empty set. A `metaid` is unique in the whole document, so that set is
+                // shared.
+                for definition in self.model_definition_items() {
+                    definition.upcast().validate(
+                        &mut issues,
+                        &mut HashSet::new(),
+                        &mut meta_ids,
+                        &mut check,
+                    )?;
+                }
+                Ok(())
+            },
+        )?;
 
         // The SBML packages take part after the walk of the object model: a package's check is
         // written against what this crate has already established about the document (the issues
@@ -637,10 +732,39 @@ impl Sbml {
         // as well. A trigger that has already fired aborts before the next check starts.
         for extension in extensions {
             check.tick()?;
-            extension.validate(self, &mut issues, &mut check)?;
+            // A check whose rules the profile excludes entirely is not run; an extension that
+            // describes no rules at all runs, because it may report a rule of the core table.
+            let rules = extension.rules();
+            if rules.is_empty() || rules.rules().iter().any(|it| profile.includes(it)) {
+                extension.validate(self, &mut issues, &mut check)?;
+            }
         }
 
+        // The filter the profile states, applied where the report is assembled: the phases
+        // produced their issues in their own order, and removing the excluded rules keeps that
+        // order, so a filtered report is the complete report minus the excluded rules.
+        issues.retain(|issue| profile.includes_id(issue.rule(), issue.category()));
+
         Ok(issues)
+    }
+
+    /// Validates the document as [`Sbml::validate`] and then runs the checks of the SBML packages
+    /// in `extensions`, in order, adding their issues to the same report.
+    ///
+    /// This is [`Sbml::validate_profile`] with the [recommended](crate::ValidationProfile)
+    /// profile; the full contract - the phases, the walk guard, the cancellation countdown, the
+    /// depth refusal and the extension checks - is written there. The report holds exactly the
+    /// issues of the rules the recommended profile includes: every rule this crate checks except
+    /// the undeclared-unit rules it leaves out because their reports are noise for most documents.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sbml::validate_profile`].
+    pub fn validate_with(
+        &self,
+        extensions: &[&dyn ExtensionValidation],
+    ) -> SbmlResult<Vec<SbmlIssue>> {
+        self.validate_profile(&validation::ValidationProfile::recommended(), extensions)
     }
 }
 

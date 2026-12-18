@@ -947,7 +947,7 @@ RULES: list[Rule] = [
         "<Owner>.<name>",
         "An inherent method of a type the binding exposes as a class (`MathNode`, `MathNodeKind`, "
         "`MathOperator`, `MathConstant`, `MathSymbol`, `SbmlUnits`, `RuleSet`, `RuleDescriptor`, "
-        "`SbmlIssue`): it becomes a method or a classmethod of that class.",
+        "`SbmlIssue`, `ValidationProfile`): it becomes a method or a classmethod of that class.",
         lambda item: item.kind in {"method", "associatedconstant"}
         and not item.impl_trait
         and owner_is(
@@ -975,6 +975,7 @@ RULES: list[Rule] = [
             "XsiType",
             "SbmlIssueSeverity",
             "RuleKind",
+            "ValidationProfile",
         ),
     ),
     Rule(
@@ -1115,6 +1116,19 @@ RULES: list[Rule] = [
         and item.path.rpartition("::")[2] in {"RuleSet", "RuleDescriptor"},
     ),
     Rule(
+        "validation-profile",
+        "`ValidationProfile`",
+        "bound",
+        "`ValidationProfile`",
+        "The rule selection a validation run reports: the three named profiles "
+        "(`complete`, `recommended`, `validity`) and the category and rule settings that narrow "
+        "or widen them, as a class with the settings as methods that return the next profile. "
+        "`Sbml::validate_profile` takes one; the extensions a run can inject stay a Rust-side "
+        "mechanism, as they are for `validate_with`.",
+        lambda item: item.kind not in MEMBER_KINDS
+        and item.path.rpartition("::")[2] == "ValidationProfile",
+    ),
+    Rule(
         "value-enum",
         "a value enumeration",
         "bound",
@@ -1127,6 +1141,7 @@ RULES: list[Rule] = [
         in {
             "SbmlIssueSeverity",
             "RuleKind",
+            "RuleCategory",
             "BaseUnit",
             "FbcType",
             "Sign",
@@ -1247,8 +1262,8 @@ RULES: list[Rule] = [
         "a public field",
         "bound",
         "attribute of the class",
-        "A public field of a value type (`RuleDescriptor::id`, `::kind`, `::package`, `::severity`, `::summary`); "
-        "Python reads it as an attribute of the instance.",
+        "A public field of a value type (`RuleDescriptor::id`, `::kind`, `::package`, `::category`, "
+        "`::severity`, `::summary`); Python reads it as an attribute of the instance.",
         lambda item: item.kind == "structfield",
     ),
 ]
@@ -1384,6 +1399,7 @@ MEMBER_OWNER_RULES = {
     "math-node-type",
     "value-enum",
     "rule-set",
+    "validation-profile",
     "validation-issue",
     "extension-error",
     "sbml-units",
@@ -1466,6 +1482,13 @@ EXCEPTIONS: dict[str, tuple[str, str, str]] = {
         "bound",
         "`Sbml.validate()`",
         "Returns the list of issues; the binding returns them as `SbmlIssue` objects.",
+    ),
+    "Sbml::validate_profile": (
+        "bound",
+        "`Sbml.validate_profile()`",
+        "The validation call with the rule selection as a parameter: the profile is a "
+        "`ValidationProfile`, and the extensions a Rust run can inject are not bindable from "
+        "Python, so the method takes the profile alone.",
     ),
     "Sbml::validate_with": (
         "not bound",

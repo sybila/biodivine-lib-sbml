@@ -10,9 +10,11 @@
 //!
 //! The output is one `path|rule|severity|element|message` line per issue, prefixed by a
 //! `model=<bool>` marker per document, so that a missing report is distinguishable from a
-//! document whose object model did not resolve.
+//! document whose object model did not resolve. The run uses the complete profile, like the
+//! corpus tools: the probe answers what the library reports, not what the recommended profile
+//! leaves in.
 use biodivine_lib_sbml::xml::OptionalXmlChild;
-use biodivine_lib_sbml::Sbml;
+use biodivine_lib_sbml::{Sbml, ValidationProfile};
 
 fn main() {
     let target = std::env::args().nth(1).expect(
@@ -54,7 +56,7 @@ fn main() {
                     path.display(),
                     document.model().get().is_some()
                 );
-                match document.validate() {
+                match document.validate_profile(&ValidationProfile::complete(), &[]) {
                     Ok(issues) => {
                         for issue in issues {
                             println!(

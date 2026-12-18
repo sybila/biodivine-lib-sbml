@@ -1,4 +1,4 @@
-use biodivine_lib_sbml::{Sbml, SbmlError, SbmlIssueSeverity};
+use biodivine_lib_sbml::{Sbml, SbmlError, SbmlIssueSeverity, ValidationProfile};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -318,9 +318,12 @@ pub const NO_CANCELLATION_TRIGGER: &str =
 ///
 /// This is the callback of both corpus runs of the repository — the silent walk of the library's
 /// `tests/corpus.rs` integration target and the gate of the `test_suite_syntactic` example — so the
-/// two measure the same thing. A caller with rules of its own to inject (an SBML extension, for
-/// instance) passes a callback that validates with them instead; the library's
-/// `tests/extension_example.rs` shows that variant.
+/// two measure the same thing. It validates with
+/// [`ValidationProfile::complete`](biodivine_lib_sbml::ValidationProfile::complete): a comparison
+/// against the suite's expectation files needs every rule the crate can report, not the subset the
+/// [`recommended`](biodivine_lib_sbml::ValidationProfile::recommended) profile leaves out. A
+/// caller with rules of its own to inject (an SBML extension, for instance) passes a callback that
+/// validates with them instead; the library's `tests/extension_example.rs` shows that variant.
 ///
 /// # Panics
 ///
@@ -349,7 +352,7 @@ pub fn test_document(document: &str) -> Vec<(String, String)> {
             return vec![("10101".to_string(), "Error".to_string())];
         }
     };
-    doc.validate()
+    doc.validate_profile(&ValidationProfile::complete(), &[])
         .expect(NO_CANCELLATION_TRIGGER)
         .into_iter()
         .map(|issue| {
@@ -384,8 +387,8 @@ pub fn test_document(document: &str) -> Vec<(String, String)> {
 ///       diagnostics outside the specification have.
 ///     - `read_document` reads and validates one document, returning a vector of pairs
 ///       `(rule_id, severity)` indicating all issues that were found in it. [`test_document`]
-///       is the default — the plain read-and-validate of the library; a caller with rules of
-///       its own to inject passes its own callback instead.
+///       is the default — the library's read-and-validate under the complete profile; a caller
+///       with rules of its own to inject passes its own callback instead.
 ///
 /// Besides the mismatch reports, the result carries a line for every reported issue of every
 /// document (see [`TestResults::issues`]).

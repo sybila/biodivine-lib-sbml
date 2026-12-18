@@ -97,7 +97,8 @@ pub use crate::math::{
     PySbmlUnits,
 };
 pub use crate::validation::{
-    PyIssueSeverity, PyRuleDescriptor, PyRuleKind, PyRuleSet, PySbmlIssue,
+    PyIssueSeverity, PyRuleCategory, PyRuleDescriptor, PyRuleKind, PyRuleSet, PySbmlIssue,
+    PyValidationProfile,
 };
 
 /// Adds every class, exception and constant of the SBML bindings to `module`.
@@ -124,6 +125,8 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyIssueSeverity>()?;
     module.add_class::<PyRuleDescriptor>()?;
     module.add_class::<PyRuleSet>()?;
+    module.add_class::<PyRuleCategory>()?;
+    module.add_class::<PyValidationProfile>()?;
     module.add_class::<PySbmlList>()?;
 
     error::register(module)?;

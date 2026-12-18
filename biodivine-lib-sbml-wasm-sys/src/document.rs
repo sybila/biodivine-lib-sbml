@@ -15,7 +15,7 @@ use crate::class_macro;
 use crate::element::XmlElement;
 use crate::error::ValueFailure;
 use crate::generated::core::Model;
-use crate::validation::SbmlIssue;
+use crate::validation::{SbmlIssue, ValidationProfile};
 
 /// The packages the layer reports in [`SbmlDocument::packages`], as (name, namespace pair).
 ///
@@ -114,6 +114,24 @@ impl SbmlDocument {
     pub fn validate(&self) -> Result<Vec<SbmlIssue>, ValueFailure> {
         self.this()?
             .validate()
+            .map(|issues| issues.into_iter().map(SbmlIssue::from_rust).collect())
+            .map_err(|error| ValueFailure::new("", None, error.to_string()))
+    }
+
+    /// The validation report under `profile`: every issue the library's checks found among the
+    /// rules the profile holds, each carrying a handle to the element it concerns.
+    ///
+    /// This is [`validate`](Self::validate) with the rule selection as a parameter; the profile
+    /// also decides which analyses run at all (one whose rules the profile excludes entirely is
+    /// not run), and a filtered report is the complete report minus the excluded rules, in the
+    /// same order. The extensions a Rust run can inject are not part of this class's surface.
+    #[wasm_bindgen(js_name = validateProfile)]
+    pub fn validate_profile(
+        &self,
+        profile: &ValidationProfile,
+    ) -> Result<Vec<SbmlIssue>, ValueFailure> {
+        self.this()?
+            .validate_profile(&profile.inner_of()?, &[])
             .map(|issues| issues.into_iter().map(SbmlIssue::from_rust).collect())
             .map_err(|error| ValueFailure::new("", None, error.to_string()))
     }

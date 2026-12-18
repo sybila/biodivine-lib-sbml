@@ -92,12 +92,24 @@ pub mod package_coverage {}
 /// How to read a validation report, and what this crate does not check.
 ///
 /// [`Sbml::validate`](crate::Sbml::validate) returns a list. Each entry names the rule that found the
-/// problem, the kind of rule it is, the severity the rule assigns, the element it was found on, and a
-/// message that explains it. An empty list means this crate found nothing among the checks it runs,
-/// which is not the same as "the document is valid in every respect": the section on what is not
-/// checked below says what a clean report can still hide. A document that breaks a rule still reads,
-/// so the usual next step is to fix it and call [`Sbml::validate`](crate::Sbml::validate) again, with
-/// [`Sbml::validate_with`](crate::Sbml::validate_with) if the rules of a package should run too.
+/// problem, the kind of rule it is, the [category](crate::RuleCategory) it states (validity,
+/// consistency, modeling practice, or a diagnostic of this library), the severity the rule assigns,
+/// the element it was found on, and a message that explains it. An empty list means this crate
+/// found nothing among the checks it runs, which is not the same as "the document is valid in every
+/// respect": the section on what is not checked below says what a clean report can still hide. A
+/// document that breaks a rule still reads, so the usual next step is to fix it and call
+/// [`Sbml::validate`](crate::Sbml::validate) again, with [`Sbml::validate_with`](crate::Sbml::validate_with)
+/// if the rules of a package should run too.
+///
+/// The report [`Sbml::validate`](crate::Sbml::validate) returns is the one the
+/// [recommended](crate::ValidationProfile::recommended) profile holds: every rule the crate checks
+/// except the undeclared-unit rules, whose reports would repeat "no unit declared" for most
+/// documents. [`ValidationProfile::validity`](crate::ValidationProfile::validity) answers "is this
+/// legal SBML?" with the validity rules and the diagnostics only, and
+/// [`Sbml::validate_profile`](crate::Sbml::validate_profile) runs any profile - the SBML
+/// test-suite harness and the corpus tools run the [complete](crate::ValidationProfile::complete)
+/// one, because a comparison against the suite's expectation files needs every rule the crate can
+/// report.
 ///
 /// ## The two kinds of report
 ///
@@ -117,9 +129,12 @@ pub mod package_coverage {}
 ///
 /// ## What this crate does not check
 ///
-///  * **The standard's `consistency` and `modeling` rules.** Only rules of kind `validation` are
-///    checked, and of those only the ones [the rule coverage page](crate::documentation::rule_coverage)
-///    lists as implemented; that page names every gap by rule id.
+///  * **The standard's `consistency` and `modeling` rules, today.** Only rules of kind `validation`
+///    are checked, and of those only the ones [the rule coverage page](crate::documentation::rule_coverage)
+///    lists as implemented; that page names every gap by rule id. Every rule of the table states its
+///    [category](crate::RuleCategory), and a [`ValidationProfile`](crate::ValidationProfile) filters a
+///    run by the categories and the rule ids, so the two kinds join the report as their stages land;
+///    the decision is `D24` of the design page.
 ///  * **The content of a package this crate does not type.** The typed packages are `arrays`, `comp`,
 ///    `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` and `req`; a document that declares
 ///    `render` or `spatial` is reported once with the `unmodelled-package` lint, and its content stays

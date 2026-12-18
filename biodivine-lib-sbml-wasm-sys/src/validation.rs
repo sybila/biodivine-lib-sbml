@@ -7,7 +7,8 @@
 //! any row, what it does not.
 
 use biodivine_lib_sbml::{
-    RuleDescriptor, RuleKind, RuleSet, SbmlIssue as RustSbmlIssue, SbmlIssueSeverity,
+    RuleCategory, RuleDescriptor, RuleKind, RuleSet, SbmlIssue as RustSbmlIssue, SbmlIssueSeverity,
+    ValidationProfile as RustValidationProfile,
 };
 use wasm_bindgen::prelude::*;
 
@@ -66,6 +67,14 @@ impl SbmlIssue {
             RuleKind::LibraryLint => "lint",
         }
         .to_string())
+    }
+
+    /// What kind of requirement the rule that found the issue states: `"validation"`,
+    /// `"consistency"`, `"modeling"` or `"diagnostic"` (the spelling the library's
+    /// `RuleCategory` gives the kind).
+    #[wasm_bindgen]
+    pub fn category(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.category().to_string())
     }
 
     /// `"error"`, `"warning"` or `"info"`.
@@ -198,6 +207,13 @@ impl RuleInfo {
         .to_string())
     }
 
+    /// What kind of requirement the rule states: `"validation"`, `"consistency"`,
+    /// `"modeling"` or `"diagnostic"` (see [`SbmlIssue::category`]).
+    #[wasm_bindgen]
+    pub fn category(&self) -> Result<String, ValueFailure> {
+        Ok(self.this()?.category.to_string())
+    }
+
     /// `"error"`, `"warning"` or `"info"`.
     #[wasm_bindgen]
     pub fn severity(&self) -> Result<String, ValueFailure> {
@@ -224,12 +240,14 @@ impl RuleInfo {
     }
 }
 
-/// The complete rule table: every rule id this crate can report, with its kind, severity, summary
-/// and package.
+/// The complete rule table: every rule id this crate can report, with its kind, category,
+/// severity, summary and package.
 ///
 /// The workbench uses it to explain any rule and to show what the validator checks — and, through
-/// the rules that are *not* in the table (unit consistency, modelling practice), what it does not
-/// (workbench spec, sections 8 F-OVERVIEW and 1.2).
+/// the rules that are *not* in the table, what it does not (workbench spec, sections 8 F-OVERVIEW
+/// and 1.2). The standard's consistency and modeling-practice rules join the table as the
+/// coverage stages land; each row states its [`RuleCategory`](biodivine_lib_sbml::RuleCategory),
+/// and a [`ValidationProfile`] selects which of them a validation report carries.
 #[wasm_bindgen(js_name = rules)]
 pub fn rules() -> Vec<RuleInfo> {
     RuleSet::CORE
@@ -240,4 +258,141 @@ pub fn rules() -> Vec<RuleInfo> {
             inner: Some(descriptor),
         })
         .collect()
+}
+
+/// The rule selection a validation run reports: [`SbmlDocument::validateProfile`]
+/// (`SbmlDocument` in `src/document.rs`) takes.
+///
+/// The three named profiles are the vocabulary - `ValidationProfile.complete()` reports every
+/// rule, `ValidationProfile.recommended()` (what `SbmlDocument.validate()` runs with) leaves out
+/// the undeclared-unit rules, and `ValidationProfile.validity()` reports the validity rules and
+/// the diagnostics only - and the `withCategory`, `withoutCategory`, `withRule` and `withoutRule`
+/// methods narrow or widen a profile, returning the next one. A category is one of the four
+/// spellings the layer uses (`"validation"`, `"consistency"`, `"modeling"`, `"diagnostic"`); a
+/// rule setting beats a category setting, the last call wins within one level, and an id the
+/// library does not know is kept with no effect.
+#[wasm_bindgen]
+pub struct ValidationProfile {
+    inner: Option<RustValidationProfile>,
+}
+
+impl ValidationProfile {
+    fn this(&self) -> Result<RustValidationProfile, ValueFailure> {
+        match &self.inner {
+            Some(inner) => Ok(inner.clone()),
+            None => Err(ValueFailure::freed("ValidationProfile")),
+        }
+    }
+}
+
+impl ValidationProfile {
+    /// Empties the handle, for a Rust caller: every later method fails with the
+    /// `SbmlFreedError` instead of trapping. It is not exported: JavaScript's `free()` is the
+    /// one `wasm-bindgen` generates, which releases the object.
+    pub fn free(&mut self) {
+        self.inner = None;
+    }
+
+    /// The library profile behind the handle, for the document class of another module
+    /// (`SbmlDocument::validate_profile`).
+    pub(crate) fn inner_of(&self) -> Result<RustValidationProfile, ValueFailure> {
+        self.this()
+    }
+}
+
+/// The library category a JavaScript spelling names, or the refusal that names the four.
+fn category_of_name(name: &str) -> Result<RuleCategory, ValueFailure> {
+    match name {
+        "validation" => Ok(RuleCategory::Validation),
+        "consistency" => Ok(RuleCategory::Consistency),
+        "modeling" => Ok(RuleCategory::Modeling),
+        "diagnostic" => Ok(RuleCategory::Diagnostic),
+        _ => Err(ValueFailure::refused(
+            "ValidationProfile",
+            format!(
+                "`{name}` is not a rule category; the four are validation, consistency, modeling \
+                 and diagnostic"
+            ),
+        )),
+    }
+}
+
+#[wasm_bindgen]
+impl ValidationProfile {
+    /// The profile that reports every rule.
+    #[wasm_bindgen]
+    pub fn complete() -> ValidationProfile {
+        ValidationProfile {
+            inner: Some(RustValidationProfile::complete()),
+        }
+    }
+
+    /// The recommended profile: every rule except the undeclared-unit rules; what
+    /// `SbmlDocument.validate()` runs with.
+    #[wasm_bindgen]
+    pub fn recommended() -> ValidationProfile {
+        ValidationProfile {
+            inner: Some(RustValidationProfile::recommended()),
+        }
+    }
+
+    /// The profile that answers "is this legal SBML?": the validity rules and the library's
+    /// diagnostics, and none of the consistency or modeling rules.
+    #[wasm_bindgen]
+    pub fn validity() -> ValidationProfile {
+        ValidationProfile {
+            inner: Some(RustValidationProfile::validity()),
+        }
+    }
+
+    /// The named profile - `"validity"`, `"recommended"` or `"complete"` - or `null` for a name
+    /// that is not one of the three.
+    #[wasm_bindgen]
+    pub fn named(name: &str) -> Option<ValidationProfile> {
+        RustValidationProfile::named(name).map(|inner| ValidationProfile { inner: Some(inner) })
+    }
+
+    /// This profile with every rule of `category` reported.
+    #[wasm_bindgen(js_name = withCategory)]
+    pub fn with_category(&self, category: &str) -> Result<ValidationProfile, ValueFailure> {
+        Ok(ValidationProfile {
+            inner: Some(self.this()?.with_category(category_of_name(category)?)),
+        })
+    }
+
+    /// This profile with every rule of `category` left out. The two lints that say part of the
+    /// document was not checked (`SANITY_CHECK`, `not-validated`) survive the removal; only
+    /// `withoutRule` with their id removes them.
+    #[wasm_bindgen(js_name = withoutCategory)]
+    pub fn without_category(&self, category: &str) -> Result<ValidationProfile, ValueFailure> {
+        Ok(ValidationProfile {
+            inner: Some(self.this()?.without_category(category_of_name(category)?)),
+        })
+    }
+
+    /// This profile with the rule `id` reported, whatever its category says. An id the library
+    /// does not know is kept with no effect.
+    #[wasm_bindgen(js_name = withRule)]
+    pub fn with_rule(&self, id: &str) -> Result<ValidationProfile, ValueFailure> {
+        Ok(ValidationProfile {
+            inner: Some(self.this()?.with_rule(id)),
+        })
+    }
+
+    /// This profile with the rule `id` left out, whatever its category says. An id the library
+    /// does not know is kept with no effect.
+    #[wasm_bindgen(js_name = withoutRule)]
+    pub fn without_rule(&self, id: &str) -> Result<ValidationProfile, ValueFailure> {
+        Ok(ValidationProfile {
+            inner: Some(self.this()?.without_rule(id)),
+        })
+    }
+
+    /// Whether the rule `rule` (a row of the [`rules`] table, which carries its category) takes
+    /// part in a validation run with this profile.
+    #[wasm_bindgen]
+    pub fn includes(&self, rule: &RuleInfo) -> Result<bool, ValueFailure> {
+        let descriptor = rule.this()?;
+        Ok(self.this()?.includes(&descriptor))
+    }
 }

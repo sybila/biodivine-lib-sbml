@@ -141,9 +141,19 @@ a typed `get()` can panic. Use `XmlProperty::get_checked()` or inspect the raw X
 An empty [validation report](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/validation/index.html)
 means the checks that ran found no issues. Coverage varies by level, version and package.
 136 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
-`spec-coverage/rules.csv` and 53 are not. The validator does not check the standard's
-`consistency` or `modeling` rules. See [rule coverage](docs/design/rule-coverage.md) for
+`spec-coverage/rules.csv` and 53 are not. Every rule of the rule table also states its
+*category* — the standard's `validation`, `consistency` or `modeling` kind, or `diagnostic` for
+this library's own lints — and a validation run filters by a `ValidationProfile` over those
+categories and rule ids. The standard's `consistency` and `modeling` rules are not checked yet;
+they join the report as the coverage stages land, and the profile is what decides which of them a
+report carries. See [rule coverage](docs/design/rule-coverage.md) for
 individual rule IDs, partial checks and gaps.
+
+By default (`Sbml::validate` and `Sbml::validate_with`) a run reports the *recommended* profile:
+every rule the crate checks except the undeclared-unit rules, whose reports would repeat "no unit
+declared" for most documents. `ValidationProfile::validity()` answers "is this legal SBML?" with
+the validity rules and the diagnostics only, and `ValidationProfile::complete()` - what the corpus
+tools run - reports every rule through `Sbml::validate_profile`.
 
 ### Level 3 packages
 
@@ -173,9 +183,9 @@ core rule `10205`.
 
 - **High priority** — Python bindings with PyO3 (in progress) and Rendering support.
 - **Medium priority** — WebAssembly and JavaScript bindings, Extended MathML and
-  `consistency` checks.
-- **Low priority** — Spatial Processes, `modeling` checks, Level 1 support and automated
-  migration between SBML levels.
+  `consistency` checks (the category and profile mechanism for them has landed).
+- **Low priority** — Spatial Processes, `modeling` checks (the mechanism covers them), Level 1
+  support and automated migration between SBML levels.
 
 ## Project documentation
 
