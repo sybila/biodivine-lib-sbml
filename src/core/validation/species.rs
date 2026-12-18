@@ -1,6 +1,7 @@
 use crate::cancellation::CancellationCheck;
 use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{
     apply_rule_10311, apply_rule_10313, reference_rules, validate_list_of_objects, SbmlValidable,
 };
@@ -20,6 +21,9 @@ impl SbmlValidable for Species {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10713: the sboTerm of a species, derived from the branch the
+        // document's Level 3 version states (see `core::validation::sbo`).
+        sbo::check_sbo_branch(self, SboSubject::Species, "10713", issues);
         let xml_element = self.xml_element();
         let sbstnc_units = self.substance_units();
 

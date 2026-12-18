@@ -675,6 +675,23 @@ impl Sbml {
                 )
             },
         )?;
+
+        // Rule 10719: the sboTerm of the container element itself, a statement about the root
+        // rather than about an object of the model, so it runs on the root, once per document,
+        // and a profile that leaves the rule out does not run it.
+        validation::run_analysis(
+            profile,
+            "sbo-root",
+            validation::RuleSet::CORE,
+            &["10719"],
+            || {
+                crate::core::validation::sbo::apply_rule_10719_to_root(
+                    &self.sbml_root,
+                    &mut issues,
+                    &mut check,
+                )
+            },
+        )?;
         validation::run_analysis(
             profile,
             "package-rules",

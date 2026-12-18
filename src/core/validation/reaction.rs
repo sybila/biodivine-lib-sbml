@@ -2,6 +2,7 @@ use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::NS_FBC;
 use crate::constraint::FbcReaction;
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{
     apply_rule_10311, apply_rule_10313, reference_rules, uniqueness, validate_list_of_objects,
     SbmlValidable,
@@ -28,6 +29,10 @@ impl SbmlValidable for Reaction {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
         // Rule 21107: the optional compartment attribute must name a compartment of the model.
+        // Rules 10707 and 10708: the branch of the reaction's own sboTerm, and the branch of
+        // every species reference of its three lists (see `core::validation::sbo`).
+        sbo::check_sbo_branch(self, SboSubject::Reaction, "10707", issues);
+        sbo::apply_rule_10708(self, issues);
         // Rules 21121 and 21173 read the reaction's own lists and, for 21121, the index of the
         // model the walk registered.
         crate::validation::with_model_index_of(self.xml_element(), |index| {
@@ -117,6 +122,8 @@ impl SbmlValidable for KineticLaw {
         validate_sbase(self, issues, identifiers, meta_ids);
 
         // Rule 21123: the list of local parameters of a kinetic law is optional, but if present,
+        // Rule 10709: the sboTerm of a kinetic law is a term derived from the rate-law branch.
+        sbo::check_sbo_branch(self, SboSubject::KineticLaw, "10709", issues);
         // it must not be empty. The report sits on the kinetic law, as the suite's document
         // states it.
         if crate::constants::version::is_container_rule_level(self.xml_element()) {
@@ -267,6 +274,9 @@ impl SbmlValidable for LocalParameter {
         let units = self.units();
 
         apply_rule_10311(units.simple_name(), units.get_raw(), xml_element, issues);
+        // Rule 10718: the sboTerm of a local parameter, derived from the quantitative-parameter
+        // branch of the document's Level 3 version (both versions; see `core::validation::sbo`).
+        sbo::check_sbo_branch(self, SboSubject::LocalParameter, "10718", issues);
         apply_rule_10313(units.simple_name(), units.get(), xml_element, issues);
         Ok(())
     }

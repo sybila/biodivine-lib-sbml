@@ -1,5 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{apply_rule_10311, apply_rule_10313, SbmlValidable};
 use crate::core::{MetaId, Parameter, SId};
 use crate::xml::{OptionalXmlProperty, XmlProperty, XmlWrapper};
@@ -17,6 +18,9 @@ impl SbmlValidable for Parameter {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10703: the sboTerm of a parameter, derived from the
+        // quantitative-parameter branch of the document's Level 3 version.
+        sbo::check_sbo_branch(self, SboSubject::Parameter, "10703", issues);
         let xml_element = self.xml_element();
         let units = self.units();
 

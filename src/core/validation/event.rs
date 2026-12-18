@@ -20,6 +20,7 @@
 
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{reference_rules, validate_list_of_objects, SbmlValidable};
 use crate::core::{Delay, Event, EventAssignment, MetaId, Model, Priority, SId, Trigger};
 use crate::xml::{OptionalXmlChild, XmlList, XmlProperty, XmlWrapper};
@@ -38,6 +39,8 @@ impl SbmlValidable for Event {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
         apply_rule_21203(self, issues);
+        // Rule 10710: the sboTerm of an event, derived from the interaction branch.
+        sbo::check_sbo_branch(self, SboSubject::Event, "10710", issues);
         apply_rule_21206(self, issues);
 
         if let Some(trigger) = self.trigger().get() {
@@ -212,6 +215,9 @@ impl SbmlValidable for Trigger {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10716: the sboTerm of a trigger is a term derived from the
+        // mathematical-expression branch.
+        sbo::check_sbo_branch(self, SboSubject::Trigger, "10716", issues);
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
         }
@@ -246,6 +252,9 @@ impl SbmlValidable for Delay {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10717: the sboTerm of a delay is a term derived from the
+        // mathematical-expression branch.
+        sbo::check_sbo_branch(self, SboSubject::Delay, "10717", issues);
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
         }
@@ -263,6 +272,9 @@ impl SbmlValidable for EventAssignment {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10711: the sboTerm of an event assignment is a term derived from the
+        // mathematical-expression branch.
+        sbo::check_sbo_branch(self, SboSubject::EventAssignment, "10711", issues);
         // Rules 21211 and 21212: the variable must name a variable-target object of the model,
         // and that object must not be constant.
         crate::validation::with_model_index_of(self.xml_element(), |index| {

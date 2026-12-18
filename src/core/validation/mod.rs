@@ -32,6 +32,7 @@ pub(crate) mod reference_rules;
 mod rule;
 pub(crate) mod sbase;
 pub(crate) use sbase::{RULES_10301_CLASSES, RULES_10301_CLASSES_L3V1};
+pub(crate) mod sbo;
 mod species;
 mod uniqueness;
 use crate::core::validation::type_check::type_check_probe;
