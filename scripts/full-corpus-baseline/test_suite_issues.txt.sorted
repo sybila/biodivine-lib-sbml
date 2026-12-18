@@ -753,6 +753,14 @@
       1 99108/99108-fail-01-05-sev1-l3v2.xml|unmodelled-package|Informational
       1 99108/99108-fail-02-03-99107-sev2-l3v1.xml|unmodelled-package|Informational
       1 99108/99108-fail-02-06-99107-sev2-l3v2.xml|unmodelled-package|Informational
+      1 comp-10301/comp-10301-fail-01-01-sev2-l3v1.xml|comp-10301|Error
+      1 comp-10301/comp-10301-fail-01-02-sev2-l3v1.xml|comp-10301|Error
+      1 comp-10302/comp-10302-fail-01-01-sev2-l3v1.xml|comp-10302|Error
+      1 comp-10302/comp-10302-fail-01-02-sev2-l3v1.xml|comp-10302|Error
+      1 comp-10302/comp-10302-fail-01-03-sev2-l3v1.xml|comp-10302|Error
+      1 comp-10302/comp-10302-fail-01-06-sev2-l3v1.xml|comp-10302|Error
+      2 comp-10302/comp-10302-fail-02-04-sev2-l3v1.xml|comp-10302|Error
+      1 comp-10303/comp-10303-fail-01-01-sev2-l3v1.xml|comp-10303|Error
       1 comp-10304/comp-10304-fail-01-01-sev2-l3v1.xml|comp-10304|Error
       1 comp-10308/comp-10308-fail-01-01-comp-10304-sev2-l3v1.xml|comp-10304|Error
       1 comp-10308/comp-10308-fail-01-01-comp-10304-sev2-l3v1.xml|comp-10308|Error
@@ -776,6 +784,12 @@
       1 comp-20301/comp-20301-fail-01-01-sev2-l3v1.xml|comp-20301|Error
       1 comp-20303/comp-20303-fail-01-01-sev2-l3v1.xml|comp-20303|Error
       1 comp-20303/comp-20303-fail-01-02-sev2-l3v1.xml|comp-20303|Error
+      1 comp-20307/comp-20307-fail-01-01-comp-90101-sev2-l3v1.xml|comp-20307|Error
+      1 comp-20307/comp-20307-fail-01-02-comp-90101-sev2-l3v1.xml|comp-20307|Error
+      1 comp-20307/comp-20307-fail-01-03-comp-90101-sev2-l3v1.xml|comp-20307|Error
+      1 comp-20307/comp-20307-fail-01-04-comp-90101-sev2-l3v1.xml|comp-20307|Error
+      1 comp-20307/comp-20307-fail-01-05-comp-90101-sev2-l3v1.xml|comp-20307|Error
+      1 comp-20307/comp-20307-fail-01-06-comp-90101-sev2-l3v1.xml|comp-20307|Error
       1 comp-20308/comp-20308-fail-01-01-comp-20305-sev2-l3v1.xml|comp-20308|Error
       1 comp-20501/comp-20501-fail-01-01-sev2-l3v1.xml|comp-20501|Error
       1 comp-20501/comp-20501-fail-01-02-sev2-l3v1.xml|comp-20501|Error
@@ -791,12 +805,19 @@
       1 comp-20608/comp-20608-fail-01-01-comp-20615-sev2-l3v1.xml|comp-20608|Error
       1 comp-20608/comp-20608-fail-01-01-comp-20615-sev2-l3v1.xml|comp-20615|Error
       1 comp-20613/comp-20613-fail-01-01-comp-20622-sev2-l3v1.xml|comp-20613|Error
+      1 comp-20613/comp-20613-fail-01-01-comp-20622-sev2-l3v1.xml|comp-20622|Error
       1 comp-20614/comp-20614-fail-01-01-comp-20623-sev2-l3v1.xml|comp-20614|Error
+      1 comp-20614/comp-20614-fail-01-01-comp-20623-sev2-l3v1.xml|comp-20623|Error
       1 comp-20615/comp-20615-fail-01-01-sev2-l3v1.xml|comp-20615|Error
+      1 comp-20617/comp-20617-fail-01-01-sev2-l3v1.xml|comp-20617|Error
+      3 comp-20617/comp-20617-fail-03-02-sev2-l3v1.xml|comp-20617|Error
+      1 comp-20622/comp-20622-fail-01-01-sev2-l3v1.xml|comp-20622|Error
+      1 comp-20623/comp-20623-fail-01-01-sev2-l3v1.xml|comp-20623|Error
       1 comp-20706/comp-20706-fail-01-01-comp-20701-sev2-l3v1.xml|comp-20706|Error
       1 comp-20708/comp-20708-fail-01-01-comp-20703-sev2-l3v1.xml|comp-20708|Error
       1 comp-20709/comp-20709-fail-01-01-comp-20704-sev2-l3v1.xml|comp-20709|Error
       1 comp-20710/comp-20710-fail-01-01-sev2-l3v1.xml|comp-20710|Error
+      1 comp-20711/comp-20711-fail-01-01-sev1-l3v1.xml|comp-20711|Warning
       1 comp-20801/comp-20801-fail-01-01-sev2-l3v1.xml|comp-20801|Error
       1 comp-20802/comp-20802-fail-01-01-sev2-l3v1.xml|comp-20802|Error
       1 comp-20802/comp-20802-fail-01-02-sev2-l3v1.xml|comp-20802|Error
@@ -818,6 +839,9 @@
       1 comp-20902/comp-20902-fail-01-10-sev2-l3v1.xml|comp-20902|Error
       1 comp-20902/comp-20902-fail-01-11-sev2-l3v1.xml|comp-20902|Error
       1 comp-21002/comp-21002-fail-01-01-sev2-l3v1.xml|comp-21002|Error
+      1 comp-21006/comp-21006-fail-01-01-sev2-l3v1.xml|comp-21006|Error
+      1 comp-21006/comp-21006-fail-01-02-sev2-l3v1.xml|comp-21006|Error
+      1 comp-21011/comp-21011-fail-01-01-sev2-l3v1.xml|comp-21011|Error
       1 comp-90115/comp-90115-fail-01-01-99108-sev2-l3v1.xml|unmodelled-package|Informational
       1 comp-90115/comp-90115-fail-01-02-99107-sev2-l3v1.xml|unmodelled-package|Informational
       1 comp-90115/comp-90115-fail-01-03-99108-sev2-l3v1.xml|unmodelled-package|Informational
