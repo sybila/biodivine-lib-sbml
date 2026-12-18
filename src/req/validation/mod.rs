@@ -23,7 +23,10 @@
 //! Two: the `listOfChangedMaths` container and the `changedMath` statement. Everything else the
 //! package says is about the `<sbml>` container (`req-10103`, whose value rule the document-wide pass
 //! applies to every element of the document anyway) or about the values the package types, which the
-//! same pass reports through [`crate::constants::package_value_rules`].
+//! same pass reports through [`crate::constants::package_value_rules`]. The one rule that is a
+//! statement about the whole model is `req-10201`, the package's half of the core identifier
+//! union: it extends the core rule to the `req:id` of the `changedMath` statements, and the shared
+//! walk ([`crate::validation::identifier_union_conflicts`]) is what collects the collisions.
 //!
 //! ## `req-20205`, which needs the root
 //!
@@ -42,7 +45,7 @@ use crate::constants::namespaces::{separate_prefix_name, NS_REQ};
 use crate::core::validation::type_check::{
     validate_allowed_attributes_of, validate_allowed_children, validate_required_children,
 };
-use crate::validation::is_package_element;
+use crate::validation::{identifier_union_conflicts, is_package_element, IdentifierUnion};
 use crate::xml::XmlElement;
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -72,8 +75,58 @@ pub(crate) fn validate_req(
     // map, and the pass is then one walk that reports nothing.
     let declarations = root_declarations(root);
     check_rules(root, &declarations, issues, check)?;
+    // The identifier union of the package, which is a statement about every identifier of the
+    // model and therefore the shared walk's.
+    for conflict in identifier_union_conflicts(root, &REQ_IDENTIFIERS, check)? {
+        issues.push(SbmlIssue::new(
+            REQ_10201,
+            &conflict.element,
+            conflict.message,
+        ));
+    }
     Ok(())
 }
+
+/// ### Rule req-10201
+/// "(Extends validation rule \#10301 in the SBML Level 3 Version 1 Core specification.) Within a
+/// `Model` object, the values of the attributes `id` and `req:id` on every instance of the
+/// following classes of objects must be unique across the set of all `id` and `req:id` attribute
+/// values of all such objects in a model: the `Model` itself, plus all contained
+/// `FunctionDefinition`, `Compartment`, `Species`, `Reaction`, `SpeciesReference`,
+/// `ModifierSpeciesReference`, `Event`, and `Parameter` objects, plus any `ChangedMath` objects
+/// defined by the Required Elements package, plus any objects defined by any other package with
+/// `package:id` attributes defined as falling in the `SId` namespace."
+/// (`apdx-validation.tex` of the package's specification, rule `req-10201`.)
+///
+/// The first half of that union is the core rule's, and the core walk reports it (`10301`, on the
+/// classes its own version names - the class list is a property of the document's version, which
+/// is why the shared walk resolves it the same way the core walk does). This pass is the second
+/// half: it collects the `req:id` of the `ChangedMath` objects the rule names, reports the
+/// package's rule on the later element of every colliding pair in which at least one side is a
+/// Required Elements object, and reports nothing for a collision of two core identifiers, which
+/// the core walk already owns. Neither rule can fire on the other's identifiers: the core walk's
+/// class lists name core classes only, and this pass reads no `id` a Required Elements object
+/// carries outside `req:id`.
+///
+/// The last clause - the `package:id` of any other package - is each package's own rule's to
+/// collect: `comp-10301`, `fbc-10301`, `layout-10301`, `qual-10301`, `groups-10301`,
+/// `multi-10301` and `distrib-10301` each extend the core uniqueness to the identifiers their own
+/// appendix puts in the `SId` namespace, and each of those walks draws the same boundary this one
+/// does, collecting the core identifiers and its own package's. A collision between the
+/// `package:id` of two other packages is therefore reported by neither this rule nor theirs; the
+/// corpus has no document that states the report, and inventing one here would report a fault
+/// under a rule the document's packages do not ask about. A package this crate does not model
+/// joins the union nowhere, and the crate reports nothing about an identifier it cannot read
+/// (the crate's rule that an unknown fact is reported nowhere).
+const REQ_10201: &str = "req-10201";
+
+/// The data of [`validate_req`]'s walk: the one class the rule names, in the namespace the package
+/// resolves through [`NS_REQ`].
+const REQ_IDENTIFIERS: IdentifierUnion = IdentifierUnion {
+    prefix: NS_REQ.0,
+    classes: &["changedMath"],
+    package: "Required Elements",
+};
 
 /// The namespace declarations of the root, by URL, with the value of the `required` attribute each
 /// declared prefix carries.

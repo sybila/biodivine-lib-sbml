@@ -115,6 +115,7 @@
 //! | a container that must not be empty | `req-20104` | `REQUIRED_CHILDREN`, read by the pass |
 //! | at most one container on any object | `req-20101` | `UNIQUE_CHILDREN`, reported by the **parent's** type check |
 //! | a `changedBy` that names a package that cannot change a model | `req-20205` | the package's document pass, which reads the root's declarations. It reports the two literals that are a boolean *false*; a `required` value that is not a boolean at all is left to the rule that states that package's data type (its own `required` rule if the crate models it, and no rule of this crate if it does not) |
+//! | identifier uniqueness across the model | `req-10201` | the shared identifier-union walk ([`crate::validation::identifier_union_conflicts`]), called from the package's document pass with the `changedMath` elements of the `req` namespace; the core half of the union is the class list the core rule states for the document's version |
 //!
 //! The division of labour is comp's, not groups': the two elements of this package are reachable
 //! only through a child that *any* object may carry, so no walk visits them, and the pass in
@@ -128,9 +129,8 @@
 //! | --- | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `req-10101`, `req-10102` | nothing to add: the crate reports core rule 10102 for an element in a namespace no specification defines, which is the half it can answer, and `Sbml::declared_package_prefix` resolves the declaration |
 //! | the value is `xs:string`, so no XML text violates it | `req-10203` (`req:name`), `req-10204` (`req:changedBy`'s type) | nothing: each states that the value "must always conform to the syntax of type `string`", and `xs:string` admits every character sequence a parsed document can hold, so no check of it can fail; neither id is in `validated-rules.txt`, whose req lines are the checked rules of this table |
-//! | identifier uniqueness across the model | `req-10201` | a second identifier rule in the package's pass over the index `src/groups/validation` already builds for `groups-10301`. The mechanism exists; what it needs is the same batch that would generalize that index, not a design change. It is not wired here because the package has no corpus document to pin it and the crate's identifier rules are counted per rule id, so an untested addition would be a claim rather than a check |
 //!
-//! The count (12 checked, 5 not, 17 defined) is stated here; the generic rule-list test of
+//! The count (13 checked, 4 not, 17 defined) is stated here; the generic rule-list test of
 //! `crate::validation` (`the_rule_table_and_the_comparison_set_agree_for_every_package`) keeps the
 //! rule table and `validated-rules.txt` in agreement, so a rule that is wired without a comparison
 //! line fails the build. The generated coverage page ([`crate::documentation::rule_coverage`]) is

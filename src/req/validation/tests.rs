@@ -100,3 +100,72 @@ fn a_statement_on_an_object_of_another_package_is_checked() {
     );
     assert!(req_rules(&document_text).contains("req-20203"));
 }
+
+/// A statement with the given `req:id`, beside the well-formed one the module's helpers write.
+fn statement_with_id(id: &str) -> String {
+    format!(
+        r#"<req:listOfChangedMaths>
+             <req:changedMath req:id="{id}"
+                              req:changedBy="http://www.sbml.org/sbml/level3/version1/distrib/version1"
+                              req:viableWithoutChange="true"/>
+           </req:listOfChangedMaths>"#
+    )
+}
+
+/// ### Rule req-10201
+/// The `req:id` of a `changedMath` statement takes part in the identifier uniqueness of the model:
+/// it collides with a core identifier, and two statements do not share one, and the report names
+/// the later element of the pair.
+#[test]
+fn a_req_id_that_repeats_a_core_one_is_reported() {
+    // The species of the document carries the identifier `s`; a statement whose `req:id` is `s`
+    // spells the value twice in the model's identifier namespace.
+    let reported = req_rules(&document("", &statement_with_id("s")));
+    assert_eq!(
+        reported,
+        BTreeSet::from(["req-10201".to_string()]),
+        "the collision with the core identifier is the report: {reported:?}"
+    );
+    // A `req:id` that names nothing else is clean, and so is the statement without one.
+    let clean = req_rules(&document("", &statement_with_id("cm")));
+    assert!(clean.is_empty(), "a unique req:id is clean: {clean:?}");
+}
+
+/// Two statements of two objects do not share a `req:id`: the second of every colliding pair is
+/// the report. (Two statements of *one* object are `req-20101`'s document - the container is
+/// unique - so the test carries its two objects.)
+#[test]
+fn two_statements_do_not_share_a_req_id() {
+    /// A document whose two species each carry one statement with the given identifiers.
+    fn two_species(first: &str, second: &str) -> String {
+        format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+                     xmlns:req="http://www.sbml.org/sbml/level3/version1/req/version1"
+                     level="3" version="1" req:required="false">
+                 <model>
+                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <listOfSpecies>
+                     <species id="s1" compartment="c" constant="false"
+                              hasOnlySubstanceUnits="false" boundaryCondition="false">
+                       {a}
+                     </species>
+                     <species id="s2" compartment="c" constant="false"
+                              hasOnlySubstanceUnits="false" boundaryCondition="false">
+                       {b}
+                     </species>
+                   </listOfSpecies>
+                 </model>
+               </sbml>"#,
+            a = statement_with_id(first),
+            b = statement_with_id(second),
+        )
+    }
+    let reported = req_rules(&two_species("cm", "cm"));
+    assert_eq!(
+        reported,
+        BTreeSet::from(["req-10201".to_string()]),
+        "the two statements share one identifier: {reported:?}"
+    );
+    let distinct = req_rules(&two_species("cm1", "cm2"));
+    assert!(distinct.is_empty(), "two identifiers: {distinct:?}");
+}

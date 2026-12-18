@@ -172,7 +172,7 @@ specification versions and which rules the project compares against the SBML tes
 | Layout | Positions and shapes in a model diagram | `layout`: 140 of its 145 rules |
 | Multistate, Multicomponent and Multicompartment Species | Molecular components and their possible states | `multi`: 147 of its 151 rules |
 | Qualitative Models | Discrete species levels and transitions | `qual`: 63 of its 72 rules |
-| Required Elements (draft) | Declarations of changes to an object's mathematical meaning | `req`: 12 of its 17 rules |
+| Required Elements (draft) | Declarations of changes to an object's mathematical meaning | `req`: 13 of its 17 rules |
 
 The FBC API models Version 2. Its rule count uses the Version 3 appendix, which shares IDs
 with earlier versions. The Multi count excludes five commented-out rules. The validator also

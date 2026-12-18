@@ -64,7 +64,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
 | [qual](#package-qual) | yes | 72 | 63 | 60 | 0 | 9 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
-| [req](#package-req) | yes | 17 | 12 | 12 | 0 | 5 | module page |
+| [req](#package-req) | yes | 17 | 13 | 13 | 0 | 4 | module page |
 | [spatial](#package-spatial) | no, out of scope | 336 | 0 | 0 | 0 | 336 | lint |
 
 Two things the `rules` cell does not say, and in each case another page prints the other figure.
