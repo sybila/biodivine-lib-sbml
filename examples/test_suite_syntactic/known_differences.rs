@@ -168,18 +168,6 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
     },
     KnownDifferenceGroup {
         rule: "10102",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports the attribute under the core rule 10102, the rule for an element no table of the document's namespace permits; the suite's file lists the LineSegment's own rule for the same attribute instead (the variant's rule, which only the `xsi:type` discriminator names and the map keyed on the element alone cannot).",
-        documents: &["layout-21502/layout-21502-fail-01-01-sev2-l3v1.xml"],
-    },
-    KnownDifferenceGroup {
-        rule: "10102",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports the attribute under the core rule 10102, the rule for an element no table of the document's namespace permits; the suite's file lists the CubicBezier's own rule for the same attribute instead (the variant's rule, which only the `xsi:type` discriminator names and the map keyed on the element alone cannot).",
-        documents: &["layout-21602/layout-21602-fail-01-01-sev2-l3v1.xml"],
-    },
-    KnownDifferenceGroup {
-        rule: "10102",
         direction: DifferenceDirection::Missed,
         reason: "The crate reports the Layout package's own rule id for the element the document gets wrong, and the suite's file lists the core rule 10102 *as well*; the two agree that the element is not one its parent permits.",
         documents: &[

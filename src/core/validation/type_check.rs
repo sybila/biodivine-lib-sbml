@@ -237,6 +237,9 @@ pub(crate) fn type_check_problems(xml_element: &XmlElement) -> Vec<SbmlIssue> {
         &mut blocking,
     );
     crate::layout::validation::curve::check_curve_segment_element(xml_element, &mut problems);
+    // The attribute-set and core-content rules of a curve segment depend on its `xsi:type`, so the
+    // generic checks above defer them to this check (the two `is_curve_segment` guards below).
+    crate::layout::validation::curve::check_curve_segment_variant_rules(xml_element, &mut problems);
     problems
 }
 
@@ -576,6 +579,13 @@ pub(crate) fn validate_allowed_attributes(
         }
 
         if !allowed_attributes.contains(&attr_name) {
+            // A curve segment's unknown Core attribute is the report of the variant rule
+            // (layout-21502 / layout-21602), which reads the `xsi:type` discriminator that this
+            // element-keyed check cannot see; `check_curve_segment_variant_rules` reports it, so
+            // this check stays silent to keep one mistake one report.
+            if crate::layout::validation::curve::is_curve_segment(xml_element) {
+                continue;
+            }
             // In a Level 3 Version 2 document the unprefixed `id` and `name` of a package object
             // are the package's own (`crate::constants::package_identity`), unless the element
             // also writes the prefixed attribute: two spellings of one attribute, which libSBML
@@ -672,6 +682,17 @@ pub(crate) fn validate_allowed_children(xml_element: &XmlElement, issues: &mut V
             // applying this version's content model to it would report the other version's legal
             // elements as unknown (FBC Version 1's `listOfFluxBounds` is the measured example, 81
             // events, and the coarse fix was a regression). Anything else is skipped.
+            //
+            // A Core child of a curve segment is the report of the variant rule (layout-21501 /
+            // layout-21601), which reads the `xsi:type` discriminator that this element-keyed check
+            // cannot see; `check_curve_segment_variant_rules` reports it, so this check stays
+            // silent for the Core namespace. A child of a package namespace is not one of those
+            // rules and keeps its report here.
+            if crate::layout::validation::curve::is_curve_segment(xml_element)
+                && is_core_namespace(child_namespace.as_str())
+            {
+                continue;
+            }
             if !allowed_children.contains(&child_name.as_str()) {
                 let message = format!(
                     "An unknown child <{}> of the element <{}> found.",

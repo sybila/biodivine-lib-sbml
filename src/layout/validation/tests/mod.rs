@@ -1,6 +1,7 @@
 mod attribute_rules;
 mod bounding_box;
 mod curve;
+mod curve_segment_rules;
 mod document;
 mod value_rules;
 
