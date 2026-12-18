@@ -83,6 +83,7 @@ pub(crate) fn validate_fbc(
     report_package_declaration(root, issues);
     if let Some(model) = root.core_child("model") {
         report_repeated_flux_bounds_container(&model, issues);
+        report_duplicate_gene_product_labels(&model, issues);
         // The Version 2 type check reports this requirement for its own namespace. Version 3
         // imposes the same requirement even though the library does not use its typed tables.
         if canonical_package_url(document_package_namespace_for(root.element(), NS_FBC).1)
@@ -465,6 +466,53 @@ fn report_repeated_flux_bounds_container(model: &XmlElement, issues: &mut Vec<Sb
 /// The id of the rule [`report_repeated_flux_bounds_container`] reports: the constructor of an
 /// issue resolves it against the crate's rule table, so the id is written where the rule is.
 const FBC_20201: &str = "fbc-20201";
+
+/// ### Rule fbc-21205
+///
+/// "The attribute `fbc:label` on a `GeneProduct` must be unique among the set of all
+/// `GeneProduct` elements defined in the `Model`." (`apdx-validation.tex`, rule `fbc-21205`.)
+///
+/// The rule is about the whole model, so it is a pass of this module and not of the walk: the
+/// labels are collected once, in document order, and every `<geneProduct>` that writes a label an
+/// earlier one already wrote is reported - the later element of each colliding pair, the shape the
+/// corpus's one document for the rule states (two gene products of one label, one report, on the
+/// second; a label the document does not write is not a label that can collide, and `fbc-21203`
+/// owns its absence). The sentence is the same in every published version of the package, the
+/// construct exists in all three, and the check reads the elements in whichever version the
+/// document binds them.
+fn report_duplicate_gene_product_labels(model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut duplicates: Vec<XmlElement> = Vec::new();
+    for container in model.child_elements() {
+        if container.tag_name() == "listOfGeneProducts"
+            && is_package_namespace_of(container.namespace_url().as_str(), NS_FBC.0)
+        {
+            for gene_product in container.child_elements() {
+                if gene_product.tag_name() == "geneProduct"
+                    && is_package_namespace_of(gene_product.namespace_url().as_str(), NS_FBC.0)
+                {
+                    if let Some(label) = fbc_attribute(&gene_product, "label") {
+                        if !seen.insert(label) {
+                            duplicates.push(gene_product);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for element in duplicates {
+        issues.push(SbmlIssue::new(
+            FBC_21205,
+            &element,
+            "The attribute 'fbc:label' of the <geneProduct> object is not unique among the \
+             <geneProduct> elements of the <model>.",
+        ));
+    }
+}
+
+/// The id of the rule [`report_duplicate_gene_product_labels`] reports: the constructor of an
+/// issue resolves it against the crate's rule table, so the id is written where the rule is.
+const FBC_21205: &str = "fbc-21205";
 
 /// The classes whose attribute-set rules [`validate_fbc_elements`] reports for a version of the
 /// package whose content model and requirements this crate does not hold.
