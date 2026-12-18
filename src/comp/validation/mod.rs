@@ -2305,12 +2305,9 @@ mod tests {
         );
     }
 
-    /// A cycle of two models reports comp-20617 once, a cycle of three reports it three times -
-    /// once per pair of models the cycle links - and a chain that is not a cycle reports nothing.
+    /// A cycle of two models reports comp-20617 once: the pair of models the cycle links is one.
     #[test]
-    fn a_cycle_of_submodel_references_is_reported_once_per_pair_of_models() {
-        // A two-model cycle: BaseModel holds a submodel that references Mod1, and Mod1 holds a
-        // submodel that references BaseModel.
+    fn a_cycle_of_two_models_reports_once() {
         let document = definitions_document(
             r#"<comp:listOfSubmodels><comp:submodel comp:id="a" comp:modelRef="Mod1"/></comp:listOfSubmodels>"#,
             r#"<comp:modelDefinition id="Mod1">
@@ -2330,8 +2327,12 @@ mod tests {
             !reported.contains(&"comp-20616".to_string()),
             "a two-model cycle is not a self-reference: {reported:?}"
         );
+    }
 
-        // A three-model cycle: three pairs of models, three reports.
+    /// A cycle of three models reports comp-20617 three times - once per pair of models the cycle
+    /// links - which is the count the suite's fail-03-02 document states.
+    #[test]
+    fn a_cycle_of_three_models_reports_three_times() {
         let document = definitions_document(
             r#"<comp:listOfSubmodels><comp:submodel comp:id="a" comp:modelRef="Mod1"/></comp:listOfSubmodels>"#,
             r#"<comp:modelDefinition id="Mod1">
@@ -2350,8 +2351,11 @@ mod tests {
             3,
             "a three-model cycle links three pairs of models: {reported:?}"
         );
+    }
 
-        // A chain that ends in another model is not a cycle and reports nothing.
+    /// A chain that ends in another model is not a cycle and reports nothing.
+    #[test]
+    fn a_chain_that_is_not_a_cycle_reports_nothing() {
         let document = definitions_document(
             r#"<comp:listOfSubmodels><comp:submodel comp:id="a" comp:modelRef="Mod1"/></comp:listOfSubmodels>"#,
             r#"<comp:modelDefinition id="Mod1">
@@ -2364,9 +2368,12 @@ mod tests {
             "a chain is not a cycle: {:?}",
             comp_issues(&document)
         );
+    }
 
-        // A tail that leads into a cycle does not join it: only the two models of the cycle are
-        // reported, once.
+    /// A tail that leads into a cycle does not join it: only the two models of the cycle are
+    /// reported, once.
+    #[test]
+    fn a_tail_leading_into_a_cycle_does_not_join_it() {
         let document = definitions_document(
             r#"<comp:listOfSubmodels><comp:submodel comp:id="a" comp:modelRef="Mod1"/></comp:listOfSubmodels>"#,
             r#"<comp:modelDefinition id="Mod1">
