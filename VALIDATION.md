@@ -71,6 +71,13 @@ recorded in the module documentation of `crate::validation` ("Recorded rules tha
 the undeclared-unit family") and the check is preserved outside the tree for a possible future
 maintainer decision.
 
+Two more ids are adjudicated `#` lines because no check can be written for them: `10803` (a Notes
+object must not contain an XML DOCTYPE declaration) and `21005` (the same for a Constraint's
+message). The reader drops a DOCTYPE declaration without recording it and the DOM has no node kind
+for one, so a document that parses never shows a DOCTYPE in its tree; the investigation is the test
+`a_doctype_inside_notes_leaves_no_trace_in_the_tree` of `crate::core::validation::sbase`, whose
+documentation carries the record. Neither rule has a suite document at any level.
+
 The ids that are emitted but not compared (the `partial` state) are the `layout` ids
 `layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
 the `qual` ids `qual-20310`, `-20508`, `-20607`: each is emitted by a check whose reports disagree

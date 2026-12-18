@@ -37,6 +37,11 @@ pub(crate) fn validate_sbase<T: SBase>(
         apply_rule_10401(&annotation, issues);
         apply_rule_10402(&annotation, issues);
     }
+    // Rule 10801: the content of a Notes object is explicitly placed in the XHTML namespace. It
+    // runs beside the annotation content rules, on every object that carries notes.
+    if let Some(notes) = object.notes().get() {
+        apply_rule_10801(&notes, issues);
+    }
 }
 
 /// ### Rule 10301
@@ -271,9 +276,181 @@ pub(crate) fn apply_rule_10402(annotation: &XmlElement, issues: &mut Vec<SbmlIss
     }
 }
 
+/// The element names of XHTML 1.0 (the union of the three DTDs: Strict, Transitional and
+/// Frameset), the content a `<notes>` is meant to carry. Rule 10801 reads it: the rule reports a
+/// top-level element of `<notes>` whose resolved namespace is not the XHTML one **and whose name
+/// is an XHTML element name** - the content that should have been placed in the namespace but was
+/// not. The gate is the suite's and the reference implementation's, not a reading of the text
+/// alone: its `10804-pass-00-13-sev1-l3v1` and `10804-pass-00-24-sev1-l3v2` documents carry an
+/// `<invalidTag>` outside the namespace inside `<notes>` and list no 10801, and the reference
+/// implementation draws a report for every XHTML element name tested outside the namespace
+/// (`h2`, `p`, `span`, `center`, `font`, `isindex`, `basefont`, `tt`, `dir`, `menu`, `acronym`,
+/// `applet`, `noframes`, `strike`, `big`, `textarea`) and none for a name that is not one
+/// (`invalidTag`, `foo`, `xyzzy`, `listing`, `plaintext`, `blink`, `marquee`, `article`, `embed`,
+/// `optgroup` - the last one an XHTML 1.0 element the reference implementation does not know; the
+/// experiments are recorded in `/sandbox/notes/open-rules.md` §W5). A name the table does not hold
+/// is content this crate cannot establish as XHTML content, and it stays silent (task brief 3.4).
+const XHTML_ELEMENT_NAMES: &[&str] = &[
+    "a",
+    "abbr",
+    "acronym",
+    "address",
+    "applet",
+    "area",
+    "b",
+    "base",
+    "basefont",
+    "bdo",
+    "big",
+    "blockquote",
+    "body",
+    "br",
+    "button",
+    "caption",
+    "center",
+    "cite",
+    "code",
+    "col",
+    "colgroup",
+    "dd",
+    "del",
+    "dfn",
+    "dir",
+    "div",
+    "dl",
+    "dt",
+    "em",
+    "fieldset",
+    "font",
+    "form",
+    "frame",
+    "frameset",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "hr",
+    "html",
+    "i",
+    "iframe",
+    "img",
+    "input",
+    "ins",
+    "isindex",
+    "kbd",
+    "label",
+    "legend",
+    "li",
+    "link",
+    "map",
+    "menu",
+    "meta",
+    "noframes",
+    "noscript",
+    "object",
+    "ol",
+    "optgroup",
+    "option",
+    "p",
+    "param",
+    "pre",
+    "q",
+    "s",
+    "samp",
+    "script",
+    "select",
+    "small",
+    "span",
+    "strike",
+    "strong",
+    "style",
+    "sub",
+    "sup",
+    "table",
+    "tbody",
+    "td",
+    "textarea",
+    "tfoot",
+    "th",
+    "thead",
+    "title",
+    "tr",
+    "tt",
+    "u",
+    "ul",
+    "var",
+];
+
+/// ### Rule 10801
+/// The contents of a Notes object must be explicitly placed in the XHTML XML namespace. The rule
+/// is stated from Level 2 Version 3 on and by both Level 3 versions; a Level 2 Version 1 document
+/// states none of it, and a document whose level and version the crate cannot resolve gets the
+/// conservative answer (no report), as the version predicates of `src/constants/version.rs` keep.
+///
+/// The check reads the **top-level child elements** of `<notes>`, the same boundary rule 10401
+/// keeps for `<annotation>`: an element that inherits the XHTML namespace from an ancestor is in
+/// it, and only an element whose own resolved namespace is not
+/// `http://www.w3.org/1999/xhtml` is a candidate. The name gate of [`XHTML_ELEMENT_NAMES`] decides
+/// which candidates the rule reports (its comment carries the evidence), one report per offending
+/// element - the shape the reference implementation draws (two offending elements draw two
+/// reports; a notes whose content is text only or empty draws none, for text carries no namespace).
+/// The report sits on the offending element.
+///
+/// ### The two recorded content rules: `10803` and `21005`
+///
+/// `validated-rules.txt` carries `10803` (the content of a Notes object must not contain an XML
+/// DOCTYPE declaration) and `21005` (the same for the message of a Constraint) as `#` lines, and
+/// the crate emits neither: the rules cannot be checked, and the investigation that established it
+/// is a test of this module (`a_doctype_inside_notes_leaves_no_trace_in_the_tree`) and the note in
+/// `/sandbox/notes/open-rules.md` §W5.
+///
+/// The reader of this crate (`biodivine-lib-xml-dom`, a quick-xml reader) reads a DOCTYPE
+/// declaration and drops it - the parser's `Event::DocType` branch discards it without recording
+/// anything - and the DOM has no node kind for a declaration at all (its `NodeKind` is element,
+/// text, comment, CDATA and processing instruction). A document that parses therefore never shows
+/// a DOCTYPE in its tree: the test parses a document with a DOCTYPE inside `<notes>` (and a second
+/// one at the top of the document), and the notes hold exactly one element child, the content.
+/// The library holds the tree and not the source text, so there is no other place a check could
+/// read the declaration from, and a check cannot be written (task brief section 5: a rule that
+/// turns out to be impossible is recorded, not emitted). An escaped spelling (`&lt;!DOCTYPE`) is
+/// text content, not a declaration, and reporting it would be a false report on a well-formed
+/// document; the reference implementation's own check reads its DOM for declaration nodes, which
+/// an XML well-formedness rule keeps out of element content in the first place.
+pub(crate) fn apply_rule_10801(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let Some(version) = crate::constants::version::document_level_version(notes) else {
+        return;
+    };
+    if !matches!(
+        version,
+        crate::constants::version::LevelVersion::L2V3
+            | crate::constants::version::LevelVersion::L2V4
+            | crate::constants::version::LevelVersion::L2V5
+            | crate::constants::version::LevelVersion::L3V1
+            | crate::constants::version::LevelVersion::L3V2
+    ) {
+        return;
+    }
+    for element in notes.child_elements() {
+        let is_xhtml_namespace = element.namespace_url() == crate::constants::namespaces::URL_HTML;
+        let is_xhtml_element = XHTML_ELEMENT_NAMES.contains(&element.tag_name().as_str());
+        if !is_xhtml_namespace && is_xhtml_element {
+            let message = format!(
+                "The element '{}' of the <notes> is not in the XHTML XML namespace: the contents \
+                 of a Notes object must be explicitly placed in it.",
+                element.full_name()
+            );
+            issues.push(SbmlIssue::new("10801", &element, message));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::test_support::rules_of;
+    use crate::xml::{OptionalXmlChild, XmlWrapper};
 
     /// ### Rule 10301
     /// All the identifiers of the model must be unique across the model, for the object classes the
@@ -415,5 +592,94 @@ mod tests {
         );
         // And no `10312` can appear for any of them.
         assert!(!rules.contains("10312"), "10312 has no check: {rules:?}");
+    }
+
+    /// ### Rule 10801
+    /// The content of a Notes object is explicitly placed in the XHTML namespace: an element whose
+    /// resolved namespace is not the XHTML one reports, one report per offending element, and a
+    /// notes whose content is text only, empty, or all XHTML is clean.
+    #[test]
+    fn the_notes_content_is_in_the_xhtml_namespace() {
+        let document = |notes: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model>
+    {notes}
+    <listOfCompartments><compartment id="c" size="1" constant="true" units="dimensionless"/></listOfCompartments>
+    <listOfSpecies><species id="s" compartment="c" boundaryCondition="false" hasOnlySubstanceUnits="false" constant="false" initialConcentration="0"/></listOfSpecies>
+  </model>
+</sbml>"#
+            )
+        };
+        // The offending element: `<p>` inherits the document's default namespace, which is not
+        // the XHTML one.
+        let breaking = rules_of(&document(r#"<notes><p>text</p></notes>"#));
+        assert!(breaking.contains("10801"), "{breaking:?}");
+
+        // Two offending elements draw two reports (the reference implementation's shape, one per
+        // element); a prefix bound to the XHTML namespace is in it.
+        let reported = crate::Sbml::read_str(&document(
+            r#"<notes><p>one</p><xhtml:p xmlns:xhtml="http://www.w3.org/1999/xhtml">two</xhtml:p></notes>"#,
+        ))
+        .expect("the test document is well-formed XML")
+        .validate()
+        .expect("validation cannot be cancelled");
+        assert_eq!(
+            reported
+                .iter()
+                .filter(|issue| issue.rule() == "10801")
+                .count(),
+            1,
+            "only the non-XHTML element reports"
+        );
+
+        // The clean counterparts: an XHTML top-level element (its descendants inherit it), text
+        // only, and empty.
+        for notes in [
+            r#"<notes><body xmlns="http://www.w3.org/1999/xhtml"><p>hi</p></body></notes>"#,
+            "<notes>just text</notes>",
+            "<notes></notes>",
+            // The name gate: a tag that is not an XHTML element name is not the rule's content
+            // (the suite's 10804-pass documents carry exactly this shape and list no 10801).
+            "<notes><invalidTag>text</invalidTag></notes>",
+        ] {
+            let rules = rules_of(&document(notes));
+            assert!(!rules.contains("10801"), "{notes}: {rules:?}");
+        }
+    }
+
+    /// The DOCTYPE investigation behind the two recorded rules `10803` and `21005`: the parser
+    /// reads a DOCTYPE declaration and drops it, and the DOM has no node kind for one, so a
+    /// document that parses never shows a DOCTYPE in its tree and neither rule can be checked.
+    /// This test pins that finding; the rules stay recorded (`#10803`, `#21005` in
+    /// `validated-rules.txt`, the reason in the module documentation of `crate::core::validation`).
+    #[test]
+    fn a_doctype_inside_notes_leaves_no_trace_in_the_tree() {
+        let source = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE sbml SYSTEM "something.dtd">
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model>
+    <notes>
+      <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "x.dtd">
+      <body xmlns="http://www.w3.org/1999/xhtml"><p>hi</p></body>
+    </notes>
+    <listOfCompartments><compartment id="c" size="1" constant="true" units="dimensionless"/></listOfCompartments>
+    <listOfSpecies><species id="s" compartment="c" boundaryCondition="false" hasOnlySubstanceUnits="false" constant="false" initialConcentration="0"/></listOfSpecies>
+  </model>
+</sbml>"#;
+        let document = crate::Sbml::read_str(source)
+            .expect("a DOCTYPE inside notes parses: the reader drops it");
+        // The notes hold exactly one element child, the XHTML body: the DOCTYPE left no node.
+        let notes = document
+            .model()
+            .get()
+            .expect("the model is there")
+            .xml_element()
+            .core_child("notes")
+            .expect("the notes element is there");
+        let children = notes.child_elements();
+        assert_eq!(children.len(), 1, "the DOCTYPE left no element behind");
+        assert_eq!(children[0].tag_name(), "body");
     }
 }

@@ -62,7 +62,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [groups](#package-groups) | yes | 32 | 27 | 27 | 0 | 5 | module page |
 | [layout](#package-layout) | yes | 145 | 140 | 132 | 0 | 5 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
-| [qual](#package-qual) | yes | 72 | 63 | 60 | 0 | 9 | rule table |
+| [qual](#package-qual) | yes | 72 | 64 | 61 | 0 | 8 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
 | [req](#package-req) | yes | 17 | 13 | 13 | 0 | 4 | module page |
 | [spatial](#package-spatial) | no, out of scope | 336 | 0 | 0 | 0 | 336 | lint |
@@ -329,13 +329,14 @@ package-attribute table per container and per class (`qual-20205`, `qual-20206`,
 of them: a stray core attribute on a `qualitativeSpecies` is `qual-20301` and a stray Qualitative
 Models one is `qual-20303`, and the same pair exists for a `transition` (`qual-20401`/`-20403`), an
 `input` (`qual-20501`/`-20503`), an `output` (`qual-20601`/`-20603`), a `defaultTerm`
-(`qual-20701`/`-20703`) and a `functionTerm` (`qual-20801`/`-20803`). The 9
+(`qual-20701`/`-20703`) and a `functionTerm` (`qual-20801`/`-20803`). The 8
 that are not reported are, in decreasing size, the four `xs:string` value rules of `qual:name` that no
-XML text can violate, `qual-10201` (a consistency rule: the formula of a function term should
-evaluate to a boolean, and the type inference it needs is not in the crate yet), the two
+XML text can violate, the two
 rules that need the logical model the transitions define (`qual-20413`, `qual-20414`, the level
-arithmetic of a function term), and the `qual-10101`/`qual-10102` namespace rules. The five that
-this page did not count before are now reported: `qual-10202` (a function term's formula must not
+arithmetic of a function term), and the `qual-10101`/`qual-10102` namespace rules. The six that
+this page did not count before are now reported: `qual-10201` (a consistency rule: the formula of a
+function term should evaluate to a boolean, which the core formula-type inference
+(`src/core/validation/formula_type.rs`) answers), `qual-10202` (a function term's formula must not
 use the `time` or `delay` csymbol), the `qual-20101`/`qual-20102`/`qual-20103` trio about
 `qual:required` on the `<sbml>` root, and `qual-20311` (one species, one assignment-level output,
 throughout the model); [rule

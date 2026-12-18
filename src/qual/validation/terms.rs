@@ -59,10 +59,45 @@ impl SbmlValidable for FunctionTerm {
             let math = self.math().get();
             math.validate(issues, check)?;
             apply_rule_qual_10202(&math, issues);
+            apply_rule_qual_10201(&math, issues);
         }
         Ok(())
     }
 }
+
+/// ### Rule qual-10201
+/// "The MathML `math` element in a `FunctionTerm` object should evaluate to a value of type
+/// boolean." (Qualitative Models Version 1, `apdx-validation.tex`, rule `qual-10201`.)
+///
+/// A function term assigns the level of its transition's output, and the level it assigns is a
+/// number of a qualitative model, not a truth value: the package's consistency rule asks that the
+/// formula of a function term evaluate to a Boolean, which is the package's reading of what a
+/// transition's function computes. The check asks the formula's type of the core formula-type
+/// inference (`src/core/validation/formula_type.rs`) and reports when that type is established and
+/// numeric; a formula the inference cannot type stays silent (task brief 3.4), as a consistency
+/// rule that cannot establish its fact does not report.
+///
+/// The rule is stated by the Qualitative Models Version 1 appendix alone (the Version 2 appendix
+/// states no `qual-10201`), and the rule file's level line is Level 3 Version 1, so the check
+/// gates on that document version; W9 revisits it if the Level 2 readings ever turn on. The
+/// report sits on the formula, once per function term whose formula is numeric.
+fn apply_rule_qual_10201(math: &crate::math::Math, issues: &mut Vec<SbmlIssue>) {
+    if !crate::constants::version::is_level_3_version_1(math.xml_element()) {
+        return;
+    }
+    if crate::core::validation::formula_type::type_of(math.xml_element())
+        == crate::core::validation::formula_type::FormulaType::Numeric
+    {
+        let message = "The formula of this <functionTerm> evaluates to a numeric value, and the \
+             Qualitative Models package asks the formula of a function term to evaluate to a \
+             Boolean. (Rule qual-10201.)"
+            .to_string();
+        issues.push(SbmlIssue::new(QUAL_10201, math.xml_element(), message));
+    }
+}
+
+/// The id of the rule [`apply_rule_qual_10201`] reports, written where the rule is.
+const QUAL_10201: &str = "qual-10201";
 
 /// ### Rule qual-10202
 /// "The MathML `math` element in a `FunctionTerm` object should not use the `csymbol` elements

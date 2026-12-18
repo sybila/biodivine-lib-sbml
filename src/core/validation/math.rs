@@ -39,26 +39,20 @@ impl Math {
     ///  - **[10223](Math::apply_rule_10223)** - Validates *rateOf* *csymbol* element has single argument.
     ///  - **[10224](Math::apply_rule_10224)** - Validates the argument of *rateOf* *csymbol* element.
     ///  - **[10225](Math::apply_rule_10225)** - Validates the value of argument of *rateOf* *csymbol* element.
+    ///  - **10209, 10210, 10211, 10212, 10213** - The five rules of the formula's own value types,
+    ///    reported by the formula-type check (`src/core/validation/formula_type.rs`): a Level 3
+    ///    Version 1 rule family; the Version 2 text withdraws all five.
     ///
     /// Rule **10201** is applied as part of the type check, because without it,
     /// we cannot create a valid [Math] element.
     ///
     /// ### Ignored rules as of SBML Level 3 Version 1 Core:
-    /// - **10209** - "The arguments of the MathML logical operators and, not, or, and xor must evaluate to Boolean values."
-    /// - **10210** - "The arguments to the following MathML constructs must evaluate to numeric values (more specifically, they
-    ///   must evaluate to MathML real, integer, rational, or "e-notation" numbers, or the time, delay, avogadro, csymbol elements): `abs`,
-    ///   `arccosh`, `arccos`, `arccoth`, `arccot`, `arccsch`, `arccsc`, `arcsech`, `arcsec`, `arcsinh`, `arcsin`, `arctanh`, `arctan`, `ceiling`,
-    ///   `cosh`, `cos`, `coth`, `cot`, `csch`, `csc`, `divide`, `exp`, `factorial`, `floor`, `ln`, `log`, `minus`, `plus`, `power`, `root`,
-    ///   `sech`, `sec`, `sinh`, `sin`, `tanh`, `tan`, and `times`."
-    /// - **10211** - "The values of all arguments to MathML eq and neq operators must evaluate to the same type, either all
-    ///   Boolean or all numeric."
-    /// - **10212** - "The types of the values within MathML piecewise operators should all be consistent; i.e., the set of expressions
-    ///   that make up the first arguments of the piece and otherwise operators within the same piecewise operator should all return
-    ///   values of the same type."
-    /// - **10213** - "The second argument of a MathML piece operator must evaluate to a Boolean value."
-    /// - **10217** - "The MathML formulas in the following elements must yield numeric values (that is, MathML real, integer
-    ///   or "e-notation" numbers, or the time, delay, avogadro, or rateOf csymbol): math in KineticLaw, math in InitialAssignment, math in
-    ///   AssignmentRule, math in RateRule, math in AlgebraicRule, math in Event Delay, and math in EventAssignment."
+    /// - **10217** - "The MathML formulas in the following elements must yield numeric values" - is
+    ///   checked, but not here: it is a rule of the *containers* (the kinetic law, the rules, the
+    ///   event delay and the event assignments must carry numeric formulas), and the container
+    ///   checks report it from each container's own validation (`src/core/validation/
+    ///   formula_type.rs`).
+    ///
     ///
     /// # Errors
     ///
@@ -96,6 +90,10 @@ impl Math {
         self.apply_rule_10219(issues);
         self.apply_rule_10220(issues);
         self.apply_rule_10221(issues);
+        // The five rules of the formula's own types (10209 to 10213), which read the value type
+        // the formula-type inference gives to every subexpression. They are Level 3 Version 1
+        // rules - the Version 2 text withdraws all five - and the check gates itself.
+        crate::core::validation::formula_type::check_formula_rules(self.xml_element(), issues);
         // The three `rateOf` rules are new in Level 3 Version 2 (the specification marks them with
         // `\validationRuleVerTwo`), and no rule of the same number exists in Version 1, so a
         // Version 1 document is not checked against them: the `rateOf` symbol itself is a Version 2

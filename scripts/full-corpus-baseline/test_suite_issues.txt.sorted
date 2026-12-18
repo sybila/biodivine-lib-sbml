@@ -64,6 +64,14 @@
       1 10206/10206-fail-01-07-sev2-l3v2.xml|10206|Error
       1 10207/10207-fail-01-05-sev2-l3v1.xml|10207|Error
       1 10207/10207-fail-01-07-sev2-l3v2.xml|10207|Error
+      1 10209/10209-fail-01-12-sev2-l3v1.xml|10209|Error
+      1 10209/10209-fail-01-13-sev2-l3v1.xml|10209|Error
+      2 10209/10209-fail-02-14-sev2-l3v1.xml|10209|Error
+      1 10211/10211-fail-01-06-sev2-l3v1.xml|10211|Error
+      1 10212/10212-fail-01-11-sev2-l3v1.xml|10212|Error
+      1 10212/10212-fail-01-13-sev2-l3v1.xml|10212|Error
+      2 10212/10212-fail-02-14-sev2-l3v1.xml|10212|Error
+      1 10213/10213-fail-01-11-sev2-l3v1.xml|10213|Error
       1 10214/10214-fail-01-05-sev2-l3v1.xml|10214|Error
       1 10214/10214-fail-01-07-sev2-l3v2.xml|10214|Error
       1 10215/10215-fail-01-05-sev2-l3v1.xml|10215|Error
@@ -73,6 +81,10 @@
       1 10216/10216-pass-00-09-sev1-l3v1.xml|10216|Error
       1 10216/10216-pass-00-10-sev1-l3v1.xml|10216|Error
       1 10216/10216-pass-00-11-sev1-l3v1.xml|10216|Error
+      1 10217/10217-fail-01-05-sev2-l3v1.xml|10217|Error
+      1 10217/10217-fail-01-07-sev2-l3v1.xml|10217|Error
+      1 10217/10217-fail-01-08-sev2-l3v1.xml|10217|Error
+      1 10217/10217-fail-01-10-sev2-l3v1.xml|10217|Error
       1 10218/10218-fail-01-03-sev2-l3v2.xml|10218|Error
       1 10218/10218-fail-01-08-sev2-l3v1.xml|10218|Error
       1 10218/10218-fail-01-09-sev2-l3v1.xml|10218|Error
@@ -297,6 +309,12 @@
       1 10717/10717-fail-01-05-sev1-l3v2.xml|10717|Warning
       1 10718/10718-fail-01-01-sev1-l3v2.xml|10718|Warning
       1 10719/10719-fail-01-01-sev1-l3v2.xml|10719|Warning
+      1 10801/10801-fail-01-10-sev2-l3v1.xml|10801|Error
+      1 10801/10801-fail-01-11-sev2-l3v1.xml|10801|Error
+      1 10801/10801-fail-01-12-sev2-l3v1.xml|10801|Error
+      1 10801/10801-fail-01-16-sev2-l3v2.xml|10801|Error
+      1 10801/10801-fail-01-17-sev2-l3v2.xml|10801|Error
+      1 10801/10801-fail-01-18-sev2-l3v2.xml|10801|Error
       1 10805/10805-fail-01-01-sev2-l3v1.xml|10805|Error
       1 10805/10805-fail-01-02-sev2-l3v2.xml|10805|Error
       1 20101/20101-fail-01-04-sev2-l3v1.xml|20101|Error
@@ -423,6 +441,8 @@
       2 20304/20304-fail-02-24-sev2-l3v2.xml|20304|Error
       2 20304/20304-fail-02-25-sev2-l3v2.xml|20304|Error
       2 20304/20304-fail-02-26-sev2-l3v2.xml|20304|Error
+      1 20305/20305-fail-01-01-sev2-l3v2.xml|20305|Error
+      1 20305/20305-fail-01-08-sev2-l3v1.xml|20305|Error
       1 20306/20306-fail-01-01-sev2-l3v1.xml|20306|Error
       1 20306/20306-fail-01-02-sev2-l3v1.xml|20306|Error
       1 20306/20306-fail-01-04-sev2-l3v2.xml|20306|Error
@@ -610,6 +630,7 @@
       1 20909/20909-fail-01-04-sev2-l3v2.xml|20909|Error
       1 20910/20910-fail-01-01-sev2-l3v1.xml|20910|Error
       1 20910/20910-fail-01-03-sev2-l3v2.xml|20910|Error
+      1 21001/21001-fail-01-04-sev2-l3v1.xml|21001|Error
       1 21007/21007-fail-01-01-sev2-l3v1.xml|21007|Error
       1 21007/21007-fail-01-02-sev2-l3v1.xml|21007|Error
       1 21007/21007-fail-01-03-sev2-l3v2.xml|21007|Error
@@ -720,6 +741,9 @@
       1 21201/21201-fail-01-04-sev2-l3v1.xml|21201|Error
       1 21201/21201-fail-01-05-sev2-l3v1.xml|21201|Error
       1 21201/21201-fail-01-07-sev2-l3v2.xml|21201|Error
+      1 21202/21202-fail-01-13-sev2-l3v1.xml|21202|Error
+      1 21202/21202-fail-01-14-sev2-l3v1.xml|21202|Error
+      1 21202/21202-fail-01-15-sev2-l3v1.xml|21202|Error
       1 21203/21203-fail-01-05-sev2-l3v1.xml|21203|Error
       1 21209/21209-fail-01-01-sev2-l3v1.xml|21209|Error
       1 21209/21209-fail-01-02-sev2-l3v1.xml|21209|Error
@@ -1610,6 +1634,7 @@
       1 multi-22004/multi-22004-fail-01-01-sev2-l3v1.xml|multi-22004|Error
       1 multi-22005/multi-22005-fail-01-01-sev2-l3v1.xml|multi-22005|Error
       2 multi-22006/multi-22006-fail-02-01-sev2-l3v1.xml|multi-22006|Error
+      1 qual-10201/qual-10201-fail-01-01-sev1-l3v1.xml|qual-10201|Warning
       1 qual-10202/qual-10202-fail-01-01-sev1-l3v1.xml|qual-10202|Warning
       1 qual-10202/qual-10202-fail-01-02-sev1-l3v1.xml|qual-10202|Warning
       1 qual-10301/qual-10301-fail-01-01-sev2-l3v1.xml|10215|Error

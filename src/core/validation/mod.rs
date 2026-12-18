@@ -22,6 +22,7 @@ use crate::SbmlResult;
 mod compartment;
 mod constraint;
 mod event;
+pub(crate) mod formula_type;
 mod function_definition;
 mod initial_assignment;
 mod math;

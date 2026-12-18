@@ -43,6 +43,7 @@ impl SbmlValidable for FunctionDefinition {
             apply_rule_20304(self, math.xml_element(), issues);
             apply_rule_20301(self, math.xml_element(), issues);
             apply_rule_20308(math.xml_element(), issues);
+            apply_rule_20305(self, issues);
         }
         Ok(())
     }
@@ -154,6 +155,48 @@ fn apply_rule_20308(math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
                 .to_string();
             issues.push(SbmlIssue::new("20308", &element, message));
         }
+    }
+}
+
+/// ### Rule 20305
+/// The type of value returned by a [FunctionDefinition]'s formula must be either Boolean or
+/// numeric. The rule is stated by every level and version the crate reads - the Level 2 texts and
+/// both Level 3 texts state it without a version marker - so no version gates it.
+///
+/// The shape the rule catches, and the only one this crate reports, is a body that is an empty
+/// `<apply/>`: an `<apply>` with no operator carries no operator and evaluates to no value at all,
+/// so the definition returns neither a Boolean nor a number. This is the shape all seven of the
+/// suite's fail documents carry (the Level 2 Version 1 document included), and the reference
+/// implementation reports it at every level and version; the crate's own reading of rule 10218
+/// leaves an empty `<apply/>` unreported there (an operator-less apply has no argument count to
+/// violate), so 20305 is the rule that reports it, as the suite's documents state.
+///
+/// A body the type inference cannot type for any other reason - a package symbol, a call of a
+/// function that is not defined, an empty `<apply/>` nested inside an operator, whose operator
+/// still fixes the result type - stays silent (task brief 3.4): the rule demands a Boolean or a
+/// numeric value, and a formula this crate cannot type has not been shown to return anything else.
+/// The reference implementation agrees on every one of those shapes (oracle experiments recorded
+/// in `/sandbox/notes/open-rules.md` §W5), and it reports the empty body once per definition
+/// whose body *is* empty - a definition that calls a function with an empty body is not reported,
+/// because the empty body is the callee's.
+///
+/// A definition whose formula is not a lambda at all states no function body; rule 20301 reports
+/// that shape, and this check stays silent on it. The report sits on the body element.
+fn apply_rule_20305(function: &FunctionDefinition, issues: &mut Vec<SbmlIssue>) {
+    let Some(lambda) =
+        crate::core::validation::formula_type::lambda_of_function(function.xml_element())
+    else {
+        return;
+    };
+    let Some(body) = crate::core::validation::formula_type::lambda_body(&lambda) else {
+        return;
+    };
+    if body.tag_name() == "apply" && body.child_elements().is_empty() {
+        let message = "The formula of this <functionDefinition> is an <apply> with no operator: \
+             it evaluates to no value, so the function returns neither a Boolean nor a numeric \
+             value."
+            .to_string();
+        issues.push(SbmlIssue::new("20305", &body, message));
     }
 }
 
@@ -464,6 +507,89 @@ mod tests {
         assert!(
             !v1.iter().any(|it| it == "20308"),
             "Version 1 states no such rule: {v1:?}"
+        );
+    }
+
+    /// ### Rule 20305
+    /// A function body that is an empty `<apply/>` returns no value, and the rule reports it - at
+    /// every level and version the crate reads, the suite's seven fail documents included. A body
+    /// with an operator is typed by that operator (an empty `<apply/>` nested inside one draws no
+    /// report, because the operator still fixes the result), and a definition that calls a function
+    /// with an empty body is not the one reported: the empty body is the callee's.
+    #[test]
+    fn a_function_body_returns_a_value() {
+        /// A document of the two given versions whose model defines the functions of `definitions`.
+        fn doc_with(definitions: &str) -> String {
+            format!(
+                r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                     <model id="m">
+                       <listOfFunctionDefinitions>{definitions}</listOfFunctionDefinitions>
+                       <listOfParameters>
+                         <parameter id="p" value="1" constant="true"/>
+                       </listOfParameters>
+                     </model>
+                   </sbml>"#
+            )
+        }
+        let definition = |id: &str, body: &str| {
+            format!(
+                r#"<functionDefinition id="{id}">
+                     <math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <lambda><bvar><ci>x</ci></bvar>{body}</lambda>
+                     </math>
+                   </functionDefinition>"#
+            )
+        };
+        let rules = |doc: &str| {
+            Sbml::read_str(doc)
+                .expect("The test document is well-formed XML.")
+                .validate()
+                .expect("Validation cannot be cancelled here.")
+                .into_iter()
+                .map(|issue| issue.rule().to_string())
+                .collect::<Vec<String>>()
+        };
+
+        // The empty body: reported, once.
+        let empty = doc_with(&definition("f", "<apply/>"));
+        let reported = rules(&empty);
+        assert_eq!(
+            reported.iter().filter(|it| *it == "20305").count(),
+            1,
+            "the empty body is the report: {reported:?}"
+        );
+
+        // A body with an operator is typed by it: `plus(x)` is numeric, and an empty `<apply/>`
+        // nested inside it draws no report (the operator fixes the result type).
+        let nested = doc_with(&definition("f", "<apply><plus/><ci>x</ci><apply/></apply>"));
+        let reported = rules(&nested);
+        assert!(
+            !reported.iter().any(|it| it == "20305"),
+            "the operator types the body: {reported:?}"
+        );
+
+        // A well-formed body is clean.
+        let fine = doc_with(&definition(
+            "f",
+            "<apply><power/><ci>x</ci><cn>3</cn></apply>",
+        ));
+        let reported = rules(&fine);
+        assert!(
+            !reported.iter().any(|it| it == "20305"),
+            "the power body is numeric: {reported:?}"
+        );
+
+        // A definition that calls a function with an empty body is not the one reported.
+        let chain = doc_with(&format!(
+            "{}{}",
+            definition("inner", "<apply/>"),
+            definition("outer", "<apply><ci>inner</ci><ci>x</ci></apply>")
+        ));
+        let reported = rules(&chain);
+        assert_eq!(
+            reported.iter().filter(|it| *it == "20305").count(),
+            1,
+            "only the empty body is reported: {reported:?}"
         );
     }
 }
