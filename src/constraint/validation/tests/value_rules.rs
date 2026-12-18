@@ -298,12 +298,82 @@ fn a_malformed_reference_value_reports_its_syntax_rule() {
     }
 }
 
+/// `fbc-20208` and `fbc-20606` are the two references the package's document walk resolves: a
+/// well-formed identifier that names no objective, respectively no reaction, is reported, and the
+/// identifier the fixture resolves reports nothing. The attribute's absence is the attribute-set
+/// rule's (`fbc-20206`, `fbc-20603`) and not this one's, so a document that writes no
+/// `fbc:activeObjective`, respectively no `fbc:reaction`, stays silent here.
+#[test]
+fn a_dangling_reference_is_reported_and_a_resolved_one_is_silent() {
+    for version in FBC_NAMESPACE_URLS {
+        // A well-formed identifier that names no objective of the model (the fixture's one
+        // objective is `o`).
+        let reported = rules(
+            version,
+            "false",
+            Inject::clean().with(|it| &mut it.list_of_objectives, r#"fbc:activeObjective="nope""#),
+        );
+        assert!(reported.contains("fbc-20208"), "on {version}: {reported:?}");
+
+        // The fixture's own reference resolves, and the clean document reports nothing.
+        let reported = rules(version, "false", Inject::clean());
+        assert!(!reported.contains("fbc-20208"), "on {version}: {reported:?}");
+
+        // A well-formed identifier that names no reaction of the model (the fixture's one
+        // reaction is `r`).
+        let reported = rules(
+            version,
+            "false",
+            Inject::clean().with(|it| &mut it.flux_objective, r#"fbc:reaction="nope""#),
+        );
+        assert!(reported.contains("fbc-20606"), "on {version}: {reported:?}");
+
+        let reported = rules(version, "false", Inject::clean());
+        assert!(!reported.contains("fbc-20606"), "on {version}: {reported:?}");
+
+        // The absence of the attribute is the attribute-set rule's business: a document that
+        // writes neither attribute reports neither reference rule (the two attributes are absent,
+        // and `fbc-20206` and `fbc-20603` own that mistake).
+        let reported = rules(
+            version,
+            "false",
+            Inject::clean()
+                .with(|it| &mut it.list_of_objectives, "")
+                .with(|it| &mut it.flux_objective, ""),
+        );
+        assert!(
+            !reported.contains("fbc-20208") && !reported.contains("fbc-20606"),
+            "on {version}: {reported:?}"
+        );
+    }
+}
+
 /// The syntax rule and the reference rule of a malformed reference report together: the corpus's
 /// `fbc-20207`, `fbc-20605`, `fbc-20704` and `fbc-20904` documents each expect both, and a value
 /// that is not an identifier names no object either.
 #[test]
 fn a_malformed_reference_value_reports_the_syntax_rule_and_the_reference_rule() {
     for version in FBC_NAMESPACE_URLS {
+        let reported = rules(
+            version,
+            "false",
+            Inject::clean().with(|it| &mut it.list_of_objectives, r#"fbc:activeObjective="1obj""#),
+        );
+        assert!(
+            reported.contains("fbc-20207") && reported.contains("fbc-20208"),
+            "fbc-20207 and its reference rule on {version}: {reported:?}"
+        );
+
+        let reported = rules(
+            version,
+            "false",
+            Inject::clean().with(|it| &mut it.flux_objective, r#"fbc:reaction="8""#),
+        );
+        assert!(
+            reported.contains("fbc-20605") && reported.contains("fbc-20606"),
+            "fbc-20605 and its reference rule on {version}: {reported:?}"
+        );
+
         let reported = rules(
             version,
             "false",

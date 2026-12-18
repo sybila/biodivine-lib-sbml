@@ -18,6 +18,7 @@ use crate::core::validation::type_check::{
 use crate::validation::{identifier_union_conflicts, IdentifierUnion};
 use crate::xml::{XmlElement, XmlPropertyType};
 use crate::{SbmlIssue, SbmlResult};
+use std::collections::BTreeSet;
 
 /// ### Rule fbc-10301
 /// "(Extends validation rule \#10301 in the Level 3 Version 1 Core specification.) Within a
@@ -100,10 +101,15 @@ pub(crate) fn validate_fbc(
     // the modelled version reaches its classes through the typed walk, which asks the same two
     // questions for every element it type-checks.
     let modelled_version = uses_modelled_package_version(root, NS_FBC);
+    // The two reference rules of the walk (`fbc-20208`, `fbc-20606`) resolve their attribute
+    // against the model's identifiers; the targets are collected once per document, before the
+    // walk that reads them.
+    let references = ReferenceTargets::of(root);
     validate_fbc_elements(
         root,
         strict_of_the_model(root),
         modelled_version,
+        references.as_ref(),
         issues,
         check,
     )
@@ -168,8 +174,9 @@ fn fbc_attribute(element: &XmlElement, name: &str) -> Option<String> {
 }
 
 /// The per-element rules of the package that no check of a typed class reaches: the Core-namespace
-/// half of the flux-bounds container's attribute set (`fbc-20205`) and a strictly bounded flux
-/// objective's coefficient (`fbc-20608`).
+/// half of the flux-bounds container's attribute set (`fbc-20205`), a strictly bounded flux
+/// objective's coefficient (`fbc-20608`), and the two references the package resolves against the
+/// model (`fbc-20208`, `fbc-20606`).
 ///
 /// The walk is this pass's own recursion and not the one `crate::validation::validate_package_rules`
 /// runs, because the pass receives only the document root and the per-element walk belongs to the
@@ -226,6 +233,7 @@ fn validate_fbc_elements(
     element: &XmlElement,
     strict: bool,
     modelled_version: bool,
+    references: Option<&ReferenceTargets>,
     issues: &mut Vec<SbmlIssue>,
     check: &mut CancellationCheck,
 ) -> SbmlResult<()> {
@@ -240,6 +248,38 @@ fn validate_fbc_elements(
     if is_fbc && !modelled_version && FBC_CLASSES.contains(&element.tag_name().as_str()) {
         validate_allowed_attributes_of(element, issues);
         report_missing_required_package_attributes(element, issues);
+    }
+    // The two reference rules of the package: each reads one attribute of one object and asks
+    // whether the model holds the object it names. They are the walk's because the corpus's
+    // documents for them bind all three published versions of the package, and the typed walk
+    // hands out no typed view of a class of a version this crate does not model.
+    if let Some(references) = references {
+        if is_fbc && element.tag_name() == "listOfObjectives" {
+            if let Some(active) = fbc_attribute(element, "activeObjective") {
+                if !references.objectives.contains(&active) {
+                    issues.push(SbmlIssue::new(
+                        FBC_20208,
+                        element,
+                        "The value of the attribute 'fbc:activeObjective' of the \
+                         <listOfObjectives> object is not the identifier of an existing \
+                         <objective> of the model.",
+                    ));
+                }
+            }
+        }
+        if is_fbc && element.tag_name() == "fluxObjective" {
+            if let Some(reaction) = fbc_attribute(element, "reaction") {
+                if !references.reactions.contains(&reaction) {
+                    issues.push(SbmlIssue::new(
+                        FBC_20606,
+                        element,
+                        "The value of the attribute 'fbc:reaction' of the <fluxObjective> object \
+                         is not the identifier of an existing <reaction> of the enclosing \
+                         <model>.",
+                    ));
+                }
+            }
+        }
     }
     if strict && is_fbc && element.tag_name() == "fluxObjective" {
         // The same conversion the `f64` property makes, which is what rule `fbc-20607` types.
@@ -258,10 +298,99 @@ fn validate_fbc_elements(
         if child.is_free_form_payload() {
             continue;
         }
-        validate_fbc_elements(&child, strict, modelled_version, issues, check)?;
+        validate_fbc_elements(&child, strict, modelled_version, references, issues, check)?;
     }
     Ok(())
 }
+
+/// ### Rules fbc-20208 and fbc-20606, the two references the package's own walk resolves
+///
+/// "The value of attribute `fbc:activeObjective` on the `ListOfObjectives` object must be the
+/// identifier of an existing `Objective`." and "The value of the attribute `fbc:reaction` of a
+/// `FluxObjective` object must be the identifier of an existing `Reaction` object defined in the
+/// enclosing `Model` object." (`apdx-validation.tex`, rules `fbc-20208` and `fbc-20606`.)
+///
+/// The targets are collected once per document ([`ReferenceTargets::of`]) and the two checks read
+/// them where the walk meets the two elements, in every published version of the package: the
+/// sentences are the same in all three, and the corpus's documents for both rules bind all three
+/// versions (the `fbc-20207` and `fbc-20605` documents, which break the syntax rules, expect the
+/// reference rule beside them - a value that is not an identifier names no object either, so the
+/// raw value is what the rules resolve, the reading the package's `fbc-20908` already states).
+///
+/// An attribute the document does not write is not this rule's business: its absence is what
+/// `fbc-20206` and `fbc-20603` report (the attribute-set rules of the two elements), and the
+/// reference rule stays silent (task brief 3.4). A document without a `<model>` holds no target at
+/// all, and the walk asks no reference question of it.
+#[derive(Default)]
+struct ReferenceTargets {
+    /// The `id` of every `<reaction>` of the model, in the core namespace.
+    reactions: BTreeSet<String>,
+    /// The `fbc:id` of every `<objective>` of the model, in any published namespace of the
+    /// package, read the way the package's own reads do ([`fbc_attribute`]).
+    objectives: BTreeSet<String>,
+}
+
+impl ReferenceTargets {
+    /// The identifiers of one model, read once from the document.
+    fn of(root: &XmlElement) -> Option<ReferenceTargets> {
+        let model = root.core_child("model")?;
+        let mut targets = ReferenceTargets::default();
+        for container in model.child_elements() {
+            if container.tag_name() == "listOfReactions" && is_core_element(&container) {
+                for reaction in container.child_elements() {
+                    if reaction.tag_name() == "reaction" && is_core_element(&reaction) {
+                        if let Some(id) = core_attribute(&reaction, "id") {
+                            targets.reactions.insert(id);
+                        }
+                    }
+                }
+            } else if container.tag_name() == "listOfObjectives"
+                && is_package_namespace_of(container.namespace_url().as_str(), NS_FBC.0)
+            {
+                for objective in container.child_elements() {
+                    if objective.tag_name() == "objective"
+                        && is_package_namespace_of(objective.namespace_url().as_str(), NS_FBC.0)
+                    {
+                        if let Some(id) = fbc_attribute(&objective, "id") {
+                            targets.objectives.insert(id);
+                        }
+                    }
+                }
+            }
+        }
+        Some(targets)
+    }
+}
+
+/// Whether `element` is in one of the SBML core namespaces, the question [`XmlElement::core_child`]
+/// asks of a child and this walk asks of the containers of a model.
+fn is_core_element(element: &XmlElement) -> bool {
+    element
+        .element()
+        .namespace()
+        .is_some_and(|namespace| {
+            crate::constants::namespaces::is_core_namespace(namespace.uri())
+        })
+}
+
+/// The value of the core attribute `name` of `element`, as the document writes it: a core attribute
+/// lives in no namespace, so one that does is another namespace's.
+fn core_attribute(element: &XmlElement, name: &str) -> Option<String> {
+    element.attributes().into_iter().find_map(|(attribute, value)| {
+        (attribute.local_name_str() == name && attribute.namespace().is_none())
+            .then(|| value.as_str().to_string())
+    })
+}
+
+/// The id of the rule [`validate_fbc_elements`] reports for an `fbc:activeObjective` that names no
+/// objective: the constructor of an issue resolves it against the crate's rule table, so the id is
+/// written where the rule is.
+const FBC_20208: &str = "fbc-20208";
+
+/// The id of the rule [`validate_fbc_elements`] reports for an `fbc:reaction` that names no
+/// reaction: the constructor of an issue resolves it against the crate's rule table, so the id is
+/// written where the rule is.
+const FBC_20606: &str = "fbc-20606";
 
 /// ### Rule fbc-20201, the flux-bounds half
 ///

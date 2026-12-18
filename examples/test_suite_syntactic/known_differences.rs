@@ -142,6 +142,15 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         documents: &["fbc-20801/fbc-20801-fail-01-01-sev2-l3v1.xml"],
     },
     KnownDifferenceGroup {
+        rule: "fbc-20208",
+        direction: DifferenceDirection::Reported,
+        reason: "The document carries a duplicate identifier, which `fbc-10301` reports, and its `fbc:activeObjective` names an objective the model does not hold, which `fbc-20208` states; the expectation file lists `fbc-10301` only. The reference implementation suppresses the package's checks after the identifier error: rewriting the document's flux objective so that its `fbc:reaction` names no reaction - a violation the reference implementation reports under `fbc-20606` on the dedicated `fbc-20606` documents - changes nothing (the suppression experiment, `/sandbox/notes/open-rules.md`). The crate follows the specification text and the dedicated documents of the rule, which it reports exactly.",
+        documents: &[
+            "fbc-10301/fbc-10301-fail-01-06-sev2-l3v1.xml",
+            "fbc-10301/fbc-10301-fail-01-07-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
         rule: "10102",
         direction: DifferenceDirection::Reported,
         reason: "The document is a Flux Balance Constraints *Version 2* document that writes a Version 1 `<fbc:listOfFluxBounds>` container. Version 2 uses references to model parameters for the bounds, so the crate reports the container as an unknown child. The suite expects `fbc-10301` for the duplicate identifier and does not list 10102.",
