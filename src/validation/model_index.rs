@@ -32,7 +32,9 @@
 //! the model, not an object of it). A `<localParameter>` is a parameter of a kinetic law, not of the
 //! model, so it is not in the parameter map, and neither is an element named `parameter` in a
 //! package namespace: the map holds the model's core-namespace parameters only, which is what rule
-//! `dyn-20508` means by "an SBML parameter".
+//! `dyn-20508` means by "an SBML parameter". The object map is a different question and carries it:
+//! a local parameter is an object of the model's reactions' kinetic laws, and rules 10215 and
+//! 10216 ask about it under its own class.
 //!
 //! The walk also leaves out the content of an `annotation` and of a `notes`
 //! ([`XmlElement::is_free_form_payload`]). Those two subobjects hold XML of some other vocabulary,
@@ -47,13 +49,105 @@
 //! The module is private: `pub(crate)` in a private `mod`, no re-export at the crate root, so it
 //! adds no public path and the workspace rule about a single canonical location per item is not
 //! disturbed by the move.
+//!
+//! # The object map, and the index of a validation call
+//!
+//! The math checks of rules 10214, 10215 and 10216 ask the same questions about the model their
+//! formula is inside - which class is this identifier, what element carries it, is it constant -
+//! and used to answer them by collecting every identifier list of the model for *every formula*
+//! and searching those lists linearly, which made validation quadratic in the size of the model.
+//! The index now answers those questions too, from one map built once per model:
+//! [`ModelIndex::object`] gives the element, [`ModelIndex::classes_of`] and
+//! [`ModelIndex::has_class`] the classes - an identifier can carry objects of more than one class,
+//! and the checks ask whether *any* object of a class carries it, which is the reach the identifier
+//! lists had - and the object's `constant` attribute as the document writes it (the default where
+//! the specification gives one is the reading a check takes, not the index's business; the index
+//! states what is written). The map is built from the typed lists of the model, so its reach is
+//! exactly the reach of the identifier lists it replaces: an object whose `id` is missing or
+//! malformed is left out of it, as the type check reports and no formula can name.
+//!
+//! The index of a model is built once per validation call, by the walk of that model
+//! ([`register_for_walk`], called from `Model::validate_object`), and the math checks find it
+//! through [`with_model_index_of`] rather than through a parameter: the object walk hands every
+//! object the same four parameters and its trait signature is uniform across every implementation
+//! of `SbmlValidable::validate_object`, while the three checks sit at the bottom of it. The
+//! registration lives exactly as long as the walk of one model runs, so nothing is cached on a
+//! document and a document edited between two calls is indexed again by the next one (task brief
+//! 3.3). A check asked outside the walk - a unit test, or a caller of the future - gets an index
+//! built for that call alone.
 
+#[cfg(test)]
+use std::cell::Cell;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
 use crate::constants::namespaces::is_core_namespace;
-use crate::core::BaseUnit;
-use crate::xml::XmlElement;
+use crate::core::{BaseUnit, Model, SBase};
+use crate::xml::{OptionalXmlChild, XmlElement, XmlProperty, XmlWrapper};
+
+/// The class of an object of the model, as the object model names it.
+///
+/// The class is what the checks that ask the index about an identifier act on: rule 10215 admits
+/// one set of classes, rule 10214 another, and the rules of the later stages ask the same
+/// questions. A class the index does not name is not in the enum, and an identifier the index does
+/// not hold answers [`ModelIndex::classes_of`] with `None`: a check that cannot establish the
+/// fact it needs reports nothing (task brief 3.4).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum ObjectClass {
+    /// A core `<species>` of the model.
+    Species,
+    /// A core `<compartment>` of the model.
+    Compartment,
+    /// A core `<parameter>` of the model.
+    Parameter,
+    /// A core `<reaction>` of the model.
+    Reaction,
+    /// A `<speciesReference>` of the reactants or the products of a reaction: the class rule
+    /// 10215 admits. A `<modifierSpeciesReference>` is a class of its own and is *not* in the set
+    /// rule 10215 admits, which is the reach the rule's checks have always had.
+    SpeciesReference,
+    /// A `<modifierSpeciesReference>` of a reaction.
+    ModifierSpeciesReference,
+    /// A `<localParameter>` of the kinetic law of a reaction.
+    LocalParameter,
+    /// A core `<functionDefinition>` of the model.
+    FunctionDefinition,
+    /// A core `<unitDefinition>` of the model.
+    UnitDefinition,
+}
+
+/// An object of the model, found by its identifier.
+#[derive(Debug, Clone)]
+pub(crate) struct ModelObject {
+    /// The element of the **first** object registered under the identifier.
+    // Read by `ModelIndex::object`, which the reference rules of the later stages ask; the math
+    // checks read the classes and the constant only.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) element: XmlElement,
+    /// Every class the objects registered under the identifier have.
+    ///
+    /// An identifier can carry objects of more than one class - a `<speciesReference>` and a
+    /// `<localParameter>` may share it, and rule 10301 reports the duplicate identifier of the
+    /// same class - and the checks that ask by class ask whether **any** object of the class
+    /// carries the identifier, which is the reach the identifier lists had: a set held the
+    /// identifier once per list, not once per identifier. The set therefore holds one entry per
+    /// class, and a check that acts on the class of *the* object of an identifier has to say
+    /// which object it means; the first is the one [`ModelObject::element`] and
+    /// [`ModelObject::constant`] name.
+    pub(crate) classes: BTreeSet<ObjectClass>,
+    /// The `constant` attribute of the **first** object, as the document writes it: `Some(true)`
+    /// and `Some(false)` are the two spellings of the attribute (`"true"`/`"1"` and anything
+    /// else), and `None` is an object whose element does not carry the attribute at all.
+    ///
+    /// The index states what is written and not what the specification concludes from it: the
+    /// default of an absent attribute is class- and version-dependent (a compartment is constant
+    /// by default, a species and a parameter are not), and a check that asks for the constant of
+    /// an object applies the default of the rule it checks, or stays silent (task brief 3.4).
+    /// A value that is not a boolean at all reads as not constant, as the parameter map of the
+    /// package passes reads it: the object's own type check owns that value.
+    pub(crate) constant: Option<bool>,
+}
 
 /// The identifiers, `metaid` values, unit definitions and parameters of the document's model.
 ///
@@ -80,6 +174,14 @@ pub(crate) struct ModelIndex {
     /// reports; the package's rule `dyn-20508` is about a parameter "which cannot be constant", and a
     /// parameter that does not say that it is constant is not reported under it.
     parameters: BTreeMap<String, Option<bool>>,
+    /// The model's objects by their identifier: the element that carries it, its class, and its
+    /// `constant` attribute as written.
+    ///
+    /// Built from the typed lists of the model, so an object whose `id` is missing or malformed is
+    /// not in it (the type check reports the object, and no formula can name it); an identifier
+    /// written twice - rule 10301's report - keeps the first element seen, which is the element a
+    /// reader of the report is told about.
+    objects: BTreeMap<String, ModelObject>,
 }
 
 impl ModelIndex {
@@ -91,16 +193,27 @@ impl ModelIndex {
     /// because the rules that ask about it are about the model's content and a document without one
     /// is reported by the core.
     pub(crate) fn of(root: &XmlElement) -> ModelIndex {
+        // `core_child` skips a stray `model` of another namespace, which would hide the real one.
+        match root.core_child("model") {
+            Some(model) => ModelIndex::of_model(&model),
+            None => ModelIndex::empty(),
+        }
+    }
+
+    /// Read everything the index holds about one model: the identifier sets and the maps of the
+    /// package passes, and the object map of the math checks.
+    ///
+    /// `model` is the element of the model itself - a core `<model>` or a `<comp:modelDefinition>`,
+    /// which is a model with identifiers of its own - and the walk starts below it, so the model's
+    /// own `id` is in neither identifier set (it names the model, not an object of it).
+    pub(crate) fn of_model(model: &XmlElement) -> ModelIndex {
         let mut result = ModelIndex {
             core_ids: BTreeSet::new(),
             sids: BTreeSet::new(),
             meta_ids: BTreeSet::new(),
             unit_definitions: BTreeSet::new(),
             parameters: BTreeMap::new(),
-        };
-        // `core_child` skips a stray `model` of another namespace, which would hide the real one.
-        let Some(model) = root.core_child("model") else {
-            return result;
+            objects: BTreeMap::new(),
         };
         // The walk leaves out the content of an `annotation` or a `notes`: a `parameter` written
         // there is payload, not a parameter of the model, and registering it would let it satisfy
@@ -144,11 +257,7 @@ impl ModelIndex {
             // identifier otherwise (a parameter the Groups package extends, for example).
             if element.tag_name() == "parameter" && is_core_namespace(&element.namespace_url()) {
                 if let Some(id) = core_id.clone().or(package_id.clone()) {
-                    let constant = element.attributes().into_iter().find_map(|(key, value)| {
-                        (key.local_name_str() == "constant" && key.namespace().is_none())
-                            .then(|| value.as_str().to_string())
-                    });
-                    let constant = constant.map(|it| matches!(it.as_str(), "true" | "1"));
+                    let constant = constant_attribute(&element);
                     result.parameters.insert(id, constant);
                 }
             }
@@ -156,7 +265,24 @@ impl ModelIndex {
                 result.core_ids.insert(id);
             }
         }
+        // The object map is read through the typed lists of the model, so its reach is exactly the
+        // reach of the identifier lists of the math checks: the lists filter by tag and namespace,
+        // and an object whose `id` does not read is left out.
+        let model = Model::from(model.clone());
+        collect_objects(&model, &mut result.objects);
         result
+    }
+
+    /// The index of a document that holds no model: every set is empty.
+    fn empty() -> ModelIndex {
+        ModelIndex {
+            core_ids: BTreeSet::new(),
+            sids: BTreeSet::new(),
+            meta_ids: BTreeSet::new(),
+            unit_definitions: BTreeSet::new(),
+            parameters: BTreeMap::new(),
+            objects: BTreeMap::new(),
+        }
     }
 
     /// Whether `name` is the `id` of an object of the model, written without a namespace.
@@ -200,11 +326,270 @@ impl ModelIndex {
     pub(crate) fn parameter_constant(&self, name: &str) -> Option<&Option<bool>> {
         self.parameters.get(name)
     }
+
+    /// The object of the model that `name` identifies, or `None` when the model holds no object of
+    /// that identifier.
+    ///
+    /// The map is built from the typed lists of the model, so an object whose `id` is missing or
+    /// malformed is not in it: the type check reports the object, and no formula can name it. An
+    /// identifier written by objects of more than one class keeps the first object's element and
+    /// constant, and every class in its class set; rule 10301 reports the duplicate identifier of
+    /// one class.
+    // The math checks ask the classes and the constant; the element itself is what the reference
+    // rules of the later stages ask, so the method stays here, unused until they land.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn object(&self, name: &str) -> Option<&ModelObject> {
+        self.objects.get(name)
+    }
+
+    /// The classes of the objects of the model that `name` identifies, or `None` when the model
+    /// holds no object of that identifier.
+    pub(crate) fn classes_of(&self, name: &str) -> Option<&BTreeSet<ObjectClass>> {
+        self.objects.get(name).map(|object| &object.classes)
+    }
+
+    /// Whether the model holds an object of the class `class` under the identifier `name`.
+    ///
+    /// This is the question the math checks ask, and the reason it is asked per class and not per
+    /// identifier: an identifier can carry objects of more than one class, and the reach of the
+    /// checks is "an object of this class carries the identifier", which is what the identifier
+    /// lists they read before answered.
+    pub(crate) fn has_class(&self, name: &str, class: ObjectClass) -> bool {
+        self.classes_of(name)
+            .is_some_and(|classes| classes.contains(&class))
+    }
+
+    /// The `constant` attribute of the first object of the model that `name` identifies, as the
+    /// document writes it: the outer `None` is an object the model does not hold, the inner `None`
+    /// an object whose element carries no `constant` attribute.
+    ///
+    /// The default of an absent attribute is class- and version-dependent; a check that asks for
+    /// the constant of an object applies the default of the rule it checks, or stays silent (task
+    /// brief 3.4). Under an identifier carried by objects of more than one class the first
+    /// object's attribute is the one stated; a check that needs the constant of a class asks
+    /// [`ModelIndex::has_class`] for the object it means, or stays silent.
+    // The constant-target rules of the later stages ask this; the math checks do not yet.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn object_constant(&self, name: &str) -> Option<Option<bool>> {
+        self.objects.get(name).map(|object| object.constant)
+    }
+}
+
+/// The `constant` attribute of `element` as written: `Some(true)` and `Some(false)` are the two
+/// readings of the attribute (`"true"`/`"1"` and anything else), `None` an element that carries no
+/// unprefixed `constant` attribute.
+///
+/// A value that is not a boolean at all reads as *not constant*: the element's own type check owns
+/// that value, and a rule that asks this question gets an answer that is one of the attribute's two
+/// legal meanings and never a half-parsed one.
+fn constant_attribute(element: &XmlElement) -> Option<bool> {
+    element
+        .attributes()
+        .into_iter()
+        .find_map(|(key, value)| {
+            (key.local_name_str() == "constant" && key.namespace().is_none())
+                .then(|| value.as_str().to_string())
+        })
+        .map(|it| matches!(it.as_str(), "true" | "1"))
+}
+
+/// Register one object of the model in the object map, by the identifier its element carries.
+///
+/// An object whose `id` is missing or malformed is left out, exactly as the identifier lists of the
+/// math checks left it out: the type check reports the object, and no formula can name it. An
+/// identifier written by objects of more than one class keeps the first object's element and
+/// constant, and every class in its class set.
+fn add_object<T: SBase>(objects: &mut BTreeMap<String, ModelObject>, item: &T, class: ObjectClass) {
+    let Ok(Some(id)) = XmlProperty::get_checked(&item.id()) else {
+        return;
+    };
+    let key = id.as_str().to_string();
+    if let Some(existing) = objects.get_mut(&key) {
+        existing.classes.insert(class);
+        return;
+    }
+    let element = item.xml_element().clone();
+    let constant = constant_attribute(&element);
+    let mut classes = BTreeSet::new();
+    classes.insert(class);
+    objects.insert(
+        key,
+        ModelObject {
+            element,
+            classes,
+            constant,
+        },
+    );
+}
+
+/// Collect the model's objects into the object map, through the typed lists of the model.
+///
+/// The lists are the ones the identifier lists of the math checks read, so the reach of the map is
+/// their reach: the reactants and the products of a reaction, and not its modifiers, are the
+/// `SpeciesReference`s of rule 10215, and a `<modifierSpeciesReference>` is the class of its own.
+fn collect_objects(model: &Model, objects: &mut BTreeMap<String, ModelObject>) {
+    if let Some(list) = model.species().get() {
+        for species in list.iter() {
+            add_object(objects, &species, ObjectClass::Species);
+        }
+    }
+    if let Some(list) = model.compartments().get() {
+        for compartment in list.iter() {
+            add_object(objects, &compartment, ObjectClass::Compartment);
+        }
+    }
+    if let Some(list) = model.parameters().get() {
+        for parameter in list.iter() {
+            add_object(objects, &parameter, ObjectClass::Parameter);
+        }
+    }
+    if let Some(list) = model.function_definitions().get() {
+        for definition in list.iter() {
+            add_object(objects, &definition, ObjectClass::FunctionDefinition);
+        }
+    }
+    if let Some(list) = model.unit_definitions().get() {
+        for unit in list.iter() {
+            add_object(objects, &unit, ObjectClass::UnitDefinition);
+        }
+    }
+    if let Some(list) = model.reactions().get() {
+        for reaction in list.iter() {
+            add_object(objects, &reaction, ObjectClass::Reaction);
+            if let Some(list) = reaction.reactants().get() {
+                for reference in list.iter() {
+                    add_object(objects, &reference, ObjectClass::SpeciesReference);
+                }
+            }
+            if let Some(list) = reaction.products().get() {
+                for reference in list.iter() {
+                    add_object(objects, &reference, ObjectClass::SpeciesReference);
+                }
+            }
+            if let Some(list) = reaction.modifiers().get() {
+                for reference in list.iter() {
+                    add_object(objects, &reference, ObjectClass::ModifierSpeciesReference);
+                }
+            }
+            if let Some(law) = reaction.kinetic_law().get() {
+                if let Some(list) = law.local_parameters().get() {
+                    for parameter in list.iter() {
+                        add_object(objects, &parameter, ObjectClass::LocalParameter);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The indices the validation walk holds open, one per model it is inside, innermost last.
+//
+// The index of a model lives exactly as long as the walk of that model runs: `Registration`
+// removes it when the walk returns, however it returns, so no index outlives a validation call and
+// nothing is cached on a document (task brief 3.3): a document edited between two calls is
+// indexed again by the next one.
+//
+// Each index is held behind an `Rc` so that a lookup can take its own handle and release the
+// borrow of the stack before it runs the caller's check: a check that registered another model
+// while a lookup still held the borrow would panic.
+thread_local! {
+    static OPEN: RefCell<Vec<(XmlElement, std::rc::Rc<ModelIndex>)>> =
+        const { RefCell::new(Vec::new()) };
+    /// The number of indices this thread has built; a test observation of the work-skipping
+    /// guarantee, never read by the library itself.
+    #[cfg(test)]
+    static CONSTRUCTIONS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// A registered index of one model: the walk of that model holds it, and dropping the guard
+/// removes the registration when the walk returns.
+///
+/// The guard removes the entry it pushed, found by the identity of its index, not the top of the
+/// stack: the walks drop their guards innermost first today, but a guard that outlived another
+/// would otherwise remove the wrong index and leave a stale one behind.
+#[must_use = "the registration ends when the guard drops; bind it for the duration of the walk"]
+pub(crate) struct Registration {
+    index: std::rc::Rc<ModelIndex>,
+}
+
+impl Drop for Registration {
+    fn drop(&mut self) {
+        OPEN.with(|open| {
+            let mut open = open.borrow_mut();
+            if let Some(position) = open
+                .iter()
+                .rposition(|(_, index)| std::rc::Rc::ptr_eq(index, &self.index))
+            {
+                open.remove(position);
+            }
+        });
+    }
+}
+
+/// Build the index of `model` and register it for the walk that is running.
+///
+/// `Model::validate_object` calls this for every model and every model definition it enters, so
+/// the index of a model is built once per validation call and the math checks of the rules that
+/// ask it ([`with_model_index_of`]) find it without the walk carrying it as a parameter.
+pub(crate) fn register_for_walk(model: &XmlElement) -> Registration {
+    #[cfg(test)]
+    CONSTRUCTIONS.with(|count| count.set(count.get() + 1));
+    let index = std::rc::Rc::new(ModelIndex::of_model(model));
+    OPEN.with(|open| {
+        open.borrow_mut()
+            .push((model.clone(), std::rc::Rc::clone(&index)))
+    });
+    Registration { index }
+}
+
+/// The number of indices this thread has built so far (test observation only).
+#[cfg(test)]
+pub(crate) fn index_constructions() -> usize {
+    CONSTRUCTIONS.with(|count| count.get())
+}
+
+/// Whether the walk holds any registered index (test observation only).
+#[cfg(test)]
+pub(crate) fn open_registrations() -> usize {
+    OPEN.with(|open| open.borrow().len())
+}
+
+/// Call `f` with the index of the model that `element` is inside.
+///
+/// The index is the one the walk registered for that model ([`register_for_walk`]); a check asked
+/// outside the walk - a unit test, or a caller of the future - gets an index built for that call
+/// alone, which is the same answer at the same cost the checks paid before the index existed.
+///
+/// The enclosing model is found exactly as the math checks used to find it themselves
+/// ([`Model::for_child_element`]), so a formula of a `<comp:modelDefinition>` gets the index of
+/// the definition and not of the document's model, which is the scope rule 10215 reads.
+pub(crate) fn with_model_index_of<T>(element: &XmlElement, f: impl FnOnce(&ModelIndex) -> T) -> T {
+    let model = Model::for_child_element(element).unwrap();
+    let model_element = model.xml_element();
+    // The borrow of the stack ends before `f` runs, on both paths, so a check inside `f` may
+    // register or look up an index of its own.
+    let registered = OPEN.with(|open| {
+        open.borrow()
+            .iter()
+            .rev()
+            .find(|(registered, _)| registered == model_element)
+            .map(|(_, index)| std::rc::Rc::clone(index))
+    });
+    match registered {
+        Some(index) => f(&index),
+        None => {
+            // A fallback index is a construction too: the counter observes every index built on
+            // this thread, registered or not.
+            #[cfg(test)]
+            CONSTRUCTIONS.with(|count| count.set(count.get() + 1));
+            f(&ModelIndex::of_model(model_element))
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::ModelIndex;
+    use super::{ModelIndex, ObjectClass};
     use crate::Sbml;
 
     /// The index of the first model of `document`.
@@ -416,5 +801,268 @@ mod tests {
             !index.contains_core_id("the_model"),
             "the model's own id names the model, not an object of it, stray element or not"
         );
+    }
+
+    /// The object map answers the three questions the math checks ask - the element, the classes,
+    /// and the `constant` attribute as the document writes it - for one object of every class the
+    /// checks read, and the classes stay apart: a modifier reference is not a species reference,
+    /// which is the reach rule 10215 has always had.
+    #[test]
+    fn the_object_map_answers_element_class_and_constant() {
+        let index = index_of(&document(
+            r#"<listOfSpecies>
+                 <species id="s" compartment="c" hasOnlySubstanceUnits="false"
+                          boundaryCondition="false" constant="false"/>
+               </listOfSpecies>
+               <listOfParameters>
+                 <parameter id="one" constant="1"/>
+                 <parameter id="absent"/>
+               </listOfParameters>
+               <listOfReactions>
+                 <reaction id="r" reversible="false">
+                   <listOfReactants>
+                     <speciesReference id="sr" species="s" constant="true"/>
+                   </listOfReactants>
+                   <listOfProducts/>
+                   <listOfModifiers>
+                     <modifierSpeciesReference species="s"/>
+                   </listOfModifiers>
+                   <kineticLaw>
+                     <math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>
+                     <listOfLocalParameters>
+                       <localParameter id="lp" value="1"/>
+                     </listOfLocalParameters>
+                   </kineticLaw>
+                 </reaction>
+               </listOfReactions>"#,
+        ));
+        assert!(index.has_class("s", ObjectClass::Species));
+        assert!(index.has_class("c", ObjectClass::Compartment));
+        assert!(index.has_class("one", ObjectClass::Parameter));
+        assert!(index.has_class("r", ObjectClass::Reaction));
+        assert!(index.has_class("sr", ObjectClass::SpeciesReference));
+        assert!(index.has_class("lp", ObjectClass::LocalParameter));
+        assert!(index.has_class("per_second", ObjectClass::UnitDefinition));
+        // The `constant` attribute as written: `"1"` counts as true, an absent attribute is `None`,
+        // and an object the model does not hold is the outer `None`.
+        assert_eq!(index.object_constant("s"), Some(Some(false)));
+        assert_eq!(index.object_constant("one"), Some(Some(true)));
+        assert_eq!(index.object_constant("absent"), Some(None));
+        assert_eq!(index.object_constant("no_such_object"), None);
+        // The element is the one that carries the identifier.
+        let object = index.object("s").expect("the model holds the species");
+        assert_eq!(object.element.tag_name(), "species");
+        assert!(object.classes.contains(&ObjectClass::Species));
+    }
+
+    /// The classes stay apart: a `<modifierSpeciesReference>` is a class of its own and is not a
+    /// `<speciesReference>`, which is the reach rule 10215 has always had - the identifier lists
+    /// it read carried the reactants' and the products' references only.
+    #[test]
+    fn a_modifier_reference_is_not_a_species_reference() {
+        let index = index_of(&document(
+            r#"<listOfReactions>
+                 <reaction id="r" reversible="false">
+                   <listOfReactants/>
+                   <listOfProducts/>
+                   <listOfModifiers>
+                     <modifierSpeciesReference id="m" species="s"/>
+                   </listOfModifiers>
+                   <kineticLaw>
+                     <math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>
+                   </kineticLaw>
+                 </reaction>
+               </listOfReactions>"#,
+        ));
+        assert!(index.has_class("m", ObjectClass::ModifierSpeciesReference));
+        assert!(!index.has_class("m", ObjectClass::SpeciesReference));
+    }
+
+    /// An identifier can carry objects of more than one class: a `<speciesReference>` and a
+    /// `<localParameter>` may share it (the suite's `10216-pass-00-09` document does), and the
+    /// reach of the math checks is that *an* object of a class carries the identifier, which is
+    /// what the identifier lists they read before answered. The class set holds both, and the
+    /// element and the constant are the first object's.
+    #[test]
+    fn an_identifier_of_two_classes_answers_for_both() {
+        let index = index_of(&document(
+            r#"<listOfReactions>
+                 <reaction id="r" reversible="false">
+                   <listOfReactants>
+                     <speciesReference id="S1_stoich" species="s" constant="true"/>
+                   </listOfReactants>
+                   <listOfProducts/>
+                   <kineticLaw>
+                     <math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>
+                     <listOfLocalParameters>
+                       <localParameter id="S1_stoich" value="0.01"/>
+                     </listOfLocalParameters>
+                   </kineticLaw>
+                 </reaction>
+               </listOfReactions>"#,
+        ));
+        assert!(index.has_class("S1_stoich", ObjectClass::SpeciesReference));
+        assert!(index.has_class("S1_stoich", ObjectClass::LocalParameter));
+        let classes = index
+            .classes_of("S1_stoich")
+            .expect("the model holds the identifier");
+        assert_eq!(classes.len(), 2);
+        // The reactants' reference is registered before the kinetic law's local parameter, so it
+        // is the first object, and the constant is its attribute.
+        let object = index
+            .object("S1_stoich")
+            .expect("the model holds the identifier");
+        assert_eq!(object.element.tag_name(), "speciesReference");
+        assert_eq!(object.constant, Some(true));
+    }
+
+    /// The object map is read through the typed lists, so an object whose `id` is missing or
+    /// malformed is not in it - the type check reports the object, and no formula can name it -
+    /// while the identifier sets keep their documented namespace-agnostic reading.
+    #[test]
+    fn an_object_with_a_malformed_identifier_is_not_in_the_object_map() {
+        let index = index_of(&document(
+            r#"<listOfParameters>
+                 <parameter id="1 bad" constant="true"/>
+                 <parameter id="good" constant="true"/>
+               </listOfParameters>"#,
+        ));
+        assert!(!index.has_class("1 bad", ObjectClass::Parameter));
+        assert!(index.has_class("good", ObjectClass::Parameter));
+        // The identifier sets are the sets the package passes ask, and they read the attribute
+        // value, not the typed identifier: the malformed `id` is in them.
+        assert!(index.contains_sid("1 bad"));
+        assert!(index.contains_core_id("1 bad"));
+    }
+
+    /// Registering builds the index of one model and hands it to a lookup without building a
+    /// second; the lookup outside the registration builds one for its call alone. The registration
+    /// is popped when its guard drops, so nothing is left open after the walk of the model.
+    #[test]
+    fn the_walk_registry_hands_the_index_to_a_lookup_without_building_a_second() {
+        use super::{
+            index_constructions, open_registrations, register_for_walk, with_model_index_of,
+        };
+
+        let sbml = Sbml::read_str(&document(
+            r#"<listOfParameters><parameter id="p" constant="true"/></listOfParameters>"#,
+        ))
+        .expect("the document is well-formed XML");
+        let model = sbml
+            .root()
+            .core_child("model")
+            .expect("the document has a model");
+        let parameter = model
+            .core_child("listOfParameters")
+            .expect("the model has a list of parameters");
+
+        // No registration is open to begin with.
+        assert_eq!(open_registrations(), 0);
+
+        // The walk registers the model: one index is built.
+        let before = index_constructions();
+        let registration = register_for_walk(&model);
+        assert_eq!(index_constructions(), before + 1);
+        assert_eq!(open_registrations(), 1);
+
+        // A lookup for an element of the model finds the registered index, and builds none.
+        let hit = with_model_index_of(&parameter, |index| index.contains_core_id("p"));
+        assert!(hit, "the registered index holds the model's identifiers");
+        assert_eq!(index_constructions(), before + 1);
+
+        // The guard drops with the walk: the registration is popped, nothing is left open.
+        drop(registration);
+        assert_eq!(open_registrations(), 0);
+
+        // The same lookup outside the registration builds an index for its call alone, and the
+        // answer is the same one.
+        let hit = with_model_index_of(&parameter, |index| index.contains_core_id("p"));
+        assert!(hit);
+        assert_eq!(index_constructions(), before + 2);
+        assert_eq!(open_registrations(), 0);
+    }
+
+    /// A lookup that finds a registered index releases the registry before it runs the check, so
+    /// a check may register (and drop) an index of its own without a `RefCell` borrow panic.
+    #[test]
+    fn a_check_inside_a_lookup_may_register_another_index() {
+        use super::{open_registrations, register_for_walk, with_model_index_of};
+
+        let sbml = Sbml::read_str(&document(
+            r#"<listOfParameters><parameter id="p" constant="true"/></listOfParameters>"#,
+        ))
+        .expect("the document is well-formed XML");
+        let model = sbml
+            .root()
+            .core_child("model")
+            .expect("the document has a model");
+        let parameter = model
+            .core_child("listOfParameters")
+            .expect("the model has a list of parameters");
+
+        let registration = register_for_walk(&model);
+        let nested = with_model_index_of(&parameter, |index| {
+            let inner = register_for_walk(&model);
+            let depth = open_registrations();
+            drop(inner);
+            (index.contains_core_id("p"), depth)
+        });
+        assert_eq!(nested, (true, 2));
+        drop(registration);
+        assert_eq!(open_registrations(), 0);
+    }
+
+    /// A guard removes its own registration, whatever order the guards drop in: dropping the
+    /// outer guard first removes the outer model's index and leaves the inner one registered.
+    #[test]
+    fn a_guard_removes_its_own_registration_in_any_order() {
+        use super::{
+            index_constructions, open_registrations, register_for_walk, with_model_index_of,
+        };
+
+        let sbml = Sbml::read_str(&document(
+            r#"<listOfParameters><parameter id="p" constant="true"/></listOfParameters>"#,
+        ))
+        .expect("the document is well-formed XML");
+        let model = sbml
+            .root()
+            .core_child("model")
+            .expect("the document has a model");
+        let parameter = model
+            .core_child("listOfParameters")
+            .expect("the model has a list of parameters");
+        // A second registered element that no lookup of this document resolves to: it stands in
+        // for another model's walk.
+        let other = model
+            .core_child("listOfCompartments")
+            .expect("the model has a list of compartments");
+
+        let outer = register_for_walk(&model);
+        let inner = register_for_walk(&other);
+        drop(outer);
+        assert_eq!(open_registrations(), 1);
+        // The model's own index is gone, so a lookup in the model builds one for its call; had
+        // the outer guard popped the top of the stack, the model's index would still be found.
+        let before = index_constructions();
+        assert!(with_model_index_of(&parameter, |index| index.contains_core_id("p")));
+        assert_eq!(index_constructions(), before + 1);
+        drop(inner);
+        assert_eq!(open_registrations(), 0);
+    }
+
+    /// A validation call builds the index of every model it walks - the document's model and every
+    /// model definition - and leaves no registration open, because an index must not outlive the
+    /// call that built it (task brief 3.3).
+    #[test]
+    fn a_validation_call_leaves_no_registration_open() {
+        use super::{index_constructions, open_registrations};
+
+        let sbml = Sbml::read_str(&document("<listOfParameters/>"))
+            .expect("the document is well-formed XML");
+        let before = index_constructions();
+        sbml.validate().expect("validation runs");
+        // One model, one index; the guard of the walk popped it.
+        assert_eq!(index_constructions(), before + 1);
+        assert_eq!(open_registrations(), 0);
     }
 }

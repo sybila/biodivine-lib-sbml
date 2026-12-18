@@ -20,6 +20,11 @@ impl SbmlValidable for Model {
         check: &mut CancellationCheck,
     ) -> SbmlResult<()> {
         check.tick()?;
+        // The math checks of rules 10214, 10215 and 10216 ask the index of this model, and the
+        // walk is what builds it: once per model per validation call, for as long as this walk
+        // runs (`Model::validate_object` is the entry of every model, a `<comp:modelDefinition>`
+        // included - it is a model with identifiers of its own).
+        let _index = crate::validation::register_for_walk(self.xml_element());
         validate_sbase(self, issues, identifiers, meta_ids);
         let xml_element = self.xml_element();
 

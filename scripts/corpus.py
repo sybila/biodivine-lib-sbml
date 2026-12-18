@@ -286,10 +286,13 @@ def mismatches_from_dump(
     """The three mismatch reports the issue dump implies, by severity name.
 
     This is the comparison of the harness (`sbml-test-suite`'s `test_helper`, with no rule filter
-    and both versions read) recomputed from the dump: for every document, the reports beyond what
-    the expectation file lists are either covered by a `KNOWN_DIFFERENCES` entry or are a
-    `Found unexpected` mismatch, and every expectation the reports do not exhaust and no entry
-    covers is a `Missed` mismatch; library lints take part in neither side. The result is exact:
+    and both versions read) recomputed from the dump: for every document, a report matches an
+    expectation when the rule *and* the severity agree (the expectation file states one severity
+    per rule), so the reports beyond what the expectation lists are either covered by a
+    `KNOWN_DIFFERENCES` entry or are a `Found unexpected` mismatch - including a report of a
+    listed rule under another severity, which leaves the expectation un-decremented for the
+    `Missed` side - and every expectation the reports do not exhaust and no entry covers is a
+    `Missed` mismatch; library lints take part in neither side. The result is exact:
     `census --from-baseline` reproduces the recorded mismatch snapshots of the baseline byte for
     byte with it.
     """
@@ -311,10 +314,14 @@ def mismatches_from_dump(
     for document, _directory, expectation in corpus_documents(corpus):
         expected = read_expectation(expectation)
         remaining = {rule: count for rule, (_severity, count) in expected.items()}
+        severities = {rule: severity for rule, (severity, _count) in expected.items()}
         for rule, severity in per_document.get(document, []):
             if rule in lints:
                 continue
-            if rule in remaining:
+            # A report matches an expectation when the rule *and* the severity agree; a report of
+            # a listed rule under another severity is a mismatch, and the expectation stays
+            # un-decremented for the missed side below.
+            if rule in severities and severities[rule] == severity:
                 # A report *beyond* what the expectation lists is dropped once the expectation is
                 # exhausted (the harness prints it and the dump records it); it is a mismatch only
                 # when no expectation lists the rule at all.

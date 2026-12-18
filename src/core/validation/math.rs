@@ -11,6 +11,7 @@ use crate::core::validation::{
 };
 use crate::core::{BaseUnit, FunctionDefinition, KineticLaw, Model, SId};
 use crate::math::Math;
+use crate::validation::{with_model_index_of, ModelIndex, ObjectClass};
 use crate::xml::{XmlElement, XmlProperty, XmlWrapper};
 use crate::{Sbml, SbmlIssue, SbmlResult};
 
@@ -81,9 +82,16 @@ impl Math {
         self.apply_rule_10206(issues);
         self.apply_rule_10207(issues);
         self.apply_rule_10208(issues);
-        self.apply_rule_10214(issues);
-        self.apply_rule_10215(issues);
-        self.apply_rule_10216(issues);
+        // The three reference checks share one index of the enclosing model: the one the walk
+        // registered for that model, or one built for this call when the check runs outside the
+        // walk (see `src/validation/model_index.rs`). One lookup per formula replaces the
+        // identifier lists every check used to collect for itself, which made validation
+        // quadratic in the size of the model.
+        with_model_index_of(self.xml_element(), |index| {
+            self.apply_rule_10214(issues, index);
+            self.apply_rule_10215(issues, index);
+            self.apply_rule_10216(issues, index);
+        });
         self.apply_rule_10218(issues);
         self.apply_rule_10219(issues);
         self.apply_rule_10220(issues);
@@ -399,7 +407,7 @@ impl Math {
     /// within a MathML apply element, then the **ci** element's value can only be chosen from
     /// the set of identifiers of [FunctionDefinition] objects defined in the enclosing
     /// SBML [Model] object.
-    pub(crate) fn apply_rule_10214(&self, issues: &mut Vec<SbmlIssue>) {
+    pub(crate) fn apply_rule_10214(&self, issues: &mut Vec<SbmlIssue>, index: &ModelIndex) {
         let parent_name = self.xml_element().parent().unwrap().tag_name();
 
         if parent_name != "functionDefinition" {
@@ -414,10 +422,6 @@ impl Math {
                         }
                     });
 
-            let identifiers = Model::for_child_element(self.xml_element())
-                .unwrap()
-                .function_definition_identifiers();
-
             for child in children_of_interest {
                 // This unwrap must succeed because we enforced that ci is the first child.
                 let value = child.get_child_at(0).unwrap().interpreted_text();
@@ -425,7 +429,7 @@ impl Math {
                 // so it violates the rule as written; it is reported here rather than skipped,
                 // since no other rule reports it.
                 if SId::try_from(value.as_str())
-                    .map(|id| !identifiers.contains(&id))
+                    .map(|id| !index.has_class(id.as_str(), ObjectClass::FunctionDefinition))
                     .unwrap_or(true)
                 {
                     let value_id = value;
@@ -458,7 +462,7 @@ impl Math {
     /// Input class says "The `id` of the `Input` represents this value and can be used in the `math`
     /// element of a `FunctionTerm`", and that is the only place it is visible, exactly as a
     /// [LocalParameter](crate::core::LocalParameter) is visible only in its own reaction.
-    pub(crate) fn apply_rule_10215(&self, issues: &mut Vec<SbmlIssue>) {
+    pub(crate) fn apply_rule_10215(&self, issues: &mut Vec<SbmlIssue>, index: &ModelIndex) {
         let is_out_of_function_definition =
             FunctionDefinition::for_child_element(self.xml_element()).is_none();
 
@@ -467,16 +471,10 @@ impl Math {
         }
 
         let model = Model::for_child_element(self.xml_element()).unwrap();
-        let mut identifiers = [
-            model.species_identifiers(),
-            model.compartment_identifiers(),
-            model.parameter_identifiers(),
-            model.species_reference_identifiers(),
-            model.reaction_identifiers(),
-            model.local_parameter_identifiers(),
-        ]
-        .concat();
-        identifiers.extend(package_mathematical_identifiers(self.xml_element(), &model));
+        // The package classes are read through their table on every formula, as they always were:
+        // they are the identifiers the core classes of the index do not carry, and the table is
+        // the one place that reads them.
+        let package_identifiers = package_mathematical_identifiers(self.xml_element(), &model);
 
         // Every `ci` except the first child of an `apply` (the function a call names, which is
         // rule 10214's): an argument, but also a `ci` that is the whole formula or the content of
@@ -501,7 +499,12 @@ impl Math {
             // rule id of its own) is not one of the identifiers the rule permits either, so it is
             // reported under this id rather than skipped.
             let known = SId::try_from(value.as_str())
-                .map(|id| identifiers.contains(&id))
+                .map(|id| {
+                    index
+                        .classes_of(id.as_str())
+                        .is_some_and(|classes| classes.iter().copied().any(is_10215_class))
+                        || package_identifiers.contains(&id)
+                })
                 .unwrap_or(false);
             if !known {
                 let message =
@@ -518,10 +521,9 @@ impl Math {
     /// of that [Reaction](crate::core::Reaction) instance. In package constructs, the **id** attribute value of a [LocalParameter](crate::core::LocalParameter) object
     /// may only be used in MathML ci elements or as the target of an SIdRef attribute if that package
     /// construct is a child of the parent [Reaction](crate::core::Reaction).
-    pub(crate) fn apply_rule_10216(&self, issues: &mut Vec<SbmlIssue>) {
-        let model = Model::for_child_element(self.xml_element()).unwrap();
-        let all_local_param_ids = model.local_parameter_identifiers();
-
+    pub(crate) fn apply_rule_10216(&self, issues: &mut Vec<SbmlIssue>, index: &ModelIndex) {
+        // The scope of the formula: the local parameters of the kinetic law it is inside, which
+        // the index does not carry because the scope is per law and the law is the formula's own.
         let scoped_local_param_ids = match KineticLaw::for_child_element(self.xml_element()) {
             Some(k) => k.local_parameter_identifiers(),
             None => Vec::new(),
@@ -550,8 +552,15 @@ impl Math {
             let Ok(value_id) = SId::try_from(value) else {
                 continue;
             };
+            // The index answers for the whole model what the check used to collect from every
+            // reaction of it: an identifier of the model that is a local parameter. An identifier
+            // can carry objects of more than one class - a species reference of the model and a
+            // local parameter of one of its kinetic laws may share it - and the reach of the check
+            // is that *an* object of the class carries the identifier, which is what the local
+            // parameter list it read before answered. A formula whose own kinetic law carries it
+            // names it in scope; one outside every kinetic law has no scope to carry it in.
             if !b_variables.contains(&value_id)
-                && all_local_param_ids.contains(&value_id)
+                && index.has_class(value_id.as_str(), ObjectClass::LocalParameter)
                 && !scoped_local_param_ids.contains(&value_id)
             {
                 let message = format!("A <localParameter> identifier '{value_id}' found out of scope of its <KineticLaw>");
@@ -934,6 +943,26 @@ impl Math {
             apply_rule_10313(ci.tag_name().as_str(), value, self.xml_element(), issues);
         }
     }
+}
+
+/// Whether `class` is one of the classes a `ci` outside a [FunctionDefinition] may name under rule
+/// 10215: the identifiers of Species, Compartment, Parameter, SpeciesReference and Reaction objects
+/// of the enclosing model, and of LocalParameter objects of the model.
+///
+/// A `<modifierSpeciesReference>` is a class of its own and is *not* in the set: the rule names
+/// `SpeciesReference` objects, and the identifier lists the check read before the index carried the
+/// reactants' and the products' references only, so a modifier's identifier was not one the rule
+/// admitted and still is not.
+fn is_10215_class(class: ObjectClass) -> bool {
+    matches!(
+        class,
+        ObjectClass::Species
+            | ObjectClass::Compartment
+            | ObjectClass::Parameter
+            | ObjectClass::SpeciesReference
+            | ObjectClass::Reaction
+            | ObjectClass::LocalParameter
+    )
 }
 
 /// The identifiers that the packages a document declares contribute to rule 10215.
