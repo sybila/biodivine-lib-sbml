@@ -58,6 +58,7 @@ pub(crate) mod type_check;
 pub(crate) mod type_walk;
 mod unit;
 mod unit_definition;
+pub(crate) mod units;
 mod xml_definitions;
 
 #[cfg(test)]
