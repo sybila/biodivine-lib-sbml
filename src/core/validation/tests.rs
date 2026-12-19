@@ -66,6 +66,94 @@ fn a_logbase_is_not_an_argument_of_log() {
     }
 }
 
+/// A `<piece>` supplies exactly two arguments, the condition and the value (rule 10218). The
+/// suite reports a malformed piece once per `<piecewise>`: 10218-fail-02-10 holds two malformed
+/// pieces and lists a single 10218, so the first malformed piece of a piecewise is the report.
+#[test]
+fn a_piece_supplies_two_arguments() {
+    let piecewise = |pieces: &str| {
+        initial_value(&format!(
+            "<piecewise>{pieces}<otherwise><cn>0</cn></otherwise></piecewise>"
+        ))
+    };
+    // A well-formed piece carries a value and a Boolean condition: two children, no report.
+    let issues = validate(&piecewise("<piece><cn>1</cn><true/></piece>"));
+    assert_eq!(
+        issues.iter().filter(|it| it.rule() == "10218").count(),
+        0,
+        "{issues:?}"
+    );
+    // One child and three children each break the rule, once apiece.
+    for piece in [
+        "<piece><cn>1</cn></piece>",
+        "<piece><cn>1</cn><true/><cn>0</cn></piece>",
+    ] {
+        let issues = validate(&piecewise(piece));
+        assert_eq!(
+            issues.iter().filter(|it| it.rule() == "10218").count(),
+            1,
+            "{piece}: {issues:?}"
+        );
+    }
+    // Two malformed pieces in one piecewise are reported once.
+    let issues = validate(&piecewise(
+        "<piece><cn>1</cn></piece><piece><true/></piece>",
+    ));
+    assert_eq!(
+        issues.iter().filter(|it| it.rule() == "10218").count(),
+        1,
+        "{issues:?}"
+    );
+}
+
+/// An `<apply>` with no child supplies no operator, and rule 10218 reports it wherever it is a
+/// formula or part of one - in an initial assignment, a rule, a kinetic law, an event trigger -
+/// so a document whose formulas are all empty does not pass as valid. The one exception is an
+/// empty `<apply/>` that is the whole body of a `<lambda>`: rule 20305 reports that function
+/// definition, and the suite's documents of the shape list 20305 alone.
+#[test]
+fn an_empty_apply_is_reported_except_as_a_function_body() {
+    let empty = format!(r#"<math xmlns="{MATHML}"><apply/></math>"#);
+    let source = document(
+        "",
+        &format!(
+            r#"<model id="m">
+                 <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+                 <listOfSpecies><species id="s" compartment="c" initialAmount="1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/></listOfSpecies>
+                 <listOfParameters><parameter id="p" value="1" constant="false"/></listOfParameters>
+                 <listOfRules><assignmentRule variable="p">{empty}</assignmentRule></listOfRules>
+                 <listOfReactions>
+                   <reaction id="r" reversible="false">
+                     <listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants>
+                     <kineticLaw>{empty}</kineticLaw>
+                   </reaction>
+                 </listOfReactions>
+                 <listOfEvents>
+                   <event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true">{empty}</trigger></event>
+                 </listOfEvents>
+               </model>"#
+        ),
+    );
+    let issues = validate(&source);
+    assert_eq!(count(&issues, "10218", "apply"), 3, "{issues:?}");
+
+    // Nested inside an operator's arguments it is reported as well.
+    let issues = validate(&initial_value("<apply><plus/><cn>1</cn><apply/></apply>"));
+    assert_eq!(count(&issues, "10218", "apply"), 1, "{issues:?}");
+
+    // As the body of a function definition it is 20305's report, not this rule's.
+    let source = document(
+        "",
+        &format!(
+            r#"<model id="m"><listOfFunctionDefinitions><functionDefinition id="f">
+                 <math xmlns="{MATHML}"><lambda><bvar><ci>x</ci></bvar><apply/></lambda></math>
+               </functionDefinition></listOfFunctionDefinitions></model>"#
+        ),
+    );
+    let issues = validate(&source);
+    assert_eq!(count(&issues, "10218", "apply"), 0, "{issues:?}");
+}
+
 /// Rule 10225 reads the species a `rateOf` names and the compartment of that species, and neither
 /// of them is the object whose type check guards the read.
 #[test]
