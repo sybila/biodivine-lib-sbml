@@ -910,15 +910,20 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
         let Some((Some(math), locals)) = reaction.kinetic_law.as_ref() else {
             continue;
         };
-        for reference in &reaction.references {
-            let Some(species) = &reference.species else {
-                continue;
-            };
-            let Some(target) = node_of(species) else {
-                continue;
-            };
-            for reached in reachable(math, locals) {
-                add_edge(target, reached);
+        // The formula reaches the same rate nodes from every species reference of the reaction,
+        // so it is walked once per reaction, and only when a reference is a node.
+        let targets: Vec<usize> = reaction
+            .references
+            .iter()
+            .filter_map(|reference| reference.species.as_deref().and_then(node_of))
+            .collect();
+        if targets.is_empty() {
+            continue;
+        }
+        let reached = reachable(math, locals);
+        for target in targets {
+            for &node in &reached {
+                add_edge(target, node);
             }
         }
     }
@@ -1140,6 +1145,14 @@ fn check_10601(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     // The equation vertices and their edges, in the appendix's order.
     let mut equations: Vec<Vec<usize>> = Vec::new();
     // Step 1(a): the species of step (a), each to its own variable vertex (step 3(a)).
+    // The species a reaction with a kinetic law references, collected once for the whole loop.
+    let referenced_species: HashSet<&str> = facts
+        .reactions
+        .iter()
+        .filter(|reaction| reaction.kinetic_law.is_some())
+        .flat_map(|reaction| reaction.references.iter())
+        .filter_map(|reference| reference.species.as_deref())
+        .collect();
     for (index, species) in facts.species.iter().enumerate() {
         let Some(id) = &species.id else {
             continue;
@@ -1147,14 +1160,7 @@ fn check_10601(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
         if species.boundary_condition != Some(false) || species.constant != Some(false) {
             continue;
         }
-        let referenced = facts.reactions.iter().any(|reaction| {
-            reaction.kinetic_law.is_some()
-                && reaction
-                    .references
-                    .iter()
-                    .any(|reference| reference.species.as_deref() == Some(id.as_str()))
-        });
-        if !referenced {
+        if !referenced_species.contains(id.as_str()) {
             continue;
         }
         let mut edges = Vec::new();
