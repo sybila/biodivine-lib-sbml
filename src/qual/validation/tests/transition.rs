@@ -23,22 +23,29 @@ fn check_valid() {
 ///
 /// The first fixture would report two false positives if rule 10215 knew only the core classes, and
 /// the second would report nothing at all until the term's formula is walked.
+///
+/// Both fixtures give `V` the initial value `plus(V, A)`: a self-cycle that rule 20906 reports
+/// (the reference implementation reports it too, oracle-verified). The fixtures predate the rule
+/// and stay verbatim; the expected report of 20906 is stated here and nowhere else.
 #[test]
 fn check_qual_10215_function_terms() {
     let document =
         Sbml::read_path("test-inputs/test-qual/test_qual_10215_identifiers.xml").unwrap();
-    assert_eq!(document.validate().unwrap(), Vec::new());
+    let issues = document.validate().unwrap();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0].rule(), "20906");
 
     let document =
         Sbml::read_path("test-inputs/test-qual/test_qual_10215_function_term.xml").unwrap();
     let issues = document.validate().unwrap();
-    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues.len(), 2, "{issues:?}");
     assert_eq!(issues[0].rule(), "10215");
     assert!(
         issues[0].message().contains("theta_undefined"),
         "{}",
         issues[0].message()
     );
+    assert_eq!(issues[1].rule(), "20906");
 }
 
 /// A formula of a function term resolves back to the transition that contains it.
