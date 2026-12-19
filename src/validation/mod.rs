@@ -75,6 +75,47 @@
 //! "no issues" would mean "not checked" for a whole class of documents. The rest of the report is a
 //! verdict on what *was* checked.
 //!
+//! ## Recorded rules that are not emitted: the undeclared-unit family
+//!
+//! `validated-rules.txt` carries `20511`, `20512`, `20513`, `20518`, `20616`, `20702` and
+//! `21174` as `#` lines. The specification states all seven unconditionally — a `Compartment`
+//! whose size unit is undeclared (20511 to 20513 key on `spatialDimensions` 1, 2 and 3; 20518
+//! on its absence), a `Species` whose substance unit is undeclared (20616), a `Parameter`
+//! (20702) or a `LocalParameter` (21174, Level 3 Version 2 only) whose unit is undeclared, each
+//! suppressed when the model declares the same attribute — and a check that reads exactly this
+//! text, with the inheritance step and the `spatialDimensions` keying, is straightforward. The
+//! crate emits none of them, because the test suite's expectations, which libSBML (the reference
+//! implementation) generates, embed two behaviours of its validation phases that the
+//! specification does not state. A check could only agree with them by copying that
+//! implementation's behaviour instead of following the text:
+//!
+//!  1. **Suppression on core errors.** When a document carries a core-namespace validation
+//!     error, the reference implementation reports no unit rule at all; an error purely in a
+//!     package namespace does not suppress. For example, the suite's clean `20616-fail-01-01`
+//!     document reports `20616`, and the same document with a broken `compartment` reference
+//!     reports only `20601`. No suite document expects a unit rule together with a core error.
+//!  2. **Per-submodel multiplicity.** On a composed model the reference implementation reports a
+//!     unit rule once per submodel instantiation (up to seventeen times in the suite), while a
+//!     check of the declared objects reports each object once.
+//!
+//! The scale decides: on the Level 3 corpus a check that follows the text produces about 1,330
+//! reports the suite does not expect, almost all on documents of *other* rules that carry core
+//! errors, and each would have to be recorded as a known difference. On clean documents the check
+//! agrees with the reference implementation exactly; the disagreement is entirely the reference
+//! implementation's. Whether to emit the family anyway is an open decision, tracked in
+//! [issue #115](https://github.com/sybila/biodivine-lib-sbml/issues/115).
+//!
+//! `21174` is the strongest candidate to emit on its own: the suite holds no document for it and
+//! the reference implementation reports it on none tried, so the text alone decides, as it does
+//! for the function-definition rules 20301 and 20308, which are emitted. It is recorded with the
+//! family because emitting it alone produces 37 unexpected reports on suite documents of other
+//! rules, and a half-emitted family would be an inconsistent state.
+//!
+//! The seven ids are also exactly the seven that [`ValidationProfile::recommended`] leaves out
+//! (`RECOMMENDED_EXCLUDED_RULES` in the `profile` submodule). The crate has no rule-table rows
+//! for them, so the exclusion holds trivially: no profile reports any of the seven until a
+//! future change implements the family.
+//!
 //! # Examples
 //!
 //! A report is a list of issues, and the two kinds are visible on a document that has one of
