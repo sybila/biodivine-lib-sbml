@@ -61,6 +61,13 @@
 //! cycle rule (comp-20617) already uses. The order of the reports is deterministic: the pairs are
 //! sorted by their two identifiers, a self-report by its one.
 //!
+//! The pair count grows with the square of a component's size, so a document whose identifiers
+//! form one long cycle would draw millions of reports. A component of more than
+//! [`MAX_PAIRED_COMPONENT`] nodes is therefore reported by its consecutive members only (sorted by
+//! identifier, each with the next): every one of those pairs lies on a common cycle, so each report
+//! is still true, every member is named, and the count stays linear. The suite's cycles are far
+//! below the bound.
+//!
 //! # 20912 — circular dependencies in calculating a rate (Level 3 Version 2 only)
 //!
 //! The rate graph has one node per rate-controlled identifier: the `variable` of a `RateRule`,
@@ -347,10 +354,17 @@ fn adjacency_of(node_count: usize, edges: &[(usize, usize)]) -> Vec<Vec<usize>> 
         .collect()
 }
 
+/// The largest strongly connected component whose every pair is reported; a larger one is reported
+/// by its consecutive members (the module documentation states why).
+const MAX_PAIRED_COMPONENT: usize = 32;
+
 /// One report per unordered pair of distinct nodes of a cyclic component, plus one per node with a
 /// self-edge - the counting the suite's 3-cycle documents pin for 20906 and the oracle pins for
 /// 20303 (the module documentation states why). The reports come out sorted by their labels, so
 /// the report order is deterministic.
+///
+/// A component of more than [`MAX_PAIRED_COMPONENT`] nodes is reported by its consecutive members
+/// only, so the number of reports stays linear in the size of the graph.
 fn cyclic_pair_reports(names: &[String], adjacency: &[Vec<usize>]) -> Vec<(String, String)> {
     let components = strongly_connected_components(names.len(), adjacency);
     let self_loops: HashSet<usize> = adjacency
@@ -365,7 +379,15 @@ fn cyclic_pair_reports(names: &[String], adjacency: &[Vec<usize>]) -> Vec<(Strin
     }
     let mut reports: Vec<(String, String)> = Vec::new();
     for group in members.values() {
-        if group.len() >= 2 {
+        if group.len() > MAX_PAIRED_COMPONENT {
+            // Every pair of the component lies on a common cycle, so the consecutive pairs of the
+            // members sorted by identifier are true reports that name every member.
+            let mut sorted: Vec<&String> = group.iter().map(|&node| &names[node]).collect();
+            sorted.sort();
+            for pair in sorted.windows(2) {
+                reports.push((pair[0].clone(), pair[1].clone()));
+            }
+        } else if group.len() >= 2 {
             // Every pair of distinct nodes of a strongly connected component lies on a common
             // cycle, and so is reported.
             for position in 0..group.len() {
@@ -388,10 +410,12 @@ fn cyclic_pair_reports(names: &[String], adjacency: &[Vec<usize>]) -> Vec<(Strin
 /// equations cannot overflow the stack. Returns one flag per equation.
 fn unmatched_equations(equations: usize, variables: usize, adjacency: &[Vec<usize>]) -> Vec<bool> {
     let mut match_of_variable = vec![usize::MAX; variables];
+    // The variables the current search visited, stamped with the search's number, so one buffer
+    // serves every search without being cleared.
+    let mut visited_in = vec![usize::MAX; variables];
     for start in 0..equations {
         // One frame per open equation: the equation, and the position of its next edge. `entered`
         // records, per frame, the variable the search descended through, for the flip.
-        let mut visited = vec![false; variables];
         let mut frames: Vec<(usize, usize)> = vec![(start, 0)];
         let mut entered: Vec<Option<usize>> = vec![None];
         while !frames.is_empty() {
@@ -404,10 +428,10 @@ fn unmatched_equations(equations: usize, variables: usize, adjacency: &[Vec<usiz
             }
             frames[position].1 = edge + 1;
             let variable = adjacency[equation][edge];
-            if visited[variable] {
+            if visited_in[variable] == start {
                 continue;
             }
-            visited[variable] = true;
+            visited_in[variable] = start;
             if match_of_variable[variable] == usize::MAX {
                 // An augmenting path ends here: the top equation takes the free variable, and
                 // every equation below takes the variable it entered through.
@@ -1215,7 +1239,9 @@ fn check_10601(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 }
 #[cfg(test)]
 mod tests {
-    use super::{adjacency_of, cyclic_pair_reports, strongly_connected_components};
+    use super::{
+        adjacency_of, cyclic_pair_reports, strongly_connected_components, MAX_PAIRED_COMPONENT,
+    };
     use crate::Sbml;
     use std::collections::HashSet;
 
@@ -1546,6 +1572,30 @@ mod tests {
         let closed = strongly_connected_components(length, &adjacency_of(length, &edges));
         let distinct: HashSet<usize> = closed.iter().copied().collect();
         assert_eq!(distinct.len(), 1, "a closed chain is one component");
+        // A component above the bound is reported by its consecutive members: one report fewer
+        // than its size, not one per pair.
+        let reports = cyclic_pair_reports(&names, &adjacency_of(length, &edges));
+        assert_eq!(reports.len(), length - 1);
+    }
+
+    /// A component at the bound is still reported per pair; one node more switches it to the
+    /// consecutive members.
+    #[test]
+    fn a_component_above_the_bound_is_reported_by_consecutive_members() {
+        for (length, expected) in [
+            (
+                MAX_PAIRED_COMPONENT,
+                MAX_PAIRED_COMPONENT * (MAX_PAIRED_COMPONENT - 1) / 2,
+            ),
+            (MAX_PAIRED_COMPONENT + 1, MAX_PAIRED_COMPONENT),
+        ] {
+            let names: Vec<String> = (0..length).map(|index| format!("n{index:03}")).collect();
+            let edges: Vec<(usize, usize)> = (0..length)
+                .map(|index| (index, (index + 1) % length))
+                .collect();
+            let reports = cyclic_pair_reports(&names, &adjacency_of(length, &edges));
+            assert_eq!(reports.len(), expected, "a cycle of {length}");
+        }
     }
 
     // ---------------------------------------------------------------- 20912
