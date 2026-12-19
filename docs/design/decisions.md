@@ -220,7 +220,11 @@ use biodivine_lib_sbml::xml::OptionalXmlChild;
 // A Level 3 Version 1 document resolves its model, and is checked against the Version 1 tables:
 // `fast` is a legal reaction attribute there, so nothing is reported.
 let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
-    <model><listOfReactions><reaction id="r" reversible="true" fast="false"/></listOfReactions></model>
+    <model>
+      <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+      <listOfSpecies><species id="s" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>
+      <listOfReactions><reaction id="r" reversible="true" fast="false"><listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants></reaction></listOfReactions>
+    </model>
 </sbml>"#;
 let document = Sbml::read_str(source)?;
 assert!(document.model().get().is_some());

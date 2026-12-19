@@ -33,6 +33,7 @@ mod rule;
 pub(crate) mod sbase;
 pub(crate) use sbase::{RULES_10301_CLASSES, RULES_10301_CLASSES_L3V1};
 mod species;
+mod uniqueness;
 use crate::core::validation::type_check::type_check_probe;
 
 /// This module implements basic integrity checks that are necessary to enable full validation.

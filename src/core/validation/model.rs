@@ -1,7 +1,9 @@
 use crate::cancellation::CancellationCheck;
+use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, reference_rules, validate_list_of_objects, SbmlValidable,
+    apply_rule_10311, apply_rule_10313, reference_rules, uniqueness, validate_list_of_objects,
+    SbmlValidable,
 };
 use crate::core::{AbstractRule, MetaId, Model, SId, UnitDefinition};
 use crate::xml::{
@@ -40,6 +42,20 @@ impl SbmlValidable for Model {
 
         self.apply_rule_10311(xml_element, issues);
         self.apply_rule_10313(xml_element, issues);
+
+        // The uniqueness family of the model: a species determined by both a reaction and a
+        // rule (20610), a reference to a constant non-boundary species (20611), one initial
+        // assignment per identifier (20802) and an initial assignment competing with an
+        // assignment rule (20803). Each reads the typed lists of the model in one pass.
+        uniqueness::apply_rule_20610(self, issues);
+        uniqueness::apply_rule_20611(self, issues);
+        uniqueness::apply_rule_20802(self, issues);
+        uniqueness::apply_rule_20803(self, issues);
+
+        // The container rules of the model: the empty-list rule (20203) and the compartment
+        // implication of a species (20204).
+        self.apply_rule_20203(issues);
+        self.apply_rule_20204(issues);
 
         if let Some(list_of_function_definition) = self.function_definitions().get() {
             validate_list_of_objects(
@@ -159,5 +175,189 @@ impl Model {
         for units in unit_attributes {
             apply_rule_10313(units.simple_name(), units.get(), xml_element, issues);
         }
+    }
+}
+
+/// The twelve container elements rule `20203` names, by the level the document is read as.
+///
+/// The rule text states the ten Level 3 containers; the Level 2 texts add `listOfCompartmentTypes`
+/// and `listOfSpeciesTypes`, which the Level 3 specification removed with the two classes.
+fn containers_of_rule_20203(version: LevelVersion) -> Option<&'static [&'static str]> {
+    Some(match version {
+        LevelVersion::L3V1 => &[
+            "listOfFunctionDefinitions",
+            "listOfUnitDefinitions",
+            "listOfCompartments",
+            "listOfSpecies",
+            "listOfParameters",
+            "listOfInitialAssignments",
+            "listOfRules",
+            "listOfConstraints",
+            "listOfReactions",
+            "listOfEvents",
+        ],
+        LevelVersion::L2V2 | LevelVersion::L2V3 | LevelVersion::L2V4 | LevelVersion::L2V5 => &[
+            "listOfFunctionDefinitions",
+            "listOfUnitDefinitions",
+            "listOfCompartmentTypes",
+            "listOfSpeciesTypes",
+            "listOfCompartments",
+            "listOfSpecies",
+            "listOfParameters",
+            "listOfInitialAssignments",
+            "listOfRules",
+            "listOfConstraints",
+            "listOfReactions",
+            "listOfEvents",
+        ],
+        // The Level 3 Version 2 text withdrew the rule, a Level 2 Version 1 document states no
+        // such rule, and a document the crate cannot resolve states nothing.
+        LevelVersion::L2V1 | LevelVersion::L3V2 => return None,
+    })
+}
+
+impl Model {
+    /// ### Rule 20203
+    /// The `listOf_` container elements of a [Model] are optional, but if present, they must not
+    /// be empty. The rule is stated by Level 3 Version 1 and by Level 2 Versions 2 to 5; the
+    /// Level 3 Version 2 text withdrew it, and the suite's Version 2 pass document
+    /// (`20203-pass-00-01-l3v2`) is an empty `listOfUnitDefinitions` that must not report.
+    ///
+    /// A container is *empty* when the element carries no child element at all: a list whose
+    /// children are all elements the content model does not permit is reported by the type check
+    /// as unknown children, and reading those children as filling the container reports the empty
+    /// list a second time (task brief 3.5). The report sits on the model element, as the suite's
+    /// document states it, one per empty container.
+    fn apply_rule_20203(&self, issues: &mut Vec<SbmlIssue>) {
+        let Some(version) = document_level_version(self.xml_element()) else {
+            return;
+        };
+        let Some(containers) = containers_of_rule_20203(version) else {
+            return;
+        };
+        let xml_element = self.xml_element();
+        for container in containers {
+            if let Some(list) = xml_element.core_child(container) {
+                if list.child_elements().is_empty() {
+                    let message = format!(
+                        "The <{container}> container of the model is present but empty: the \
+                         listOf_ containers of a model are optional, but if present, they must \
+                         not be empty."
+                    );
+                    issues.push(SbmlIssue::new("20203", xml_element, message));
+                }
+            }
+        }
+    }
+
+    /// ### Rule 20204
+    /// If a model defines any [Species](crate::core::Species) object, then the model must also
+    /// define at least one [Compartment](crate::core::Compartment) object: the `compartment`
+    /// attribute of a species is not optional, so a model of species without a compartment
+    /// cannot be read. The text is stated in every level the crate reads from Version 2 on, and
+    /// the report sits on the model element. A species list whose children are all elements the
+    /// content model does not permit defines no species the rule can mean, and the type check
+    /// reports those children (task brief 3.5); the same reading applies to the compartment list.
+    fn apply_rule_20204(&self, issues: &mut Vec<SbmlIssue>) {
+        if document_level_version(self.xml_element()) == Some(LevelVersion::L2V1) {
+            return;
+        }
+        let xml_element = self.xml_element();
+        let defines = |container: &str| {
+            xml_element
+                .core_child(container)
+                .is_some_and(|list| !list.child_elements().is_empty())
+        };
+        if defines("listOfSpecies") && !defines("listOfCompartments") {
+            let message = "The model defines species but no compartment: the compartment \
+                 attribute of a species is not optional, so a model of species must define at \
+                 least one compartment."
+                .to_string();
+            issues.push(SbmlIssue::new("20204", xml_element, message));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::rules_of;
+
+    /// A Level 3 document of the given version whose `<model>` carries `body`.
+    fn document(version: &str, body: &str) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="{version}">
+  <model>{body}</model>
+</sbml>"#
+        )
+    }
+
+    /// Rule 20203: an empty `listOf_` container of the model is the fault at Level 3 Version 1;
+    /// the same model is fine when the container carries an element, and the Version 2 text
+    /// withdrew the rule (the suite's `20203-pass-00-01-l3v2` is exactly the empty container).
+    #[test]
+    fn a_model_container_is_not_empty_when_present() {
+        let breaking = document("1", r#"<listOfUnitDefinitions></listOfUnitDefinitions>"#);
+        let rules = rules_of(&breaking);
+        assert!(
+            rules.contains("20203"),
+            "the document breaks 20203: {rules:?}"
+        );
+
+        let fine = document(
+            "1",
+            r#"<listOfUnitDefinitions>
+                 <unitDefinition id="x"><listOfUnits><unit kind="mole" exponent="1" scale="0" multiplier="1"/></listOfUnits></unitDefinition>
+               </listOfUnitDefinitions>"#,
+        );
+        let rules = rules_of(&fine);
+        assert!(
+            !rules.contains("20203"),
+            "a filled container is fine: {rules:?}"
+        );
+
+        let version_2 = document("2", r#"<listOfUnitDefinitions></listOfUnitDefinitions>"#);
+        let rules = rules_of(&version_2);
+        assert!(
+            !rules.contains("20203"),
+            "Version 2 withdrew the rule: {rules:?}"
+        );
+    }
+
+    /// Rule 20204: a model of species without a compartment is the fault. The fault is inherent:
+    /// a species of such a model names a compartment the model does not define, so rule 20601
+    /// reports as well - the suite has no fail document of 20204 precisely because the two rules
+    /// come as a pair.
+    #[test]
+    fn a_model_of_species_defines_a_compartment() {
+        let species = r#"<listOfSpecies>
+          <species id="s" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+        </listOfSpecies>"#;
+        let breaking = document("1", species);
+        let rules = rules_of(&breaking);
+        assert!(
+            rules.contains("20204"),
+            "the document breaks 20204: {rules:?}"
+        );
+
+        let fine = document(
+            "1",
+            &format!(
+                r#"<listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>{species}"#
+            ),
+        );
+        let rules = rules_of(&fine);
+        assert!(
+            !rules.contains("20204"),
+            "the compartment is defined: {rules:?}"
+        );
+
+        // A model without species states no such implication, even without a compartment.
+        let no_species = document("1", "");
+        let rules = rules_of(&no_species);
+        assert!(
+            !rules.contains("20204"),
+            "no species, no implication: {rules:?}"
+        );
     }
 }

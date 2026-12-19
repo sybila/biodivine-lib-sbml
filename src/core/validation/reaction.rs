@@ -3,7 +3,8 @@ use crate::constants::namespaces::NS_FBC;
 use crate::constraint::FbcReaction;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, reference_rules, validate_list_of_objects, SbmlValidable,
+    apply_rule_10311, apply_rule_10313, reference_rules, uniqueness, validate_list_of_objects,
+    SbmlValidable,
 };
 use crate::core::{
     KineticLaw, LocalParameter, MetaId, ModifierSpeciesReference, Reaction, SBase, SId,
@@ -27,9 +28,14 @@ impl SbmlValidable for Reaction {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
         // Rule 21107: the optional compartment attribute must name a compartment of the model.
+        // Rules 21121 and 21173 read the reaction's own lists and, for 21121, the index of the
+        // model the walk registered.
         crate::validation::with_model_index_of(self.xml_element(), |index| {
             reference_rules::apply_rule_21107(self, index, issues);
+            uniqueness::apply_rule_21121(self, index, issues);
         });
+        uniqueness::apply_rule_21173(self, issues);
+        apply_rules_21101_and_21103(self, issues);
         if let Some(list_of_reactants) = self.reactants().get() {
             validate_list_of_objects(&list_of_reactants, issues, identifiers, meta_ids, check)?;
         }
@@ -110,6 +116,25 @@ impl SbmlValidable for KineticLaw {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
 
+        // Rule 21123: the list of local parameters of a kinetic law is optional, but if present,
+        // it must not be empty. The report sits on the kinetic law, as the suite's document
+        // states it.
+        if crate::constants::version::is_container_rule_level(self.xml_element()) {
+            if let Some(list_of_local_parameters) = self.local_parameters().get() {
+                if list_of_local_parameters
+                    .xml_element()
+                    .child_elements()
+                    .is_empty()
+                {
+                    let message = "The <listOfLocalParameters> container of the kinetic law is \
+                         present but empty: the list is optional, but if present, it must not be \
+                         empty."
+                        .to_string();
+                    issues.push(SbmlIssue::new("21123", self.xml_element(), message));
+                }
+            }
+        }
+
         if let Some(list_of_local_parameters) = self.local_parameters().get() {
             validate_list_of_objects(
                 &list_of_local_parameters,
@@ -124,6 +149,74 @@ impl SbmlValidable for KineticLaw {
             math.validate(issues, check)?;
         }
         Ok(())
+    }
+}
+
+/// ### Rules 21101 and 21103
+/// A [Reaction] must contain at least one
+/// [SpeciesReference] in its `listOfReactants` or its
+/// `listOfProducts` (rule `21101` - a reaction of modifiers only is not permitted), and every
+/// container the reaction carries - `listOfReactants`, `listOfProducts`, `listOfModifiers` and
+/// `kineticLaw` - must not be empty when present (rule `21103`). Both rules are stated by Level 3
+/// Version 1 and by Level 2 Versions 2 to 5; the Level 3 Version 2 text withdrew them.
+///
+/// A container is *empty* when the element carries no child element at all: children the content
+/// model does not permit are the type check's report, and reading them as filling the container
+/// would report the empty container a second time (task brief 3.5). The reports sit on the
+/// reaction element, as the suite's documents state them, one per empty container.
+fn apply_rules_21101_and_21103(reaction: &Reaction, issues: &mut Vec<SbmlIssue>) {
+    if !crate::constants::version::is_container_rule_level(reaction.xml_element()) {
+        return;
+    }
+    let reactants = reaction.reactants().get();
+    let products = reaction.products().get();
+    let modifiers = reaction.modifiers().get();
+    let kinetic_law = reaction.kinetic_law().get();
+
+    // Rule 21101: at least one species reference of the reactants or the products.
+    let has_reference = [reactants.as_ref(), products.as_ref()]
+        .into_iter()
+        .flatten()
+        .any(|list| !list.xml_element().child_elements().is_empty());
+    if !has_reference {
+        let message = "The reaction contains neither a reactant nor a product: a reaction must \
+             contain at least one <speciesReference>, regardless of whether it has any modifier \
+             species."
+            .to_string();
+        issues.push(SbmlIssue::new("21101", reaction.xml_element(), message));
+    }
+
+    // Rule 21103: every container the reaction carries is non-empty.
+    for (tag, list) in [
+        ("listOfReactants", reactants.as_ref()),
+        ("listOfProducts", products.as_ref()),
+    ] {
+        if let Some(list) = list {
+            if list.xml_element().child_elements().is_empty() {
+                let message = format!(
+                    "The <{tag}> container of the reaction is present but empty: the containers \
+                     of a reaction are optional, but if present, they must not be empty."
+                );
+                issues.push(SbmlIssue::new("21103", reaction.xml_element(), message));
+            }
+        }
+    }
+    if let Some(list) = modifiers.as_ref() {
+        if list.xml_element().child_elements().is_empty() {
+            let message = "The <listOfModifiers> container of the reaction is present but empty: \
+                 the containers of a reaction are optional, but if present, they must not be \
+                 empty."
+                .to_string();
+            issues.push(SbmlIssue::new("21103", reaction.xml_element(), message));
+        }
+    }
+    if let Some(law) = kinetic_law.as_ref() {
+        if law.xml_element().child_elements().is_empty() {
+            let message = "The <kineticLaw> container of the reaction is present but empty: the \
+                 containers of a reaction are optional, but if present, they must not be empty."
+                .to_string();
+            issues.push(SbmlIssue::new("21103", reaction.xml_element(), message));
+        }
     }
 }
 
@@ -176,5 +269,186 @@ impl SbmlValidable for LocalParameter {
         apply_rule_10311(units.simple_name(), units.get_raw(), xml_element, issues);
         apply_rule_10313(units.simple_name(), units.get(), xml_element, issues);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::rules_of;
+
+    const MATH: &str = "http://www.w3.org/1998/Math/MathML";
+
+    /// A Level 3 document of the given version whose `<model>` carries `body`.
+    fn document(version: &str, body: &str) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="{version}">
+  <model>{body}</model>
+</sbml>"#
+        )
+    }
+
+    const BOILERPLATE: &str = r#"<listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+    <listOfSpecies><species id="s" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>"#;
+
+    fn reaction(content: &str) -> String {
+        format!(
+            r#"{BOILERPLATE}
+    <listOfReactions>
+      <reaction id="r" reversible="true" fast="false">{content}</reaction>
+    </listOfReactions>"#
+        )
+    }
+
+    /// Rule 21101: a reaction of neither reactants nor products is the fault, a modifier-only
+    /// reaction included; a reaction with a reference is not.
+    #[test]
+    fn a_reaction_has_a_reactant_or_a_product() {
+        for content in [
+            "",
+            r#"<listOfModifiers><modifierSpeciesReference species="s"/></listOfModifiers>"#,
+        ] {
+            let breaking = document("1", &reaction(content));
+            let rules = rules_of(&breaking);
+            assert!(
+                rules.contains("21101"),
+                "the document breaks 21101: {rules:?}"
+            );
+        }
+        let fine = document(
+            "1",
+            &reaction(
+                r#"<listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants>"#,
+            ),
+        );
+        let rules = rules_of(&fine);
+        assert!(
+            !rules.contains("21101"),
+            "the reaction has a reactant: {rules:?}"
+        );
+
+        // The Version 2 text withdrew the rule.
+        let version_2 = document(
+            "2",
+            &reaction(
+                r#"<listOfModifiers><modifierSpeciesReference species="s"/></listOfModifiers>"#,
+            ),
+        );
+        let rules = rules_of(&version_2);
+        assert!(
+            !rules.contains("21101"),
+            "Version 2 withdrew the rule: {rules:?}"
+        );
+    }
+
+    /// Rule 21103: an empty container of the reaction is the fault, one report per empty
+    /// container; a reaction whose containers are all filled is not.
+    #[test]
+    fn a_reaction_container_is_not_empty_when_present() {
+        let reactant = r#"<speciesReference species="s" stoichiometry="1" constant="true"/>"#;
+        let law = format!(r#"<kineticLaw><math xmlns="{MATH}"><cn>1</cn></math></kineticLaw>"#);
+        let breaking = document(
+            "1",
+            &reaction(&format!(
+                r#"<listOfReactants></listOfReactants>
+        <listOfProducts>{reactant}</listOfProducts>"#
+            )),
+        );
+        let rules = rules_of(&breaking);
+        assert!(
+            rules.contains("21103"),
+            "the document breaks 21103: {rules:?}"
+        );
+
+        let two_empty = document(
+            "1",
+            &reaction(&format!(
+                r#"<listOfReactants></listOfReactants>
+        <listOfProducts>{reactant}</listOfProducts>
+        <listOfModifiers></listOfModifiers>"#
+            )),
+        );
+        // The set hides the second report of the two empty containers, so this one assertion
+        // keeps an ordered variant (the suite's `21103-fail-02-21-sev2-l3v1` expects two).
+        let reports: Vec<String> = crate::Sbml::read_str(&two_empty)
+            .expect("well formed")
+            .validate_profile(&crate::ValidationProfile::complete(), &[])
+            .expect("validation finishes")
+            .into_iter()
+            .map(|issue| issue.rule().to_string())
+            .collect();
+        assert_eq!(
+            reports.iter().filter(|it| it.as_str() == "21103").count(),
+            2,
+            "two empty containers report twice: {reports:?}"
+        );
+
+        let fine = document(
+            "1",
+            &reaction(&format!(
+                r#"<listOfReactants>{reactant}</listOfReactants>{law}"#
+            )),
+        );
+        let rules = rules_of(&fine);
+        assert!(
+            !rules.contains("21103"),
+            "the containers are filled: {rules:?}"
+        );
+
+        // The Version 2 text withdrew the rule.
+        let version_2 = document("2", &reaction("<listOfReactants></listOfReactants>"));
+        let rules = rules_of(&version_2);
+        assert!(
+            !rules.contains("21103"),
+            "Version 2 withdrew the rule: {rules:?}"
+        );
+    }
+
+    /// Rule 21123: an empty `listOfLocalParameters` of the kinetic law is the fault; a filled
+    /// list or no list at all is not.
+    #[test]
+    fn a_kinetic_law_local_parameter_list_is_not_empty() {
+        let reactant = r#"<speciesReference species="s" stoichiometry="1" constant="true"/>"#;
+        let law = |content: &str| {
+            format!(r#"<kineticLaw><math xmlns="{MATH}"><ci>s</ci></math>{content}</kineticLaw>"#)
+        };
+        let breaking = document(
+            "1",
+            &reaction(&format!(
+                r#"<listOfReactants>{reactant}</listOfReactants>{}"#,
+                law("<listOfLocalParameters></listOfLocalParameters>")
+            )),
+        );
+        let rules = rules_of(&breaking);
+        assert!(
+            rules.contains("21123"),
+            "the document breaks 21123: {rules:?}"
+        );
+
+        let fine = document(
+            "1",
+            &reaction(&format!(
+                r#"<listOfReactants>{reactant}</listOfReactants>{}"#,
+                law(
+                    r#"<listOfLocalParameters><localParameter id="k" value="1"/></listOfLocalParameters>"#
+                )
+            )),
+        );
+        let rules = rules_of(&fine);
+        assert!(!rules.contains("21123"), "the list is filled: {rules:?}");
+
+        // The Version 2 text withdrew the rule.
+        let version_2 = document(
+            "2",
+            &reaction(&format!(
+                r#"<listOfReactants>{reactant}</listOfReactants>{}"#,
+                law("<listOfLocalParameters></listOfLocalParameters>")
+            )),
+        );
+        let rules = rules_of(&version_2);
+        assert!(
+            !rules.contains("21123"),
+            "Version 2 withdrew the rule: {rules:?}"
+        );
     }
 }

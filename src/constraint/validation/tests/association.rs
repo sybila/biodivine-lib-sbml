@@ -149,7 +149,9 @@ fn an_operator_needs_two_concrete_operands_even_when_nested() {
         "<notes><p/></notes>",
     );
     let document = Sbml::read_str(&source).unwrap();
-    assert_eq!(violated_spec_rules(&document), ["fbc-21103"]);
+    // The fixture's reaction carries no reactants or products, which the core rule 21101 reports
+    // as well (libSBML reports it too; the fixture is verbatim, the expectation is what it reports).
+    assert_eq!(violated_spec_rules(&document), ["fbc-21103", "21101"]);
 }
 
 /// An association with no operand at all is reported under its own content rule (`fbc-20805`,
@@ -172,7 +174,9 @@ fn an_association_without_an_operand_is_reported() {
 </sbml>"#;
     let issues = Sbml::read_str(document).unwrap().validate().unwrap();
     let reported: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
-    assert_eq!(reported, vec!["fbc-20805"], "{issues:#?}");
+    // The fixture's reaction carries no reactants or products, which the core rule 21101 reports
+    // as well (libSBML reports it too; the fixture is verbatim, the expectation is what it reports).
+    assert_eq!(reported, vec!["fbc-20805", "21101"], "{issues:#?}");
 }
 
 /// Two operands of the same kind are a repeated child of the association, which the type check
@@ -207,7 +211,9 @@ fn an_association_with_two_operands_of_the_same_kind_is_reported() {
 </sbml>"#;
     let issues = Sbml::read_str(document).unwrap().validate().unwrap();
     let reported: Vec<&str> = issues.iter().map(|it| it.rule()).collect();
-    assert_eq!(reported, vec!["fbc-20805"], "{issues:#?}");
+    // The fixture's reaction carries no reactants or products, which the core rule 21101 reports
+    // as well (libSBML reports it too; the fixture is verbatim, the expectation is what it reports).
+    assert_eq!(reported, vec!["fbc-20805", "21101"], "{issues:#?}");
 }
 
 /// A stray child of an FBC class is reported under the rule of the namespace it is written in: a
@@ -255,7 +261,10 @@ fn a_stray_child_is_reported_under_the_rule_of_its_namespace() {
                </fbc:geneProduct>"#,
             ""
         ),
-        vec!["fbc-21202".to_string()],
+        // The fixture's reaction carries no reactants or products, which the core rule 21101
+        // reports as well (libSBML reports it too; the fixture is verbatim, the expectation is
+        // what it reports).
+        vec!["fbc-21202".to_string(), "21101".to_string()],
     );
 
     // The SBase payloads are permitted children of every class, so a `<notes>` child of an `<and>`
@@ -271,7 +280,9 @@ fn a_stray_child_is_reported_under_the_rule_of_its_namespace() {
                  </fbc:and>
                </fbc:geneProductAssociation>"#
         ),
-        Vec::<String>::new(),
+        // The association itself is clean; the fixture's reaction still carries no reactants or
+        // products, which the core rule 21101 reports (libSBML reports it too).
+        vec!["21101".to_string()],
     );
 
     // A child of the package that no rule of the class names keeps the generic report:
@@ -284,6 +295,8 @@ fn a_stray_child_is_reported_under_the_rule_of_its_namespace() {
                </fbc:geneProduct>"#,
             ""
         ),
-        vec!["10102".to_string()],
+        // The stray child is the type check's report, and the fixture's reaction carries no
+        // reactants or products, which the core rule 21101 reports as well.
+        vec!["10102".to_string(), "21101".to_string()],
     );
 }

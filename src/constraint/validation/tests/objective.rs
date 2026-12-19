@@ -77,7 +77,10 @@ fn fbc_20507_reports_an_empty_list_of_flux_objectives() {
     let document = document_with_flux_objectives("");
     let issues = Sbml::read_str(&document).unwrap().validate().unwrap();
     let reported: Vec<_> = issues.iter().map(|it| it.rule()).collect();
-    assert_eq!(reported, vec!["fbc-20507"], "{issues:#?}");
+    // The minimal fixture carries a reaction without reactants or products, which the core rule
+    // 21101 reports as well (libSBML reports it too: the fixture is verbatim, the expectation is
+    // what the fixture reports).
+    assert_eq!(reported, vec!["fbc-20507", "21101"], "{issues:#?}");
     assert_eq!(
         issues[0].element().local_name().as_str(),
         "listOfFluxObjectives"
@@ -93,7 +96,9 @@ fn fbc_20507_accepts_a_list_with_a_flux_objective_and_fbc_20506_keeps_the_missin
     );
     let issues = Sbml::read_str(&document).unwrap().validate().unwrap();
     let reported: Vec<_> = issues.iter().map(|it| it.rule()).collect();
-    assert!(reported.is_empty(), "{issues:#?}");
+    // The fixture's reaction has no reactants or products, so the core rule 21101 reports it; no
+    // FBC rule of the objective reports, which is what the test is about.
+    assert_eq!(reported, vec!["21101"], "{issues:#?}");
 
     let without_list = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
       xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
@@ -110,13 +115,14 @@ fn fbc_20507_accepts_a_list_with_a_flux_objective_and_fbc_20506_keeps_the_missin
 </sbml>"#;
     let issues = Sbml::read_str(without_list).unwrap().validate().unwrap();
     // The missing list makes the objective's typed view unusable, so the walk of the objective
-    // stops there and says so: the two reports are the rule and its consequence.
+    // stops there and says so: the two reports are the rule and its consequence. The fixture's
+    // reaction has no reactants or products, so the core rule 21101 reports it as well.
     let reported: Vec<_> = issues
         .iter()
         .map(|it| it.rule())
         .filter(|it| *it != "not-validated")
         .collect();
-    assert_eq!(reported, vec!["fbc-20506"], "{issues:#?}");
+    assert_eq!(reported, vec!["fbc-20506", "21101"], "{issues:#?}");
 }
 
 /// A document with one reaction `r` and one objective whose `<listOfFluxObjectives>` holds

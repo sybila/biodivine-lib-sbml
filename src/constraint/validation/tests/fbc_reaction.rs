@@ -340,10 +340,12 @@ fn a_flux_bound_that_is_not_an_identifier_is_reported_by_the_reference_rule() {
     // `fbc-20703` is the data type of the *lower* bound and is reported for a value that is no
     // `SIdRef`; the upper bound's data type is `fbc-20704`, a rule this crate's rule table does
     // not hold, so only the lower one joins the two
-    // reference rules here.
+    // reference rules here. The fixture's reaction carries no reactants or products, which the
+    // core rule 21101 reports as well (libSBML reports it too; the fixture is verbatim, the
+    // expectation is what it reports).
     assert_eq!(
         reported,
-        vec!["fbc-20703", "fbc-20705", "fbc-20706"],
+        vec!["fbc-20703", "21101", "fbc-20705", "fbc-20706"],
         "{issues:#?}"
     );
 }

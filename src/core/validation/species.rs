@@ -1,4 +1,5 @@
 use crate::cancellation::CancellationCheck;
+use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{
     apply_rule_10311, apply_rule_10313, reference_rules, validate_list_of_objects, SbmlValidable,
@@ -33,6 +34,18 @@ impl SbmlValidable for Species {
             }
         });
 
+        // Rule 20609: initialConcentration and initialAmount are mutually exclusive. The text is
+        // stated from Level 2 Version 2 on, and a Version 1 document states none of it.
+        if document_level_version(xml_element) != Some(LevelVersion::L2V1) {
+            let amount = self.initial_amount().get_checked();
+            let concentration = self.initial_concentration().get_checked();
+            if matches!((&amount, &concentration), (Ok(Some(_)), Ok(Some(_)))) {
+                let message = "The species carries both an initialAmount and an \
+                     initialConcentration: the two attributes are mutually exclusive.";
+                issues.push(SbmlIssue::new("20609", xml_element, message));
+            }
+        }
+
         apply_rule_10311(
             sbstnc_units.simple_name(),
             sbstnc_units.get_raw(),
@@ -52,5 +65,51 @@ impl SbmlValidable for Species {
             validate_list_of_objects(&list_of_features, issues, identifiers, meta_ids, check)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::rules_of;
+
+    /// A Level 3 document whose `<model>` carries `body`.
+    fn document(body: &str) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model>{body}</model>
+</sbml>"#
+        )
+    }
+
+    /// Rule 20609: a species cannot set both `initialAmount` and `initialConcentration`.
+    #[test]
+    fn a_species_sets_only_one_of_its_two_initial_values() {
+        let species = |attributes: &str| {
+            document(&format!(
+                r#"<listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="s" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false" {attributes}/>
+    </listOfSpecies>"#
+            ))
+        };
+        let breaking = species(r#"initialAmount="1" initialConcentration="2""#);
+        let rules = rules_of(&breaking);
+        assert!(
+            rules.contains("20609"),
+            "the document breaks 20609: {rules:?}"
+        );
+
+        for fine in [
+            species(r#"initialAmount="1""#),
+            species(r#"initialConcentration="2""#),
+            species(""),
+        ] {
+            let rules = rules_of(&fine);
+            assert!(
+                !rules.contains("20609"),
+                "the similar document is fine: {rules:?}"
+            );
+        }
     }
 }

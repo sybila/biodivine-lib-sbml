@@ -37,8 +37,119 @@ impl SbmlValidable for FunctionDefinition {
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
             apply_rule_20304(self, math.xml_element(), issues);
+            apply_rule_20301(self, math.xml_element(), issues);
+            apply_rule_20308(math.xml_element(), issues);
         }
         Ok(())
+    }
+}
+
+/// ### Rule 20301
+/// The top-level element within the MathML `math` element of a [FunctionDefinition]
+/// must be either exactly one MathML `lambda` element, or exactly one MathML `semantics` element
+/// containing exactly one `lambda` element. The rule is stated by Level 2 Versions 2 to 5 and by
+/// both Level 3 versions; a Level 2 Version 1 document states none of it.
+///
+/// The readings the text leaves open, stated here because the suite pins none of them:
+///
+///  * only the children in the MathML namespace are the top-level elements of the formula: a
+///    child in another namespace is not MathML content, and the type check reports it;
+///  * the count is strict: `math` carrying `lambda` and `annotation` beside each other carries two
+///    top-level elements, and a `semantics` carrying two `lambda`s does not contain "exactly one
+///    `lambda` element". The reference implementation reports neither shape under 20301 (it stops
+///    at its own MathML subset rule); the text states the shape, and the text decides (task brief
+///    3.6 - no suite document pins either shape);
+///  * the Version 2 text adds "if present": a Version 2 `math` without a top-level element states
+///    no formula and gets no report (the Version 1 text states the rule of the element without the
+///    clause, so an empty `math` is the fault there, as the reference implementation reports it);
+///  * a `math` element that is not there at all is the required-child rule's report
+///    (`20306` in the Version 1 delta) and stays silent here.
+///
+/// The Level 2 Version 2 text is the strictest of all - "must be lambda" - and the check holds it
+/// to its word: a `semantics` wrapper is the fault in a Version 2 document, though the Version 3
+/// text and both Level 3 texts permit it.
+///
+/// The report sits on the function definition, as the suite's documents state it.
+fn apply_rule_20301(function: &FunctionDefinition, math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let Some(version) = crate::constants::version::document_level_version(math) else {
+        return;
+    };
+    if version == crate::constants::version::LevelVersion::L2V1 {
+        return;
+    }
+    let top_level: Vec<XmlElement> = math
+        .child_elements()
+        .into_iter()
+        .filter(|child| child.namespace_url() == crate::constants::namespaces::URL_MATHML)
+        .collect();
+    // The Version 2 text adds "if present": no top-level element, no report.
+    let version_2_clause = version == crate::constants::version::LevelVersion::L3V2;
+    if top_level.is_empty() && version_2_clause {
+        return;
+    }
+    let ok = match top_level.as_slice() {
+        // Level 2 Version 2 states "must be lambda" alone.
+        [only] if version == crate::constants::version::LevelVersion::L2V2 => {
+            only.tag_name() == "lambda"
+        }
+        [only] => only.tag_name() == "lambda" || semantics_holds_one_lambda(only),
+        _ => false,
+    };
+    if ok {
+        return;
+    }
+    let message = "The top-level element within the <math> element of the function definition is \
+         not one and only one <lambda>, or a <semantics> element containing one and only one \
+         <lambda>."
+        .to_string();
+    issues.push(SbmlIssue::new("20301", function.xml_element(), message));
+}
+
+/// Whether `element` is a `semantics` whose MathML children hold exactly one `lambda`.
+fn semantics_holds_one_lambda(element: &XmlElement) -> bool {
+    if element.tag_name() != "semantics" {
+        return false;
+    }
+    element
+        .child_elements()
+        .into_iter()
+        .filter(|child| child.namespace_url() == crate::constants::namespaces::URL_MATHML)
+        .filter(|child| child.tag_name() == "lambda")
+        .count()
+        == 1
+}
+
+/// ### Rule 20308
+/// Inside the `lambda` of a [FunctionDefinition], a `bvar`
+/// element must contain exactly one `ci` element, and no other elements are permitted within a
+/// `bvar`. A Level 3 Version 2 rule; the other versions state nothing of it.
+///
+/// The reference implementation is silent about the rule - it reports neither an empty `bvar` nor
+/// a `bvar` with two `ci`s nor a `bvar` with a `cn` beside its `ci` - and the suite has no
+/// document of it; the text states the shape, and the text decides (task brief 3.6). The suite's
+/// documents and the crate's own tests never write a `bvar` the rule forbids, so the report is
+/// the unit tests' and this paragraph.
+///
+/// The report sits on the `bvar` element, one per offending `bvar`.
+fn apply_rule_20308(math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    if crate::constants::version::document_level_version(math)
+        != Some(crate::constants::version::LevelVersion::L3V2)
+    {
+        return;
+    }
+    for element in math.recursive_child_elements_outside_payload() {
+        if element.tag_name() != "bvar" {
+            continue;
+        }
+        let children = element.child_elements();
+        let exactly_one_ci =
+            children.len() == 1 && children.first().is_some_and(|it| it.tag_name() == "ci");
+        if !exactly_one_ci {
+            let message = "A <bvar> of the function definition must contain exactly one <ci> \
+                 element, and no other elements are permitted within a <bvar>."
+                .to_string();
+            issues.push(SbmlIssue::new("20308", &element, message));
+        }
     }
 }
 
@@ -161,6 +272,8 @@ mod tests {
         )
     }
 
+    const MATHML: &str = "http://www.w3.org/1998/Math/MathML";
+
     /// The ids of the rules a document reports, in report order, without `20103`: the namespace
     /// of a Version 1 document here is the Version 2 one, which that rule reports.
     fn rules_of(document: &str) -> Vec<String> {
@@ -235,5 +348,118 @@ mod tests {
             symbol("rateOf")
         );
         assert_eq!(rules_of(&document("2", &rate_of)), ["20304"]);
+    }
+
+    /// Rules 20301: the top-level element of a function definition's `math` is one `lambda`, or
+    /// a `semantics` holding exactly one `lambda`; anything else - an `apply`, nothing at all, a
+    /// `semantics` with two `lambda`s, a `lambda` with an `annotation` beside it - is the fault.
+    /// The Version 2 text adds "if present": an empty `math` is then not the fault. The Level 2
+    /// Version 2 text is stricter still: "must be lambda", and a `semantics` wrapper is the fault.
+    #[test]
+    fn a_function_definition_formula_is_a_lambda() {
+        let lambda = "<lambda><bvar><ci>x</ci></bvar><ci>x</ci></lambda>";
+        let semantics = format!("<semantics>{lambda}</semantics>");
+        let two_lambdas = format!(
+            "<semantics>{lambda}<lambda><bvar><ci>y</ci></bvar><ci>y</ci></lambda></semantics>"
+        );
+        let annotation = "<annotation><xml>note</xml></annotation>".to_string();
+
+        for version in ["1", "2"] {
+            let breaking = rules_of(&document(
+                version,
+                "<apply><power/><ci>x</ci><cn>3</cn></apply>",
+            ));
+            assert!(
+                breaking.iter().any(|it| it == "20301"),
+                "version {version}: {breaking:?}"
+            );
+
+            let fine = rules_of(&document(version, lambda));
+            assert!(
+                !fine.iter().any(|it| it == "20301"),
+                "version {version}: {fine:?}"
+            );
+
+            // The Version 2 text adds "if present": an empty math states no formula.
+            let empty = rules_of(&document(version, ""));
+            assert_eq!(
+                empty.iter().any(|it| it == "20301"),
+                version == "1",
+                "version {version}: {empty:?}"
+            );
+
+            // The strict readings the doc comment states: a semantics of two lambdas, and a
+            // lambda with an annotation beside it, are two and not one top-level formula.
+            let two = rules_of(&document(version, &two_lambdas));
+            assert!(
+                two.iter().any(|it| it == "20301"),
+                "version {version}: {two:?}"
+            );
+            let beside = rules_of(&document(version, &format!("{lambda}{annotation}")));
+            assert!(
+                beside.iter().any(|it| it == "20301"),
+                "version {version}: {beside:?}"
+            );
+        }
+
+        // The semantics wrapper is permitted from Version 3 on, and the Level 2 Version 2 text
+        // states "must be lambda" alone.
+        let l2v2 = |inner: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level2/version2" level="2" version="2">
+  <model>
+    <listOfFunctionDefinitions>
+      <functionDefinition id="f">
+        <math xmlns="{MATHML}">{inner}</math>
+      </functionDefinition>
+    </listOfFunctionDefinitions>
+  </model>
+</sbml>"#
+            )
+        };
+        let fine = rules_of(&l2v2(lambda));
+        assert!(
+            !fine.iter().any(|it| it == "20301"),
+            "the bare lambda is fine: {fine:?}"
+        );
+        let breaking = rules_of(&l2v2(&semantics));
+        assert!(
+            breaking.iter().any(|it| it == "20301"),
+            "Version 2 states lambda alone: {breaking:?}"
+        );
+    }
+
+    /// Rule 20308 (Level 3 Version 2 only): a `bvar` must hold exactly one `ci` and nothing
+    /// else; the other versions state no such rule.
+    #[test]
+    fn a_bvar_holds_exactly_one_ci() {
+        let body = |bvar: &str| format!("<lambda>{bvar}<ci>x</ci></lambda>");
+        let fine = rules_of(&document("2", &body("<bvar><ci>x</ci></bvar>")));
+        assert!(
+            !fine.iter().any(|it| it == "20308"),
+            "the well-formed bvar is fine: {fine:?}"
+        );
+
+        for bad in [
+            "<bvar/>",
+            "<bvar></bvar>",
+            "<bvar><ci>x</ci><ci>x</ci></bvar>",
+            "<bvar><ci>x</ci><cn>2</cn></bvar>",
+            "<bvar><apply><ci>x</ci></apply></bvar>",
+        ] {
+            let breaking = rules_of(&document("2", &body(bad)));
+            assert!(
+                breaking.iter().any(|it| it == "20308"),
+                "{bad}: {breaking:?}"
+            );
+        }
+
+        // Level 3 Version 1 states no such rule.
+        let v1 = rules_of(&document("1", &body("<bvar/>")));
+        assert!(
+            !v1.iter().any(|it| it == "20308"),
+            "Version 1 states no such rule: {v1:?}"
+        );
     }
 }
