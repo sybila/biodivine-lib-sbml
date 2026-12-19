@@ -1,6 +1,7 @@
 use crate::cancellation::CancellationCheck;
 use crate::constants::version::is_level_3_version_1;
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::SbmlValidable;
 use crate::core::{FunctionDefinition, MetaId, SId};
 use crate::xml::{OptionalXmlChild, XmlElement, XmlWrapper};
@@ -34,6 +35,9 @@ impl SbmlValidable for FunctionDefinition {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10702: the sboTerm of a function definition is a term
+        // derived from the mathematical-expression branch.
+        sbo::check_sbo_branch(self, SboSubject::FunctionDefinition, "10702", issues);
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
             apply_rule_20304(self, math.xml_element(), issues);

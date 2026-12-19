@@ -1,5 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{reference_rules, SbmlValidable};
 use crate::core::{InitialAssignment, MetaId, SId};
 use crate::xml::{OptionalXmlChild, XmlWrapper};
@@ -17,6 +18,9 @@ impl SbmlValidable for InitialAssignment {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10704: the sboTerm of an initial assignment is a term
+        // derived from the mathematical-expression branch.
+        sbo::check_sbo_branch(self, SboSubject::InitialAssignment, "10704", issues);
         // Rule 20801: the symbol must name a variable-target object of the model.
         crate::validation::with_model_index_of(self.xml_element(), |index| {
             reference_rules::apply_rule_20801(self, index, issues);

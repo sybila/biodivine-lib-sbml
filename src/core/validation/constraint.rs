@@ -1,5 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::SbmlValidable;
 use crate::core::{Constraint, MetaId, SId};
 use crate::xml::OptionalXmlChild;
@@ -17,6 +18,9 @@ impl SbmlValidable for Constraint {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10706: the sboTerm of a constraint is a term derived from
+        // the mathematical-expression branch.
+        sbo::check_sbo_branch(self, SboSubject::Constraint, "10706", issues);
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
         }

@@ -1,5 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{
     apply_rule_10311, apply_rule_10313, validate_list_of_objects, SbmlValidable,
 };
@@ -19,6 +20,9 @@ impl SbmlValidable for Compartment {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10712: the sboTerm of a compartment, derived from the branch
+        // the document's Level 3 version states (see `core::validation::sbo`).
+        sbo::check_sbo_branch(self, SboSubject::Compartment, "10712", issues);
         let xml_element = self.xml_element();
         let units = self.units();
 

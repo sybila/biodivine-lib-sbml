@@ -1,5 +1,6 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{reference_rules, SbmlValidable};
 use crate::core::{AbstractRule, MetaId, Rule, RuleTypes, SId};
 use crate::xml::{OptionalXmlChild, XmlList, XmlProperty, XmlWrapper};
@@ -17,6 +18,9 @@ impl SbmlValidable for AbstractRule {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10705: the sboTerm of an algebraic, rate or assignment rule is a
+        // term derived from the mathematical-expression branch.
+        sbo::check_sbo_branch(self, SboSubject::Rule, "10705", issues);
         // Rules 20901 to 20904: the variable of an assignment or a rate rule must name a
         // variable-target object of the model, and that object must not be constant.
         crate::validation::with_model_index_of(self.xml_element(), |index| {

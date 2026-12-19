@@ -1,6 +1,7 @@
 use crate::cancellation::CancellationCheck;
 use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::validation::sbase::validate_sbase;
+use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{
     apply_rule_10311, apply_rule_10313, reference_rules, uniqueness, validate_list_of_objects,
     SbmlValidable,
@@ -28,6 +29,9 @@ impl SbmlValidable for Model {
         // included - it is a model with identifiers of its own).
         let _index = crate::validation::register_for_walk(self.xml_element());
         validate_sbase(self, issues, identifiers, meta_ids);
+        // Rule 10701: the sboTerm of the model, derived from the branch the
+        // document's Level 3 version states (see `core::validation::sbo`).
+        sbo::check_sbo_branch(self, SboSubject::Model, "10701", issues);
         let xml_element = self.xml_element();
 
         // The two conversion-factor rules of the model: the attribute must name a parameter of
