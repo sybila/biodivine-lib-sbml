@@ -200,10 +200,10 @@ GAPS = {
     "class of the package-attribute table checks (`layout-20204` to `layout-21703`). A further "
     "{partial_ids_are} reported but not enabled: each is emitted by a check whose reports disagree "
     "with the suite's expectations on the corpus, and `VALIDATION.md` names the families. The "
-    "{missing} that are not reported are the eight attribute and content halves of the `boundingBox`, `curve`, "
-    "`lineSegment` and `cubicBezier` classes, the `layout:required` trio on the root, the three "
-    "rules whose value is `xs:string`, the identifier-union rule `layout-10301` and its `SId` syntax "
-    "half, the two namespace rules, the `layout:order` data type, and the `layout:role` value rule.",
+    "{missing} that are not reported are the three rules whose value is `xs:string` (`layout-20306` "
+    "for a Layout's `name`, `layout-20912` for a TextGlyph's `text` and `layout-21112` for a "
+    "ReferenceGlyph's `role`), which no XML text violates, and the two namespace rules "
+    "(`layout-10101`, `layout-10102`), the declaration of the package's own namespace.",
     ("3", "1", "multi"): "The package has a typed module (`src/multi`) and **{implemented} of its rules are "
     "reported**: the element tables decide the attributes, children and containers each class "
     "permits or requires, and a document pass (`src/multi/validation`) decides the rules that need a "

@@ -232,9 +232,13 @@ fn rules_of_segments(segments: &str) -> Vec<String> {
 /// Layout child a second time under the general rule `10102` - one defect reported twice, and the
 /// second report under a rule that names neither the variant nor the Layout namespace.
 ///
-/// The rows pin both directions: a stray Layout child keeps exactly its variant's rule (and no
-/// `10102`), while a stray child in the core or in a foreign namespace - which no Layout rule
-/// speaks about - still gets `10102`, and a well-formed segment of either variant gets nothing.
+/// The rows pin the three directions: a stray Layout child keeps exactly its variant's point rule
+/// (`layout-21503` / `layout-21603`, and no `10102`); a stray *Core* child keeps the variant's
+/// core-content rule (`layout-21501` / `layout-21601`, "No other elements from the SBML Level 3
+/// Core namespace are permitted"), which the curve-segment check reports from the discriminator
+/// because the generic check is keyed on the tag name alone and cannot see the variant; and a stray
+/// child in a *foreign* namespace - which no Layout rule speaks about - still gets `10102`. A
+/// well-formed segment of either variant gets nothing.
 #[test]
 fn a_segment_child_is_reported_once_under_the_rule_of_its_variant() {
     struct Row {
@@ -271,7 +275,7 @@ fn a_segment_child_is_reported_once_under_the_rule_of_its_variant() {
                   <layout:end layout:x="1" layout:y="1"/>
                   <compartment id="c2" size="1" constant="true"/>
                 </layout:curveSegment>"#,
-            expected: &["10102"],
+            expected: &["layout-21501"],
         },
         Row {
             name: "a LineSegment with a stray foreign child",

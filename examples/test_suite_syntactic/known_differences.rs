@@ -168,18 +168,6 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
     },
     KnownDifferenceGroup {
         rule: "10102",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports the attribute under the core rule 10102, the rule for an element no table of the document's namespace permits; the suite's file lists the LineSegment's own rule for the same attribute instead (the variant's rule, which only the `xsi:type` discriminator names and the map keyed on the element alone cannot).",
-        documents: &["layout-21502/layout-21502-fail-01-01-sev2-l3v1.xml"],
-    },
-    KnownDifferenceGroup {
-        rule: "10102",
-        direction: DifferenceDirection::Reported,
-        reason: "The crate reports the attribute under the core rule 10102, the rule for an element no table of the document's namespace permits; the suite's file lists the CubicBezier's own rule for the same attribute instead (the variant's rule, which only the `xsi:type` discriminator names and the map keyed on the element alone cannot).",
-        documents: &["layout-21602/layout-21602-fail-01-01-sev2-l3v1.xml"],
-    },
-    KnownDifferenceGroup {
-        rule: "10102",
         direction: DifferenceDirection::Missed,
         reason: "The crate reports the Layout package's own rule id for the element the document gets wrong, and the suite's file lists the core rule 10102 *as well*; the two agree that the element is not one its parent permits.",
         documents: &[
@@ -367,6 +355,15 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         direction: DifferenceDirection::Missed,
         reason: "The document's reactionGlyph has one ListOfSpeciesReferenceGlyphs and neither a BoundingBox nor a Curve, and the crate reads rule layout-20703 as the cardinality rule its text states ('there may be at most one instance of each of BoundingBox and Curve and there must be one instance of ListOfSpeciesReferenceGlyphs'), so it finds no violation. The reference implementation reports the rule for the geometry the schema asks a reaction glyph to choose (a BoundingBox or a Curve), a requirement no rule of the appendix states and this crate does not model.",
         documents: &["layout-20703/layout-20703-fail-01-03-sev2-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "layout-10301",
+        direction: DifferenceDirection::Reported,
+        reason: "Each document gives two boundingBox objects the same layout:id, and that pair is part of the structure that breaks the 'exactly one BoundingBox' rule the document is about (layout-20407 for a GraphicalObject, layout-20903 for a TextGlyph). Rule layout-10301 extends core rule 10301, so the layout:id of the boundingBox objects takes part in the identifier uniqueness of the model, and its text states the collision unconditionally. The reference implementation reports layout-10301 for a duplicated boundingBox identifier when the duplicate is not part of an invalid structure (verified with the oracle on a clean document, and the rule's own layout-10301 documents test duplicated boundingBox ids), but suppresses the identifier rule behind the document's primary error here. The crate follows the specification text.",
+        documents: &[
+            "layout-20407/layout-20407-fail-01-01-sev2-l3v1.xml",
+            "layout-20903/layout-20903-fail-01-02-sev2-l3v1.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "groups-10301",

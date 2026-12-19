@@ -1,5 +1,9 @@
+mod attribute_rules;
 mod bounding_box;
 mod curve;
+mod curve_segment_rules;
+mod document;
+mod value_rules;
 
 use crate::{Sbml, SbmlIssue};
 
@@ -17,17 +21,25 @@ fn every_fixture_reports_exactly_its_rules() {
         ("reference_glyph_test", &[][..]),
         (
             "compartment_glyph_test",
-            // The species of this document sit in a compartment named `default`, which the model
-            // does not define, so rule 20601 reports every one of them before the layout rules
-            // of the package pass (libSBML reports the same eight).
-            &["20601", "layout-20509", "layout-20508"][..],
+            // This document gives two compartment glyphs the same `layout:id` (`cg0`), which the
+            // identifier union `layout-10301` reports on the document pass (before the walk). Its
+            // species also sit in a compartment named `default`, which the model does not define,
+            // so rule 20601 reports every one of them before the layout rules of the package walk
+            // (libSBML reports the same eight). The fixture stays verbatim.
+            &["layout-10301", "20601", "layout-20509", "layout-20508"][..],
         ),
         ("empty_list", &["layout-20202"][..]),
         ("test_20310", &["layout-20310"][..]),
         ("test_20803", &["layout-20803", "layout-21008"][..]),
         ("test_21204", &["layout-21204", "not-validated"][..]),
         ("test_21305", &["layout-21305"][..]),
-        ("test_21703", &["layout-21703", "not-validated"][..]),
+        // This fixture carries an incidental `layout:id="10"` on a `<position>`, which is not an
+        // `SId`: the identifier-syntax rule `layout-10302` (added in this stage) reports it, next
+        // to the `layout-21703` the fixture is about. The fixture stays verbatim.
+        (
+            "test_21703",
+            &["layout-21703", "layout-10302", "not-validated"][..],
+        ),
     ] {
         let path = format!("test-inputs/test-layout/{name}.xml");
         let issues = Sbml::read_path(&path).unwrap().validate().unwrap();

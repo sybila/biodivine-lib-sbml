@@ -169,7 +169,7 @@ specification versions and which rules the project compares against the SBML tes
 | Dynamic Structures (draft) | Event targets and spatial components | `dyn`: 24 of its 50 rules |
 | Flux Balance Constraints (FBC) | Flux bounds, objectives and gene associations | `constraint`: 73 of its 109 rules |
 | Groups | Collections of related model components | `groups`: 26 of its 32 rules |
-| Layout | Positions and shapes in a model diagram | `layout`: 125 of its 145 rules |
+| Layout | Positions and shapes in a model diagram | `layout`: 140 of its 145 rules |
 | Multistate, Multicomponent and Multicompartment Species | Molecular components and their possible states | `multi`: 147 of its 151 rules |
 | Qualitative Models | Discrete species levels and transitions | `qual`: 58 of its 72 rules |
 | Required Elements (draft) | Declarations of changes to an object's mathematical meaning | `req`: 12 of its 17 rules |

@@ -21,7 +21,10 @@ use std::collections::HashSet;
 mod bounding_box;
 pub(crate) mod curve;
 mod dimensions;
+mod document;
 mod point;
+
+pub(crate) use document::validate_layout;
 
 #[cfg(test)]
 mod tests;

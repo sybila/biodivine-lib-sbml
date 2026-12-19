@@ -1,5 +1,7 @@
 use crate::cancellation::CancellationCheck;
-use crate::constants::namespaces::{NS_LAYOUT, URL_PACKAGE_LAYOUT};
+use crate::constants::namespaces::{
+    is_core_namespace, is_package_namespace_of, NS_LAYOUT, URL_PACKAGE_LAYOUT,
+};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::{validate_list_of_objects, SbmlValidable};
 use crate::core::{MetaId, SId};
@@ -232,6 +234,140 @@ pub(crate) fn check_cubic_bezier_children(xml_element: &XmlElement, issues: &mut
     {
         let (target, message) = problem.describe(xml_element);
         issues.push(SbmlIssue::new("layout-21603", target, message));
+    }
+}
+
+/// Whether `xml_element` is a `<curveSegment>` of the Layout package.
+///
+/// The attribute-set and core-content rules of a curve segment depend on its `xsi:type`
+/// discriminator, so they are neither rows of the element-keyed tables nor reports of the generic
+/// attribute and child checks: [`check_curve_segment_variant_rules`] is their only source, and the
+/// generic checks defer to it (the two guards in `crate::core::validation::type_check`).
+pub(crate) fn is_curve_segment(xml_element: &XmlElement) -> bool {
+    xml_element.has_name("curveSegment", URL_PACKAGE_LAYOUT)
+}
+
+/// Whether the `xsi:type` discriminator of a curve segment names one of the two shapes: only then
+/// does [`check_curve_segment_variant_rules`] report the segment's attributes, so only then may the
+/// generic attribute check defer to it.
+pub(crate) fn has_established_shape(xml_element: &XmlElement) -> bool {
+    read_xsi_type(xml_element).is_some()
+}
+
+/// The `xsi:type` of a curve segment, read without reporting: a segment whose discriminator is
+/// missing or unusable is the report of `layout-10401`/`layout-10402` (which
+/// [`check_curve_segment_discriminator`] makes), and the variant rules have nothing to say about an
+/// element whose shape is not established.
+fn read_xsi_type(xml_element: &XmlElement) -> Option<XsiType> {
+    let property = SbmlProperty::<XsiType>::new(xml_element, "xsi:type", NS_LAYOUT, NS_LAYOUT);
+    XmlProperty::get_checked(&property).ok().flatten()
+}
+
+/// ### Rules layout-21501, layout-21502, layout-21504, layout-21601, layout-21602, layout-21604
+/// The attribute-set and core-content rules of a curve segment, by the shape its `xsi:type` names:
+///
+/// * the core half of the attribute sentence - a segment "may have the optional SBML Level 3 Core
+///   attributes `metaid` and `sboTerm`. No other attributes from the SBML Level 3 Core namespace
+///   are permitted" - `layout-21502` for a `LineSegment` and `layout-21602` for a `CubicBezier`;
+/// * the Layout half - "No attributes from the SBML Level 3 Layout namespace are permitted" -
+///   `layout-21504` and `layout-21604`;
+/// * the core-content half - "may have the optional SBML Level 3 Core subobjects for notes and
+///   annotations. No other elements from the SBML Level 3 Core namespace are permitted" -
+///   `layout-21501` and `layout-21601`.
+///
+/// The six are one mechanism because they share the one fact - the shape the discriminator names -
+/// and a row of the element-keyed attribute table cannot state them: a `<curveSegment>` is a single
+/// element name with two shapes, so a row keyed on the name would report one rule for both. The
+/// generic attribute and child checks defer to this check for a curve segment, so each fault is
+/// reported once, under the rule of the variant it breaks.
+pub(crate) fn check_curve_segment_variant_rules(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+) {
+    if !is_curve_segment(xml_element) {
+        return;
+    }
+    let Some(xsi_type) = read_xsi_type(xml_element) else {
+        // 10401/10402 report a missing or unusable discriminator; the variant rules are silent
+        // about an element whose shape is not established (brief 3.4).
+        return;
+    };
+    match xsi_type {
+        XsiType::LineSegment => report_curve_segment_violations(
+            xml_element,
+            issues,
+            "LineSegment",
+            "layout-21502",
+            "layout-21504",
+            "layout-21501",
+        ),
+        XsiType::CubicBezier => report_curve_segment_violations(
+            xml_element,
+            issues,
+            "CubicBezier",
+            "layout-21602",
+            "layout-21604",
+            "layout-21601",
+        ),
+    }
+}
+
+/// Report the three halves of the curve-segment rules under the ids the shape names. The ids are
+/// parameters so that the literals sit at the call sites, which is where the emitted-id check reads
+/// them from.
+fn report_curve_segment_violations(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+    shape: &str,
+    core_attribute: &'static str,
+    layout_attribute: &'static str,
+    core_child: &'static str,
+) {
+    for (name, _value) in xml_element.element().attributes() {
+        match name.namespace() {
+            // An unprefixed attribute is a Core one: `metaid` and `sboTerm` are the two the
+            // sentence permits, and every other is a violation of the core half. The `xsi:type`
+            // discriminator carries the XML Schema instance prefix, so it is not unprefixed and is
+            // not reached here.
+            None => {
+                let local = name.local_name_str();
+                if local != "metaid" && local != "sboTerm" {
+                    let message = format!(
+                        "The attribute [{local}] of the element <curveSegment> is not one of the \
+                         SBML Level 3 Core attributes 'metaid' and 'sboTerm' that a <curveSegment> of type {shape} \
+                         permits."
+                    );
+                    issues.push(SbmlIssue::new(core_attribute, xml_element, message));
+                }
+            }
+            Some(namespace) => {
+                // A Layout attribute: the sentence permits none.
+                if is_package_namespace_of(namespace.uri(), NS_LAYOUT.0) {
+                    let local = name.local_name_str();
+                    let message = format!(
+                        "The attribute [{local}] of the element <curveSegment> is not permitted: no \
+                         attribute of the Layout namespace is permitted on a <curveSegment> of type {shape}."
+                    );
+                    issues.push(SbmlIssue::new(layout_attribute, xml_element, message));
+                }
+            }
+        }
+    }
+    for child in xml_element.child_elements() {
+        // The Layout children (the points) are the report of layout-21503/21603, and a child in
+        // another namespace is not a Core one; the core half of the content sentence is about the
+        // Core namespace only.
+        if is_core_namespace(child.namespace_url().as_str()) {
+            let name = child.tag_name();
+            if name != "notes" && name != "annotation" {
+                let message = format!(
+                    "The element <{name}> of the element <curveSegment> is not one of the SBML \
+                     Level 3 Core subobjects 'notes' and 'annotation' that a <curveSegment> of type \
+                     {shape} permits."
+                );
+                issues.push(SbmlIssue::new(core_child, &child, message));
+            }
+        }
     }
 }
 
