@@ -150,8 +150,13 @@ fn an_operator_needs_two_concrete_operands_even_when_nested() {
     );
     let document = Sbml::read_str(&source).unwrap();
     // The fixture's reaction carries no reactants or products, which the core rule 21101 reports
-    // as well (libSBML reports it too; the fixture is verbatim, the expectation is what it reports).
-    assert_eq!(violated_spec_rules(&document), ["fbc-21103", "21101"]);
+    // as well (libSBML reports it too; the fixture is verbatim, the expectation is what it
+    // reports). The `<p/>` the replacement writes into the notes is not in the XHTML namespace,
+    // which rule 10801 reports.
+    assert_eq!(
+        violated_spec_rules(&document),
+        ["fbc-21103", "21101", "10801"]
+    );
 }
 
 /// An association with no operand at all is reported under its own content rule (`fbc-20805`,
@@ -281,8 +286,9 @@ fn a_stray_child_is_reported_under_the_rule_of_its_namespace() {
                </fbc:geneProductAssociation>"#
         ),
         // The association itself is clean; the fixture's reaction still carries no reactants or
-        // products, which the core rule 21101 reports (libSBML reports it too).
-        vec!["21101".to_string()],
+        // products, which the core rule 21101 reports (libSBML reports it too). The `<p/>` of the
+        // notes is not in the XHTML namespace, which rule 10801 reports.
+        vec!["21101".to_string(), "10801".to_string()],
     );
 
     // A child of the package that no rule of the class names keeps the generic report:

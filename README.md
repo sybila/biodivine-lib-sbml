@@ -140,8 +140,8 @@ a typed `get()` can panic. Use `XmlProperty::get_checked()` or inspect the raw X
 
 An empty [validation report](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/validation/index.html)
 means the checks that ran found no issues. Coverage varies by level, version and package.
-166 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
-`spec-coverage/rules.csv` and 23 are not. Every rule of the rule table also states its
+175 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
+`spec-coverage/rules.csv` and 14 are not. Every rule of the rule table also states its
 *category* — the standard's `validation`, `consistency` or `modeling` kind, or `diagnostic` for
 this library's own lints — and a validation run filters by a `ValidationProfile` over those
 categories and rule ids. Some of the standard's `consistency` and `modeling`
@@ -171,7 +171,7 @@ specification versions and which rules the project compares against the SBML tes
 | Groups | Collections of related model components | `groups`: 27 of its 32 rules |
 | Layout | Positions and shapes in a model diagram | `layout`: 140 of its 145 rules |
 | Multistate, Multicomponent and Multicompartment Species | Molecular components and their possible states | `multi`: 147 of its 151 rules |
-| Qualitative Models | Discrete species levels and transitions | `qual`: 63 of its 72 rules |
+| Qualitative Models | Discrete species levels and transitions | `qual`: 64 of its 72 rules |
 | Required Elements (draft) | Declarations of changes to an object's mathematical meaning | `req`: 13 of its 17 rules |
 
 The FBC API models Version 2. Its rule count uses the Version 3 appendix, which shares IDs

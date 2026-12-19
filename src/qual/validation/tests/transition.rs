@@ -189,5 +189,14 @@ fn a_function_term_that_uses_time_or_delay_is_reported() {
         "the avogadro symbol is not time: {avogadro:?}"
     );
     let plain = rules(&document(r#"<ci>A</ci>"#));
-    assert!(plain.is_empty(), "a formula without a csymbol: {plain:?}");
+    assert_eq!(
+        plain,
+        vec!["qual-10201".to_string()],
+        "a numeric formula is the report of qual-10201, and it carries no csymbol: {plain:?}"
+    );
+    let boolean = rules(&document(r#"<apply><geq/><ci>A</ci><cn>1</cn></apply>"#));
+    assert!(
+        boolean.is_empty(),
+        "a Boolean formula without a csymbol is clean: {boolean:?}"
+    );
 }

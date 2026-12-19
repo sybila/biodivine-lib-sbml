@@ -220,6 +220,9 @@ impl SbmlValidable for Trigger {
         sbo::check_sbo_branch(self, SboSubject::Trigger, "10716", issues);
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
+            // Rule 21202: the formula of a trigger must evaluate to a Boolean (a Level 3
+            // Version 1 rule; the check gates itself).
+            crate::core::validation::formula_type::apply_rule_21202(math.xml_element(), issues);
         }
         Ok(())
     }
@@ -257,6 +260,9 @@ impl SbmlValidable for Delay {
         sbo::check_sbo_branch(self, SboSubject::Delay, "10717", issues);
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
+            // Rule 10217: the formula of an event delay must yield a numeric value (a Level 3
+            // Version 1 rule; the check gates itself).
+            crate::core::validation::formula_type::apply_rule_10217(math.xml_element(), issues);
         }
         Ok(())
     }
@@ -282,6 +288,9 @@ impl SbmlValidable for EventAssignment {
         });
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
+            // Rule 10217: the formula of an event assignment must yield a numeric value (a
+            // Level 3 Version 1 rule; the check gates itself).
+            crate::core::validation::formula_type::apply_rule_10217(math.xml_element(), issues);
         }
         Ok(())
     }
