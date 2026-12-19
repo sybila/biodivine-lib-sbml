@@ -733,7 +733,7 @@ const SBO_ROOT: &str = "SBO:0000000";
 ///
 /// Two lists, one of them carrying no term at all, are consistent only when both carry none: a
 /// term and no term cannot agree, and that is the inconsistency the corpus's documents state.
-/// Two terms are consistent when the ancestry of one, itself included, meets the ancestry of the
+/// Two terms are consistent when they are equal, or when the ancestry of one, itself included, meets the ancestry of the
 /// other outside the root of the ontology. A term the ontology does not hold is not compared and
 /// counts as consistent: the rule cannot establish what it would mean for a term it cannot place,
 /// and reports nothing (a term whose syntax is wrong is the syntax rule's report, not this one's).
@@ -747,7 +747,12 @@ fn sbo_terms_consistent(
         (Some(_), None) | (None, Some(_)) => false,
         // An unknown term is not compared: `meet` answers `None` for it, and the rule reports
         // nothing about a fact it cannot establish.
-        (Some(first), Some(second)) => ancestry.meet(first, second).unwrap_or(true),
+        // Two equal terms agree before any ancestry is read: the ancestry of the root of the
+        // ontology is empty once the root is removed, so the meet alone would report two lists
+        // that both carry the root.
+        (Some(first), Some(second)) => {
+            first == second || ancestry.meet(first, second).unwrap_or(true)
+        }
     }
 }
 
