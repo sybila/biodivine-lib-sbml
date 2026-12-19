@@ -64,12 +64,12 @@ helpers of `test_support`. The user-facing `Sbml::validate` and `Sbml::validate_
 the corpus reports are identical under the two profiles today, and a rule that joins the table
 with one of those ids must be compared by a tool that asks for the complete profile. The seven are
 adjudicated `#` lines in the comparison file (20511, 20512, 20513, 20518, 20616, 20702, 21174):
-the specification states them unconditionally and a working spec-faithful check exists, but the
-reference implementation suppresses them on core errors and duplicates them per submodel
-instantiation, so a spec-faithful check cannot agree with the suite's expectations; the reason is
-recorded in the module documentation of `crate::validation` ("Recorded rules that are not emitted:
-the undeclared-unit family") and the check is preserved outside the tree for a possible future
-maintainer decision.
+the specification states them unconditionally and a check that follows the text is
+straightforward, but the reference implementation suppresses them on core errors and duplicates
+them per submodel instantiation, so such a check cannot agree with the suite's expectations; the
+reason is recorded in the module documentation of `crate::validation` ("Recorded rules that are not
+emitted: the undeclared-unit family"), and whether to emit them anyway is tracked in
+[issue #115](https://github.com/sybila/biodivine-lib-sbml/issues/115).
 
 The ids that are emitted but not compared (the `partial` state) are the `layout` ids
 `layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
