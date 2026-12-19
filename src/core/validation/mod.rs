@@ -21,6 +21,7 @@ use crate::SbmlResult;
 
 mod compartment;
 mod constraint;
+pub(crate) mod dependency_graph;
 mod event;
 pub(crate) mod formula_type;
 mod function_definition;

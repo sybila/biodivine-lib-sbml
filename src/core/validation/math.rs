@@ -1578,7 +1578,9 @@ mod tests {
     }
 
     /// A Level 3 Version 2 document with the parameter `p`, the function `f` and the given
-    /// assignment rule formula for `p`.
+    /// assignment rule formula. The rule assigns to `tgt`, not to `p`: a formula that names `p`
+    /// must not incidentally close a self-cycle of the assignment (rule 20906, which these tests
+    /// predate), and `tgt` keeps every formula below cycle-free whatever it references.
     fn document_with_formula(formula: &str) -> String {
         format!(
             r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
@@ -1592,9 +1594,10 @@ mod tests {
                    </listOfFunctionDefinitions>
                    <listOfParameters>
                      <parameter id="p" value="1" constant="false"/>
+                     <parameter id="tgt" value="0" constant="false"/>
                    </listOfParameters>
                    <listOfRules>
-                     <assignmentRule variable="p">
+                     <assignmentRule variable="tgt">
                        <math xmlns="http://www.w3.org/1998/Math/MathML">{formula}</math>
                      </assignmentRule>
                    </listOfRules>

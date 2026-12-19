@@ -760,6 +760,35 @@ impl Sbml {
             },
         )?;
 
+        // The dependency graphs of every model, after the walk: 20303, 20906, 20912 and 10601
+        // are statements about a whole model at once, so the graphs are built once per model
+        // here and never cached on the document (task brief 3.3). A model definition is a model
+        // with identifiers of its own, as the walk treats it, and gets its own graphs.
+        validation::run_analysis(
+            profile,
+            "dependency-graphs",
+            validation::RuleSet::CORE,
+            &["20303", "20906", "20912", "10601"],
+            || {
+                if let Some(model) = self.model().get() {
+                    crate::core::validation::dependency_graph::check_dependency_graphs(
+                        &model,
+                        &mut issues,
+                        &mut check,
+                    )?;
+                }
+                for definition in self.model_definition_items() {
+                    let model: crate::core::Model = definition.upcast();
+                    crate::core::validation::dependency_graph::check_dependency_graphs(
+                        &model,
+                        &mut issues,
+                        &mut check,
+                    )?;
+                }
+                Ok(())
+            },
+        )?;
+
         // The SBML packages take part after the walk of the object model: a package's check is
         // written against what this crate has already established about the document (the issues
         // above), and the countdown is shared, so a request to stop reaches the package's own walk
