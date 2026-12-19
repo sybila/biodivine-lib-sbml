@@ -333,6 +333,53 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
                       conform to the syntax of the XML data type 'ID'.",
         constraint: ValueConstraint::MetaId,
     },
+    //  The three `fbc:required` rows and `fbc-10302` are the rules about the attributes the root
+    //  and the identifier-carrying classes state; the reach a row has is the one the module
+    //  documentation states, and the `<sbml>` rows are about an attribute the element tables leave
+    //  to the namespace-declaration rules (see the `sbml` row of `ALLOWED_ATTRIBUTES`).
+    AttributeValueRule {
+        elements: &[
+            "objective",
+            "fluxObjective",
+            "fluxBound",
+            "geneProduct",
+            "userDefinedConstraint",
+            "userDefinedConstraintComponent",
+        ],
+        attribute: "fbc:id",
+        package: NS_FBC,
+        rule: "fbc-10302",
+        requirement: "The value of a 'fbc:id' attribute must always conform to the syntax of the SBML data type 'SId'.",
+        constraint: ValueConstraint::SId,
+    },
+    //  The two `<sbml>` rows: `fbc-20101` (the attribute must be there at all) is the document
+    //  pass's, because a row answers only about a value the document writes; these two are about
+    //  the value it writes. The partition of `fbc-20103` is the one `ValueConstraint::BooleanFalse`
+    //  documents: a value that is not a boolean at all belongs to `fbc-20102`.
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "fbc:required",
+        package: NS_FBC,
+        rule: "fbc-20102",
+        requirement: "The value of attribute 'fbc:required' on the SBML object must be of data type boolean.",
+        constraint: ValueConstraint::Boolean,
+    },
+    AttributeValueRule {
+        elements: &["sbml"],
+        attribute: "fbc:required",
+        package: NS_FBC,
+        rule: "fbc-20103",
+        requirement: "The value of attribute 'fbc:required' on the SBML object must be set to false.",
+        constraint: ValueConstraint::BooleanFalse,
+    },
+    AttributeValueRule {
+        elements: &["listOfObjectives"],
+        attribute: "fbc:activeObjective",
+        package: NS_FBC,
+        rule: "fbc-20207",
+        requirement: "The value of attribute 'fbc:activeObjective' on the <listOfObjectives> object must be of the data type SIdRef.",
+        constraint: ValueConstraint::SId,
+    },
     AttributeValueRule {
         elements: &["model"],
         attribute: "fbc:strict",
@@ -351,11 +398,32 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     },
     AttributeValueRule {
         elements: &["fluxObjective"],
+        attribute: "fbc:reaction",
+        package: NS_FBC,
+        rule: "fbc-20605",
+        requirement: "The value of the attribute 'fbc:reaction' of a <fluxObjective> object must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["fluxObjective"],
         attribute: "fbc:coefficient",
         package: NS_FBC,
         rule: "fbc-20607",
         requirement: "The value of the attribute 'fbc:coefficient' of a <fluxObjective> object must conform to the syntax of the SBML data type 'double'.",
         constraint: ValueConstraint::Double,
+    },
+    //  The enumeration of `fbc:variableType`, and the one rule that reads two attributes of a
+    //  flux objective besides `fbc-20608`: `fbc-20650` ("if `fbc:reaction2` is defined,
+    //  `fbc:variableType` must have the value quadratic") is a row's worth of condition on one
+    //  attribute and a read of another, so it lives in the package's document pass instead
+    //  (`crate::constraint::validation`), next to `fbc-20608`.
+    AttributeValueRule {
+        elements: &["fluxObjective"],
+        attribute: "fbc:variableType",
+        package: NS_FBC,
+        rule: "fbc-20609",
+        requirement: "The value of the attribute 'fbc:variableType' of a <fluxObjective> object must conform to the syntax of the SBML data type FbcVariableType and may only take on the allowed values: 'linear' or 'quadratic'.",
+        constraint: ValueConstraint::OneOf(&["linear", "quadratic"]),
     },
     // Rule `fbc-20703` is the data type of one bound of a reaction: "The attribute
     // 'fbc:lowerFluxBound' of a Reaction must be of the data type SIdRef." The `SIdRef` lexical
@@ -365,16 +433,23 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
     // corpus's `fbc-20703-fail-01-01-fbc-20705` and `-01-02-fbc-20705` are exactly that value.
     //
     // The *upper* bound states the same constraint in its own rule, `fbc-20704` ("The attribute
-    // 'fbc:upperFluxBound' ... must be of the data type SIdRef"), which this crate's rule table does
-    // not hold, and the corpus's `fbc-20704` directory
-    // holds the two documents that expect it. The map arm in `type_check::tag_to_attribute_rule_id`
-    // names the lower bound alone for the same reason.
+    // 'fbc:upperFluxBound' ... must be of the data type SIdRef"), which is the row below; the
+    // corpus's `fbc-20704` directory holds the two documents that expect it, and they expect the
+    // reference rule (`fbc-20706`) beside it, which the reaction's own check reports.
     AttributeValueRule {
         elements: &["reaction"],
         attribute: "fbc:lowerFluxBound",
         package: NS_FBC,
         rule: "fbc-20703",
         requirement: "The attribute 'fbc:lowerFluxBound' of a <reaction> must be of the data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["reaction"],
+        attribute: "fbc:upperFluxBound",
+        package: NS_FBC,
+        rule: "fbc-20704",
+        requirement: "The attribute 'fbc:upperFluxBound' of a <reaction> must be of the data type 'SIdRef'.",
         constraint: ValueConstraint::SId,
     },
     // The one row of this table that names a package version other than the one the crate writes
@@ -395,6 +470,36 @@ pub(crate) const PACKAGE_VALUE_RULES: &[AttributeValueRule] = &[
         rule: "fbc-20304",
         requirement: "The attribute 'fbc:charge' on a Species must have a value of data type double.",
         constraint: ValueConstraint::Double,
+    },
+    //  The two identifier rules of the gene-product classes. `fbc-20804` and `fbc-20904` are the
+    //  classes' own `fbc:id` rule, and `fbc-20904` states one more thing the suite and the
+    //  reference implementation agree on and the Version 3 appendix does not: the syntax of the
+    //  `fbc:geneProduct` reference itself. The appendix's sentence for `fbc-20904` is "The
+    //  attribute `fbc:id` on a `GeneProductRef` must be of the data type `SId`", but the corpus's
+    //  one document for the rule (`fbc-20904-fail-01-01-fbc-20908`, a Version 2 document) writes a
+    //  well-formed `fbc:id` and a malformed `fbc:geneProduct="64"`, and expects both
+    //  `fbc-20904` and `fbc-20908`; libSBML reports the same two for all three published versions
+    //  (for a malformed `fbc:id` it answers with the core rule 10310 instead, which is no
+    //  document's expectation). The suite is the published expectation and the reference
+    //  implementation agrees with it, so the row states the reference's syntax; a document that
+    //  writes a malformed `fbc:id` on a `geneProductRef` keeps the report the type check gives it
+    //  (an `SId` row with no value rule behind it is the library's `SANITY_CHECK`), and the
+    //  appendix's reading of the number is recorded in `open-rules.md`.
+    AttributeValueRule {
+        elements: &["geneProductAssociation"],
+        attribute: "fbc:id",
+        package: NS_FBC,
+        rule: "fbc-20804",
+        requirement: "The attribute 'fbc:id' on a <geneProductAssociation> must be of the data type SId.",
+        constraint: ValueConstraint::SId,
+    },
+    AttributeValueRule {
+        elements: &["geneProductRef"],
+        attribute: "fbc:geneProduct",
+        package: NS_FBC,
+        rule: "fbc-20904",
+        requirement: "The value of the attribute 'fbc:geneProduct' of a <geneProductRef> object must conform to the syntax of the SBML data type 'SIdRef'.",
+        constraint: ValueConstraint::SId,
     },
     // Layout: the rule names a `<point>` element, and the schema has five of them (`Point` is the
     // abstract class of the three coordinate attributes). The rows named `point`, an element that
@@ -1882,12 +1987,12 @@ mod tests {
     ///
     /// The count is four more than the number of rules the table states, because two of the
     /// `layout` rules are one row per attribute (`layout-21204` and `layout-21704` three times each,
-    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 99 rows over 95 rules.
+    /// one row per `x`, `y` and `z` and per `width`, `height` and `depth`): 108 rows over 104 rules.
     #[test]
     fn the_table_size_is_the_measured_one() {
         assert_eq!(
             PACKAGE_VALUE_RULES.len(),
-            99,
+            108,
             "A row was added to or dropped from the value-rule table."
         );
     }
@@ -1918,14 +2023,33 @@ mod tests {
     /// `ci` is the one: it is a MathML element, not an object of the SBML class model, and the
     /// element tables are the tables of that model (`MATHML_ALLOWED_CHILDREN` describes the MathML
     /// subset's children, not its attributes). The multi package adds two attributes to it, which is
-    /// why its value rule exists although the element has no row.
-    const ELEMENTS_OUTSIDE_THE_OBJECT_MODEL: &[&str] = &["ci"];
+    /// why its value rule exists although the element has no row. The other four are the elements
+    /// the FBC rows name that the tables leave out on purpose: `fluxBound` is a Version 1 construct
+    /// with no typed class and no table row (`crate::constraint`'s gaps state it), the two
+    /// `userDefinedConstraint` elements exist in the Version 3 sources only, and the `<sbml>` root
+    /// is outside the attribute whitelist altogether - `validate_allowed_attributes` skips the
+    /// root's attributes, and `fbc:required` on it is left to the namespace-declaration rules (the
+    /// `sbml` row of `ALLOWED_ATTRIBUTES` says so).
+    const ELEMENTS_OUTSIDE_THE_OBJECT_MODEL: &[&str] = &[
+        "ci",
+        "fluxBound",
+        "userDefinedConstraint",
+        "userDefinedConstraintComponent",
+        "sbml",
+    ];
 
     /// Every row names an element and an attribute that the element tables permit, so a row cannot
     /// describe an attribute of a class the package does not put it on.
+    ///
+    /// "The tables permit" is two declarations: the attribute whitelist (`ALLOWED_ATTRIBUTES`, what
+    /// the prefixed half of the value rows is written against) and the package-attribute rules
+    /// (`PACKAGE_ATTRIBUTE_RULES`, which states a class's *package* attributes - a `fluxObjective`
+    /// permits `fbc:id` and `fbc:variableType` through its `fbc-20603` row although its whitelist
+    /// row, which the prefixed attributes never reach, does not name them).
     #[test]
     fn every_row_names_a_permitted_attribute() {
         use crate::constants::deltas;
+        use crate::constants::element::PACKAGE_ATTRIBUTE_RULES;
         use crate::constants::version::LevelVersion;
         for rule in PACKAGE_VALUE_RULES {
             for element in rule.elements {
@@ -1934,8 +2058,14 @@ mod tests {
                 }
                 let permitted = deltas::allowed_attributes(element, LevelVersion::L3V2)
                     .unwrap_or_else(|| panic!("the element tables have no row for <{element}>"));
+                let (prefix, name) = separate_prefix_name(rule.attribute);
+                let in_rules = PACKAGE_ATTRIBUTE_RULES.iter().any(|row| {
+                    row.element == *element
+                        && row.package.0 == prefix
+                        && row.permitted.contains(&name)
+                });
                 assert!(
-                    permitted.contains(&rule.attribute),
+                    permitted.contains(&rule.attribute) || in_rules,
                     "`{}` is not an attribute of <{element}> in the element tables",
                     rule.attribute
                 );
@@ -2024,9 +2154,12 @@ mod tests {
         } else {
             r#"fbc:strict="false""#
         };
+        // The root's `fbc:required` is `false`, the value the rule requires: the test is about the
+        // charge of a species, and a document that breaks `fbc-20103` on the side would make the
+        // "must not be reported" assertions below about two rules at once.
         format!(
             r#"<sbml xmlns="{core}" level="3" version="2"
-                     xmlns:fbc="{version}" fbc:required="true">
+                     xmlns:fbc="{version}" fbc:required="false">
                  <model id="m" {strict}>
                    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
                    <listOfSpecies>
@@ -2118,15 +2251,49 @@ mod tests {
                </multi:listOfSpeciesTypes>
              </model>
            </sbml>"#,
-        // the lower flux bound of a reaction, which must be an `SIdRef` (rule `fbc-20703`); the
-        // value rule is the only check of it, because the typed read of an `SId` answers "no value"
-        // for a value that does not parse
+        // the two flux bounds of a reaction, which must be `SIdRef`s (rules `fbc-20703` and
+        // `fbc-20704`); the value rules are the only check of them, because the typed read of an
+        // `SId` answers "no value" for a value that does not parse
         r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
                  xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version1"
                  fbc:required="false">
              <model id="m">
                <listOfReactions>
-                 <reaction id="r" reversible="false" fbc:lowerFluxBound="64"/>
+                 <reaction id="r" reversible="false"
+                           fbc:lowerFluxBound="64" fbc:upperFluxBound="65"/>
+               </listOfReactions>
+             </model>
+           </sbml>"#,
+        // the `fbc:id` of the classes that carry one outside a rule of their own (rule
+        // `fbc-10302`): an objective and a flux objective of one model, both no `SId`, the
+        // `fbc:activeObjective` of their container no `SIdRef` (`fbc-20207`), and the
+        // `fbc:reaction` reference of the flux objective no `SIdRef` (`fbc-20605`)
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                 fbc:required="false">
+             <model id="m" fbc:strict="false">
+               <fbc:listOfObjectives fbc:activeObjective="1obj">
+                 <fbc:objective fbc:id="2obj" fbc:type="maximize">
+                   <fbc:listOfFluxObjectives>
+                     <fbc:fluxObjective fbc:id="2flux" fbc:reaction="8" fbc:coefficient="1"/>
+                   </fbc:listOfFluxObjectives>
+                 </fbc:objective>
+               </fbc:listOfObjectives>
+             </model>
+           </sbml>"#,
+        // the two identifier rows of the gene-product classes: a `fbc:id` that is no `SId` on a
+        // gene-product association (`fbc-20804`), and a `fbc:geneProduct` reference that is no
+        // `SIdRef` on a gene-product reference (`fbc-20904`)
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1"
+                 xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2"
+                 fbc:required="false">
+             <model id="m" fbc:strict="false">
+               <listOfReactions>
+                 <reaction id="r" reversible="false">
+                   <fbc:geneProductAssociation fbc:id="2gg">
+                     <fbc:geneProductRef fbc:geneProduct="64"/>
+                   </fbc:geneProductAssociation>
+                 </reaction>
                </listOfReactions>
              </model>
            </sbml>"#,

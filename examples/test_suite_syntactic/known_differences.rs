@@ -136,10 +136,13 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         documents: &["fbc-20805/fbc-20805-fail-01-05-sev2-l3v1.xml"],
     },
     KnownDifferenceGroup {
-        rule: "fbc-20803",
+        rule: "fbc-20208",
         direction: DifferenceDirection::Reported,
-        reason: "The document writes a stray core attribute (`species`) on a gene product association whose operand is an `<or>`, which the crate reports under the class's package-attribute rule (`fbc-20803`) because it does not implement the class's core-attribute rule (`fbc-20801`); the suite's file lists `fbc-20801`. This is the last class of the package in that state: a `geneProductRef`, a `geneProduct` and an `objective` report their core half under their own core-half id, because the map in `type_check::tag_to_attribute_rule_id` answers per (element, attribute) and only this class has no core-half rule to answer with.",
-        documents: &["fbc-20801/fbc-20801-fail-01-01-sev2-l3v1.xml"],
+        reason: "The document carries a duplicate identifier, which `fbc-10301` reports, and its `fbc:activeObjective` names an objective the model does not hold, which `fbc-20208` states; the expectation file lists `fbc-10301` only. The reference implementation suppresses the package's checks after the identifier error: rewriting the document's flux objective so that its `fbc:reaction` names no reaction - a violation the reference implementation reports under `fbc-20606` on the dedicated `fbc-20606` documents - changes nothing (the suppression experiment, `/sandbox/notes/open-rules.md`). The crate follows the specification text and the dedicated documents of the rule, which it reports exactly.",
+        documents: &[
+            "fbc-10301/fbc-10301-fail-01-06-sev2-l3v1.xml",
+            "fbc-10301/fbc-10301-fail-01-07-sev2-l3v1.xml",
+        ],
     },
     KnownDifferenceGroup {
         rule: "10102",

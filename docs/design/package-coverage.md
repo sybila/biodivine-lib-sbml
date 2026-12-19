@@ -57,7 +57,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [comp](#package-comp) | yes | 101 | 77 | 77 | 0 | 24 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
-| [fbc](#package-fbc) | yes | 109 | 56 | 54 | 0 | 53 | rule table |
+| [fbc](#package-fbc) | yes | 109 | 73 | 71 | 0 | 36 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 26 | 26 | 0 | 6 | module page |
 | [layout](#package-layout) | yes | 145 | 125 | 117 | 0 | 20 | rule table |
@@ -223,9 +223,10 @@ element table's core half; the two halves are reported under the *two* rules the
 them, so a stray core attribute on an `<objective>` is `fbc-20501` and a stray Flux Balance
 Constraints one is `fbc-20503`, and the same pair exists for a `fluxObjective`
 (`fbc-20601`/`-20603`), a `geneProductRef` (`fbc-20901`/`-20903`) and a `geneProduct`
-(`fbc-21201`/`-21203`). A `geneProductAssociation` is the one class left out: its core half
-(`fbc-20801`) is not reported at all, so its stray core attributes are answered with `fbc-20803`,
-and `fbc-20801/fbc-20801-fail-01-01` is the corpus document the crate adjudicates for it.
+(`fbc-21201`/`-21203`). A `geneProductAssociation` states its core half (`fbc-20801`) beside the
+package half (`fbc-20803`) like the four; the two gene-product operators `GeneAnd` and `GeneOr`
+state theirs alone (`fbc-21001`, `fbc-21101`), they carrying no attribute of the package's own
+namespace in any version.
 
 The six elements of the Version 3 appendix this crate has no element table for have no row — the
 four user-defined-constraint classes, `listOfKeyValuePairs` (whose attribute set is two rules,
@@ -254,16 +255,14 @@ documents whose `<objective>` spells the Version 1 container (`<fbc:listOfFluxes
 element's check reports as an objective content rule and which keeps the flux objectives out of the
 typed walk.
 
-The 53 that are not reported are, in decreasing size, the Version 3 rules this crate does not model
-(the user-defined constraints, plus the rules the Version 3 appendix itself retired), the value,
-syntax and reference rules of the package's own attributes (the integer `fbc:charge` rule of Version
-1 and Version 2, `fbc-20302`, the `xs:string` value rules, the `SId` syntax of `fbc:id` and of the
-bounds, the references an `activeObjective` and a fluxObjective's `fbc:reaction` name, and the two
-attributes Version 3 added to a fluxObjective), the core-attribute half of the
-`geneProductAssociation` class and of the `listOfGeneProducts` container (each reported under the
-element's own attribute rule as the closest available id), the `fbc:required` trio on the `<sbml>`
-root reported under other ids, the geneProduct label uniqueness `fbc-21205`, and the
-`fbc-10101`/`fbc-10102` namespace rules. [Rule coverage](crate::documentation::rule_coverage)
+The 36 that are not reported are, in decreasing size, the Version 3 rules this crate does not model
+(the user-defined constraints, the key-value pairs and the containers and class rules of those two
+constructs), the rules the Version 3 appendix itself retired or moved to a later version's rule
+(`fbc-20202`, `-20203`, and the integer `fbc:charge` rule `fbc-20302` of Version 1 and Version 2),
+the five `xs:string` value rules that no XML text violates, the two namespace rules
+`fbc-10101`/`fbc-10102`, and the two core-attribute halves of the `listOfGeneProducts` and
+`listOfFluxObjectives` containers, whose closest ids (`fbc-20212`, `fbc-20509`) are gated with the
+corpus expectations they miss. [Rule coverage](crate::documentation::rule_coverage)
 lists every id. Version 1 is partly typed (`listOfFluxBounds` has no type).
 Read [`crate::constraint`](crate::constraint) next.
 

@@ -345,14 +345,19 @@ pub(crate) const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  [`validate_allowed_attributes`](crate::core::validation::type_check) on it.
     "listOfFluxBounds" => &["metaid", "sboTerm"],
     "fluxObjective" => &["metaid", "sboTerm", "fbc:reaction", "fbc:coefficient"],
-    //  A `geneProductAssociation` keeps the macro's row: this crate implements no check of its Core
-    //  half (`fbc-20801`), so the Core `id` and `name` stay permitted here until that rule lands,
-    //  and the `KnownDifference` for
-    //  `fbc-20801/fbc-20801-fail-01-01` is the record of the current answer.
-    "geneProductAssociation" => extended_sbase_attributes!("fbc:id", "fbc:name"),
+    //  A `geneProductAssociation` states its Core half in `fbc-20801` ("may have the optional
+    //  SBML Level 3 Core attributes metaid and sboTerm; no other attributes from the Core
+    //  namespaces are permitted"), the same sentence every published version states, so the row is
+    //  written out by hand like the four classes below it: the Core `id` and `name` are *not*
+    //  permitted, and the whitelist check reports them under `fbc-20801` (the `default` arm of the
+    //  element's `ATTRIBUTE_RULES` row).
+    "geneProductAssociation" => &["metaid", "sboTerm", "fbc:id", "fbc:name"],
     "geneProductRef" => &["metaid", "sboTerm", "fbc:id", "fbc:geneProduct"],
-    "and" => ALLOWED_SBASE_ATTRIBUTES,
-    "or" => ALLOWED_SBASE_ATTRIBUTES,
+    //  `fbc-21001` and `fbc-21101`: a `GeneAnd` and a `GeneOr` may have the optional SBML Level 3
+    //  Core attributes `metaid` and `sboTerm`, and the two operators carry no attributes of the
+    //  package's own namespace at all, so the rows name the two Core attributes and nothing else.
+    "and" => &["metaid", "sboTerm"],
+    "or" => &["metaid", "sboTerm"],
     "geneProduct" => &[
         "metaid",
         "sboTerm",
@@ -651,7 +656,7 @@ pub(crate) const ATTRIBUTE_TYPES: Map<&str, &[(&str, &str)]> = phf_map! {
     //  `lowerFluxBound` and `upperFluxBound` are attributes of the *Flux Balance Constraints*
     //  package; the rows for them here spelled them without a prefix, so they could never match an
     //  attribute a document writes. The package's own value rules report a bad `fbc:lowerFluxBound`
-    //  (`fbc-20703`).
+    //  (`fbc-20703`) and a bad `fbc:upperFluxBound` (`fbc-20704`).
     "reaction" => &[("reversible", "boolean"), ("multi:isIntraSpeciesReaction", "boolean")],
     //  The `required_sid` rows are the *required* references of the core. Their accessors panic on a
     //  value that is not an `SId`, so the type check has to see it first; an optional reference
@@ -1896,7 +1901,7 @@ pub(crate) const ATTRIBUTE_RULES: &[ElementAttrRule] = &[
     ElementAttrRule { tag: "rateRule", exact: &[], prefixes: &[], default: Some("20909") },
     ElementAttrRule { tag: "algebraicRule", exact: &[], prefixes: &[], default: Some("20910") },
     ElementAttrRule { tag: "constraint", exact: &[], prefixes: &[], default: Some("21009") },
-    ElementAttrRule { tag: "reaction", exact: &[("lowerFluxBound", "fbc-20703")], prefixes: &[], default: Some("21110") },
+    ElementAttrRule { tag: "reaction", exact: &[("lowerFluxBound", "fbc-20703"), ("upperFluxBound", "fbc-20704")], prefixes: &[], default: Some("21110") },
     ElementAttrRule { tag: "listOfGroups", exact: &[], prefixes: &[], default: Some("groups-20204") },
     ElementAttrRule { tag: "group", exact: &[("groups:kind", "groups-20303")], prefixes: &[], default: Some("groups-20301") },
     ElementAttrRule { tag: "listOfMembers", exact: &[], prefixes: &[], default: Some("groups-20309") },
@@ -1964,7 +1969,9 @@ pub(crate) const ATTRIBUTE_RULES: &[ElementAttrRule] = &[
     ElementAttrRule { tag: "listOfTransitions", exact: &[], prefixes: &[], default: Some("qual-20206") },
     ElementAttrRule { tag: "listOfOutputs", exact: &[], prefixes: &[], default: Some("qual-20411") },
     ElementAttrRule { tag: "objective", exact: &[], prefixes: &[("fbc:", "fbc-20503")], default: Some("fbc-20501") },
-    ElementAttrRule { tag: "geneProductAssociation", exact: &[], prefixes: &[], default: Some("fbc-20803") },
+    ElementAttrRule { tag: "geneProductAssociation", exact: &[], prefixes: &[("fbc:", "fbc-20803")], default: Some("fbc-20801") },
+    ElementAttrRule { tag: "and", exact: &[], prefixes: &[], default: Some("fbc-21001") },
+    ElementAttrRule { tag: "or", exact: &[], prefixes: &[], default: Some("fbc-21101") },
     ElementAttrRule { tag: "fluxObjective", exact: &[], prefixes: &[("fbc:", "fbc-20603")], default: Some("fbc-20601") },
     ElementAttrRule { tag: "geneProductRef", exact: &[], prefixes: &[("fbc:", "fbc-20903")], default: Some("fbc-20901") },
     ElementAttrRule { tag: "geneProduct", exact: &[], prefixes: &[("fbc:", "fbc-21203")], default: Some("fbc-21201") },
@@ -4066,7 +4073,7 @@ mod tests {
     /// dropped in the move from the `match` arms to the tables is a failure here.
     #[test]
     fn the_rule_table_sizes_are_the_measured_ones() {
-        assert_eq!(ATTRIBUTE_RULES.len(), 125, "attribute-rule rows");
+        assert_eq!(ATTRIBUTE_RULES.len(), 127, "attribute-rule rows");
         assert_eq!(CHILD_RULES.len(), 109, "child-rule rows");
         assert_eq!(REQUIRED_CHILD_RULES.len(), 57, "required-child-rule rows");
         assert_eq!(UNIQUE_CHILD_RULES.len(), 90, "unique-child-rule rows");
