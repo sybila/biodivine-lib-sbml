@@ -703,33 +703,32 @@ fn check_20906(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     // The nodes, in a deterministic order: the initial assignments, then the assignment rules,
     // then the reactions with a kinetic law.
     let mut nodes: Vec<String> = Vec::new();
-    let add_node = |nodes: &mut Vec<String>, id: &str| {
-        if !nodes.iter().any(|node| node == id) {
+    let mut positions: HashMap<String, usize> = HashMap::new();
+    let mut add_node = |id: &str| {
+        if !positions.contains_key(id) {
+            positions.insert(id.to_string(), nodes.len());
             nodes.push(id.to_string());
         }
     };
     for (symbol, _) in &facts.initial_assignments {
-        add_node(&mut nodes, symbol);
+        add_node(symbol);
     }
     for (variable, _) in &facts.assignment_rules {
-        add_node(&mut nodes, variable);
+        add_node(variable);
     }
     for reaction in &facts.reactions {
         if reaction.kinetic_law.is_some() {
             if let Some(id) = &reaction.id {
-                add_node(&mut nodes, id);
+                add_node(id);
             }
         }
     }
-    let node_of = |id: &str| -> Option<usize> { nodes.iter().position(|node| node == id) };
+    let node_of = |id: &str| -> Option<usize> { positions.get(id).copied() };
 
     // One edge per (construct, referenced identifier); duplicates collapse.
     let mut edges: Vec<(usize, usize)> = Vec::new();
-    let mut add_edge = |from: usize, to: usize| {
-        if !edges.contains(&(from, to)) {
-            edges.push((from, to));
-        }
-    };
+    // `adjacency_of` collapses duplicate edges, so an edge is pushed without a lookup.
+    let mut add_edge = |from: usize, to: usize| edges.push((from, to));
     // The implicit compartment edge of a species reference, under the three conditions the module
     // documentation states.
     let implicit_compartment = |name: &str| -> Option<String> {
@@ -824,10 +823,15 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     // The rate-controlled identifiers, in a deterministic order: the rate rules, then the species
     // references of the reactions with a kinetic law.
     let mut nodes: Vec<String> = Vec::new();
-    for (variable, _) in &facts.rate_rules {
-        if !nodes.iter().any(|node| node == variable) {
-            nodes.push(variable.clone());
+    let mut positions: HashMap<String, usize> = HashMap::new();
+    let mut add_node = |id: &str| {
+        if !positions.contains_key(id) {
+            positions.insert(id.to_string(), nodes.len());
+            nodes.push(id.to_string());
         }
+    };
+    for (variable, _) in &facts.rate_rules {
+        add_node(variable);
     }
     for reaction in &facts.reactions {
         if reaction.kinetic_law.is_none() {
@@ -835,13 +839,11 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
         }
         for reference in &reaction.references {
             if let Some(species) = &reference.species {
-                if !nodes.iter().any(|node| node == species) {
-                    nodes.push(species.clone());
-                }
+                add_node(species);
             }
         }
     }
-    let node_of = |name: &str| -> Option<usize> { nodes.iter().position(|node| node == name) };
+    let node_of = |name: &str| -> Option<usize> { positions.get(name).copied() };
 
     // The value definitions: the formula that assigns an identifier, first object wins.
     let mut value_definitions: HashMap<String, XmlElement> = HashMap::new();
@@ -892,11 +894,8 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 
     // One edge per (rate construct, reachable rate node).
     let mut edges: Vec<(usize, usize)> = Vec::new();
-    let mut add_edge = |from: usize, to: usize| {
-        if !edges.contains(&(from, to)) {
-            edges.push((from, to));
-        }
-    };
+    // `adjacency_of` collapses duplicate edges, so an edge is pushed without a lookup.
+    let mut add_edge = |from: usize, to: usize| edges.push((from, to));
     for (variable, math) in &facts.rate_rules {
         let Some(target) = node_of(variable) else {
             continue;
@@ -979,15 +978,17 @@ fn check_20303(facts: &Facts, level_version: LevelVersion, issues: &mut Vec<Sbml
             names.push(id.clone());
         }
     }
-    let node_of = |name: &str| -> Option<usize> { names.iter().position(|node| node == name) };
+    // The first definition of a duplicate identifier is the one a name resolves to.
+    let mut positions: HashMap<&str, usize> = HashMap::new();
+    for (position, name) in names.iter().enumerate() {
+        positions.entry(name.as_str()).or_insert(position);
+    }
+    let node_of = |name: &str| -> Option<usize> { positions.get(name).copied() };
 
     // One edge per (definition, function its lambda names).
     let mut edges: Vec<(usize, usize)> = Vec::new();
-    let mut add_edge = |from: usize, to: usize| {
-        if !edges.contains(&(from, to)) {
-            edges.push((from, to));
-        }
-    };
+    // `adjacency_of` collapses duplicate edges, so an edge is pushed without a lookup.
+    let mut add_edge = |from: usize, to: usize| edges.push((from, to));
     for (position, &index) in nodes.iter().enumerate() {
         let definition = &facts.function_definitions[index];
         let Some(math) = &definition.math else {
@@ -1025,10 +1026,8 @@ fn check_20303(facts: &Facts, level_version: LevelVersion, issues: &mut Vec<Sbml
     if mutual {
         // Level 3 Version 2: the cycles of the call graph, with the pair counting of 20906.
         for (first, second) in cyclic_pair_reports(&names, &adjacency) {
-            let element = facts.function_definitions[nodes[names
-                .iter()
-                .position(|name| *name == first)
-                .expect("a node of the graph")]]
+            let element = facts.function_definitions
+                [nodes[node_of(&first).expect("a node of the graph")]]
             .element
             .clone();
             reports.push((first, second, element));
