@@ -140,13 +140,13 @@ a typed `get()` can panic. Use `XmlProperty::get_checked()` or inspect the raw X
 
 An empty [validation report](https://docs.rs/biodivine-lib-sbml/latest/biodivine_lib_sbml/documentation/validation/index.html)
 means the checks that ran found no issues. Coverage varies by level, version and package.
-136 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
-`spec-coverage/rules.csv` and 53 are not. Every rule of the rule table also states its
+166 of the 189 Level 3 Version 2 core rules of kind `validation` are `implemented` in
+`spec-coverage/rules.csv` and 23 are not. Every rule of the rule table also states its
 *category* — the standard's `validation`, `consistency` or `modeling` kind, or `diagnostic` for
 this library's own lints — and a validation run filters by a `ValidationProfile` over those
-categories and rule ids. The standard's `consistency` and `modeling` rules are not checked yet;
-they join the report as the coverage stages land, and the profile is what decides which of them a
-report carries. See [rule coverage](docs/design/rule-coverage.md) for
+categories and rule ids. Some of the standard's `consistency` and `modeling`
+rules are checked (`comp-20711` is the first consistency rule the crate reports); the rest join the
+report as the coverage stages land, and the profile is what decides which of them a report carries. See [rule coverage](docs/design/rule-coverage.md) for
 individual rule IDs, partial checks and gaps.
 
 By default (`Sbml::validate` and `Sbml::validate_with`) a run reports the *recommended* profile:
@@ -164,7 +164,7 @@ specification versions and which rules the project compares against the SBML tes
 | Package | What it adds | Rust module and rules reported |
 | --- | --- | --- |
 | Arrays (draft) | Array dimensions and indices | `arrays`: 37 of its 44 rules |
-| Hierarchical Model Composition | Submodels, ports and replacements | `comp`: 59 of its 101 rules |
+| Hierarchical Model Composition | Submodels, ports and replacements | `comp`: 77 of its 101 rules |
 | Distributions | Uncertainty and probability distributions | `distrib`: 46 of its 52 rules |
 | Dynamic Structures (draft) | Event targets and spatial components | `dyn`: 24 of its 50 rules |
 | Flux Balance Constraints (FBC) | Flux bounds, objectives and gene associations | `constraint`: 56 of its 109 rules |

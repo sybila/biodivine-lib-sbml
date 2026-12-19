@@ -54,7 +54,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | package | typed | rules | reported | compared | elsewhere | unchecked | source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [arrays](#package-arrays) | yes | 44 | 37 | 37 | 1 | 6 | module page |
-| [comp](#package-comp) | yes | 101 | 59 | 59 | 0 | 42 | module page |
+| [comp](#package-comp) | yes | 101 | 77 | 77 | 0 | 24 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
 | [fbc](#package-fbc) | yes | 109 | 56 | 54 | 0 | 53 | rule table |
@@ -144,16 +144,16 @@ MathML side is typed only as far as the rules go: `vector` and `selector` are ac
 Typed: `src/comp`, the 15 elements and 14 attributes of Version 1 (the 13 the release schema holds,
 plus `comp:md5`, which the schema omits and the rules state). The table above counts its rules; the
 reported ones are the attribute sets, the data types, the content models, the single target of each
-pointing class and the resolution of a submodel's `comp:modelRef`. The 42 that are not need either a
-rule text no XML document can violate (three are `xs:string` or `xs:anyURI`), a rule the appendix
-withdraws or comments out, a second document the crate never opens, the composed model the package
-describes rather than a document (twelve rules), the nine reference and shape checks that name an
-object of the parent model by identifier (the same lookup `comp-20615` already runs), the
-identifier-uniqueness extension the core pass does not collect, the `comp-10101`/`comp-10102` pair
-about the declaration of the namespace itself (which the crate answers with the half of core rule
-10102 it can), or a consistency (`should`) rule - the crate reports no consistency rule yet, and
-the category and profile mechanism the consistency rules will be filtered by is `D24` of the
-design decisions. Version 2 (98 rules
+pointing class, the resolution of a submodel's `comp:modelRef`, the identifier namespaces of the
+package and of the core, the `anyURI` syntax of an external model's `comp:source`, the cycles of
+submodel references, the objects a reference names in the model that contains it, and the deprecated
+`sbaseRef` spelling. Three of the reported ids (`comp-20715`, `comp-20805`, `comp-20904`) are rules
+the Version 2 appendix adds. The rules that are not need either a rule text no XML document can
+violate (two are `xs:string`), a rule the appendix withdraws or comments out, a second document the
+crate never opens, the composed model the package describes rather than a document (twelve rules),
+the unit comparison of a replacement (`comp-10501`), or the `comp-10101`/`comp-10102` pair about
+the declaration of the namespace itself (which the crate answers with the half of core rule 10102 it
+can). Version 2 (98 rules
 of its own in the matrix, three of them new) has no schema in this checkout. Read
 [`crate::comp`](crate::comp) next.
 
