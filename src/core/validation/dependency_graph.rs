@@ -978,18 +978,26 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     }
     reports.sort();
     for members in reports {
-        let message = format!(
-            "The calculation of the rate of change of {} is circular: {} depend on each other's \
-             rate, directly or through the values they reference, and the formulas of the RateRule \
-             and KineticLaw objects may not reference a rateOf of a variable whose own rate \
-             depends on them. (Rule 20912.)",
-            members
-                .iter()
-                .map(|member| format!("'{member}'"))
-                .collect::<Vec<_>>()
-                .join(" and "),
-            if members.len() == 1 { "it" } else { "they" },
-        );
+        let message = if let [member] = members.as_slice() {
+            format!(
+                "The calculation of the rate of change of '{member}' is circular: it depends on \
+                 its own rate, directly or through the values it references, and the formulas of \
+                 the RateRule and KineticLaw objects may not reference a rateOf of a variable whose \
+                 own rate depends on it. (Rule 20912.)"
+            )
+        } else {
+            format!(
+                "The calculation of the rate of change of {} is circular: they depend on each \
+                 other's rate, directly or through the values they reference, and the formulas of \
+                 the RateRule and KineticLaw objects may not reference a rateOf of a variable whose \
+                 own rate depends on them. (Rule 20912.)",
+                members
+                    .iter()
+                    .map(|member| format!("'{member}'"))
+                    .collect::<Vec<_>>()
+                    .join(" and "),
+            )
+        };
         issues.push(SbmlIssue::new("20912", model, message));
     }
 }
@@ -1611,7 +1619,12 @@ mod tests {
                 + &rate_of("p1")
                 + "</rateRule></listOfRules>",
         );
-        assert_eq!(count(&document, "20912"), 1);
+        let messages = messages_of(&document, "20912");
+        assert_eq!(messages.len(), 1);
+        assert!(
+            messages[0].contains("'p1' is circular: it depends on its own rate"),
+            "{messages:?}"
+        );
     }
 
     /// ### 20912, a cycle of two rate rules: one report - the `20912-fail-01-02` shape.
