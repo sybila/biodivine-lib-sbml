@@ -171,7 +171,10 @@ Two facts about `test-qual/` are known and are recorded here because they are ea
     documents of this repository, not copies. They exist for rule 10215: the first names a
     `qualitativeSpecies` id and the id of an `input` of its transition, the two classes the Qual
     package defines with mathematical meaning, and the second names an identifier its model does not
-    declare.
+    declare. Both declare the package with `qual:required="true"`: they were written with
+    `qual:required="false"`, and rule `qual-20103` (the declaration must be true when the model has
+    a transition) reports a document that declares the package optional while its model carries a
+    transition, which is no 10215 fixture's point.
   * The other eleven files are variants of the specification's own example,
     `sbml-level-3/version-1/qual/spec/Examples/phage_lambda.sbml`. That example declares the
     qualitative species `s_Cl` and `s_Cll` and then writes `s_CI` and `s_CII` in its formulas, so a

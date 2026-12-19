@@ -18,4 +18,5 @@ pub(crate) mod package_identity;
 pub(crate) mod package_rules;
 pub(crate) mod package_value_rules;
 pub(crate) mod packages;
+pub(crate) mod sbo;
 pub(crate) mod version;

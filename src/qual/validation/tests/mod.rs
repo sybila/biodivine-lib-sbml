@@ -15,7 +15,10 @@ fn every_fixture_reports_exactly_its_rules() {
         ("test_qual_20409", &["qual-20409"][..]),
         ("test_qual_20409_b", &["qual-20409"][..]),
         ("test_qual_20508", &["qual-20508"][..]),
-        ("test_qual_20509", &["qual-20509"][..]),
+        // The specification example this fixture is copied from assigns `s_Cro` from two of its
+        // transitions, so the fixture carries a `qual-20311` report beside the one it exists for;
+        // the fixture stays as it is copied, and the expected list states both reports.
+        ("test_qual_20509", &["qual-20311", "qual-20509"][..]),
         ("test_qual_20607", &["qual-20607"][..]),
         ("test_qual_20608", &["qual-20608", "qual-20310"][..]),
         ("test_qual_20609", &["qual-20609"][..]),

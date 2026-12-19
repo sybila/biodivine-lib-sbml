@@ -130,7 +130,8 @@
 //! | reason | rules | what a check would need |
 //! | --- | --- | --- |
 //! | the rule is about the declaration of the namespace itself | `dyn-10101`, `dyn-10102` | nothing to add here: the crate reports core rule 10102 for an element in a namespace no specification defines, and resolves the declaration through [`Sbml::declared_package_prefix`](crate::Sbml::declared_package_prefix) |
-//! | the rule is a consistency (`should`) rule | `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318`, `dyn-20505` | the crate reports no consistency rule for any package: the first eighteen are the CBO ontology recommendations for each class of object that may carry a `dyn:cboTerm`, and `dyn-20505` is the order in which a compartment's `dyn:spatialIndex` values must stand |
+//! | the rule is a consistency (`should`) rule | `dyn-10301`, `dyn-10302`, `dyn-10303`, `dyn-10304`, `dyn-10305`, `dyn-10306`, `dyn-10307`, `dyn-10308`, `dyn-10309`, `dyn-10310`, `dyn-10311`, `dyn-10312`, `dyn-10313`, `dyn-10314`, `dyn-10315`, `dyn-10316`, `dyn-10317`, `dyn-10318` | the crate reports no consistency rule for any package: these eighteen are the CBO ontology recommendations for each class of object that may carry a `dyn:cboTerm` |
+//! | the dimension of the rule cannot be established from the document | `dyn-20505` | the rule states the order in which the `dyn:spatialIndex` values of a compartment's `listOfSpatialComponents` must stand "for 1-dimensional cases ... for 2-dimensional cases ... for 3-dimensional cases", but it does not say where the dimension comes from: the package's prose (its `spatialIndex` attribute section) defines the system's dimension by the number of position components the list holds, while the compartment's core `spatialDimensions` attribute states a dimension independently of them, and the two can disagree. The suite has no document for the rule, and libSBML 5.22 does not interpret the dyn package at all (it reports that the package's information "will be saved but cannot be interpreted"), so neither the suite nor the reference implementation adjudicates between the readings; the crate reports the reading that reports less, which is nothing, and records the rule here |
 //! | the value is an `xs:anyURI` (spelled `CBOTerm`), so no XML text violates it | `dyn-20102` | the specification's "Primitive data types" section defines `CBOTerm` as following "the syntax defined for the `anyURI` data type" (`syntax.tex`) and gives full URIs as its valid examples, which is what both of its example documents write. A check would need a URI parser that refuses no string the specification admits, and the crate has none; the same decision as `comp-10311`, `comp-20307` and `comp-20309` |
 //! | the rule is permission-shaped: no document can violate it | `dyn-20204` (the container "is optional, and it may contain 0 or more" objects), `dyn-20502` (a `spatialComponent` "may have the optional ... attributes `metaid` and `sboTerm`") | nothing to check. For `dyn-20204` the crate follows the rule rather than the schema's narrower `oneOrMore`, so an event with an empty `listOfDynElements` is legal. `dyn-20502` is the one class whose core attribute set the appendix grants without the "no other attributes" clause its siblings carry, so a core attribute on a `spatialComponent` is reported under core rule 10102 (see the next table) |
 //! | the rule states a meaning, not a constraint | `dyn-20507` ("the value of a `dyn:spatialIndex` attribute ... is bound in a Cartesian coordinate system") | a document cannot violate a coordinate-system statement: no attribute of the package names a system |
@@ -187,10 +188,14 @@
 //! | rotation | `alpha`, `beta`, `gamma` |
 //! | force, when the participant moves | `F_x`, `F_y`, `F_z` |
 //!
-//! Rule `dyn-20505` (a consistency rule, so not reported) says a one-dimensional compartment uses
-//! `cartesianX` alone, a two-dimensional one `cartesianX` and `cartesianY`, and a three-dimensional
-//! one all three; the crate reads the values but does not compare them with the compartment's
-//! `spatialDimensions`.
+//! Rule `dyn-20505` (a consistency rule, recorded as not checked) says a one-dimensional
+//! compartment uses `cartesianX` alone, a two-dimensional one `cartesianX` and `cartesianY`, and a
+//! three-dimensional one all three. The crate reads the values but does not compare them with
+//! anything: the rule does not say whether the compartment's dimension is the number of position
+//! components the list holds or the compartment's `spatialDimensions` attribute, the two can
+//! disagree, no suite document states the report, and libSBML does not interpret the dyn package
+//! at all - so the reading the crate could implement would be one nothing adjudicates, and the
+//! crate reports nothing rather than a report it cannot ground (see the table above).
 //!
 //!
 //! ### The `<sbml>` declaration, clause by clause
