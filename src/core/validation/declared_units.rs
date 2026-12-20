@@ -14,10 +14,12 @@
 //!
 //! The checks run as the `declared-units` phase of a validation call, once per model and per model
 //! definition, with one [`UnitResolver`] per model (task brief 3.3). They report nothing when the
-//! value they are given cannot be established (brief 3.4): a dangling unit reference is rule
-//! `10313`'s report, a `kind` the document's version does not admit is rule `20410`'s, a malformed
-//! attribute value is the type check's, and an empty `listOfUnits` in Level 3 Version 1 is rule
-//! `20413`'s - this module stays silent on all of those shapes (brief 3.5).
+//! value they are given cannot be established (brief 3.4): a `kind` the document's version does not
+//! admit is rule `20410`'s report, a malformed attribute value is the type check's, and an empty
+//! `listOfUnits` in Level 3 Version 1 is rule `20413`'s - this module stays silent on all of those
+//! shapes (brief 3.5). A dangling unit reference is rule `10313`'s report at Level 3, where this
+//! module stays silent on it too; at Level 2 the rule itself reports it, because the Level 2 texts
+//! state the admitted values closed (the Level 2 paragraph below).
 //!
 //! # The two mechanisms, and why each rule has its own
 //!
@@ -562,14 +564,18 @@ fn l3_verdict(
         None => empty_definition_verdict(rule, level_version),
         Some(list) if list.iter().next().is_none() => empty_definition_verdict(rule, level_version),
         Some(list) => {
+            // A unit the check cannot establish anywhere in the definition makes the whole
+            // definition unknown, whatever the order of its units: the verdict reads every unit
+            // before it reports.
+            let mut verdict = Verdict::Compliant;
             for unit in list.iter() {
                 match verdict_of_unit(resolver, &unit, rule) {
-                    Verdict::Violation => return Verdict::Violation,
                     Verdict::Unknown => return Verdict::Unknown,
+                    Verdict::Violation => verdict = Verdict::Violation,
                     Verdict::Compliant => {}
                 }
             }
-            Verdict::Compliant
+            verdict
         }
     }
 }
@@ -1303,6 +1309,19 @@ mod tests {
             "the kind cycle is 20410's report: {:?}",
             rule_ids(&cycle)
         );
+        // A definition that mixes a rejected kind (`hertz`) with a kind the version does not
+        // admit (`minute`) is unknown whatever the order of its units.
+        for units in [
+            unit("hertz", "1") + &unit("minute", "1"),
+            unit("minute", "1") + &unit("hertz", "1"),
+        ] {
+            let mixed = l3("2", r#"timeUnits="t""#, &udefs(&ud("t", &units)));
+            assert!(
+                !reports(&mixed, "20217"),
+                "an unadmitted kind anywhere makes the definition unknown: {:?}",
+                rule_ids(&mixed)
+            );
+        }
     }
 
     /// The `declared-units` phase does no work when the profile excludes all ten rules, and runs
