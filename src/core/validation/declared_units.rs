@@ -363,6 +363,7 @@ pub(crate) fn check_declared_units(
     if applies_to_level(level_version) {
         if let Some(compartments) = model.compartments().get() {
             for compartment in compartments.iter() {
+                check.tick()?;
                 check_compartment(
                     &resolver,
                     compartment.xml_element(),
@@ -374,6 +375,7 @@ pub(crate) fn check_declared_units(
         }
         if let Some(species) = model.species().get() {
             for s in species.iter() {
+                check.tick()?;
                 check_species(&resolver, s.xml_element(), &s, level_version, issues);
             }
         }
@@ -435,7 +437,8 @@ fn check_model_attribute(
             "areaUnits" => issues.push(SbmlIssue::new("20219", element, &message)),
             "lengthUnits" => issues.push(SbmlIssue::new("20220", element, &message)),
             "extentUnits" => issues.push(SbmlIssue::new("20221", element, &message)),
-            _ => issues.push(SbmlIssue::new("20233", element, &message)),
+            "substanceUnits" => issues.push(SbmlIssue::new("20233", element, &message)),
+            other => unreachable!("no declared-unit rule states the model attribute '{other}'"),
         };
     }
 }
