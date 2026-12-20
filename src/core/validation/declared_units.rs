@@ -64,10 +64,12 @@
 //! empty-definition documents - `20217-fail-01-05`, `20219-fail-01-05`, `20220-fail-01-05`, all
 //! Level 3 Version 2 - expect `20217`, `20219` and `20220` to report it: a definition that defines
 //! no unit is "based on" nothing, and `20413` does not exist in Version 2 to report the shape.
-//! `20507` and `20508` report it too (the reference implementation does; no suite document), while
-//! `20218`, `20221`, `20233`, `20509` and `20608` stay silent on it (the reference implementation
+//! In Level 3 Version 2, `20507` and `20508` report it too (the reference implementation does; no
+//! suite document), while `20218`, `20221`, `20233`, `20509` and `20608` stay silent on it (the reference implementation
 //! resolves the empty definition to `dimensionless`, which every one of those rules admits in some
-//! form). The asymmetry is the reference implementation's, the suite's documents pin the three
+//! form). In Level 3 Version 1, where `20413` reports the shape, and in Level 2, where the
+//! dimension check admits the `dimensionless` the empty product resolves to, none of the ten rules
+//! reports an empty definition. The asymmetry is the reference implementation's, the suite's documents pin the three
 //! reporting rules, and the text says nothing about empty definitions; this module mirrors it and
 //! names every rule's verdict in the [`DeclaredUnitRule`] table.
 //!
@@ -361,12 +363,18 @@ pub(crate) fn check_declared_units(
     if applies_to_level(level_version) {
         if let Some(compartments) = model.compartments().get() {
             for compartment in compartments.iter() {
-                check_compartment(&resolver, element, &compartment, level_version, issues);
+                check_compartment(
+                    &resolver,
+                    compartment.xml_element(),
+                    &compartment,
+                    level_version,
+                    issues,
+                );
             }
         }
         if let Some(species) = model.species().get() {
             for s in species.iter() {
-                check_species(&resolver, element, &s, level_version, issues);
+                check_species(&resolver, s.xml_element(), &s, level_version, issues);
             }
         }
     }
@@ -979,6 +987,34 @@ mod tests {
     }
 
     /// The compartment rules read the written `spatialDimensions`: an absent or foreign value
+    /// The compartment and species reports sit on the offending element, not on the model, so a
+    /// reader of the issue can find which compartment or species it is about.
+    #[test]
+    fn the_compartment_and_species_reports_sit_on_their_element() {
+        let locations = |document: &str, id: &str| -> Vec<String> {
+            Sbml::read_str(document)
+                .expect("the test document is well-formed XML")
+                .validate()
+                .expect("validation runs")
+                .iter()
+                .filter(|issue| issue.rule() == id)
+                .map(|issue| issue.location())
+                .collect()
+        };
+        let compartment = l3_with_compartment("2", &compartment("1", "litre"), "");
+        let found = locations(&compartment, "20507");
+        assert!(
+            found.len() == 1 && found[0].ends_with("> compartment \"c\""),
+            "{found:?}"
+        );
+        let species = l3_with_species("2", Some("t"), "", &ud("t", &unit("second", "1")));
+        let found = locations(&species, "20608");
+        assert!(
+            found.len() == 1 && found[0].contains("> species "),
+            "{found:?}"
+        );
+    }
+
     /// makes them silent, a written `3.0` reads as `3`.
     #[test]
     fn the_compartment_rules_read_the_written_spatial_dimensions() {
