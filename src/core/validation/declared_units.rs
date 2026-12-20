@@ -9,7 +9,7 @@
 //! `20233`), the `units` attribute of a [`Compartment`] read against its
 //! `spatialDimensions` (rules `20507` to `20509`), and the `substanceUnits` attribute of a
 //! [`Species`] (rule `20608`). Every one of them is a statement about a
-//! *declared* unit - a unit string or a [`UnitDefinition`](crate::core::UnitDefinition)(crate::core::UnitDefinition) identifier
+//! *declared* unit - a unit string or a [`UnitDefinition`](crate::core::UnitDefinition) identifier
 //! - and none of them compares two formulas, which is what the `105xx` family of W7.3/W7.4 does.
 //!
 //! The checks run as the `declared-units` phase of a validation call, once per model and per model
@@ -533,7 +533,7 @@ fn level_version_matches_l2(level_version: LevelVersion) -> bool {
 /// The Level 3 check: the admitted kinds (the module documentation states the evidence).
 ///
 /// A bare value that is a predefined token the version admits must be one of the rule's bare
-/// tokens; any other value names a [`UnitDefinition`](crate::core::UnitDefinition)(crate::core::UnitDefinition), whose every
+/// tokens; any other value names a [`UnitDefinition`](crate::core::UnitDefinition), whose every
 /// `<unit>` must carry an admitted `kind`. A token the version does not admit, an identifier that
 /// names no definition, and a `kind` the structural layer reports are `Unknown` (briefs 3.4/3.5).
 fn l3_verdict(
@@ -986,7 +986,6 @@ mod tests {
         );
     }
 
-    /// The compartment rules read the written `spatialDimensions`: an absent or foreign value
     /// The compartment and species reports sit on the offending element, not on the model, so a
     /// reader of the issue can find which compartment or species it is about.
     #[test]
@@ -1015,6 +1014,7 @@ mod tests {
         );
     }
 
+    /// The compartment rules read the written `spatialDimensions`: an absent or foreign value
     /// makes them silent, a written `3.0` reads as `3`.
     #[test]
     fn the_compartment_rules_read_the_written_spatial_dimensions() {
