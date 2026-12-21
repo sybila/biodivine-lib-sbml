@@ -134,7 +134,7 @@ pub mod package_coverage {}
 ///    checked, and that page names every gap by rule id; the `consistency` and `modeling` families
 ///    join the report as the stages of the rule-coverage programme land - the SBO-branch,
 ///    unit-consistency and declared-unit families are reported - and the recorded ids name their
-///    reasons in the validation module's documentation. Every rule of the table states its
+///    reasons on the [rule coverage](crate::documentation::rule_coverage) page. Every rule of the table states its
 ///    [category](crate::RuleCategory), and a [`ValidationProfile`](crate::ValidationProfile)
 ///    filters a run by the categories and the rule ids; the decision is `D24` of the design page.
 ///  * **The content of a package this crate does not type.** The typed packages are `arrays`, `comp`,

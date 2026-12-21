@@ -119,8 +119,7 @@
 //! for them, so the exclusion holds trivially: no profile reports any of the seven until a
 //! future change implements the family.
 //!
-//! ## Recorded rules that are not emitted: the schema catch-all, the advisory exponent, the two
-//! Level 2 duplicates, and three more Level 2 adjudications
+//! ## Recorded rules that are not emitted: the schema catch-all, the advisory exponent, the two Level 2 duplicates, and three more Level 2 adjudications
 //!
 //! Seven more core ids are `#` lines, adjudicated by the Level 2 stages of the rule-coverage
 //! programme (W9.2, W9.3 and W9.4), for the reasons the comparison file's own convention asks

@@ -311,8 +311,8 @@ fn apply_rule_21102(reaction: &Reaction, issues: &mut Vec<SbmlIssue>) {
     }
 }
 
-/// The order of the subelements within a [KineticLaw] instance must be the following, where
-/// every one is optional: `math`, `listOfParameters`. The rule is stated by Level 2 Versions 2
+/// The order of the subelements within a [KineticLaw] instance must be the following:
+/// `math`, then the optional `listOfParameters`. The rule is stated by Level 2 Versions 2
 /// to 5; the Version 1 prose shows the structure but states no ordering requirement, and the
 /// suite's Version 1 document of the rule expects the report without a caveat, so the check
 /// runs at Version 1 too (the W9.1 reading of the Version 1 documents, as for the compartment
