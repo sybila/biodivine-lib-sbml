@@ -523,6 +523,9 @@ impl CompositionFacts {
     ///
     /// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of
     /// the current thread has fired.
+    // `XmlElement` keys are stable: an element hashes and compares by its document handle and node
+    // id (identity), which the document's interior mutability never changes.
+    #[allow(clippy::mutable_key_type)]
     fn report(
         mut self,
         collection: &CompCollection,

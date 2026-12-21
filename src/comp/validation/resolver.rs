@@ -57,6 +57,8 @@
 //! The resolver itself is fallible-free: it reads a document the collection walk already read and
 //! answers [`Resolution`] for every input.
 
+use std::collections::HashMap;
+
 use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of, NS_COMP};
 use crate::xml::XmlElement;
 
@@ -115,17 +117,41 @@ pub(crate) enum Resolution {
 
 /// Resolves the references of one validation call, over the collections its walk built.
 ///
-/// Built once per call, like every shared analysis (brief 3.3): it holds no state of its own
-/// beyond the reference to the collection, and it is immutable.
-#[derive(Copy, Clone)]
+/// Built once per call, like every shared analysis (brief 3.3): beyond the reference to the
+/// collection it holds two indexes of the collection's scopes, built once so that a lookup costs
+/// no scan of the scopes, and it is immutable.
 pub(crate) struct CompResolver<'a> {
     collection: &'a CompCollection,
+    /// The scope index of every model-shaped element, the first scope where one element opens two.
+    scope_of_element: HashMap<XmlElement, usize>,
+    /// The scope index of every model identifier, `None` where two scopes hold the identifier.
+    scope_of_model: HashMap<String, Option<usize>>,
 }
 
 impl<'a> CompResolver<'a> {
     /// The resolver of `collection`.
+    // `XmlElement` keys are stable: an element hashes and compares by its document handle and node
+    // id (identity), which the document's interior mutability never changes.
+    #[allow(clippy::mutable_key_type)]
     pub(crate) fn new(collection: &'a CompCollection) -> Self {
-        CompResolver { collection }
+        let mut scope_of_element = HashMap::new();
+        let mut scope_of_model: HashMap<String, Option<usize>> = HashMap::new();
+        for (index, scope) in collection.scopes.iter().enumerate() {
+            scope_of_element
+                .entry(scope.element.clone())
+                .or_insert(index);
+            if let Some(identifier) = &scope.identifier {
+                scope_of_model
+                    .entry(identifier.clone())
+                    .and_modify(|found| *found = None)
+                    .or_insert(Some(index));
+            }
+        }
+        CompResolver {
+            collection,
+            scope_of_element,
+            scope_of_model,
+        }
     }
 
     /// Resolves the whole reference chain of `pointer`, one of the six classes that point:
@@ -425,13 +451,8 @@ impl<'a> CompResolver<'a> {
     pub(crate) fn scope_of(&self, element: &XmlElement) -> Option<usize> {
         let mut current = Some(element.clone());
         while let Some(candidate) = current {
-            if let Some(index) = self
-                .collection
-                .scopes
-                .iter()
-                .position(|scope| scope.element == candidate)
-            {
-                return Some(index);
+            if let Some(index) = self.scope_of_element.get(&candidate) {
+                return Some(*index);
             }
             current = candidate.parent();
         }
@@ -458,16 +479,7 @@ impl<'a> CompResolver<'a> {
     /// `comp-20615` reports; or an identifier two models hold, which `comp-10302` reports.
     fn submodel_model_scope(&self, submodel: &XmlElement) -> Option<usize> {
         let model_ref = comp_attribute(submodel, "modelRef")?;
-        let mut found = None;
-        for (index, scope) in self.collection.scopes.iter().enumerate() {
-            if scope.identifier.as_deref() == Some(model_ref.as_str()) {
-                if found.is_some() {
-                    return None;
-                }
-                found = Some(index);
-            }
-        }
-        found
+        self.scope_of_model.get(&model_ref).copied().flatten()
     }
 }
 
