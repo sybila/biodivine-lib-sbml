@@ -1023,10 +1023,11 @@ impl Math {
     /// formulas, the constraint and the initial assignment; the `stoichiometryMath` of the content
     /// model carries no typed class in this crate and the walk does not reach it) - and compares
     /// its value (whitespace removed, as every reading of a `ci` here does) with the written
-    /// `spatialDimensions` of the model's compartments, through the helper
-    /// `core::validation::compartment::zero_dimensional_compartment_ids` shared with rule 20806. A
-    /// `ci` the model cannot place, or a compartment whose value the type check reports, states
-    /// nothing and stays silent (brief 3.4).
+    /// `spatialDimensions` of the model's compartments, through the set the model index computes
+    /// once per model (shared with rule 20806). A `ci` inside a kinetic law that names one of the
+    /// law's local parameters names the parameter, which shadows the compartment of the same
+    /// identifier, and stays silent. A `ci` the model cannot place, or a compartment whose value
+    /// the type check reports, states nothing and stays silent (brief 3.4).
     ///
     /// The formula of a [FunctionDefinition] states no reference
     /// of its own and stays out: inside a lambda every `ci` is either a `bvar` of the lambda - a
@@ -1051,21 +1052,33 @@ impl Math {
         {
             return;
         }
-        let Some(model) = crate::core::Model::for_child_element(xml_element) else {
+        if crate::core::Model::for_child_element(xml_element).is_none() {
             return;
-        };
-        let zero = crate::core::validation::compartment::zero_dimensional_compartment_ids(&model);
+        }
+        let zero = crate::validation::with_model_index_of(xml_element, |index| {
+            index.zero_dimensional_compartments().clone()
+        });
         if zero.is_empty() {
             return;
         }
+        // The local parameters of the kinetic law the formula is inside shadow the model's
+        // identifiers, as rule 10216 reads the same scope.
+        let locals: Vec<String> = KineticLaw::for_child_element(xml_element)
+            .map(|law| {
+                law.local_parameter_identifiers()
+                    .into_iter()
+                    .map(|id| id.as_str().to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
         for element in xml_element.recursive_child_elements() {
             if element.tag_name() != "ci" {
                 continue;
             }
             let name = element.interpreted_text();
-            if zero.contains(&name) {
+            if zero.contains(&name) && !locals.contains(&name) {
                 let message = format!(
-                    "The <ci> ('{name}') names a <compartment> with a spatialDimensions of 0: a \\
+                    "The <ci> ('{name}') names a <compartment> with a spatialDimensions of 0: a \
                      formula may not use a compartment with no dimensions as a quantity."
                 );
                 issues.push(SbmlIssue::new("10222", &element, &message));
@@ -1950,6 +1963,49 @@ mod zero_dimensional_tests {
         assert!(
             !rules.contains(&"10222".to_string()),
             "Level 3 states no 10222: {rules:?}"
+        );
+    }
+
+    /// Rule 10222 reads the kinetic law's scope: a local parameter named like a zero-dimensional
+    /// compartment shadows it, so a `ci` of that name in the law's formula names the parameter.
+    /// The message reads as one sentence.
+    #[test]
+    fn a_local_parameter_shadows_a_zero_dimensional_compartment() {
+        let document = |local: &str| {
+            l2(
+                "5",
+                &format!(
+                    r#"<listOfCompartments>
+                         <compartment id="c" spatialDimensions="0"/>
+                         <compartment id="d" spatialDimensions="3" size="1"/>
+                       </listOfCompartments>
+                       <listOfSpecies><species id="s" compartment="d" initialAmount="1"/></listOfSpecies>
+                       <listOfReactions><reaction id="r">
+                         <listOfReactants><speciesReference species="s"/></listOfReactants>
+                         <kineticLaw>
+                           <math xmlns="{MATH}"><apply><times/><ci>c</ci><ci>s</ci></apply></math>
+                           <listOfParameters>{local}</listOfParameters>
+                         </kineticLaw>
+                       </reaction></listOfReactions>"#
+                ),
+            )
+        };
+        let shadowed = spec_rules(&document(r#"<parameter id="c" value="1"/>"#));
+        assert!(
+            !shadowed.contains(&"10222".to_string()),
+            "the local parameter shadows the compartment: {shadowed:?}"
+        );
+        let unshadowed = document(r#"<parameter id="k" value="1"/>"#);
+        let sbml = crate::Sbml::read_str(&unshadowed).expect("well-formed");
+        let issues = sbml.validate().expect("validation runs");
+        let issue = issues
+            .iter()
+            .find(|issue| issue.rule() == "10222")
+            .expect("the compartment is named");
+        assert!(
+            !issue.message().contains('\\') && !issue.message().contains("  "),
+            "the message is one sentence: {:?}",
+            issue.message()
         );
     }
 }

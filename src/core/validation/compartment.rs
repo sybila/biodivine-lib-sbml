@@ -9,7 +9,7 @@ use crate::core::{Compartment, MetaId, Model, SId};
 use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlElement, XmlProperty, XmlWrapper};
 use crate::SbmlIssue;
 use crate::SbmlResult;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 impl SbmlValidable for Compartment {
     fn validate_object(
@@ -46,8 +46,8 @@ impl SbmlValidable for Compartment {
 /// *have* a value of 0, and the attribute's default is 3 at every Level 2 version, so only a
 /// written 0 qualifies; a value the type check reports stays invisible here (brief 3.4), like
 /// everywhere in this family.
-pub(crate) fn zero_dimensional_compartment_ids(model: &Model) -> HashSet<String> {
-    let mut ids = HashSet::new();
+pub(crate) fn zero_dimensional_compartment_ids(model: &Model) -> BTreeSet<String> {
+    let mut ids = BTreeSet::new();
     let Some(compartments) = model.compartments().get() else {
         return ids;
     };
