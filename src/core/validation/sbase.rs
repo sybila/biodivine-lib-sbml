@@ -84,10 +84,6 @@ pub(crate) fn apply_rule_10301(
     // conflict on such an object is a false positive - the corpus has 30 of them, all of the shape
     // "two unit definitions or two local parameters share an id" - so the class is checked first.
     // The class list is a property of the document's version: the Level 3 Version 1 text names nine
-    // classes and the Version 2 text names the longer list below, so a Version 1 document is
-    // checked against its own list (a conflict on a class only Version 2 names is not a 10301
-    // there).
-    // The class list is a property of the document's version: the Level 3 Version 1 text names nine
     // classes, the Version 2 text names the longer list below, and the Level 2 texts name their own
     // list (the Level 3 Version 1 list plus the two type classes), so a document is checked against
     // the list of its own version (a conflict on a class only another version names is not a 10301
