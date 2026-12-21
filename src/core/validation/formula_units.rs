@@ -27,8 +27,8 @@
 //! * `10531` to `10534` - the right-hand side of a [`RateRule`] whose
 //!   `variable` names a compartment, a species, a parameter or a species reference must be
 //!   consistent with that object's unit per the unit of time (Level 3: the written `timeUnits`,
-//!   absent nothing; Level 2: the fixed second, the Level 2 model carrying no `timeUnits`
-//!   attribute). `10534` is Level 3 only.
+//!   absent nothing; Level 2: the predefined `time` unit, second unless a unit definition
+//!   redefines it, the Level 2 model carrying no `timeUnits` attribute). `10534` is Level 3 only.
 //! * `10551` - an [`Event`](crate::core::Event) `delay` formula carries the unit of time.
 //! * `10561` to `10564` - an [`EventAssignment`] whose `variable`
 //!   names a compartment, a species, a parameter or a species reference must be consistent with
@@ -158,7 +158,8 @@
 //! compartment's size, the species' quantity, the parameter's units, and for `10534` the
 //! dimensionless stoichiometry over the time unit. The unit of time is the model's written
 //! `timeUnits` at Level 3 (absent, nothing: brief 3.4, as for `10541` and the `delay` csymbol), and
-//! the fixed second at Level 2, whose model carries no `timeUnits` attribute at any version.
+//! the predefined `time` unit at Level 2 (second, unless a unit definition named `time`
+//! redefines it), whose model carries no `timeUnits` attribute at any version.
 //!
 //! `10561` to `10564` read an [`EventAssignment`] the same way,
 //! without the time: the compartment's size, the species' quantity, the parameter's declared units,
@@ -442,9 +443,8 @@ struct ModelUnits {
     /// size inherits the model attribute and has no `spatialDimensions` default of its own).
     l2_compartments: HashMap<String, ResolvedUnit>,
     /// The Level 2 quantity of every species: its substance (the written `substanceUnits`, else
-    /// the default `substance` = mole) over the size of its compartment. The Level 2 species has
-    /// no `hasOnlySubstanceUnits` (its default is false), so it always reads as a concentration.
-    /// Empty at Level 3.
+    /// the default `substance` = mole), over the size of its compartment unless the species is
+    /// written `hasOnlySubstanceUnits="true"` (the attribute defaults to false). Empty at Level 3.
     l2_species_quantity: HashMap<String, ResolvedUnit>,
     /// The written `units` of every Level 2 parameter, with the predefined role identifiers
     /// resolved. Empty at Level 3.
@@ -648,12 +648,26 @@ impl ModelUnits {
                         continue;
                     }
                     // The substance: the written `substanceUnits`, else the default `substance`
-                    // (= mole, Table `tab:predefined`). The quantity: the substance over the size
-                    // of the species' compartment (no `hasOnlySubstanceUnits` at Level 2).
+                    // (= mole, Table `tab:predefined`). The quantity: the substance itself when
+                    // the species has only substance units, else the substance over the size of
+                    // the species' compartment (`hasOnlySubstanceUnits` defaults to false).
                     let substance = match written(&s.substance_units()) {
                         Some(value) => l2_unit(&resolver, &value),
                         None => l2_unit(&resolver, "substance"),
                     };
+                    let has_only = match XmlProperty::get_checked(&s.has_only_substance_units()) {
+                        Ok(Some(has_only)) => has_only,
+                        Ok(None) => false,
+                        Err(_) => {
+                            // The type check owns a malformed attribute.
+                            l2_species_quantity.insert(id, ResolvedUnit::Unknown);
+                            continue;
+                        }
+                    };
+                    if has_only {
+                        l2_species_quantity.insert(id, substance);
+                        continue;
+                    }
                     let size = XmlProperty::get_checked(&s.compartment())
                         .ok()
                         .flatten()
@@ -1907,9 +1921,9 @@ fn check_assignment_target(
 /// the unit of time (the module documentation, "The rate-rule and event targets"). The `variable`
 /// is read per class, as the texts state it; each report compares dimensions, the reading every
 /// suite document of the family supports. The unit of time is the model's written `timeUnits` at
-/// Level 3 (absent, nothing - brief 3.4, as for `10541`) and the fixed second at Level 2, whose
-/// model carries no `timeUnits` attribute; with it unknown, no target is established and nothing
-/// reports.
+/// Level 3 (absent, nothing - brief 3.4, as for `10541`) and the predefined `time` unit at
+/// Level 2 (second unless redefined), whose model carries no `timeUnits` attribute; with it
+/// unknown, no target is established and nothing reports.
 fn check_rate_target(
     walker: &mut Walker<'_>,
     rule: &RateRule,
@@ -1924,7 +1938,7 @@ fn check_rate_target(
     let time = if level_version.level() == 3 {
         facts.time_unit.clone()
     } else {
-        facts.resolver.resolve_unit_string("second")
+        l2_unit(&facts.resolver, "time")
     };
     let Some(time) = time.known() else {
         return;
@@ -2153,8 +2167,9 @@ fn check_event(walker: &mut Walker<'_>, event: &crate::core::Event) {
 /// `10551`: the units of a delay formula against the unit of time, the full units (the suite's
 /// fail documents mismatch in the factor alone). The unit of time is the model's written
 /// `timeUnits` at Level 3 (absent, nothing - brief 3.4); at Level 2 Version 2 the event's own
-/// `timeUnits` attribute (the schema carries it until Version 3), and otherwise the fixed second -
-/// the Level 2 model carries no `timeUnits` attribute at any version.
+/// `timeUnits` attribute (the schema carries it until Version 3), and otherwise the predefined
+/// `time` unit (second unless a unit definition redefines it) - the Level 2 model carries no
+/// `timeUnits` attribute at any version.
 fn check_10551(
     walker: &mut Walker<'_>,
     delay_element: &XmlElement,
@@ -2165,9 +2180,9 @@ fn check_10551(
     let time = match level_version {
         LevelVersion::L2V2 => match event.xml_element().get_attribute("timeUnits") {
             Some(value) => l2_unit(&walker.facts.resolver, &value),
-            None => walker.facts.resolver.resolve_unit_string("second"),
+            None => l2_unit(&walker.facts.resolver, "time"),
         },
-        level if level.level() == 2 => walker.facts.resolver.resolve_unit_string("second"),
+        level if level.level() == 2 => l2_unit(&walker.facts.resolver, "time"),
         _ => walker.facts.time_unit.clone(),
     };
     if let (Some(actual), Some(expected)) = (units.known(), time.known()) {
@@ -3541,7 +3556,7 @@ mod tests {
         );
     }
 
-    /// The Level 2 delay compares the full units against the fixed second: minutes (factor 60)
+    /// The Level 2 delay compares the full units against the predefined second: minutes (factor 60)
     /// reports where seconds report nothing (the suite's Level 2 fail documents pin the factor).
     #[test]
     fn the_level_2_delay_compares_the_full_units() {
@@ -3570,8 +3585,8 @@ mod tests {
     }
 
     /// The Level 2 event assignment over a species reads its quantity: the substance over the
-    /// compartment's size (the Level 2 species has no `hasOnlySubstanceUnits`, so it reads as a
-    /// concentration), and the default `substance` is mole.
+    /// compartment's size (`hasOnlySubstanceUnits` defaults to false, a concentration), and the
+    /// default `substance` is mole.
     #[test]
     fn the_level_2_event_assignment_reads_the_species_quantity() {
         let document = |num: &str| {
@@ -3594,6 +3609,87 @@ mod tests {
         assert!(
             !reports(&passing, "10562"),
             "mole per litre is the quantity: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// A Level 2 species written `hasOnlySubstanceUnits="true"` has its substance as its quantity:
+    /// an event assignment of moles to it reports nothing, and one of moles per litre reports.
+    #[test]
+    fn the_level_2_substance_only_species_reads_its_substance() {
+        let document = |math: &str| {
+            event_l2(
+                "4",
+                &format!(
+                    r#"<listOfEventAssignments><eventAssignment variable="s1"><math xmlns="http://www.w3.org/1998/Math/MathML">{math}</math></eventAssignment></listOfEventAssignments>"#
+                ),
+                r#"<parameter id="p" value="1" units="mole"/>
+                   <parameter id="litre" value="1" units="litre"/>"#,
+            )
+            .replace(
+                r#"substanceUnits="mole"/>"#,
+                r#"substanceUnits="mole" hasOnlySubstanceUnits="true"/>"#,
+            )
+        };
+        let passing = document("<ci> p </ci>");
+        assert!(
+            !reports(&passing, "10562"),
+            "moles are the quantity of a substance-only species: {:?}",
+            rule_ids(&passing)
+        );
+        let breaking = document("<apply><divide/><ci> p </ci><ci> litre </ci></apply>");
+        assert!(
+            reports(&breaking, "10562"),
+            "moles per litre are not the quantity of a substance-only species: {:?}",
+            rule_ids(&breaking)
+        );
+    }
+
+    /// A Level 2 model may redefine the predefined `time` unit: the delay and the rate rule are
+    /// then compared against that definition (here minutes), not against the second.
+    #[test]
+    fn the_level_2_time_unit_follows_its_redefinition() {
+        let minutes = r#"<listOfUnitDefinitions><unitDefinition id="time"><listOfUnits><unit kind="second" exponent="1" scale="0" multiplier="60"/></listOfUnits></unitDefinition></listOfUnitDefinitions><listOfCompartments>"#;
+        let with_delay = |delay_units: &str| {
+            event_l2(
+                "4",
+                r#"<delay><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></delay>
+                   <listOfEventAssignments><eventAssignment variable="q"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> q </ci></math></eventAssignment></listOfEventAssignments>"#,
+                &format!(r#"<parameter id="p" value="1" units="{delay_units}"/>"#),
+            )
+            .replace("<listOfCompartments>", minutes)
+        };
+        let passing = with_delay("time");
+        assert!(
+            !reports(&passing, "10551"),
+            "a delay in the redefined time unit reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+        let breaking = with_delay("second");
+        assert!(
+            reports(&breaking, "10551"),
+            "a delay in seconds is not the redefined minute: {:?}",
+            rule_ids(&breaking)
+        );
+
+        let rate = |time_units: &str| {
+            l2(
+                "4",
+                &format!(
+                    r#"<listOfCompartments><compartment id="c" units="litre" constant="false"/></listOfCompartments>
+                       <listOfParameters>
+                         <parameter id="v" value="1" units="litre"/>
+                         <parameter id="t" value="1" units="{time_units}"/>
+                       </listOfParameters>
+                       <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> v </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#
+                ),
+            )
+            .replace("<listOfCompartments>", minutes)
+        };
+        let passing = rate("time");
+        assert!(
+            !reports(&passing, "10531"),
+            "litre per redefined time unit reports nothing: {:?}",
             rule_ids(&passing)
         );
     }
