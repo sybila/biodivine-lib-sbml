@@ -503,9 +503,13 @@ impl ModelUnits {
                     };
                     parameters.insert(id.clone(), units);
                 }
-                // The constant value for the exponent folding: written `constant="true"` and a
-                // value that reads as an exact rational.
-                if written_bool(&parameter.constant()) == Some(true) {
+                // The constant value for the exponent folding: a constant parameter with a value
+                // that reads as an exact rational. Level 2 makes `constant` optional with the
+                // default `true`; Level 3 requires it. `value` has no default in either level, so
+                // a parameter that does not write one has no value to fold.
+                let constant =
+                    written_bool(&parameter.constant()).unwrap_or(level_version.level() == 2);
+                if constant {
                     if let Some(text) = parameter.xml_element().get_attribute("value") {
                         if let Some(value) = parse_decimal_rational(&text) {
                             constant_values.entry(id.clone()).or_insert(value);
@@ -2234,6 +2238,33 @@ mod tests {
             ),
         );
         assert!(!reports(&document, "10501"), "{:?}", rule_ids(&document));
+    }
+
+    /// A Level 2 parameter that does not write `constant` is constant by the schema default, so
+    /// its value is a constant exponent: `power(metre, n)` with `n` written `value="2"` is the
+    /// integer case, not the non-constant one.
+    #[test]
+    fn a_level_2_parameter_is_constant_by_default() {
+        let document = l2(
+            "4",
+            r#"<listOfParameters>
+                 <parameter id="p" value="1" units="metre" constant="false"/>
+                 <parameter id="n" value="2"/>
+               </listOfParameters>
+               <listOfRules>
+                 <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                   <apply><power/><ci> p </ci><ci> n </ci></apply>
+                 </math></algebraicRule>
+               </listOfRules>"#,
+        );
+        assert!(!reports(&document, "10501"), "{:?}", rule_ids(&document));
+        // The same parameter written non-constant is the non-constant case, which a metre base
+        // breaks.
+        let variable = document.replace(
+            r#"<parameter id="n" value="2"/>"#,
+            r#"<parameter id="n" value="2" constant="false"/>"#,
+        );
+        assert!(reports(&variable, "10501"), "{:?}", rule_ids(&variable));
     }
 
     /// An exponent whose exact value overflows the rationals the walk folds - a rational `cn`
