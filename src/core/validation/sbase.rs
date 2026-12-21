@@ -626,9 +626,11 @@ pub(crate) fn apply_rule_10804(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) 
         children.len() != 1
     } else {
         // The third form: content permitted within a body.
+        // A document-structure name outside the XHTML namespace is rule 10801's report (the
+        // namespace of a known name) and stays silent here, as the documentation above states.
         children.iter().any(|element| {
             let name = element.tag_name();
-            NOTES_BODY_FORBIDDEN.contains(&name.as_str())
+            (NOTES_BODY_FORBIDDEN.contains(&name.as_str()) && element.namespace_url() == URL_HTML)
                 || !XHTML_ELEMENT_NAMES.contains(&name.as_str())
         })
     };
@@ -1107,6 +1109,14 @@ mod annotation_and_notes_tests {
                 spec_rules(&structure),
                 vec!["10804".to_string()],
                 "L2V{version}: a top-level title reports only 10804"
+            );
+            // The same name outside the XHTML namespace: the namespace is rule 10801's report,
+            // and this rule stays silent on it.
+            let bare_structure = l2(version, "<notes><title>t</title></notes>");
+            let rules = spec_rules(&bare_structure);
+            assert!(
+                rules.contains(&"10801".to_string()) && !rules.contains(&"10804".to_string()),
+                "L2V{version}: a bare title is 10801's alone: {rules:?}"
             );
             // The three forms, whole: silent.
             for content in [
