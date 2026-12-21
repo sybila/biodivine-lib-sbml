@@ -21,6 +21,15 @@
 //! module stays silent on it too; at Level 2 the rule itself reports it, because the Level 2 texts
 //! state the admitted values closed (the Level 2 paragraph below).
 //!
+//! One further rule of the unit family lives in this module: `20412`, the removed predefined unit
+//! `Celsius` (Level 2 Version 2 alone). It is a statement about the *names* a unit-bearing
+//! attribute may carry rather than about what they may name, and it runs as its own `removed-units`
+//! phase - the declared-units phase carries only Modeling-category rules, and a Validation-category
+//! rule must not change when the work-skipping of the profile skips that phase (the pinning test
+//! of `validation::profile` states the contract). [`check_celsius_references`] carries the
+//! adjudications: the three attributes it reads, the two spellings, and the versions whose text
+//! states no rule of this number.
+//!
 //! # The two mechanisms, and why each rule has its own
 //!
 //! The specification words the ten rules the same way - the value "should be either the units X,
@@ -109,7 +118,9 @@
 //! the rule table carries one severity per id - so the messages do not branch on level.
 
 use crate::cancellation::CancellationCheck;
-use crate::constants::version::{document_level_version_or_base, LevelVersion};
+use crate::constants::version::{
+    document_level_version, document_level_version_or_base, LevelVersion,
+};
 use crate::core::sbase::SId;
 use crate::core::validation::units::{
     read_attribute, CanonicalUnit, Read, ResolvedUnit, UnitResolver, EXPONENT_ABSOLUTE_TOLERANCE,
@@ -388,6 +399,124 @@ pub(crate) fn check_declared_units(
         }
     }
     Ok(())
+}
+
+/// ### Rule 20412
+/// The predefined unit `Celsius`, previously available in SBML Level 1 and Level 2 Version 1, was
+/// removed as of Level 2 Version 2, and the Version 2 text requires that "any references to the
+/// previously predefined unit `Celsius` must be removed". The rule is stated by the Version 2 text
+/// alone - the Version 3 to 5 rule files state "Rule does not apply in SBML thisLV" - so the check
+/// runs at Version 2 only, and the reference implementation's reports of the shape at Versions 3 to
+/// 5 (it keeps the check alive; no suite document pins either side) are a divergence the text
+/// decides against.
+///
+/// The three unit-bearing attributes of the Level 2 object model are the references the rule can
+/// reach: the `units` attribute of a [Parameter](crate::core::Parameter) and of a
+/// [Compartment], and the `substanceUnits` attribute of a
+/// [Species] - the same three the Level 2 text of rule `10313` names. A `<parameter>` of a kinetic
+/// law's `listOfParameters` is a [Parameter](crate::core::Parameter) of the Level 2 specification
+/// too, and rule `20701` leaves its `Celsius` to this rule, so the check reads those as well. The
+/// reference implementation reports the shape on the parameter alone (it answers a compartment or
+/// species reference under `20509`/`20608` instead); the text's "any references" is wider, and no
+/// suite document distinguishes the two scopes, so the check states the text.
+///
+/// Both spellings report: the Version 1 specification's value space holds `Celsius`, and the
+/// suite's own Level 1 and Version 1 documents of the rule carry the lowercase `celsius` spelling
+/// in the wild, which the reference implementation reports too. At Version 2 the lowercase
+/// spelling is not a unit the version knows either, so the rule that reports it would otherwise
+/// be `20701`/`10313` - and at Version 3 and 4 it is: the check there reports the token as an
+/// unknown unit under those rules (the reference implementation answers `20412`, a divergence the
+/// text decides against, as above). At Version 1 both spellings are legal units, and the suite's
+/// Version 1 pass document of the rule directory carries the lowercase one.
+///
+/// A [UnitDefinition](crate::core::UnitDefinition) *named* `Celsius` is not a reference and stays
+/// silent: from Version 2 on the name is no longer predefined, so the definition is an ordinary
+/// user definition (rule `20401` does not name it - the Level 2 base-unit table holds no
+/// `Celsius` - and the reference implementation stays silent on the shape too).
+pub(crate) fn check_celsius_references(model: &Model, issues: &mut Vec<SbmlIssue>) {
+    // The rule is stated by the Version 2 text alone (the function documentation names the
+    // evidence), so the check is silent at every other level and version.
+    let Some(level_version) = document_level_version(model.xml_element()) else {
+        return;
+    };
+    if level_version != LevelVersion::L2V2 {
+        return;
+    }
+    let celsius = |value: &SId| matches!(value.as_str(), "Celsius" | "celsius");
+    if let Some(parameters) = model.parameters().get() {
+        for parameter in parameters.iter() {
+            if let Some(value) = written_unit_value(&parameter.units()) {
+                if celsius(&value) {
+                    let message = format!(
+                        "The value of the 'units' attribute on the <parameter> ('{value}') refers \
+                         to 'Celsius', a predefined unit removed as of SBML Level 2 Version 2: \
+                         the reference must be replaced by a unit definition that converts \
+                         between Celsius and kelvin.",
+                        value = value.as_str()
+                    );
+                    issues.push(SbmlIssue::new("20412", parameter.xml_element(), &message));
+                }
+            }
+        }
+    }
+    if let Some(compartments) = model.compartments().get() {
+        for compartment in compartments.iter() {
+            if let Some(value) = written_unit_value(&compartment.units()) {
+                if celsius(&value) {
+                    let message = format!(
+                        "The value of the 'units' attribute on the <compartment> ('{value}') refers \
+                         to 'Celsius', a predefined unit removed as of SBML Level 2 Version 2: \
+                         the reference must be replaced by a unit definition that converts \
+                         between Celsius and kelvin.",
+                        value = value.as_str()
+                    );
+                    issues.push(SbmlIssue::new("20412", compartment.xml_element(), &message));
+                }
+            }
+        }
+    }
+    if let Some(species) = model.species().get() {
+        for s in species.iter() {
+            if let Some(value) = written_unit_value(&s.substance_units()) {
+                if celsius(&value) {
+                    let message = format!(
+                        "The value of the 'substanceUnits' attribute on the <species> ('{value}') refers \
+                         to 'Celsius', a predefined unit removed as of SBML Level 2 Version 2: \
+                         the reference must be replaced by a unit definition that converts \
+                         between Celsius and kelvin.",
+                        value = value.as_str()
+                    );
+                    issues.push(SbmlIssue::new("20412", s.xml_element(), &message));
+                }
+            }
+        }
+    }
+    // The parameters of the kinetic laws: Level 2 `Parameter` objects of their own scope.
+    if let Some(reactions) = model.reactions().get() {
+        for reaction in reactions.iter() {
+            let Some(law) = reaction.kinetic_law().get() else {
+                continue;
+            };
+            for element in law.local_parameter_elements() {
+                let Some(value) = element
+                    .get_attribute("units")
+                    .and_then(|value| SId::try_from(value.as_str()).ok())
+                else {
+                    continue;
+                };
+                if celsius(&value) {
+                    let message = format!(
+                        "The value of the 'units' attribute on the <parameter> ('{value}') of a \
+                         <kineticLaw> refers to 'Celsius', a predefined unit removed as of SBML \
+                         Level 2 Version 2: the reference must be replaced by a unit definition \
+                         that converts between Celsius and kelvin.",
+                        value = value.as_str()
+                    );
+                    issues.push(SbmlIssue::new("20412", &element, &message));
+                }
+            }
+        }
+    }
 }
 
 /// Whether the rule texts of `20507` to `20509` and `20608` state the rule for the version.
@@ -1482,5 +1611,80 @@ mod tests {
             skip_spy::skipped()
         );
         skip_spy::reset();
+    }
+
+    /// ### Rule 20412
+    /// The removed predefined unit `Celsius`: a reference to it in one of the three unit-bearing
+    /// attributes reports `20412` at Version 2 alone. Version 1 admits both spellings (the suite's
+    /// Version 1 pass document carries the lowercase one); Versions 3 to 5 state no rule of this
+    /// number, and the reference there is an ordinary unknown token (`20701` at Versions 3 and 4,
+    /// `10313` at Version 5); a definition *named* Celsius is not a reference.
+    #[test]
+    fn the_removed_celsius_unit_reports_20412_at_version_2_only() {
+        let parameter_doc = |version: &str, units: &str| {
+            l2(
+                version,
+                &format!(
+                    r#"<listOfParameters><parameter id="p" units="{units}" value="1"/></listOfParameters>"#
+                ),
+            )
+        };
+        // Version 2: both spellings report, on the attribute's element.
+        for units in ["Celsius", "celsius"] {
+            assert!(
+                reports(&parameter_doc("2", units), "20412"),
+                "version 2: the parameter reference '{units}' reports 20412"
+            );
+        }
+        // Version 1: both spellings are legal units there.
+        for units in ["Celsius", "celsius"] {
+            assert!(
+                !reports(&parameter_doc("1", units), "20412")
+                    && !reports(&parameter_doc("1", units), "20701"),
+                "version 1: '{units}' is a legal unit and reports nothing"
+            );
+        }
+        // Versions 3 to 5 state no rule of this number: the reference is an unknown token under
+        // the version's unit-reference rule instead.
+        for version in ["3", "4"] {
+            let document = parameter_doc(version, "Celsius");
+            assert!(
+                !reports(&document, "20412") && reports(&document, "20701"),
+                "version {version}: 20701 reports the unknown token, not 20412"
+            );
+        }
+        let document = parameter_doc("5", "Celsius");
+        assert!(
+            !reports(&document, "20412") && reports(&document, "10313"),
+            "version 5: 10313 owns the shape at Version 5"
+        );
+        // The other two unit-bearing attributes report at Version 2 as well (the text's "any
+        // references"), and a definition named Celsius is not a reference.
+        let compartment = l2(
+            "2",
+            r#"<listOfCompartments><compartment id="c" units="Celsius"/></listOfCompartments>"#,
+        );
+        assert!(
+            reports(&compartment, "20412"),
+            "the compartment reference reports"
+        );
+        let species = l2(
+            "2",
+            r#"<listOfCompartments><compartment id="c"/></listOfCompartments>
+               <listOfSpecies><species id="s" compartment="c" substanceUnits="Celsius" initialConcentration="1"/></listOfSpecies>"#,
+        );
+        assert!(
+            reports(&species, "20412"),
+            "the substanceUnits reference reports"
+        );
+        let definition = l2(
+            "2",
+            r#"<listOfUnitDefinitions><unitDefinition id="Celsius"><listOfUnits><unit kind="kelvin"/></listOfUnits></unitDefinition></listOfUnitDefinitions>
+               <listOfParameters><parameter id="p" units="kelvin" value="1"/></listOfParameters>"#,
+        );
+        assert!(
+            !reports(&definition, "20412"),
+            "a definition named Celsius is not a reference to the removed unit"
+        );
     }
 }

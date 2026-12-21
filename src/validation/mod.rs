@@ -116,10 +116,10 @@
 //! for them, so the exclusion holds trivially: no profile reports any of the seven until a
 //! future change implements the family.
 //!
-//! ## Recorded rules that are not emitted: the schema catch-all and the advisory exponent
+//! ## Recorded rules that are not emitted: the schema catch-all, the advisory exponent, and the two Level 2 duplicates
 //!
-//! Two more core ids are `#` lines, adjudicated by the Level 2 stage of the rule-coverage
-//! programme (W9.2), for the reasons the comparison file's own convention asks for:
+//! Four more core ids are `#` lines, adjudicated by the Level 2 stages of the rule-coverage
+//! programme (W9.2 and W9.3), for the reasons the comparison file's own convention asks for:
 //!
 //!  * **`10103`** - "An SBML XML document must conform to the XML Schema for the corresponding
 //!    SBML Level, Version and Release" (Level 2 Versions 3 to 5; the Level 3 specifications
@@ -149,6 +149,29 @@
 //!    the reference implementation agree on - the W7.3 adjudication). A check would have to
 //!    invent its trigger and its severity, and a false report is worse than a missed one
 //!    (brief 3.4).
+//!  * **`20905`** - "A given identifier cannot appear as the value of more than one `variable`
+//!    field across the combined set of AssignmentRules and RateRules in a model" (Level 2
+//!    Version 2; the Version 3 to 5 texts removed the rule "because it was effectively a
+//!    duplicate of 10304"). The requirement is stated under the number `10304` at every level
+//!    and version - the rule table carries `10304` and its check runs at Level 2 as well - and
+//!    the suite's own Level 2 Version 2 documents of the duplicate shape
+//!    (`10304-fail-01-02-sev2-l2v2` and its siblings) expect `10304` for exactly this fault,
+//!    which the library reports and matches. Emitting `20905` beside `10304` would report one
+//!    fault under two ids (brief 3.5) and add an unexpected report to those documents.
+//!  * **`21112`** - "The value of a SpeciesReference's `species` field must not be the
+//!    identifier of a Species having both a `constant` field value of `true` and a
+//!    `boundaryCondition` field value of `false`" (Level 2 Version 2; the Version 3 to 5 texts
+//!    removed the rule "because it was effectively a duplicate of 20611"). The requirement is
+//!    stated under the number `20611` at every Level 2 version - the Version 2 and Version 5
+//!    texts of `20611` are the same sentence scoped to the reactants and the products - the
+//!    library's `20611` check runs at Level 2 (the suite's Level 2 documents of `20611` expect
+//!    the report and the library matches them), and the reference implementation answers the
+//!    duplicate shape under `20611` too (the W9.3 oracle probe: a reactant reference to a
+//!    constant non-boundary species at Level 2 Version 2 draws `20611`). The Level 2 modifier
+//!    list carries `modifierSpeciesReference` elements from Version 2 on (the Version 2 schema
+//!    and the suite's documents), so "a SpeciesReference" is the reactant and product
+//!    references - exactly the scope of `20611`. Emitting `21112` beside `20611` would report
+//!    one fault under two ids.
 //!
 //! # Examples
 //!

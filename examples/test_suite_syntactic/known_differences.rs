@@ -1245,4 +1245,28 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "20506/20506-fail-01-05-sev2-l2v5.xml",
         ],
     },
+    //  W9.3, the Constraint and the Reaction rules: the Version 2 documents of the two rules
+    //  whose Version 2 text states no requirement for the shape they carry (21006 states the
+    //  three forms for the notes alone at Version 2; 21102's Version 1 prose states no ordering
+    //  requirement). The reasons carry the adjudications; the checks' documentation records
+    //  them at the checks.
+    KnownDifferenceGroup {
+        rule: "21006",
+        direction: DifferenceDirection::Missed,
+        reason: "The Version 2 specification states the three general forms for the content of `<notes>` but states no rule of this number for the `message` element (its class definition constrains the message content to the XHTML namespace - rule 21003, which the library reports at Version 2 - but not its form); the numbered rule and the prose stating the forms for the message come with Version 3, and the library follows the text and stays silent at Version 2. The reference implementation reports the shape at Version 2 (no suite document pins either side beyond this one).",
+        documents: &["21006/21006-fail-01-01-sev2-l2v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "21102",
+        direction: DifferenceDirection::Missed,
+        reason: "The Level 2 Version 1 specification shows the Reaction structure in its figure but states no ordering requirement for its subelements (the numbered rule is stated from Version 2 on - the suite's Version 1 documents cite 'L2V2 Section 4.13' in their own comments), and the library follows the text and stays silent at Version 1, as for the model order rule 20202.",
+        documents: &[
+            "21102/21102-fail-01-01-sev2-l2v1.xml",
+            "21102/21102-fail-01-02-sev2-l2v1.xml",
+            "21102/21102-fail-02-01-sev2-l2v1.xml",
+            "21102/21102-fail-02-03-sev2-l2v1.xml",
+            "21102/21102-fail-03-01-sev2-l2v1.xml",
+            "21102/21102-fail-03-04-sev2-l2v1.xml",
+        ],
+    },
 ];

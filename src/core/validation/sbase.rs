@@ -453,6 +453,22 @@ const XHTML_ELEMENT_NAMES: &[&str] = &[
     "var",
 ];
 
+/// The top-level child elements of `container` whose resolved namespace is not the XHTML one
+/// while their name is one the XHTML vocabulary holds - the candidates rule `10801` reports for
+/// `<notes>` and rule `21003` reports for the `<message>` of a Constraint. The version gate and
+/// the report belong to the caller: the two rules are stated by different specifications, and
+/// the check of each keeps its own (the documentation of `10801` below names the evidence).
+pub(crate) fn xhtml_namespace_offenders(container: &XmlElement) -> Vec<XmlElement> {
+    container
+        .child_elements()
+        .into_iter()
+        .filter(|element| {
+            element.namespace_url() != crate::constants::namespaces::URL_HTML
+                && XHTML_ELEMENT_NAMES.contains(&element.tag_name().as_str())
+        })
+        .collect()
+}
+
 /// ### Rule 10801
 /// The contents of a Notes object must be explicitly placed in the XHTML XML namespace. The rule
 /// is stated by the Level 2 prose from Version 2 on (the Version 2 specification's component
@@ -506,17 +522,13 @@ pub(crate) fn apply_rule_10801(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) 
     ) {
         return;
     }
-    for element in notes.child_elements() {
-        let is_xhtml_namespace = element.namespace_url() == crate::constants::namespaces::URL_HTML;
-        let is_xhtml_element = XHTML_ELEMENT_NAMES.contains(&element.tag_name().as_str());
-        if !is_xhtml_namespace && is_xhtml_element {
-            let message = format!(
-                "The element '{}' of the <notes> is not in the XHTML XML namespace: the contents \
-                 of a Notes object must be explicitly placed in it.",
-                element.full_name()
-            );
-            issues.push(SbmlIssue::new("10801", &element, message));
-        }
+    for element in xhtml_namespace_offenders(notes) {
+        let message = format!(
+            "The element '{}' of the <notes> is not in the XHTML XML namespace: the contents \
+             of a Notes object must be explicitly placed in it.",
+            element.full_name()
+        );
+        issues.push(SbmlIssue::new("10801", &element, message));
     }
 }
 
@@ -571,7 +583,6 @@ const NOTES_BODY_FORBIDDEN: &[&str] =
 /// supports the silence; no suite document carries the shape either way). The report sits on the
 /// `<notes>` element, one per notes element whose content takes none of the three forms.
 pub(crate) fn apply_rule_10804(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    use crate::constants::namespaces::URL_HTML;
     use crate::constants::version::{document_level_version, LevelVersion};
     let Some(version) = document_level_version(notes) else {
         return;
@@ -583,10 +594,25 @@ pub(crate) fn apply_rule_10804(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) 
     if children.is_empty() {
         return;
     }
+    if xhtml_form_violation(&children) {
+        let message = "The XHTML content of the <notes> takes none of the three general forms the \
+             rule states: a complete XHTML document beginning with the html element, the body \
+             portion of a document, or XHTML content that is permitted within a body element."
+            .to_string();
+        issues.push(SbmlIssue::new("10804", notes, message));
+    }
+}
+
+/// Whether `children` - the top-level child elements of a `<notes>` or of a `<message>`
+/// container - take none of the three general forms the rule text states. This is the body of
+/// rule `10804`, shared with rule `21006`, which states the same three forms for the message of
+/// a Constraint; the documentation of rule `10804` above carries the evidence for each form.
+pub(crate) fn xhtml_form_violation(children: &[XmlElement]) -> bool {
+    use crate::constants::namespaces::URL_HTML;
     let in_xhtml = |element: &XmlElement, name: &str| {
         element.tag_name() == name && element.namespace_url() == URL_HTML
     };
-    let violation = if let Some(position) = children.iter().position(|it| in_xhtml(it, "html")) {
+    if let Some(position) = children.iter().position(|it| in_xhtml(it, "html")) {
         // The first form: a complete XHTML document, alone in the notes. Its structure is the
         // one the XHTML vocabulary gives a complete document: a `head` part followed by a `body`
         // part, no element beside them, and the `head` carrying its `title` (the suite's
@@ -633,13 +659,6 @@ pub(crate) fn apply_rule_10804(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) 
             (NOTES_BODY_FORBIDDEN.contains(&name.as_str()) && element.namespace_url() == URL_HTML)
                 || !XHTML_ELEMENT_NAMES.contains(&name.as_str())
         })
-    };
-    if violation {
-        let message = "The XHTML content of the <notes> takes none of the three general forms the \
-             rule states: a complete XHTML document beginning with the html element, the body \
-             portion of a document, or XHTML content that is permitted within a body element."
-            .to_string();
-        issues.push(SbmlIssue::new("10804", notes, message));
     }
 }
 

@@ -317,6 +317,12 @@ impl ModelIndex {
         self.sids.contains(name)
     }
 
+    /// Whether `name` is the identifier of one of the model's `<unitDefinition>` elements (base
+    /// units excluded: the caller decides which base units its level admits).
+    pub(crate) fn contains_unit_definition(&self, name: &str) -> bool {
+        self.unit_definitions.contains(name)
+    }
+
     /// Whether `name` is the `metaid` of an object of the model.
     pub(crate) fn contains_meta_id(&self, name: &str) -> bool {
         self.meta_ids.contains(name)
