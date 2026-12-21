@@ -424,6 +424,18 @@ impl ModelUnits {
         }
 
         let model_conversion = written(&model.conversion_factor());
+        // The written `units` of every parameter by id (the first parameter of an id wins), read
+        // once so that the conversion factor of each species is a lookup, not a scan.
+        let mut parameter_units: HashMap<String, Option<String>> = HashMap::new();
+        if let Some(list) = model.parameters().get() {
+            for parameter in list.iter() {
+                if let Ok(Some(id)) = XmlProperty::get_checked(&parameter.id()) {
+                    parameter_units
+                        .entry(id.to_string())
+                        .or_insert_with(|| written_of(&parameter.units()));
+                }
+            }
+        }
         let mut species = HashMap::new();
         if let Some(list) = model.species().get() {
             for s in list.iter() {
@@ -463,7 +475,8 @@ impl ModelUnits {
                         _ => ResolvedUnit::Unknown,
                     }
                 };
-                let conversion = conversion_factor_units(&resolver, model, &s, &model_conversion);
+                let conversion =
+                    conversion_factor_units(&resolver, &parameter_units, &s, &model_conversion);
                 species.insert(
                     id,
                     SpeciesUnits {
@@ -679,28 +692,15 @@ fn written_of(property: &OptionalSbmlProperty<'_, SId>) -> Option<String> {
 /// oracle `h1`/`h2`/`h4` silent, `h5`/`h7`/`h8` reported once a factor is declared).
 fn conversion_factor_units(
     resolver: &UnitResolver,
-    model: &Model,
+    parameter_units: &HashMap<String, Option<String>>,
     s: &Species,
     model_conversion: &Option<String>,
 ) -> Option<ResolvedUnit> {
     let name = written_of(&s.conversion_factor()).or_else(|| model_conversion.clone())?;
-    let mut found = None;
-    if let Some(list) = model.parameters().get() {
-        for parameter in list.iter() {
-            if let Ok(Some(id)) = XmlProperty::get_checked(&parameter.id()) {
-                if id.as_str() == name {
-                    found = Some(parameter);
-                    break;
-                }
-            }
-        }
-    }
-    let Some(parameter) = found else {
-        return Some(ResolvedUnit::Unknown);
-    };
-    match written_of(&parameter.units()) {
-        Some(units) => Some(resolver.resolve_unit_string(&units)),
-        None => Some(ResolvedUnit::Unknown),
+    match parameter_units.get(&name) {
+        Some(Some(units)) => Some(resolver.resolve_unit_string(units)),
+        // A parameter without written units, or a name that is no parameter of the model.
+        _ => Some(ResolvedUnit::Unknown),
     }
 }
 
@@ -1306,11 +1306,19 @@ impl Walker<'_> {
                 let mut exact = true;
                 let mut folded: Vec<(i128, i128)> = Vec::new();
                 for arg in &args {
-                    match self.fold_exponent(arg, scope, depth + 1) {
-                        // An exponent that carries declared units is not a pure number.
-                        Exponent::Constant(rational, unit) => match unit {
-                            None => folded.push(rational),
-                            Some(_) => return Exponent::NotConstant,
+                    // Arithmetic nesting does not consume the assignment-chain budget: only a hop
+                    // through an assignment rule does.
+                    match self.fold_exponent(arg, scope, depth) {
+                        // An exponent that carries declared units is not a pure number. A
+                        // literal without `sbml:units` resolves to Unknown, and one declared
+                        // dimensionless is a pure number too; both fold.
+                        Exponent::Constant(rational, unit) => match unit
+                            .as_ref()
+                            .map(|it| it.known())
+                        {
+                            None | Some(None) => folded.push(rational),
+                            Some(Some(unit)) if unit.is_dimensionless() => folded.push(rational),
+                            Some(Some(_)) => return Exponent::NotConstant,
                         },
                         Exponent::Inexact => {
                             exact = false;
@@ -1385,10 +1393,13 @@ impl Walker<'_> {
                     }
                     // The condition: Boolean or dimensionless, at Version 2.
                     self.check_piece_condition(element, &children[1], scope);
+                    // Every value is walked, so the checks inside it run; only a value that is
+                    // not Boolean takes part in the comparison of the branches.
+                    let unit = self.unit_of(&children[0], scope);
                     if crate::core::validation::formula_type::type_of_element(&children[0])
                         != crate::core::validation::formula_type::FormulaType::Boolean
                     {
-                        values.push(self.unit_of(&children[0], scope));
+                        values.push(unit);
                     }
                 }
                 "otherwise" => {
@@ -1396,10 +1407,13 @@ impl Walker<'_> {
                     if children.is_empty() {
                         return ResolvedUnit::Unknown;
                     }
+                    // Every value is walked, so the checks inside it run; only a value that is
+                    // not Boolean takes part in the comparison of the branches.
+                    let unit = self.unit_of(&children[0], scope);
                     if crate::core::validation::formula_type::type_of_element(&children[0])
                         != crate::core::validation::formula_type::FormulaType::Boolean
                     {
-                        values.push(self.unit_of(&children[0], scope));
+                        values.push(unit);
                     }
                 }
                 _ => {}
@@ -1440,6 +1454,10 @@ impl Walker<'_> {
         condition: &XmlElement,
         scope: &Scope<'_>,
     ) {
+        // The condition is a formula like any other: it is walked first, so that the checks
+        // inside it run whatever the version and whatever its type. Only the recommendation on
+        // the condition itself is gated.
+        let units = self.unit_of(condition, scope);
         if self.facts.level_version != LevelVersion::L3V2 {
             return;
         }
@@ -1448,7 +1466,6 @@ impl Walker<'_> {
         {
             return;
         }
-        let units = self.unit_of(condition, scope);
         let ok = matches!(units.known(), Some(unit) if unit.is_dimensionless());
         if !ok {
             let message =
@@ -2163,6 +2180,60 @@ mod tests {
         assert_eq!(rule_ids(&power), vec!["10501".to_string()]);
         let root = document(&format!("<apply><root/>{mismatch}</apply>"));
         assert_eq!(rule_ids(&root), vec!["10501".to_string()]);
+    }
+
+    /// The condition of a piece is walked in every version and whatever its type, so a mismatch
+    /// nested inside a Boolean condition is reported; only the recommendation on the condition
+    /// itself is limited to Level 3 Version 2.
+    #[test]
+    fn a_mismatch_inside_a_piece_condition_is_reported_in_every_version() {
+        for version in ["1", "2"] {
+            let document = l3(
+                version,
+                r#"timeUnits="second""#,
+                r#"<listOfParameters>
+                     <parameter id="a" value="1" units="metre" constant="false"/>
+                     <parameter id="b" value="1" units="litre" constant="false"/>
+                     <parameter id="p" value="1" units="metre" constant="false"/>
+                   </listOfParameters>
+                   <listOfRules>
+                     <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <piecewise>
+                         <piece><ci> p </ci><apply><gt/><apply><plus/><ci> a </ci><ci> b </ci></apply><cn sbml:units="metre" xmlns:sbml="http://www.sbml.org/sbml/level3/version1/core"> 0 </cn></apply></piece>
+                         <otherwise><ci> p </ci></otherwise>
+                       </piecewise>
+                     </math></algebraicRule>
+                   </listOfRules>"#,
+            );
+            assert_eq!(
+                rule_ids(&document),
+                vec!["10501".to_string()],
+                "Level 3 Version {version}"
+            );
+        }
+    }
+
+    /// Arithmetic nesting inside an exponent does not consume the assignment-chain budget: an
+    /// integer exponent nested twenty levels deep is still the integer, which allows any base.
+    #[test]
+    fn a_deeply_nested_exponent_is_still_a_constant() {
+        let mut exponent = r#"<cn type="integer"> 2 </cn>"#.to_string();
+        for _ in 0..20 {
+            exponent = format!(r#"<apply><plus/>{exponent}<cn type="integer"> 0 </cn></apply>"#);
+        }
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            &format!(
+                r#"<listOfParameters><parameter id="p" value="1" units="metre" constant="false"/></listOfParameters>
+                   <listOfRules>
+                     <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <apply><power/><ci> p </ci>{exponent}</apply>
+                     </math></algebraicRule>
+                   </listOfRules>"#
+            ),
+        );
+        assert!(!reports(&document, "10501"), "{:?}", rule_ids(&document));
     }
 
     /// An exponent whose exact value overflows the rationals the walk folds - a rational `cn`
