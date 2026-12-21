@@ -405,7 +405,8 @@ pub trait SBase: XmlWrapper {
     /// appendix types it as `CBOTerm`, which its "Primitive data types" section defines as following
     /// the syntax of `xs:anyURI`, so the crate reads it as a string and reports nothing about its
     /// content. Which term is *appropriate* for which class is a consistency rule (`dyn-10301` to
-    /// `dyn-10318`), and the crate does not report consistency rules.
+    /// `dyn-10318`), and the crate does not report them: the Cell Behavior Ontology is not carried
+    /// ([`crate::dyn`] states the reason).
     fn cbo_term(&self) -> OptionalSbmlProperty<'_, String> {
         self.optional_package_property("cboTerm", NS_DYN, NS_DYN)
     }

@@ -19,8 +19,8 @@
 //!  * Validation of the specification rules this crate implements - the numbered rules of the SBML
 //!    specification, as distinct from this library's own lints - under the specification's own rule
 //!    ids. [Rule coverage](documentation::rule_coverage) counts the rules that are checked and names
-//!    the gaps. The `consistency` and `modeling` families join the report as the stages of the
-//!    rule-coverage programme land - the SBO-branch, unit-consistency and declared-unit families
+//!    the gaps. The `consistency` and `modeling` families joined the report as the stages of the
+//!    rule-coverage programme landed - the SBO-branch, unit-consistency and declared-unit families
 //!    are reported - and a `ValidationProfile` filters a run by the rule categories and ids; a rule
 //!    the page lists as missing is not checked. A document that declares `render` or `spatial` is
 //!    reported once with the `unmodelled-package` lint, because this crate types neither of them.

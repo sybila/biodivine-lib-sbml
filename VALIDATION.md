@@ -251,7 +251,8 @@ document resolves what, and each is pinned by the test named with it:
      Version 2 core and package tables (`src/constants/deltas.rs`); a document whose declared pair
      has no tables resolves no model, and the **`unmodelled-level`** lint names the pair, so a caller
      is never told "no issues" about a document nothing checked. A Level 2 document does resolve
-     its model, but most of the rules only Level 2 states are not checked, so it carries the
+     its model and is checked against the rules of its appendices, but the recorded and excluded
+     rule ids and the XML schema stay open, so it carries the
      **`partially-checked-level`** note in every report for the same reason.
      `tests::every_published_root_is_read_and_the_unmodelled_ones_are_named`.
 

@@ -147,7 +147,7 @@ means the checks that ran found no issues. Coverage varies by level, version and
 *category* — the standard's `validation`, `consistency` or `modeling` kind, or `diagnostic` for
 this library's own lints — and a validation run filters by a `ValidationProfile` over those
 categories and rule ids. The standard's `consistency` and `modeling`
-rules join the report as the coverage stages land - the SBO-branch, unit-consistency and
+rules joined the report as the coverage stages landed - the SBO-branch, unit-consistency and
 declared-unit families are reported - and the profile is what decides which of them a report carries. See [rule coverage](docs/design/rule-coverage.md) for
 individual rule IDs, partial checks and gaps.
 

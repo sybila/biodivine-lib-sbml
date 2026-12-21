@@ -31,7 +31,7 @@
 //! | --- | --- |
 //! | [`specification`](crate::documentation::specification) | what SBML consists of (levels, versions, packages, the shape of a document), which module of this crate implements which part of it, and what the crate deliberately does not do |
 //! | [`package_coverage`](crate::documentation::package_coverage) | every Level 3 package in one row: whether it is typed, how many rules its specification states, how many the crate reports, and the technical reason for anything out of scope |
-//! | [`validation`](crate::documentation::validation) | how to read a report: what an issue names, the two kinds and the severities, the five lints, what this crate does not check, and what to do about each finding |
+//! | [`validation`](crate::documentation::validation) | how to read a report: what an issue names, the two kinds and the severities, the six lints, what this crate does not check, and what to do about each finding |
 //! | [`design`](crate::documentation::design) | why the library is built the way it is: the handle model, the validation abstraction, levels as deltas, the typed MathML layer, the extension cast, the declarations, namespaces, cancellation, the walk guard, and the policy that keeps the lint gate closed |
 //! | [`rule_coverage`](crate::documentation::rule_coverage) | which specification rules this crate implements, per level, version and package, with the gaps named - generated from `spec-coverage/rules.csv`, so it cannot drift from the matrix |
 //!
@@ -117,10 +117,11 @@ pub mod package_coverage {}
 ///    the standard gives that rule (`10301`, `qual-20804`, ...), and the severity is `Error` for a
 ///    rule the standard requires and `Warning` for one it recommends.
 ///  * A **library lint** ([`RuleKind::LibraryLint`](crate::RuleKind::LibraryLint)): a diagnostic of
-///    this crate rather than a rule of the standard, so the document is valid SBML without it. Five
+///    this crate rather than a rule of the standard, so the document is valid SBML without it. Six
 ///    exist: `SANITY_CHECK` (the one with severity `Error`: an element is not type-consistent, so its
-///    typed view cannot be used), `not-validated`, `unused-namespace`, `unmodelled-level` and
-///    `unmodelled-package`.
+///    typed view cannot be used), `not-validated`, `unused-namespace`, `unmodelled-level`,
+///    `unmodelled-package` and `partially-checked-level` (one per Level 2 document, naming what a
+///    report without errors still leaves open).
 ///
 /// The [rule table](crate::RuleSet::CORE) is where an id acquires its kind and its severity, so a
 /// report cannot carry a severity its rule does not have. Only specification rules are comparable
@@ -132,7 +133,7 @@ pub mod package_coverage {}
 ///  * **Not every rule of the standard.** Of the `validation` rules, the ones
 ///    [the rule coverage page](crate::documentation::rule_coverage) lists as implemented are
 ///    checked, and that page names every gap by rule id; the `consistency` and `modeling` families
-///    join the report as the stages of the rule-coverage programme land - the SBO-branch,
+///    joined the report as the stages of the rule-coverage programme landed - the SBO-branch,
 ///    unit-consistency and declared-unit families are reported - and the recorded ids name their
 ///    reasons on the [rule coverage](crate::documentation::rule_coverage) page. Every rule of the table states its
 ///    [category](crate::RuleCategory), and a [`ValidationProfile`](crate::ValidationProfile)
