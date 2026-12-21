@@ -453,6 +453,22 @@ const XHTML_ELEMENT_NAMES: &[&str] = &[
     "var",
 ];
 
+/// The top-level child elements of `container` whose resolved namespace is not the XHTML one
+/// while their name is one the XHTML vocabulary holds - the candidates rule `10801` reports for
+/// `<notes>` and rule `21003` reports for the `<message>` of a Constraint. The version gate and
+/// the report belong to the caller: the two rules are stated by different specifications, and
+/// the check of each keeps its own (the documentation of `10801` below names the evidence).
+pub(crate) fn xhtml_namespace_offenders(container: &XmlElement) -> Vec<XmlElement> {
+    container
+        .child_elements()
+        .into_iter()
+        .filter(|element| {
+            element.namespace_url() != crate::constants::namespaces::URL_HTML
+                && XHTML_ELEMENT_NAMES.contains(&element.tag_name().as_str())
+        })
+        .collect()
+}
+
 /// ### Rule 10801
 /// The contents of a Notes object must be explicitly placed in the XHTML XML namespace. The rule
 /// is stated by the Level 2 prose from Version 2 on (the Version 2 specification's component
@@ -491,22 +507,6 @@ const XHTML_ELEMENT_NAMES: &[&str] = &[
 /// text content, not a declaration, and reporting it would be a false report on a well-formed
 /// document; the reference implementation's own check reads its DOM for declaration nodes, which
 /// an XML well-formedness rule keeps out of element content in the first place.
-/// The top-level child elements of `container` whose resolved namespace is not the XHTML one
-/// while their name is one the XHTML vocabulary holds - the candidates rule `10801` reports for
-/// `<notes>` and rule `21003` reports for the `<message>` of a Constraint. The version gate and
-/// the report belong to the caller: the two rules are stated by different specifications, and
-/// the check of each keeps its own (the documentation of `10801` above names the evidence).
-pub(crate) fn xhtml_namespace_offenders(container: &XmlElement) -> Vec<XmlElement> {
-    container
-        .child_elements()
-        .into_iter()
-        .filter(|element| {
-            element.namespace_url() != crate::constants::namespaces::URL_HTML
-                && XHTML_ELEMENT_NAMES.contains(&element.tag_name().as_str())
-        })
-        .collect()
-}
-
 pub(crate) fn apply_rule_10801(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let Some(version) = crate::constants::version::document_level_version(notes) else {
         return;
