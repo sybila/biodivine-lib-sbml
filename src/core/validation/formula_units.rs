@@ -204,6 +204,9 @@ const SAME_UNIT_OPERATORS: &[&str] = &["plus", "minus", "eq", "neq", "gt", "lt",
 /// lists them (the Level 2 lists and the Level 3 Version 1 list do not carry them).
 const SAME_UNIT_OPERATORS_V2: &[&str] = &["max", "min"];
 
+/// The same-units operators whose result is a Boolean, dimensionless for the arithmetic around it.
+const RELATIONAL_OPERATORS: &[&str] = &["eq", "neq", "gt", "lt", "geq", "leq"];
+
 /// The operators whose arguments must be dimensionless (recommendation 6), whose result is
 /// dimensionless when the arguments are.
 const DIMENSIONLESS_ARGUMENT_OPERATORS: &[&str] = &[
@@ -848,7 +851,13 @@ impl Walker<'_> {
             || (self.facts.level_version == LevelVersion::L3V2
                 && SAME_UNIT_OPERATORS_V2.contains(&operator_name.as_str()))
         {
-            return self.same_unit_operator(element, &operator_name, &arg_units);
+            let unit = self.same_unit_operator(element, &operator_name, &arg_units);
+            // A relational compares its arguments' units but is itself a Boolean result:
+            // dimensionless for the arithmetic around it, not the unit of its arguments.
+            if RELATIONAL_OPERATORS.contains(&operator_name.as_str()) {
+                return ResolvedUnit::Known(CanonicalUnit::dimensionless());
+            }
+            return unit;
         }
         if matches!(operator_name.as_str(), "times" | "divide" | "quotient") {
             return self.product_unit(&operator_name, &arg_units);
@@ -870,14 +879,6 @@ impl Walker<'_> {
         }
         if LOGICAL_OPERATORS.contains(&operator_name.as_str()) {
             // A Boolean: dimensionless for the arithmetic around it.
-            return ResolvedUnit::Known(CanonicalUnit::dimensionless());
-        }
-        if matches!(
-            operator_name.as_str(),
-            "eq" | "neq" | "gt" | "lt" | "geq" | "leq"
-        ) {
-            // Reached only where no same-units check runs (Level 2 Version 1 is excluded before
-            // the walk); the relationals are Boolean results.
             return ResolvedUnit::Known(CanonicalUnit::dimensionless());
         }
         ResolvedUnit::Unknown
@@ -2610,6 +2611,25 @@ mod tests {
             "the declared units themselves report nothing: {:?}",
             rule_ids(&passing)
         );
+    }
+
+    /// A relational compares the units of its arguments, but its own result is a Boolean: a
+    /// `gt` over two litres multiplied by an ampere gives an ampere, not a litre times an ampere.
+    #[test]
+    fn a_relational_result_is_dimensionless() {
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            r#"<listOfParameters>
+                 <parameter id="x" value="1" units="ampere" constant="false"/>
+                 <parameter id="y" value="1" units="ampere" constant="false"/>
+                 <parameter id="q" value="1" units="litre" constant="false"/>
+               </listOfParameters>
+               <listOfRules><assignmentRule variable="x"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <apply><times/><apply><gt/><ci> q </ci><ci> q </ci></apply><ci> y </ci></apply>
+               </math></assignmentRule></listOfRules>"#,
+        );
+        assert!(rule_ids(&document).is_empty(), "{:?}", rule_ids(&document));
     }
 
     /// `10514`: an assignment rule over a species reference must be dimensionless - the
