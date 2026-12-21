@@ -1327,12 +1327,18 @@ impl Walker<'_> {
                 };
                 let mut result = *first;
                 for operand in rest {
-                    result = match name.as_str() {
+                    // An operation that overflows the exact rationals is not a number the walk
+                    // can establish: silence, like every other exponent it cannot read.
+                    let next = match name.as_str() {
                         "plus" => rat_add(result, *operand),
                         "times" => rat_mul(result, *operand),
                         "minus" => rat_sub(result, *operand),
                         "divide" => rat_div(result, *operand),
                         _ => return Exponent::NotConstant,
+                    };
+                    result = match next.and_then(reduce) {
+                        Some(rational) => rational,
+                        None => return Exponent::NotConstant,
                     };
                 }
                 match reduce(result) {
@@ -1500,8 +1506,10 @@ fn gcd(a: i128, b: i128) -> i128 {
     a.max(1)
 }
 
+/// The rational in lowest terms with a positive denominator, or `None` for a zero denominator or
+/// a term at `i128::MIN`, whose absolute value and negation do not fit.
 fn reduce((numerator, denominator): (i128, i128)) -> Option<(i128, i128)> {
-    if denominator == 0 {
+    if denominator == 0 || numerator == i128::MIN || denominator == i128::MIN {
         return None;
     }
     let divisor = gcd(numerator, denominator);
@@ -1513,20 +1521,30 @@ fn reduce((numerator, denominator): (i128, i128)) -> Option<(i128, i128)> {
     Some((n, d))
 }
 
-fn rat_add((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> (i128, i128) {
-    (an * bd + bn * ad, ad * bd)
+// The four operations of the exact rationals, checked: a document can write terms as large as
+// `i128` holds, so every product and sum answers `None` on overflow instead of panicking or
+// wrapping.
+
+fn rat_add((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> Option<(i128, i128)> {
+    Some((
+        an.checked_mul(bd)?.checked_add(bn.checked_mul(ad)?)?,
+        ad.checked_mul(bd)?,
+    ))
 }
 
-fn rat_sub((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> (i128, i128) {
-    (an * bd - bn * ad, ad * bd)
+fn rat_sub((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> Option<(i128, i128)> {
+    Some((
+        an.checked_mul(bd)?.checked_sub(bn.checked_mul(ad)?)?,
+        ad.checked_mul(bd)?,
+    ))
 }
 
-fn rat_mul((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> (i128, i128) {
-    (an * bn, ad * bd)
+fn rat_mul((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> Option<(i128, i128)> {
+    Some((an.checked_mul(bn)?, ad.checked_mul(bd)?))
 }
 
-fn rat_div((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> (i128, i128) {
-    (an * bd, ad * bn)
+fn rat_div((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> Option<(i128, i128)> {
+    Some((an.checked_mul(bd)?, ad.checked_mul(bn)?))
 }
 
 /// The exact rational of a `cn`, with whether it is exact: an integer or a `type="rational"`
@@ -1547,11 +1565,9 @@ fn parse_cn_rational(element: &XmlElement) -> Option<((i128, i128), bool)> {
                 return None;
             }
             let exact = numerator.1 && denominator.1;
-            reduce((
-                numerator.0 .0 * denominator.0 .1,
-                numerator.0 .1 * denominator.0 .0,
-            ))
-            .map(|rational| (rational, exact))
+            rat_div(numerator.0, denominator.0)
+                .and_then(reduce)
+                .map(|rational| (rational, exact))
         }
         Some("e-notation") => None,
         _ => parse_decimal_rational(&text),
@@ -2147,6 +2163,41 @@ mod tests {
         assert_eq!(rule_ids(&power), vec!["10501".to_string()]);
         let root = document(&format!("<apply><root/>{mismatch}</apply>"));
         assert_eq!(rule_ids(&root), vec!["10501".to_string()]);
+    }
+
+    /// An exponent whose exact value overflows the rationals the walk folds - a rational `cn`
+    /// whose terms multiply past `i128` (a huge numerator over a denominator with 38 decimal
+    /// places), or a sum of huge integers - is not a number the walk can establish:
+    /// it is read as a non-constant exponent instead of panicking or wrapping.
+    #[test]
+    fn an_overflowing_exponent_is_not_a_constant() {
+        let huge = "170141183460469231731687303715884105000";
+        let document = |exponent: &str| {
+            l3(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<listOfParameters><parameter id="d" value="1" units="dimensionless" constant="false"/></listOfParameters>
+                       <listOfRules>
+                         <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                           <apply><power/><ci> d </ci>{exponent}</apply>
+                         </math></algebraicRule>
+                       </listOfRules>"#
+                ),
+            )
+        };
+        let rational = document(&format!(
+            r#"<cn type="rational"> {huge} <sep/> 0.{tiny}1 </cn>"#,
+            tiny = "0".repeat(37)
+        ));
+        let sum = document(&format!(
+            r#"<apply><plus/><cn type="integer"> {huge} </cn><cn type="integer"> {huge} </cn></apply>"#
+        ));
+        for document in [rational, sum] {
+            // A dimensionless base allows any exponent, so nothing is reported either way; the
+            // point is that the fold does not overflow.
+            assert!(!reports(&document, "10501"), "{:?}", rule_ids(&document));
+        }
     }
 
     /// A chain of function definitions whose bodies each call the next one twice would walk an
