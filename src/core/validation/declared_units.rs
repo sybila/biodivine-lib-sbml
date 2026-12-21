@@ -413,7 +413,9 @@ pub(crate) fn check_declared_units(
 /// The three unit-bearing attributes of the Level 2 object model are the references the rule can
 /// reach: the `units` attribute of a [Parameter](crate::core::Parameter) and of a
 /// [Compartment], and the `substanceUnits` attribute of a
-/// [Species] - the same three the Level 2 text of rule `10313` names. The
+/// [Species] - the same three the Level 2 text of rule `10313` names. A `<parameter>` of a kinetic
+/// law's `listOfParameters` is a [Parameter](crate::core::Parameter) of the Level 2 specification
+/// too, and rule `20701` leaves its `Celsius` to this rule, so the check reads those as well. The
 /// reference implementation reports the shape on the parameter alone (it answers a compartment or
 /// species reference under `20509`/`20608` instead); the text's "any references" is wider, and no
 /// suite document distinguishes the two scopes, so the check states the text.
@@ -485,6 +487,32 @@ pub(crate) fn check_celsius_references(model: &Model, issues: &mut Vec<SbmlIssue
                         value = value.as_str()
                     );
                     issues.push(SbmlIssue::new("20412", s.xml_element(), &message));
+                }
+            }
+        }
+    }
+    // The parameters of the kinetic laws: Level 2 `Parameter` objects of their own scope.
+    if let Some(reactions) = model.reactions().get() {
+        for reaction in reactions.iter() {
+            let Some(law) = reaction.kinetic_law().get() else {
+                continue;
+            };
+            for element in law.local_parameter_elements() {
+                let Some(value) = element
+                    .get_attribute("units")
+                    .and_then(|value| SId::try_from(value.as_str()).ok())
+                else {
+                    continue;
+                };
+                if celsius(&value) {
+                    let message = format!(
+                        "The value of the 'units' attribute on the <parameter> ('{value}') of a \
+                         <kineticLaw> refers to 'Celsius', a predefined unit removed as of SBML \
+                         Level 2 Version 2: the reference must be replaced by a unit definition \
+                         that converts between Celsius and kelvin.",
+                        value = value.as_str()
+                    );
+                    issues.push(SbmlIssue::new("20412", &element, &message));
                 }
             }
         }

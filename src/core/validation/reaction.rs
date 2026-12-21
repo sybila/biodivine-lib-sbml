@@ -416,6 +416,9 @@ impl SbmlValidable for LocalParameter {
         // branch of the document's Level 3 version (both versions; see `core::validation::sbo`).
         sbo::check_sbo_branch(self, SboSubject::LocalParameter, "10718", issues);
         apply_rule_10313(units.simple_name(), units.get(), xml_element, issues);
+        // Rule 20701: at Level 2 a kinetic-law parameter is a `Parameter` of the specification
+        // (the check is silent at Level 3, where `10313` owns the shape).
+        crate::core::validation::parameter::apply_rule_20701(xml_element, units.get(), issues);
         Ok(())
     }
 }

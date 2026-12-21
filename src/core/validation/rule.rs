@@ -122,11 +122,16 @@ fn apply_rule_20911(rule: &AbstractRule, issues: &mut Vec<SbmlIssue>) {
     let Ok(Some(variable)) = variable else {
         return;
     };
-    let Some(model) = Model::for_child_element(rule.xml_element()) else {
+    if Model::for_child_element(rule.xml_element()).is_none() {
         return;
-    };
-    let zero = crate::core::validation::compartment::zero_dimensional_compartment_ids(&model);
-    if zero.is_empty() || !zero.contains(variable.as_str()) {
+    }
+    // The zero-dimensional compartments come from the model index, built once per model.
+    let zero = crate::validation::with_model_index_of(rule.xml_element(), |index| {
+        index
+            .zero_dimensional_compartments()
+            .contains(variable.as_str())
+    });
+    if !zero {
         return;
     }
     let tag_name = rule.xml_element().tag_name();
