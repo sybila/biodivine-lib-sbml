@@ -170,16 +170,15 @@ fn apply_rule_20308(math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 /// `<apply/>`: an `<apply>` with no operator carries no operator and evaluates to no value at all,
 /// so the definition returns neither a Boolean nor a number. This is the shape all seven of the
 /// suite's fail documents carry (the Level 2 Version 1 document included), and the reference
-/// implementation reports it at every level and version; the crate's own reading of rule 10218
-/// leaves an empty `<apply/>` unreported there (an operator-less apply has no argument count to
-/// violate), so 20305 is the rule that reports it, as the suite's documents state.
+/// implementation reports it at every level and version. Rule 10218 reports an empty `<apply/>`
+/// everywhere else, but not when it is the body of a `<lambda>`: the suite's documents list 20305
+/// alone for that shape, so the one mistake is one report, and it is this rule's.
 ///
 /// A body the type inference cannot type for any other reason - a package symbol, a call of a
 /// function that is not defined, an empty `<apply/>` nested inside an operator, whose operator
-/// still fixes the result type - stays silent (task brief 3.4): the rule demands a Boolean or a
-/// numeric value, and a formula this crate cannot type has not been shown to return anything else.
-/// The reference implementation agrees on every one of those shapes (oracle experiments recorded
-/// in `/sandbox/notes/open-rules.md` §W5), and it reports the empty body once per definition
+/// still fixes the result type - stays silent: the rule demands a Boolean or a numeric value, and
+/// a formula this crate cannot type has not been shown to return anything else. The reference
+/// implementation agrees on every one of those shapes, and it reports the empty body once per definition
 /// whose body *is* empty - a definition that calls a function with an empty body is not reported,
 /// because the empty body is the callee's.
 ///

@@ -638,14 +638,20 @@ impl Math {
         for apply in apply_elements {
             let children = apply.child_elements();
             if children.is_empty() {
-                // An `<apply>` with no child carries no operator, and this rule is about the
-                // number of arguments supplied *to an operator*: with no operator there is no
-                // "appropriate number of arguments" to violate, so the rule has nothing to say
-                // about it. The suite agrees - its only documents with an empty `<apply/>` are
-                // function definitions whose body is therefore neither Boolean nor numeric, which
-                // 20305 reports, and they list no 10218 - and libSBML reports none either. An
-                // empty `<apply/>` is still a malformed formula; it is simply not this rule's
-                // report to make.
+                // An `<apply>` with no child supplies no operator at all, which is the one count
+                // no operator accepts, so it is reported here - otherwise a formula such as
+                // `<math><apply/></math>` would pass every rule of the crate. The exception is
+                // an empty `<apply/>` that is the whole body of a `<lambda>`: rule 20305 reports
+                // that function definition (its body is neither Boolean nor numeric), and the
+                // suite's documents of that shape - the only ones of the corpus with an empty
+                // `<apply/>` - list 20305 alone, so the same fault is not reported twice.
+                let is_lambda_body = apply
+                    .parent()
+                    .is_some_and(|parent| parent.tag_name() == "lambda");
+                if !is_lambda_body {
+                    let message = "No operator specified in <apply>.".to_string();
+                    issues.push(SbmlIssue::new("10218", &apply, message));
+                }
                 continue;
             }
             let operator = children[0].tag_name();

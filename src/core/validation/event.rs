@@ -72,8 +72,9 @@ impl SbmlValidable for Event {
 /// container as optional but not empty: a `listOfEventAssignments` that is present must carry at
 /// least one child, and the report sits on the event element, as the suite's document states it.
 /// The Level 2 texts state the stronger rule - an event must have at least one event assignment -
-/// so at Level 2 a missing container reports as well. The Level 3 Version 2 text withdrew the
-/// rule, and a Level 2 Version 1 document states none of it.
+/// so at Level 2 a missing container reports as well. That includes Version 1, which states no
+/// numbered rule but whose schema declares `listOfEventAssignments` as a required element of an
+/// event. The Level 3 Version 2 text withdrew the rule.
 ///
 /// A container is *empty* when the element carries no child element at all: children the content
 /// model does not permit are the type check's report, and reading them as filling the container

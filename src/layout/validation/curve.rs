@@ -247,6 +247,13 @@ pub(crate) fn is_curve_segment(xml_element: &XmlElement) -> bool {
     xml_element.has_name("curveSegment", URL_PACKAGE_LAYOUT)
 }
 
+/// Whether the `xsi:type` discriminator of a curve segment names one of the two shapes: only then
+/// does [`check_curve_segment_variant_rules`] report the segment's attributes, so only then may the
+/// generic attribute check defer to it.
+pub(crate) fn has_established_shape(xml_element: &XmlElement) -> bool {
+    read_xsi_type(xml_element).is_some()
+}
+
 /// The `xsi:type` of a curve segment, read without reporting: a segment whose discriminator is
 /// missing or unusable is the report of `layout-10401`/`layout-10402` (which
 /// [`check_curve_segment_discriminator`] makes), and the variant rules have nothing to say about an
