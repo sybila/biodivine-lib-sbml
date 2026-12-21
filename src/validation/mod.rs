@@ -162,6 +162,7 @@ mod references;
 mod rules;
 mod unmodelled_level;
 mod unmodelled_package;
+pub(crate) use unmodelled_package::declares_unmodelled_package;
 mod unused_namespace;
 
 pub use issue::{SbmlIssue, SbmlIssueSeverity};

@@ -1466,6 +1466,21 @@ fn rename_round_trip_in(
     new: &str,
     expect_listed_not_rewritten: usize,
 ) {
+    rename_round_trip_in_with_findings(path, definition, old, new, expect_listed_not_rewritten, &[])
+}
+
+/// As [`rename_round_trip_in`], with the findings the renamed document gains beyond the original
+/// one: a rename that severs a reference the document makes changes the report, and the severed
+/// reference is a finding the rule says so (the comp fixture's chain reference keeps the old
+/// value by the scope semantics the case documents, and `comp-20702` reports what it leaves).
+fn rename_round_trip_in_with_findings(
+    path: &str,
+    definition: Option<&str>,
+    old: &str,
+    new: &str,
+    expect_listed_not_rewritten: usize,
+    extra_after: &[(&str, &str)],
+) {
     let document = fixture(path);
     let pick = |document: &Sbml| match definition {
         Some(id) => model_definition(document, id),
@@ -1515,9 +1530,16 @@ fn rename_round_trip_in(
     }
     let renamed = Sbml::read_str(&xml_after).expect("the renamed document reads again");
     let after = issue_identity(&renamed);
+    let mut expected = before;
+    for (rule, at) in extra_after {
+        *expected
+            .entry((rule.to_string(), at.to_string()))
+            .or_default() += 1;
+    }
     assert_eq!(
-        before, after,
-        "{path}: the rename {old} -> {new} changed the validation report"
+        expected, after,
+        "{path}: the rename {old} -> {new} changed the validation report beyond the documented \
+         delta"
     );
     let second = renamed.to_xml_string().expect("it serialises again");
     assert_eq!(
@@ -1550,13 +1572,18 @@ fn rename_round_trips_on_the_fixtures() {
     rename_round_trip("test-layout/layout_example.xml", "__s0", "renamed___s0", 0);
     // The comp fixture: the parameter is declared in the model definition, so the rename is a
     // call on the definition; the main model's chain reference `comp:idRef` that spells it is
-    // listed and not rewritten.
-    rename_round_trip_in(
+    // listed and not rewritten - and the rewrite leaves it dangling, which `comp-20702` reports:
+    // the one finding the rename gains, on the replaced element that spells the old identifier.
+    rename_round_trip_in_with_findings(
         "comp/comp-21001-pass-00-01-sev1-l3v1.xml",
         Some("moddef1"),
         "p80",
         "p80_renamed",
         1,
+        &[(
+            "comp-20702",
+            "sbml/model[1]/listOfParameters[1]/parameter[1]/listOfReplacedElements[1]/replacedElement[1]",
+        )],
     );
     // The groups fixture: the member's `groups:idRef` names a species.
     rename_round_trip("groups/groups_example1.xml", "ATPc", "renamed_ATPc", 0);

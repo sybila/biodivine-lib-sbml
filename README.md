@@ -164,7 +164,7 @@ specification versions and which rules the project compares against the SBML tes
 | Package | What it adds | Rust module and rules reported |
 | --- | --- | --- |
 | Arrays (draft) | Array dimensions and indices | `arrays`: 37 of its 44 rules |
-| Hierarchical Model Composition | Submodels, ports and replacements | `comp`: 77 of its 101 rules |
+| Hierarchical Model Composition | Submodels, ports and replacements | `comp`: 90 of its 101 rules |
 | Distributions | Uncertainty and probability distributions | `distrib`: 46 of its 52 rules |
 | Dynamic Structures (draft) | Event targets and spatial components | `dyn`: 24 of its 50 rules |
 | Flux Balance Constraints (FBC) | Flux bounds, objectives and gene associations | `constraint`: 73 of its 109 rules |
