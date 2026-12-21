@@ -788,9 +788,15 @@ impl Walker<'_> {
                 Some(child) => self.unit_of(&child, scope),
                 None => ResolvedUnit::Unknown,
             },
-            // `bvar` declares, `logbase` and `degree` are qualifiers reached through their
-            // operator, and everything else (annotation, a payload, an unknown construct) gives
-            // the formula no unit.
+            // A `logbase` or `degree` qualifier, reached as an argument of its operator: the
+            // formula inside it, walked like any other, so that the operator sees its unit and
+            // a mismatch nested in it is reported.
+            "logbase" | "degree" => match element.child_elements().first() {
+                Some(child) => self.unit_of(child, scope),
+                None => ResolvedUnit::Unknown,
+            },
+            // `bvar` declares, and everything else (annotation, a payload, an unknown construct)
+            // gives the formula no unit.
             _ => ResolvedUnit::Unknown,
         }
     }
@@ -839,11 +845,9 @@ impl Walker<'_> {
         if operator_name == "csymbol" {
             return self.csymbol_call(element, operator, scope);
         }
-        let args: Vec<XmlElement> = children[1..]
-            .iter()
-            .filter(|child| !(operator_name == "log" && child.tag_name() == "logbase"))
-            .cloned()
-            .collect();
+        // The arguments include a `logbase` or `degree` qualifier: the base of a `log` is one of
+        // the arguments Recommendation 6 requires to be dimensionless.
+        let args: Vec<XmlElement> = children[1..].to_vec();
         let arg_units: Vec<ResolvedUnit> =
             args.iter().map(|arg| self.unit_of(arg, scope)).collect();
 
@@ -2376,6 +2380,45 @@ mod tests {
         );
         let rational = document(r#"<cn type="rational"> 1 <sep/> 2 </cn>"#);
         assert_eq!(rule_ids(&rational), vec!["10501".to_string()]);
+    }
+
+    /// The base of a `log` is one of its arguments, so a dimensional base reports, and a
+    /// mismatch nested inside a `logbase` or a `degree` is reported like one anywhere else.
+    #[test]
+    fn the_log_base_and_root_degree_are_walked() {
+        let document = |math: &str| {
+            l3(
+                "2",
+                "",
+                &format!(
+                    r#"<listOfParameters>
+                         <parameter id="d" value="1" units="dimensionless" constant="true"/>
+                         <parameter id="m" value="1" units="metre" constant="true"/>
+                         <parameter id="l" value="1" units="litre" constant="true"/>
+                         <parameter id="x" value="1" constant="false"/>
+                       </listOfParameters>
+                       <listOfRules><assignmentRule variable="x"><math xmlns="http://www.w3.org/1998/Math/MathML">{math}</math></assignmentRule></listOfRules>"#
+                ),
+            )
+        };
+        let dimensional_base =
+            document("<apply><log/><logbase><ci> m </ci></logbase><ci> d </ci></apply>");
+        assert_eq!(rule_ids(&dimensional_base), vec!["10501".to_string()]);
+        let mismatch_in_base = document(
+            "<apply><log/><logbase><apply><plus/><ci> m </ci><ci> l </ci></apply></logbase><ci> d </ci></apply>",
+        );
+        assert_eq!(rule_ids(&mismatch_in_base), vec!["10501".to_string()]);
+        let mismatch_in_degree = document(
+            "<apply><root/><degree><apply><plus/><ci> m </ci><ci> l </ci></apply></degree><ci> d </ci></apply>",
+        );
+        assert_eq!(rule_ids(&mismatch_in_degree), vec!["10501".to_string()]);
+        let dimensionless_base =
+            document("<apply><log/><logbase><ci> d </ci></logbase><ci> d </ci></apply>");
+        assert!(
+            rule_ids(&dimensionless_base).is_empty(),
+            "{:?}",
+            rule_ids(&dimensionless_base)
+        );
     }
 
     /// `root`: a degree that is not a number falls to case (3) - a dimensional radicand reports,
