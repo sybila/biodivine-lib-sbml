@@ -85,13 +85,12 @@ GAPS = {
     ("2", "1", "core"): "As Level 1: Level 2 Version 1 ships no machine-readable rule list.",
     ("2", "2", "core"): "The Level 2 appendices state the rules the W9 stages of the rule-coverage "
     "programme landed: every machine-readable rule they state is implemented, recorded with its "
-    "reason (the module documentation of `crate::validation` names the recorded ids and each of "
-    "their reasons - the schema catch-all `10103`, the advisory exponent `10502`, the DOCTYPE "
-    "rules `10803` and `21005`, the two duplicates `20905` and `21112`, the removed kinetic-law "
-    "fields `21125` and `21126`, and `20615`, whose number the released texts never state), or "
-    "excluded from the programme (`10802`, `20411`, `21004`, and the `20406-full` artefact of the "
-    "Version 4 and 5 sources). The {missing} rules still `missing` at this version are those "
-    "excluded one-offs.",
+    "reason (the schema catch-all `10103`, the advisory exponent `10502`, the DOCTYPE rules "
+    "`10803` and `21005`, the two duplicates `20905` and `21112`, the removed kinetic-law fields "
+    "`21125` and `21126`, and `20615`, whose number the released texts never state), or excluded "
+    "from the programme (`20411` here; `10802` and `21004` are stated from Version 3 on, and the "
+    "`20406-full` artefact belongs to the Version 4 and 5 sources). Rows still `missing` at this "
+    "version: {missing}, the excluded one-off `20411`.",
     ("2", "3", "core"): "As Level 2 Version 2: the {missing} `missing` rows are the excluded "
     "one-offs `10802`, `20411` and `21004`.",
     ("2", "4", "core"): "As Level 2 Version 2: the {missing} `missing` rows are the excluded "

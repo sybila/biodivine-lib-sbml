@@ -3,7 +3,7 @@ use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, compartment, reference_rules, species, uniqueness,
+    apply_rule_10311, apply_rule_10313, compartment, event, reference_rules, species, uniqueness,
     validate_list_of_objects, SbmlValidable,
 };
 use crate::core::{AbstractRule, MetaId, Model, SId, UnitDefinition};
@@ -93,6 +93,9 @@ impl SbmlValidable for Model {
         // The function gates itself to Level 2 and, per rule, to the versions whose text
         // states it.
         species::apply_level_2_species_rules(self, issues);
+        // Rule 21204 (Level 2 Versions 1 and 2): the events' timeUnits, with one unit resolver
+        // for the model.
+        event::apply_rule_21204(self, issues);
         if let Some(list_of_species) = self.species().get() {
             validate_list_of_objects(&list_of_species, issues, identifiers, meta_ids, check)?;
         }
@@ -262,21 +265,20 @@ fn containers_of_rule_20203(version: LevelVersion) -> Option<&'static [&'static 
             "listOfReactions",
             "listOfEvents",
         ],
-        // The Level 2 Version 1 list is the ten-container one: the type containers arrive with
-        // Version 2 (the Version 1 specification has no `listOfCompartmentTypes`/
-        // `listOfSpeciesTypes` - the delta of the child tables says so), and the Version 1 prose
-        // states the requirement through its `[1..*]` notation, which the suite's Version 1
-        // documents pin. The Level 3 Version 2 text withdrew the rule, and a document the crate
-        // cannot resolve states nothing.
+        // The Level 2 Version 1 list is the eight-container one: the type containers, the
+        // initial assignments and the constraints arrive with Version 2 (the Version 1
+        // specification has none of them - the delta of the child tables says so, and an empty
+        // one in a Version 1 document is an element the content model does not permit, which the
+        // type check reports), and the Version 1 prose states the requirement through its
+        // `[1..*]` notation, which the suite's Version 1 documents pin. The Level 3 Version 2 text
+        // withdrew the rule, and a document the crate cannot resolve states nothing.
         LevelVersion::L2V1 => &[
             "listOfFunctionDefinitions",
             "listOfUnitDefinitions",
             "listOfCompartments",
             "listOfSpecies",
             "listOfParameters",
-            "listOfInitialAssignments",
             "listOfRules",
-            "listOfConstraints",
             "listOfReactions",
             "listOfEvents",
         ],
@@ -455,6 +457,26 @@ mod tests {
         assert!(
             !rules.contains("20203"),
             "Version 2 withdrew the rule: {rules:?}"
+        );
+    }
+
+    /// Rule 20203 at Level 2 Version 1 reads the Version 1 containers: an empty `listOfRules`
+    /// reports, and an empty `listOfConstraints` - a Version 2 container the type check reports
+    /// in a Version 1 document - does not report again.
+    #[test]
+    fn the_level_2_version_1_containers_are_its_own() {
+        let document = |body: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level2" level="2" version="1"><model>{body}</model></sbml>"#
+            )
+        };
+        let rules = rules_of(&document("<listOfRules/>"));
+        assert!(rules.contains("20203"), "an empty list of rules: {rules:?}");
+        let rules = rules_of(&document("<listOfConstraints/>"));
+        assert!(
+            !rules.contains("20203"),
+            "Version 1 has no list of constraints: {rules:?}"
         );
     }
 

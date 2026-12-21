@@ -28,11 +28,11 @@ impl SbmlValidable for Reaction {
     ) -> SbmlResult<()> {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
-        // Rule 21107: the optional compartment attribute must name a compartment of the model.
         // Rules 10707 and 10708: the branch of the reaction's own sboTerm, and the branch of
         // every species reference of its three lists (see `core::validation::sbo`).
         sbo::check_sbo_branch(self, SboSubject::Reaction, "10707", issues);
         sbo::apply_rule_10708(self, issues);
+        // Rule 21107: the optional compartment attribute must name a compartment of the model.
         // Rules 21121 and 21173 read the reaction's own lists and, for 21121, the index of the
         // model the walk registered.
         crate::validation::with_model_index_of(self.xml_element(), |index| {
@@ -130,9 +130,9 @@ impl SbmlValidable for KineticLaw {
         check.tick()?;
         validate_sbase(self, issues, identifiers, meta_ids);
 
-        // Rule 21123: the list of local parameters of a kinetic law is optional, but if present,
         // Rule 10709: the sboTerm of a kinetic law is a term derived from the rate-law branch.
         sbo::check_sbo_branch(self, SboSubject::KineticLaw, "10709", issues);
+        // Rule 21123: the list of local parameters of a kinetic law is optional, but if present,
         // it must not be empty. The report sits on the kinetic law, as the suite's document
         // states it. The list is read at every level: Level 2 states it as `<listOfParameters>`.
         if crate::constants::version::is_container_rule_level(self.xml_element()) {
@@ -311,8 +311,8 @@ fn apply_rule_21102(reaction: &Reaction, issues: &mut Vec<SbmlIssue>) {
     }
 }
 
-/// The order of the subelements within a [KineticLaw] instance must be the following, where
-/// every one is optional: `math`, `listOfParameters`. The rule is stated by Level 2 Versions 2
+/// The order of the subelements within a [KineticLaw] instance must be the following:
+/// `math`, then the optional `listOfParameters`. The rule is stated by Level 2 Versions 2
 /// to 5; the Version 1 prose shows the structure but states no ordering requirement, and the
 /// suite's Version 1 document of the rule expects the report without a caveat, so the check
 /// runs at Version 1 too (the W9.1 reading of the Version 1 documents, as for the compartment
@@ -464,18 +464,27 @@ impl KineticLaw {
     ///
     /// The list is the container element, not a typed list: Level 2 states the local parameters of
     /// a kinetic law as `<parameter>` children of `<listOfParameters>`, a shape no typed wrapper
-    /// of the crate carries, and the rule applies to both names alike.
+    /// of the crate carries, and the rule applies to the item name of each container.
     pub(crate) fn apply_rule_10303(
         list_of_local_parameters: &XmlElement,
         issues: &mut Vec<SbmlIssue>,
     ) {
         let mut identifiers: HashSet<SId> = HashSet::new();
         let list_name = list_of_local_parameters.tag_name();
+        // Each container holds its own item name: `parameter` in the Level 2 `listOfParameters`,
+        // `localParameter` in the Level 3 `listOfLocalParameters`. A child of the other name is
+        // an element the content model does not permit, which the type check reports; reading it
+        // as a local parameter would report it a second time (brief 3.5).
+        let item_name = if list_name == "listOfParameters" {
+            "parameter"
+        } else {
+            "localParameter"
+        };
 
         for local_parameter in list_of_local_parameters
             .child_elements()
             .into_iter()
-            .filter(|child| child.tag_name() == "localParameter" || child.tag_name() == "parameter")
+            .filter(|child| child.tag_name() == item_name)
         {
             // A missing or unparsable `id` is reported by the type check of the element itself, so
             // the aggregation skips it instead of reading it as a required value.
@@ -517,6 +526,9 @@ impl SbmlValidable for LocalParameter {
         // branch of the document's Level 3 version (both versions; see `core::validation::sbo`).
         sbo::check_sbo_branch(self, SboSubject::LocalParameter, "10718", issues);
         apply_rule_10313(units.simple_name(), units.get(), xml_element, issues);
+        // Rule 20701: at Level 2 a kinetic-law parameter is a `Parameter` of the specification
+        // (the check is silent at Level 3, where `10313` owns the shape).
+        crate::core::validation::parameter::apply_rule_20701(xml_element, units.get(), issues);
         Ok(())
     }
 }
@@ -547,6 +559,31 @@ mod tests {
       <reaction id="r" reversible="true" fast="false">{content}</reaction>
     </listOfReactions>"#
         )
+    }
+
+    /// Rule 10303 reads the item name of its container: two `localParameter`s sharing an id in
+    /// a `listOfLocalParameters` report, while two `parameter` children there - elements the
+    /// content model does not permit, which the type check reports - do not report again.
+    #[test]
+    fn the_local_parameter_check_reads_its_container_item_name() {
+        let kinetic_law = |item: &str| {
+            reaction(&format!(
+                r#"<listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants>
+                   <kineticLaw><math xmlns="{MATH}"><cn>1</cn></math>
+                     <listOfLocalParameters><{item} id="p" value="1"/><{item} id="p" value="2"/></listOfLocalParameters>
+                   </kineticLaw>"#
+            ))
+        };
+        let duplicated = rules_of(&document("1", &kinetic_law("localParameter")));
+        assert!(
+            duplicated.contains("10303"),
+            "two local parameters share an id: {duplicated:?}"
+        );
+        let misplaced = rules_of(&document("1", &kinetic_law("parameter")));
+        assert!(
+            !misplaced.contains("10303"),
+            "a `parameter` is not an item of `listOfLocalParameters`: {misplaced:?}"
+        );
     }
 
     /// Rule 21101: a reaction of neither reactants nor products is the fault, a modifier-only

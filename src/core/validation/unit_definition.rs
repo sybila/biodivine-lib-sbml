@@ -191,8 +191,11 @@ impl UnitDefinition {
                         name == *kind && (exponent - required).abs() <= EXPONENT_ABSOLUTE_TOLERANCE
                     })
                 } else {
-                    // Nothing contributes: the `dimensionless` unit stands alone (or not).
-                    version == LevelVersion::L2V1 || units.len() != 1
+                    // Nothing contributes: only a single `dimensionless` unit stands alone (a
+                    // lone unit of exponent 0 of another kind is not the admitted shape).
+                    version == LevelVersion::L2V1
+                        || units.len() != 1
+                        || units[0].0 != "dimensionless"
                 };
                 if violation {
                     let message = format!(
@@ -295,7 +298,8 @@ impl UnitDefinition {
             // built-in-units table names no dimensionless unit for any role, so at Version 1
             // every all-dimensionless shape violates; from Version 2 on the text admits
             // `dimensionless` with any exponent, and only a single unit stands.
-            0 => version == LevelVersion::L2V1 || units.len() != 1,
+            // A lone unit of exponent 0 of another kind is not the admitted shape.
+            0 => version == LevelVersion::L2V1 || units.len() != 1 || units[0].0 != "dimensionless",
             1 => {
                 let (kind, exponent) = contributing[0];
                 if version == LevelVersion::L2V4 || version == LevelVersion::L2V5 {
@@ -316,11 +320,17 @@ impl UnitDefinition {
             _ => true,
         };
         if violation {
-            let message = "The <unitDefinition> with the identifier 'volume' redefines the \
-                 predefined unit 'volume': it must simplify to a single <unit> that is 'metre' \
-                 with an exponent of 3, 'litre' with an exponent of 1, or 'dimensionless' with \
-                 any exponent."
-                .to_string();
+            // Version 1's built-in-units table admits no dimensionless unit.
+            let allowed = if version == LevelVersion::L2V1 {
+                "'metre' with an exponent of 3 or 'litre' with an exponent of 1"
+            } else {
+                "'metre' with an exponent of 3, 'litre' with an exponent of 1, or 'dimensionless' \
+                 with any exponent"
+            };
+            let message = format!(
+                "The <unitDefinition> with the identifier 'volume' redefines the predefined unit \
+                 'volume': it must simplify to a single <unit> that is {allowed}."
+            );
             issues.push(SbmlIssue::new("20406", self, &message));
         }
     }
@@ -591,6 +601,54 @@ mod tests {
         }
     }
 
+    /// ### Rule 20406, the Version 1 message
+    /// Version 1 admits no dimensionless volume, so the report's message does not offer it.
+    #[test]
+    fn the_version_1_volume_message_offers_no_dimensionless_unit() {
+        let document = l2_document_with_unit_definition(
+            "1",
+            r#"<unitDefinition id="volume"><listOfUnits><unit kind="dimensionless"/></listOfUnits></unitDefinition>"#,
+        );
+        let issues = crate::Sbml::read_str(&document)
+            .expect("well-formed")
+            .validate()
+            .expect("validation runs");
+        let issue = issues
+            .iter()
+            .find(|issue| issue.rule() == "20406")
+            .expect("a dimensionless volume reports 20406 at Version 1");
+        assert!(
+            !issue.message().contains("dimensionless"),
+            "{:?}",
+            issue.message()
+        );
+    }
+
+    /// ### Rules 20402 to 20405, a lone non-contributing unit
+    /// A single unit that contributes nothing (exponent 0) passes only when it is `dimensionless`:
+    /// a lone `metre` of exponent 0 is not the admitted shape of `length`.
+    #[test]
+    fn a_lone_zero_exponent_unit_is_not_the_dimensionless_shape() {
+        for version in ["2", "3", "4", "5"] {
+            let zero = l2_document_with_unit_definition(
+                version,
+                r#"<unitDefinition id="length"><listOfUnits><unit kind="metre" exponent="0"/></listOfUnits></unitDefinition>"#,
+            );
+            assert!(
+                spec_rules_of(&zero).contains("20403"),
+                "version {version}: metre^0 alone is not the dimensionless shape"
+            );
+            let dimensionless = l2_document_with_unit_definition(
+                version,
+                r#"<unitDefinition id="length"><listOfUnits><unit kind="dimensionless" exponent="0"/></listOfUnits></unitDefinition>"#,
+            );
+            assert!(
+                !spec_rules_of(&dimensionless).contains("20403"),
+                "version {version}: a lone dimensionless unit is admitted"
+            );
+        }
+    }
+
     /// ### Rules 20402 to 20405, the Version 1 text
     /// The Version 1 built-in-units table admits no `dimensionless` unit and, for substance, no
     /// `gram` or `kilogram`; the suite's Version 1 documents expect the reports, so the check
@@ -755,6 +813,7 @@ mod tests {
             // reference implementation pin; `the_volume_redefinition_reports_20406` below states
             // the reports).
             for other in [
+                r#"<unit kind="metre" exponent="0"/>"#,
                 r#"<unit kind="gram" exponent="1"/>"#,
                 r#"<unit kind="litre" exponent="1"/><unit kind="litre" exponent="1"/>"#,
             ] {

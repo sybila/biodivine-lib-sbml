@@ -393,17 +393,26 @@ fn the_comp_chain_reference_is_listed_and_not_rewritten() {
         "the chain reference is listed, not rewritten"
     );
 
-    // The chain reference keeps its value in the document, and the report does not change.
+    // The chain reference keeps its value in the document, and the report changes by exactly one
+    // finding: the rename leaves the chain reference dangling, which `comp-20702` reports on the
+    // replaced element that spells the old identifier.
     let written = document.to_xml_string().unwrap();
     assert!(
         written.contains(r#"comp:idRef="p80""#),
         "the chain reference keeps its value (the v1 scope)"
     );
     let mut reread = SbmlDocument::read(&written).unwrap();
+    let mut expected = baseline;
+    expected.push((
+        "comp-20702".to_string(),
+        "sbml/model[0]/listOfParameters[0]/parameter[0]/listOfReplacedElements[0]/replacedElement[0]"
+            .to_string(),
+    ));
+    expected.sort();
     assert_eq!(
         issue_multiset(&reread),
-        baseline,
-        "the rename changed no issue (the (rule, element path) multiset is identical)"
+        expected,
+        "the rename changed the report beyond the dangling chain reference"
     );
     log(&format!(
         "renameSid(p80 -> zzP80) on the comp fixture: {} sites, {} listed not rewritten",
