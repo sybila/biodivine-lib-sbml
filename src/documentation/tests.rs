@@ -179,3 +179,52 @@ fn the_lint_names_exactly_the_untyped_packages() {
         .collect();
     assert_eq!(named, ["render", "spatial"]);
 }
+
+/// The validation page states how many library lints exist, as a word, in its index row and in its
+/// list, and names each of them; the count comes from the rule table, so a lint added without the
+/// page fails here rather than leaving the page a number behind.
+#[test]
+fn the_validation_page_counts_and_names_the_lints() {
+    const SOURCE: &str = include_str!("../documentation.rs");
+    const WORDS: &[&str] = &[
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        "eleven", "twelve",
+    ];
+    let lints: Vec<&str> = RuleSet::CORE
+        .rules()
+        .iter()
+        .filter(|rule| rule.kind == crate::RuleKind::LibraryLint)
+        .map(|rule| rule.id)
+        .collect();
+    let word = WORDS
+        .get(lints.len())
+        .expect("the page spells the lint count as a word; extend WORDS");
+    let capitalized = format!("{}{}", word[..1].to_uppercase(), &word[1..]);
+    // The page's own text, with the `///` and `//!` prefixes and the line breaks removed.
+    let text = SOURCE
+        .lines()
+        .map(|line| {
+            line.trim_start()
+                .trim_start_matches("//!")
+                .trim_start_matches("///")
+                .trim()
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        text.contains(&format!("the {word} lints")),
+        "the index row counts {} lints",
+        lints.len()
+    );
+    assert!(
+        text.contains(&format!("{capitalized} exist:")),
+        "the validation page counts {} lints",
+        lints.len()
+    );
+    for id in lints {
+        assert!(
+            text.contains(&format!("`{id}`")),
+            "the validation page names `{id}`"
+        );
+    }
+}
