@@ -276,6 +276,20 @@ const SAME_UNIT_OPERATORS_V2: &[&str] = &["max", "min"];
 /// The same-units operators whose result is a Boolean, dimensionless for the arithmetic around it.
 const RELATIONAL_OPERATORS: &[&str] = &["eq", "neq", "gt", "lt", "geq", "leq"];
 
+/// Whether `element` is a Boolean-valued expression by its shape: a `true`/`false` constant, or
+/// an `apply` of a relational or logical operator.
+fn is_boolean_expression(element: &XmlElement) -> bool {
+    match element.tag_name().as_str() {
+        "true" | "false" => true,
+        "apply" => element.child_elements().first().is_some_and(|operator| {
+            let name = operator.tag_name();
+            RELATIONAL_OPERATORS.contains(&name.as_str())
+                || LOGICAL_OPERATORS.contains(&name.as_str())
+        }),
+        _ => false,
+    }
+}
+
 /// The operators whose arguments must be dimensionless (recommendation 6), whose result is
 /// dimensionless when the arguments are.
 const DIMENSIONLESS_ARGUMENT_OPERATORS: &[&str] = &[
@@ -1188,7 +1202,16 @@ impl Walker<'_> {
             || (self.facts.level_version == LevelVersion::L3V2
                 && SAME_UNIT_OPERATORS_V2.contains(&operator_name.as_str()))
         {
-            let unit = self.same_unit_operator(element, &operator_name, &arg_units);
+            // A Boolean operand carries no unit to compare: mixing a Boolean with a number is a
+            // type error the formula-type rules (`10209` to `10211`) report, and the suite's
+            // documents of that shape expect those alone (brief 3.5).
+            let numeric_units: Vec<ResolvedUnit> = args
+                .iter()
+                .zip(&arg_units)
+                .filter(|(arg, _)| !is_boolean_expression(arg))
+                .map(|(_, unit)| unit.clone())
+                .collect();
+            let unit = self.same_unit_operator(element, &operator_name, &numeric_units);
             // A relational compares its arguments' units but is itself a Boolean result:
             // dimensionless for the arithmetic around it, not the unit of its arguments.
             if RELATIONAL_OPERATORS.contains(&operator_name.as_str()) {
@@ -3321,6 +3344,26 @@ mod tests {
             !reports(&passing, "10513"),
             "the declared units themselves report nothing: {:?}",
             rule_ids(&passing)
+        );
+    }
+
+    /// A Boolean operand of a same-units operator carries no unit to compare: `neq(gt(3, 6), c)`
+    /// mixes a Boolean with a compartment, which is the type rules' report (`10211`), not a
+    /// unit mismatch.
+    #[test]
+    fn a_boolean_operand_is_not_compared_by_units() {
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            r#"<listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false" size="1"/></listOfCompartments>
+               <listOfConstraints><constraint><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <apply><neq/><apply><gt/><cn> 3 </cn><cn> 6 </cn></apply><ci> c </ci></apply>
+               </math></constraint></listOfConstraints>"#,
+        );
+        assert!(
+            !reports(&document, "10501"),
+            "a Boolean against a number is a type report: {:?}",
+            rule_ids(&document)
         );
     }
 
