@@ -42,6 +42,9 @@ impl SbmlValidable for Event {
         // Rule 10710: the sboTerm of an event, derived from the interaction branch.
         sbo::check_sbo_branch(self, SboSubject::Event, "10710", issues);
         apply_rule_21206(self, issues);
+        // Rule 21205 (Level 2): the order of the event's subelements; the check gates itself.
+        // Rule 21204 (the time units) runs once per model, from the model's own validation.
+        apply_rule_21205(self, issues);
 
         if let Some(trigger) = self.trigger().get() {
             trigger.validate(issues, identifiers, meta_ids, check)?;
@@ -104,6 +107,108 @@ fn apply_rule_21203(event: &Event, issues: &mut Vec<SbmlIssue>) {
              present."
             .to_string();
         issues.push(SbmlIssue::new("21203", event.xml_element(), message));
+    }
+}
+
+/// ### Rule 21204
+/// The value of an [Event]'s `timeUnits` must be `time`, `second`, `dimensionless`, or the
+/// identifier of a [UnitDefinition](crate::core::UnitDefinition) derived from second (with an
+/// exponent of 1) or dimensionless. The rule is stated by the Level 2 Version 2 text; the
+/// Version 1 prose states the requirement and the suite's Version 1 documents expect the
+/// reports without a caveat, so the check runs at Version 1 too (the W9.1 reading, as for the
+/// species family); Versions 3 to 5 withdraw it, and the attribute - which the schema still
+/// admits - carries no requirement there. Level 3 states no rule of this number.
+///
+/// The verdict is [`l2_attribute_verdict`](crate::core::validation::declared_units::l2_attribute_verdict)'s,
+/// the shape the `spatialSizeUnits` family (20605 to 20607) uses, with `second` as the only
+/// target: the role identifier `time` and the tokens `second` and `dimensionless` comply, a
+/// definition resolves through its dimensions (the suite's `minutes` documents, a second
+/// squared, violate), a value that names no definition violates (the suite's `parsec`
+/// documents), and a definition with no `listOfUnits` child or a present-but-empty list stays
+/// silent (rule `20409` reports the latter). The report sits on the event, one per event that
+/// violates.
+///
+/// The check runs once per model, with one [`UnitResolver`](crate::core::validation::units::UnitResolver)
+/// for all of its events, and reports in the order of the model's `listOfEvents`.
+pub(crate) fn apply_rule_21204(model: &Model, issues: &mut Vec<SbmlIssue>) {
+    use crate::constants::version::{document_level_version, LevelVersion};
+    use crate::core::validation::declared_units::{l2_attribute_verdict, Verdict};
+    use crate::core::validation::units::UnitResolver;
+    let Some(version) = document_level_version(model.xml_element()) else {
+        return;
+    };
+    if version != LevelVersion::L2V1 && version != LevelVersion::L2V2 {
+        return;
+    }
+    let Some(events) = model.events().get() else {
+        return;
+    };
+    let mut resolver = None;
+    for event in events.as_vec() {
+        let Some(units) = event.xml_element().get_attribute("timeUnits") else {
+            continue;
+        };
+        let resolver = resolver.get_or_insert_with(|| UnitResolver::of_model(model));
+        if l2_attribute_verdict(resolver, &units, &[("second", 1.0)]) == Verdict::Violation {
+            let message = format!(
+                "The <event> sets its timeUnits to '{units}': the value must be 'time', 'second' \
+                 or 'dimensionless', or the identifier of a UnitDefinition derived from second \
+                 (with an exponent of 1) or dimensionless."
+            );
+            issues.push(SbmlIssue::new("21204", event.xml_element(), &message));
+        }
+    }
+}
+
+/// ### Rule 21205
+/// The order of the subelements within an [Event] instance must be the following, where the
+/// delay is optional: `trigger`, `delay`, `listOfEventAssignments`. The rule is stated by
+/// Level 2 at every version (the suite has a fail document at each of the five); Level 3 states
+/// no order rule for the event (the schema carries the order), and the check is silent there.
+///
+/// The count is one report per event, not one per misplaced element: the suite's documents
+/// carry two shapes - the delay before the trigger, and the list of event assignments before
+/// the trigger with or without the delay - and each expects a single report, while the second
+/// shape holds two elements a per-element reading (the order rules `21102` and `21122`) would
+/// flag. The report sits on the event element. A subelement that appears twice is the type
+/// check's document and the second appearance neither reports nor moves the order (task brief
+/// 3.5), as in the other order rules.
+fn apply_rule_21205(event: &Event, issues: &mut Vec<SbmlIssue>) {
+    use crate::constants::version::document_level_version;
+    let Some(version) = document_level_version(event.xml_element()) else {
+        return;
+    };
+    if version.level() != 2 {
+        return;
+    }
+    const ORDER: &[&str] = &["trigger", "delay", "listOfEventAssignments"];
+    let xml_element = event.xml_element();
+    let own_namespace = xml_element.namespace_url();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut furthest: Option<usize> = None;
+    let mut out_of_order = false;
+    for child in xml_element.child_elements() {
+        if child.namespace_url() != own_namespace {
+            continue;
+        }
+        let tag = child.tag_name();
+        let Some(position) = ORDER.iter().position(|it| *it == tag.as_str()) else {
+            continue;
+        };
+        if !seen.insert(tag.to_string()) {
+            continue;
+        }
+        if furthest.is_some_and(|furthest| position < furthest) {
+            out_of_order = true;
+        }
+        furthest = Some(furthest.map(|it| it.max(position)).unwrap_or(position));
+    }
+    if out_of_order {
+        let message = "The subelements of the <event> do not follow the prescribed order: \
+             trigger, delay, listOfEventAssignments. The delay is optional, but if present, it \
+             must follow the trigger."
+            .to_string();
+        issues.push(SbmlIssue::new("21205", event.xml_element(), &message));
     }
 }
 
@@ -375,9 +480,14 @@ mod tests {
     /// A Level 2 Version 4 document of the shape the suite's own fail document of rule 21206
     /// has: an event that reads its values from a time other than the trigger time.
     fn l2_document(version: &str, attributes: &str, tail: &str) -> String {
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
         format!(
             r#"<?xml version="1.0" encoding="UTF-8"?>
-<sbml xmlns="http://www.sbml.org/sbml/level2/version{version}" level="2" version="{version}">
+<sbml xmlns="{namespace}" level="2" version="{version}">
   <model>
     <listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
     <listOfEvents>
@@ -452,5 +562,243 @@ mod tests {
             let rules = rules_of(&l3);
             assert!(!rules.contains("21206"), "version {version}: {rules:?}");
         }
+    }
+
+    /// A Level 2 document of the given version whose event carries `children` in the order
+    /// written, and `attributes` on the event element.
+    fn l2_event(version: &str, attributes: &str, children: &str) -> String {
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="{namespace}" level="2" version="{version}">
+  <model>
+    <listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
+    <listOfEvents>
+      <event id="e" {attributes}>
+        {children}
+      </event>
+    </listOfEvents>
+  </model>
+</sbml>"#
+        )
+    }
+
+    const L2_TRIGGER: &str =
+        r#"<trigger><math xmlns="http://www.w3.org/1998/Math/MathML"><true/></math></trigger>"#;
+
+    /// The rule ids `document` reports, with multiplicity (the order rule reports once per
+    /// event, and a count test pins that).
+    fn rule_ids(document: &str) -> Vec<String> {
+        use crate::Sbml;
+        Sbml::read_str(document)
+            .expect("the test document is well-formed XML")
+            .validate()
+            .expect("validation runs")
+            .iter()
+            .map(|issue| issue.rule().to_string())
+            .filter(|it| it.chars().all(|c| c.is_ascii_digit() || c == '-'))
+            .collect()
+    }
+
+    /// A Level 2 document of the given version: `definitions` at the model level (the unit
+    /// definitions the event's `timeUnits` may name), and an event carrying `attributes` and
+    /// `children`.
+    fn l2_event_with_units(
+        version: &str,
+        definitions: &str,
+        attributes: &str,
+        children: &str,
+    ) -> String {
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="{namespace}" level="2" version="{version}">
+  <model>
+    {definitions}
+    <listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
+    <listOfEvents>
+      <event id="e" {attributes}>
+        {children}
+      </event>
+    </listOfEvents>
+  </model>
+</sbml>"#
+        )
+    }
+
+    /// ### Rule 21205
+    /// The order of the event's subelements: trigger, delay, listOfEventAssignments - one
+    /// report per event, whatever the number of misplaced elements (the suite's two shapes each
+    /// expect a single report, and the list-first shape holds two elements a per-element
+    /// reading would flag).
+    #[test]
+    fn the_event_subelement_order_reports_once_per_event() {
+        for version in ["1", "2", "3", "4", "5"] {
+            // The delay before the trigger.
+            let breaking = l2_event(
+                version,
+                "",
+                &format!("{L2_DELAY}{L2_TRIGGER}{L2_ASSIGNMENTS}"),
+            );
+            assert_eq!(
+                rule_ids(&breaking)
+                    .iter()
+                    .filter(|it| *it == "21205")
+                    .count(),
+                1,
+                "version {version}: the delay before the trigger reports 21205 once"
+            );
+            // The list before the trigger: two elements out of order, one report.
+            for children in [
+                format!("{L2_ASSIGNMENTS}{L2_TRIGGER}"),
+                format!("{L2_ASSIGNMENTS}{L2_TRIGGER}{L2_DELAY}"),
+            ] {
+                let breaking = l2_event(version, "", &children);
+                assert_eq!(
+                    rule_ids(&breaking)
+                        .iter()
+                        .filter(|it| *it == "21205")
+                        .count(),
+                    1,
+                    "version {version}: {children} reports 21205 once"
+                );
+            }
+            // The prescribed order, and the delay-less and assignment-less prefixes of it.
+            for children in [
+                format!("{L2_TRIGGER}{L2_DELAY}{L2_ASSIGNMENTS}"),
+                format!("{L2_TRIGGER}{L2_ASSIGNMENTS}"),
+                format!("{L2_TRIGGER}{L2_DELAY}"),
+            ] {
+                let fine = l2_event(version, "", &children);
+                assert!(
+                    !rules_of(&fine).contains("21205"),
+                    "version {version}: {children} is fine"
+                );
+            }
+        }
+        // Level 3 states no order rule for the event (the schema carries the order).
+        let l3 = document(
+            "1",
+            &format!(
+                r#"<listOfEvents>
+      <event id="e" useValuesFromTriggerTime="true">
+        {L2_DELAY}
+        {L2_TRIGGER}
+        {L2_ASSIGNMENTS}
+      </event>
+    </listOfEvents>"#
+            ),
+        );
+        assert!(
+            !rules_of(&l3).contains("21205"),
+            "level 3: the text states no rule of this number"
+        );
+    }
+
+    /// ### Rule 21204
+    /// The event's `timeUnits`: the role identifier `time`, the tokens `second` and
+    /// `dimensionless`, and definitions over them comply; a value that names nothing and the
+    /// suite's `minutes` (a second squared) violate; a definition with no `listOfUnits` and a
+    /// present-but-empty one stay silent (`20409` reports the latter); a redefined `time` is
+    /// read through its definition. Versions 1 and 2 state the rule; Version 3 withdraws it.
+    #[test]
+    fn the_event_time_units_report_21204() {
+        let second_ud = r#"<listOfUnitDefinitions><unitDefinition id="ms"><listOfUnits><unit kind="second" exponent="1" scale="-3"/></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
+        let squared_ud = r#"<listOfUnitDefinitions><unitDefinition id="minutes"><listOfUnits><unit kind="second" exponent="2" multiplier="60"/></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
+        let empty_ud = r#"<listOfUnitDefinitions><unitDefinition id="nounits"></unitDefinition></listOfUnitDefinitions>"#;
+        let time_redefined_ud = r#"<listOfUnitDefinitions><unitDefinition id="time"><listOfUnits><unit kind="second" exponent="2"/></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
+        let present_empty_ud = r#"<listOfUnitDefinitions><unitDefinition id="minutes"><listOfUnits></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
+        let dimless_ud = r#"<listOfUnitDefinitions><unitDefinition id="nothing"><listOfUnits><unit kind="dimensionless" exponent="1"/></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
+        for version in ["1", "2"] {
+            for (units, definition) in [
+                ("parsec", ""),
+                ("minutes", squared_ud),
+                ("time", time_redefined_ud),
+            ] {
+                let breaking = l2_event_with_units(
+                    version,
+                    definition,
+                    &format!("timeUnits=\"{units}\""),
+                    &format!("{L2_TRIGGER}{L2_ASSIGNMENTS}"),
+                );
+                assert_eq!(
+                    rule_ids(&breaking)
+                        .iter()
+                        .filter(|it| *it == "21204")
+                        .count(),
+                    1,
+                    "version {version}: timeUnits='{units}' reports 21204 once"
+                );
+            }
+            for (units, definition) in [
+                ("time", ""),
+                ("second", ""),
+                ("dimensionless", ""),
+                ("ms", second_ud),
+                ("nothing", dimless_ud),
+                ("nounits", empty_ud),
+            ] {
+                let fine = l2_event_with_units(
+                    version,
+                    definition,
+                    &format!("timeUnits=\"{units}\""),
+                    &format!("{L2_TRIGGER}{L2_ASSIGNMENTS}"),
+                );
+                assert!(
+                    !rules_of(&fine).contains("21204"),
+                    "version {version}: timeUnits='{units}' is fine"
+                );
+            }
+            // A present-but-empty definition: 20409 reports it, 21204 stays silent.
+            let empty_report = l2_event_with_units(
+                version,
+                present_empty_ud,
+                "timeUnits=\"minutes\"",
+                &format!("{L2_TRIGGER}{L2_ASSIGNMENTS}"),
+            );
+            let rules = rules_of(&empty_report);
+            assert!(
+                !rules.contains("21204"),
+                "version {version}: the empty list is 20409's shape: {rules:?}"
+            );
+            if version != "1" {
+                assert!(
+                    rules.contains("20409"),
+                    "version {version}: 20409 reports the empty list: {rules:?}"
+                );
+            }
+        }
+        // Version 3 withdraws the rule: the attribute carries no requirement there.
+        let version_3 = l2_event(
+            "3",
+            "timeUnits=\"parsec\"",
+            &format!("{L2_TRIGGER}{L2_ASSIGNMENTS}"),
+        );
+        assert!(
+            !rules_of(&version_3).contains("21204"),
+            "version 3: the text withdrew the rule"
+        );
+        // Level 3 states no rule of this number.
+        let l3 = document(
+            "1",
+            r#"<listOfEvents>
+      <event id="e" useValuesFromTriggerTime="true" timeUnits="parsec">
+        <trigger persistent="true" initialValue="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><true/></math></trigger>
+        <listOfEventAssignments><eventAssignment variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></eventAssignment></listOfEventAssignments>
+      </event>
+    </listOfEvents>"#,
+        );
+        assert!(
+            !rules_of(&l3).contains("21204"),
+            "level 3: the text states no rule of this number"
+        );
     }
 }

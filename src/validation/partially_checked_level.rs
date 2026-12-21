@@ -1,21 +1,26 @@
-//! The `partially-checked-level` lint: the document declares a level this crate reads, but checks
-//! against only a small part of that level's rules.
+//! The `partially-checked-level` lint: the document declares a Level 2 version, which the crate
+//! models and checks against the rules of its appendices - but a report without errors on it
+//! still leaves open what the rule system does not reach.
 //!
-//! Level 2 documents are modelled (`docs/design/decisions.md`, D3): they open with the typed object
-//! model and their attribute sets, required children and defaults are those of their own version.
-//! What the crate checks of them, though, is mostly the rules Level 2 shares with Level 3: the rules
-//! only Level 2 states were never implemented, so a Level 2 version is checked against roughly a fifth
-//! of its rules, against nearly three quarters for Level 3 Version 2 (the per-version numbers are the
-//! rows of [rule coverage](crate::documentation::rule_coverage)). A Level 2 report without errors
-//! therefore says much less than a Level 3 one, and this lint says so in the report itself, where a
-//! reader of an empty-looking report looks, rather than only in the documentation.
+//! The W9 stages of the rule-coverage programme landed the Level 2 rules: every machine-readable
+//! rule the Level 2 appendices state is implemented, recorded with its reason (the module
+//! documentation of [`crate::validation`](crate::documentation::validation) names the recorded
+//! ids), or excluded from the programme, and the per-version numbers are the rows of
+//! [rule coverage](crate::documentation::rule_coverage). What a report without errors on a Level
+//! 2 document still leaves open: the recorded and excluded ids; the XML schema as a whole - the
+//! crate answers a schema violation with the element-specific rule the violation actually breaks,
+//! by the design the type check's module documentation states; and, at Version 1, the rules the
+//! revision states inline in its main document rather than in an appendix (the coverage matrix
+//! holds no Version 1 rows, and the checks that run at Version 1 are the ones the Version 1 prose
+//! states). The lint says so in the report itself, where a reader of an empty-looking report
+//! looks, rather than only in the documentation.
 //!
 //! The lint fires once per document whose declared level and version resolve to a Level 2 version.
 //! A level the crate does not model at all is `unmodelled-level`'s case, and the two never fire
 //! together. The corpus harness reads all five Level 2 versions (W9 landed them one at a time,
 //! Version 5 first), so a Level 2 document is also a gated document: the lint is part of the report
-//! the gate records for it, a reminder that a report without errors on a Level 2 document says less
-//! than the same report on a Level 3 one.
+//! the gate records for it, a reminder that a report without errors on a Level 2 document is not
+//! the same claim one on a Level 3 document makes.
 //!
 //! Like the other library lints of this crate, it is a
 //! [`LibraryLint`](crate::validation::RuleKind::LibraryLint) of
@@ -44,13 +49,23 @@ pub(crate) fn validate_partially_checked_level(
     if declared.level() != 2 {
         return Ok(());
     }
+    let inline_rules = if declared.version() == 1 {
+        " The Version 1 revision states its rules inline in its main document rather than in an \
+         appendix, so the coverage matrix holds no Version 1 rows: the checks that run at Version \
+         1 are the ones the Version 1 prose states."
+    } else {
+        ""
+    };
     let message = format!(
-        "The document declares SBML Level 2 Version {}, which this library reads but checks \
-         against only part of the rules of that version: most of the rules that only Level 2 \
-         states are not checked, so a report without errors does not mean the document is valid. \
-         The rule coverage page of the library's documentation lists the rules checked for each \
-         level and version.",
-        declared.version()
+        "The document declares SBML Level 2 Version {}, which this library reads and checks \
+         against the rules of that version. A report without errors still does not mean the \
+         document is valid: a small number of the rules are recorded with their reason or excluded \
+         from the programme, the XML schema as a whole is not checked (the crate answers a schema \
+         violation with the element-specific rule the violation actually breaks), and the rule \
+         coverage page of the library's documentation lists the rules checked for each level and \
+         version.{}",
+        declared.version(),
+        inline_rules
     );
     issues.push(SbmlIssue::new("partially-checked-level", root, message));
     Ok(())

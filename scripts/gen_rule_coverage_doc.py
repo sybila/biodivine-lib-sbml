@@ -83,6 +83,20 @@ GAPS = {
     "their level is not modelled (`unmodelled-level`); it does not validate them.",
     ("1", "2", "core"): "As Level 1 Version 1: no machine-readable rule list, so no per-rule coverage.",
     ("2", "1", "core"): "As Level 1: Level 2 Version 1 ships no machine-readable rule list.",
+    ("2", "2", "core"): "The Level 2 appendices state the rules the W9 stages of the rule-coverage "
+    "programme landed: every machine-readable rule they state is implemented, recorded with its "
+    "reason (the schema catch-all `10103`, the advisory exponent `10502`, the DOCTYPE rules "
+    "`10803` and `21005`, the two duplicates `20905` and `21112`, the removed kinetic-law fields "
+    "`21125` and `21126`, and `20615`, whose number the released texts never state), or excluded "
+    "from the programme (`20411` here; `10802` and `21004` are stated from Version 3 on, and the "
+    "`20406-full` artefact belongs to the Version 4 and 5 sources). Rows still `missing` at this "
+    "version: {missing}, the excluded one-off `20411`.",
+    ("2", "3", "core"): "As Level 2 Version 2: the {missing} `missing` rows are the excluded "
+    "one-offs `10802`, `20411` and `21004`.",
+    ("2", "4", "core"): "As Level 2 Version 2: the {missing} `missing` rows are the excluded "
+    "one-offs `10802`, `20411`, `21004` and the `20406-full` artefact.",
+    ("2", "5", "core"): "As Level 2 Version 2: the {missing} `missing` rows are the excluded "
+    "one-offs `10802`, `20411`, `21004` and the `20406-full` artefact.",
     ("3", "1", "arrays"): "The package has a typed module (`src/arrays`), and the {implemented} rules this crate "
     "reports under their own ids are the ones a reader of one element or one formula can answer: the "
     "declaration of the package, the two attributes and the required subsets of a `dimension` and an "

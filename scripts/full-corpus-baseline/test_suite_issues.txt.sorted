@@ -3573,25 +3573,41 @@
       1 20405/20405-pass-00-12-l2v5.xml|partially-checked-level|Informational
       1 20405/20405-pass-00-13-l2v5.xml|partially-checked-level|Informational
       1 20405/20405-pass-00-14-l2v5.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-01-sev2-l2v1.xml|20406|Error
       1 20406/20406-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-02-sev2-l2v1.xml|20406|Error
       1 20406/20406-fail-01-02-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-03-sev2-l2v2.xml|20406|Error
       1 20406/20406-fail-01-03-sev2-l2v2.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-04-sev2-l2v2.xml|20406|Error
       1 20406/20406-fail-01-04-sev2-l2v2.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-05-20410-sev2-l2v1.xml|20406|Error
       1 20406/20406-fail-01-05-20410-sev2-l2v1.xml|20410|Error
       1 20406/20406-fail-01-05-20410-sev2-l2v1.xml|not-validated|Informational
       1 20406/20406-fail-01-05-20410-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-06-20410-sev2-l2v1.xml|20406|Error
       1 20406/20406-fail-01-06-20410-sev2-l2v1.xml|20410|Error
       1 20406/20406-fail-01-06-20410-sev2-l2v1.xml|not-validated|Informational
       1 20406/20406-fail-01-06-20410-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-07-sev2-l2v3.xml|20406|Error
       1 20406/20406-fail-01-07-sev2-l2v3.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-08-sev2-l2v3.xml|20406|Error
       1 20406/20406-fail-01-08-sev2-l2v3.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-15-sev2-l2v4.xml|20406|Error
       1 20406/20406-fail-01-15-sev2-l2v4.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-16-sev2-l2v4.xml|20406|Error
       1 20406/20406-fail-01-16-sev2-l2v4.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-17-sev2-l2v4.xml|20406|Error
       1 20406/20406-fail-01-17-sev2-l2v4.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-18-sev2-l2v4.xml|20406|Error
       1 20406/20406-fail-01-18-sev2-l2v4.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-19-sev2-l2v5.xml|20406|Error
       1 20406/20406-fail-01-19-sev2-l2v5.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-20-sev2-l2v5.xml|20406|Error
       1 20406/20406-fail-01-20-sev2-l2v5.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-21-sev2-l2v5.xml|20406|Error
       1 20406/20406-fail-01-21-sev2-l2v5.xml|partially-checked-level|Informational
+      1 20406/20406-fail-01-22-sev2-l2v5.xml|20406|Error
       1 20406/20406-fail-01-22-sev2-l2v5.xml|partially-checked-level|Informational
       1 20406/20406-pass-00-01-l2v1.xml|partially-checked-level|Informational
       1 20406/20406-pass-00-02-l2v1.xml|partially-checked-level|Informational
@@ -4048,7 +4064,9 @@
       1 20601/20601-pass-00-03-sev1-l2v3.xml|partially-checked-level|Informational
       1 20601/20601-pass-00-06-sev1-l2v4.xml|partially-checked-level|Informational
       1 20601/20601-pass-00-08-sev1-l2v5.xml|partially-checked-level|Informational
+      1 20602/20602-fail-01-01-sev2-l2v1.xml|20602|Error
       1 20602/20602-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20602/20602-fail-01-02-sev2-l2v2.xml|20602|Error
       1 20602/20602-fail-01-02-sev2-l2v2.xml|partially-checked-level|Informational
       1 20602/20602-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 20602/20602-pass-00-02-sev1-l2v1.xml|partially-checked-level|Informational
@@ -4056,23 +4074,34 @@
       1 20602/20602-pass-00-04-sev1-l2v2.xml|partially-checked-level|Informational
       1 20602/20602-pass-00-05-sev1-l2v2.xml|partially-checked-level|Informational
       1 20602/20602-pass-00-06-sev1-l2v2.xml|partially-checked-level|Informational
+      1 20603/20603-fail-01-01-sev2-l2v1.xml|20603|Error
       1 20603/20603-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20603/20603-fail-01-02-sev2-l2v2.xml|20603|Error
       1 20603/20603-fail-01-02-sev2-l2v2.xml|partially-checked-level|Informational
       1 20603/20603-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 20603/20603-pass-00-02-sev1-l2v2.xml|partially-checked-level|Informational
+      1 20604/20604-fail-01-01-sev2-l2v1.xml|20604|Error
       1 20604/20604-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20604/20604-fail-01-02-sev2-l2v2.xml|20604|Error
       1 20604/20604-fail-01-02-sev2-l2v2.xml|partially-checked-level|Informational
+      1 20604/20604-fail-01-03-sev2-l2v3.xml|20604|Error
       1 20604/20604-fail-01-03-sev2-l2v3.xml|partially-checked-level|Informational
+      1 20604/20604-fail-01-04-sev2-l2v4.xml|20604|Error
       1 20604/20604-fail-01-04-sev2-l2v4.xml|partially-checked-level|Informational
+      1 20604/20604-fail-01-05-sev2-l2v5.xml|20604|Error
       1 20604/20604-fail-01-05-sev2-l2v5.xml|partially-checked-level|Informational
       1 20604/20604-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 20604/20604-pass-00-02-sev1-l2v2.xml|partially-checked-level|Informational
       1 20604/20604-pass-00-03-sev1-l2v3.xml|partially-checked-level|Informational
       1 20604/20604-pass-00-04-sev1-l2v4.xml|partially-checked-level|Informational
       1 20604/20604-pass-00-05-sev1-l2v5.xml|partially-checked-level|Informational
+      1 20605/20605-fail-01-01-sev2-l2v1.xml|20605|Error
       1 20605/20605-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20605/20605-fail-01-02-sev2-l2v1.xml|20605|Error
       1 20605/20605-fail-01-02-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20605/20605-fail-01-03-sev2-l2v2.xml|20605|Error
       1 20605/20605-fail-01-03-sev2-l2v2.xml|partially-checked-level|Informational
+      1 20605/20605-fail-01-04-sev2-l2v2.xml|20605|Error
       1 20605/20605-fail-01-04-sev2-l2v2.xml|partially-checked-level|Informational
       1 20605/20605-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 20605/20605-pass-00-02-sev1-l2v1.xml|partially-checked-level|Informational
@@ -4082,9 +4111,13 @@
       1 20605/20605-pass-00-06-sev1-l2v2.xml|partially-checked-level|Informational
       1 20605/20605-pass-00-07-sev1-l2v2.xml|partially-checked-level|Informational
       1 20605/20605-pass-00-08-sev1-l2v2.xml|partially-checked-level|Informational
+      1 20606/20606-fail-01-01-sev2-l2v1.xml|20606|Error
       1 20606/20606-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20606/20606-fail-01-02-sev2-l2v1.xml|20606|Error
       1 20606/20606-fail-01-02-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20606/20606-fail-01-03-sev2-l2v2.xml|20606|Error
       1 20606/20606-fail-01-03-sev2-l2v2.xml|partially-checked-level|Informational
+      1 20606/20606-fail-01-04-sev2-l2v2.xml|20606|Error
       1 20606/20606-fail-01-04-sev2-l2v2.xml|partially-checked-level|Informational
       1 20606/20606-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 20606/20606-pass-00-02-sev1-l2v1.xml|partially-checked-level|Informational
@@ -4092,9 +4125,13 @@
       1 20606/20606-pass-00-04-sev1-l2v2.xml|partially-checked-level|Informational
       1 20606/20606-pass-00-05-sev1-l2v2.xml|partially-checked-level|Informational
       1 20606/20606-pass-00-06-sev1-l2v2.xml|partially-checked-level|Informational
+      1 20607/20607-fail-01-01-sev2-l2v1.xml|20607|Error
       1 20607/20607-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20607/20607-fail-01-02-sev2-l2v1.xml|20607|Error
       1 20607/20607-fail-01-02-sev2-l2v1.xml|partially-checked-level|Informational
+      1 20607/20607-fail-01-03-sev2-l2v2.xml|20607|Error
       1 20607/20607-fail-01-03-sev2-l2v2.xml|partially-checked-level|Informational
+      1 20607/20607-fail-01-04-sev2-l2v2.xml|20607|Error
       1 20607/20607-fail-01-04-sev2-l2v2.xml|partially-checked-level|Informational
       1 20607/20607-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 20607/20607-pass-00-02-sev1-l2v1.xml|partially-checked-level|Informational
@@ -4278,17 +4315,25 @@
       1 20611/20611-pass-00-16-sev1-l2v5.xml|partially-checked-level|Informational
       1 20611/20611-pass-00-17-sev1-l2v5.xml|partially-checked-level|Informational
       1 20611/20611-pass-00-18-sev1-l2v5.xml|partially-checked-level|Informational
+      1 20612/20612-fail-01-01-sev2-l2v2.xml|20612|Error
       1 20612/20612-fail-01-01-sev2-l2v2.xml|partially-checked-level|Informational
+      1 20612/20612-fail-01-02-sev2-l2v3.xml|20612|Error
       1 20612/20612-fail-01-02-sev2-l2v3.xml|partially-checked-level|Informational
+      1 20612/20612-fail-01-03-sev2-l2v4.xml|20612|Error
       1 20612/20612-fail-01-03-sev2-l2v4.xml|partially-checked-level|Informational
+      1 20612/20612-fail-01-04-sev2-l2v5.xml|20612|Error
       1 20612/20612-fail-01-04-sev2-l2v5.xml|partially-checked-level|Informational
       1 20612/20612-pass-00-01-sev1-l2v2.xml|partially-checked-level|Informational
       1 20612/20612-pass-00-02-sev1-l2v3.xml|partially-checked-level|Informational
       1 20612/20612-pass-00-03-sev1-l2v4.xml|partially-checked-level|Informational
       1 20612/20612-pass-00-04-sev1-l2v5.xml|partially-checked-level|Informational
+      1 20613/20613-fail-01-01-sev2-l2v2.xml|20613|Error
       1 20613/20613-fail-01-01-sev2-l2v2.xml|partially-checked-level|Informational
+      1 20613/20613-fail-01-02-sev2-l2v3.xml|20613|Error
       1 20613/20613-fail-01-02-sev2-l2v3.xml|partially-checked-level|Informational
+      1 20613/20613-fail-01-03-sev2-l2v4.xml|20613|Error
       1 20613/20613-fail-01-03-sev2-l2v4.xml|partially-checked-level|Informational
+      1 20613/20613-fail-01-04-sev2-l2v5.xml|20613|Error
       1 20613/20613-fail-01-04-sev2-l2v5.xml|partially-checked-level|Informational
       1 20613/20613-pass-00-01-sev1-l2v2.xml|partially-checked-level|Informational
       1 20613/20613-pass-00-02-sev1-l2v2.xml|partially-checked-level|Informational
@@ -5176,10 +5221,15 @@
       1 21121/21121-pass-00-06-sev1-l2v4.xml|partially-checked-level|Informational
       1 21121/21121-pass-00-08-sev1-l2v5.xml|partially-checked-level|Informational
       1 21121/21121-pass-00-10-sev1-l2v4.xml|partially-checked-level|Informational
+      1 21122/21122-fail-01-01-sev2-l2v1.xml|21122|Error
       1 21122/21122-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 21122/21122-fail-01-02-sev2-l2v2.xml|21122|Error
       1 21122/21122-fail-01-02-sev2-l2v2.xml|partially-checked-level|Informational
+      1 21122/21122-fail-01-03-sev2-l2v3.xml|21122|Error
       1 21122/21122-fail-01-03-sev2-l2v3.xml|partially-checked-level|Informational
+      1 21122/21122-fail-01-04-sev2-l2v4.xml|21122|Error
       1 21122/21122-fail-01-04-sev2-l2v4.xml|partially-checked-level|Informational
+      1 21122/21122-fail-01-05-sev2-l2v5.xml|21122|Error
       1 21122/21122-fail-01-05-sev2-l2v5.xml|partially-checked-level|Informational
       1 21122/21122-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 21122/21122-pass-00-02-sev1-l2v2.xml|partially-checked-level|Informational
@@ -5202,10 +5252,15 @@
       1 21123/21123-pass-00-03-sev1-l2v3.xml|partially-checked-level|Informational
       1 21123/21123-pass-00-06-sev1-l2v4.xml|partially-checked-level|Informational
       1 21123/21123-pass-00-08-sev1-l2v5.xml|partially-checked-level|Informational
+      1 21124/21124-fail-01-01-sev1-l2v1.xml|21124|Warning
       1 21124/21124-fail-01-01-sev1-l2v1.xml|partially-checked-level|Informational
+      1 21124/21124-fail-01-02-sev2-l2v2.xml|21124|Error
       1 21124/21124-fail-01-02-sev2-l2v2.xml|partially-checked-level|Informational
+      1 21124/21124-fail-01-03-sev2-l2v3.xml|21124|Error
       1 21124/21124-fail-01-03-sev2-l2v3.xml|partially-checked-level|Informational
+      1 21124/21124-fail-01-04-sev2-l2v4.xml|21124|Error
       1 21124/21124-fail-01-04-sev2-l2v4.xml|partially-checked-level|Informational
+      1 21124/21124-fail-01-05-sev2-l2v5.xml|21124|Error
       1 21124/21124-fail-01-05-sev2-l2v5.xml|partially-checked-level|Informational
       1 21124/21124-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 21124/21124-pass-00-02-sev1-l2v2.xml|partially-checked-level|Informational
@@ -5229,18 +5284,31 @@
       1 21130/21130-fail-01-01-sev2-l3v1.xml|21130|Error
       1 21130/21130-fail-01-02-sev2-l3v1.xml|21130|Error
       1 21130/21130-fail-01-03-sev2-l3v2.xml|21130|Error
+      1 21131/21131-fail-01-01-sev1-l2v1.xml|21131|Warning
       1 21131/21131-fail-01-01-sev1-l2v1.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-02-sev2-l2v2.xml|21131|Error
       1 21131/21131-fail-01-02-sev2-l2v2.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-03-sev2-l2v3.xml|21131|Error
       1 21131/21131-fail-01-03-sev2-l2v3.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-04-sev1-l2v1.xml|21131|Warning
       1 21131/21131-fail-01-04-sev1-l2v1.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-05-sev2-l2v2.xml|21131|Error
       1 21131/21131-fail-01-05-sev2-l2v2.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-06-sev2-l2v3.xml|21131|Error
       1 21131/21131-fail-01-06-sev2-l2v3.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-07-sev2-l2v3.xml|21131|Error
       1 21131/21131-fail-01-07-sev2-l2v3.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-08-sev2-l2v4.xml|21131|Error
       1 21131/21131-fail-01-08-sev2-l2v4.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-09-sev2-l2v4.xml|21131|Error
       1 21131/21131-fail-01-09-sev2-l2v4.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-10-sev2-l2v4.xml|21131|Error
       1 21131/21131-fail-01-10-sev2-l2v4.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-11-sev2-l2v5.xml|21131|Error
       1 21131/21131-fail-01-11-sev2-l2v5.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-12-sev2-l2v5.xml|21131|Error
       1 21131/21131-fail-01-12-sev2-l2v5.xml|partially-checked-level|Informational
+      1 21131/21131-fail-01-13-sev2-l2v5.xml|21131|Error
       1 21131/21131-fail-01-13-sev2-l2v5.xml|partially-checked-level|Informational
       1 21131/21131-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 21131/21131-pass-00-02-sev1-l2v2.xml|partially-checked-level|Informational
@@ -5352,9 +5420,13 @@
       1 21203/21203-pass-00-03-sev1-l2v3.xml|partially-checked-level|Informational
       1 21203/21203-pass-00-04-sev1-l2v4.xml|partially-checked-level|Informational
       1 21203/21203-pass-00-06-sev1-l2v5.xml|partially-checked-level|Informational
+      1 21204/21204-fail-01-01-sev2-l2v1.xml|21204|Error
       1 21204/21204-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 21204/21204-fail-01-02-sev2-l2v1.xml|21204|Error
       1 21204/21204-fail-01-02-sev2-l2v1.xml|partially-checked-level|Informational
+      1 21204/21204-fail-01-03-sev2-l2v2.xml|21204|Error
       1 21204/21204-fail-01-03-sev2-l2v2.xml|partially-checked-level|Informational
+      1 21204/21204-fail-01-04-sev2-l2v2.xml|21204|Error
       1 21204/21204-fail-01-04-sev2-l2v2.xml|partially-checked-level|Informational
       1 21204/21204-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 21204/21204-pass-00-02-sev1-l2v1.xml|partially-checked-level|Informational
@@ -5364,20 +5436,35 @@
       1 21204/21204-pass-00-06-sev1-l2v2.xml|partially-checked-level|Informational
       1 21204/21204-pass-00-07-sev1-l2v2.xml|partially-checked-level|Informational
       1 21204/21204-pass-00-08-sev1-l2v2.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-01-sev2-l2v1.xml|21205|Error
       1 21205/21205-fail-01-01-sev2-l2v1.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-02-sev2-l2v1.xml|21205|Error
       1 21205/21205-fail-01-02-sev2-l2v1.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-03-sev2-l2v1.xml|21205|Error
       1 21205/21205-fail-01-03-sev2-l2v1.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-04-sev2-l2v2.xml|21205|Error
       1 21205/21205-fail-01-04-sev2-l2v2.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-05-sev2-l2v2.xml|21205|Error
       1 21205/21205-fail-01-05-sev2-l2v2.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-06-sev2-l2v2.xml|21205|Error
       1 21205/21205-fail-01-06-sev2-l2v2.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-07-sev2-l2v3.xml|21205|Error
       1 21205/21205-fail-01-07-sev2-l2v3.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-08-sev2-l2v3.xml|21205|Error
       1 21205/21205-fail-01-08-sev2-l2v3.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-09-sev2-l2v3.xml|21205|Error
       1 21205/21205-fail-01-09-sev2-l2v3.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-10-sev2-l2v4.xml|21205|Error
       1 21205/21205-fail-01-10-sev2-l2v4.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-11-sev2-l2v4.xml|21205|Error
       1 21205/21205-fail-01-11-sev2-l2v4.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-12-sev2-l2v4.xml|21205|Error
       1 21205/21205-fail-01-12-sev2-l2v4.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-13-sev2-l2v5.xml|21205|Error
       1 21205/21205-fail-01-13-sev2-l2v5.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-14-sev2-l2v5.xml|21205|Error
       1 21205/21205-fail-01-14-sev2-l2v5.xml|partially-checked-level|Informational
+      1 21205/21205-fail-01-15-sev2-l2v5.xml|21205|Error
       1 21205/21205-fail-01-15-sev2-l2v5.xml|partially-checked-level|Informational
       1 21205/21205-pass-00-01-sev1-l2v1.xml|partially-checked-level|Informational
       1 21205/21205-pass-00-02-sev1-l2v2.xml|partially-checked-level|Informational

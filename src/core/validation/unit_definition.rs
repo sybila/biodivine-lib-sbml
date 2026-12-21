@@ -30,6 +30,7 @@ impl SbmlValidable for UnitDefinition {
         self.apply_rule_20409(issues);
         self.apply_rule_20413(issues);
         self.apply_rules_20402_to_20408(issues);
+        self.apply_rule_20406(issues);
 
         if let Some(list_of_units) = self.units().get() {
             validate_list_of_objects(&list_of_units, issues, identifiers, meta_ids, check)?;
@@ -154,7 +155,8 @@ impl UnitDefinition {
     /// at all (the required-children check owns that shape).
     ///
     /// Rules 20407 and 20408 (the `volume` role, Versions 1 to 3 only - the Version 4 text
-    /// incorporated them into `20406`, which this crate does not check yet) are conditional: the
+    /// incorporated them into `20406`, which this crate checks under `apply_rule_20406`) are
+    /// conditional: the
     /// rule reports only a definition that simplifies to a single `litre` with an exponent other
     /// than 1 (`20407`) or a single `metre` with an exponent other than 3 (`20408`); every other
     /// shape - `dimensionless`, `gram`, two units - is rule `20406`'s business and stays silent
@@ -172,37 +174,12 @@ impl UnitDefinition {
         let Some(id) = self.id().get_checked().ok().flatten() else {
             return;
         };
-        // The raw child elements of the list (the typed items would hide the children the
-        // content model does not permit, whose position the type check owns).
-        let Some(list_element) = self.xml_element().core_child("listOfUnits") else {
+        let Some(units) = self.redefinition_units() else {
             return;
         };
-        let own_namespace = self.xml_element().namespace_url();
-        let mut units = Vec::new();
-        for element in list_element.child_elements() {
-            if element.tag_name() != "unit" || element.namespace_url() != own_namespace {
-                continue;
-            }
-            let kind = match read_attribute::<String>(&element, "kind") {
-                Read::Value(kind) => kind,
-                // An absent or malformed `kind` is the structural layer's document (20419 and
-                // friends); the simplification cannot be established without it.
-                _ => return,
-            };
-            let exponent = match read_attribute::<f64>(&element, "exponent") {
-                Read::Value(exponent) => exponent,
-                Read::Absent => 1.0,
-                Read::Malformed => return,
-            };
-            units.push((kind, exponent));
-        }
         // The units that contribute something to the product: not `dimensionless`, and not of
         // exponent 0 (the algebra's empty factor).
-        let contributing: Vec<(&String, f64)> = units
-            .iter()
-            .filter(|(kind, exponent)| kind.as_str() != "dimensionless" && *exponent != 0.0)
-            .map(|(kind, exponent)| (kind, *exponent))
-            .collect();
+        let contributing = contributing_units(&units);
 
         match id.as_str() {
             "substance" | "length" | "area" | "time" => {
@@ -211,8 +188,7 @@ impl UnitDefinition {
                     true
                 } else if let Some((kind, exponent)) = contributing.first() {
                     !admitted.iter().any(|&(name, required)| {
-                        name == kind.as_str()
-                            && (exponent - required).abs() <= EXPONENT_ABSOLUTE_TOLERANCE
+                        name == *kind && (exponent - required).abs() <= EXPONENT_ABSOLUTE_TOLERANCE
                     })
                 } else {
                     // Nothing contributes: only a single `dimensionless` unit stands alone (a
@@ -243,7 +219,7 @@ impl UnitDefinition {
                 }
                 if contributing.len() == 1 {
                     let (kind, exponent) = contributing[0];
-                    let (rule_id, required) = match kind.as_str() {
+                    let (rule_id, required) = match kind {
                         "litre" => ("20407", 1.0),
                         "metre" => ("20408", 3.0),
                         _ => return,
@@ -265,6 +241,132 @@ impl UnitDefinition {
         }
     }
 
+    /// ### Rule 20406
+    /// The redefinition of the predefined `volume` unit, the general form of the two that the
+    /// Version 4 text folded into it. A [`UnitDefinition`] whose identifier is `volume` must
+    /// simplify to a single unit: `metre` with an exponent of 3, `litre` with an exponent of 1,
+    /// or `dimensionless` with any exponent. The rule is stated by Level 2 at every version
+    /// (the coverage matrix holds no Level 3 row - Level 3 has no predefined role unit to
+    /// redefine), and the check is silent at Level 3.
+    ///
+    /// The division of labour with rules `20407` and `20408` follows the suite and the reference
+    /// implementation (the W9.3 oracle calibration, `/sandbox/tmp-w93/calib3.py` and `calib4.py`):
+    /// at Versions 1 to 3 a definition that simplifies to a single `litre` or a single `metre` is
+    /// the two rules' shape whatever its exponent (`20407` and `20408` report the violating
+    /// exponents and stay silent otherwise), and this rule takes every other shape - a single
+    /// unit of any other kind, two or more contributing units, and at Version 1 the all-
+    /// `dimensionless` shapes the Version 1 built-in-units table admits nowhere. At Versions 4
+    /// and 5 the two rules are folded in, so every violating shape is this rule's.
+    ///
+    /// The simplification is the family's reading (the documentation of `20402` to `20405`): a
+    /// `dimensionless` unit or a unit of written exponent 0 contributes nothing, the remainder
+    /// must be the single admitted unit, and `scale` and `multiplier` do not take part. A `kind`
+    /// the version does not admit (the suite's `20406-fail-01-05` and `-06` over `meter` and
+    /// `liter`) is not one of the admitted kinds, so this rule reports it beside `20410`, as the
+    /// suite's dual expectation pins. An unreadable `kind` or `exponent`, and a definition with
+    /// no `listOfUnits` at all, stay silent (the structural rules own those shapes, as in the
+    /// family).
+    ///
+    /// Two shapes the reference implementation answers differently are left as this reading
+    /// leaves them, pinned by no suite document: a single `metre` of written exponent 0 (the
+    /// reference implementation reports `20408` at Versions 1 and 2 and `20406` at Versions 4
+    /// and 5; the family's simplification drops the unit, which makes the definition the
+    /// all-`dimensionless` shape), and a `listOfUnits` that is present but empty under a
+    /// `volume` identifier (this rule reports `20406` beside `20409`, as the family does for the
+    /// other roles; the suite's `20409` documents carry another identifier).
+    pub(crate) fn apply_rule_20406(&self, issues: &mut Vec<SbmlIssue>) {
+        let Some(version) = document_level_version(self.xml_element()) else {
+            return;
+        };
+        if version.level() != 2 {
+            return;
+        }
+        // An absent or unparsable identifier is rule 10311's report, so the check sees an id
+        // only through its parsed form (the same gate rule 20401 uses).
+        let Some(id) = self.id().get_checked().ok().flatten() else {
+            return;
+        };
+        if id.as_str() != "volume" {
+            return;
+        }
+        let Some(units) = self.redefinition_units() else {
+            return;
+        };
+        let contributing = contributing_units(&units);
+        let violation = match contributing.len() {
+            // Nothing contributes: the `dimensionless` unit stands alone (or not). The Version 1
+            // built-in-units table names no dimensionless unit for any role, so at Version 1
+            // every all-dimensionless shape violates; from Version 2 on the text admits
+            // `dimensionless` with any exponent, and only a single unit stands.
+            // A lone unit of exponent 0 of another kind is not the admitted shape.
+            0 => version == LevelVersion::L2V1 || units.len() != 1 || units[0].0 != "dimensionless",
+            1 => {
+                let (kind, exponent) = contributing[0];
+                if version == LevelVersion::L2V4 || version == LevelVersion::L2V5 {
+                    // The two rules are folded in: every shape but the two admitted ones is
+                    // this rule's.
+                    let metre_cubed =
+                        kind == "metre" && (exponent - 3.0).abs() <= EXPONENT_ABSOLUTE_TOLERANCE;
+                    let litre =
+                        kind == "litre" && (exponent - 1.0).abs() <= EXPONENT_ABSOLUTE_TOLERANCE;
+                    !metre_cubed && !litre
+                } else {
+                    // Versions 1 to 3: a single litre or metre is the two rules' shape whatever
+                    // its exponent; every other kind is this rule's.
+                    kind != "litre" && kind != "metre"
+                }
+            }
+            // Two or more contributing units are not a single unit whatever they are.
+            _ => true,
+        };
+        if violation {
+            // Version 1's built-in-units table admits no dimensionless unit.
+            let allowed = if version == LevelVersion::L2V1 {
+                "'metre' with an exponent of 3 or 'litre' with an exponent of 1"
+            } else {
+                "'metre' with an exponent of 3, 'litre' with an exponent of 1, or 'dimensionless' \
+                 with any exponent"
+            };
+            let message = format!(
+                "The <unitDefinition> with the identifier 'volume' redefines the predefined unit \
+                 'volume': it must simplify to a single <unit> that is {allowed}."
+            );
+            issues.push(SbmlIssue::new("20406", self, &message));
+        }
+    }
+
+    /// The `(kind, exponent)` pairs of the `<unit>` children of the definition's `listOfUnits`,
+    /// in document order - the raw children, because the typed items would hide the children the
+    /// content model does not permit, whose position the type check owns.
+    ///
+    /// `None` when the definition carries no `listOfUnits` child (the required-children check
+    /// owns that shape), or when a `<unit>` carries a `kind` or an `exponent` the type check
+    /// reports (`20419` and friends): the simplification the redefinition rules ask cannot be
+    /// established without them, and the checks stay silent (task brief 3.4).
+    fn redefinition_units(&self) -> Option<Vec<(String, f64)>> {
+        let list_element = self.xml_element().core_child("listOfUnits")?;
+        let own_namespace = self.xml_element().namespace_url();
+        let mut units = Vec::new();
+        for element in list_element.child_elements() {
+            if element.tag_name() != "unit" || element.namespace_url() != own_namespace {
+                continue;
+            }
+            let kind = match read_attribute::<String>(&element, "kind") {
+                Read::Value(kind) => kind,
+                // An absent or malformed `kind` is the structural layer's document (20419 and
+                // friends); the simplification cannot be established without it.
+                _ => return None,
+            };
+            let exponent = match read_attribute::<f64>(&element, "exponent") {
+                Read::Value(exponent) => exponent,
+                Read::Absent => 1.0,
+                Read::Malformed => return None,
+            };
+            units.push((kind, exponent));
+        }
+        Some(units)
+    }
+
     pub(crate) fn apply_rule_10302(
         list_of_unit_definitions: &XmlList<UnitDefinition>,
         issues: &mut Vec<SbmlIssue>,
@@ -284,6 +386,17 @@ impl UnitDefinition {
             }
         }
     }
+}
+
+/// The units that contribute something to the product of a redefinition: not `dimensionless`,
+/// and not of exponent 0 (the algebra's empty factor). The family's simplification reading,
+/// shared by rules 20402 to 20408 (the documentation of `20402` states the evidence).
+fn contributing_units(units: &[(String, f64)]) -> Vec<(&str, f64)> {
+    units
+        .iter()
+        .filter(|(kind, exponent)| kind.as_str() != "dimensionless" && *exponent != 0.0)
+        .map(|(kind, exponent)| (kind.as_str(), *exponent))
+        .collect()
 }
 
 /// The `(kind, required exponent)` pairs a redefinition of the role unit may consist of, per the
@@ -488,6 +601,29 @@ mod tests {
         }
     }
 
+    /// ### Rule 20406, the Version 1 message
+    /// Version 1 admits no dimensionless volume, so the report's message does not offer it.
+    #[test]
+    fn the_version_1_volume_message_offers_no_dimensionless_unit() {
+        let document = l2_document_with_unit_definition(
+            "1",
+            r#"<unitDefinition id="volume"><listOfUnits><unit kind="dimensionless"/></listOfUnits></unitDefinition>"#,
+        );
+        let issues = crate::Sbml::read_str(&document)
+            .expect("well-formed")
+            .validate()
+            .expect("validation runs");
+        let issue = issues
+            .iter()
+            .find(|issue| issue.rule() == "20406")
+            .expect("a dimensionless volume reports 20406 at Version 1");
+        assert!(
+            !issue.message().contains("dimensionless"),
+            "{:?}",
+            issue.message()
+        );
+    }
+
     /// ### Rules 20402 to 20405, a lone non-contributing unit
     /// A single unit that contributes nothing (exponent 0) passes only when it is `dimensionless`:
     /// a lone `metre` of exponent 0 is not the admitted shape of `length`.
@@ -623,9 +759,9 @@ mod tests {
     /// ### Rules 20407 and 20408
     /// The `volume` rules are conditional and stated by Versions 1 to 3 only: a single `litre`
     /// with an exponent other than 1 reports `20407`, a single `metre` with an exponent other
-    /// than 3 reports `20408`, and every other shape - `dimensionless`, `gram`, two units - is
-    /// rule `20406`'s business and stays silent. The Version 4 text incorporated the two rules
-    /// into `20406`, and the check is silent there.
+    /// than 3 reports `20408`, and every other shape - `gram`, two units, the all-`dimensionless`
+    /// shapes - is rule `20406`'s business and stays silent here. The Version 4 text
+    /// incorporated the two rules into `20406`, which reports every violating shape there.
     #[test]
     fn the_volume_rules_are_conditional_and_version_gated() {
         let volume = |units: &str| {
@@ -655,15 +791,37 @@ mod tests {
             for passing in [
                 r#"<unit kind="litre" exponent="1"/>"#,
                 r#"<unit kind="metre" exponent="3"/>"#,
-                r#"<unit kind="dimensionless"/>"#,
-                r#"<unit kind="gram" exponent="1"/>"#,
-                r#"<unit kind="litre" exponent="1"/><unit kind="litre" exponent="1"/>"#,
                 r#"<unit kind="litre" exponent="1"/><unit kind="dimensionless"/>"#,
             ] {
                 let document = l2_document_with_unit_definition(version, &volume(passing));
                 assert!(
                     spec_rules_of(&document).is_empty(),
-                    "version {version}: {passing} is 20406's business, silent here"
+                    "version {version}: {passing} is the admitted shape"
+                );
+            }
+            if version != "1" {
+                let document = l2_document_with_unit_definition(
+                    version,
+                    &volume(r#"<unit kind="dimensionless"/>"#),
+                );
+                assert!(
+                    spec_rules_of(&document).is_empty(),
+                    "version {version}: dimensionless alone is admitted"
+                );
+            }
+            // The shapes 20407 and 20408 stay silent on are 20406's (the split the suite and the
+            // reference implementation pin; `the_volume_redefinition_reports_20406` below states
+            // the reports).
+            for other in [
+                r#"<unit kind="metre" exponent="0"/>"#,
+                r#"<unit kind="gram" exponent="1"/>"#,
+                r#"<unit kind="litre" exponent="1"/><unit kind="litre" exponent="1"/>"#,
+            ] {
+                let document = l2_document_with_unit_definition(version, &volume(other));
+                assert_eq!(
+                    spec_rules_of(&document),
+                    BTreeSet::from(["20406".to_string()]),
+                    "version {version}: {other} is 20406's business alone"
                 );
             }
         }
@@ -672,11 +830,132 @@ mod tests {
                 version,
                 &volume(r#"<unit kind="litre" exponent="2"/>"#),
             );
-            assert!(
-                spec_rules_of(&document).is_empty(),
+            assert_eq!(
+                spec_rules_of(&document),
+                BTreeSet::from(["20406".to_string()]),
                 "version {version}: the text incorporated the rules into 20406"
             );
         }
+    }
+
+    /// ### Rule 20406
+    /// The general form of the `volume` redefinition: a single unit that is `metre` with an
+    /// exponent of 3, `litre` with an exponent of 1, or `dimensionless` with any exponent; at
+    /// Version 1 the built-in-units table admits no `dimensionless` unit, so the all-
+    /// `dimensionless` shapes violate there; at Versions 4 and 5 every violating shape is this
+    /// rule's. The suite's fail documents pin kilogram, two units, and (at Versions 4 and 5)
+    /// `litre` squared and `metre` squared; the reference implementation's answers to the other
+    /// shapes are the W9.3/W9.4 calibration (`/sandbox/tmp-w93/calib3.py`, `calib4.py`).
+    #[test]
+    fn the_volume_redefinition_reports_20406() {
+        let volume = |units: &str| {
+            format!(
+                r#"<unitDefinition id="volume"><listOfUnits>{units}</listOfUnits></unitDefinition>"#
+            )
+        };
+        let reports_20406 = |version: &str, units: &str| {
+            spec_rules_of(&l2_document_with_unit_definition(version, &volume(units)))
+                == BTreeSet::from(["20406".to_string()])
+        };
+        let silent = |version: &str, units: &str| {
+            spec_rules_of(&l2_document_with_unit_definition(version, &volume(units))).is_empty()
+        };
+        for version in ["1", "2", "3", "4", "5"] {
+            // A single unit of a kind the rule does not admit for volume.
+            assert!(
+                reports_20406(version, r#"<unit kind="kilogram"/>"#),
+                "version {version}: kilogram is not the admitted volume"
+            );
+            // Two or more contributing units are not a single unit whatever they are.
+            assert!(
+                reports_20406(
+                    version,
+                    r#"<unit kind="litre" exponent="1"/><unit kind="kilogram"/>"#
+                ),
+                "version {version}: two units are not a single unit"
+            );
+            // The admitted shapes, at every version.
+            assert!(
+                silent(version, r#"<unit kind="litre" exponent="1"/>"#),
+                "version {version}: litre alone is the admitted volume"
+            );
+            assert!(
+                silent(version, r#"<unit kind="metre" exponent="3"/>"#),
+                "version {version}: cubed metre is the admitted volume"
+            );
+            assert!(
+                silent(version, r#"<unit kind="litre" exponent="1" scale="-3"/>"#),
+                "version {version}: the scale does not take part (the milliliter example)"
+            );
+            assert!(
+                silent(
+                    version,
+                    r#"<unit kind="litre" exponent="1"/><unit kind="dimensionless"/>"#
+                ),
+                "version {version}: dimensionless drops out of the product"
+            );
+        }
+        // The Version 1 table names no dimensionless unit: the all-dimensionless shapes violate
+        // there and pass from Version 2 on (text clause (c): dimensionless with any exponent).
+        assert!(
+            reports_20406("1", r#"<unit kind="dimensionless"/>"#),
+            "version 1: the table admits no dimensionless unit"
+        );
+        for version in ["2", "3", "4", "5"] {
+            assert!(
+                silent(version, r#"<unit kind="dimensionless"/>"#),
+                "version {version}: dimensionless alone is admitted"
+            );
+            assert!(
+                silent(version, r#"<unit kind="dimensionless" exponent="3"/>"#),
+                "version {version}: dimensionless with any exponent is admitted"
+            );
+            assert!(
+                reports_20406(
+                    version,
+                    r#"<unit kind="dimensionless"/><unit kind="dimensionless"/>"#
+                ),
+                "version {version}: two dimensionless units are not a single unit"
+            );
+        }
+        // At Versions 4 and 5 the two rules are folded in: their shapes are this rule's too.
+        for version in ["4", "5"] {
+            assert!(
+                reports_20406(version, r#"<unit kind="litre" exponent="2"/>"#),
+                "version {version}: litre squared is incorporated into 20406"
+            );
+            assert!(
+                reports_20406(version, r#"<unit kind="metre" exponent="2"/>"#),
+                "version {version}: squared metre is incorporated into 20406"
+            );
+            assert!(
+                reports_20406(version, r#"<unit kind="metre" exponent="1"/>"#),
+                "version {version}: metre alone is incorporated into 20406"
+            );
+        }
+        // An unadmitted kind is not one of the admitted kinds: the rule reports it beside
+        // 20410, as the suite's dual documents pin.
+        let document =
+            l2_document_with_unit_definition("1", &volume(r#"<unit kind="meter" exponent="3"/>"#));
+        assert_eq!(
+            spec_rules_of(&document),
+            BTreeSet::from(["20406".to_string(), "20410".to_string()]),
+            "the unadmitted spelling reports beside 20410"
+        );
+        // The other shapes stay silent: another identifier, no list at all, and Level 3.
+        let other_id = r#"<unitDefinition id="foo"><listOfUnits><unit kind="kilogram"/></listOfUnits></unitDefinition>"#;
+        assert!(spec_rules_of(&l2_document_with_unit_definition("2", other_id)).is_empty());
+        let no_list = r#"<unitDefinition id="volume"></unitDefinition>"#;
+        assert!(spec_rules_of(&l2_document_with_unit_definition("2", no_list)).is_empty());
+        assert!(
+            spec_rules_of(&document_with_unit_definition(
+                "1",
+                &volume(r#"<unit kind="kilogram" exponent="1" scale="0" multiplier="1"/>"#)
+            ))
+            .is_empty(),
+            "Level 3 states no rule of this number (the explicit attributes are the Level 3 \
+             `<unit>` shape the sanity check requires)"
+        );
     }
 
     /// ### Rule 20409

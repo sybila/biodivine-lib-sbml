@@ -129,12 +129,14 @@ pub mod package_coverage {}
 ///
 /// ## What this crate does not check
 ///
-///  * **The standard's `consistency` and `modeling` rules, today.** Only rules of kind `validation`
-///    are checked, and of those only the ones [the rule coverage page](crate::documentation::rule_coverage)
-///    lists as implemented; that page names every gap by rule id. Every rule of the table states its
-///    [category](crate::RuleCategory), and a [`ValidationProfile`](crate::ValidationProfile) filters a
-///    run by the categories and the rule ids, so the two kinds join the report as their stages land;
-///    the decision is `D24` of the design page.
+///  * **Not every rule of the standard.** Of the `validation` rules, the ones
+///    [the rule coverage page](crate::documentation::rule_coverage) lists as implemented are
+///    checked, and that page names every gap by rule id; the `consistency` and `modeling` families
+///    join the report as the stages of the rule-coverage programme land - the SBO-branch,
+///    unit-consistency and declared-unit families are reported - and the recorded ids name their
+///    reasons on the [rule coverage](crate::documentation::rule_coverage) page. Every rule of the table states its
+///    [category](crate::RuleCategory), and a [`ValidationProfile`](crate::ValidationProfile)
+///    filters a run by the categories and the rule ids; the decision is `D24` of the design page.
 ///  * **The content of a package this crate does not type.** The typed packages are `arrays`, `comp`,
 ///    `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` and `req`; a document that declares
 ///    `render` or `spatial` is reported once with the `unmodelled-package` lint, and its content stays
