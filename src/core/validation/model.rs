@@ -129,6 +129,29 @@ impl SbmlValidable for Model {
         if let Some(list_of_species_types) = self.species_types().get() {
             validate_list_of_objects(&list_of_species_types, issues, identifiers, meta_ids, check)?;
         }
+        // The two Level 2 type classes whose identifiers rule `10301` names: the core
+        // `listOfCompartmentTypes` and `listOfSpeciesTypes` containers (the typed view above is
+        // the multi package's species-type list, and the crate carries no typed class for the
+        // core Level 2 ones), so the walk reads them as elements and runs the SBase checks of
+        // every object it finds under them - the identifier uniqueness of `10301` among them,
+        // whose Level 2 class list names the two classes. Level 3 keeps the reports it has: the
+        // walk is the Level 2 reading, and the L3 class lists do not name these tags.
+        if document_level_version(self.xml_element()).is_some_and(|version| version.level() == 2) {
+            for list_name in ["listOfCompartmentTypes", "listOfSpeciesTypes"] {
+                if let Some(list) = self.xml_element().core_child(list_name) {
+                    // A list wrapper is the one SBase view an arbitrary element has; it reads
+                    // properties, not items, so the container's own checks are all it runs.
+                    let container = crate::xml::XmlList::<XmlElement>::from(list.clone());
+                    validate_sbase(&container, issues, identifiers, meta_ids);
+                    for child in list.child_elements().into_iter().filter(|child| {
+                        crate::constants::namespaces::is_core_namespace(&child.namespace_url())
+                    }) {
+                        let item = crate::xml::XmlList::<XmlElement>::from(child.clone());
+                        validate_sbase(&item, issues, identifiers, meta_ids);
+                    }
+                }
+            }
+        }
         if let Some(reactions) = self.reactions().get() {
             for reaction in reactions.as_vec() {
                 if let Some(intra) = reaction.try_downcast::<crate::multi::IntraSpeciesReaction>() {
@@ -214,9 +237,24 @@ fn containers_of_rule_20203(version: LevelVersion) -> Option<&'static [&'static 
             "listOfReactions",
             "listOfEvents",
         ],
-        // The Level 3 Version 2 text withdrew the rule, a Level 2 Version 1 document states no
-        // such rule, and a document the crate cannot resolve states nothing.
-        LevelVersion::L2V1 | LevelVersion::L3V2 => return None,
+        // The Level 2 Version 1 list is the eight-container one: the type containers, the
+        // initial assignments and the constraints arrive with Version 2 (the Version 1
+        // specification has none of them - the delta of the child tables says so, and an empty
+        // one in a Version 1 document is an element the content model does not permit, which the
+        // type check reports), and the Version 1 prose states the requirement through its
+        // `[1..*]` notation, which the suite's Version 1 documents pin. The Level 3 Version 2 text
+        // withdrew the rule, and a document the crate cannot resolve states nothing.
+        LevelVersion::L2V1 => &[
+            "listOfFunctionDefinitions",
+            "listOfUnitDefinitions",
+            "listOfCompartments",
+            "listOfSpecies",
+            "listOfParameters",
+            "listOfRules",
+            "listOfReactions",
+            "listOfEvents",
+        ],
+        LevelVersion::L3V2 => return None,
     })
 }
 
@@ -325,6 +363,26 @@ mod tests {
         assert!(
             !rules.contains("20203"),
             "Version 2 withdrew the rule: {rules:?}"
+        );
+    }
+
+    /// Rule 20203 at Level 2 Version 1 reads the Version 1 containers: an empty `listOfRules`
+    /// reports, and an empty `listOfConstraints` - a Version 2 container the type check reports
+    /// in a Version 1 document - does not report again.
+    #[test]
+    fn the_level_2_version_1_containers_are_its_own() {
+        let document = |body: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level2" level="2" version="1"><model>{body}</model></sbml>"#
+            )
+        };
+        let rules = rules_of(&document("<listOfRules/>"));
+        assert!(rules.contains("20203"), "an empty list of rules: {rules:?}");
+        let rules = rules_of(&document("<listOfConstraints/>"));
+        assert!(
+            !rules.contains("20203"),
+            "Version 1 has no list of constraints: {rules:?}"
         );
     }
 

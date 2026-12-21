@@ -388,6 +388,34 @@ impl Sbml {
             issues.push(SbmlIssue::new("20101", &self.sbml_root, message));
         }
 
+        // Rule 20201, the Level 2 half: an SBML document must contain a Model definition - every
+        // Level 2 version states it (the rule file of `20201` references L2V1 through L2V5). The
+        // root is the one element the object walk does not reach, so the requirement the version
+        // deltas of the required children state for the root stays data there, and the check sits
+        // here. Level 3 keeps the delta data as it was: the Version 2 text states the model as
+        // optional (the suite's `20201-pass-00-10-l3v2` has none and lists nothing), and the
+        // Version 1 documents of the shape are known differences rather than reports.
+        if crate::constants::version::root_is_published_sbml_root(&self.sbml_root)
+            && crate::constants::version::document_level_version(self.sbml_root.xml_element())
+                .is_some_and(|version| version.level() == 2)
+        {
+            let has_model = self
+                .sbml_root
+                .xml_element()
+                .child_elements()
+                .into_iter()
+                .any(|child| {
+                    child.tag_name() == "model"
+                        && crate::constants::namespaces::is_core_namespace(&child.namespace_url())
+                });
+            if !has_model {
+                let message = "An SBML document must contain a <model> element: the Level 2 texts \
+                    of rule 20201 state the Model definition as required."
+                    .to_string();
+                issues.push(SbmlIssue::new("20201", &self.sbml_root, message));
+            }
+        }
+
         // Rules 20102 and 20103: the declared `level` and `version` must be consistent with the
         // namespace the root declares. The two rules are the attribute halves of 20101, and the
         // corpus's own documents pin both directions of each: a document that declares a Level 1

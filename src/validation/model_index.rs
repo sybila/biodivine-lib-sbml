@@ -84,7 +84,7 @@ use std::str::FromStr;
 
 use crate::constants::namespaces::is_core_namespace;
 use crate::core::{BaseUnit, Model, SBase};
-use crate::xml::{OptionalXmlChild, XmlElement, XmlProperty, XmlWrapper};
+use crate::xml::{OptionalXmlChild, XmlElement, XmlWrapper};
 
 /// The class of an object of the model, as the object model names it.
 ///
@@ -400,7 +400,21 @@ fn constant_attribute(element: &XmlElement) -> Option<bool> {
 /// identifier written by objects of more than one class keeps the first object's element and
 /// constant, and every class in its class set.
 fn add_object<T: SBase>(objects: &mut BTreeMap<String, ModelObject>, item: &T, class: ObjectClass) {
-    let Ok(Some(id)) = XmlProperty::get_checked(&item.id()) else {
+    add_object_element(objects, item.xml_element(), class);
+}
+
+/// [`add_object`] for a raw element: the Level 2 kinetic law states its local parameters as
+/// `<parameter>` children of `<listOfParameters>`, an element shape no typed wrapper of the
+/// crate carries, and the object map has to know it by its identifier like every other object.
+fn add_object_element(
+    objects: &mut BTreeMap<String, ModelObject>,
+    element: &XmlElement,
+    class: ObjectClass,
+) {
+    let Some(id) = element
+        .get_attribute("id")
+        .and_then(|value| crate::core::SId::try_from(value.as_str()).ok())
+    else {
         return;
     };
     let key = id.as_str().to_string();
@@ -408,7 +422,7 @@ fn add_object<T: SBase>(objects: &mut BTreeMap<String, ModelObject>, item: &T, c
         existing.classes.insert(class);
         return;
     }
-    let element = item.xml_element().clone();
+    let element = element.clone();
     let constant = constant_attribute(&element);
     let mut classes = BTreeSet::new();
     classes.insert(class);
@@ -472,10 +486,11 @@ fn collect_objects(model: &Model, objects: &mut BTreeMap<String, ModelObject>) {
                 }
             }
             if let Some(law) = reaction.kinetic_law().get() {
-                if let Some(list) = law.local_parameters().get() {
-                    for parameter in list.iter() {
-                        add_object(objects, &parameter, ObjectClass::LocalParameter);
-                    }
+                // The elements, not the typed list: Level 2 states the local parameters of a
+                // kinetic law as `<parameter>` children of `<listOfParameters>`, which the
+                // Level 3-bound typed view hands out as none.
+                for parameter in law.local_parameter_elements() {
+                    add_object_element(objects, &parameter, ObjectClass::LocalParameter);
                 }
             }
         }

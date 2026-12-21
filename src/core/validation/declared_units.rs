@@ -86,11 +86,16 @@
 //! * `20217` to `20221` are stated for Level 3 Versions 1 and 2 only;
 //! * `20233` is stated for Level 3 Version 2 only - a Version 1 document reports nothing under it
 //!   (pinned by a test);
-//! * `20507` to `20509` and `20608` are stated for Level 2 Versions 2 to 5 and Level 3 Versions 1
-//!   and 2. The Level 2 Version 1 documents of the suite (for example
-//!   `20507-fail-01-01-sev2-l2v1`) expect reports the Version 1 specification states no rule for -
-//!   the Version 1 text is absent from the coverage matrix, and a rule applies only where its text
-//!   states it - so the checks stay silent there and Level 2 Version 1 stays W9's adjudication.
+//! * `20507` to `20509` and `20608` are stated for Level 2 Versions 1 to 5 and Level 3 Versions 1
+//!   and 2. The Version 1 specification states no numbered rule of these (the coverage matrix
+//!   holds no Version 1 row), but its prose states the requirements - the compartment-units
+//!   section: the units of the compartment size must agree with the number of spatial dimensions;
+//!   the species-units section: the substance units must be a variant of mole or item - and the
+//!   suite's Version 1 fail documents expect the reports, so W9 adjudicated the missing rows in
+//!   favour of the prose and the suite (the numbering is a Version 2 artifact, as the `10801`
+//!   precedent shows). The Version 1 text is narrower than the Version 2 one for `20608`, and the
+//!   suite's Version 1 documents do not tell the readings apart; the check keeps the Level 2
+//!   target table, the reports-less side of the two.
 //!
 //! The severities and the categories of the ten rows are the suite's: `Warning` and
 //! [`crate::RuleCategory::Modeling`] (the newest Level 3 kind of every
@@ -107,7 +112,7 @@ use crate::cancellation::CancellationCheck;
 use crate::constants::version::{document_level_version_or_base, LevelVersion};
 use crate::core::sbase::SId;
 use crate::core::validation::units::{
-    read_attribute, Read, ResolvedUnit, UnitResolver, EXPONENT_ABSOLUTE_TOLERANCE,
+    read_attribute, CanonicalUnit, Read, ResolvedUnit, UnitResolver, EXPONENT_ABSOLUTE_TOLERANCE,
 };
 use crate::core::{Compartment, Model, Species, Unit};
 use crate::xml::{OptionalSbmlProperty, OptionalXmlChild, XmlElement, XmlProperty, XmlWrapper};
@@ -360,8 +365,8 @@ pub(crate) fn check_declared_units(
     }
 
     // The compartments and the species: `20507` to `20509` and `20608` are stated for Level 2
-    // Versions 2 to 5 and both Level 3 versions; the Version 1 documents stay silent (the module
-    // documentation).
+    // Versions 1 to 5 (the Version 1 prose states the requirements; the module documentation
+    // names the adjudication) and both Level 3 versions.
     if applies_to_level(level_version) {
         if let Some(compartments) = model.compartments().get() {
             for compartment in compartments.iter() {
@@ -389,7 +394,8 @@ pub(crate) fn check_declared_units(
 fn applies_to_level(level_version: LevelVersion) -> bool {
     matches!(
         level_version,
-        LevelVersion::L2V2
+        LevelVersion::L2V1
+            | LevelVersion::L2V2
             | LevelVersion::L2V3
             | LevelVersion::L2V4
             | LevelVersion::L2V5
@@ -458,12 +464,17 @@ fn check_compartment(
     level_version: LevelVersion,
     issues: &mut Vec<SbmlIssue>,
 ) {
+    // The rule text is about a compartment "having" 1, 2 or 3 spatial dimensions; the tolerance
+    // is the algebra's exponent tolerance, so a written `3.0` reads as `3`. Level 2 states the
+    // default of the attribute (the component section of the Level 2 specification gives it the
+    // value 3), so an absent attribute reads as 3 there; at Level 3 the checks read the written
+    // value only - the Level 3 Version 2 text withdrew the default, and the Level 3 report is
+    // pinned by the corpus.
     let written_sd = match compartment.spatial_dimensions().get_checked() {
         Ok(Some(value)) => value,
+        Ok(None) if level_version.level() == 2 => 3.0,
         _ => return,
     };
-    // The rule text is about a compartment "having" 1, 2 or 3 spatial dimensions; the tolerance
-    // is the algebra's exponent tolerance, so a written `3.0` reads as `3`.
     let (rule, dims) = if (written_sd - 1.0).abs() <= EXPONENT_ABSOLUTE_TOLERANCE {
         (&COMPARTMENT_LENGTH, 1)
     } else if (written_sd - 2.0).abs() <= EXPONENT_ABSOLUTE_TOLERANCE {
@@ -526,12 +537,17 @@ fn check_species(
     }
 }
 
-/// The Level 2 versions whose texts state `20507` to `20509` and `20608` (Version 2 on: the
-/// Version 1 text is absent from the coverage matrix, and W9 owns the Version 1 documents).
+/// The Level 2 versions whose texts state `20507` to `20509` and `20608`: every one of them,
+/// Version 1 included - its prose states the requirements without the rule numbers, and the
+/// suite's Version 1 documents pin the reports (the module documentation gives the reading).
 fn level_version_matches_l2(level_version: LevelVersion) -> bool {
     matches!(
         level_version,
-        LevelVersion::L2V2 | LevelVersion::L2V3 | LevelVersion::L2V4 | LevelVersion::L2V5
+        LevelVersion::L2V1
+            | LevelVersion::L2V2
+            | LevelVersion::L2V3
+            | LevelVersion::L2V4
+            | LevelVersion::L2V5
     )
 }
 
@@ -622,12 +638,43 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
     if rule.literals.contains(&value) {
         return Verdict::Compliant;
     }
-    if !resolver.admits_token(value) {
+    // The unit the value names: a predefined token the version admits, one of the five
+    // predefined role identifiers of Level 2, or a definition of the model. A value that is
+    // none of them names nothing - rules `10311` and `10313` report that shape and this rule
+    // stays silent on it (brief 3.5): the suite's `10313-fail-01-02-sev2-l2v5` expects `10313`
+    // alone on a dangling `substanceUnits`, and no Level 2 document of these rules expects a
+    // report on a value that names no definition.
+    // A model definition of a role identifier's name redefines the role (Table `tab:predefined`),
+    // so the role's default unit stands only where no definition carries the name - the reading
+    // `l2_unit` of `formula_units` gives the same values.
+    let redefined = SId::try_from(value)
+        .ok()
+        .is_some_and(|sid| resolver.definition(&sid).is_some());
+    let resolved = if resolver.admits_token(value) {
+        resolver.resolve_unit_string(value)
+    } else if let Some(canonical) = (!redefined)
+        .then(|| l2_role_identifier_unit(resolver, value))
+        .flatten()
+    {
+        ResolvedUnit::Known(canonical)
+    } else {
         let Ok(sid) = SId::try_from(value) else {
-            return Verdict::Violation;
+            // Not even an identifier: rule `10311` states that shape at every version that
+            // states it (Version 2 and later), and this rule stays silent (brief 3.5).
+            return Verdict::Unknown;
         };
         let Some(definition) = resolver.definition(&sid) else {
-            return Verdict::Violation;
+            // A value that names nothing: an identifier no definition carries. At Level 2
+            // Version 5 rule `10313` states the dangling reference and the suite's
+            // `10313-fail-01-02-sev2-l2v5` expects `10313` alone, so this rule stays silent
+            // (brief 3.5); at Versions 2 to 4 no rule of that number is stated (the rule text
+            // reaches Version 5), the value violates this rule's own text, and the reference
+            // implementation reports it here (the W7.2 oracle experiment on `avogadro`).
+            return if resolver.version() == LevelVersion::L2V5 {
+                Verdict::Unknown
+            } else {
+                Verdict::Violation
+            };
         };
         // The definition exists: the structural layer owns a kind it does not admit and a
         // malformed attribute value, so the checks stay silent on those shapes.
@@ -638,8 +685,9 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
                 }
             }
         }
-    }
-    match resolver.resolve_unit_string(value) {
+        resolver.resolve_unit_string(value)
+    };
+    match resolved {
         ResolvedUnit::Unknown => Verdict::Unknown,
         ResolvedUnit::Known(unit) => {
             if unit.is_dimensionless() {
@@ -658,6 +706,33 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
             }
             Verdict::Violation
         }
+    }
+}
+
+/// The unit one of the five predefined role identifiers of Level 2 stands for: `length` is
+/// metre, `area` square metre, `volume` cubic metre (the predefined `volume` unit is the litre,
+/// which is dimensionally cubic metre and the rules of this family compare dimensions), `substance`
+/// mole and `time` second.
+///
+/// The identifiers are values of the type `UnitSId` the component section of the Level 2
+/// specification lists (the redefinable ones, Table "SBML's predefined units"); a rule's own
+/// `literals` name the ones it admits bare, and the rest reach this table: what they may stand
+/// for is the rule's targets, and a value that is none of a token, a role identifier or a
+/// definition names nothing and stays silent (see [`l2_verdict`]).
+fn l2_role_identifier_unit(resolver: &UnitResolver, token: &str) -> Option<CanonicalUnit> {
+    let power = |name: &str, exponent: f64| -> Option<CanonicalUnit> {
+        resolver
+            .resolve_unit_string(name)
+            .known()
+            .and_then(|base| base.pow(exponent))
+    };
+    match token {
+        "length" => power("metre", 1.0),
+        "area" => power("metre", 2.0),
+        "volume" => power("metre", 3.0),
+        "substance" => power("mole", 1.0),
+        "time" => power("second", 1.0),
+        _ => None,
     }
 }
 
@@ -706,7 +781,13 @@ mod tests {
 
     /// A Level 2 document of the given version.
     fn l2(version: &str, body: &str) -> String {
-        let namespace = format!("http://www.sbml.org/sbml/level2/version{version}");
+        // Level 2 Version 1's namespace carries no version suffix (the one without a suffix is
+        // the Version 1 namespace; `version1` is not a published namespace and 20101 reports it).
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
         format!(
             r#"<sbml xmlns="{namespace}" level="2" version="{version}"><model>{body}</model></sbml>"#
         )
@@ -1261,22 +1342,53 @@ mod tests {
         }
     }
 
-    /// The Level 2 Version 1 documents stay silent: the Version 1 specification states no text
-    /// for these rules (the coverage matrix holds no Version 1 row), and a rule applies only
-    /// where its text states it. W9 owns the adjudication of the suite's Version 1 documents.
+    /// The Level 2 Version 1 documents are checked with the Level 2 reading: the Version 1
+    /// specification states the requirements in its prose (the compartment-units and
+    /// species-units sections: the units of the compartment size must agree with the number of
+    /// spatial dimensions, and the substance units must be a variant of mole or item), the suite's
+    /// Version 1 fail documents expect the reports (`20507-fail-01-01-sev2-l2v1` and the
+    /// `20608-fail-01-01-sev2-l2v1` shape), and W9 adjudicated the coverage matrix's missing
+    /// Version 1 rows in favour of the prose and the suite (the numbering is a Version 2 artifact,
+    /// as the 10801 precedent shows). The Version 1 text is narrower than the Version 2 one for
+    /// `20608` ("a variant of mole or item units", no gram or dimensionless), and the suite's
+    /// Version 1 documents do not tell the two readings apart; the check keeps the Level 2 target
+    /// table, the reports-less side of the two.
     #[test]
-    fn the_level_2_version_1_documents_stay_silent() {
+    fn the_level_2_version_1_documents_are_checked_with_the_level_2_reading() {
         let document = l2_with_compartment("1", &compartment("1", "area"), "");
         assert!(
-            !reports(&document, "20507"),
-            "the Version 1 compartment is silent: {:?}",
+            reports(&document, "20507"),
+            "the Version 1 compartment is reported: {:?}",
             rule_ids(&document)
         );
         let species = l2_with_species("1", Some("time"), "");
         assert!(
-            !reports(&species, "20608"),
-            "the Version 1 species is silent: {:?}",
+            reports(&species, "20608"),
+            "the Version 1 species is reported: {:?}",
             rule_ids(&species)
+        );
+    }
+
+    /// A model definition of a role identifier's name redefines the role: a one-dimensional
+    /// compartment in `volume` reports when `volume` keeps its default cubic metre, and reports
+    /// nothing when the model redefines `volume` as dimensionless.
+    #[test]
+    fn a_redefined_role_identifier_takes_the_definition() {
+        let default = l2_with_compartment("3", &compartment("1", "volume"), "");
+        assert!(
+            reports(&default, "20507"),
+            "the default volume is not a length: {:?}",
+            rule_ids(&default)
+        );
+        let redefined = l2_with_compartment(
+            "3",
+            &compartment("1", "volume"),
+            &ud("volume", &unit("dimensionless", "1")),
+        );
+        assert!(
+            !reports(&redefined, "20507"),
+            "the redefined volume is dimensionless: {:?}",
+            rule_ids(&redefined)
         );
     }
 

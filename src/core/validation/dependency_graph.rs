@@ -189,7 +189,7 @@ pub(crate) fn check_dependency_graphs(
     check.tick()?;
     let element = model.xml_element();
     let level_version = document_level_version_or_base(element);
-    let facts = Facts::collect(model);
+    let facts = Facts::collect(model, level_version);
     check_20303(&facts, level_version, issues);
     check_20906(&facts, element, issues);
     if level_version == LevelVersion::L3V2 {
@@ -522,7 +522,8 @@ struct FunctionFact {
 }
 
 impl Facts {
-    fn collect(model: &Model) -> Facts {
+    fn collect(model: &Model, level_version: LevelVersion) -> Facts {
+        let level_2 = level_version.level() == 2;
         let mut facts = Facts {
             species: Vec::new(),
             species_by_id: HashMap::new(),
@@ -539,18 +540,29 @@ impl Facts {
         };
         if let Some(list) = model.compartments().get() {
             for compartment in list.as_vec() {
+                // Level 2 states a default for both attributes the graph reads (the component
+                // section of the Level 2 specification: `constant` defaults to `true` and
+                // `spatialDimensions` to 3), and an unwritten attribute reads as its default;
+                // Level 3 keeps the written-only reading the corpus pins (an absent attribute
+                // reads `false` and no written dimensions, as `written_bool` states).
+                let constant = match compartment.constant().get_checked() {
+                    Ok(Some(value)) => Some(value),
+                    Ok(None) if level_2 => Some(true),
+                    Ok(None) => Some(false),
+                    Err(_) => None,
+                };
+                let spatial_dimensions = match compartment.spatial_dimensions().get_checked() {
+                    Ok(Some(_)) => true,
+                    Ok(None) if level_2 => true,
+                    _ => false,
+                };
                 let fact = CompartmentFact {
                     id: XmlProperty::get_checked(&compartment.id())
                         .ok()
                         .flatten()
                         .map(String::from),
-                    constant: written_bool(&compartment.constant()),
-                    spatial_dimensions: compartment
-                        .spatial_dimensions()
-                        .get_checked()
-                        .ok()
-                        .flatten()
-                        .is_some(),
+                    constant,
+                    spatial_dimensions,
                 };
                 if let Some(id) = &fact.id {
                     facts
@@ -588,12 +600,20 @@ impl Facts {
         }
         if let Some(list) = model.parameters().get() {
             for parameter in list.as_vec() {
+                // The Level 2 default of an unwritten `constant` (true - the component section);
+                // Level 3 reads the written attribute only, as `written_bool` states.
+                let constant = match parameter.constant().get_checked() {
+                    Ok(Some(value)) => Some(value),
+                    Ok(None) if level_2 => Some(true),
+                    Ok(None) => Some(false),
+                    Err(_) => None,
+                };
                 let fact = ParameterFact {
                     id: XmlProperty::get_checked(&parameter.id())
                         .ok()
                         .flatten()
                         .map(String::from),
-                    constant: written_bool(&parameter.constant()),
+                    constant,
                 };
                 if let Some(id) = &fact.id {
                     facts
@@ -658,21 +678,10 @@ impl Facts {
                         .get()
                         .map(|math| math.xml_element().clone());
                     let locals = kinetic_law
-                        .local_parameters()
-                        .get()
-                        .map(|locals| {
-                            locals
-                                .as_vec()
-                                .into_iter()
-                                .filter_map(|local| {
-                                    XmlProperty::get_checked(&local.id())
-                                        .ok()
-                                        .flatten()
-                                        .map(String::from)
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default();
+                        .local_parameter_identifiers()
+                        .into_iter()
+                        .map(String::from)
+                        .collect();
                     (math, locals)
                 });
                 let mut references = Vec::new();
@@ -1005,7 +1014,13 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 /// 20303: the recursive function definitions, and - in Level 3 Version 2 - the mutually recursive
 /// ones.
 fn check_20303(facts: &Facts, level_version: LevelVersion, issues: &mut Vec<SbmlIssue>) {
-    let mutual = level_version == LevelVersion::L3V2;
+    // Mutual recursion: the Level 3 Version 2 text states it (Version 1 does not), and so do the
+    // Level 2 texts from Version 2 on (the rule file of `20303` states "not permitted to be
+    // recursive or mutually recursive" with a reference chain that starts at Level 2 Version 2;
+    // the Version 1 file says only that its lambda restrictions prevent such functions from being
+    // expressed, and the suite has no Version 1 document of the shape).
+    let mutual = level_version == LevelVersion::L3V2
+        || (level_version.level() == 2 && level_version.version() >= 2);
     // The nodes: the function definitions with an identifier, in document order.
     let mut nodes: Vec<usize> = Vec::new();
     let mut names: Vec<String> = Vec::new();

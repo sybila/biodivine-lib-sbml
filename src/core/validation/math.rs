@@ -2,9 +2,9 @@ use std::str::FromStr;
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::element::{
-    MATHEMATICAL_IDENTIFIER_EXTENSIONS, MATHML_ALLOWED_CHILDREN_BY_ATTR,
-    MATHML_ALLOWED_DEFINITION_URLS, MATHML_ALLOWED_TYPES, MATHML_BINARY_OPERATORS,
-    MATHML_PACKAGE_DEFINITION_URLS, MATHML_PACKAGE_PERMITTED_ELEMENTS, MATHML_UNARY_OPERATORS,
+    MATHEMATICAL_IDENTIFIER_EXTENSIONS, MATHML_ALLOWED_CHILDREN_BY_ATTR, MATHML_ALLOWED_TYPES,
+    MATHML_BINARY_OPERATORS, MATHML_PACKAGE_DEFINITION_URLS, MATHML_PACKAGE_PERMITTED_ELEMENTS,
+    MATHML_UNARY_OPERATORS,
 };
 use crate::core::validation::{
     apply_rule_10313, get_allowed_children, is_level_3_version_1, matches_unit_sid_pattern,
@@ -19,6 +19,11 @@ use crate::{Sbml, SbmlIssue, SbmlResult};
 /// takes an identifier for its single argument. Rules 10223, 10224 and 10225 all recognize a
 /// call of the symbol by this URL, so it is spelled once.
 const RATE_OF_DEFINITION_URL: &str = "http://www.sbml.org/sbml/symbols/rateOf";
+
+/// The definition URL of the delay csymbol: the Level 2 text states the delay function's form
+/// (`delay(x, d)`, two arguments), and rule 10218 checks the argument count of an apply headed
+/// by it.
+const DELAY_SYMBOL_URL: &str = "http://www.sbml.org/sbml/symbols/delay";
 
 impl Math {
     /// ### Applies rules:
@@ -198,8 +203,16 @@ impl Math {
     /// **definitionURL** attribute. An SBML package may allow the definitionURL attribute on other
     /// elements, and if so, the package must define **required="true"** on the SBML container
     /// element [**sbml**](crate::Sbml).
+    ///
+    /// The permitted elements are the ones the document's own level states: the Level 2 texts
+    /// narrow the set by version - Version 2 permits `csymbol` alone, Versions 3 and 4 add
+    /// `semantics`, and Version 5 (like both Level 3 versions) adds `ci` - and the suite's
+    /// documents of the rule pin each of them (`10204-fail-01-01` to `-06` against the Level 2
+    /// versions, `10204-pass-00-13-sev1-l2v5` and the Level 3 pass documents against the wider
+    /// set). A document whose level does not resolve keeps the widest set.
     pub(crate) fn apply_rule_10204(&self, issues: &mut Vec<SbmlIssue>) {
-        let allowed = MATHML_ALLOWED_CHILDREN_BY_ATTR["definitionURL"];
+        let allowed = allowed_definition_url_elements(self.xml_element());
+        let allowed_names = allowed.join(", ");
         let relevant_children = self
             .xml_element()
             .recursive_child_elements_filtered(|it| it.has_attribute("definitionURL"));
@@ -209,7 +222,7 @@ impl Math {
             if !allowed.contains(&name.as_str()) {
                 let message = format!(
                     "Attribute [definitionURL] found on element <{name}>, which is forbidden. \
-                        Attribute [definitionURL] is only permitted on <ci>, <csymbol> and <semantics>."
+                        Attribute [definitionURL] is only permitted on {allowed_names}."
                 );
                 issues.push(SbmlIssue::new("10204", &child, message));
             }
@@ -224,6 +237,11 @@ impl Math {
     /// "**<http://www.sbml.org/sbml/symbols/rateOf>**". An SBML package may allow new values for the
     /// definitionURL attribute of a csymbol, and if so, the package must define **required="true"**
     /// on the SBML container element [**sbml**](crate::Sbml).
+    ///
+    /// The permitted set is the one the document's own level states: the Level 2 texts permit
+    /// `time` and `delay` alone (the suite's `10205-fail-01-08-10215-sev2-l2v5` is the `avogadro`
+    /// symbol on a Level 2 document), the Level 3 Version 1 text adds `avogadro`, and the Level 3
+    /// Version 2 text adds `rateOf`. A document whose level does not resolve keeps the full set.
     pub(crate) fn apply_rule_10205(&self, issues: &mut Vec<SbmlIssue>) {
         let children_of_interest = self
             .xml_element()
@@ -233,17 +251,18 @@ impl Math {
 
         // The permitted set is the core list for every document, and the package rows of
         // `MATHML_PACKAGE_DEFINITION_URLS` for the packages the document declares. It is built at
-        // most once per formula, and only when a value is not one of the four core symbols, so a
+        // most once per formula, and only when a value is not one of the core symbols, so a
         // document that uses no package symbol never pays for it.
         let mut permitted: Option<Vec<&'static str>> = None;
+        let core_urls = core_definition_urls(self.xml_element());
         for child in children_of_interest {
             // Unwrap is safe, because we only consider children where the attribute is set.
             let value = child.get_attribute("definitionURL").unwrap();
-            if MATHML_ALLOWED_DEFINITION_URLS.contains(&value.as_str()) {
+            if core_urls.contains(&value.as_str()) {
                 continue;
             }
             let permitted = permitted.get_or_insert_with(|| {
-                let mut permitted = MATHML_ALLOWED_DEFINITION_URLS.to_vec();
+                let mut permitted = core_urls.to_vec();
                 for extension in MATHML_PACKAGE_DEFINITION_URLS {
                     // A package extends the rule only for the documents that declare it, which is
                     // the specification's own condition ("the package must define
@@ -270,7 +289,39 @@ impl Math {
             issues.push(SbmlIssue::new("10205", &child, message));
         }
     }
+}
 
+/// The `definitionURL` values the core rule `10205` permits at the level of `element`'s document:
+/// the Level 2 texts name `time` and `delay` alone, the Level 3 Version 1 text adds `avogadro`,
+/// and the Level 3 Version 2 text adds `rateOf`. A document whose level does not resolve keeps the
+/// full set (the reports-less side of brief 3.4: an unreadable root has its own report, and the
+/// formula checks do not invent a version for it).
+fn core_definition_urls(element: &XmlElement) -> &'static [&'static str] {
+    use crate::constants::version::{document_level_version, LevelVersion};
+    const TIME: &str = "http://www.sbml.org/sbml/symbols/time";
+    const DELAY: &str = "http://www.sbml.org/sbml/symbols/delay";
+    const AVOGADRO: &str = "http://www.sbml.org/sbml/symbols/avogadro";
+    match document_level_version(element) {
+        Some(level_version) if level_version.level() == 2 => &[TIME, DELAY],
+        Some(LevelVersion::L3V1) => &[TIME, DELAY, AVOGADRO],
+        _ => crate::constants::element::MATHML_ALLOWED_DEFINITION_URLS,
+    }
+}
+
+/// The elements that may carry a `definitionURL` at the level of `element`'s document: rule
+/// `10204` states a wider set at Level 3 (and Level 2 Version 5) than at the earlier Level 2
+/// versions, whose texts permit `csymbol` alone (Version 2) or `csymbol` and `semantics`
+/// (Versions 3 and 4). A document whose level does not resolve keeps the widest set.
+fn allowed_definition_url_elements(element: &XmlElement) -> &'static [&'static str] {
+    use crate::constants::version::{document_level_version, LevelVersion};
+    match document_level_version(element) {
+        Some(LevelVersion::L2V1) | Some(LevelVersion::L2V2) => &["csymbol"],
+        Some(LevelVersion::L2V3) | Some(LevelVersion::L2V4) => &["csymbol", "semantics"],
+        _ => MATHML_ALLOWED_CHILDREN_BY_ATTR["definitionURL"],
+    }
+}
+
+impl Math {
     // The package-extension sentence is data, not code: no package of the registry extends
     // this rule today (the registry's two extensions are rule 10202's permitted elements
     // and rule 10205's definition URLs), so the permitted set is the core one until a row
@@ -307,10 +358,17 @@ impl Math {
     /// "**e-notation**", "**real**", "**integer**", and "**rational**". An SBML package may
     /// allow new values for the type attribute, and if so, the package must define
     /// **required="true"** on the SBML container element [**sbml**](crate::Sbml).
+    ///
+    /// The rule reads the attribute on the `cn` elements only: a `type` on any other element is
+    /// the misplaced-attribute report of rule 10206, and the value on it is nothing this rule's
+    /// text states (the suite's `10206-fail-01-08-sev2-l2v3` lists 10206 alone on a `type` carried
+    /// by an `apply`).
     pub(crate) fn apply_rule_10207(&self, issues: &mut Vec<SbmlIssue>) {
         let children_of_interest = self
             .xml_element()
-            .recursive_child_elements_filtered(|child| child.has_attribute("type"));
+            .recursive_child_elements_filtered(|child| {
+                child.tag_name() == "cn" && child.has_attribute("type")
+            });
 
         for child in children_of_interest {
             let value = child.get_attribute("type").unwrap();
@@ -594,6 +652,16 @@ impl Math {
                 continue;
             }
             let operator = children[0].tag_name();
+            // The delay csymbol: the Level 2 text states its form - "the delay function has the
+            // form delay(x, d), taking two arguments" (the built-in symbols section, stated
+            // identically from Version 2 on) - and an apply headed by it is an operator
+            // application like any other, so a wrong argument count is this rule's subject. The
+            // check reads the written definitionURL; a malformed or absent one is another rule's
+            // shape and stays silent (brief 3.4).
+            let delay_arity = operator.as_str() == "csymbol"
+                && children[0]
+                    .get_attribute("definitionURL")
+                    .is_some_and(|url| url.trim() == DELAY_SYMBOL_URL);
             // The `<logbase>` of a `<log>` is a qualifier that names the base of the logarithm, not
             // an argument of it.
             let arg_count = children[1..]
@@ -601,6 +669,16 @@ impl Math {
                 .filter(|child| !(operator == "log" && child.tag_name() == "logbase"))
                 .count();
 
+            if delay_arity {
+                if arg_count != 2 {
+                    let message = format!(
+                        "Invalid number ({arg_count}) of arguments for the delay operator. The \
+                         delay function has the form delay(x, d) and takes two arguments."
+                    );
+                    issues.push(SbmlIssue::new("10218", &apply, message));
+                }
+                continue;
+            }
             if MATHML_UNARY_OPERATORS.contains(&operator.as_str()) {
                 // <minus> is allowed to have 1 OR 2 arguments
                 if operator == "minus" && arg_count != 1 && arg_count != 2 {

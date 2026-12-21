@@ -406,7 +406,20 @@ pub(crate) static ALLOWED_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
         // be taken back out of: this row states that, so that a Version 1 document that writes a
         // `<listOfSpeciesTypes>` is reported as an unknown child exactly as it was before the
         // package was typed.
-        NameDelta { versions: L2_V1, added: &[], removed: &["listOfSpeciesTypes"] },
+        NameDelta {
+            versions: L2_V1,
+            added: &[],
+            removed: &[
+                "listOfSpeciesTypes",
+                // Initial assignments and constraints are Level 2 Version 2 additions: the
+                // Version 1 content model has neither (the suite's documents of the shape -
+                // `10102-fail-01-12-sev2-l2v1` and `10102-fail-01-15-sev2-l2v1` - expect the
+                // unknown-child report), and the base row carries them because Version 2 and
+                // later, and Level 3, have them.
+                "listOfInitialAssignments",
+                "listOfConstraints",
+            ],
+        },
         // Level 2 Version 2 added the species and compartment types. `listOfSpeciesTypes` is the
         // species-type list, and it is already in the base row (see above); only the compartment
         // list is left to add.
@@ -506,7 +519,24 @@ pub(crate) static REQUIRED_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
     "delay" => &[NameDelta { versions: L3V1, added: &["math"], removed: &[] }],
     "eventAssignment" => &[NameDelta { versions: L3V1, added: &["math"], removed: &[] }],
     "priority" => &[NameDelta { versions: L3V1, added: &["math"], removed: &[] }],
-    "event" => &[NameDelta { versions: L3V1, added: &["trigger"], removed: &[] }],
+    // An Event states a Trigger in every version whose text requires one: Level 3 Version 1 (its
+    // text: "must contain exactly one Trigger") and Level 2 Versions 2 to 5 (the rule file of
+    // `21201` reaches the Level 2 line at Version 2, and the suite's Level 2 fail documents of it
+    // start there). Level 3 Version 2 states "may contain at most one" - a missing trigger is
+    // legal there, and the suite has no Version 2 document without one - and the Level 2 Version 1
+    // file says nothing of a trigger and no Version 1 document tests the shape, so both stay
+    // silent.
+    "event" => &[NameDelta {
+        versions: &[
+            LevelVersion::L3V1,
+            LevelVersion::L2V2,
+            LevelVersion::L2V3,
+            LevelVersion::L2V4,
+            LevelVersion::L2V5,
+        ],
+        added: &["trigger"],
+        removed: &[],
+    }],
 };
 
 /// The per-element deltas of the unique-children table.
@@ -523,11 +553,24 @@ pub(crate) static UNIQUE_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {};
 /// five names and was invisible to the element-name completeness scan, which is the duplication
 /// this module exists to prevent.
 pub(crate) static MATHML_CHILD_DELTAS: Map<&str, &[NameDelta]> = phf_map! {
-    "math" => &[NameDelta {
-        versions: L3V1,
-        added: &[],
-        removed: &["implies", "max", "min", "quotient", "rem"],
-    }],
+    "math" => &[
+        NameDelta {
+            versions: L3V1,
+            added: &[],
+            removed: &["implies", "max", "min", "quotient", "rem"],
+        },
+        // The Level 2 subset text (the rule file of `10202`, stated identically from Version 2 on)
+        // names none of the five either - they are Level 3 Version 2 additions and no Level 2 rule
+        // adds them - and the suite's document of the shape (`10202-fail-01-13-sev2-l2v3`) expects
+        // the report. `lambda` stays in the base set: the Level 2 function-definition rule requires
+        // it, the subset list of `10202` does not name it (the list predates the construct), and no
+        // Level 2 suite document expects 10202 on a lambda.
+        NameDelta {
+            versions: L2_ALL,
+            added: &[],
+            removed: &["implies", "max", "min", "quotient", "rem"],
+        },
+    ],
 };
 
 /// Apply the delta rows of `deltas` for `element` in `version` to the base row `base`.

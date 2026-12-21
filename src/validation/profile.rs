@@ -18,7 +18,7 @@
 
 use std::fmt::Display;
 
-use crate::validation::{RuleDescriptor, RuleSet};
+use crate::validation::{severity_exceptions, RuleDescriptor, RuleSet};
 
 /// What kind of requirement a rule states: one of the three the SBML specification gives its
 /// rules, plus the diagnostics this library raises on its own initiative.
@@ -651,6 +651,99 @@ mod tests {
         }
         assert!(checked > 0, "the table holds no specification rule");
     }
+
+    /// The version exceptions of `src/validation/severity_exceptions.rs` are consulted when an
+    /// issue is created, and by the profile through the issue's own category.
+    ///
+    /// The `20608` rule row carries the Level 3 values - a Warning of the Modeling category - and
+    /// the Level 2 exception states Error and Validation for it. Under `complete()` the same
+    /// violation of the same rule therefore reads differently by level: the Level 2 issue carries
+    /// Error and Validation, the Level 3 one Warning and Modeling. A profile that leaves the
+    /// Validation category out filters the Level 2 issue (its category there is Validation) and
+    /// keeps the Level 3 one - the report filter asks [`includes_id`](ValidationProfile::includes_id)
+    /// of the issue's category, which is the one the table states at the document's version.
+    ///
+    /// The work-skipping of [`ValidationProfile::enabled_for`] runs the analysis when the profile
+    /// keeps any category the rule can carry: `validity()` excludes the Modeling category of the
+    /// row but keeps the Validation category of the Level 2 exception, so it reports the Level 2
+    /// `20608` (an Error there) and drops the Level 3 one (a Modeling Warning).
+    #[test]
+    fn the_version_exceptions_change_what_the_profile_sees() {
+        let species_with = |units: &str| {
+            format!(
+                r#"<listOfSpecies><species id="s" compartment="c" substanceUnits="{units}"/></listOfSpecies>"#
+            )
+        };
+        let compartment = r#"<listOfCompartments><compartment id="c" spatialDimensions="3" units="volume"/></listOfCompartments>"#;
+        let l2 = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level2/version2" level="2" version="2"><model>{compartment}{body}</model></sbml>"#,
+            body = species_with("litre")
+        );
+        let l3 = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model>{compartment}{body}</model></sbml>"#,
+            body = species_with("litre")
+        );
+
+        let issues_of = |document: &str, profile: &ValidationProfile| {
+            let doc = crate::Sbml::read_str(document).expect("the fixture is well-formed XML");
+            doc.validate_profile(profile, &[])
+                .expect("validation runs")
+                .into_iter()
+                .filter(|issue| issue.rule() == "20608")
+                .collect::<Vec<_>>()
+        };
+
+        // Level 2: the exception states Error and Validation at issue creation.
+        let l2_complete = issues_of(&l2, &ValidationProfile::complete());
+        assert_eq!(
+            l2_complete.len(),
+            1,
+            "the fixture violates 20608 at Level 2"
+        );
+        assert_eq!(l2_complete[0].severity(), crate::SbmlIssueSeverity::Error);
+        assert_eq!(l2_complete[0].category(), RuleCategory::Validation);
+        // `recommended()` leaves the rule in (it excludes only the undeclared-unit ids), so the
+        // analysis runs and the report keeps the issue.
+        assert_eq!(issues_of(&l2, &ValidationProfile::recommended()).len(), 1);
+
+        // Level 3: no exception applies, the row's Warning/Modeling values stand.
+        let l3_complete = issues_of(&l3, &ValidationProfile::complete());
+        assert_eq!(
+            l3_complete.len(),
+            1,
+            "the fixture violates 20608 at Level 3"
+        );
+        assert_eq!(l3_complete[0].severity(), crate::SbmlIssueSeverity::Warning);
+        assert_eq!(l3_complete[0].category(), RuleCategory::Modeling);
+
+        // The profile consults the table through the issue's category: a profile without the
+        // Validation category filters the Level 2 issue and keeps the Level 3 one.
+        let without_validation =
+            ValidationProfile::complete().without_category(RuleCategory::Validation);
+        assert!(
+            issues_of(&l2, &without_validation).is_empty(),
+            "the Level 2 issue carries the Validation category the profile leaves out"
+        );
+        assert_eq!(
+            issues_of(&l3, &without_validation).len(),
+            1,
+            "the Level 3 issue carries the Modeling category the profile keeps"
+        );
+
+        // The work-skipping: `validity()` keeps the Validation category the Level 2 exception
+        // states, so the declared-units analysis runs; the Level 2 issue is an Error the profile
+        // keeps, and the Level 3 one a Modeling Warning the report filter drops.
+        let l2_validity = issues_of(&l2, &ValidationProfile::validity());
+        assert_eq!(l2_validity.len(), 1, "validity keeps the Level 2 error");
+        assert_eq!(l2_validity[0].severity(), crate::SbmlIssueSeverity::Error);
+        assert!(issues_of(&l3, &ValidationProfile::validity()).is_empty());
+        // A profile that keeps neither category still skips the analysis.
+        let neither = ValidationProfile::complete()
+            .without_category(RuleCategory::Validation)
+            .without_category(RuleCategory::Modeling);
+        assert!(issues_of(&l2, &neither).is_empty());
+        assert!(issues_of(&l3, &neither).is_empty());
+    }
 }
 /// The rule ids [`ValidationProfile::recommended`] leaves out, and the only ones it leaves out.
 ///
@@ -870,9 +963,20 @@ impl ValidationProfile {
     /// An id the rule set does not describe counts as enabled: the analysis may report a rule
     /// this crate does not know (an extension's, or one the table has not acquired yet), and
     /// skipping the analysis over it would be the false report the crate never gives.
+    ///
+    /// A rule whose version exceptions (`src/validation/severity_exceptions.rs`) state another
+    /// category at some level and version counts as enabled when the profile keeps any of its
+    /// categories: the decision is made before a document's version is read, and skipping the
+    /// analysis would drop the issues that carry the kept category at that version. The report
+    /// filter still judges every issue by its own category, so the extra run reports nothing the
+    /// profile excludes.
     pub(crate) fn enabled_for(&self, rules: &RuleSet, ids: &[&str]) -> bool {
         ids.iter().any(|id| match rules.get(id) {
-            Some(descriptor) => self.includes(descriptor),
+            Some(descriptor) => {
+                self.includes(descriptor)
+                    || severity_exceptions::exception_categories(descriptor.id)
+                        .any(|category| self.includes_id(descriptor.id, category))
+            }
             None => true,
         })
     }

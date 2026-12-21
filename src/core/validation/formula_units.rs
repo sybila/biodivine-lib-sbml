@@ -27,8 +27,9 @@
 //! * `10531` to `10534` - the right-hand side of a [`RateRule`] whose
 //!   `variable` names a compartment, a species, a parameter or a species reference must be
 //!   consistent with that object's unit per the unit of time (Level 3: the written `timeUnits`,
-//!   absent nothing; Level 2: the predefined `time` unit, second unless a unit definition
-//!   redefines it, the Level 2 model carrying no `timeUnits` attribute). `10534` is Level 3 only.
+//!   absent nothing; Level 2: the predefined role identifier `time`, resolved through a
+//!   UnitDefinition that redefines it and the second otherwise - the Level 2 model carries no
+//!   `timeUnits` attribute). `10534` is Level 3 only.
 //! * `10551` - an [`Event`](crate::core::Event) `delay` formula carries the unit of time.
 //! * `10561` to `10564` - an [`EventAssignment`] whose `variable`
 //!   names a compartment, a species, a parameter or a species reference must be consistent with
@@ -158,8 +159,8 @@
 //! compartment's size, the species' quantity, the parameter's units, and for `10534` the
 //! dimensionless stoichiometry over the time unit. The unit of time is the model's written
 //! `timeUnits` at Level 3 (absent, nothing: brief 3.4, as for `10541` and the `delay` csymbol), and
-//! the predefined `time` unit at Level 2 (second, unless a unit definition named `time`
-//! redefines it), whose model carries no `timeUnits` attribute at any version.
+//! at Level 2 the predefined role identifier `time`, whose model carries no `timeUnits` attribute
+//! at any version: a UnitDefinition redefines it, and the second stands when nothing does.
 //!
 //! `10561` to `10564` read an [`EventAssignment`] the same way,
 //! without the time: the compartment's size, the species' quantity, the parameter's declared units,
@@ -275,6 +276,20 @@ const SAME_UNIT_OPERATORS_V2: &[&str] = &["max", "min"];
 /// The same-units operators whose result is a Boolean, dimensionless for the arithmetic around it.
 const RELATIONAL_OPERATORS: &[&str] = &["eq", "neq", "gt", "lt", "geq", "leq"];
 
+/// Whether `element` is a Boolean-valued expression by its shape: a `true`/`false` constant, or
+/// an `apply` of a relational or logical operator.
+fn is_boolean_expression(element: &XmlElement) -> bool {
+    match element.tag_name().as_str() {
+        "true" | "false" => true,
+        "apply" => element.child_elements().first().is_some_and(|operator| {
+            let name = operator.tag_name();
+            RELATIONAL_OPERATORS.contains(&name.as_str())
+                || LOGICAL_OPERATORS.contains(&name.as_str())
+        }),
+        _ => false,
+    }
+}
+
 /// The operators whose arguments must be dimensionless (recommendation 6), whose result is
 /// dimensionless when the arguments are.
 const DIMENSIONLESS_ARGUMENT_OPERATORS: &[&str] = &[
@@ -331,11 +346,6 @@ pub(crate) fn check_formula_units(
     check.tick()?;
     let element = model.xml_element();
     let level_version = document_level_version_or_base(element);
-    // No rule of the twenty-two is stated for Level 2 Version 1 (the coverage matrix has no V1
-    // rows), so nothing runs there.
-    if matches!(level_version, LevelVersion::L2V1) {
-        return Ok(());
-    }
     let facts = ModelUnits::collect(model, level_version);
     let mut walker = Walker {
         facts: &facts,
@@ -395,7 +405,7 @@ pub(crate) fn check_formula_units(
                 ..Scope::default()
             };
             let units = walker.unit_of(math_element, &scope);
-            check_10541(&mut walker, &kinetic_law, &units, level_version);
+            check_10541(&mut walker, &kinetic_law, &units);
             if matches!(level_version, LevelVersion::L3V1 | LevelVersion::L3V2) {
                 kinetic_law_units.push((kinetic_law.xml_element().clone(), units));
             }
@@ -445,7 +455,9 @@ pub(crate) struct ModelUnits {
     parameters: HashMap<String, ResolvedUnit>,
     /// The identifiers that name a species reference: the stoichiometry is dimensionless.
     species_references: HashSet<String>,
-    /// The identifiers that name a reaction (Level 3 only).
+    /// The identifiers that name a reaction: in a formula they carry the extent per time, the
+    /// Level 3 reading of the two model unit attributes and the Level 2 reading of the role
+    /// identifiers (`ModelUnits::collect` resolves both).
     reactions: HashSet<String>,
     /// The function definitions of the model, by id (the first of a duplicated id wins).
     functions: HashMap<String, XmlElement>,
@@ -481,13 +493,28 @@ impl ModelUnits {
         };
         let substance = written(&model.substance_units());
 
-        let time_unit = match written(&model.time_units()) {
-            Some(unit) => resolver.resolve_unit_string(&unit),
-            None => ResolvedUnit::Unknown,
+        // The unit of time: the written `timeUnits` at Level 3 (absent, nothing - brief 3.4); at
+        // Level 2 the model carries no such attribute and the predefined role identifier `time`
+        // is the unit - resolved through a UnitDefinition that redefines it, and the second
+        // otherwise (`l2_unit`).
+        let time_unit = if level_version.level() == 2 {
+            l2_unit(&resolver, "time")
+        } else {
+            match written(&model.time_units()) {
+                Some(unit) => resolver.resolve_unit_string(&unit),
+                None => ResolvedUnit::Unknown,
+            }
         };
-        let extent_unit = match written(&model.extent_units()) {
-            Some(unit) => resolver.resolve_unit_string(&unit),
-            None => ResolvedUnit::Unknown,
+        // The unit of extent: the written `extentUnits` at Level 3 (the L2 model has none, and
+        // its kinetic laws carry amounts of substance - the role identifier `substance`, the
+        // same redefinition-aware reading as the unit of time).
+        let extent_unit = if level_version.level() == 2 {
+            l2_unit(&resolver, "substance")
+        } else {
+            match written(&model.extent_units()) {
+                Some(unit) => resolver.resolve_unit_string(&unit),
+                None => ResolvedUnit::Unknown,
+            }
         };
         let extent_per_time = match (extent_unit.known(), time_unit.known()) {
             (Some(extent), Some(time)) => match extent.divide(time) {
@@ -509,7 +536,14 @@ impl ModelUnits {
                 }
                 compartments.insert(
                     id,
-                    compartment_size_units(&resolver, &compartment, level_version),
+                    if level_version.level() == 2 {
+                        // The Level 2 reading: the written `units` with the role identifiers
+                        // resolved, and the default the `spatialDimensions` names when the
+                        // attribute is absent (`l2_compartment_size`).
+                        l2_compartment_size(&resolver, &compartment)
+                    } else {
+                        compartment_size_units(&resolver, &compartment, level_version)
+                    },
                 );
             }
         }
@@ -536,11 +570,17 @@ impl ModelUnits {
                 if species.contains_key(&id) {
                     continue;
                 }
-                // A written but malformed `substanceUnits` establishes nothing rather than
-                // inheriting the model's: the type check owns the malformed attribute.
+                // At Level 2 an unwritten `substanceUnits` defaults to the predefined role
+                // identifier `substance` (Table `tab:predefined`), resolved through a
+                // UnitDefinition that redefines it; a written value goes through the same
+                // role-aware reading, because the value may be a role identifier. A written but
+                // malformed value establishes nothing rather than taking the default or the
+                // model's `substanceUnits`: the type check owns the malformed attribute.
                 let substance_unit = match written(&s.substance_units()) {
+                    Some(value) if level_version.level() == 2 => l2_unit(&resolver, &value),
                     Some(value) => resolver.resolve_unit_string(&value),
                     None if s.substance_units().is_set() => ResolvedUnit::Unknown,
+                    None if level_version.level() == 2 => l2_unit(&resolver, "substance"),
                     None => match &substance {
                         Some(value) => resolver.resolve_unit_string(value),
                         None => ResolvedUnit::Unknown,
@@ -548,7 +588,7 @@ impl ModelUnits {
                 };
                 // The quantity: substance, over the size of the species' compartment when the
                 // species is read as a concentration. `hasOnlySubstanceUnits` is required at
-                // Level 3 and absent at Level 2, where its default is false (concentration).
+                // Level 3 and optional at Level 2, where its default is false (concentration).
                 let has_only = match XmlProperty::get_checked(&s.has_only_substance_units()) {
                     Ok(Some(has_only)) => has_only,
                     Ok(None) => level_version.level() == 3,
@@ -594,6 +634,10 @@ impl ModelUnits {
                 };
                 if !parameters.contains_key(&id) {
                     let units = match written(&parameter.units()) {
+                        // The Level 2 reading resolves the predefined role identifiers the
+                        // parameter's units may be (a written value may be `substance` and the
+                        // like); Level 3 resolves the predefined tokens and definitions only.
+                        Some(value) if level_version.level() == 2 => l2_unit(&resolver, &value),
                         Some(value) => resolver.resolve_unit_string(&value),
                         None => ResolvedUnit::Unknown,
                     };
@@ -619,10 +663,12 @@ impl ModelUnits {
         let mut reactions = HashSet::new();
         if let Some(list) = model.reactions().get() {
             for reaction in list.iter() {
-                if level_version.level() == 3 {
-                    if let Some(id) = written_id(&reaction.id()) {
-                        reactions.insert(id);
-                    }
+                // A reaction identifier names its kinetic law's quantity (extent per time,
+                // `extent_per_time`) in every level: the Level 2 model carries no `extentUnits`
+                // attribute, and the module documentation states the Level 2 reading (the
+                // substance role over the unit of time), which `ModelUnits::collect` resolves.
+                if let Some(id) = written_id(&reaction.id()) {
+                    reactions.insert(id);
                 }
                 for reference_list in [reaction.reactants().get(), reaction.products().get()]
                     .into_iter()
@@ -1156,7 +1202,16 @@ impl Walker<'_> {
             || (self.facts.level_version == LevelVersion::L3V2
                 && SAME_UNIT_OPERATORS_V2.contains(&operator_name.as_str()))
         {
-            let unit = self.same_unit_operator(element, &operator_name, &arg_units);
+            // A Boolean operand carries no unit to compare: mixing a Boolean with a number is a
+            // type error the formula-type rules (`10209` to `10211`) report, and the suite's
+            // documents of that shape expect those alone (brief 3.5).
+            let numeric_units: Vec<ResolvedUnit> = args
+                .iter()
+                .zip(&arg_units)
+                .filter(|(arg, _)| !is_boolean_expression(arg))
+                .map(|(_, unit)| unit.clone())
+                .collect();
+            let unit = self.same_unit_operator(element, &operator_name, &numeric_units);
             // A relational compares its arguments' units but is itself a Boolean result:
             // dimensionless for the arithmetic around it, not the unit of its arguments.
             if RELATIONAL_OPERATORS.contains(&operator_name.as_str()) {
@@ -2086,11 +2141,9 @@ fn check_rate_target(
     };
     let element = rule.xml_element().clone();
     let facts = &walker.facts;
-    let time = if level_version.level() == 3 {
-        facts.time_unit.clone()
-    } else {
-        l2_unit(&facts.resolver, "time")
-    };
+    // The unit of time: the written `timeUnits` at Level 3 and the predefined role identifier
+    // `time` at Level 2 - both redefinition-aware, as `ModelUnits::collect` resolves them.
+    let time = facts.time_unit.clone();
     let Some(time) = time.known() else {
         return;
     };
@@ -2317,10 +2370,13 @@ fn check_event(walker: &mut Walker<'_>, event: &crate::core::Event) {
 
 /// `10551`: the units of a delay formula against the unit of time, the full units (the suite's
 /// fail documents mismatch in the factor alone). The unit of time is the model's written
-/// `timeUnits` at Level 3 (absent, nothing - brief 3.4); at Level 2 Version 2 the event's own
-/// `timeUnits` attribute (the schema carries it until Version 3), and otherwise the predefined
-/// `time` unit (second unless a unit definition redefines it) - the Level 2 model carries no
-/// `timeUnits` attribute at any version.
+/// `timeUnits` at Level 3 (absent, nothing - brief 3.4); at Level 2 it is the event's own
+/// `timeUnits` attribute when written - the Level 2 schema carries it at every version, and the
+/// suite's Level 2 documents state it (W9.1: the Version 1 pass documents of the shape pass
+/// because the delay matches the event's time unit; the Versions 3 to 5 documents of this rule
+/// carry no event attribute, so reading it at every Level 2 version moves no report there) - and
+/// the predefined role identifier `time` otherwise, a UnitDefinition redefining it and the second
+/// standing when nothing does (the Level 2 model carries no `timeUnits` attribute at any version).
 fn check_10551(
     walker: &mut Walker<'_>,
     delay_element: &XmlElement,
@@ -2329,11 +2385,13 @@ fn check_10551(
     level_version: LevelVersion,
 ) {
     let time = match level_version {
-        LevelVersion::L2V2 => match event.xml_element().get_attribute("timeUnits") {
+        // Level 2: the event's own `timeUnits` attribute when written (the schema carries it at
+        // every version), the predefined role identifier `time` otherwise - resolved through a
+        // UnitDefinition that redefines it, and the second when nothing does.
+        level if level.level() == 2 => match event.xml_element().get_attribute("timeUnits") {
             Some(value) => l2_unit(&walker.facts.resolver, &value),
-            None => l2_unit(&walker.facts.resolver, "time"),
+            None => walker.facts.time_unit.clone(),
         },
-        level if level.level() == 2 => l2_unit(&walker.facts.resolver, "time"),
         _ => walker.facts.time_unit.clone(),
     };
     if let (Some(actual), Some(expected)) = (units.known(), time.known()) {
@@ -2455,28 +2513,14 @@ fn check_event_assignment(
 }
 
 /// `10541`: the unit of a kinetic law against extent per time.
-fn check_10541(
-    walker: &mut Walker<'_>,
-    kinetic_law: &KineticLaw,
-    units: &ResolvedUnit,
-    level_version: LevelVersion,
-) {
-    let target = if matches!(level_version, LevelVersion::L3V1 | LevelVersion::L3V2) {
-        walker.facts.extent_per_time.clone()
-    } else {
-        // Level 2: substance per time, and the substance of Level 2 is the mole (the oracle's
-        // `f-10541-l2` pins it: a kinetic law over mole per second passes, item per second is
-        // reported).
-        let substance = walker.facts.resolver.resolve_unit_string("mole");
-        let time = walker.facts.resolver.resolve_unit_string("second");
-        match (substance.known(), time.known()) {
-            (Some(substance), Some(time)) => match substance.divide(time) {
-                Some(unit) => ResolvedUnit::Known(unit),
-                None => ResolvedUnit::Unknown,
-            },
-            _ => ResolvedUnit::Unknown,
-        }
-    };
+fn check_10541(walker: &mut Walker<'_>, kinetic_law: &KineticLaw, units: &ResolvedUnit) {
+    // Level 3: the written extent over the written time; Level 2: the predefined role
+    // identifiers `substance` and `time`, resolved through a UnitDefinition that redefines
+    // them and the mole/second otherwise (the oracle's `f-10541-l2` pins the no-redefinition
+    // reading: a kinetic law over mole per second passes, item per second is reported).
+    // `extent_per_time` carries exactly this product, resolved the way `ModelUnits::collect`
+    // resolves the units of each level.
+    let target = walker.facts.extent_per_time.clone();
     if let (Some(actual), Some(expected)) = (units.known(), target.known()) {
         if !actual.dimensions_equal(expected) {
             let message =
@@ -2607,7 +2651,13 @@ mod tests {
 
     /// A Level 2 document of the given version.
     fn l2(version: &str, body: &str) -> String {
-        let namespace = format!("http://www.sbml.org/sbml/level2/version{version}");
+        // Level 2 Version 1's namespace carries no version suffix (the one without a suffix is
+        // the Version 1 namespace; `version1` is not a published namespace and 20101 reports it).
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
         format!(
             r#"<sbml xmlns="{namespace}" level="2" version="{version}"><model>{body}</model></sbml>"#
         )
@@ -3294,6 +3344,26 @@ mod tests {
             !reports(&passing, "10513"),
             "the declared units themselves report nothing: {:?}",
             rule_ids(&passing)
+        );
+    }
+
+    /// A Boolean operand of a same-units operator carries no unit to compare: `neq(gt(3, 6), c)`
+    /// mixes a Boolean with a compartment, which is the type rules' report (`10211`), not a
+    /// unit mismatch.
+    #[test]
+    fn a_boolean_operand_is_not_compared_by_units() {
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            r#"<listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false" size="1"/></listOfCompartments>
+               <listOfConstraints><constraint><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <apply><neq/><apply><gt/><cn> 3 </cn><cn> 6 </cn></apply><ci> c </ci></apply>
+               </math></constraint></listOfConstraints>"#,
+        );
+        assert!(
+            !reports(&document, "10501"),
+            "a Boolean against a number is a type report: {:?}",
+            rule_ids(&document)
         );
     }
 
@@ -4250,20 +4320,35 @@ mod tests {
     // The level and version gating
     // ------------------------------------------------------------------
 
-    /// The Level 2 Version 1 documents state no rule of the twenty-two: the shapes stay silent.
+    /// The Level 2 Version 1 documents are checked with the Level 2 reading: the Version 1
+    /// specification states no numbered rule of the twenty-two (the coverage matrix holds no
+    /// Version 1 row), but its unit-definitions prose states the requirement the family
+    /// formalizes ("by default, SBML mathematical entities have units composed from built-in
+    /// units in a consistent fashion"), and the suite's Version 1 fail documents expect the
+    /// reports - W9 adjudicated the missing rows in favour of the prose and the suite (the
+    /// numbering is a Version 2 artifact, as the `10801` precedent shows). The fixture's
+    /// assignment rule assigns an ampere to a litre compartment, and `10511` reports it.
     #[test]
-    fn the_level_2_version_1_documents_stay_silent() {
+    fn the_level_2_version_1_documents_are_checked_with_the_level_2_reading() {
         let document = l2(
             "1",
             r#"<listOfCompartments><compartment id="c" units="litre" constant="false"/></listOfCompartments>
                <listOfParameters><parameter id="p" value="1" units="ampere" constant="false"/></listOfParameters>
                <listOfRules><assignmentRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></assignmentRule></listOfRules>"#,
         );
+        assert!(
+            reports(&document, "10511"),
+            "the Version 1 assignment is reported: {:?}",
+            rule_ids(&document)
+        );
+        // The Level 3 only rules stay out at every Level 2 version.
         for id in [
-            "10501", "10503", "10511", "10512", "10513", "10514", "10521", "10522", "10523",
-            "10524", "10531", "10532", "10533", "10534", "10541", "10542", "10551", "10561",
-            "10562", "10563", "10564", "10565",
+            "10503", "10514", "10524", "10534", "10542", "10564", "10565",
         ] {
+            assert!(!reports(&document, id), "L2V1 stays silent on {id}");
+        }
+        // And the Version 3-gated rules stay out at Version 1 as they do at Version 2.
+        for id in ["10561", "10562", "10563"] {
             assert!(!reports(&document, id), "L2V1 stays silent on {id}");
         }
     }

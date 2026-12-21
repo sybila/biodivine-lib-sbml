@@ -70,18 +70,17 @@ impl SbmlValidable for FunctionDefinition {
 ///  * a `math` element that is not there at all is the required-child rule's report
 ///    (`20306` in the Version 1 delta) and stays silent here.
 ///
-/// The Level 2 Version 2 text is the strictest of all - "must be lambda" - and the check holds it
-/// to its word: a `semantics` wrapper is the fault in a Version 2 document, though the Version 3
-/// text and both Level 3 texts permit it.
+/// The Level 2 Version 1 and Version 2 texts are the strictest of all - the Version 1 text: the
+/// content of the field "can only be a MathML lambda element", the Version 2 text: "must be
+/// lambda" - and the check holds them to their word: a `semantics` wrapper is the fault in a
+/// Version 1 or Version 2 document (the suite's `20301-fail-01-04-sev2-l2v1` states the Version 1
+/// shape), though the Version 3 text and both Level 3 texts permit it.
 ///
 /// The report sits on the function definition, as the suite's documents state it.
 fn apply_rule_20301(function: &FunctionDefinition, math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let Some(version) = crate::constants::version::document_level_version(math) else {
         return;
     };
-    if version == crate::constants::version::LevelVersion::L2V1 {
-        return;
-    }
     let top_level: Vec<XmlElement> = math
         .child_elements()
         .into_iter()
@@ -93,8 +92,11 @@ fn apply_rule_20301(function: &FunctionDefinition, math: &XmlElement, issues: &m
         return;
     }
     let ok = match top_level.as_slice() {
-        // Level 2 Version 2 states "must be lambda" alone.
-        [only] if version == crate::constants::version::LevelVersion::L2V2 => {
+        // The Level 2 Version 1 and Version 2 texts state "lambda" alone.
+        [only]
+            if version == crate::constants::version::LevelVersion::L2V1
+                || version == crate::constants::version::LevelVersion::L2V2 =>
+        {
             only.tag_name() == "lambda"
         }
         [only] => only.tag_name() == "lambda" || semantics_holds_one_lambda(only),

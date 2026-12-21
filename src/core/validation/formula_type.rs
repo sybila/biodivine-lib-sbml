@@ -95,7 +95,7 @@
 
 use std::collections::HashMap;
 
-use crate::constants::version::is_level_3_version_1;
+use crate::constants::version::{document_level_version, is_level_3_version_1};
 use crate::core::Model;
 use crate::math::MathSymbol;
 use crate::xml::{OptionalXmlChild, XmlElement, XmlWrapper};
@@ -213,16 +213,26 @@ pub(crate) fn type_of_element(element: &XmlElement) -> FormulaType {
     inference.infer(element, &Scope::default())
 }
 
+/// Whether the formula-type rules apply to a formula: Level 3 Version 1 (the Version 2 text
+/// withdraws all of them) or any Level 2 version (the suite states the rules there from Version 1
+/// on, at a Warning severity Version 1 alone). A document that is not a modelled SBML root has no
+/// version to gate on, and the rules do not apply (brief 3.4).
+fn type_rules_apply(math: &XmlElement) -> bool {
+    is_level_3_version_1(math)
+        || document_level_version(math).is_some_and(|version| version.level() == 2)
+}
+
 /// ### Rules 10209, 10210, 10211, 10212, 10213
 /// The five rules of the formula's own content, run once per formula by [`Math::validate`].
 ///
 /// [`Math::validate`]: crate::math::Math::validate
 ///
-/// The gate is the Level 3 Version 1 document: the Version 2 text marks all five "[V1 only, the
-/// rule does not apply in V2]", and the Level 2 texts wait for W9. A Version 2 document walks the
-/// same formulas and reports none of the five.
+/// The gate is [`type_rules_apply`]: the Level 3 Version 1 document and every Level 2 version
+/// (the suite states the five there from Version 1 on - at a Warning severity Version 1 alone),
+/// while the Level 3 Version 2 text marks all five "[V1 only, the rule does not apply in V2]". A
+/// Version 2 document walks the same formulas and reports none of the five.
 pub(crate) fn check_formula_rules(math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    if !is_level_3_version_1(math) {
+    if !type_rules_apply(math) {
         return;
     }
     let mut inference = Inference::new(math, Some(issues));
@@ -239,9 +249,10 @@ pub(crate) fn check_formula_rules(math: &XmlElement, issues: &mut Vec<SbmlIssue>
 ///
 /// A formula of Unknown type is silent: the container rule states what the formula *yields*, and a
 /// formula the inference cannot type (a package symbol, a call of no defined function) yields
-/// nothing this crate has established. The Level 3 Version 2 text withdraws the rule.
+/// nothing this crate has established. The Level 3 Version 2 text withdraws the rule; the
+/// Level 2 texts state it, and the suite pins it from Version 1 on.
 pub(crate) fn apply_rule_10217(math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    if !is_level_3_version_1(math) {
+    if !type_rules_apply(math) {
         return;
     }
     if type_of(math) == FormulaType::Boolean {
@@ -257,9 +268,10 @@ pub(crate) fn apply_rule_10217(math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 /// ### Rule 21001
 /// The `math` of a Constraint must evaluate to a Boolean. The report sits on the formula.
 ///
-/// Unknown is silent as in [`apply_rule_10217`]; the Level 3 Version 2 text withdraws the rule.
+/// Unknown is silent as in [`apply_rule_10217`]; the Level 3 Version 2 text withdraws the rule
+/// and the Level 2 texts state it, as the suite's documents pin.
 pub(crate) fn apply_rule_21001(math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    if !is_level_3_version_1(math) {
+    if !type_rules_apply(math) {
         return;
     }
     if type_of(math) == FormulaType::Numeric {
@@ -273,9 +285,10 @@ pub(crate) fn apply_rule_21001(math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 /// ### Rule 21202
 /// The `math` of a Trigger must evaluate to a Boolean. The report sits on the formula.
 ///
-/// Unknown is silent as in [`apply_rule_10217`]; the Level 3 Version 2 text withdraws the rule.
+/// Unknown is silent as in [`apply_rule_10217`]; the Level 3 Version 2 text withdraws the rule
+/// and the Level 2 texts state it, as the suite's documents pin.
 pub(crate) fn apply_rule_21202(math: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    if !is_level_3_version_1(math) {
+    if !type_rules_apply(math) {
         return;
     }
     if type_of(math) == FormulaType::Numeric {

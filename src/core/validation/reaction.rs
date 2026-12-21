@@ -12,7 +12,7 @@ use crate::core::{
     SpeciesReference,
 };
 use crate::xml::{
-    OptionalXmlChild, OptionalXmlProperty, XmlList, XmlProperty, XmlSubtype, XmlWrapper,
+    OptionalXmlChild, OptionalXmlProperty, XmlElement, XmlList, XmlProperty, XmlSubtype, XmlWrapper,
 };
 use crate::SbmlIssue;
 use crate::SbmlResult;
@@ -125,32 +125,42 @@ impl SbmlValidable for KineticLaw {
         sbo::check_sbo_branch(self, SboSubject::KineticLaw, "10709", issues);
         // Rule 21123: the list of local parameters of a kinetic law is optional, but if present,
         // it must not be empty. The report sits on the kinetic law, as the suite's document
-        // states it.
+        // states it. The list is read at every level: Level 2 states it as `<listOfParameters>`.
         if crate::constants::version::is_container_rule_level(self.xml_element()) {
-            if let Some(list_of_local_parameters) = self.local_parameters().get() {
-                if list_of_local_parameters
-                    .xml_element()
-                    .child_elements()
-                    .is_empty()
-                {
-                    let message = "The <listOfLocalParameters> container of the kinetic law is \
+            if let Some(list) = self.local_parameter_list_element() {
+                if list.child_elements().is_empty() {
+                    let message = format!(
+                        "The <{}> container of the kinetic law is \
                          present but empty: the list is optional, but if present, it must not be \
-                         empty."
-                        .to_string();
+                         empty.",
+                        list.tag_name()
+                    );
                     issues.push(SbmlIssue::new("21123", self.xml_element(), message));
                 }
             }
         }
 
-        if let Some(list_of_local_parameters) = self.local_parameters().get() {
-            validate_list_of_objects(
-                &list_of_local_parameters,
-                issues,
-                identifiers,
-                meta_ids,
-                check,
-            )?;
-            KineticLaw::apply_rule_10303(&list_of_local_parameters, issues);
+        if let Some(list) = self.local_parameter_list_element() {
+            // The typed view reads the Level 3 name; the Level 2 list is validated through the
+            // same per-object checks, by wrapping each item in the local-parameter view (the
+            // wrapper binds properties, not the element name, and the items of both shapes carry
+            // the same properties). The container's own SBase checks - the metaid uniqueness that
+            // rule `10307` reads, among them - run through a list wrapper over the Level 2
+            // element; its items are the `<parameter>` elements the wrapper does not match, so
+            // the per-object walk below owns them.
+            if let Some(typed) = self.local_parameters().get() {
+                validate_list_of_objects(&typed, issues, identifiers, meta_ids, check)?;
+            } else {
+                let list_wrapper = XmlList::<LocalParameter>::from(list.clone());
+                validate_sbase(&list_wrapper, issues, identifiers, meta_ids);
+                for item in list.child_elements().into_iter().filter(|child| {
+                    child.tag_name() == "parameter"
+                        && crate::constants::namespaces::is_core_namespace(&child.namespace_url())
+                }) {
+                    LocalParameter::from(item).validate(issues, identifiers, meta_ids, check)?;
+                }
+            }
+            KineticLaw::apply_rule_10303(&list, issues);
         }
         if let Some(math) = self.math().get() {
             math.validate(issues, check)?;
@@ -235,25 +245,44 @@ impl KineticLaw {
     /// The value of the attribute id of every [LocalParameter] object defined within a [KineticLaw]
     /// object must be unique across the set of all such parameter definitions within that
     /// particular [KineticLaw] instance.
+    ///
+    /// The list is the container element, not a typed list: Level 2 states the local parameters of
+    /// a kinetic law as `<parameter>` children of `<listOfParameters>`, a shape no typed wrapper
+    /// of the crate carries, and the rule applies to the item name of each container.
     pub(crate) fn apply_rule_10303(
-        list_of_local_parameters: &XmlList<LocalParameter>,
+        list_of_local_parameters: &XmlElement,
         issues: &mut Vec<SbmlIssue>,
     ) {
         let mut identifiers: HashSet<SId> = HashSet::new();
+        let list_name = list_of_local_parameters.tag_name();
+        // Each container holds its own item name: `parameter` in the Level 2 `listOfParameters`,
+        // `localParameter` in the Level 3 `listOfLocalParameters`. A child of the other name is
+        // an element the content model does not permit, which the type check reports; reading it
+        // as a local parameter would report it a second time (brief 3.5).
+        let item_name = if list_name == "listOfParameters" {
+            "parameter"
+        } else {
+            "localParameter"
+        };
 
-        for local_parameter in list_of_local_parameters.as_vec() {
+        for local_parameter in list_of_local_parameters
+            .child_elements()
+            .into_iter()
+            .filter(|child| child.tag_name() == item_name)
+        {
             // A missing or unparsable `id` is reported by the type check of the element itself, so
             // the aggregation skips it instead of reading it as a required value.
-            let Some(id) = XmlProperty::get_checked(&local_parameter.id())
-                .ok()
-                .flatten()
+            let Some(id) = local_parameter
+                .get_attribute("id")
+                .and_then(|value| SId::try_from(value.as_str()).ok())
             else {
                 continue;
             };
             if identifiers.contains(&id) {
                 let message = format!(
-                    "The identifier ('{id}') of <localParameter> is \
-                already present in the <listOfLocalParameters>."
+                    "The identifier ('{id}') of <{}> is \
+                already present in the <{list_name}>.",
+                    local_parameter.tag_name()
                 );
                 issues.push(SbmlIssue::new("10303", &local_parameter, message));
             } else {
@@ -311,6 +340,31 @@ mod tests {
       <reaction id="r" reversible="true" fast="false">{content}</reaction>
     </listOfReactions>"#
         )
+    }
+
+    /// Rule 10303 reads the item name of its container: two `localParameter`s sharing an id in
+    /// a `listOfLocalParameters` report, while two `parameter` children there - elements the
+    /// content model does not permit, which the type check reports - do not report again.
+    #[test]
+    fn the_local_parameter_check_reads_its_container_item_name() {
+        let kinetic_law = |item: &str| {
+            reaction(&format!(
+                r#"<listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants>
+                   <kineticLaw><math xmlns="{MATH}"><cn>1</cn></math>
+                     <listOfLocalParameters><{item} id="p" value="1"/><{item} id="p" value="2"/></listOfLocalParameters>
+                   </kineticLaw>"#
+            ))
+        };
+        let duplicated = rules_of(&document("1", &kinetic_law("localParameter")));
+        assert!(
+            duplicated.contains("10303"),
+            "two local parameters share an id: {duplicated:?}"
+        );
+        let misplaced = rules_of(&document("1", &kinetic_law("parameter")));
+        assert!(
+            !misplaced.contains("10303"),
+            "a `parameter` is not an item of `listOfLocalParameters`: {misplaced:?}"
+        );
     }
 
     /// Rule 21101: a reaction of neither reactants nor products is the fault, a modifier-only

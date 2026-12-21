@@ -232,17 +232,23 @@ pub(crate) fn is_level_3_version_1(element: &XmlElement) -> bool {
 }
 
 /// Whether the document of `element` is a version the `listOf_` container rules are stated for:
-/// Level 3 Version 1 and Level 2 Versions 2 to 5.
+/// Level 3 Version 1 and every Level 2 version.
 ///
 /// The rule family is rules `20203`, `21101`, `21103`, `21123` and `21203`: the Level 3 Version 2
 /// text withdrew all of them (a rule file that marks the rule `[V1 only, the rule does not apply
-/// in V2]`), and a Level 2 Version 1 document states none of them. A document the crate cannot
-/// resolve as a modelled pair gets the conservative answer - no container rule runs on it - as
-/// the version predicates of this module document.
+/// in V2]`). The Level 2 Version 1 specification states no numbered rule of them, but its prose
+/// states the requirements (the data-type section's `[1..*]` notation: "a list containing at least
+/// one element"; the reaction section: a reaction "must have at least one reactant or product";
+/// the event section: the `listOfEventAssignments` of "one or more"), and the suite's Version 1
+/// documents of the family expect the reports - W9 adjudicated the missing rows in favour of the
+/// prose and the suite, as it did for the unit families. A document the crate cannot resolve as a
+/// modelled pair gets the conservative answer - no container rule runs on it - as the version
+/// predicates of this module document.
 pub(crate) fn is_container_rule_level(element: &XmlElement) -> bool {
     matches!(
         document_level_version(element),
         Some(LevelVersion::L3V1)
+            | Some(LevelVersion::L2V1)
             | Some(LevelVersion::L2V2)
             | Some(LevelVersion::L2V3)
             | Some(LevelVersion::L2V4)
