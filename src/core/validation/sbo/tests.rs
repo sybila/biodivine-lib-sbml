@@ -841,9 +841,8 @@ fn an_absent_or_malformed_term_causes_no_branch_report() {
 }
 
 /// Stage W9 turned the levels on: a Level 2 document is checked against the branches of its own
-/// version, and the two classes `10714`/`10715` own stay silent until the W9 stages that
-/// implement those ids land (no call site emits them, and the guard in `check_sbo_branch` holds
-/// the walk off them at Level 2).
+/// version, and W9.2 gave the two Level 2 type classes their call sites, so `10714`/`10715`
+/// report here like the rest of the family.
 #[test]
 fn a_level_2_document_is_checked_against_its_own_branches() {
     let document = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -861,20 +860,17 @@ fn a_level_2_document_is_checked_against_its_own_branches() {
     // The Level 2 branches of the emitted rules report the term `SBO:0000064`, which is derived
     // from neither the Level 2 Version 3 model branch (`SBO:0000004`) nor the compartment and
     // species branch (`SBO:0000236`).
-    for id in ["10701", "10712", "10713"] {
+    for id in ["10701", "10712", "10713", "10714", "10715"] {
         assert!(
             rules.contains(id),
             "the Level 2 check of {id} reports the violating term, but the document does not"
         );
     }
-    // `10718` states no Level 2 branch (the table has no row for it), and `10714`/`10715` - the
-    // two classes this document carries - stay silent until their stages land.
-    for id in ["10714", "10715", "10718"] {
-        assert!(
-            !rules.contains(id),
-            "{id} must not fire at Level 2 before its stage lands, but the document reports it"
-        );
-    }
+    // `10718` states no Level 2 branch (the table has no row for it).
+    assert!(
+        !rules.contains("10718"),
+        "10718 must not fire at Level 2, but the document reports it"
+    );
     // A document whose terms sit on the Level 2 Version 3 branches reports none of them.
     let compliant = r#"<?xml version="1.0" encoding="UTF-8"?>
 <sbml xmlns="http://www.sbml.org/sbml/level2/version3" level="2" version="3">
@@ -891,4 +887,120 @@ fn a_level_2_document_is_checked_against_its_own_branches() {
     for id in ["10701", "10712", "10713", "10714", "10715"] {
         assert!(!rules.contains(id), "the compliant document reports {id}");
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The two Level 2 type classes: 10714 and 10715 (W9.2)
+// ---------------------------------------------------------------------------------------------
+
+/// The severities the document reports, as (rule, severity) pairs.
+fn issues_of(document: &str) -> Vec<(String, String)> {
+    use crate::Sbml;
+    let sbml = Sbml::read_str(document).expect("the test document is well-formed XML");
+    sbml.validate()
+        .expect("validation runs")
+        .iter()
+        .map(|issue| (issue.rule().to_string(), format!("{:?}", issue.severity())))
+        .collect()
+}
+
+/// A Level 2 document of the given version whose model carries the two type lists, each holding
+/// one object whose `sboTerm` is `term`.
+fn l2_type_document(version: &str, term: &str) -> String {
+    let namespace = if version == "1" {
+        "http://www.sbml.org/sbml/level2".to_string()
+    } else {
+        format!("http://www.sbml.org/sbml/level2/version{version}")
+    };
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="{namespace}" level="2" version="{version}">
+  <model>
+    <listOfCompartmentTypes><compartmentType id="ct" sboTerm="{term}"/></listOfCompartmentTypes>
+    <listOfSpeciesTypes><speciesType id="st" sboTerm="{term}"/></listOfSpeciesTypes>
+  </model>
+</sbml>"#
+    )
+}
+
+/// Rules `10714` and `10715`: the `sboTerm` of the two Level 2 type classes, derived from the
+/// branch its version states - the participant physical type `SBO:0000236` in Version 3, the
+/// material entity `SBO:0000240` in Versions 4 and 5. Version 2 states no numbered rule and the
+/// table carries no row, and Level 3 has neither class nor row: the check is silent there.
+#[test]
+fn the_two_level_2_type_classes_report_their_branch_rules() {
+    // Version 3: a term of neither branch reports both rules.
+    let breaking = l2_type_document("3", "SBO:0000064");
+    let rules = rules_of(&breaking);
+    assert!(
+        rules.contains("10714") && rules.contains("10715"),
+        "the Version 3 document reports both rules: {rules:?}"
+    );
+    // The suite states the Version 3 severity as an Error.
+    for (rule, severity) in issues_of(&breaking) {
+        if rule == "10714" || rule == "10715" {
+            assert_eq!(
+                severity, "Error",
+                "the Version 3 report of {rule} is an Error"
+            );
+        }
+    }
+    // The Version 3 branch itself: silent.
+    let compliant = l2_type_document("3", "SBO:0000236");
+    let rules = rules_of(&compliant);
+    assert!(
+        !rules.contains("10714") && !rules.contains("10715"),
+        "the compliant Version 3 document is silent: {rules:?}"
+    );
+    // Versions 4 and 5: the material-entity branch. The suite states these severities as
+    // Warnings (the exception table of `src/validation/severity_exceptions.rs`).
+    for version in ["4", "5"] {
+        let breaking = l2_type_document(version, "SBO:0000064");
+        let rules = rules_of(&breaking);
+        assert!(
+            rules.contains("10714") && rules.contains("10715"),
+            "the Version {version} document reports both rules: {rules:?}"
+        );
+        for (rule, severity) in issues_of(&breaking) {
+            if rule == "10714" || rule == "10715" {
+                assert_eq!(
+                    severity, "Warning",
+                    "the Version {version} report of {rule} is a Warning"
+                );
+            }
+        }
+        let compliant = l2_type_document(version, "SBO:0000240");
+        let rules = rules_of(&compliant);
+        assert!(
+            !rules.contains("10714") && !rules.contains("10715"),
+            "the compliant Version {version} document is silent: {rules:?}"
+        );
+        // The Version 3 branch does not satisfy the Versions 4 and 5 text.
+        let wrong_branch = l2_type_document(version, "SBO:0000236");
+        let rules = rules_of(&wrong_branch);
+        assert!(
+            rules.contains("10714") && rules.contains("10715"),
+            "the Version {version} document with the Version 3 branch reports both: {rules:?}"
+        );
+    }
+    // Version 2 states no numbered rule and the table carries no row: silent.
+    let version_2 = l2_type_document("2", "SBO:0000064");
+    let rules = rules_of(&version_2);
+    assert!(
+        !rules.contains("10714") && !rules.contains("10715"),
+        "the Version 2 document is silent (no row, no numbered rule): {rules:?}"
+    );
+    // Level 3 has neither class: the model walk is the Level 2 reading and stays silent.
+    let level_3 = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model>
+    <listOfCompartmentTypes><compartmentType id="ct" sboTerm="SBO:0000064"/></listOfCompartmentTypes>
+    <listOfSpeciesTypes><speciesType id="st" sboTerm="SBO:0000064"/></listOfSpeciesTypes>
+  </model>
+</sbml>"#;
+    let rules = rules_of(level_3);
+    assert!(
+        !rules.contains("10714") && !rules.contains("10715"),
+        "the Level 3 document is silent (the classes do not exist there): {rules:?}"
+    );
 }

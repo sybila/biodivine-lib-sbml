@@ -219,6 +219,14 @@ pub(crate) static SEVERITY_EXCEPTIONS: &[SeverityException] = &[
     SeverityException::category("10716", L2_V3_PLUS, RuleCategory::Validation),
     SeverityException::severity("10717", L2_V3, SbmlIssueSeverity::Error),
     SeverityException::category("10717", L2_V3_PLUS, RuleCategory::Validation),
+    // `10714` and `10715`, the CompartmentType and SpeciesType: stated at Level 2 Versions 3 to 5
+    // alone (the two classes do not exist at Level 3 and the table states no row for them there).
+    // Their rows carry the Error of a validation rule without a Level 3 document, which is what
+    // Version 3 states; Versions 4 and 5 state the Warning, so only those two versions need a
+    // row. The category needs none: the Level 2 appendices state them as validation rules, which
+    // is what the rows carry.
+    SeverityException::severity("10714", L2_V4_PLUS, SbmlIssueSeverity::Warning),
+    SeverityException::severity("10715", L2_V4_PLUS, SbmlIssueSeverity::Warning),
     // The declared-unit rules (`20507` to `20509`, `20608`): validation rules of the Level 2
     // appendices (modeling practices at Level 3), Errors at every Level 2 version - the Version 1
     // specification states no numbered rule of them, but its prose states the requirements (the
@@ -254,6 +262,10 @@ pub(crate) static SEVERITY_EXCEPTIONS: &[SeverityException] = &[
 /// Level 2 Versions 3 to 5 - the versions whose text states `10561` to `10563` and
 /// `10712`/`10713`/`10716`/`10717`.
 const L2_V3_PLUS: &[LevelVersion] = &[LevelVersion::L2V3, LevelVersion::L2V4, LevelVersion::L2V5];
+
+/// Level 2 Versions 4 and 5 - the versions whose text states the material-entity branch of
+/// `10714`/`10715` as a Warning.
+const L2_V4_PLUS: &[LevelVersion] = &[LevelVersion::L2V4, LevelVersion::L2V5];
 
 /// The exceptions that apply to `id` at `level_version`, merged: the severity of the first
 /// matching row that states one, the category of the first that states one.

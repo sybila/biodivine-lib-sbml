@@ -182,6 +182,10 @@ pub(crate) struct ModelIndex {
     /// written twice - rule 10301's report - keeps the first element seen, which is the element a
     /// reader of the report is told about.
     objects: BTreeMap<String, ModelObject>,
+    /// The identifiers of the model's compartments whose written `spatialDimensions` is 0, the
+    /// set rules 10222 and 20806 read for every formula and initial assignment of the model
+    /// ([`zero_dimensional_compartment_ids`](crate::core::validation::zero_dimensional_compartment_ids)).
+    zero_dimensional_compartments: BTreeSet<String>,
 }
 
 impl ModelIndex {
@@ -214,6 +218,10 @@ impl ModelIndex {
             unit_definitions: BTreeSet::new(),
             parameters: BTreeMap::new(),
             objects: BTreeMap::new(),
+            zero_dimensional_compartments:
+                crate::core::validation::zero_dimensional_compartment_ids(&Model::from(
+                    model.clone(),
+                )),
         };
         // The walk leaves out the content of an `annotation` or a `notes`: a `parameter` written
         // there is payload, not a parameter of the model, and registering it would let it satisfy
@@ -282,7 +290,13 @@ impl ModelIndex {
             unit_definitions: BTreeSet::new(),
             parameters: BTreeMap::new(),
             objects: BTreeMap::new(),
+            zero_dimensional_compartments: BTreeSet::new(),
         }
+    }
+
+    /// The identifiers of the model's compartments whose written `spatialDimensions` is 0.
+    pub(crate) fn zero_dimensional_compartments(&self) -> &BTreeSet<String> {
+        &self.zero_dimensional_compartments
     }
 
     /// Whether `name` is the `id` of an object of the model, written without a namespace.

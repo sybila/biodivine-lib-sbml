@@ -1194,4 +1194,55 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
         reason: "This document's formula carries `delay(A)` - the delay symbol applied to one argument, where the text of every level states the delay function's form as `delay(x, d)`, taking two arguments (the built-in symbols section): the crate reports the arity fault under 10218, and the reference implementation stays silent on this document because it carries errors (20518) and suppresses the consistency warnings of error-carrying documents (the W4/W6 finding). The crate's report is the one the text states; recorded as a known difference.",
         documents: &["qual-10202/qual-10202-fail-01-02-sev1-l3v1.xml"],
     },
+    //  W9.2, the Level 2 compartment family and the model order rule: the Version 1 documents of
+    //  the rules whose Version 1 text states no requirement, and the five documents of 20506,
+    //  whose shape the text states as legal while the reference implementation checks the
+    //  complement. The reasons carry the adjudications; the module documentation of
+    //  `crate::core::validation::compartment` records the 20506 one at the check.
+    KnownDifferenceGroup {
+        rule: "20202",
+        direction: DifferenceDirection::Missed,
+        reason: "The Level 2 Version 1 specification states no rule about the order of the Model's subelements (its prose shows a skeleton order but states no requirement; the numbered rule is stated from Version 2 on), and the library follows the text and stays silent at Version 1; the suite's Version 1 document expects the report (its own comment cites the Version 2 section).",
+        documents: &["20202/20202-fail-01-01-sev2-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20502",
+        direction: DifferenceDirection::Missed,
+        reason: "The Version 1 prose states a different requirement for the units of a zero-dimensional compartment (they 'must be dimensionless'), not the 'must not be set' the Version 2 text states as rule 20502, and the suite's Version 1 documents expect the Version 2 formulation - including one whose compartment sets `units=dimensionless`, which the Version 1 prose allows. The rule is stated from Version 2 on and the library follows the text; recorded as a known difference.",
+        documents: &[
+            "20502/20502-fail-01-01-sev2-l2v1.xml",
+            "20502/20502-fail-01-07-sev2-l2v1.xml",
+            "20502/20502-fail-01-09-sev2-l2v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "20505",
+        direction: DifferenceDirection::Missed,
+        reason: "The Level 2 Version 1 prose states no acyclicity requirement for the `outside` references (the suite's Version 1 documents cite 'L2V1 erratum 11', which the specification sources do not carry, and their messages state that Version 1 'does not explicitly define the following as an error'); the rule is stated from Version 2 on and the library follows the text, staying silent at Version 1.",
+        documents: &[
+            "20505/20505-fail-01-01-sev1-l2v1.xml",
+            "20505/20505-fail-01-02-sev1-l2v1.xml",
+            "20505/20505-fail-01-03-sev1-l2v1.xml",
+            "20505/20505-fail-01-04-sev1-l2v1.xml",
+            "20505/20505-fail-01-05-sev1-l2v1.xml",
+            "20505/20505-fail-02-06-sev1-l2v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "20506",
+        direction: DifferenceDirection::Missed,
+        reason: "The Version 1 prose states no zero-dimensional restriction on the `outside` references (the suite's Version 1 document cites 'L2V1 erratum 11', which the specification sources do not carry); the rule is stated from Version 2 on and the library follows the text, staying silent at Version 1.",
+        documents: &["20506/20506-fail-01-01-sev1-l2v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "20506",
+        direction: DifferenceDirection::Missed,
+        reason: "The text states that the `outside` value of a compartment cannot be a compartment with spatialDimensions 0 unless both are 0 - a zero-dimensional compartment cannot ACT AS THE OUTSIDE of a compartment with dimensions - and the library reports that direction; the reference implementation checks the complement (a zero-dimensional compartment's outside must also be zero-dimensional), and the documents of the rule carry that shape. Under the text's reading the documents are legal (a point inside a surface is ordinary SBML), and the text decides (brief 3.6); the adjudication is recorded at the check in `crate::core::validation::compartment`.",
+        documents: &[
+            "20506/20506-fail-01-02-sev2-l2v2.xml",
+            "20506/20506-fail-01-03-sev2-l2v3.xml",
+            "20506/20506-fail-01-04-sev2-l2v4.xml",
+            "20506/20506-fail-01-05-sev2-l2v5.xml",
+        ],
+    },
 ];

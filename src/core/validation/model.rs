@@ -3,8 +3,8 @@ use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, reference_rules, uniqueness, validate_list_of_objects,
-    SbmlValidable,
+    apply_rule_10311, apply_rule_10313, compartment, reference_rules, uniqueness,
+    validate_list_of_objects, SbmlValidable,
 };
 use crate::core::{AbstractRule, MetaId, Model, SId, UnitDefinition};
 use crate::xml::{
@@ -56,8 +56,9 @@ impl SbmlValidable for Model {
         uniqueness::apply_rule_20802(self, issues);
         uniqueness::apply_rule_20803(self, issues);
 
-        // The container rules of the model: the empty-list rule (20203) and the compartment
-        // implication of a species (20204).
+        // The container rules of the model: the order of the subelements (20202, Level 2), the
+        // empty-list rule (20203) and the compartment implication of a species (20204).
+        self.apply_rule_20202(issues);
         self.apply_rule_20203(issues);
         self.apply_rule_20204(issues);
 
@@ -83,6 +84,10 @@ impl SbmlValidable for Model {
         if let Some(list_of_compartments) = self.compartments().get() {
             validate_list_of_objects(&list_of_compartments, issues, identifiers, meta_ids, check)?;
         }
+        // The Level 2 compartment family (`20501` to `20506`, `20510`): the spatialDimensions-0
+        // implications and the `outside`/`compartmentType` references. The function gates itself
+        // to Level 2 and, per rule, to the versions whose text states it.
+        compartment::apply_level_2_compartment_rules(self, issues);
         if let Some(list_of_species) = self.species().get() {
             validate_list_of_objects(&list_of_species, issues, identifiers, meta_ids, check)?;
         }
@@ -136,6 +141,11 @@ impl SbmlValidable for Model {
         // every object it finds under them - the identifier uniqueness of `10301` among them,
         // whose Level 2 class list names the two classes. Level 3 keeps the reports it has: the
         // walk is the Level 2 reading, and the L3 class lists do not name these tags.
+        //
+        // The same walk runs the SBO branch rules of the two classes (`10714`, `10715`): the
+        // table of `core::validation::sbo` carries their Level 2 rows (Version 3 states the
+        // participant-physical-type branch, Versions 4 and 5 the material-entity one; Version 2
+        // states no numbered rule and the table carries no row, so the check stays silent there).
         if document_level_version(self.xml_element()).is_some_and(|version| version.level() == 2) {
             for list_name in ["listOfCompartmentTypes", "listOfSpeciesTypes"] {
                 if let Some(list) = self.xml_element().core_child(list_name) {
@@ -148,6 +158,16 @@ impl SbmlValidable for Model {
                     }) {
                         let item = crate::xml::XmlList::<XmlElement>::from(child.clone());
                         validate_sbase(&item, issues, identifiers, meta_ids);
+                        if list_name == "listOfCompartmentTypes" {
+                            sbo::check_sbo_branch(
+                                &item,
+                                SboSubject::CompartmentType,
+                                "10714",
+                                issues,
+                            );
+                        } else {
+                            sbo::check_sbo_branch(&item, SboSubject::SpeciesType, "10715", issues);
+                        }
                     }
                 }
             }
@@ -259,6 +279,72 @@ fn containers_of_rule_20203(version: LevelVersion) -> Option<&'static [&'static 
 }
 
 impl Model {
+    /// ### Rule 20202
+    /// The order of the subelements within a [Model] instance must follow the prescribed order of
+    /// its container elements, each of them optional. The rule is stated by Level 2 Versions 2 to
+    /// 5; the Version 1 prose shows a skeleton order but states no requirement, and the suite's
+    /// Version 1 document of the rule is a known difference (W9.2). Level 3 states no order rule
+    /// (the schema carries the order), and the check is silent there.
+    ///
+    /// Only the container elements of the rule take part: a package child of the model, or a
+    /// child in another namespace, is not one of the listed subelements and its position is
+    /// nobody's business here. A container that appears twice is the type check's document (its
+    /// "each allowed child appears at most once" half), and the second appearance neither reports
+    /// nor moves the order (task brief 3.5). The report sits on the misplaced element, one per
+    /// element the prescribed order places after an element that precedes it.
+    fn apply_rule_20202(&self, issues: &mut Vec<SbmlIssue>) {
+        let Some(version) = document_level_version(self.xml_element()) else {
+            return;
+        };
+        if version.level() != 2 || version == LevelVersion::L2V1 {
+            return;
+        }
+        // The twelve containers of the Version 2 text, in the order it states them (the type
+        // containers are in the list from Version 2 on, like the container rule's own list).
+        const ORDER: &[&str] = &[
+            "listOfFunctionDefinitions",
+            "listOfUnitDefinitions",
+            "listOfCompartmentTypes",
+            "listOfSpeciesTypes",
+            "listOfCompartments",
+            "listOfSpecies",
+            "listOfParameters",
+            "listOfInitialAssignments",
+            "listOfRules",
+            "listOfConstraints",
+            "listOfReactions",
+            "listOfEvents",
+        ];
+        let xml_element = self.xml_element();
+        let own_namespace = xml_element.namespace_url();
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut furthest: Option<usize> = None;
+        for child in xml_element.child_elements() {
+            if child.namespace_url() != own_namespace {
+                continue;
+            }
+            let tag = child.tag_name();
+            let Some(position) = ORDER.iter().position(|it| *it == tag.as_str()) else {
+                continue;
+            };
+            if !seen.insert(tag.to_string()) {
+                continue;
+            }
+            if furthest.is_some_and(|furthest| position < furthest) {
+                let message = format!(
+                    "The <{tag}> element of the <model> appears after an element whose container \
+                     the prescribed order places after it: the subelements of the model must follow \
+                     the order listOfFunctionDefinitions, listOfUnitDefinitions, \
+                     listOfCompartmentTypes, listOfSpeciesTypes, listOfCompartments, \
+                     listOfSpecies, listOfParameters, listOfInitialAssignments, listOfRules, \
+                     listOfConstraints, listOfReactions, listOfEvents."
+                );
+                issues.push(SbmlIssue::new("20202", &child, &message));
+            }
+            furthest = Some(furthest.map(|it| it.max(position)).unwrap_or(position));
+        }
+    }
+
     /// ### Rule 20203
     /// The `listOf_` container elements of a [Model] are optional, but if present, they must not
     /// be empty. The rule is stated by Level 3 Version 1 and by Level 2 Versions 2 to 5; the
@@ -420,6 +506,117 @@ mod tests {
         assert!(
             !rules.contains("20204"),
             "no species, no implication: {rules:?}"
+        );
+    }
+}
+
+/// The Level 2 documents of the order rule (20202): the suite's versions state it from Version 2
+/// on, the Version 1 prose states no order requirement (its skeleton shows one), and Level 3
+/// states no order rule at all.
+#[cfg(test)]
+mod order_tests {
+    use crate::Sbml;
+
+    /// The specification rules `document` reports, without the library's own diagnostics (the
+    /// Level 2 documents carry the `partially-checked-level` lint).
+    fn spec_rules(document: &str) -> Vec<String> {
+        let sbml = Sbml::read_str(document).expect("the test document is well-formed XML");
+        sbml.validate()
+            .expect("validation runs")
+            .iter()
+            .map(|issue| issue.rule().to_string())
+            .filter(|id| {
+                crate::validation::RuleSet::CORE
+                    .get(id)
+                    .map(|rule| rule.kind != crate::validation::RuleKind::LibraryLint)
+                    .unwrap_or(true)
+            })
+            .collect()
+    }
+
+    /// A Level 2 document of the given version whose model body is `body`.
+    fn l2(version: &str, body: &str) -> String {
+        let namespace = if version == "1" {
+            "http://www.sbml.org/sbml/level2".to_string()
+        } else {
+            format!("http://www.sbml.org/sbml/level2/version{version}")
+        };
+        format!(
+            r#"<sbml xmlns="{namespace}" level="2" version="{version}"><model>{body}</model></sbml>"#
+        )
+    }
+
+    /// Rule 20202: the order of the model's containers, from Version 2 on.
+    #[test]
+    fn the_order_of_the_model_subelements_is_reported_when_broken() {
+        for version in ["2", "3", "4", "5"] {
+            // The suite's shape: the species list before the compartment list.
+            let breaking = l2(
+                version,
+                r#"<listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies><listOfCompartments><compartment id="c" size="1"/></listOfCompartments>"#,
+            );
+            assert_eq!(
+                spec_rules(&breaking),
+                vec!["20202".to_string()],
+                "L2V{version}: the breaking document reports only 20202"
+            );
+            // The prescribed order: silent.
+            let passing = l2(
+                version,
+                r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments><listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>"#,
+            );
+            assert_eq!(
+                spec_rules(&passing),
+                Vec::<String>::new(),
+                "L2V{version}: the prescribed order is silent"
+            );
+            // Two misplaced containers: two reports, one per element (the species list before
+            // the compartment list, and the parameter list after a rule).
+            let two_faults = l2(
+                version,
+                r#"<listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies><listOfCompartments><compartment id="c" size="1"/></listOfCompartments><listOfRules><assignmentRule variable="p"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></assignmentRule></listOfRules><listOfParameters><parameter id="p" value="1" constant="false"/></listOfParameters>"#,
+            );
+            assert_eq!(
+                spec_rules(&two_faults),
+                vec!["20202".to_string(), "20202".to_string()],
+                "L2V{version}: the two misplaced containers report twice"
+            );
+            // A notes element between containers is not a container of the rule: silent.
+            let with_notes = l2(
+                version,
+                r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments><notes><p xmlns="http://www.w3.org/1999/xhtml">hi</p></notes><listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>"#,
+            );
+            assert_eq!(
+                spec_rules(&with_notes),
+                Vec::<String>::new(),
+                "L2V{version}: a notes element does not break the order"
+            );
+        }
+        // Version 1: silent (the prose states no order requirement; the suite's Version 1
+        // document is a known difference).
+        let version_1 = l2(
+            "1",
+            "<listOfSpecies><species id=\"s\" compartment=\"c\" initialConcentration=\"1\" \
+             hasOnlySubstanceUnits=\"false\" boundaryCondition=\"false\" constant=\"false\"/></listOfSpecies>\
+             <listOfCompartments><compartment id=\"c\" size=\"1\"/></listOfCompartments>",
+        );
+        assert_eq!(
+            spec_rules(&version_1),
+            Vec::<String>::new(),
+            "L2V1: the rule is stated from Version 2 on"
+        );
+        // Level 3: silent (no order rule is stated there).
+        let level_3 = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model>
+    <listOfSpecies><species id="s" compartment="c" initialConcentration="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>
+    <listOfCompartments><compartment id="c" size="1"/></listOfCompartments>
+  </model>
+</sbml>"#;
+        let rules = spec_rules(level_3);
+        assert!(
+            !rules.contains(&"20202".to_string()),
+            "Level 3 states no order rule: {rules:?}"
         );
     }
 }
