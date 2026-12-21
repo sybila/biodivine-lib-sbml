@@ -18,7 +18,7 @@
 
 use std::fmt::Display;
 
-use crate::validation::{RuleDescriptor, RuleSet};
+use crate::validation::{severity_exceptions, RuleDescriptor, RuleSet};
 
 /// What kind of requirement a rule states: one of the three the SBML specification gives its
 /// rules, plus the diagnostics this library raises on its own initiative.
@@ -663,11 +663,10 @@ mod tests {
     /// keeps the Level 3 one - the report filter asks [`includes_id`](ValidationProfile::includes_id)
     /// of the issue's category, which is the one the table states at the document's version.
     ///
-    /// One contract the test also pins: the work-skipping of [`ValidationProfile::enabled_for`]
-    /// reads the *descriptor's* category, without a document to read a version from, so a profile
-    /// that excludes the row's category never runs the analysis - the Level 2 exception cannot
-    /// bring a skipped analysis back. `validity()` (which excludes the Modeling category the row
-    /// carries) therefore reports no `20608` at either level.
+    /// The work-skipping of [`ValidationProfile::enabled_for`] runs the analysis when the profile
+    /// keeps any category the rule can carry: `validity()` excludes the Modeling category of the
+    /// row but keeps the Validation category of the Level 2 exception, so it reports the Level 2
+    /// `20608` (an Error there) and drops the Level 3 one (a Modeling Warning).
     #[test]
     fn the_version_exceptions_change_what_the_profile_sees() {
         let species_with = |units: &str| {
@@ -731,11 +730,19 @@ mod tests {
             "the Level 3 issue carries the Modeling category the profile keeps"
         );
 
-        // The work-skipping contract: `validity()` excludes the Modeling category the descriptor
-        // carries, so the declared-units analysis never runs and neither level reports `20608`
-        // under it - the Level 2 exception cannot bring a skipped analysis back.
-        assert!(issues_of(&l2, &ValidationProfile::validity()).is_empty());
+        // The work-skipping: `validity()` keeps the Validation category the Level 2 exception
+        // states, so the declared-units analysis runs; the Level 2 issue is an Error the profile
+        // keeps, and the Level 3 one a Modeling Warning the report filter drops.
+        let l2_validity = issues_of(&l2, &ValidationProfile::validity());
+        assert_eq!(l2_validity.len(), 1, "validity keeps the Level 2 error");
+        assert_eq!(l2_validity[0].severity(), crate::SbmlIssueSeverity::Error);
         assert!(issues_of(&l3, &ValidationProfile::validity()).is_empty());
+        // A profile that keeps neither category still skips the analysis.
+        let neither = ValidationProfile::complete()
+            .without_category(RuleCategory::Validation)
+            .without_category(RuleCategory::Modeling);
+        assert!(issues_of(&l2, &neither).is_empty());
+        assert!(issues_of(&l3, &neither).is_empty());
     }
 }
 /// The rule ids [`ValidationProfile::recommended`] leaves out, and the only ones it leaves out.
@@ -956,9 +963,20 @@ impl ValidationProfile {
     /// An id the rule set does not describe counts as enabled: the analysis may report a rule
     /// this crate does not know (an extension's, or one the table has not acquired yet), and
     /// skipping the analysis over it would be the false report the crate never gives.
+    ///
+    /// A rule whose version exceptions (`src/validation/severity_exceptions.rs`) state another
+    /// category at some level and version counts as enabled when the profile keeps any of its
+    /// categories: the decision is made before a document's version is read, and skipping the
+    /// analysis would drop the issues that carry the kept category at that version. The report
+    /// filter still judges every issue by its own category, so the extra run reports nothing the
+    /// profile excludes.
     pub(crate) fn enabled_for(&self, rules: &RuleSet, ids: &[&str]) -> bool {
         ids.iter().any(|id| match rules.get(id) {
-            Some(descriptor) => self.includes(descriptor),
+            Some(descriptor) => {
+                self.includes(descriptor)
+                    || severity_exceptions::exception_categories(descriptor.id)
+                        .any(|category| self.includes_id(descriptor.id, category))
+            }
             None => true,
         })
     }
