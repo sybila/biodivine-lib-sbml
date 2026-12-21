@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 /// is explicit through [`XmlElement::element`] and [`XmlElement::into_element`]; the
 /// `XmlElement` intentionally does **not** dereference to [`Element`], so the set of
 /// available operations is visible in one place.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct XmlElement(Element);
 
 impl XmlElement {

@@ -280,7 +280,12 @@ const MAX_DEFINITION_CHAIN: usize = 512;
 /// operations enforce it by answering [`None`] - is that the factor is finite and non-negative
 /// and every exponent is finite. A computation whose result would break the invariant answers
 /// [`None`], which the caller maps to [`ResolvedUnit::Unknown`] (brief 3.4).
-#[derive(Debug, Clone, Copy, PartialEq)]
+///
+/// The type deliberately has no `PartialEq`: two units reached through different definition paths
+/// differ by floating-point noise, so exact equality would answer `false` for units the algebra
+/// considers equal. Compare with [`CanonicalUnit::equal_within_tolerance`] or
+/// [`CanonicalUnit::dimensions_equal`].
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct CanonicalUnit {
     factor: f64,
     exponents: Exponents,
@@ -432,12 +437,27 @@ impl CanonicalUnit {
 /// admit, a malformed attribute, a definition cycle, a non-finite intermediate) collapsed into
 /// one answer, and the rules of W7.2+ stay silent on it. Only two known results are ever
 /// compared.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// Equality is the algebra's: two known units are equal when
+/// [`CanonicalUnit::equal_within_tolerance`] says so, and `Unknown` equals only `Unknown`.
+#[derive(Debug, Clone)]
 pub(crate) enum ResolvedUnit {
     /// The unit is established: its canonical form.
     Known(CanonicalUnit),
     /// The unit could not be established; the caller reports nothing.
     Unknown,
+}
+
+impl PartialEq for ResolvedUnit {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (ResolvedUnit::Known(first), ResolvedUnit::Known(second)) => {
+                first.equal_within_tolerance(second)
+            }
+            (ResolvedUnit::Unknown, ResolvedUnit::Unknown) => true,
+            _ => false,
+        }
+    }
 }
 
 impl ResolvedUnit {
@@ -1250,6 +1270,27 @@ mod tests {
         // An unknown operand carries no form and is not known.
         assert!(!ResolvedUnit::Unknown.is_known());
         assert!(ResolvedUnit::Unknown.known().is_none());
+    }
+
+    /// Two units the algebra considers equal compare equal as resolved units, whichever
+    /// definition path reached them: a milligram written as `gram` with scale -3 and as `kilogram`
+    /// with scale -6. Their factors differ by floating-point noise, which is why the canonical form
+    /// itself has no exact equality.
+    #[test]
+    fn resolved_units_compare_within_the_tolerance() {
+        let definitions = unit_definitions(
+            definition("mg_from_gram", unit("gram", "1", "-3", "1"))
+                + &definition("mg_from_kilogram", unit("kilogram", "1", "-6", "1"))
+                + &definition("per_second", unit("second", "-1", "0", "1")),
+        );
+        let resolver = resolver_of(&document("2", &definitions));
+        let from_gram = resolver.resolve_unit_string("mg_from_gram");
+        let from_kilogram = resolver.resolve_unit_string("mg_from_kilogram");
+        assert!(from_gram.is_known() && from_kilogram.is_known());
+        assert_eq!(from_gram, from_kilogram);
+        assert_ne!(from_gram, resolver.resolve_unit_string("per_second"));
+        assert_ne!(from_gram, ResolvedUnit::Unknown);
+        assert_eq!(ResolvedUnit::Unknown, ResolvedUnit::Unknown);
     }
 
     /// The oracle's calibration for Level 2 Version 1's `Celsius`: the temperature dimension with
