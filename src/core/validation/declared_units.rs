@@ -1225,6 +1225,8 @@ mod tests {
             ("t-mole2", true),
             ("t-mole1", false),
             ("substance", false),
+            // `avogadro` is a Level 3 token: a Level 2 document has no such unit, so the value
+            // names nothing, like `no_such_ud` below (the Level 2 text does not list it).
             ("avogadro", true),
             ("t-gram2", true),
             ("t-item2", true),
