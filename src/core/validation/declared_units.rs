@@ -643,9 +643,18 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
     // stays silent on it (brief 3.5): the suite's `10313-fail-01-02-sev2-l2v5` expects `10313`
     // alone on a dangling `substanceUnits`, and no Level 2 document of these rules expects a
     // report on a value that names no definition.
+    // A model definition of a role identifier's name redefines the role (Table `tab:predefined`),
+    // so the role's default unit stands only where no definition carries the name - the reading
+    // `l2_unit` of `formula_units` gives the same values.
+    let redefined = SId::try_from(value)
+        .ok()
+        .is_some_and(|sid| resolver.definition(&sid).is_some());
     let resolved = if resolver.admits_token(value) {
         resolver.resolve_unit_string(value)
-    } else if let Some(canonical) = l2_role_identifier_unit(resolver, value) {
+    } else if let Some(canonical) = (!redefined)
+        .then(|| l2_role_identifier_unit(resolver, value))
+        .flatten()
+    {
         ResolvedUnit::Known(canonical)
     } else {
         let Ok(sid) = SId::try_from(value) else {
@@ -1356,6 +1365,29 @@ mod tests {
             reports(&species, "20608"),
             "the Version 1 species is reported: {:?}",
             rule_ids(&species)
+        );
+    }
+
+    /// A model definition of a role identifier's name redefines the role: a one-dimensional
+    /// compartment in `volume` reports when `volume` keeps its default cubic metre, and reports
+    /// nothing when the model redefines `volume` as dimensionless.
+    #[test]
+    fn a_redefined_role_identifier_takes_the_definition() {
+        let default = l2_with_compartment("3", &compartment("1", "volume"), "");
+        assert!(
+            reports(&default, "20507"),
+            "the default volume is not a length: {:?}",
+            rule_ids(&default)
+        );
+        let redefined = l2_with_compartment(
+            "3",
+            &compartment("1", "volume"),
+            &ud("volume", &unit("dimensionless", "1")),
+        );
+        assert!(
+            !reports(&redefined, "20507"),
+            "the redefined volume is dimensionless: {:?}",
+            rule_ids(&redefined)
         );
     }
 
