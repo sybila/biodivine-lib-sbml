@@ -515,6 +515,22 @@ mod tests {
         );
     }
 
+    /// ### Rule 20606, a redefined role identifier
+    /// A role identifier the model redefines names the model's definition: at Version 2 `length`
+    /// may be redefined as dimensionless, and a dimensionless `spatialSizeUnits` is admitted in a
+    /// two-dimensional compartment.
+    #[test]
+    fn a_redefined_role_identifier_names_its_definition() {
+        let body = r#"<listOfUnitDefinitions><unitDefinition id="length"><listOfUnits><unit kind="dimensionless"/></listOfUnits></unitDefinition></listOfUnitDefinitions>
+              <listOfCompartments><compartment id="c" spatialDimensions="2"/></listOfCompartments>
+              <listOfSpecies><species id="s" compartment="c" spatialSizeUnits="length"/></listOfSpecies>"#;
+        let rules = spec_rules_of(&l2_document("2", body));
+        assert!(
+            !rules.contains("20606"),
+            "the redefined length is dimensionless: {rules:?}"
+        );
+    }
+
     /// ### Rules 20605 to 20607
     /// The `spatialSizeUnits` of a species in a one-, two- or three-dimensional compartment, and
     /// the dimension the rule enforces (the W9.4 unit algebra: the role identifiers and the

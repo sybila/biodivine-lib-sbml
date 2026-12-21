@@ -850,9 +850,14 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
 ///     report. (The declared-unit family answers a dangling value `Unknown` at Version 5, where
 ///     `10313` states the shape; these rules are stated at Versions 1 and 2 alone, where no rule
 ///     of that number exists, so there is no shape for another rule to own.)
-///   * a definition with no `listOfUnits` child at all is a violation: a definition that carries
-///     no unit derives nothing, and the suite's `21204-fail-01-02` and `-04` over an empty
-///     `minutes` report.
+///   * a definition with no `listOfUnits` child at all stays `Unknown`: no suite document carries
+///     the shape (the `21204-fail-01-02`/`-04` documents define `minutes` as a second squared,
+///     which fails on its dimension), the empty product reads as dimensionless - an admitted
+///     value - and the redefinition rules stay silent on the same shape, so a report would be
+///     a guess.
+///   * a role identifier (`length`, `area`, `volume`, `substance`, `time`) that the model
+///     redefines names the model's definition, not the role's default unit, as in
+///     [`l2_verdict`].
 ///   * a `listOfUnits` that is present but empty stays `Unknown`: rule `20409` reports that
 ///     shape (task brief 3.5, and the suite's `20409` documents carry it).
 ///
@@ -870,8 +875,15 @@ pub(crate) fn l2_attribute_verdict(
             ResolvedUnit::Unknown => Verdict::Unknown,
         };
     }
-    if let Some(unit) = l2_role_identifier_unit(resolver, value) {
-        return dimension_verdict(&unit, resolver, targets);
+    // A model definition of a role identifier's name redefines the role, so the role's default
+    // unit stands only where no definition carries the name.
+    let redefined = SId::try_from(value)
+        .ok()
+        .is_some_and(|sid| resolver.definition(&sid).is_some());
+    if !redefined {
+        if let Some(unit) = l2_role_identifier_unit(resolver, value) {
+            return dimension_verdict(&unit, resolver, targets);
+        }
     }
     let Ok(sid) = SId::try_from(value) else {
         // Not even an identifier: rule 10311 states that shape at every version that states it,
@@ -884,8 +896,9 @@ pub(crate) fn l2_attribute_verdict(
         return Verdict::Violation;
     };
     match definition.units().get() {
-        // No listOfUnits child at all: the definition carries no unit and derives nothing.
-        None => Verdict::Violation,
+        // No listOfUnits child at all: no document pins the shape, and the empty product reads
+        // as dimensionless, so the family stays silent on it.
+        None => Verdict::Unknown,
         Some(list) if list.is_empty() => {
             // Present but empty: rule 20409 reports that shape.
             Verdict::Unknown

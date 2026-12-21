@@ -42,9 +42,8 @@ impl SbmlValidable for Event {
         // Rule 10710: the sboTerm of an event, derived from the interaction branch.
         sbo::check_sbo_branch(self, SboSubject::Event, "10710", issues);
         apply_rule_21206(self, issues);
-        // Rules 21204 and 21205 (Level 2): the event's time units and the order of its
-        // subelements; the checks gate themselves.
-        apply_rule_21204(self, issues);
+        // Rule 21205 (Level 2): the order of the event's subelements; the check gates itself.
+        // Rule 21204 (the time units) runs once per model, from the model's own validation.
         apply_rule_21205(self, issues);
 
         if let Some(trigger) = self.trigger().get() {
@@ -123,34 +122,41 @@ fn apply_rule_21203(event: &Event, issues: &mut Vec<SbmlIssue>) {
 /// The verdict is [`l2_attribute_verdict`](crate::core::validation::declared_units::l2_attribute_verdict)'s,
 /// the shape the `spatialSizeUnits` family (20605 to 20607) uses, with `second` as the only
 /// target: the role identifier `time` and the tokens `second` and `dimensionless` comply, a
-/// definition resolves through its dimensions, a value that names no definition violates (the
-/// suite's `parsec` documents), a definition with no `listOfUnits` child derives nothing and
-/// violates (the suite's empty `minutes` documents), and a present-but-empty list stays silent
-/// (rule `20409` reports that shape). The report sits on the event, one per event that violates.
-fn apply_rule_21204(event: &Event, issues: &mut Vec<SbmlIssue>) {
+/// definition resolves through its dimensions (the suite's `minutes` documents, a second
+/// squared, violate), a value that names no definition violates (the suite's `parsec`
+/// documents), and a definition with no `listOfUnits` child or a present-but-empty list stays
+/// silent (rule `20409` reports the latter). The report sits on the event, one per event that
+/// violates.
+///
+/// The check runs once per model, with one [`UnitResolver`](crate::core::validation::units::UnitResolver)
+/// for all of its events, and reports in the order of the model's `listOfEvents`.
+pub(crate) fn apply_rule_21204(model: &Model, issues: &mut Vec<SbmlIssue>) {
     use crate::constants::version::{document_level_version, LevelVersion};
     use crate::core::validation::declared_units::{l2_attribute_verdict, Verdict};
     use crate::core::validation::units::UnitResolver;
-    let Some(version) = document_level_version(event.xml_element()) else {
+    let Some(version) = document_level_version(model.xml_element()) else {
         return;
     };
     if version != LevelVersion::L2V1 && version != LevelVersion::L2V2 {
         return;
     }
-    let Some(units) = event.xml_element().get_attribute("timeUnits") else {
+    let Some(events) = model.events().get() else {
         return;
     };
-    let Some(model) = Model::for_child_element(event.xml_element()) else {
-        return;
-    };
-    let resolver = UnitResolver::of_model(&model);
-    if l2_attribute_verdict(&resolver, &units, &[("second", 1.0)]) == Verdict::Violation {
-        let message = format!(
-            "The <event> sets its timeUnits to '{units}': the value must be 'time', 'second' or \
-             'dimensionless', or the identifier of a UnitDefinition derived from second (with an \
-             exponent of 1) or dimensionless."
-        );
-        issues.push(SbmlIssue::new("21204", event.xml_element(), &message));
+    let mut resolver = None;
+    for event in events.as_vec() {
+        let Some(units) = event.xml_element().get_attribute("timeUnits") else {
+            continue;
+        };
+        let resolver = resolver.get_or_insert_with(|| UnitResolver::of_model(model));
+        if l2_attribute_verdict(resolver, &units, &[("second", 1.0)]) == Verdict::Violation {
+            let message = format!(
+                "The <event> sets its timeUnits to '{units}': the value must be 'time', 'second' \
+                 or 'dimensionless', or the identifier of a UnitDefinition derived from second \
+                 (with an exponent of 1) or dimensionless."
+            );
+            issues.push(SbmlIssue::new("21204", event.xml_element(), &message));
+        }
     }
 }
 
@@ -699,17 +705,24 @@ mod tests {
 
     /// ### Rule 21204
     /// The event's `timeUnits`: the role identifier `time`, the tokens `second` and
-    /// `dimensionless`, and definitions over them comply; a value that names nothing and a
-    /// definition with no `listOfUnits` at all violate; a present-but-empty definition stays
-    /// silent (`20409` reports it). Versions 1 and 2 state the rule; Version 3 withdraws it.
+    /// `dimensionless`, and definitions over them comply; a value that names nothing and the
+    /// suite's `minutes` (a second squared) violate; a definition with no `listOfUnits` and a
+    /// present-but-empty one stay silent (`20409` reports the latter); a redefined `time` is
+    /// read through its definition. Versions 1 and 2 state the rule; Version 3 withdraws it.
     #[test]
     fn the_event_time_units_report_21204() {
         let second_ud = r#"<listOfUnitDefinitions><unitDefinition id="ms"><listOfUnits><unit kind="second" exponent="1" scale="-3"/></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
-        let empty_ud = r#"<listOfUnitDefinitions><unitDefinition id="minutes"></unitDefinition></listOfUnitDefinitions>"#;
+        let squared_ud = r#"<listOfUnitDefinitions><unitDefinition id="minutes"><listOfUnits><unit kind="second" exponent="2" multiplier="60"/></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
+        let empty_ud = r#"<listOfUnitDefinitions><unitDefinition id="nounits"></unitDefinition></listOfUnitDefinitions>"#;
+        let time_redefined_ud = r#"<listOfUnitDefinitions><unitDefinition id="time"><listOfUnits><unit kind="second" exponent="2"/></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
         let present_empty_ud = r#"<listOfUnitDefinitions><unitDefinition id="minutes"><listOfUnits></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
         let dimless_ud = r#"<listOfUnitDefinitions><unitDefinition id="nothing"><listOfUnits><unit kind="dimensionless" exponent="1"/></listOfUnits></unitDefinition></listOfUnitDefinitions>"#;
         for version in ["1", "2"] {
-            for (units, definition) in [("parsec", ""), ("minutes", empty_ud)] {
+            for (units, definition) in [
+                ("parsec", ""),
+                ("minutes", squared_ud),
+                ("time", time_redefined_ud),
+            ] {
                 let breaking = l2_event_with_units(
                     version,
                     definition,
@@ -731,6 +744,7 @@ mod tests {
                 ("dimensionless", ""),
                 ("ms", second_ud),
                 ("nothing", dimless_ud),
+                ("nounits", empty_ud),
             ] {
                 let fine = l2_event_with_units(
                     version,
