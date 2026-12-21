@@ -106,16 +106,52 @@ fn a_piece_supplies_two_arguments() {
     );
 }
 
-/// An `<apply>` with no child carries no operator, and rule 10218 is about the number of
-/// arguments supplied to an operator, so an empty `<apply/>` is not this rule's report.
+/// An `<apply>` with no child supplies no operator, and rule 10218 reports it wherever it is a
+/// formula or part of one - in an initial assignment, a rule, a kinetic law, an event trigger -
+/// so a document whose formulas are all empty does not pass as valid. The one exception is an
+/// empty `<apply/>` that is the whole body of a `<lambda>`: rule 20305 reports that function
+/// definition, and the suite's documents of the shape list 20305 alone.
 #[test]
-fn an_empty_apply_is_not_an_argument_count_violation() {
-    let issues = validate(&initial_value("<apply/>"));
-    assert_eq!(
-        issues.iter().filter(|it| it.rule() == "10218").count(),
-        0,
-        "{issues:?}"
+fn an_empty_apply_is_reported_except_as_a_function_body() {
+    let empty = format!(r#"<math xmlns="{MATHML}"><apply/></math>"#);
+    let source = document(
+        "",
+        &format!(
+            r#"<model id="m">
+                 <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+                 <listOfSpecies><species id="s" compartment="c" initialAmount="1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/></listOfSpecies>
+                 <listOfParameters><parameter id="p" value="1" constant="false"/></listOfParameters>
+                 <listOfRules><assignmentRule variable="p">{empty}</assignmentRule></listOfRules>
+                 <listOfReactions>
+                   <reaction id="r" reversible="false">
+                     <listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants>
+                     <kineticLaw>{empty}</kineticLaw>
+                   </reaction>
+                 </listOfReactions>
+                 <listOfEvents>
+                   <event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true">{empty}</trigger></event>
+                 </listOfEvents>
+               </model>"#
+        ),
     );
+    let issues = validate(&source);
+    assert_eq!(count(&issues, "10218", "apply"), 3, "{issues:?}");
+
+    // Nested inside an operator's arguments it is reported as well.
+    let issues = validate(&initial_value("<apply><plus/><cn>1</cn><apply/></apply>"));
+    assert_eq!(count(&issues, "10218", "apply"), 1, "{issues:?}");
+
+    // As the body of a function definition it is 20305's report, not this rule's.
+    let source = document(
+        "",
+        &format!(
+            r#"<model id="m"><listOfFunctionDefinitions><functionDefinition id="f">
+                 <math xmlns="{MATHML}"><lambda><bvar><ci>x</ci></bvar><apply/></lambda></math>
+               </functionDefinition></listOfFunctionDefinitions></model>"#
+        ),
+    );
+    let issues = validate(&source);
+    assert_eq!(count(&issues, "10218", "apply"), 0, "{issues:?}");
 }
 
 /// Rule 10225 reads the species a `rateOf` names and the compartment of that species, and neither

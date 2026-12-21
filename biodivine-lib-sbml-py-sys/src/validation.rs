@@ -146,18 +146,19 @@ impl PyRuleCategory {
         )
     }
 
-    /// The name of this category, as it appears in `repr` and as the coverage matrix spells the
-    /// kind it states.
+    /// The name of this category, as it appears in `repr`, in the upper-case spelling the other
+    /// enumerations of this module use (the library's `Display` and the coverage matrix spell the
+    /// same kind in lower case).
     #[getter]
-    fn name(&self) -> &'static str {
+    fn name(&self) -> String {
         // `RuleCategory` is `#[non_exhaustive]`: a category this wrapper does not know yet takes
-        // the name the library gives it through `Display`.
+        // the name the library gives it through `Display`, upper-cased like the known ones.
         match self.inner {
-            RuleCategory::Validation => "VALIDATION",
-            RuleCategory::Consistency => "CONSISTENCY",
-            RuleCategory::Modeling => "MODELING",
-            RuleCategory::Diagnostic => "DIAGNOSTIC",
-            _ => "UNKNOWN",
+            RuleCategory::Validation => "VALIDATION".to_string(),
+            RuleCategory::Consistency => "CONSISTENCY".to_string(),
+            RuleCategory::Modeling => "MODELING".to_string(),
+            RuleCategory::Diagnostic => "DIAGNOSTIC".to_string(),
+            other => other.to_string().to_uppercase(),
         }
     }
 
@@ -486,6 +487,12 @@ impl PyRuleDescriptor {
         PyIssueSeverity {
             inner: self.inner.severity,
         }
+    }
+
+    /// The SBML package prefix, or None for a rule without a package.
+    #[getter]
+    fn package(&self) -> Option<&'static str> {
+        self.inner.package
     }
 
     /// A one-line summary of what the rule requires.

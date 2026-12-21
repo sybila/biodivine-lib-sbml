@@ -61,6 +61,13 @@
 //! cycle rule (comp-20617) already uses. The order of the reports is deterministic: the pairs are
 //! sorted by their two identifiers, a self-report by its one.
 //!
+//! The pair count grows with the square of a component's size, so a document whose identifiers
+//! form one long cycle would draw millions of reports. A component of more than
+//! [`MAX_PAIRED_COMPONENT`] nodes is therefore reported by its consecutive members only (sorted by
+//! identifier, each with the next): every one of those pairs lies on a common cycle, so each report
+//! is still true, every member is named, and the count stays linear. The suite's cycles are far
+//! below the bound.
+//!
 //! # 20912 — circular dependencies in calculating a rate (Level 3 Version 2 only)
 //!
 //! The rate graph has one node per rate-controlled identifier: the `variable` of a `RateRule`,
@@ -347,10 +354,17 @@ fn adjacency_of(node_count: usize, edges: &[(usize, usize)]) -> Vec<Vec<usize>> 
         .collect()
 }
 
+/// The largest strongly connected component whose every pair is reported; a larger one is reported
+/// by its consecutive members (the module documentation states why).
+const MAX_PAIRED_COMPONENT: usize = 32;
+
 /// One report per unordered pair of distinct nodes of a cyclic component, plus one per node with a
 /// self-edge - the counting the suite's 3-cycle documents pin for 20906 and the oracle pins for
 /// 20303 (the module documentation states why). The reports come out sorted by their labels, so
 /// the report order is deterministic.
+///
+/// A component of more than [`MAX_PAIRED_COMPONENT`] nodes is reported by its consecutive members
+/// only, so the number of reports stays linear in the size of the graph.
 fn cyclic_pair_reports(names: &[String], adjacency: &[Vec<usize>]) -> Vec<(String, String)> {
     let components = strongly_connected_components(names.len(), adjacency);
     let self_loops: HashSet<usize> = adjacency
@@ -365,7 +379,15 @@ fn cyclic_pair_reports(names: &[String], adjacency: &[Vec<usize>]) -> Vec<(Strin
     }
     let mut reports: Vec<(String, String)> = Vec::new();
     for group in members.values() {
-        if group.len() >= 2 {
+        if group.len() > MAX_PAIRED_COMPONENT {
+            // Every pair of the component lies on a common cycle, so the consecutive pairs of the
+            // members sorted by identifier are true reports that name every member.
+            let mut sorted: Vec<&String> = group.iter().map(|&node| &names[node]).collect();
+            sorted.sort();
+            for pair in sorted.windows(2) {
+                reports.push((pair[0].clone(), pair[1].clone()));
+            }
+        } else if group.len() >= 2 {
             // Every pair of distinct nodes of a strongly connected component lies on a common
             // cycle, and so is reported.
             for position in 0..group.len() {
@@ -388,10 +410,12 @@ fn cyclic_pair_reports(names: &[String], adjacency: &[Vec<usize>]) -> Vec<(Strin
 /// equations cannot overflow the stack. Returns one flag per equation.
 fn unmatched_equations(equations: usize, variables: usize, adjacency: &[Vec<usize>]) -> Vec<bool> {
     let mut match_of_variable = vec![usize::MAX; variables];
+    // The variables the current search visited, stamped with the search's number, so one buffer
+    // serves every search without being cleared.
+    let mut visited_in = vec![usize::MAX; variables];
     for start in 0..equations {
         // One frame per open equation: the equation, and the position of its next edge. `entered`
         // records, per frame, the variable the search descended through, for the flip.
-        let mut visited = vec![false; variables];
         let mut frames: Vec<(usize, usize)> = vec![(start, 0)];
         let mut entered: Vec<Option<usize>> = vec![None];
         while !frames.is_empty() {
@@ -404,10 +428,10 @@ fn unmatched_equations(equations: usize, variables: usize, adjacency: &[Vec<usiz
             }
             frames[position].1 = edge + 1;
             let variable = adjacency[equation][edge];
-            if visited[variable] {
+            if visited_in[variable] == start {
                 continue;
             }
-            visited[variable] = true;
+            visited_in[variable] = start;
             if match_of_variable[variable] == usize::MAX {
                 // An augmenting path ends here: the top equation takes the free variable, and
                 // every equation below takes the variable it entered through.
@@ -703,33 +727,32 @@ fn check_20906(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     // The nodes, in a deterministic order: the initial assignments, then the assignment rules,
     // then the reactions with a kinetic law.
     let mut nodes: Vec<String> = Vec::new();
-    let add_node = |nodes: &mut Vec<String>, id: &str| {
-        if !nodes.iter().any(|node| node == id) {
+    let mut positions: HashMap<String, usize> = HashMap::new();
+    let mut add_node = |id: &str| {
+        if !positions.contains_key(id) {
+            positions.insert(id.to_string(), nodes.len());
             nodes.push(id.to_string());
         }
     };
     for (symbol, _) in &facts.initial_assignments {
-        add_node(&mut nodes, symbol);
+        add_node(symbol);
     }
     for (variable, _) in &facts.assignment_rules {
-        add_node(&mut nodes, variable);
+        add_node(variable);
     }
     for reaction in &facts.reactions {
         if reaction.kinetic_law.is_some() {
             if let Some(id) = &reaction.id {
-                add_node(&mut nodes, id);
+                add_node(id);
             }
         }
     }
-    let node_of = |id: &str| -> Option<usize> { nodes.iter().position(|node| node == id) };
+    let node_of = |id: &str| -> Option<usize> { positions.get(id).copied() };
 
     // One edge per (construct, referenced identifier); duplicates collapse.
     let mut edges: Vec<(usize, usize)> = Vec::new();
-    let mut add_edge = |from: usize, to: usize| {
-        if !edges.contains(&(from, to)) {
-            edges.push((from, to));
-        }
-    };
+    // `adjacency_of` collapses duplicate edges, so an edge is pushed without a lookup.
+    let mut add_edge = |from: usize, to: usize| edges.push((from, to));
     // The implicit compartment edge of a species reference, under the three conditions the module
     // documentation states.
     let implicit_compartment = |name: &str| -> Option<String> {
@@ -824,10 +847,15 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     // The rate-controlled identifiers, in a deterministic order: the rate rules, then the species
     // references of the reactions with a kinetic law.
     let mut nodes: Vec<String> = Vec::new();
-    for (variable, _) in &facts.rate_rules {
-        if !nodes.iter().any(|node| node == variable) {
-            nodes.push(variable.clone());
+    let mut positions: HashMap<String, usize> = HashMap::new();
+    let mut add_node = |id: &str| {
+        if !positions.contains_key(id) {
+            positions.insert(id.to_string(), nodes.len());
+            nodes.push(id.to_string());
         }
+    };
+    for (variable, _) in &facts.rate_rules {
+        add_node(variable);
     }
     for reaction in &facts.reactions {
         if reaction.kinetic_law.is_none() {
@@ -835,13 +863,11 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
         }
         for reference in &reaction.references {
             if let Some(species) = &reference.species {
-                if !nodes.iter().any(|node| node == species) {
-                    nodes.push(species.clone());
-                }
+                add_node(species);
             }
         }
     }
-    let node_of = |name: &str| -> Option<usize> { nodes.iter().position(|node| node == name) };
+    let node_of = |name: &str| -> Option<usize> { positions.get(name).copied() };
 
     // The value definitions: the formula that assigns an identifier, first object wins.
     let mut value_definitions: HashMap<String, XmlElement> = HashMap::new();
@@ -892,11 +918,8 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 
     // One edge per (rate construct, reachable rate node).
     let mut edges: Vec<(usize, usize)> = Vec::new();
-    let mut add_edge = |from: usize, to: usize| {
-        if !edges.contains(&(from, to)) {
-            edges.push((from, to));
-        }
-    };
+    // `adjacency_of` collapses duplicate edges, so an edge is pushed without a lookup.
+    let mut add_edge = |from: usize, to: usize| edges.push((from, to));
     for (variable, math) in &facts.rate_rules {
         let Some(target) = node_of(variable) else {
             continue;
@@ -911,15 +934,20 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
         let Some((Some(math), locals)) = reaction.kinetic_law.as_ref() else {
             continue;
         };
-        for reference in &reaction.references {
-            let Some(species) = &reference.species else {
-                continue;
-            };
-            let Some(target) = node_of(species) else {
-                continue;
-            };
-            for reached in reachable(math, locals) {
-                add_edge(target, reached);
+        // The formula reaches the same rate nodes from every species reference of the reaction,
+        // so it is walked once per reaction, and only when a reference is a node.
+        let targets: Vec<usize> = reaction
+            .references
+            .iter()
+            .filter_map(|reference| reference.species.as_deref().and_then(node_of))
+            .collect();
+        if targets.is_empty() {
+            continue;
+        }
+        let reached = reachable(math, locals);
+        for target in targets {
+            for &node in &reached {
+                add_edge(target, node);
             }
         }
     }
@@ -950,18 +978,26 @@ fn check_20912(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     }
     reports.sort();
     for members in reports {
-        let message = format!(
-            "The calculation of the rate of change of {} is circular: {} depend on each other's \
-             rate, directly or through the values they reference, and the formulas of the RateRule \
-             and KineticLaw objects may not reference a rateOf of a variable whose own rate \
-             depends on them. (Rule 20912.)",
-            members
-                .iter()
-                .map(|member| format!("'{member}'"))
-                .collect::<Vec<_>>()
-                .join(" and "),
-            if members.len() == 1 { "it" } else { "they" },
-        );
+        let message = if let [member] = members.as_slice() {
+            format!(
+                "The calculation of the rate of change of '{member}' is circular: it depends on \
+                 its own rate, directly or through the values it references, and the formulas of \
+                 the RateRule and KineticLaw objects may not reference a rateOf of a variable whose \
+                 own rate depends on it. (Rule 20912.)"
+            )
+        } else {
+            format!(
+                "The calculation of the rate of change of {} is circular: they depend on each \
+                 other's rate, directly or through the values they reference, and the formulas of \
+                 the RateRule and KineticLaw objects may not reference a rateOf of a variable whose \
+                 own rate depends on them. (Rule 20912.)",
+                members
+                    .iter()
+                    .map(|member| format!("'{member}'"))
+                    .collect::<Vec<_>>()
+                    .join(" and "),
+            )
+        };
         issues.push(SbmlIssue::new("20912", model, message));
     }
 }
@@ -979,15 +1015,17 @@ fn check_20303(facts: &Facts, level_version: LevelVersion, issues: &mut Vec<Sbml
             names.push(id.clone());
         }
     }
-    let node_of = |name: &str| -> Option<usize> { names.iter().position(|node| node == name) };
+    // The first definition of a duplicate identifier is the one a name resolves to.
+    let mut positions: HashMap<&str, usize> = HashMap::new();
+    for (position, name) in names.iter().enumerate() {
+        positions.entry(name.as_str()).or_insert(position);
+    }
+    let node_of = |name: &str| -> Option<usize> { positions.get(name).copied() };
 
     // One edge per (definition, function its lambda names).
     let mut edges: Vec<(usize, usize)> = Vec::new();
-    let mut add_edge = |from: usize, to: usize| {
-        if !edges.contains(&(from, to)) {
-            edges.push((from, to));
-        }
-    };
+    // `adjacency_of` collapses duplicate edges, so an edge is pushed without a lookup.
+    let mut add_edge = |from: usize, to: usize| edges.push((from, to));
     for (position, &index) in nodes.iter().enumerate() {
         let definition = &facts.function_definitions[index];
         let Some(math) = &definition.math else {
@@ -1025,10 +1063,8 @@ fn check_20303(facts: &Facts, level_version: LevelVersion, issues: &mut Vec<Sbml
     if mutual {
         // Level 3 Version 2: the cycles of the call graph, with the pair counting of 20906.
         for (first, second) in cyclic_pair_reports(&names, &adjacency) {
-            let element = facts.function_definitions[nodes[names
-                .iter()
-                .position(|name| *name == first)
-                .expect("a node of the graph")]]
+            let element = facts.function_definitions
+                [nodes[node_of(&first).expect("a node of the graph")]]
             .element
             .clone();
             reports.push((first, second, element));
@@ -1141,6 +1177,14 @@ fn check_10601(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     // The equation vertices and their edges, in the appendix's order.
     let mut equations: Vec<Vec<usize>> = Vec::new();
     // Step 1(a): the species of step (a), each to its own variable vertex (step 3(a)).
+    // The species a reaction with a kinetic law references, collected once for the whole loop.
+    let referenced_species: HashSet<&str> = facts
+        .reactions
+        .iter()
+        .filter(|reaction| reaction.kinetic_law.is_some())
+        .flat_map(|reaction| reaction.references.iter())
+        .filter_map(|reference| reference.species.as_deref())
+        .collect();
     for (index, species) in facts.species.iter().enumerate() {
         let Some(id) = &species.id else {
             continue;
@@ -1148,14 +1192,7 @@ fn check_10601(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
         if species.boundary_condition != Some(false) || species.constant != Some(false) {
             continue;
         }
-        let referenced = facts.reactions.iter().any(|reaction| {
-            reaction.kinetic_law.is_some()
-                && reaction
-                    .references
-                    .iter()
-                    .any(|reference| reference.species.as_deref() == Some(id.as_str()))
-        });
-        if !referenced {
+        if !referenced_species.contains(id.as_str()) {
             continue;
         }
         let mut edges = Vec::new();
@@ -1210,7 +1247,9 @@ fn check_10601(facts: &Facts, model: &XmlElement, issues: &mut Vec<SbmlIssue>) {
 }
 #[cfg(test)]
 mod tests {
-    use super::{adjacency_of, cyclic_pair_reports, strongly_connected_components};
+    use super::{
+        adjacency_of, cyclic_pair_reports, strongly_connected_components, MAX_PAIRED_COMPONENT,
+    };
     use crate::Sbml;
     use std::collections::HashSet;
 
@@ -1541,6 +1580,30 @@ mod tests {
         let closed = strongly_connected_components(length, &adjacency_of(length, &edges));
         let distinct: HashSet<usize> = closed.iter().copied().collect();
         assert_eq!(distinct.len(), 1, "a closed chain is one component");
+        // A component above the bound is reported by its consecutive members: one report fewer
+        // than its size, not one per pair.
+        let reports = cyclic_pair_reports(&names, &adjacency_of(length, &edges));
+        assert_eq!(reports.len(), length - 1);
+    }
+
+    /// A component at the bound is still reported per pair; one node more switches it to the
+    /// consecutive members.
+    #[test]
+    fn a_component_above_the_bound_is_reported_by_consecutive_members() {
+        for (length, expected) in [
+            (
+                MAX_PAIRED_COMPONENT,
+                MAX_PAIRED_COMPONENT * (MAX_PAIRED_COMPONENT - 1) / 2,
+            ),
+            (MAX_PAIRED_COMPONENT + 1, MAX_PAIRED_COMPONENT),
+        ] {
+            let names: Vec<String> = (0..length).map(|index| format!("n{index:03}")).collect();
+            let edges: Vec<(usize, usize)> = (0..length)
+                .map(|index| (index, (index + 1) % length))
+                .collect();
+            let reports = cyclic_pair_reports(&names, &adjacency_of(length, &edges));
+            assert_eq!(reports.len(), expected, "a cycle of {length}");
+        }
     }
 
     // ---------------------------------------------------------------- 20912
@@ -1556,7 +1619,12 @@ mod tests {
                 + &rate_of("p1")
                 + "</rateRule></listOfRules>",
         );
-        assert_eq!(count(&document, "20912"), 1);
+        let messages = messages_of(&document, "20912");
+        assert_eq!(messages.len(), 1);
+        assert!(
+            messages[0].contains("'p1' is circular: it depends on its own rate"),
+            "{messages:?}"
+        );
     }
 
     /// ### 20912, a cycle of two rate rules: one report - the `20912-fail-01-02` shape.

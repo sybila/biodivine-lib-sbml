@@ -469,11 +469,15 @@ mod tests {
                 &[],
             )
             .expect("Validation runs");
+        // The only lints the category removal may leave in are the two that say part of the
+        // document was not checked; this document triggers neither, but the assertion does not
+        // depend on that.
         assert!(
-            !report
-                .iter()
-                .any(|issue| issue.category() == RuleCategory::Diagnostic),
-            "the report carries no lint: {report:?}"
+            report.iter().all(|issue| {
+                issue.category() != RuleCategory::Diagnostic
+                    || REPORT_INCOMPLETE_LINTS.contains(&issue.rule())
+            }),
+            "the report carries no category-filtered lint: {report:?}"
         );
         let skipped = skip_spy::skipped();
         for name in [

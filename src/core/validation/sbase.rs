@@ -286,10 +286,12 @@ pub(crate) fn apply_rule_10402(annotation: &XmlElement, issues: &mut Vec<SbmlIss
 /// implementation draws a report for every XHTML element name tested outside the namespace
 /// (`h2`, `p`, `span`, `center`, `font`, `isindex`, `basefont`, `tt`, `dir`, `menu`, `acronym`,
 /// `applet`, `noframes`, `strike`, `big`, `textarea`) and none for a name that is not one
-/// (`invalidTag`, `foo`, `xyzzy`, `listing`, `plaintext`, `blink`, `marquee`, `article`, `embed`,
-/// `optgroup` - the last one an XHTML 1.0 element the reference implementation does not know; the
-/// experiments are recorded in `/sandbox/notes/open-rules.md` §W5). A name the table does not hold
-/// is content this crate cannot establish as XHTML content, and it stays silent (task brief 3.4).
+/// (`invalidTag`, `foo`, `xyzzy`, `listing`, `plaintext`, `blink`, `marquee`, `article`, `embed`).
+/// The one disagreement is `optgroup`: an XHTML 1.0 element (all three DTDs define it) that the
+/// reference implementation does not report. The table keeps it, so an `<optgroup>` outside the
+/// namespace is reported here and not by the reference implementation; the suite has no document
+/// for it. A name the table does not hold is content this crate cannot establish as XHTML content,
+/// and it stays silent.
 const XHTML_ELEMENT_NAMES: &[&str] = &[
     "a",
     "abbr",

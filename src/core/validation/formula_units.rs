@@ -27,8 +27,8 @@
 //! * `10531` to `10534` - the right-hand side of a [`RateRule`] whose
 //!   `variable` names a compartment, a species, a parameter or a species reference must be
 //!   consistent with that object's unit per the unit of time (Level 3: the written `timeUnits`,
-//!   absent nothing; Level 2: the fixed second, the Level 2 model carrying no `timeUnits`
-//!   attribute). `10534` is Level 3 only.
+//!   absent nothing; Level 2: the predefined `time` unit, second unless a unit definition
+//!   redefines it, the Level 2 model carrying no `timeUnits` attribute). `10534` is Level 3 only.
 //! * `10551` - an [`Event`](crate::core::Event) `delay` formula carries the unit of time.
 //! * `10561` to `10564` - an [`EventAssignment`] whose `variable`
 //!   names a compartment, a species, a parameter or a species reference must be consistent with
@@ -158,7 +158,8 @@
 //! compartment's size, the species' quantity, the parameter's units, and for `10534` the
 //! dimensionless stoichiometry over the time unit. The unit of time is the model's written
 //! `timeUnits` at Level 3 (absent, nothing: brief 3.4, as for `10541` and the `delay` csymbol), and
-//! the fixed second at Level 2, whose model carries no `timeUnits` attribute at any version.
+//! the predefined `time` unit at Level 2 (second, unless a unit definition named `time`
+//! redefines it), whose model carries no `timeUnits` attribute at any version.
 //!
 //! `10561` to `10564` read an [`EventAssignment`] the same way,
 //! without the time: the compartment's size, the species' quantity, the parameter's declared units,
@@ -244,13 +245,20 @@ use crate::core::{
 };
 use crate::math::MathSymbol;
 use crate::xml::{OptionalSbmlProperty, OptionalXmlChild, XmlElement, XmlProperty, XmlWrapper};
-use crate::{SbmlIssue, SbmlResult};
+use crate::{SbmlError, SbmlIssue, SbmlResult};
 
 /// How deep a chain of function-definition calls the walk follows before it answers Unknown.
 /// The same reasoning as the cap of [`crate::core::validation::formula_type`]: the `visiting`
 /// set makes a cycle impossible, and the cap keeps a pathological document from overflowing the
 /// stack. The cap answers Unknown - silence, not a report.
 const MAX_CALL_CHAIN: usize = 512;
+
+/// How many function bodies the walk of one model may walk in total. A body is walked once per
+/// call, so a chain of definitions whose bodies each call the next more than once grows the walk
+/// exponentially in the chain's length, which the depth cap alone does not bound. Past the budget
+/// a call answers Unknown - silence, not a report - like the depth cap. No realistic model comes
+/// near it.
+const MAX_BODY_WALKS: usize = 100_000;
 
 /// How deep the walk of an `assignmentRule` chain follows when it resolves the identifier of a
 /// `power`/`root` exponent to a constant value (the `10541-fail-01-10` shape).
@@ -263,6 +271,9 @@ const SAME_UNIT_OPERATORS: &[&str] = &["plus", "minus", "eq", "neq", "gt", "lt",
 /// The two operators Level 3 Version 2 adds to the same-units list - the only version whose text
 /// lists them (the Level 2 lists and the Level 3 Version 1 list do not carry them).
 const SAME_UNIT_OPERATORS_V2: &[&str] = &["max", "min"];
+
+/// The same-units operators whose result is a Boolean, dimensionless for the arithmetic around it.
+const RELATIONAL_OPERATORS: &[&str] = &["eq", "neq", "gt", "lt", "geq", "leq"];
 
 /// The operators whose arguments must be dimensionless (recommendation 6), whose result is
 /// dimensionless when the arguments are.
@@ -330,23 +341,29 @@ pub(crate) fn check_formula_units(
         facts: &facts,
         issues,
         visiting: Vec::new(),
+        body_walks: 0,
+        check,
+        cancelled: None,
     };
 
     // The rules: 10501 over every formula, and the target comparisons of 10511 to 10514.
     if let Some(rules) = model.rules().get() {
         for rule in rules.iter() {
+            walker.checkpoint()?;
             check_rule(&mut walker, &rule.clone().cast(), level_version);
         }
     }
     // The initial assignments: 10501, and 10521 to 10524.
     if let Some(assignments) = model.initial_assignments().get() {
         for assignment in assignments.iter() {
+            walker.checkpoint()?;
             check_initial_assignment(&mut walker, &assignment, level_version);
         }
     }
     // The constraints and the event formulas: 10501 only.
     if let Some(constraints) = model.constraints().get() {
         for constraint in constraints.iter() {
+            walker.checkpoint()?;
             if let Some(math) = constraint.math().get() {
                 let scope = Scope::default();
                 walker.unit_of(math.xml_element(), &scope);
@@ -355,6 +372,7 @@ pub(crate) fn check_formula_units(
     }
     if let Some(events) = model.events().get() {
         for event in events.iter() {
+            walker.checkpoint()?;
             check_event(&mut walker, &event);
         }
     }
@@ -363,6 +381,7 @@ pub(crate) fn check_formula_units(
     let mut kinetic_law_units: Vec<(XmlElement, ResolvedUnit)> = Vec::new();
     if let Some(reactions) = model.reactions().get() {
         for reaction in reactions.iter() {
+            walker.checkpoint()?;
             let Some(kinetic_law) = reaction.kinetic_law().get() else {
                 continue;
             };
@@ -386,7 +405,7 @@ pub(crate) fn check_formula_units(
         check_10503(&kinetic_law_units, &mut walker);
         check_10542(&facts, model, &mut walker);
     }
-    Ok(())
+    walker.checkpoint()
 }
 
 // ---------------------------------------------------------------------------
@@ -442,9 +461,8 @@ pub(crate) struct ModelUnits {
     /// size inherits the model attribute and has no `spatialDimensions` default of its own).
     l2_compartments: HashMap<String, ResolvedUnit>,
     /// The Level 2 quantity of every species: its substance (the written `substanceUnits`, else
-    /// the default `substance` = mole) over the size of its compartment. The Level 2 species has
-    /// no `hasOnlySubstanceUnits` (its default is false), so it always reads as a concentration.
-    /// Empty at Level 3.
+    /// the default `substance` = mole), over the size of its compartment unless the species is
+    /// written `hasOnlySubstanceUnits="true"` (the attribute defaults to false). Empty at Level 3.
     l2_species_quantity: HashMap<String, ResolvedUnit>,
     /// The written `units` of every Level 2 parameter, with the predefined role identifiers
     /// resolved. Empty at Level 3.
@@ -497,6 +515,18 @@ impl ModelUnits {
         }
 
         let model_conversion = written(&model.conversion_factor());
+        // The written `units` of every parameter by id (the first parameter of an id wins), read
+        // once so that the conversion factor of each species is a lookup, not a scan.
+        let mut parameter_units: HashMap<String, Option<String>> = HashMap::new();
+        if let Some(list) = model.parameters().get() {
+            for parameter in list.iter() {
+                if let Ok(Some(id)) = XmlProperty::get_checked(&parameter.id()) {
+                    parameter_units
+                        .entry(id.to_string())
+                        .or_insert_with(|| written_of(&parameter.units()));
+                }
+            }
+        }
         let mut species = HashMap::new();
         if let Some(list) = model.species().get() {
             for s in list.iter() {
@@ -506,11 +536,16 @@ impl ModelUnits {
                 if species.contains_key(&id) {
                     continue;
                 }
-                let substance_unit =
-                    match written(&s.substance_units()).or_else(|| substance.clone()) {
-                        Some(value) => resolver.resolve_unit_string(&value),
+                // A written but malformed `substanceUnits` establishes nothing rather than
+                // inheriting the model's: the type check owns the malformed attribute.
+                let substance_unit = match written(&s.substance_units()) {
+                    Some(value) => resolver.resolve_unit_string(&value),
+                    None if s.substance_units().is_set() => ResolvedUnit::Unknown,
+                    None => match &substance {
+                        Some(value) => resolver.resolve_unit_string(value),
                         None => ResolvedUnit::Unknown,
-                    };
+                    },
+                };
                 // The quantity: substance, over the size of the species' compartment when the
                 // species is read as a concentration. `hasOnlySubstanceUnits` is required at
                 // Level 3 and absent at Level 2, where its default is false (concentration).
@@ -536,7 +571,8 @@ impl ModelUnits {
                         _ => ResolvedUnit::Unknown,
                     }
                 };
-                let conversion = conversion_factor_units(&resolver, model, &s, &model_conversion);
+                let conversion =
+                    conversion_factor_units(&resolver, &parameter_units, &s, &model_conversion);
                 species.insert(
                     id,
                     SpeciesUnits {
@@ -563,9 +599,13 @@ impl ModelUnits {
                     };
                     parameters.insert(id.clone(), units);
                 }
-                // The constant value for the exponent folding: written `constant="true"` and a
-                // value that reads as an exact rational.
-                if written_bool(&parameter.constant()) == Some(true) {
+                // The constant value for the exponent folding: a constant parameter with a value
+                // that reads as an exact rational. Level 2 makes `constant` optional with the
+                // default `true`; Level 3 requires it. `value` has no default in either level, so
+                // a parameter that does not write one has no value to fold.
+                let constant =
+                    written_bool(&parameter.constant()).unwrap_or(level_version.level() == 2);
+                if constant {
                     if let Some(text) = parameter.xml_element().get_attribute("value") {
                         if let Some(value) = parse_decimal_rational(&text) {
                             constant_values.entry(id.clone()).or_insert(value);
@@ -649,12 +689,29 @@ impl ModelUnits {
                         continue;
                     }
                     // The substance: the written `substanceUnits`, else the default `substance`
-                    // (= mole, Table `tab:predefined`). The quantity: the substance over the size
-                    // of the species' compartment (no `hasOnlySubstanceUnits` at Level 2).
+                    // (= mole, Table `tab:predefined`). The quantity: the substance itself when
+                    // the species has only substance units, else the substance over the size of
+                    // the species' compartment (`hasOnlySubstanceUnits` defaults to false).
+                    // A written but malformed `substanceUnits` establishes nothing rather than
+                    // taking the default.
                     let substance = match written(&s.substance_units()) {
                         Some(value) => l2_unit(&resolver, &value),
+                        None if s.substance_units().is_set() => ResolvedUnit::Unknown,
                         None => l2_unit(&resolver, "substance"),
                     };
+                    let has_only = match XmlProperty::get_checked(&s.has_only_substance_units()) {
+                        Ok(Some(has_only)) => has_only,
+                        Ok(None) => false,
+                        Err(_) => {
+                            // The type check owns a malformed attribute.
+                            l2_species_quantity.insert(id, ResolvedUnit::Unknown);
+                            continue;
+                        }
+                    };
+                    if has_only {
+                        l2_species_quantity.insert(id, substance);
+                        continue;
+                    }
                     let size = XmlProperty::get_checked(&s.compartment())
                         .ok()
                         .flatten()
@@ -808,8 +865,14 @@ fn compartment_size_units(
     compartment: &Compartment,
     level_version: LevelVersion,
 ) -> ResolvedUnit {
-    if let Ok(Some(units)) = XmlProperty::get_checked(&compartment.units()) {
-        return resolver.resolve_unit_string(units.as_str());
+    // A written `units` that does not read as an identifier reads as absent (`SId`'s reading);
+    // it still establishes no size rather than falling back to the default: the type check owns
+    // the malformed attribute.
+    match XmlProperty::get_checked(&compartment.units()) {
+        Ok(Some(units)) => return resolver.resolve_unit_string(units.as_str()),
+        Ok(None) if compartment.units().is_set() => return ResolvedUnit::Unknown,
+        Ok(None) => {}
+        Err(_) => return ResolvedUnit::Unknown,
     }
     if level_version.level() != 3 {
         return ResolvedUnit::Unknown;
@@ -882,8 +945,14 @@ fn l2_unit(resolver: &UnitResolver, token: &str) -> ResolvedUnit {
 /// 3 = volume, 2 = area, 1 = length; the attribute defaults to 3 at Level 2). A zero-dimensional
 /// compartment has no size units, and any other value establishes nothing (brief 3.4).
 fn l2_compartment_size(resolver: &UnitResolver, compartment: &Compartment) -> ResolvedUnit {
-    if let Ok(Some(units)) = XmlProperty::get_checked(&compartment.units()) {
-        return l2_unit(resolver, units.as_str());
+    // A written `units` that does not read as an identifier reads as absent (`SId`'s reading);
+    // it still establishes no size rather than falling back to the default: the type check owns
+    // the malformed attribute.
+    match XmlProperty::get_checked(&compartment.units()) {
+        Ok(Some(units)) => return l2_unit(resolver, units.as_str()),
+        Ok(None) if compartment.units().is_set() => return ResolvedUnit::Unknown,
+        Ok(None) => {}
+        Err(_) => return ResolvedUnit::Unknown,
     }
     let dimensions = match XmlProperty::get_checked(&compartment.spatial_dimensions()) {
         Ok(Some(dimensions)) => dimensions,
@@ -916,28 +985,15 @@ fn l2_compartment_size(resolver: &UnitResolver, compartment: &Compartment) -> Re
 /// oracle `h1`/`h2`/`h4` silent, `h5`/`h7`/`h8` reported once a factor is declared).
 fn conversion_factor_units(
     resolver: &UnitResolver,
-    model: &Model,
+    parameter_units: &HashMap<String, Option<String>>,
     s: &Species,
     model_conversion: &Option<String>,
 ) -> Option<ResolvedUnit> {
     let name = written_of(&s.conversion_factor()).or_else(|| model_conversion.clone())?;
-    let mut found = None;
-    if let Some(list) = model.parameters().get() {
-        for parameter in list.iter() {
-            if let Ok(Some(id)) = XmlProperty::get_checked(&parameter.id()) {
-                if id.as_str() == name {
-                    found = Some(parameter);
-                    break;
-                }
-            }
-        }
-    }
-    let Some(parameter) = found else {
-        return Some(ResolvedUnit::Unknown);
-    };
-    match written_of(&parameter.units()) {
-        Some(units) => Some(resolver.resolve_unit_string(&units)),
-        None => Some(ResolvedUnit::Unknown),
+    match parameter_units.get(&name) {
+        Some(Some(units)) => Some(resolver.resolve_unit_string(units)),
+        // A parameter without written units, or a name that is no parameter of the model.
+        _ => Some(ResolvedUnit::Unknown),
     }
 }
 
@@ -992,9 +1048,26 @@ struct Walker<'a> {
     facts: &'a ModelUnits,
     issues: &'a mut Vec<SbmlIssue>,
     visiting: Vec<String>,
+    /// The function bodies walked so far, against [`MAX_BODY_WALKS`].
+    body_walks: usize,
+    /// The cancellation check of the phase, ticked once per formula and once per function body.
+    check: &'a mut CancellationCheck,
+    /// A cancellation that fired inside a walk. The walk returns units, not results, so it
+    /// records the error, walks no further function bodies, and the phase returns the error at
+    /// its next [`Walker::checkpoint`].
+    cancelled: Option<SbmlError>,
 }
 
 impl Walker<'_> {
+    /// Between two formulas: returns a cancellation recorded inside the last walk, and otherwise
+    /// accounts for one step.
+    fn checkpoint(&mut self) -> SbmlResult<()> {
+        if let Some(error) = self.cancelled.take() {
+            return Err(error);
+        }
+        self.check.tick()
+    }
+
     /// The unit of one MathML element under `scope`, reporting `10501` for the constructs the
     /// recommendations constrain as the walk meets them.
     fn unit_of(&mut self, element: &XmlElement, scope: &Scope<'_>) -> ResolvedUnit {
@@ -1016,9 +1089,15 @@ impl Walker<'_> {
                 Some(child) => self.unit_of(&child, scope),
                 None => ResolvedUnit::Unknown,
             },
-            // `bvar` declares, `logbase` and `degree` are qualifiers reached through their
-            // operator, and everything else (annotation, a payload, an unknown construct) gives
-            // the formula no unit.
+            // A `logbase` or `degree` qualifier, reached as an argument of its operator: the
+            // formula inside it, walked like any other, so that the operator sees its unit and
+            // a mismatch nested in it is reported.
+            "logbase" | "degree" => match element.child_elements().first() {
+                Some(child) => self.unit_of(child, scope),
+                None => ResolvedUnit::Unknown,
+            },
+            // `bvar` declares, and everything else (annotation, a payload, an unknown construct)
+            // gives the formula no unit.
             _ => ResolvedUnit::Unknown,
         }
     }
@@ -1067,11 +1146,9 @@ impl Walker<'_> {
         if operator_name == "csymbol" {
             return self.csymbol_call(element, operator, scope);
         }
-        let args: Vec<XmlElement> = children[1..]
-            .iter()
-            .filter(|child| !(operator_name == "log" && child.tag_name() == "logbase"))
-            .cloned()
-            .collect();
+        // The arguments include a `logbase` or `degree` qualifier: the base of a `log` is one of
+        // the arguments Recommendation 6 requires to be dimensionless.
+        let args: Vec<XmlElement> = children[1..].to_vec();
         let arg_units: Vec<ResolvedUnit> =
             args.iter().map(|arg| self.unit_of(arg, scope)).collect();
 
@@ -1079,7 +1156,13 @@ impl Walker<'_> {
             || (self.facts.level_version == LevelVersion::L3V2
                 && SAME_UNIT_OPERATORS_V2.contains(&operator_name.as_str()))
         {
-            return self.same_unit_operator(element, &operator_name, &arg_units);
+            let unit = self.same_unit_operator(element, &operator_name, &arg_units);
+            // A relational compares its arguments' units but is itself a Boolean result:
+            // dimensionless for the arithmetic around it, not the unit of its arguments.
+            if RELATIONAL_OPERATORS.contains(&operator_name.as_str()) {
+                return ResolvedUnit::Known(CanonicalUnit::dimensionless());
+            }
+            return unit;
         }
         if matches!(operator_name.as_str(), "times" | "divide" | "quotient") {
             return self.product_unit(&operator_name, &arg_units);
@@ -1091,7 +1174,7 @@ impl Walker<'_> {
             return self.power_unit(element, &args, &arg_units, scope);
         }
         if operator_name == "root" {
-            return self.root_unit(element, &args, scope);
+            return self.root_unit(element, &args, &arg_units, scope);
         }
         if FIRST_ARGUMENT_OPERATORS.contains(&operator_name.as_str()) {
             return arg_units.first().cloned().unwrap_or(ResolvedUnit::Unknown);
@@ -1103,21 +1186,14 @@ impl Walker<'_> {
             // A Boolean: dimensionless for the arithmetic around it.
             return ResolvedUnit::Known(CanonicalUnit::dimensionless());
         }
-        if matches!(
-            operator_name.as_str(),
-            "eq" | "neq" | "gt" | "lt" | "geq" | "leq"
-        ) {
-            // Reached only where no same-units check runs (Level 2 Version 1 is excluded before
-            // the walk); the relationals are Boolean results.
-            return ResolvedUnit::Known(CanonicalUnit::dimensionless());
-        }
         ResolvedUnit::Unknown
     }
 
-    /// Recommendation 1: the arguments of the same-units operators. The comparison is the full
-    /// units (the reference implementation reports a factor-only mismatch); the known arguments
-    /// are compared pairwise, an undeclared argument is skipped, and a conflict makes the result
-    /// Unknown so that nothing outside the construct inherits a unit the text does not give it.
+    /// Recommendation 1: the arguments of the same-units operators. The comparison is of the
+    /// dimensions, not the factors (the module documentation records the evidence for that
+    /// reading); the known arguments are compared pairwise, an undeclared argument is skipped, and
+    /// a conflict makes the result Unknown so that nothing outside the construct inherits a unit
+    /// the text does not give it.
     fn same_unit_operator(
         &mut self,
         element: &XmlElement,
@@ -1216,7 +1292,15 @@ impl Walker<'_> {
             // police that `ci` own the shape).
             return ResolvedUnit::Unknown;
         };
-        if self.visiting.contains(&name) || self.visiting.len() >= MAX_CALL_CHAIN {
+        if self.visiting.contains(&name)
+            || self.visiting.len() >= MAX_CALL_CHAIN
+            || self.body_walks >= MAX_BODY_WALKS
+            || self.cancelled.is_some()
+        {
+            return ResolvedUnit::Unknown;
+        }
+        if let Err(error) = self.check.tick() {
+            self.cancelled = Some(error);
             return ResolvedUnit::Unknown;
         }
         let Some(lambda) = lambda_of_function(&definition) else {
@@ -1239,6 +1323,7 @@ impl Walker<'_> {
             locals: None,
             bindings: Some(&bindings),
         };
+        self.body_walks += 1;
         self.visiting.push(name);
         let result = self.unit_of(&body, &function_scope);
         self.visiting.pop();
@@ -1366,8 +1451,9 @@ impl Walker<'_> {
             Exponent::NotConstant => {
                 // The exponent's own unit: it must be dimensionless when it is known, and a
                 // known non-dimensionless exponent is the report (the `10501-fail-01-37`/`-64`
-                // shape).
-                let unit = self.unit_of(&args[1], scope);
+                // shape). The caller walked every argument already, so the unit is read from
+                // `arg_units`: a second walk would report the exponent's own issues twice.
+                let unit = &arg_units[1];
                 if let Some(unit) = unit.known() {
                     if !unit.is_dimensionless() {
                         self.report_power(
@@ -1400,13 +1486,15 @@ impl Walker<'_> {
         &mut self,
         element: &XmlElement,
         args: &[XmlElement],
+        arg_units: &[ResolvedUnit],
         scope: &Scope<'_>,
     ) -> ResolvedUnit {
-        // `<apply><root/>[<degree>...</degree>]<radicand/></apply>`
+        // `<apply><root/>[<degree>...</degree>]<radicand/></apply>`. The caller walked every
+        // argument already, so the radicand's unit is read from `arg_units` by position.
         let (degree_element, radicand) = match args.len() {
-            1 => (None, &args[0]),
-            2 if args[0].tag_name() == "degree" => (Some(&args[0]), &args[1]),
-            2 => (None, &args[1]),
+            1 => (None, 0),
+            2 if args[0].tag_name() == "degree" => (Some(&args[0]), 1),
+            2 => (None, 1),
             _ => return ResolvedUnit::Unknown,
         };
         let degree = match degree_element {
@@ -1416,7 +1504,7 @@ impl Walker<'_> {
             },
             None => Exponent::Constant((2, 1), None),
         };
-        let radicand_unit = self.unit_of(radicand, scope);
+        let radicand_unit = arg_units[radicand].clone();
         match degree {
             Exponent::Constant((numerator, denominator), _unit) => {
                 // root(n, a) = a^(1/n): the exponents of the radicand over the degree.
@@ -1533,11 +1621,19 @@ impl Walker<'_> {
                 let mut exact = true;
                 let mut folded: Vec<(i128, i128)> = Vec::new();
                 for arg in &args {
-                    match self.fold_exponent(arg, scope, depth + 1) {
-                        // An exponent that carries declared units is not a pure number.
-                        Exponent::Constant(rational, unit) => match unit {
-                            None => folded.push(rational),
-                            Some(_) => return Exponent::NotConstant,
+                    // Arithmetic nesting does not consume the assignment-chain budget: only a hop
+                    // through an assignment rule does.
+                    match self.fold_exponent(arg, scope, depth) {
+                        // An exponent that carries declared units is not a pure number. A
+                        // literal without `sbml:units` resolves to Unknown, and one declared
+                        // dimensionless is a pure number too; both fold.
+                        Exponent::Constant(rational, unit) => match unit
+                            .as_ref()
+                            .map(|it| it.known())
+                        {
+                            None | Some(None) => folded.push(rational),
+                            Some(Some(unit)) if unit.is_dimensionless() => folded.push(rational),
+                            Some(Some(_)) => return Exponent::NotConstant,
                         },
                         Exponent::Inexact => {
                             exact = false;
@@ -1554,12 +1650,18 @@ impl Walker<'_> {
                 };
                 let mut result = *first;
                 for operand in rest {
-                    result = match name.as_str() {
+                    // An operation that overflows the exact rationals is not a number the walk
+                    // can establish: silence, like every other exponent it cannot read.
+                    let next = match name.as_str() {
                         "plus" => rat_add(result, *operand),
                         "times" => rat_mul(result, *operand),
                         "minus" => rat_sub(result, *operand),
                         "divide" => rat_div(result, *operand),
                         _ => return Exponent::NotConstant,
+                    };
+                    result = match next.and_then(reduce) {
+                        Some(rational) => rational,
+                        None => return Exponent::NotConstant,
                     };
                 }
                 match reduce(result) {
@@ -1606,10 +1708,13 @@ impl Walker<'_> {
                     }
                     // The condition: Boolean or dimensionless, at Version 2.
                     self.check_piece_condition(element, &children[1], scope);
+                    // Every value is walked, so the checks inside it run; only a value that is
+                    // not Boolean takes part in the comparison of the branches.
+                    let unit = self.unit_of(&children[0], scope);
                     if crate::core::validation::formula_type::type_of_element(&children[0])
                         != crate::core::validation::formula_type::FormulaType::Boolean
                     {
-                        values.push(self.unit_of(&children[0], scope));
+                        values.push(unit);
                     }
                 }
                 "otherwise" => {
@@ -1617,10 +1722,13 @@ impl Walker<'_> {
                     if children.is_empty() {
                         return ResolvedUnit::Unknown;
                     }
+                    // Every value is walked, so the checks inside it run; only a value that is
+                    // not Boolean takes part in the comparison of the branches.
+                    let unit = self.unit_of(&children[0], scope);
                     if crate::core::validation::formula_type::type_of_element(&children[0])
                         != crate::core::validation::formula_type::FormulaType::Boolean
                     {
-                        values.push(self.unit_of(&children[0], scope));
+                        values.push(unit);
                     }
                 }
                 _ => {}
@@ -1661,6 +1769,10 @@ impl Walker<'_> {
         condition: &XmlElement,
         scope: &Scope<'_>,
     ) {
+        // The condition is a formula like any other: it is walked first, so that the checks
+        // inside it run whatever the version and whatever its type. Only the recommendation on
+        // the condition itself is gated.
+        let units = self.unit_of(condition, scope);
         if self.facts.level_version != LevelVersion::L3V2 {
             return;
         }
@@ -1669,7 +1781,6 @@ impl Walker<'_> {
         {
             return;
         }
-        let units = self.unit_of(condition, scope);
         let ok = matches!(units.known(), Some(unit) if unit.is_dimensionless());
         if !ok {
             let message =
@@ -1727,8 +1838,10 @@ fn gcd(a: i128, b: i128) -> i128 {
     a.max(1)
 }
 
+/// The rational in lowest terms with a positive denominator, or `None` for a zero denominator or
+/// a term at `i128::MIN`, whose absolute value and negation do not fit.
 fn reduce((numerator, denominator): (i128, i128)) -> Option<(i128, i128)> {
-    if denominator == 0 {
+    if denominator == 0 || numerator == i128::MIN || denominator == i128::MIN {
         return None;
     }
     let divisor = gcd(numerator, denominator);
@@ -1740,20 +1853,30 @@ fn reduce((numerator, denominator): (i128, i128)) -> Option<(i128, i128)> {
     Some((n, d))
 }
 
-fn rat_add((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> (i128, i128) {
-    (an * bd + bn * ad, ad * bd)
+// The four operations of the exact rationals, checked: a document can write terms as large as
+// `i128` holds, so every product and sum answers `None` on overflow instead of panicking or
+// wrapping.
+
+fn rat_add((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> Option<(i128, i128)> {
+    Some((
+        an.checked_mul(bd)?.checked_add(bn.checked_mul(ad)?)?,
+        ad.checked_mul(bd)?,
+    ))
 }
 
-fn rat_sub((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> (i128, i128) {
-    (an * bd - bn * ad, ad * bd)
+fn rat_sub((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> Option<(i128, i128)> {
+    Some((
+        an.checked_mul(bd)?.checked_sub(bn.checked_mul(ad)?)?,
+        ad.checked_mul(bd)?,
+    ))
 }
 
-fn rat_mul((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> (i128, i128) {
-    (an * bn, ad * bd)
+fn rat_mul((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> Option<(i128, i128)> {
+    Some((an.checked_mul(bn)?, ad.checked_mul(bd)?))
 }
 
-fn rat_div((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> (i128, i128) {
-    (an * bd, ad * bn)
+fn rat_div((an, ad): (i128, i128), (bn, bd): (i128, i128)) -> Option<(i128, i128)> {
+    Some((an.checked_mul(bd)?, ad.checked_mul(bn)?))
 }
 
 /// The exact rational of a `cn`, with whether it is exact: an integer or a `type="rational"`
@@ -1774,11 +1897,9 @@ fn parse_cn_rational(element: &XmlElement) -> Option<((i128, i128), bool)> {
                 return None;
             }
             let exact = numerator.1 && denominator.1;
-            reduce((
-                numerator.0 .0 * denominator.0 .1,
-                numerator.0 .1 * denominator.0 .0,
-            ))
-            .map(|rational| (rational, exact))
+            rat_div(numerator.0, denominator.0)
+                .and_then(reduce)
+                .map(|rational| (rational, exact))
         }
         Some("e-notation") => None,
         _ => parse_decimal_rational(&text),
@@ -1951,9 +2072,9 @@ fn check_assignment_target(
 /// the unit of time (the module documentation, "The rate-rule and event targets"). The `variable`
 /// is read per class, as the texts state it; each report compares dimensions, the reading every
 /// suite document of the family supports. The unit of time is the model's written `timeUnits` at
-/// Level 3 (absent, nothing - brief 3.4, as for `10541`) and the fixed second at Level 2, whose
-/// model carries no `timeUnits` attribute; with it unknown, no target is established and nothing
-/// reports.
+/// Level 3 (absent, nothing - brief 3.4, as for `10541`) and the predefined `time` unit at
+/// Level 2 (second unless redefined), whose model carries no `timeUnits` attribute; with it
+/// unknown, no target is established and nothing reports.
 fn check_rate_target(
     walker: &mut Walker<'_>,
     rule: &RateRule,
@@ -1968,7 +2089,7 @@ fn check_rate_target(
     let time = if level_version.level() == 3 {
         facts.time_unit.clone()
     } else {
-        facts.resolver.resolve_unit_string("second")
+        l2_unit(&facts.resolver, "time")
     };
     let Some(time) = time.known() else {
         return;
@@ -2197,8 +2318,9 @@ fn check_event(walker: &mut Walker<'_>, event: &crate::core::Event) {
 /// `10551`: the units of a delay formula against the unit of time, the full units (the suite's
 /// fail documents mismatch in the factor alone). The unit of time is the model's written
 /// `timeUnits` at Level 3 (absent, nothing - brief 3.4); at Level 2 Version 2 the event's own
-/// `timeUnits` attribute (the schema carries it until Version 3), and otherwise the fixed second -
-/// the Level 2 model carries no `timeUnits` attribute at any version.
+/// `timeUnits` attribute (the schema carries it until Version 3), and otherwise the predefined
+/// `time` unit (second unless a unit definition redefines it) - the Level 2 model carries no
+/// `timeUnits` attribute at any version.
 fn check_10551(
     walker: &mut Walker<'_>,
     delay_element: &XmlElement,
@@ -2209,9 +2331,9 @@ fn check_10551(
     let time = match level_version {
         LevelVersion::L2V2 => match event.xml_element().get_attribute("timeUnits") {
             Some(value) => l2_unit(&walker.facts.resolver, &value),
-            None => walker.facts.resolver.resolve_unit_string("second"),
+            None => l2_unit(&walker.facts.resolver, "time"),
         },
-        level if level.level() == 2 => walker.facts.resolver.resolve_unit_string("second"),
+        level if level.level() == 2 => l2_unit(&walker.facts.resolver, "time"),
         _ => walker.facts.time_unit.clone(),
     };
     if let (Some(actual), Some(expected)) = (units.known(), time.known()) {
@@ -2451,6 +2573,9 @@ fn check_10542(facts: &ModelUnits, model: &Model, walker: &mut Walker<'_>) {
 
 #[cfg(test)]
 mod tests {
+    use super::check_formula_units;
+    use crate::cancellation::CancellationCheck;
+    use crate::xml::OptionalXmlChild;
     use crate::Sbml;
 
     /// The rule ids `document` reports, in report order.
@@ -2628,6 +2753,241 @@ mod tests {
         );
     }
 
+    /// A mismatch inside the exponent of a `power` or the radicand of a `root` is reported once:
+    /// the operator reads the unit the walk already computed instead of walking the argument a
+    /// second time.
+    #[test]
+    fn a_mismatch_inside_a_power_or_root_argument_is_reported_once() {
+        let document = |math: &str| {
+            l3(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<listOfParameters>
+                         <parameter id="d" value="1" units="dimensionless" constant="false"/>
+                         <parameter id="p" value="1" units="metre" constant="false"/>
+                         <parameter id="q" value="1" units="litre" constant="false"/>
+                       </listOfParameters>
+                       <listOfRules>
+                         <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">{math}</math></algebraicRule>
+                       </listOfRules>"#
+                ),
+            )
+        };
+        let mismatch = "<apply><plus/><ci> p </ci><ci> q </ci></apply>";
+        let power = document(&format!("<apply><power/><ci> d </ci>{mismatch}</apply>"));
+        assert_eq!(rule_ids(&power), vec!["10501".to_string()]);
+        let root = document(&format!("<apply><root/>{mismatch}</apply>"));
+        assert_eq!(rule_ids(&root), vec!["10501".to_string()]);
+    }
+
+    /// The condition of a piece is walked in every version and whatever its type, so a mismatch
+    /// nested inside a Boolean condition is reported; only the recommendation on the condition
+    /// itself is limited to Level 3 Version 2.
+    #[test]
+    fn a_mismatch_inside_a_piece_condition_is_reported_in_every_version() {
+        for version in ["1", "2"] {
+            let document = l3(
+                version,
+                r#"timeUnits="second""#,
+                r#"<listOfParameters>
+                     <parameter id="a" value="1" units="metre" constant="false"/>
+                     <parameter id="b" value="1" units="litre" constant="false"/>
+                     <parameter id="p" value="1" units="metre" constant="false"/>
+                   </listOfParameters>
+                   <listOfRules>
+                     <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <piecewise>
+                         <piece><ci> p </ci><apply><gt/><apply><plus/><ci> a </ci><ci> b </ci></apply><cn sbml:units="metre" xmlns:sbml="http://www.sbml.org/sbml/level3/version1/core"> 0 </cn></apply></piece>
+                         <otherwise><ci> p </ci></otherwise>
+                       </piecewise>
+                     </math></algebraicRule>
+                   </listOfRules>"#,
+            );
+            assert_eq!(
+                rule_ids(&document),
+                vec!["10501".to_string()],
+                "Level 3 Version {version}"
+            );
+        }
+    }
+
+    /// Arithmetic nesting inside an exponent does not consume the assignment-chain budget: an
+    /// integer exponent nested twenty levels deep is still the integer, which allows any base.
+    #[test]
+    fn a_deeply_nested_exponent_is_still_a_constant() {
+        let mut exponent = r#"<cn type="integer"> 2 </cn>"#.to_string();
+        for _ in 0..20 {
+            exponent = format!(r#"<apply><plus/>{exponent}<cn type="integer"> 0 </cn></apply>"#);
+        }
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            &format!(
+                r#"<listOfParameters><parameter id="p" value="1" units="metre" constant="false"/></listOfParameters>
+                   <listOfRules>
+                     <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <apply><power/><ci> p </ci>{exponent}</apply>
+                     </math></algebraicRule>
+                   </listOfRules>"#
+            ),
+        );
+        assert!(!reports(&document, "10501"), "{:?}", rule_ids(&document));
+    }
+
+    /// A Level 2 parameter that does not write `constant` is constant by the schema default, so
+    /// its value is a constant exponent: `power(metre, n)` with `n` written `value="2"` is the
+    /// integer case, not the non-constant one.
+    #[test]
+    fn a_level_2_parameter_is_constant_by_default() {
+        let document = l2(
+            "4",
+            r#"<listOfParameters>
+                 <parameter id="p" value="1" units="metre" constant="false"/>
+                 <parameter id="n" value="2"/>
+               </listOfParameters>
+               <listOfRules>
+                 <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                   <apply><power/><ci> p </ci><ci> n </ci></apply>
+                 </math></algebraicRule>
+               </listOfRules>"#,
+        );
+        assert!(!reports(&document, "10501"), "{:?}", rule_ids(&document));
+        // The same parameter written non-constant is the non-constant case, which a metre base
+        // breaks.
+        let variable = document.replace(
+            r#"<parameter id="n" value="2"/>"#,
+            r#"<parameter id="n" value="2" constant="false"/>"#,
+        );
+        assert!(reports(&variable, "10501"), "{:?}", rule_ids(&variable));
+    }
+
+    /// An exponent whose exact value overflows the rationals the walk folds - a rational `cn`
+    /// whose terms multiply past `i128` (a huge numerator over a denominator with 38 decimal
+    /// places), or a sum of huge integers - is not a number the walk can establish:
+    /// it is read as a non-constant exponent instead of panicking or wrapping.
+    #[test]
+    fn an_overflowing_exponent_is_not_a_constant() {
+        let huge = "170141183460469231731687303715884105000";
+        let document = |exponent: &str| {
+            l3(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<listOfParameters><parameter id="d" value="1" units="dimensionless" constant="false"/></listOfParameters>
+                       <listOfRules>
+                         <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                           <apply><power/><ci> d </ci>{exponent}</apply>
+                         </math></algebraicRule>
+                       </listOfRules>"#
+                ),
+            )
+        };
+        let rational = document(&format!(
+            r#"<cn type="rational"> {huge} <sep/> 0.{tiny}1 </cn>"#,
+            tiny = "0".repeat(37)
+        ));
+        let sum = document(&format!(
+            r#"<apply><plus/><cn type="integer"> {huge} </cn><cn type="integer"> {huge} </cn></apply>"#
+        ));
+        for document in [rational, sum] {
+            // A dimensionless base allows any exponent, so nothing is reported either way; the
+            // point is that the fold does not overflow.
+            assert!(!reports(&document, "10501"), "{:?}", rule_ids(&document));
+        }
+    }
+
+    /// A chain of function definitions whose bodies each call the next one twice would walk an
+    /// exponential number of bodies; the walk budget bounds it, and past the budget the calls
+    /// are silent.
+    #[test]
+    fn an_exponential_chain_of_calls_is_bounded() {
+        let depth = 40;
+        let mut functions = String::new();
+        for index in 0..depth {
+            functions += &format!(
+                r#"<functionDefinition id="f{index}"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                     <lambda><bvar><ci> x </ci></bvar>
+                     <apply><plus/><apply><ci> f{next} </ci><ci> x </ci></apply><apply><ci> f{next} </ci><ci> x </ci></apply></apply>
+                   </lambda></math></functionDefinition>"#,
+                next = index + 1
+            );
+        }
+        functions += &format!(
+            r#"<functionDefinition id="f{depth}"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <lambda><bvar><ci> x </ci></bvar><ci> x </ci></lambda></math></functionDefinition>"#
+        );
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            &format!(
+                r#"<listOfFunctionDefinitions>{functions}</listOfFunctionDefinitions>
+                   <listOfParameters><parameter id="p" value="1" units="metre" constant="false"/></listOfParameters>
+                   <listOfRules>
+                     <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <apply><ci> f0 </ci><ci> p </ci></apply>
+                     </math></algebraicRule>
+                   </listOfRules>"#
+            ),
+        );
+        assert!(
+            !reports(&document, "10501"),
+            "the bounded walk is silent: {:?}",
+            rule_ids(&document)
+        );
+    }
+
+    /// The function-body walk ticks the cancellation check: a trigger that fires after the
+    /// phase's first consultation is seen inside the one formula whose calls drive the body-walk
+    /// budget, not only once the whole phase is done.
+    #[test]
+    fn a_cancellation_is_seen_inside_a_chain_of_calls() {
+        let depth = 20;
+        let mut functions = String::new();
+        for index in 0..depth {
+            functions += &format!(
+                r#"<functionDefinition id="f{index}"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                     <lambda><bvar><ci> x </ci></bvar>
+                     <apply><plus/><apply><ci> f{next} </ci><ci> x </ci></apply><apply><ci> f{next} </ci><ci> x </ci></apply></apply>
+                   </lambda></math></functionDefinition>"#,
+                next = index + 1
+            );
+        }
+        functions += &format!(
+            r#"<functionDefinition id="f{depth}"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <lambda><bvar><ci> x </ci></bvar><ci> x </ci></lambda></math></functionDefinition>"#
+        );
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            &format!(
+                r#"<listOfFunctionDefinitions>{functions}</listOfFunctionDefinitions>
+                   <listOfParameters><parameter id="p" value="1" units="metre" constant="false"/></listOfParameters>
+                   <listOfRules>
+                     <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <apply><ci> f0 </ci><ci> p </ci></apply>
+                     </math></algebraicRule>
+                   </listOfRules>"#
+            ),
+        );
+        let sbml = Sbml::read_str(&document).expect("the test document is well-formed XML");
+        let model = sbml.model().get().expect("the document has a model");
+        let trigger = cancel_this::CancelAtomic::new();
+        let fire = trigger.clone();
+        let result = cancel_this::on_atomic(trigger, || {
+            let mut check = CancellationCheck::new();
+            // The first step consults the (unfired) trigger; the next consultation is a full
+            // interval later, well inside the million body walks the chain asks for.
+            check.tick().expect("the trigger has not fired yet");
+            fire.cancel();
+            check_formula_units(&model, &mut Vec::new(), &mut check)
+        });
+        assert!(
+            matches!(result, Err(crate::SbmlError::Cancelled(_))),
+            "the chain of calls must see the cancellation: {result:?}"
+        );
+    }
+
     /// `power`: an integer exponent allows any base, a decimal exponent stays silent, and a
     /// rational whose root is not derivable reports - the three cases the module documentation
     /// names, pinned by the oracle experiments `q13`, `q14c` and `q14b`.
@@ -2661,6 +3021,45 @@ mod tests {
         );
         let rational = document(r#"<cn type="rational"> 1 <sep/> 2 </cn>"#);
         assert_eq!(rule_ids(&rational), vec!["10501".to_string()]);
+    }
+
+    /// The base of a `log` is one of its arguments, so a dimensional base reports, and a
+    /// mismatch nested inside a `logbase` or a `degree` is reported like one anywhere else.
+    #[test]
+    fn the_log_base_and_root_degree_are_walked() {
+        let document = |math: &str| {
+            l3(
+                "2",
+                "",
+                &format!(
+                    r#"<listOfParameters>
+                         <parameter id="d" value="1" units="dimensionless" constant="true"/>
+                         <parameter id="m" value="1" units="metre" constant="true"/>
+                         <parameter id="l" value="1" units="litre" constant="true"/>
+                         <parameter id="x" value="1" constant="false"/>
+                       </listOfParameters>
+                       <listOfRules><assignmentRule variable="x"><math xmlns="http://www.w3.org/1998/Math/MathML">{math}</math></assignmentRule></listOfRules>"#
+                ),
+            )
+        };
+        let dimensional_base =
+            document("<apply><log/><logbase><ci> m </ci></logbase><ci> d </ci></apply>");
+        assert_eq!(rule_ids(&dimensional_base), vec!["10501".to_string()]);
+        let mismatch_in_base = document(
+            "<apply><log/><logbase><apply><plus/><ci> m </ci><ci> l </ci></apply></logbase><ci> d </ci></apply>",
+        );
+        assert_eq!(rule_ids(&mismatch_in_base), vec!["10501".to_string()]);
+        let mismatch_in_degree = document(
+            "<apply><root/><degree><apply><plus/><ci> m </ci><ci> l </ci></apply></degree><ci> d </ci></apply>",
+        );
+        assert_eq!(rule_ids(&mismatch_in_degree), vec!["10501".to_string()]);
+        let dimensionless_base =
+            document("<apply><log/><logbase><ci> d </ci></logbase><ci> d </ci></apply>");
+        assert!(
+            rule_ids(&dimensionless_base).is_empty(),
+            "{:?}",
+            rule_ids(&dimensionless_base)
+        );
     }
 
     /// `root`: a degree that is not a number falls to case (3) - a dimensional radicand reports,
@@ -2896,6 +3295,25 @@ mod tests {
             "the declared units themselves report nothing: {:?}",
             rule_ids(&passing)
         );
+    }
+
+    /// A relational compares the units of its arguments, but its own result is a Boolean: a
+    /// `gt` over two litres multiplied by an ampere gives an ampere, not a litre times an ampere.
+    #[test]
+    fn a_relational_result_is_dimensionless() {
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            r#"<listOfParameters>
+                 <parameter id="x" value="1" units="ampere" constant="false"/>
+                 <parameter id="y" value="1" units="ampere" constant="false"/>
+                 <parameter id="q" value="1" units="litre" constant="false"/>
+               </listOfParameters>
+               <listOfRules><assignmentRule variable="x"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <apply><times/><apply><gt/><ci> q </ci><ci> q </ci></apply><ci> y </ci></apply>
+               </math></assignmentRule></listOfRules>"#,
+        );
+        assert!(rule_ids(&document).is_empty(), "{:?}", rule_ids(&document));
     }
 
     /// `10514`: an assignment rule over a species reference must be dimensionless - the
@@ -3585,7 +4003,7 @@ mod tests {
         );
     }
 
-    /// The Level 2 delay compares the full units against the fixed second: minutes (factor 60)
+    /// The Level 2 delay compares the full units against the predefined second: minutes (factor 60)
     /// reports where seconds report nothing (the suite's Level 2 fail documents pin the factor).
     #[test]
     fn the_level_2_delay_compares_the_full_units() {
@@ -3614,8 +4032,8 @@ mod tests {
     }
 
     /// The Level 2 event assignment over a species reads its quantity: the substance over the
-    /// compartment's size (the Level 2 species has no `hasOnlySubstanceUnits`, so it reads as a
-    /// concentration), and the default `substance` is mole.
+    /// compartment's size (`hasOnlySubstanceUnits` defaults to false, a concentration), and the
+    /// default `substance` is mole.
     #[test]
     fn the_level_2_event_assignment_reads_the_species_quantity() {
         let document = |num: &str| {
@@ -3639,6 +4057,166 @@ mod tests {
             !reports(&passing, "10562"),
             "mole per litre is the quantity: {:?}",
             rule_ids(&passing)
+        );
+    }
+
+    /// A Level 2 species written `hasOnlySubstanceUnits="true"` has its substance as its quantity:
+    /// an event assignment of moles to it reports nothing, and one of moles per litre reports.
+    #[test]
+    fn the_level_2_substance_only_species_reads_its_substance() {
+        let document = |math: &str| {
+            event_l2(
+                "4",
+                &format!(
+                    r#"<listOfEventAssignments><eventAssignment variable="s1"><math xmlns="http://www.w3.org/1998/Math/MathML">{math}</math></eventAssignment></listOfEventAssignments>"#
+                ),
+                r#"<parameter id="p" value="1" units="mole"/>
+                   <parameter id="litre" value="1" units="litre"/>"#,
+            )
+            .replace(
+                r#"substanceUnits="mole"/>"#,
+                r#"substanceUnits="mole" hasOnlySubstanceUnits="true"/>"#,
+            )
+        };
+        let passing = document("<ci> p </ci>");
+        assert!(
+            !reports(&passing, "10562"),
+            "moles are the quantity of a substance-only species: {:?}",
+            rule_ids(&passing)
+        );
+        let breaking = document("<apply><divide/><ci> p </ci><ci> litre </ci></apply>");
+        assert!(
+            reports(&breaking, "10562"),
+            "moles per litre are not the quantity of a substance-only species: {:?}",
+            rule_ids(&breaking)
+        );
+    }
+
+    /// A Level 2 model may redefine the predefined `time` unit: the delay and the rate rule are
+    /// then compared against that definition (here minutes), not against the second.
+    #[test]
+    fn the_level_2_time_unit_follows_its_redefinition() {
+        let minutes = r#"<listOfUnitDefinitions><unitDefinition id="time"><listOfUnits><unit kind="second" exponent="1" scale="0" multiplier="60"/></listOfUnits></unitDefinition></listOfUnitDefinitions><listOfCompartments>"#;
+        let with_delay = |delay_units: &str| {
+            event_l2(
+                "4",
+                r#"<delay><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></delay>
+                   <listOfEventAssignments><eventAssignment variable="q"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> q </ci></math></eventAssignment></listOfEventAssignments>"#,
+                &format!(r#"<parameter id="p" value="1" units="{delay_units}"/>"#),
+            )
+            .replace("<listOfCompartments>", minutes)
+        };
+        let passing = with_delay("time");
+        assert!(
+            !reports(&passing, "10551"),
+            "a delay in the redefined time unit reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+        let breaking = with_delay("second");
+        assert!(
+            reports(&breaking, "10551"),
+            "a delay in seconds is not the redefined minute: {:?}",
+            rule_ids(&breaking)
+        );
+
+        let rate = |time_units: &str| {
+            l2(
+                "4",
+                &format!(
+                    r#"<listOfCompartments><compartment id="c" units="litre" constant="false"/></listOfCompartments>
+                       <listOfParameters>
+                         <parameter id="v" value="1" units="litre"/>
+                         <parameter id="t" value="1" units="{time_units}"/>
+                       </listOfParameters>
+                       <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> v </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#
+                ),
+            )
+            .replace("<listOfCompartments>", minutes)
+        };
+        let passing = rate("time");
+        assert!(
+            !reports(&passing, "10531"),
+            "litre per redefined time unit reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// A malformed compartment `units` establishes no size: the walk does not fall back to the
+    /// `spatialDimensions` default (Level 2) or the model attribute (Level 3), so a rate rule over
+    /// the compartment reports nothing under `10531`.
+    #[test]
+    fn a_malformed_compartment_unit_establishes_no_size() {
+        let rule = r#"<listOfParameters>
+                        <parameter id="v" value="1" units="litre" constant="false"/>
+                        <parameter id="t" value="1" units="second" constant="true"/>
+                      </listOfParameters>
+                      <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> v </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#;
+        let level_2 = l2(
+            "4",
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="1bad" spatialDimensions="1" constant="false"/></listOfCompartments>{rule}"#
+            ),
+        );
+        assert!(
+            !reports(&level_2, "10531"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_2)
+        );
+        let level_3 = l3(
+            "2",
+            r#"timeUnits="second" lengthUnits="metre""#,
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="1bad" spatialDimensions="1" constant="false"/></listOfCompartments>{rule}"#
+            ),
+        );
+        assert!(
+            !reports(&level_3, "10531"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_3)
+        );
+    }
+
+    /// A malformed species `substanceUnits` establishes no quantity: the walk does not fall back
+    /// to the default `substance` (Level 2) or the model's `substanceUnits` (Level 3).
+    #[test]
+    fn a_malformed_species_unit_establishes_no_quantity() {
+        let assignment = r#"<listOfEventAssignments><eventAssignment variable="s1"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></eventAssignment></listOfEventAssignments>"#;
+        let level_2 = event_l2(
+            "4",
+            assignment,
+            r#"<parameter id="p" value="1" units="ampere"/>"#,
+        )
+        .replace(r#"substanceUnits="mole""#, r#"substanceUnits="1bad""#);
+        assert!(
+            !reports(&level_2, "10562"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_2)
+        );
+        let level_3 = l3(
+            "2",
+            r#"timeUnits="second" substanceUnits="mole""#,
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="litre" spatialDimensions="3" constant="true" size="1"/></listOfCompartments>
+                   <listOfSpecies><species id="s1" compartment="c" substanceUnits="1bad" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false" initialAmount="1"/></listOfSpecies>
+                   <listOfParameters>
+                     <parameter id="dummy_p_1" value="1" units="dimensionless" constant="true"/>
+                     <parameter id="p" value="1" units="ampere" constant="true"/>
+                   </listOfParameters>
+                   <listOfEvents><event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><ci> dummy_p_1 </ci><ci> dummy_p_1 </ci></apply></math></trigger>
+                     {assignment}
+                   </event></listOfEvents>"#
+            ),
+        );
+        assert!(
+            !reports(&level_3, "10562"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_3)
+        );
+        let control = level_3.replace(r#"substanceUnits="1bad""#, r#"substanceUnits="mole""#);
+        assert!(
+            reports(&control, "10562"),
+            "the same assignment over a mole species reports: {:?}",
+            rule_ids(&control)
         );
     }
 
