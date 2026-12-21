@@ -215,8 +215,11 @@ impl UnitDefinition {
                             && (exponent - required).abs() <= EXPONENT_ABSOLUTE_TOLERANCE
                     })
                 } else {
-                    // Nothing contributes: the `dimensionless` unit stands alone (or not).
-                    version == LevelVersion::L2V1 || units.len() != 1
+                    // Nothing contributes: only a single `dimensionless` unit stands alone (a
+                    // lone unit of exponent 0 of another kind is not the admitted shape).
+                    version == LevelVersion::L2V1
+                        || units.len() != 1
+                        || units[0].0 != "dimensionless"
                 };
                 if violation {
                     let message = format!(
@@ -482,6 +485,31 @@ mod tests {
                     "version {version}: {role} = {passing} is the admitted shape"
                 );
             }
+        }
+    }
+
+    /// ### Rules 20402 to 20405, a lone non-contributing unit
+    /// A single unit that contributes nothing (exponent 0) passes only when it is `dimensionless`:
+    /// a lone `metre` of exponent 0 is not the admitted shape of `length`.
+    #[test]
+    fn a_lone_zero_exponent_unit_is_not_the_dimensionless_shape() {
+        for version in ["2", "3", "4", "5"] {
+            let zero = l2_document_with_unit_definition(
+                version,
+                r#"<unitDefinition id="length"><listOfUnits><unit kind="metre" exponent="0"/></listOfUnits></unitDefinition>"#,
+            );
+            assert!(
+                spec_rules_of(&zero).contains("20403"),
+                "version {version}: metre^0 alone is not the dimensionless shape"
+            );
+            let dimensionless = l2_document_with_unit_definition(
+                version,
+                r#"<unitDefinition id="length"><listOfUnits><unit kind="dimensionless" exponent="0"/></listOfUnits></unitDefinition>"#,
+            );
+            assert!(
+                !spec_rules_of(&dimensionless).contains("20403"),
+                "version {version}: a lone dimensionless unit is admitted"
+            );
         }
     }
 
