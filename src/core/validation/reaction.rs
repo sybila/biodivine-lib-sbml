@@ -248,18 +248,27 @@ impl KineticLaw {
     ///
     /// The list is the container element, not a typed list: Level 2 states the local parameters of
     /// a kinetic law as `<parameter>` children of `<listOfParameters>`, a shape no typed wrapper
-    /// of the crate carries, and the rule applies to both names alike.
+    /// of the crate carries, and the rule applies to the item name of each container.
     pub(crate) fn apply_rule_10303(
         list_of_local_parameters: &XmlElement,
         issues: &mut Vec<SbmlIssue>,
     ) {
         let mut identifiers: HashSet<SId> = HashSet::new();
         let list_name = list_of_local_parameters.tag_name();
+        // Each container holds its own item name: `parameter` in the Level 2 `listOfParameters`,
+        // `localParameter` in the Level 3 `listOfLocalParameters`. A child of the other name is
+        // an element the content model does not permit, which the type check reports; reading it
+        // as a local parameter would report it a second time (brief 3.5).
+        let item_name = if list_name == "listOfParameters" {
+            "parameter"
+        } else {
+            "localParameter"
+        };
 
         for local_parameter in list_of_local_parameters
             .child_elements()
             .into_iter()
-            .filter(|child| child.tag_name() == "localParameter" || child.tag_name() == "parameter")
+            .filter(|child| child.tag_name() == item_name)
         {
             // A missing or unparsable `id` is reported by the type check of the element itself, so
             // the aggregation skips it instead of reading it as a required value.
@@ -331,6 +340,31 @@ mod tests {
       <reaction id="r" reversible="true" fast="false">{content}</reaction>
     </listOfReactions>"#
         )
+    }
+
+    /// Rule 10303 reads the item name of its container: two `localParameter`s sharing an id in
+    /// a `listOfLocalParameters` report, while two `parameter` children there - elements the
+    /// content model does not permit, which the type check reports - do not report again.
+    #[test]
+    fn the_local_parameter_check_reads_its_container_item_name() {
+        let kinetic_law = |item: &str| {
+            reaction(&format!(
+                r#"<listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants>
+                   <kineticLaw><math xmlns="{MATH}"><cn>1</cn></math>
+                     <listOfLocalParameters><{item} id="p" value="1"/><{item} id="p" value="2"/></listOfLocalParameters>
+                   </kineticLaw>"#
+            ))
+        };
+        let duplicated = rules_of(&document("1", &kinetic_law("localParameter")));
+        assert!(
+            duplicated.contains("10303"),
+            "two local parameters share an id: {duplicated:?}"
+        );
+        let misplaced = rules_of(&document("1", &kinetic_law("parameter")));
+        assert!(
+            !misplaced.contains("10303"),
+            "a `parameter` is not an item of `listOfLocalParameters`: {misplaced:?}"
+        );
     }
 
     /// Rule 21101: a reaction of neither reactants nor products is the fault, a modifier-only
