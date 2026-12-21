@@ -833,11 +833,11 @@ fn check_pair_units(
         return;
     }
     let message = format!(
-        "The units of this <{}>, multiplied by the units of any conversion factor, do not equal \
-         the units of the <{}> it replaces: one unit of the replaced element should equal one \
-         unit of the replacement. (Rule comp-10501.)",
-        pair.replacement.tag_name(),
-        pair.replaced.tag_name()
+        "The units of the <{}> this <{}> replaces, multiplied by the units of any conversion \
+         factor, do not equal the units of the replacement: one unit of the replaced element \
+         should equal one unit of the replacement. (Rule comp-10501.)",
+        pair.replaced.tag_name(),
+        pair.replacement.tag_name()
     );
     issues.push(SbmlIssue::new("comp-10501", &pair.replacement, message));
 }
