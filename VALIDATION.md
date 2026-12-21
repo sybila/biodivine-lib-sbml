@@ -64,12 +64,12 @@ helpers of `test_support`. The user-facing `Sbml::validate` and `Sbml::validate_
 the corpus reports are identical under the two profiles today, and a rule that joins the table
 with one of those ids must be compared by a tool that asks for the complete profile. The seven are
 adjudicated `#` lines in the comparison file (20511, 20512, 20513, 20518, 20616, 20702, 21174):
-the specification states them unconditionally and a working spec-faithful check exists, but the
-reference implementation suppresses them on core errors and duplicates them per submodel
-instantiation, so a spec-faithful check cannot agree with the suite's expectations; the reason is
-recorded in the module documentation of `crate::validation` ("Recorded rules that are not emitted:
-the undeclared-unit family") and the check is preserved outside the tree for a possible future
-maintainer decision.
+the specification states them unconditionally and a check that follows the text is
+straightforward, but the reference implementation suppresses them on core errors and duplicates
+them per submodel instantiation, so such a check cannot agree with the suite's expectations; the
+reason is recorded in the module documentation of `crate::validation` ("Recorded rules that are not
+emitted: the undeclared-unit family"), and whether to emit them anyway is tracked in
+[issue #115](https://github.com/sybila/biodivine-lib-sbml/issues/115).
 
 Two more ids are adjudicated `#` lines because no check can be written for them: `10803` (a Notes
 object must not contain an XML DOCTYPE declaration) and `21005` (the same for a Constraint's
@@ -149,7 +149,7 @@ in `examples/test_suite_syntactic/known_differences.rs`, so each reason is writt
 
 | number | value | command |
 | --- | --- | --- |
-| `KnownDifference` entries | **433** (321 `Reported`, 112 `Missed`), recorded as **130** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test_suite_syntactic/known_differences.rs`) |
+| `KnownDifference` entries | **431** (319 `Reported`, 112 `Missed`), recorded as **130** groups of (rule, direction, reason) | `python3 -c "import sys; sys.path.insert(0, 'scripts'); import corpus; print(len(corpus.known_differences()))"` (the split: the same command with `collections.Counter(d for _, _, d in corpus.known_differences())`; the groups: `grep -c 'KnownDifferenceGroup {' examples/test_suite_syntactic/known_differences.rs`) |
 
 Adding or removing a known difference requires bumping `KNOWN_DIFFERENCE_DOCUMENTS` in
 `scripts/corpus.py` in the same commit, so a shape change fails loudly instead of dropping a

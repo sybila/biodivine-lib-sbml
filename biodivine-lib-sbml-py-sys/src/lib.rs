@@ -66,6 +66,7 @@
 #![deny(rustdoc::broken_intra_doc_links, rustdoc::private_intra_doc_links)]
 
 mod document;
+mod editing;
 mod element;
 mod error;
 mod extra;
@@ -134,6 +135,7 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     // The names of the MathML enumerations belong to the classes the line above adds.
     generated::math_names::register(module)?;
     extra::register(module)?;
+    editing::register(module)?;
 
     // `__all__` is derived from the module itself, after every registration, so a name added to
     // the module cannot be forgotten here. The dunders are private by convention, and

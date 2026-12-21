@@ -9,15 +9,17 @@
 //! `20233`), the `units` attribute of a [`Compartment`] read against its
 //! `spatialDimensions` (rules `20507` to `20509`), and the `substanceUnits` attribute of a
 //! [`Species`] (rule `20608`). Every one of them is a statement about a
-//! *declared* unit - a unit string or a [`UnitDefinition`](crate::core::UnitDefinition)(crate::core::UnitDefinition) identifier
+//! *declared* unit - a unit string or a [`UnitDefinition`](crate::core::UnitDefinition) identifier
 //! - and none of them compares two formulas, which is what the `105xx` family of W7.3/W7.4 does.
 //!
 //! The checks run as the `declared-units` phase of a validation call, once per model and per model
 //! definition, with one [`UnitResolver`] per model (task brief 3.3). They report nothing when the
-//! value they are given cannot be established (brief 3.4): a dangling unit reference is rule
-//! `10313`'s report, a `kind` the document's version does not admit is rule `20410`'s, a malformed
-//! attribute value is the type check's, and an empty `listOfUnits` in Level 3 Version 1 is rule
-//! `20413`'s - this module stays silent on all of those shapes (brief 3.5).
+//! value they are given cannot be established (brief 3.4): a `kind` the document's version does not
+//! admit is rule `20410`'s report, a malformed attribute value is the type check's, and an empty
+//! `listOfUnits` in Level 3 Version 1 is rule `20413`'s - this module stays silent on all of those
+//! shapes (brief 3.5). A dangling unit reference is rule `10313`'s report at Level 3, where this
+//! module stays silent on it too; at Level 2 the rule itself reports it, because the Level 2 texts
+//! state the admitted values closed (the Level 2 paragraph below).
 //!
 //! One further rule of the unit family lives in this module: `20412`, the removed predefined unit
 //! `Celsius` (Level 2 Version 2 alone). It is a statement about the *names* a unit-bearing
@@ -73,10 +75,12 @@
 //! empty-definition documents - `20217-fail-01-05`, `20219-fail-01-05`, `20220-fail-01-05`, all
 //! Level 3 Version 2 - expect `20217`, `20219` and `20220` to report it: a definition that defines
 //! no unit is "based on" nothing, and `20413` does not exist in Version 2 to report the shape.
-//! `20507` and `20508` report it too (the reference implementation does; no suite document), while
-//! `20218`, `20221`, `20233`, `20509` and `20608` stay silent on it (the reference implementation
+//! In Level 3 Version 2, `20507` and `20508` report it too (the reference implementation does; no
+//! suite document), while `20218`, `20221`, `20233`, `20509` and `20608` stay silent on it (the reference implementation
 //! resolves the empty definition to `dimensionless`, which every one of those rules admits in some
-//! form). The asymmetry is the reference implementation's, the suite's documents pin the three
+//! form). In Level 3 Version 1, where `20413` reports the shape, and in Level 2, where the
+//! dimension check admits the `dimensionless` the empty product resolves to, none of the ten rules
+//! reports an empty definition. The asymmetry is the reference implementation's, the suite's documents pin the three
 //! reporting rules, and the text says nothing about empty definitions; this module mirrors it and
 //! names every rule's verdict in the [`DeclaredUnitRule`] table.
 //!
@@ -377,12 +381,20 @@ pub(crate) fn check_declared_units(
     if applies_to_level(level_version) {
         if let Some(compartments) = model.compartments().get() {
             for compartment in compartments.iter() {
-                check_compartment(&resolver, element, &compartment, level_version, issues);
+                check.tick()?;
+                check_compartment(
+                    &resolver,
+                    compartment.xml_element(),
+                    &compartment,
+                    level_version,
+                    issues,
+                );
             }
         }
         if let Some(species) = model.species().get() {
             for s in species.iter() {
-                check_species(&resolver, element, &s, level_version, issues);
+                check.tick()?;
+                check_species(&resolver, s.xml_element(), &s, level_version, issues);
             }
         }
     }
@@ -534,7 +546,8 @@ fn check_model_attribute(
             "areaUnits" => issues.push(SbmlIssue::new("20219", element, &message)),
             "lengthUnits" => issues.push(SbmlIssue::new("20220", element, &message)),
             "extentUnits" => issues.push(SbmlIssue::new("20221", element, &message)),
-            _ => issues.push(SbmlIssue::new("20233", element, &message)),
+            "substanceUnits" => issues.push(SbmlIssue::new("20233", element, &message)),
+            other => unreachable!("no declared-unit rule states the model attribute '{other}'"),
         };
     }
 }
@@ -625,8 +638,9 @@ fn check_species(
     }
 }
 
-/// The Level 2 versions whose texts state `20507` to `20509` and `20608` (Version 2 on: the
-/// Version 1 text is absent from the coverage matrix, and W9 owns the Version 1 documents).
+/// The Level 2 versions whose texts state `20507` to `20509` and `20608`: every one of them,
+/// Version 1 included - its prose states the requirements without the rule numbers, and the
+/// suite's Version 1 documents pin the reports (the module documentation gives the reading).
 fn level_version_matches_l2(level_version: LevelVersion) -> bool {
     matches!(
         level_version,
@@ -641,7 +655,7 @@ fn level_version_matches_l2(level_version: LevelVersion) -> bool {
 /// The Level 3 check: the admitted kinds (the module documentation states the evidence).
 ///
 /// A bare value that is a predefined token the version admits must be one of the rule's bare
-/// tokens; any other value names a [`UnitDefinition`](crate::core::UnitDefinition)(crate::core::UnitDefinition), whose every
+/// tokens; any other value names a [`UnitDefinition`](crate::core::UnitDefinition), whose every
 /// `<unit>` must carry an admitted `kind`. A token the version does not admit, an identifier that
 /// names no definition, and a `kind` the structural layer reports are `Unknown` (briefs 3.4/3.5).
 fn l3_verdict(
@@ -667,14 +681,18 @@ fn l3_verdict(
         None => empty_definition_verdict(rule, level_version),
         Some(list) if list.iter().next().is_none() => empty_definition_verdict(rule, level_version),
         Some(list) => {
+            // A unit the check cannot establish anywhere in the definition makes the whole
+            // definition unknown, whatever the order of its units: the verdict reads every unit
+            // before it reports.
+            let mut verdict = Verdict::Compliant;
             for unit in list.iter() {
                 match verdict_of_unit(resolver, &unit, rule) {
-                    Verdict::Violation => return Verdict::Violation,
                     Verdict::Unknown => return Verdict::Unknown,
+                    Verdict::Violation => verdict = Verdict::Violation,
                     Verdict::Compliant => {}
                 }
             }
-            Verdict::Compliant
+            verdict
         }
     }
 }
@@ -727,9 +745,18 @@ fn l2_verdict(resolver: &UnitResolver, value: &str, rule: &DeclaredUnitRule) -> 
     // stays silent on it (brief 3.5): the suite's `10313-fail-01-02-sev2-l2v5` expects `10313`
     // alone on a dangling `substanceUnits`, and no Level 2 document of these rules expects a
     // report on a value that names no definition.
+    // A model definition of a role identifier's name redefines the role (Table `tab:predefined`),
+    // so the role's default unit stands only where no definition carries the name - the reading
+    // `l2_unit` of `formula_units` gives the same values.
+    let redefined = SId::try_from(value)
+        .ok()
+        .is_some_and(|sid| resolver.definition(&sid).is_some());
     let resolved = if resolver.admits_token(value) {
         resolver.resolve_unit_string(value)
-    } else if let Some(canonical) = l2_role_identifier_unit(resolver, value) {
+    } else if let Some(canonical) = (!redefined)
+        .then(|| l2_role_identifier_unit(resolver, value))
+        .flatten()
+    {
         ResolvedUnit::Known(canonical)
     } else {
         let Ok(sid) = SId::try_from(value) else {
@@ -1150,6 +1177,34 @@ mod tests {
         );
     }
 
+    /// The compartment and species reports sit on the offending element, not on the model, so a
+    /// reader of the issue can find which compartment or species it is about.
+    #[test]
+    fn the_compartment_and_species_reports_sit_on_their_element() {
+        let locations = |document: &str, id: &str| -> Vec<String> {
+            Sbml::read_str(document)
+                .expect("the test document is well-formed XML")
+                .validate()
+                .expect("validation runs")
+                .iter()
+                .filter(|issue| issue.rule() == id)
+                .map(|issue| issue.location())
+                .collect()
+        };
+        let compartment = l3_with_compartment("2", &compartment("1", "litre"), "");
+        let found = locations(&compartment, "20507");
+        assert!(
+            found.len() == 1 && found[0].ends_with("> compartment \"c\""),
+            "{found:?}"
+        );
+        let species = l3_with_species("2", Some("t"), "", &ud("t", &unit("second", "1")));
+        let found = locations(&species, "20608");
+        assert!(
+            found.len() == 1 && found[0].contains("> species "),
+            "{found:?}"
+        );
+    }
+
     /// The compartment rules read the written `spatialDimensions`: an absent or foreign value
     /// makes them silent, a written `3.0` reads as `3`.
     #[test]
@@ -1352,6 +1407,8 @@ mod tests {
             ("t-mole2", true),
             ("t-mole1", false),
             ("substance", false),
+            // `avogadro` is a Level 3 token: a Level 2 document has no such unit, so the value
+            // names nothing, like `no_such_ud` below (the Level 2 text does not list it).
             ("avogadro", true),
             ("t-gram2", true),
             ("t-item2", true),
@@ -1413,6 +1470,29 @@ mod tests {
         );
     }
 
+    /// A model definition of a role identifier's name redefines the role: a one-dimensional
+    /// compartment in `volume` reports when `volume` keeps its default cubic metre, and reports
+    /// nothing when the model redefines `volume` as dimensionless.
+    #[test]
+    fn a_redefined_role_identifier_takes_the_definition() {
+        let default = l2_with_compartment("3", &compartment("1", "volume"), "");
+        assert!(
+            reports(&default, "20507"),
+            "the default volume is not a length: {:?}",
+            rule_ids(&default)
+        );
+        let redefined = l2_with_compartment(
+            "3",
+            &compartment("1", "volume"),
+            &ud("volume", &unit("dimensionless", "1")),
+        );
+        assert!(
+            !reports(&redefined, "20507"),
+            "the redefined volume is dimensionless: {:?}",
+            rule_ids(&redefined)
+        );
+    }
+
     /// The fault shapes the structural layer owns: a malformed attribute value (the type check
     /// reports it under 20416 and its family) and a `kind` that names a definition identifier
     /// (the cycle shape the non-hierarchical rule forbids; 20410 reports it). These checks stay
@@ -1444,6 +1524,19 @@ mod tests {
             "the kind cycle is 20410's report: {:?}",
             rule_ids(&cycle)
         );
+        // A definition that mixes a rejected kind (`hertz`) with a kind the version does not
+        // admit (`minute`) is unknown whatever the order of its units.
+        for units in [
+            unit("hertz", "1") + &unit("minute", "1"),
+            unit("minute", "1") + &unit("hertz", "1"),
+        ] {
+            let mixed = l3("2", r#"timeUnits="t""#, &udefs(&ud("t", &units)));
+            assert!(
+                !reports(&mixed, "20217"),
+                "an unadmitted kind anywhere makes the definition unknown: {:?}",
+                rule_ids(&mixed)
+            );
+        }
     }
 
     /// The `declared-units` phase does no work when the profile excludes all ten rules, and runs

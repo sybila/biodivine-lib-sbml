@@ -22,11 +22,13 @@
 //!     the report filter asks [`includes_id`](crate::ValidationProfile::includes_id) of the issue's
 //!     category, which for a Level 2 issue is the category the table states, so a profile that
 //!     leaves a category out filters the Level 2 issues of that category exactly as it filters
-//!     the Level 3 ones. One contract limits this: the work-skipping of
-//!     [`enabled_for`](crate::ValidationProfile::enabled_for) reads the *descriptor's* category, with no
-//!     document to read a version from, so a profile that excludes the category the row carries
-//!     never runs the analysis - the exception cannot bring a skipped analysis back (the test in
-//!     `src/validation/profile.rs` pins both halves).
+//!     the Level 3 ones. The work-skipping of
+//!     [`enabled_for`](crate::ValidationProfile::enabled_for) decides before any document version
+//!     is read, so it runs an analysis when the profile keeps the row's category *or* any category
+//!     this table states for one of its rules: a profile that keeps the Validation category runs
+//!     the declared-unit analysis, whose Level 2 issues carry that category, and the report filter
+//!     then drops the Level 3 issues it does not keep (the test in `src/validation/profile.rs`
+//!     pins both halves).
 //!
 //! The table states no Level 3 rows: the Level 3 values are the rows' own values, and a test pins
 //! that no row applies at Level 3, so the Level 3 report cannot move through it. The values are
@@ -148,10 +150,11 @@ pub(crate) static SEVERITY_EXCEPTIONS: &[SeverityException] = &[
     // The unit-consistency family (`105xx`): validation rules of the Level 2 appendices, Errors
     // of Level 2 Versions 2 and 3, Warnings from Version 4 on (the rows carry the Level 3
     // values: Consistency, Warning). `10561` to `10563` state no Version 2 text, so their
-    // exceptions start at Version 3, as their checks do. The Level 2 Version 1 documents of the
-    // family stay silent: no Version 1 text states any of these rules (the checks gate to
-    // Version 2 and later), and the suite's Version 1 expectations of them are known
-    // differences rather than exceptions.
+    // exceptions start at Version 3, as their checks do. The checks run at Level 2 Version 1
+    // too (its prose states the unit requirements without the rule numbers): the rules whose
+    // suite Version 1 documents expect an Error carry a Version 1 row (`L2_V1_TO_V3`), and the
+    // rest need none - `10501`'s Version 1 documents expect the Warning its row carries, and
+    // `10521` to `10523` cannot fire there, because Version 1 has no initial assignments.
     SeverityException::severity("10501", L2_V2_V3, SbmlIssueSeverity::Error),
     SeverityException::category("10501", L2_ALL, RuleCategory::Validation),
     SeverityException::severity("10511", L2_V1_TO_V3, SbmlIssueSeverity::Error),
@@ -269,6 +272,17 @@ const L2_V4_PLUS: &[LevelVersion] = &[LevelVersion::L2V4, LevelVersion::L2V5];
 ///
 /// Returns `None` when no row matches, which is the answer for every Level 3 document and for
 /// every rule the table does not name.
+/// The categories the table states for `id` at any level and version: the categories an issue of
+/// the rule can carry beyond the one of its row. The work-skipping of
+/// [`enabled_for`](crate::ValidationProfile::enabled_for) asks this, so that a profile that keeps
+/// one of them runs the analysis that may report it.
+pub(crate) fn exception_categories(id: &str) -> impl Iterator<Item = RuleCategory> + '_ {
+    SEVERITY_EXCEPTIONS
+        .iter()
+        .filter(move |exception| exception.rule == id)
+        .filter_map(|exception| exception.category)
+}
+
 pub(crate) fn exceptions_for(
     id: &str,
     level_version: LevelVersion,

@@ -35,7 +35,7 @@ maps these concepts to Rust types.
 
 ```toml
 [dependencies]
-biodivine-lib-sbml = "0.2.1"
+biodivine-lib-sbml = "0.3.1"
 ```
 
 ### Validate and repair a model

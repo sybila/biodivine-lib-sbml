@@ -59,17 +59,18 @@ fn apply_rule_20806(assignment: &InitialAssignment, issues: &mut Vec<SbmlIssue>)
     if version != LevelVersion::L2V5 {
         return;
     }
-    let Some(model) = crate::core::Model::for_child_element(assignment.xml_element()) else {
-        return;
-    };
-    let zero = crate::core::validation::compartment::zero_dimensional_compartment_ids(&model);
-    if zero.is_empty() {
+    if crate::core::Model::for_child_element(assignment.xml_element()).is_none() {
         return;
     }
     let Ok(Some(symbol)) = XmlProperty::get_checked(&assignment.symbol()) else {
         return;
     };
-    if zero.contains(symbol.as_str()) {
+    let zero = crate::validation::with_model_index_of(assignment.xml_element(), |index| {
+        index
+            .zero_dimensional_compartments()
+            .contains(symbol.as_str())
+    });
+    if zero {
         let message = format!(
             "The symbol ('{symbol}') of the <initialAssignment> names a <compartment> with a \
              spatialDimensions of 0: a compartment with no dimensions has no size to assign an \

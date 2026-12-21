@@ -582,8 +582,12 @@ pub(crate) fn validate_allowed_attributes(
             // A curve segment's unknown Core attribute is the report of the variant rule
             // (layout-21502 / layout-21602), which reads the `xsi:type` discriminator that this
             // element-keyed check cannot see; `check_curve_segment_variant_rules` reports it, so
-            // this check stays silent to keep one mistake one report.
-            if crate::layout::validation::curve::is_curve_segment(xml_element) {
+            // this check stays silent to keep one mistake one report. A segment whose
+            // discriminator is missing or names no shape gets no variant report, so its unknown
+            // attributes keep their report here.
+            if crate::layout::validation::curve::is_curve_segment(xml_element)
+                && crate::layout::validation::curve::has_established_shape(xml_element)
+            {
                 continue;
             }
             // In a Level 3 Version 2 document the unprefixed `id` and `name` of a package object

@@ -16,6 +16,11 @@
   not included into rustdoc and it is excluded from the package, so it ships nowhere; no gate reads its
   content either (the packaging gate only checks that it stays out), so the facts it states are checked
   by the commands it prints.
+- Maintain Python feature parity when the public Rust API changes. Every new or changed capability
+  needs a Python-facing equivalent in the native wrapper and the public package, with tests.
+  Rust-specific representations such as traits, borrowed views, and generics can use idiomatic
+  Python equivalents. Before releasing a new version for the bindings, review the public API diff
+  and update the binding inventory. A different language's bindings do not satisfy this check.
 - The book documents this library by example, and it is not part of this checkout: its SBML part is
   `biodivine-book/src/sbml/`, and its maintainer chapter explains the workspace layout, the gates and
   the steps of adding a package, so a change that a maintainer has to know about belongs there as
