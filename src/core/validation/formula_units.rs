@@ -505,11 +505,16 @@ impl ModelUnits {
                 if species.contains_key(&id) {
                     continue;
                 }
-                let substance_unit =
-                    match written(&s.substance_units()).or_else(|| substance.clone()) {
-                        Some(value) => resolver.resolve_unit_string(&value),
+                // A written but malformed `substanceUnits` establishes nothing rather than
+                // inheriting the model's: the type check owns the malformed attribute.
+                let substance_unit = match written(&s.substance_units()) {
+                    Some(value) => resolver.resolve_unit_string(&value),
+                    None if s.substance_units().is_set() => ResolvedUnit::Unknown,
+                    None => match &substance {
+                        Some(value) => resolver.resolve_unit_string(value),
                         None => ResolvedUnit::Unknown,
-                    };
+                    },
+                };
                 // The quantity: substance, over the size of the species' compartment when the
                 // species is read as a concentration. `hasOnlySubstanceUnits` is required at
                 // Level 3 and absent at Level 2, where its default is false (concentration).
@@ -651,8 +656,11 @@ impl ModelUnits {
                     // (= mole, Table `tab:predefined`). The quantity: the substance itself when
                     // the species has only substance units, else the substance over the size of
                     // the species' compartment (`hasOnlySubstanceUnits` defaults to false).
+                    // A written but malformed `substanceUnits` establishes nothing rather than
+                    // taking the default.
                     let substance = match written(&s.substance_units()) {
                         Some(value) => l2_unit(&resolver, &value),
+                        None if s.substance_units().is_set() => ResolvedUnit::Unknown,
                         None => l2_unit(&resolver, "substance"),
                     };
                     let has_only = match XmlProperty::get_checked(&s.has_only_substance_units()) {
@@ -778,8 +786,14 @@ fn compartment_size_units(
     compartment: &Compartment,
     level_version: LevelVersion,
 ) -> ResolvedUnit {
-    if let Ok(Some(units)) = XmlProperty::get_checked(&compartment.units()) {
-        return resolver.resolve_unit_string(units.as_str());
+    // A written `units` that does not read as an identifier reads as absent (`SId`'s reading);
+    // it still establishes no size rather than falling back to the default: the type check owns
+    // the malformed attribute.
+    match XmlProperty::get_checked(&compartment.units()) {
+        Ok(Some(units)) => return resolver.resolve_unit_string(units.as_str()),
+        Ok(None) if compartment.units().is_set() => return ResolvedUnit::Unknown,
+        Ok(None) => {}
+        Err(_) => return ResolvedUnit::Unknown,
     }
     if level_version.level() != 3 {
         return ResolvedUnit::Unknown;
@@ -852,8 +866,14 @@ fn l2_unit(resolver: &UnitResolver, token: &str) -> ResolvedUnit {
 /// 3 = volume, 2 = area, 1 = length; the attribute defaults to 3 at Level 2). A zero-dimensional
 /// compartment has no size units, and any other value establishes nothing (brief 3.4).
 fn l2_compartment_size(resolver: &UnitResolver, compartment: &Compartment) -> ResolvedUnit {
-    if let Ok(Some(units)) = XmlProperty::get_checked(&compartment.units()) {
-        return l2_unit(resolver, units.as_str());
+    // A written `units` that does not read as an identifier reads as absent (`SId`'s reading);
+    // it still establishes no size rather than falling back to the default: the type check owns
+    // the malformed attribute.
+    match XmlProperty::get_checked(&compartment.units()) {
+        Ok(Some(units)) => return l2_unit(resolver, units.as_str()),
+        Ok(None) if compartment.units().is_set() => return ResolvedUnit::Unknown,
+        Ok(None) => {}
+        Err(_) => return ResolvedUnit::Unknown,
     }
     let dimensions = match XmlProperty::get_checked(&compartment.spatial_dimensions()) {
         Ok(Some(dimensions)) => dimensions,
@@ -3691,6 +3711,85 @@ mod tests {
             !reports(&passing, "10531"),
             "litre per redefined time unit reports nothing: {:?}",
             rule_ids(&passing)
+        );
+    }
+
+    /// A malformed compartment `units` establishes no size: the walk does not fall back to the
+    /// `spatialDimensions` default (Level 2) or the model attribute (Level 3), so a rate rule over
+    /// the compartment reports nothing under `10531`.
+    #[test]
+    fn a_malformed_compartment_unit_establishes_no_size() {
+        let rule = r#"<listOfParameters>
+                        <parameter id="v" value="1" units="litre" constant="false"/>
+                        <parameter id="t" value="1" units="second" constant="true"/>
+                      </listOfParameters>
+                      <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> v </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#;
+        let level_2 = l2(
+            "4",
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="1bad" spatialDimensions="1" constant="false"/></listOfCompartments>{rule}"#
+            ),
+        );
+        assert!(
+            !reports(&level_2, "10531"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_2)
+        );
+        let level_3 = l3(
+            "2",
+            r#"timeUnits="second" lengthUnits="metre""#,
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="1bad" spatialDimensions="1" constant="false"/></listOfCompartments>{rule}"#
+            ),
+        );
+        assert!(
+            !reports(&level_3, "10531"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_3)
+        );
+    }
+
+    /// A malformed species `substanceUnits` establishes no quantity: the walk does not fall back
+    /// to the default `substance` (Level 2) or the model's `substanceUnits` (Level 3).
+    #[test]
+    fn a_malformed_species_unit_establishes_no_quantity() {
+        let assignment = r#"<listOfEventAssignments><eventAssignment variable="s1"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></eventAssignment></listOfEventAssignments>"#;
+        let level_2 = event_l2(
+            "4",
+            assignment,
+            r#"<parameter id="p" value="1" units="ampere"/>"#,
+        )
+        .replace(r#"substanceUnits="mole""#, r#"substanceUnits="1bad""#);
+        assert!(
+            !reports(&level_2, "10562"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_2)
+        );
+        let level_3 = l3(
+            "2",
+            r#"timeUnits="second" substanceUnits="mole""#,
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="litre" spatialDimensions="3" constant="true" size="1"/></listOfCompartments>
+                   <listOfSpecies><species id="s1" compartment="c" substanceUnits="1bad" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false" initialAmount="1"/></listOfSpecies>
+                   <listOfParameters>
+                     <parameter id="dummy_p_1" value="1" units="dimensionless" constant="true"/>
+                     <parameter id="p" value="1" units="ampere" constant="true"/>
+                   </listOfParameters>
+                   <listOfEvents><event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><ci> dummy_p_1 </ci><ci> dummy_p_1 </ci></apply></math></trigger>
+                     {assignment}
+                   </event></listOfEvents>"#
+            ),
+        );
+        assert!(
+            !reports(&level_3, "10562"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_3)
+        );
+        let control = level_3.replace(r#"substanceUnits="1bad""#, r#"substanceUnits="mole""#);
+        assert!(
+            reports(&control, "10562"),
+            "the same assignment over a mole species reports: {:?}",
+            rule_ids(&control)
         );
     }
 
