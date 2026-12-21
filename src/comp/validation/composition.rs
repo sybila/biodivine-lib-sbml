@@ -61,7 +61,7 @@
 //! Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of the
 //! current thread has fired; the walk accounts for one step per element.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::cancellation::CancellationCheck;
 use crate::constants::namespaces::{is_core_namespace, is_package_namespace_of, NS_COMP};
@@ -107,8 +107,7 @@ pub(crate) fn check_composition(
     let resolver = CompResolver::new(collection);
     let mut facts = CompositionFacts::default();
     walk(root, &resolver, collection, &mut facts, issues, check)?;
-    facts.report(collection, issues);
-    Ok(())
+    facts.report(collection, issues, check)
 }
 
 /// Visits one element and its descendants in document order, reporting the broken-reference
@@ -402,6 +401,7 @@ fn report_broken_kind(kind: BrokenKind, element: &XmlElement, issues: &mut Vec<S
 
 /// The ways an object may be referenced, as the rule `comp-20714` enumerates them.
 #[derive(Copy, Clone, PartialEq, Eq)]
+#[repr(u8)]
 enum Kind {
     /// Referenced by a Port object.
     Port,
@@ -415,6 +415,47 @@ enum Kind {
     Replacement,
     /// The parent of a ReplacedBy child (the object being replaced).
     ReplacedByParent,
+}
+
+impl Kind {
+    /// The kind as one bit of a set of kinds (see [`WayGroup`]).
+    fn bit(self) -> u8 {
+        1 << (self as u8)
+    }
+}
+
+/// What `comp-20714` needs to know about all the ways of one object, computed once per object so
+/// that each way is decided in constant time.
+#[derive(Default)]
+struct WayGroup {
+    /// The number of ways that are ports.
+    ports: usize,
+    /// The number of deletions per instantiation path.
+    deletions: HashMap<Vec<XmlElement>, usize>,
+    /// The set of kinds of all the ways (one bit per [`Kind`]).
+    kinds: u8,
+    /// The set of kinds of the ways with an empty path (a reference inside the object's own
+    /// model).
+    own_model_kinds: u8,
+    /// The set of kinds per instantiation path.
+    kinds_by_path: HashMap<Vec<XmlElement>, u8>,
+}
+
+impl WayGroup {
+    /// Whether a way of `kind` through `path` conflicts with another way of the object: one of
+    /// another kind through the same path, or with either of the two paths empty.
+    fn conflicts(&self, kind: Kind, path: &[XmlElement]) -> bool {
+        let others = |set: u8| set & !kind.bit() != 0;
+        if path.is_empty() {
+            return others(self.kinds);
+        }
+        others(self.own_model_kinds) || self.kinds_by_path.get(path).is_some_and(|set| others(*set))
+    }
+
+    /// Whether a single instantiation of the object is deleted twice.
+    fn deleted_twice(&self) -> bool {
+        self.deletions.values().any(|count| *count >= 2)
+    }
 }
 
 /// One way one referent references an object, as rule `comp-20714` counts it: the object, the
@@ -474,22 +515,33 @@ struct CompositionFacts {
 }
 
 impl CompositionFacts {
-    /// The reports that follow the walk: the three group rules, then the pair rules.
-    fn report(mut self, collection: &CompCollection, issues: &mut Vec<SbmlIssue>) {
+    /// The reports that follow the walk: the three group rules, then the pair rules. Every group
+    /// is counted once into a map, so the phase is linear in the number of facts; the reports
+    /// still follow the order of the facts (the maps are only looked up, never iterated).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SbmlError::Cancelled`](crate::SbmlError::Cancelled) if a cancellation trigger of
+    /// the current thread has fired.
+    fn report(
+        mut self,
+        collection: &CompCollection,
+        issues: &mut Vec<SbmlIssue>,
+        check: &mut CancellationCheck,
+    ) -> SbmlResult<()> {
         // comp-20804: no two ports of a model reference the same object. One report per duplicated
         // target, on the first port of the group.
-        let mut seen_ports: Vec<(usize, XmlElement)> = Vec::new();
+        let mut port_counts: HashMap<(usize, &XmlElement), usize> = HashMap::new();
+        for (scope, _, target) in &self.port_refs {
+            *port_counts.entry((*scope, target)).or_default() += 1;
+        }
+        let mut seen_ports: HashSet<(usize, &XmlElement)> = HashSet::new();
         for (scope, port, target) in &self.port_refs {
-            if seen_ports.iter().any(|(s, t)| (s, t) == (scope, target)) {
+            check.tick()?;
+            if !seen_ports.insert((*scope, target)) {
                 continue;
             }
-            seen_ports.push((*scope, target.clone()));
-            let count = self
-                .port_refs
-                .iter()
-                .filter(|(s, _, t)| (s, t) == (scope, target))
-                .count();
-            if count >= 2 {
+            if port_counts[&(*scope, target)] >= 2 {
                 let message = "This <port> references an object another <port> of the model \
                                already references: port definitions must be unique. (Rule \
                                comp-20804.)"
@@ -503,25 +555,20 @@ impl CompositionFacts {
         // when the submodels instantiate the same model definition, and the suite's documents and
         // the `dyn` fixture of this crate are that shape. One report per duplicated group, on the
         // first replaced element of the group.
-        let mut seen_replaced: Vec<(Vec<XmlElement>, XmlElement)> = Vec::new();
-        for (replaced_element, target, path) in self
-            .replaced_element_refs
-            .iter()
-            .map(|(_, re, target, path)| (re, target, path))
-        {
+        let mut replaced_counts: HashMap<(&Vec<XmlElement>, &XmlElement), usize> = HashMap::new();
+        for (_, _, target, path) in &self.replaced_element_refs {
+            *replaced_counts.entry((path, target)).or_default() += 1;
+        }
+        let mut seen_replaced: HashSet<(&Vec<XmlElement>, &XmlElement)> = HashSet::new();
+        for (_, replaced_element, target, path) in &self.replaced_element_refs {
+            check.tick()?;
             if is_deletion(target) {
                 continue;
             }
-            if seen_replaced.iter().any(|(p, t)| p == path && t == target) {
+            if !seen_replaced.insert((path, target)) {
                 continue;
             }
-            seen_replaced.push((path.clone(), target.clone()));
-            let count = self
-                .replaced_element_refs
-                .iter()
-                .filter(|(_, _, t, p)| t == target && p == path && !is_deletion(t))
-                .count();
-            if count >= 2 {
+            if replaced_counts[&(path, target)] >= 2 {
                 let message = "This <replacedElement> references an object another \
                                <replacedElement> of the model already references, and the object \
                                is not a Deletion. (Rule comp-21010.)"
@@ -541,28 +588,20 @@ impl CompositionFacts {
         // replacedBy shape). An element replaced by a single replacement survives it, and its
         // replaced elements state their ways (experiment k). A replaced element that names a
         // Deletion is an annotation (comp-21005's target) and takes part in neither side.
-        // The (instantiation, object) pairs two resolved replacements share: comp-21010's own
+        // The objects two resolved replacements of one instantiation share: comp-21010's own
         // groups, and the multiplicity that drops the holder's replaced elements and silences
         // comp-20714 for the object (experiments e13, e15, k, m).
-        let doubled: Vec<(Vec<XmlElement>, XmlElement)> = self
-            .replaced_element_refs
+        let doubled: HashSet<XmlElement> = replaced_counts
             .iter()
-            .filter(|(_, _, target, path)| {
-                self.replaced_element_refs
-                    .iter()
-                    .filter(|(_, _, t, p)| t == target && p == path)
-                    .count()
-                    >= 2
-            })
-            .map(|(_, _, target, path)| (path.clone(), target.clone()))
+            .filter(|(_, count)| **count >= 2)
+            .map(|((_, target), _)| (*target).clone())
             .collect();
-        let twice: Vec<XmlElement> = doubled.iter().map(|(_, t)| t.clone()).collect();
-        let mut dropped: Vec<XmlElement> = self.rb_holders.clone();
-        dropped.extend(twice);
+        let mut dropped: HashSet<XmlElement> = self.rb_holders.iter().cloned().collect();
+        dropped.extend(doubled.iter().cloned());
         let re_ways = std::mem::take(&mut self.re_ways);
         let mut ways = std::mem::take(&mut self.ways);
         for (direct, path, holder) in &re_ways {
-            if dropped.iter().any(|it| it == holder) {
+            if dropped.contains(holder) {
                 continue;
             }
             ways.push(WayRecord {
@@ -580,41 +619,35 @@ impl CompositionFacts {
         // to what it exposes): two references through different submodels of one model name
         // different objects of the composition and do not conflict (the `dyn` fixture, experiment
         // l for the same-path shape).
-        let mut reported: Vec<XmlElement> = Vec::new();
+        let mut groups: HashMap<&XmlElement, WayGroup> = HashMap::new();
         for way in &ways {
-            let same_object: Vec<&WayRecord> = ways
-                .iter()
-                .filter(|other| other.target == way.target)
-                .collect();
-            let ports = same_object
-                .iter()
-                .filter(|other| other.kind == Kind::Port)
-                .count();
-            if ports >= 2 {
+            let group = groups.entry(&way.target).or_default();
+            if way.kind == Kind::Port {
+                group.ports += 1;
+            }
+            if way.kind == Kind::Deletion {
+                *group.deletions.entry(way.path.clone()).or_default() += 1;
+            }
+            group.kinds |= way.kind.bit();
+            if way.path.is_empty() {
+                group.own_model_kinds |= way.kind.bit();
+            } else {
+                *group.kinds_by_path.entry(way.path.clone()).or_default() |= way.kind.bit();
+            }
+        }
+        let mut reported: HashSet<&XmlElement> = HashSet::new();
+        for way in &ways {
+            check.tick()?;
+            let group = &groups[&way.target];
+            if group.ports >= 2 || doubled.contains(&way.target) {
                 continue;
             }
-            if doubled.iter().any(|(_, t)| t == &way.target) {
+            if !group.deleted_twice() && !group.conflicts(way.kind, &way.path) {
                 continue;
             }
-            let deletions_twice = same_object.iter().any(|other| {
-                other.kind == Kind::Deletion
-                    && same_object
-                        .iter()
-                        .filter(|yet| yet.kind == Kind::Deletion && yet.path == other.path)
-                        .count()
-                        >= 2
-            });
-            let conflicts = same_object.iter().any(|other| {
-                other.kind != way.kind
-                    && (other.path == way.path || other.path.is_empty() || way.path.is_empty())
-            });
-            if !deletions_twice && !conflicts {
+            if !reported.insert(&way.target) {
                 continue;
             }
-            if reported.iter().any(|it| it == &way.target) {
-                continue;
-            }
-            reported.push(way.target.clone());
             let message = format!(
                 "The <{}>{} is referenced in more than one way: an object may only be referenced \
                  by a single Port, by a single Deletion, by a single ReplacedElement, as the \
@@ -631,8 +664,10 @@ impl CompositionFacts {
         // The pair rules, per pair.
         let mut units = self.units;
         for pair in &self.pairs {
+            check.tick()?;
             check_pair(pair, collection, &mut units, issues);
         }
+        Ok(())
     }
 }
 
