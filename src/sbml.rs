@@ -789,6 +789,39 @@ impl Sbml {
             },
         )?;
 
+        // The declared-unit rules of every model, after the dependency graphs: what the unit
+        // attributes of a model, its compartments and its species may name (rules 20217 to 20221,
+        // 20233, 20507 to 20509 and 20608). One resolver per model, built inside the check
+        // (task brief 3.3); a model definition is a model with unit definitions of its own, as the
+        // graph pass treats it, and gets its own resolver.
+        validation::run_analysis(
+            profile,
+            "declared-units",
+            validation::RuleSet::CORE,
+            &[
+                "20217", "20218", "20219", "20220", "20221", "20233", "20507", "20508", "20509",
+                "20608",
+            ],
+            || {
+                if let Some(model) = self.model().get() {
+                    crate::core::validation::declared_units::check_declared_units(
+                        &model,
+                        &mut issues,
+                        &mut check,
+                    )?;
+                }
+                for definition in self.model_definition_items() {
+                    let model: crate::core::Model = definition.upcast();
+                    crate::core::validation::declared_units::check_declared_units(
+                        &model,
+                        &mut issues,
+                        &mut check,
+                    )?;
+                }
+                Ok(())
+            },
+        )?;
+
         // The SBML packages take part after the walk of the object model: a package's check is
         // written against what this crate has already established about the document (the issues
         // above), and the countdown is shared, so a request to stop reaches the package's own walk

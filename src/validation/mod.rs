@@ -157,7 +157,7 @@ mod model_index;
 mod package_namespace_declarations;
 mod package_rules;
 mod partially_checked_level;
-mod profile;
+pub(crate) mod profile;
 mod references;
 mod rules;
 mod unmodelled_level;

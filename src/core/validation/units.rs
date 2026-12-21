@@ -115,11 +115,6 @@
 //! formula walks that combine these results belong to W7.3/W7.4; this module emits no
 //! [`crate::SbmlIssue`] - rule ids appear in this file only as documentation references.
 
-// W7.1 lands the algebra ahead of its consumers (W7.2-W7.4, W8), so the non-test build has no
-// caller of the entry points yet; the test build keeps the lint, and every item must be exercised
-// there. Remove this line as the first consumer lands and the lint goes quiet on its own.
-#![cfg_attr(not(test), allow(dead_code))]
-
 use crate::constants::deltas;
 use crate::constants::namespaces::NS_SBML_CORE;
 use crate::constants::version::{document_level_version_or_base, LevelVersion};
@@ -135,7 +130,9 @@ pub(crate) const N_DIMENSIONS: usize = 8;
 /// The atomic dimension an exponent belongs to.
 ///
 /// The variant order is the index order of the exponent vector; `Item` is an atomic dimension of
-/// its own (it is neither `mole` nor `dimensionless`).
+/// its own (it is neither `mole` nor `dimensionless`). The variants are constructed only through
+/// [`Dimension::index`] and the tests until W7.3's formula-unit rules name dimensions directly.
+#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Dimension {
     /// Mass: the dimension of `kilogram` (and of `gram`, scaled by `1e-3`).
@@ -159,7 +156,7 @@ pub(crate) enum Dimension {
 
 impl Dimension {
     /// The position of this dimension in an exponent vector.
-    #[cfg_attr(not(test), allow(dead_code))] // consumed by W7.2's "derived from metre" rules
+    #[cfg_attr(not(test), allow(dead_code))] // consumed by W7.3's formula-unit rules
     pub(crate) const fn index(self) -> usize {
         match self {
             Dimension::Mass => 0,
@@ -304,19 +301,19 @@ impl CanonicalUnit {
     }
 
     /// The factor of this canonical form (positive unless a `multiplier="0"` made it zero).
-    #[cfg_attr(not(test), allow(dead_code))] // W7.2's tolerance reports may quote it
+    #[cfg_attr(not(test), allow(dead_code))] // W7.3's formula-unit rules and W10's reports may quote it
     pub(crate) fn factor(&self) -> f64 {
         self.factor
     }
 
     /// The exponent vector, in [`Dimension::index`] order.
-    #[cfg_attr(not(test), allow(dead_code))] // W7.2's "derived from metre" rules read it
+    #[cfg_attr(not(test), allow(dead_code))] // consumed by W7.3's formula-unit rules
     pub(crate) fn exponents(&self) -> &Exponents {
         &self.exponents
     }
 
     /// The exponent of one dimension.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(test), allow(dead_code))] // consumed by W7.3's formula-unit rules
     pub(crate) fn exponent_of(&self, dimension: Dimension) -> f64 {
         self.exponents[dimension.index()]
     }
@@ -369,7 +366,6 @@ impl CanonicalUnit {
     ///
     /// [`None`] when the result is not finite - a zero factor under a negative exponent, an
     /// overflowing power, or a non-finite `exponent`.
-    #[cfg_attr(not(test), allow(dead_code))] // W7.3's formula walk builds powers with it
     pub(crate) fn pow(&self, exponent: f64) -> Option<Self> {
         if !exponent.is_finite() {
             return None;
@@ -393,7 +389,6 @@ impl CanonicalUnit {
     ///
     /// The tolerance is part of the answer (the module documentation states why): a unit whose
     /// exponents are all within the tolerance of zero *is* dimensionless.
-    #[cfg_attr(not(test), allow(dead_code))] // W7.2's dimensionless-shape rules ask it
     pub(crate) fn is_dimensionless(&self) -> bool {
         self.exponents
             .iter()
@@ -402,7 +397,6 @@ impl CanonicalUnit {
 
     /// Whether the two canonical forms carry the same dimensions: every exponent pair within
     /// [`EXPONENT_ABSOLUTE_TOLERANCE`]. The factors play no part.
-    #[cfg_attr(not(test), allow(dead_code))] // the 105xx family's dimension-only comparisons
     pub(crate) fn dimensions_equal(&self, other: &Self) -> bool {
         self.exponents
             .iter()
@@ -412,7 +406,7 @@ impl CanonicalUnit {
 
     /// The relative difference of the two factors: `|a - b| / max(|a|, |b|)`, and `0` when both
     /// are zero. The factors are non-negative, so the absolute value is the difference.
-    #[cfg_attr(not(test), allow(dead_code))] // W7.2's tolerance reports may quote it
+    #[cfg_attr(not(test), allow(dead_code))] // W7.3's formula-unit rules and W10's reports may quote it
     pub(crate) fn factor_relative_difference(&self, other: &Self) -> f64 {
         let largest = self.factor.max(other.factor);
         if largest == 0.0 {
@@ -429,7 +423,7 @@ impl CanonicalUnit {
     /// dimension may call [`CanonicalUnit::dimensions_equal`] alone - which of the two a
     /// rule calls is the suite's decision (libSBML's `10513` compares dimensions only, the module
     /// documentation records the experiments), not this module's.
-    #[cfg_attr(not(test), allow(dead_code))] // the main comparison entry point of W7.2+
+    #[cfg_attr(not(test), allow(dead_code))] // the main comparison entry point of the 105xx family (W7.3/W7.4)
     pub(crate) fn equal_within_tolerance(&self, other: &Self) -> bool {
         self.dimensions_equal(other)
             && self.factor_relative_difference(other) <= FACTOR_RELATIVE_TOLERANCE
@@ -468,13 +462,13 @@ impl PartialEq for ResolvedUnit {
 
 impl ResolvedUnit {
     /// Whether the unit is established.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(test), allow(dead_code))] // consumed by W7.3's formula-unit rules
     pub(crate) fn is_known(&self) -> bool {
         matches!(self, ResolvedUnit::Known(_))
     }
 
     /// The canonical form, when there is one.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(test), allow(dead_code))] // consumed by W7.3's formula-unit rules
     pub(crate) fn known(&self) -> Option<&CanonicalUnit> {
         match self {
             ResolvedUnit::Known(unit) => Some(unit),
@@ -514,6 +508,26 @@ impl UnitResolver {
             version,
             definitions,
         }
+    }
+
+    /// Whether `token` is one of the predefined unit tokens the document's version admits.
+    ///
+    /// This is the admission gate the structural layer already applies - the typed read of a
+    /// `kind` under rule `20410`, the same delta logic [`Self::base_unit`] uses - so the
+    /// declared-unit checks stay silent on a token the version does not admit (brief 3.5): those
+    /// rules report it, not the checks of what the token may stand for.
+    pub(crate) fn admits_token(&self, token: &str) -> bool {
+        self.base_unit(token).is_some()
+    }
+
+    /// The unit definition of the model that `id` names, when there is one.
+    ///
+    /// The first definition of a duplicated identifier wins, as in the resolver's own map (the
+    /// duplicate being rule `10302`'s report, brief 3.5). A string that is not a valid [`SId`]
+    /// names nothing; rule `10311` reports that shape, and rule `10313` reports a valid identifier
+    /// that names no definition.
+    pub(crate) fn definition(&self, id: &SId) -> Option<&UnitDefinition> {
+        self.definitions.get(id)
     }
 
     /// The canonical form of a UnitSId: a predefined token the document's version admits, or the
@@ -672,14 +686,17 @@ impl UnitResolver {
 
 /// The three answers of an attribute read: the value, the documented default (attribute absent),
 /// or malformed (present, but not of its type - or unreadable for another structural reason).
-enum Read<T> {
+pub(crate) enum Read<T> {
     Value(T),
     Absent,
     Malformed,
 }
 
 /// Reads one core attribute of a `<unit>` element as text and parses it as `T`.
-fn read_attribute<T: crate::xml::XmlPropertyType>(
+///
+/// The declared-unit checks ([`crate::core::validation::declared_units`]) read a `<unit>`'s `kind`
+/// through it, so that every consumer of a unit attribute parses the element the same way.
+pub(crate) fn read_attribute<T: crate::xml::XmlPropertyType>(
     element: &crate::xml::XmlElement,
     name: &'static str,
 ) -> Read<T> {
