@@ -822,6 +822,40 @@ impl Sbml {
             },
         )?;
 
+        // The units of the formulas of every model, after the declared-unit rules: the twelve
+        // rules that compare the unit a formula computes to the unit an object or the model
+        // expects (rules 10501, 10503, 10511 to 10514, 10521 to 10524, 10541 and 10542). One
+        // resolver and one set of facts per model, built inside the check (task brief 3.3); a
+        // model definition is a model with unit definitions of its own, as the passes above
+        // treat it, and gets its own facts.
+        validation::run_analysis(
+            profile,
+            "formula-units",
+            validation::RuleSet::CORE,
+            &[
+                "10501", "10503", "10511", "10512", "10513", "10514", "10521", "10522", "10523",
+                "10524", "10541", "10542",
+            ],
+            || {
+                if let Some(model) = self.model().get() {
+                    crate::core::validation::formula_units::check_formula_units(
+                        &model,
+                        &mut issues,
+                        &mut check,
+                    )?;
+                }
+                for definition in self.model_definition_items() {
+                    let model: crate::core::Model = definition.upcast();
+                    crate::core::validation::formula_units::check_formula_units(
+                        &model,
+                        &mut issues,
+                        &mut check,
+                    )?;
+                }
+                Ok(())
+            },
+        )?;
+
         // The SBML packages take part after the walk of the object model: a package's check is
         // written against what this crate has already established about the document (the issues
         // above), and the countdown is shared, so a request to stop reaches the package's own walk

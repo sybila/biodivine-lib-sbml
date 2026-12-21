@@ -72,6 +72,7 @@
       1 10212/10212-fail-01-13-sev2-l3v1.xml|10212|Error
       2 10212/10212-fail-02-14-sev2-l3v1.xml|10212|Error
       1 10213/10213-fail-01-11-sev2-l3v1.xml|10213|Error
+      1 10213/10213-pass-00-14-sev1-l3v2.xml|10501|Warning
       1 10214/10214-fail-01-05-sev2-l3v1.xml|10214|Error
       1 10214/10214-fail-01-07-sev2-l3v2.xml|10214|Error
       1 10215/10215-fail-01-05-sev2-l3v1.xml|10215|Error
@@ -276,7 +277,128 @@
       1 10404/10404-fail-01-06-sev2-l3v2.xml|10404|Error
       1 10404/10404-fail-01-07-sev2-l3v2.xml|10404|Error
       1 10404/10404-fail-01-08-sev2-l3v2.xml|10404|Error
+      1 10501/10501-fail-01-37-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-38-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-39-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-42-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-46-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-47-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-48-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-49-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-50-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-51-sev1-l3v1.xml|10501|Warning
+      1 10501/10501-fail-01-64-sev1-l3v2.xml|10501|Warning
+      1 10501/10501-fail-01-65-sev1-l3v2.xml|10501|Warning
+      1 10501/10501-fail-01-66-sev1-l3v2.xml|10501|Warning
+      1 10501/10501-fail-01-68-sev1-l3v2.xml|10501|Warning
+      1 10501/10501-fail-01-72-sev1-l3v2.xml|10501|Warning
+      1 10501/10501-fail-01-73-sev1-l3v2.xml|10501|Warning
+      1 10501/10501-fail-01-74-sev1-l3v2.xml|10501|Warning
+      1 10501/10501-fail-01-75-sev1-l3v2.xml|10501|Warning
       1 10501/10501-pass-00-77-l3v1.xml|unused-namespace|Informational
+      1 10503/10503-fail-01-01-99507-sev1-l3v1.xml|10503|Warning
+      1 10503/10503-fail-01-03-99507-sev1-l3v2.xml|10503|Warning
+      2 10503/10503-fail-02-01-99507-sev1-l3v1.xml|10503|Warning
+      2 10503/10503-fail-02-04-99507-sev1-l3v2.xml|10503|Warning
+      1 10511/10511-fail-01-24-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-25-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-26-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-27-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-28-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-29-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-30-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-31-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-32-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-33-sev1-l3v1.xml|10511|Warning
+      1 10511/10511-fail-01-39-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-40-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-41-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-42-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-43-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-44-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-45-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-46-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-47-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-48-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-49-sev1-l3v2.xml|10511|Warning
+      1 10511/10511-fail-01-50-sev1-l3v2.xml|10511|Warning
+      1 10512/10512-fail-01-18-sev1-l3v1.xml|10512|Warning
+      1 10512/10512-fail-01-19-sev1-l3v1.xml|10512|Warning
+      1 10512/10512-fail-01-20-sev1-l3v1.xml|10512|Warning
+      1 10512/10512-fail-01-21-sev1-l3v1.xml|10512|Warning
+      1 10512/10512-fail-01-22-sev1-l3v1.xml|10512|Warning
+      1 10512/10512-fail-01-26-sev1-l3v2.xml|10512|Warning
+      1 10512/10512-fail-01-27-sev1-l3v2.xml|10512|Warning
+      1 10512/10512-fail-01-28-sev1-l3v2.xml|10512|Warning
+      1 10512/10512-fail-01-29-sev1-l3v2.xml|10512|Warning
+      1 10512/10512-fail-01-30-sev1-l3v2.xml|10512|Warning
+      1 10512/10512-fail-01-31-sev1-l3v2.xml|10512|Warning
+      1 10513/10513-fail-01-07-sev1-l3v1.xml|10513|Warning
+      1 10513/10513-fail-01-13-sev1-l3v2.xml|10513|Warning
+      1 10513/10513-fail-01-14-sev1-l3v2.xml|10513|Warning
+      1 10513/10513-fail-01-15-99508-sev1-l3v2.xml|10513|Warning
+      1 10514/10514-fail-01-01-sev1-l3v1.xml|10514|Warning
+      1 10514/10514-fail-01-02-sev1-l3v1.xml|10514|Warning
+      1 10514/10514-fail-01-03-sev1-l3v1.xml|10514|Warning
+      1 10514/10514-fail-01-04-sev1-l3v2.xml|10514|Warning
+      1 10514/10514-fail-01-05-sev1-l3v2.xml|10514|Warning
+      1 10514/10514-fail-01-06-sev1-l3v2.xml|10514|Warning
+      1 10521/10521-fail-01-16-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-17-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-18-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-19-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-20-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-21-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-22-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-23-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-24-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-25-sev1-l3v1.xml|10521|Warning
+      1 10521/10521-fail-01-31-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-32-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-33-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-34-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-35-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-36-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-37-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-38-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-39-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-40-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-41-sev1-l3v2.xml|10521|Warning
+      1 10521/10521-fail-01-42-sev1-l3v2.xml|10521|Warning
+      1 10522/10522-fail-01-11-sev1-l3v1.xml|10522|Warning
+      1 10522/10522-fail-01-12-sev1-l3v1.xml|10522|Warning
+      1 10522/10522-fail-01-13-sev1-l3v1.xml|10522|Warning
+      1 10522/10522-fail-01-14-sev1-l3v1.xml|10522|Warning
+      1 10522/10522-fail-01-15-sev1-l3v1.xml|10522|Warning
+      1 10522/10522-fail-01-16-sev1-l3v1.xml|10522|Warning
+      1 10522/10522-fail-01-20-sev1-l3v2.xml|10522|Warning
+      1 10522/10522-fail-01-21-sev1-l3v2.xml|10522|Warning
+      1 10522/10522-fail-01-22-sev1-l3v2.xml|10522|Warning
+      1 10522/10522-fail-01-23-sev1-l3v2.xml|10522|Warning
+      1 10522/10522-fail-01-24-sev1-l3v2.xml|10522|Warning
+      1 10522/10522-fail-01-25-sev1-l3v2.xml|10522|Warning
+      1 10522/10522-fail-01-26-sev1-l3v2.xml|10522|Warning
+      1 10522/10522-fail-01-27-sev1-l3v2.xml|10522|Warning
+      1 10522/10522-fail-01-28-sev1-l3v2.xml|10522|Warning
+      1 10523/10523-fail-01-06-sev1-l3v1.xml|10523|Warning
+      1 10523/10523-fail-01-08-sev1-l3v2.xml|10523|Warning
+      1 10523/10523-fail-01-09-99508-sev1-l3v2.xml|10523|Warning
+      1 10524/10524-fail-01-01-sev1-l3v1.xml|10524|Warning
+      1 10524/10524-fail-01-02-sev1-l3v1.xml|10524|Warning
+      1 10524/10524-fail-01-03-sev1-l3v2.xml|10524|Warning
+      1 10524/10524-fail-01-04-sev1-l3v2.xml|10524|Warning
+      1 10541/10541-fail-01-07-sev1-l3v1.xml|10541|Warning
+      1 10541/10541-fail-01-08-sev1-l3v1.xml|10541|Warning
+      1 10541/10541-fail-01-09-sev1-l3v1.xml|10541|Warning
+      1 10541/10541-fail-01-10-sev1-l3v1.xml|10541|Warning
+      1 10541/10541-fail-01-12-sev1-l3v2.xml|10541|Warning
+      1 10541/10541-fail-01-13-sev1-l3v2.xml|10541|Warning
+      1 10541/10541-fail-01-14-sev1-l3v2.xml|10541|Warning
+      1 10541/10541-fail-01-15-sev1-l3v2.xml|10541|Warning
+      1 10542/10542-fail-01-01-sev1-l3v1.xml|10542|Warning
+      1 10542/10542-fail-01-03-sev1-l3v2.xml|10542|Warning
+      2 10542/10542-fail-02-02-sev1-l3v1.xml|10542|Warning
+      2 10542/10542-fail-02-04-sev1-l3v2.xml|10542|Warning
       1 10601/10601-fail-01-07-sev2-l3v1.xml|10601|Error
       1 10601/10601-fail-01-08-sev2-l3v1.xml|10601|Error
       1 10601/10601-fail-01-10-sev2-l3v2.xml|10601|Error
@@ -413,6 +535,7 @@
       1 20220/20220-fail-01-02-sev1-l3v1.xml|20220|Warning
       1 20220/20220-fail-01-03-sev1-l3v2.xml|20220|Warning
       1 20220/20220-fail-01-04-sev1-l3v2.xml|20220|Warning
+      1 20220/20220-fail-01-05-99508-sev1-l3v2.xml|10521|Warning
       1 20220/20220-fail-01-05-99508-sev1-l3v2.xml|20220|Warning
       1 20221/20221-fail-01-01-sev1-l3v1.xml|20221|Warning
       1 20221/20221-fail-01-02-sev1-l3v1.xml|20221|Warning
@@ -646,7 +769,9 @@
       1 20904/20904-fail-01-23-sev2-l3v2.xml|20904|Error
       1 20904/20904-fail-01-24-sev2-l3v2.xml|20904|Error
       1 20904/20904-fail-01-25-sev2-l3v2.xml|20904|Error
+      1 20906/20906-fail-01-41-sev2-l3v1.xml|10511|Warning
       1 20906/20906-fail-01-41-sev2-l3v1.xml|20906|Error
+      1 20906/20906-fail-01-42-sev2-l3v1.xml|10521|Warning
       1 20906/20906-fail-01-42-sev2-l3v1.xml|20906|Error
       1 20906/20906-fail-01-43-sev2-l3v1.xml|20906|Error
       1 20906/20906-fail-01-44-sev2-l3v1.xml|20906|Error
@@ -656,7 +781,9 @@
       1 20906/20906-fail-01-48-sev2-l3v1.xml|20906|Error
       1 20906/20906-fail-01-49-sev2-l3v1.xml|20906|Error
       1 20906/20906-fail-01-50-sev2-l3v1.xml|20906|Error
+      1 20906/20906-fail-01-63-sev2-l3v2.xml|10511|Warning
       1 20906/20906-fail-01-63-sev2-l3v2.xml|20906|Error
+      1 20906/20906-fail-01-64-sev2-l3v2.xml|10521|Warning
       1 20906/20906-fail-01-64-sev2-l3v2.xml|20906|Error
       1 20906/20906-fail-01-65-sev2-l3v2.xml|20906|Error
       1 20906/20906-fail-01-66-sev2-l3v2.xml|20906|Error
@@ -667,9 +794,17 @@
       1 20906/20906-fail-01-71-sev2-l3v2.xml|20906|Error
       1 20906/20906-fail-01-72-sev2-l3v2.xml|20906|Error
       3 20906/20906-fail-03-39-sev2-l3v1.xml|20906|Error
+      1 20906/20906-fail-03-40-sev2-l3v1.xml|10521|Warning
+      1 20906/20906-fail-03-40-sev2-l3v1.xml|10523|Warning
       3 20906/20906-fail-03-40-sev2-l3v1.xml|20906|Error
       3 20906/20906-fail-03-73-sev2-l3v2.xml|20906|Error
+      1 20906/20906-fail-03-74-sev2-l3v2.xml|10521|Warning
+      1 20906/20906-fail-03-74-sev2-l3v2.xml|10523|Warning
       3 20906/20906-fail-03-74-sev2-l3v2.xml|20906|Error
+      1 20906/20906-pass-00-14-sev1-l3v1.xml|10511|Warning
+      1 20906/20906-pass-00-15-sev1-l3v1.xml|10521|Warning
+      1 20906/20906-pass-00-20-sev1-l3v2.xml|10511|Warning
+      1 20906/20906-pass-00-21-sev1-l3v2.xml|10521|Warning
       1 20907/20907-fail-01-01-sev2-l3v1.xml|20907|Error
       1 20907/20907-fail-01-02-sev2-l3v1.xml|20907|Error
       1 20907/20907-fail-01-03-sev2-l3v1.xml|20907|Error
@@ -887,6 +1022,7 @@
       1 21232/21232-fail-01-02-sev2-l3v1.xml|21232|Error
       1 21232/21232-fail-01-03-sev2-l3v2.xml|21232|Error
       1 21232/21232-fail-01-04-sev2-l3v2.xml|21232|Error
+      1 80702/80702-fail-01-02-sev1-l3v1.xml|10501|Warning
       1 99107/99107-fail-01-02-sev2-l3v1.xml|unmodelled-package|Informational
       1 99107/99107-fail-01-03-sev2-l3v1.xml|unmodelled-package|Informational
       1 99107/99107-fail-01-04-10102-sev2-l3v1.xml|10102|Error
@@ -901,6 +1037,7 @@
       1 99108/99108-fail-01-05-sev1-l3v2.xml|unmodelled-package|Informational
       1 99108/99108-fail-02-03-99107-sev2-l3v1.xml|unmodelled-package|Informational
       1 99108/99108-fail-02-06-99107-sev2-l3v2.xml|unmodelled-package|Informational
+      1 99505/99505-fail-01-17-10523-sev1-l3v1.xml|10501|Warning
       1 comp-10301/comp-10301-fail-01-01-sev2-l3v1.xml|comp-10301|Error
       1 comp-10301/comp-10301-fail-01-02-sev2-l3v1.xml|comp-10301|Error
       1 comp-10302/comp-10302-fail-01-01-sev2-l3v1.xml|comp-10302|Error

@@ -204,6 +204,15 @@ pub(crate) fn type_of(math: &XmlElement) -> FormulaType {
     inference.infer(&root, &Scope::default())
 }
 
+/// The type of one element of a formula - the root of a subexpression rather than the whole
+/// `<math>` element. [`type_of`] unwraps the `<math>` (and `semantics`) wrapper first; a
+/// consumer that holds a subelement (the condition of a `piece`, a `piecewise` branch) types
+/// it here.
+pub(crate) fn type_of_element(element: &XmlElement) -> FormulaType {
+    let mut inference = Inference::new(element, None);
+    inference.infer(element, &Scope::default())
+}
+
 /// ### Rules 10209, 10210, 10211, 10212, 10213
 /// The five rules of the formula's own content, run once per formula by [`Math::validate`].
 ///

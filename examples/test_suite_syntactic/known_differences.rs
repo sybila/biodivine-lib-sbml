@@ -558,4 +558,70 @@ pub const KNOWN_DIFFERENCES: &[KnownDifferenceGroup] = &[
             "10304/10304-fail-01-10-sev2-l3v2.xml",
         ],
     },
+    KnownDifferenceGroup {
+        rule: "10511",
+        direction: DifferenceDirection::Reported,
+        reason: "These documents carry the 20906 cycle error, and libSBML suppresses the consistency warnings of a document that carries errors (the W4 finding, extended to the 105xx family by the suppression experiment), so their expectation files list 20906 only. The assignment rule of each document names a compartment whose size unit differs from the unit its right-hand side computes, so rule 10511 requires a report; the text decides (task brief section 5).",
+        documents: &[
+            "20906/20906-fail-01-63-sev2-l3v2.xml",
+            "20906/20906-fail-01-41-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10521",
+        direction: DifferenceDirection::Reported,
+        reason: "These documents carry the 20906 cycle error, and libSBML suppresses the consistency warnings of a document that carries errors (the W4 finding, extended to the 105xx family by the suppression experiment), so their expectation files list 20906 only. The initial assignments of each document name a compartment whose size unit differs from the unit their math expressions compute, so rule 10521 requires a report; the text decides (task brief section 5).",
+        documents: &[
+            "20906/20906-fail-03-40-sev2-l3v1.xml",
+            "20906/20906-fail-03-74-sev2-l3v2.xml",
+            "20906/20906-fail-01-64-sev2-l3v2.xml",
+            "20906/20906-fail-01-42-sev2-l3v1.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10523",
+        direction: DifferenceDirection::Reported,
+        reason: "These documents carry the 20906 cycle error, and libSBML suppresses the consistency warnings of a document that carries errors (the W4 finding, extended to the 105xx family by the suppression experiment), so their expectation files list 20906 only. The initial assignments of each document name a parameter whose declared units differ from the units their math expressions compute, so rule 10523 requires a report; the text decides (task brief section 5).",
+        documents: &[
+            "20906/20906-fail-03-40-sev2-l3v1.xml",
+            "20906/20906-fail-03-74-sev2-l3v2.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10501",
+        direction: DifferenceDirection::Missed,
+        reason: "The `root` of each document carries a degree that names a parameter or a compartment - not a number the walk can read - and a radicand that is a bare `cn` with undeclared units. Case (3) of the recommendation requires the radicand to be dimensionless, and an undeclared radicand establishes nothing, so the check stays silent (task brief 3.4); the reference implementation reports the shape under its own \"not an integer\" opinion, and the expectation files were produced by it. The text states no report for a degree that is not a number (module documentation of `formula_units.rs`).",
+        documents: &[
+            "10501/10501-fail-01-43-sev1-l3v1.xml",
+            "10501/10501-fail-01-44-sev1-l3v1.xml",
+            "10501/10501-fail-01-45-sev1-l3v1.xml",
+            "10501/10501-fail-01-69-sev1-l3v2.xml",
+            "10501/10501-fail-01-70-sev1-l3v2.xml",
+            "10501/10501-fail-01-71-sev1-l3v2.xml",
+        ],
+    },
+    KnownDifferenceGroup {
+        rule: "10513",
+        direction: DifferenceDirection::Missed,
+        reason: "The assignment rule of this document names the parameter `param1`, which carries a `comp:replacedBy` pointing at `param2` of the model definition `Mod1`: the reference implementation resolves the replacement and compares the right-hand side with `param2`'s units (metre per second), while this crate reads the written `units` of the parameter it names (metre) and finds them consistent. Resolving a pointing object is the composition machinery the W8 stage owns; until it lands the check stays on the written attributes (task brief 3.4).",
+        documents: &["comp-10501/comp-10501-fail-01-10-sev1-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10521",
+        direction: DifferenceDirection::Reported,
+        reason: "The compartment of this document writes no `units` and inherits the model's `lengthUnits`, which names an empty unit definition - the empty product, dimensionless in this crate's algebra (`units.rs`). The right-hand side computes henry, so rule 10521 reports the mismatch. The reference implementation leaves an empty definition indeterminable and stays silent on the compartment rules (its 99508 warning is the marker); the algebra's reading is pinned by its tests and the text decides (task brief section 5).",
+        documents: &["20220/20220-fail-01-05-99508-sev1-l3v2.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10501",
+        direction: DifferenceDirection::Reported,
+        reason: "The `plus` of this document adds mole^5, a bare `cn` and mole^4: the known pair mismatches in the dimensions. The reference implementation scans the operands left to right and stops at the first undeclared one, so it never compares the pair; the specification's \"Treatment of unspecified units\" endorses the opposite - \"the need not to stop verifying the units of an expression immediately upon encountering an unspecified quantity\" - and this crate compares every pair of known operands (module documentation of `formula_units.rs`).",
+        documents: &["99505/99505-fail-01-17-10523-sev1-l3v1.xml"],
+    },
+    KnownDifferenceGroup {
+        rule: "10523",
+        direction: DifferenceDirection::Missed,
+        reason: "The other half of the same document: the reference implementation returns the units of the last operand of a `plus` that carries an undeclared one (mole^4) and compares them with the parameter's declared units (mole^5), reporting the mismatch. This crate returns Unknown for a `plus` whose known operands mismatch (the 10501 report above is the fault it carries), so there is nothing to compare against the parameter; the text gives the mismatching `plus` a report, not a value.",
+        documents: &["99505/99505-fail-01-17-10523-sev1-l3v1.xml"],
+    },
 ];
