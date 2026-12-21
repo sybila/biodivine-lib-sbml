@@ -177,7 +177,7 @@ use crate::core::{
 };
 use crate::math::MathSymbol;
 use crate::xml::{OptionalSbmlProperty, OptionalXmlChild, XmlElement, XmlProperty, XmlWrapper};
-use crate::{SbmlIssue, SbmlResult};
+use crate::{SbmlError, SbmlIssue, SbmlResult};
 
 /// How deep a chain of function-definition calls the walk follows before it answers Unknown.
 /// The same reasoning as the cap of [`crate::core::validation::formula_type`]: the `visiting`
@@ -274,23 +274,28 @@ pub(crate) fn check_formula_units(
         issues,
         visiting: Vec::new(),
         body_walks: 0,
+        check,
+        cancelled: None,
     };
 
     // The rules: 10501 over every formula, and the target comparisons of 10511 to 10514.
     if let Some(rules) = model.rules().get() {
         for rule in rules.iter() {
+            walker.checkpoint()?;
             check_rule(&mut walker, &rule.clone().cast(), level_version);
         }
     }
     // The initial assignments: 10501, and 10521 to 10524.
     if let Some(assignments) = model.initial_assignments().get() {
         for assignment in assignments.iter() {
+            walker.checkpoint()?;
             check_initial_assignment(&mut walker, &assignment, level_version);
         }
     }
     // The constraints and the event formulas: 10501 only.
     if let Some(constraints) = model.constraints().get() {
         for constraint in constraints.iter() {
+            walker.checkpoint()?;
             if let Some(math) = constraint.math().get() {
                 let scope = Scope::default();
                 walker.unit_of(math.xml_element(), &scope);
@@ -299,6 +304,7 @@ pub(crate) fn check_formula_units(
     }
     if let Some(events) = model.events().get() {
         for event in events.iter() {
+            walker.checkpoint()?;
             check_event(&mut walker, &event);
         }
     }
@@ -307,6 +313,7 @@ pub(crate) fn check_formula_units(
     let mut kinetic_law_units: Vec<(XmlElement, ResolvedUnit)> = Vec::new();
     if let Some(reactions) = model.reactions().get() {
         for reaction in reactions.iter() {
+            walker.checkpoint()?;
             let Some(kinetic_law) = reaction.kinetic_law().get() else {
                 continue;
             };
@@ -330,7 +337,7 @@ pub(crate) fn check_formula_units(
         check_10503(&kinetic_law_units, &mut walker);
         check_10542(&facts, model, &mut walker);
     }
-    Ok(())
+    walker.checkpoint()
 }
 
 // ---------------------------------------------------------------------------
@@ -764,9 +771,24 @@ struct Walker<'a> {
     visiting: Vec<String>,
     /// The function bodies walked so far, against [`MAX_BODY_WALKS`].
     body_walks: usize,
+    /// The cancellation check of the phase, ticked once per formula and once per function body.
+    check: &'a mut CancellationCheck,
+    /// A cancellation that fired inside a walk. The walk returns units, not results, so it
+    /// records the error, walks no further function bodies, and the phase returns the error at
+    /// its next [`Walker::checkpoint`].
+    cancelled: Option<SbmlError>,
 }
 
 impl Walker<'_> {
+    /// Between two formulas: returns a cancellation recorded inside the last walk, and otherwise
+    /// accounts for one step.
+    fn checkpoint(&mut self) -> SbmlResult<()> {
+        if let Some(error) = self.cancelled.take() {
+            return Err(error);
+        }
+        self.check.tick()
+    }
+
     /// The unit of one MathML element under `scope`, reporting `10501` for the constructs the
     /// recommendations constrain as the walk meets them.
     fn unit_of(&mut self, element: &XmlElement, scope: &Scope<'_>) -> ResolvedUnit {
@@ -994,7 +1016,12 @@ impl Walker<'_> {
         if self.visiting.contains(&name)
             || self.visiting.len() >= MAX_CALL_CHAIN
             || self.body_walks >= MAX_BODY_WALKS
+            || self.cancelled.is_some()
         {
+            return ResolvedUnit::Unknown;
+        }
+        if let Err(error) = self.check.tick() {
+            self.cancelled = Some(error);
             return ResolvedUnit::Unknown;
         }
         let Some(lambda) = lambda_of_function(&definition) else {
@@ -1986,6 +2013,9 @@ fn check_10542(facts: &ModelUnits, model: &Model, walker: &mut Walker<'_>) {
 
 #[cfg(test)]
 mod tests {
+    use super::check_formula_units;
+    use crate::cancellation::CancellationCheck;
+    use crate::xml::OptionalXmlChild;
     use crate::Sbml;
 
     /// The rule ids `document` reports, in report order.
@@ -2344,6 +2374,57 @@ mod tests {
             !reports(&document, "10501"),
             "the bounded walk is silent: {:?}",
             rule_ids(&document)
+        );
+    }
+
+    /// The function-body walk ticks the cancellation check: a trigger that fires after the
+    /// phase's first consultation is seen inside the one formula whose calls drive the body-walk
+    /// budget, not only once the whole phase is done.
+    #[test]
+    fn a_cancellation_is_seen_inside_a_chain_of_calls() {
+        let depth = 20;
+        let mut functions = String::new();
+        for index in 0..depth {
+            functions += &format!(
+                r#"<functionDefinition id="f{index}"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                     <lambda><bvar><ci> x </ci></bvar>
+                     <apply><plus/><apply><ci> f{next} </ci><ci> x </ci></apply><apply><ci> f{next} </ci><ci> x </ci></apply></apply>
+                   </lambda></math></functionDefinition>"#,
+                next = index + 1
+            );
+        }
+        functions += &format!(
+            r#"<functionDefinition id="f{depth}"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <lambda><bvar><ci> x </ci></bvar><ci> x </ci></lambda></math></functionDefinition>"#
+        );
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            &format!(
+                r#"<listOfFunctionDefinitions>{functions}</listOfFunctionDefinitions>
+                   <listOfParameters><parameter id="p" value="1" units="metre" constant="false"/></listOfParameters>
+                   <listOfRules>
+                     <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <apply><ci> f0 </ci><ci> p </ci></apply>
+                     </math></algebraicRule>
+                   </listOfRules>"#
+            ),
+        );
+        let sbml = Sbml::read_str(&document).expect("the test document is well-formed XML");
+        let model = sbml.model().get().expect("the document has a model");
+        let trigger = cancel_this::CancelAtomic::new();
+        let fire = trigger.clone();
+        let result = cancel_this::on_atomic(trigger, || {
+            let mut check = CancellationCheck::new();
+            // The first step consults the (unfired) trigger; the next consultation is a full
+            // interval later, well inside the million body walks the chain asks for.
+            check.tick().expect("the trigger has not fired yet");
+            fire.cancel();
+            check_formula_units(&model, &mut Vec::new(), &mut check)
+        });
+        assert!(
+            matches!(result, Err(crate::SbmlError::Cancelled(_))),
+            "the chain of calls must see the cancellation: {result:?}"
         );
     }
 
