@@ -3,7 +3,7 @@ use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{apply_rule_10311, apply_rule_10313, SbmlValidable};
 use crate::core::{MetaId, Parameter, SId};
-use crate::xml::{OptionalXmlProperty, XmlProperty, XmlWrapper};
+use crate::xml::{OptionalXmlProperty, XmlElement, XmlProperty, XmlWrapper};
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -26,7 +26,7 @@ impl SbmlValidable for Parameter {
 
         apply_rule_10311(units.simple_name(), units.get_raw(), xml_element, issues);
         apply_rule_10313(units.simple_name(), units.get(), xml_element, issues);
-        apply_rule_20701(self, issues);
+        apply_rule_20701(self.xml_element(), units.get(), issues);
         Ok(())
     }
 }
@@ -58,10 +58,19 @@ impl SbmlValidable for Parameter {
 /// The reference implementation answers `20412` at Versions 3 to 5 for the uppercase spelling and
 /// the lowercase one alike - a divergence the text decides against, recorded in
 /// `core::validation::declared_units::check_celsius_references`.
-fn apply_rule_20701(parameter: &Parameter, issues: &mut Vec<SbmlIssue>) {
+///
+/// At Level 2 the `<parameter>` items of a kinetic law's `listOfParameters` are [Parameter]
+/// objects of the specification (Level 3 introduced `LocalParameter`), so the rule covers them
+/// too; this crate validates them through its [LocalParameter](crate::core::LocalParameter)
+/// wrapper, which calls this check.
+pub(crate) fn apply_rule_20701(
+    element: &XmlElement,
+    value: Option<SId>,
+    issues: &mut Vec<SbmlIssue>,
+) {
     use crate::constants::version::{document_level_version, LevelVersion};
     use crate::core::{BaseUnit, Model};
-    let Some(version) = document_level_version(parameter.xml_element()) else {
+    let Some(version) = document_level_version(element) else {
         return;
     };
     if version.level() != 2 || version == LevelVersion::L2V5 {
@@ -69,7 +78,7 @@ fn apply_rule_20701(parameter: &Parameter, issues: &mut Vec<SbmlIssue>) {
     }
     // A value that is not a valid SId is rule 10311's document (the attribute check above reports
     // it), so this check sees a value only through its parsed form.
-    let Some(value) = parameter.units().get() else {
+    let Some(value) = value else {
         return;
     };
     let is_celsius = matches!(value.as_str(), "Celsius" | "celsius");
@@ -87,11 +96,13 @@ fn apply_rule_20701(parameter: &Parameter, issues: &mut Vec<SbmlIssue>) {
         return;
     }
     // The unit definitions of the enclosing model: a value that names one is admitted. The
-    // identifiers are re-collected per call, as the sibling `10313` check does.
-    let Some(model) = Model::for_child_element(parameter.xml_element()) else {
+    // model index holds them, built once per model.
+    if Model::for_child_element(element).is_none() {
         return;
-    };
-    if model.unit_definition_identifiers().contains(&value) {
+    }
+    if crate::validation::with_model_index_of(element, |index| {
+        index.contains_unit_definition(value.as_str())
+    }) {
         return;
     }
     let message = format!(
@@ -100,7 +111,7 @@ fn apply_rule_20701(parameter: &Parameter, issues: &mut Vec<SbmlIssue>) {
          SBML.",
         value = value.as_str()
     );
-    issues.push(SbmlIssue::new("20701", parameter.xml_element(), &message));
+    issues.push(SbmlIssue::new("20701", element, &message));
 }
 
 #[cfg(test)]
@@ -133,6 +144,55 @@ mod tests {
                  </model>
                </sbml>"#
         )
+    }
+
+    /// ### Rule 20701, the kinetic-law parameters
+    /// At Level 2 a `<parameter>` of a kinetic law is a `Parameter` of the specification, so an
+    /// unknown unit on it reports `20701` at Versions 1 to 4 too, and a unit definition of the
+    /// model admits it.
+    #[test]
+    fn a_kinetic_law_parameter_unit_reports_20701_at_level_2() {
+        let document = |version: &str, units: &str| {
+            let namespace = if version == "1" {
+                "http://www.sbml.org/sbml/level2".to_string()
+            } else {
+                format!("http://www.sbml.org/sbml/level2/version{version}")
+            };
+            format!(
+                r#"<sbml xmlns="{namespace}" level="2" version="{version}">
+                     <model>
+                       <listOfUnitDefinitions>
+                         <unitDefinition id="perSecond"><listOfUnits><unit kind="second" exponent="-1"/></listOfUnits></unitDefinition>
+                       </listOfUnitDefinitions>
+                       <listOfCompartments><compartment id="c"/></listOfCompartments>
+                       <listOfSpecies><species id="s" compartment="c" initialAmount="1"/></listOfSpecies>
+                       <listOfReactions><reaction id="r">
+                         <listOfReactants><speciesReference species="s"/></listOfReactants>
+                         <kineticLaw>
+                           <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>k</ci></math>
+                           <listOfParameters><parameter id="k" value="1" units="{units}"/></listOfParameters>
+                         </kineticLaw>
+                       </reaction></listOfReactions>
+                     </model>
+                   </sbml>"#
+            )
+        };
+        for version in ["1", "2", "3", "4"] {
+            assert!(
+                reports(&document(version, "bogomips"), "20701"),
+                "L2V{version}: an unknown kinetic-law parameter unit reports 20701"
+            );
+            assert!(
+                !reports(&document(version, "perSecond"), "20701"),
+                "L2V{version}: a unit definition of the model is admitted"
+            );
+        }
+        // Version 2: the removed Celsius is rule 20412's report, on the parameter itself.
+        let celsius = document("2", "Celsius");
+        assert!(
+            reports(&celsius, "20412") && !reports(&celsius, "20701"),
+            "L2V2: a kinetic-law parameter in Celsius reports 20412 alone"
+        );
     }
 
     /// ### Rule 20701

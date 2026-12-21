@@ -22,6 +22,7 @@ use crate::SbmlIssue;
 use crate::SbmlResult;
 
 mod compartment;
+pub(crate) use compartment::zero_dimensional_compartment_ids;
 mod constraint;
 pub(crate) mod declared_units;
 pub(crate) mod dependency_graph;

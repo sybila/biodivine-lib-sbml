@@ -87,10 +87,6 @@ pub(crate) fn apply_rule_10301(
     // conflict on such an object is a false positive - the corpus has 30 of them, all of the shape
     // "two unit definitions or two local parameters share an id" - so the class is checked first.
     // The class list is a property of the document's version: the Level 3 Version 1 text names nine
-    // classes and the Version 2 text names the longer list below, so a Version 1 document is
-    // checked against its own list (a conflict on a class only Version 2 names is not a 10301
-    // there).
-    // The class list is a property of the document's version: the Level 3 Version 1 text names nine
     // classes, the Version 2 text names the longer list below, and the Level 2 texts name their own
     // list (the Level 3 Version 1 list plus the two type classes), so a document is checked against
     // the list of its own version (a conflict on a class only another version names is not a 10301
@@ -357,10 +353,12 @@ pub(crate) fn apply_rule_10402(annotation: &XmlElement, issues: &mut Vec<SbmlIss
 /// implementation draws a report for every XHTML element name tested outside the namespace
 /// (`h2`, `p`, `span`, `center`, `font`, `isindex`, `basefont`, `tt`, `dir`, `menu`, `acronym`,
 /// `applet`, `noframes`, `strike`, `big`, `textarea`) and none for a name that is not one
-/// (`invalidTag`, `foo`, `xyzzy`, `listing`, `plaintext`, `blink`, `marquee`, `article`, `embed`,
-/// `optgroup` - the last one an XHTML 1.0 element the reference implementation does not know; the
-/// experiments are recorded in `/sandbox/notes/open-rules.md` §W5). A name the table does not hold
-/// is content this crate cannot establish as XHTML content, and it stays silent (task brief 3.4).
+/// (`invalidTag`, `foo`, `xyzzy`, `listing`, `plaintext`, `blink`, `marquee`, `article`, `embed`).
+/// The one disagreement is `optgroup`: an XHTML 1.0 element (all three DTDs define it) that the
+/// reference implementation does not report. The table keeps it, so an `<optgroup>` outside the
+/// namespace is reported here and not by the reference implementation; the suite has no document
+/// for it. A name the table does not hold is content this crate cannot establish as XHTML content,
+/// and it stays silent.
 const XHTML_ELEMENT_NAMES: &[&str] = &[
     "a",
     "abbr",
@@ -455,6 +453,22 @@ const XHTML_ELEMENT_NAMES: &[&str] = &[
     "var",
 ];
 
+/// The top-level child elements of `container` whose resolved namespace is not the XHTML one
+/// while their name is one the XHTML vocabulary holds - the candidates rule `10801` reports for
+/// `<notes>` and rule `21003` reports for the `<message>` of a Constraint. The version gate and
+/// the report belong to the caller: the two rules are stated by different specifications, and
+/// the check of each keeps its own (the documentation of `10801` below names the evidence).
+pub(crate) fn xhtml_namespace_offenders(container: &XmlElement) -> Vec<XmlElement> {
+    container
+        .child_elements()
+        .into_iter()
+        .filter(|element| {
+            element.namespace_url() != crate::constants::namespaces::URL_HTML
+                && XHTML_ELEMENT_NAMES.contains(&element.tag_name().as_str())
+        })
+        .collect()
+}
+
 /// ### Rule 10801
 /// The contents of a Notes object must be explicitly placed in the XHTML XML namespace. The rule
 /// is stated by the Level 2 prose from Version 2 on (the Version 2 specification's component
@@ -493,22 +507,6 @@ const XHTML_ELEMENT_NAMES: &[&str] = &[
 /// text content, not a declaration, and reporting it would be a false report on a well-formed
 /// document; the reference implementation's own check reads its DOM for declaration nodes, which
 /// an XML well-formedness rule keeps out of element content in the first place.
-/// The top-level child elements of `container` whose resolved namespace is not the XHTML one
-/// while their name is one the XHTML vocabulary holds - the candidates rule `10801` reports for
-/// `<notes>` and rule `21003` reports for the `<message>` of a Constraint. The version gate and
-/// the report belong to the caller: the two rules are stated by different specifications, and
-/// the check of each keeps its own (the documentation of `10801` above names the evidence).
-pub(crate) fn xhtml_namespace_offenders(container: &XmlElement) -> Vec<XmlElement> {
-    container
-        .child_elements()
-        .into_iter()
-        .filter(|element| {
-            element.namespace_url() != crate::constants::namespaces::URL_HTML
-                && XHTML_ELEMENT_NAMES.contains(&element.tag_name().as_str())
-        })
-        .collect()
-}
-
 pub(crate) fn apply_rule_10801(notes: &XmlElement, issues: &mut Vec<SbmlIssue>) {
     let Some(version) = crate::constants::version::document_level_version(notes) else {
         return;
@@ -654,9 +652,11 @@ pub(crate) fn xhtml_form_violation(children: &[XmlElement]) -> bool {
         children.len() != 1
     } else {
         // The third form: content permitted within a body.
+        // A document-structure name outside the XHTML namespace is rule 10801's report (the
+        // namespace of a known name) and stays silent here, as the documentation above states.
         children.iter().any(|element| {
             let name = element.tag_name();
-            NOTES_BODY_FORBIDDEN.contains(&name.as_str())
+            (NOTES_BODY_FORBIDDEN.contains(&name.as_str()) && element.namespace_url() == URL_HTML)
                 || !XHTML_ELEMENT_NAMES.contains(&name.as_str())
         })
     }
@@ -1128,6 +1128,14 @@ mod annotation_and_notes_tests {
                 spec_rules(&structure),
                 vec!["10804".to_string()],
                 "L2V{version}: a top-level title reports only 10804"
+            );
+            // The same name outside the XHTML namespace: the namespace is rule 10801's report,
+            // and this rule stays silent on it.
+            let bare_structure = l2(version, "<notes><title>t</title></notes>");
+            let rules = spec_rules(&bare_structure);
+            assert!(
+                rules.contains(&"10801".to_string()) && !rules.contains(&"10804".to_string()),
+                "L2V{version}: a bare title is 10801's alone: {rules:?}"
             );
             // The three forms, whole: silent.
             for content in [

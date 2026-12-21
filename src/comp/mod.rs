@@ -187,7 +187,7 @@
 //! three whose cycle of submodel references runs through an external model file the crate never
 //! opens (the expectation file, produced by a reference implementation that resolves the file,
 //! lists `comp-20617`, and the crate reports nothing it cannot establish), and the nine of 2026-10
-//! the composition rules brought - five stop-after-error suppressions (`comp-20702`, `comp-20704`,
+//! the composition rules brought - six stop-after-error suppressions (`comp-20702`, `comp-20704`,
 //! `comp-20714`), two undeclared-unit compartment comparisons and one external-model replacement
 //! (`comp-10501`). Thirty-three of the 90 are exercised by no corpus document and are pinned by a
 //! test that breaks exactly one rule per document, in `comp::validation` for the rules of this

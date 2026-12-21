@@ -237,6 +237,9 @@ fn two_lists_referencing_one_object_must_carry_consistent_sbo_terms() {
         ("SBO:0000044", "SBO:0000045"),
         ("SBO:0000041", "SBO:0000044"),
         ("SBO:0000003", "SBO:0000003"),
+        // The root of the ontology has no ancestry once the root is removed, but two lists that
+        // carry the same term agree whatever the term is.
+        ("SBO:0000000", "SBO:0000000"),
     ] {
         let consistent = groups_rules(&document(&two_groups(term1, term2)));
         assert!(

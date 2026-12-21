@@ -120,6 +120,31 @@ fn the_core_attribute_half_is_variant_specific() {
     assert_eq!(count_of(&rules, "layout-21602"), 0);
 }
 
+/// A segment whose `xsi:type` is missing or names no shape has no variant rule to break, so a
+/// stray Core attribute on it keeps the generic unknown-attribute report (rule 10102) instead of
+/// going unreported.
+#[test]
+fn a_segment_without_a_shape_keeps_the_generic_attribute_report() {
+    for discriminator in ["", r#" xsi:type="Spline""#] {
+        let without = CLEAN.replace(
+            r#"<layout:curveSegment xsi:type="LineSegment">"#,
+            &format!("<layout:curveSegment{discriminator}>"),
+        );
+        let with = CLEAN.replace(
+            r#"<layout:curveSegment xsi:type="LineSegment">"#,
+            &format!(r#"<layout:curveSegment{discriminator} value="2">"#),
+        );
+        let (without, with) = (reported(&without), reported(&with));
+        assert_eq!(
+            count_of(&with, "10102"),
+            count_of(&without, "10102") + 1,
+            "the stray attribute must be reported once: {with:?}"
+        );
+        assert_eq!(count_of(&with, "layout-21502"), 0);
+        assert_eq!(count_of(&with, "layout-21602"), 0);
+    }
+}
+
 /// A Layout attribute on a line segment is `layout-21504`, on a cubic bezier `layout-21604`.
 #[test]
 fn the_layout_attribute_half_is_variant_specific() {

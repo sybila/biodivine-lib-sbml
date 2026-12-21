@@ -9,7 +9,7 @@ use crate::core::{Compartment, MetaId, Model, SId};
 use crate::xml::{OptionalXmlChild, OptionalXmlProperty, XmlElement, XmlProperty, XmlWrapper};
 use crate::SbmlIssue;
 use crate::SbmlResult;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 impl SbmlValidable for Compartment {
     fn validate_object(
@@ -46,8 +46,8 @@ impl SbmlValidable for Compartment {
 /// *have* a value of 0, and the attribute's default is 3 at every Level 2 version, so only a
 /// written 0 qualifies; a value the type check reports stays invisible here (brief 3.4), like
 /// everywhere in this family.
-pub(crate) fn zero_dimensional_compartment_ids(model: &Model) -> HashSet<String> {
-    let mut ids = HashSet::new();
+pub(crate) fn zero_dimensional_compartment_ids(model: &Model) -> BTreeSet<String> {
+    let mut ids = BTreeSet::new();
     let Some(compartments) = model.compartments().get() else {
         return ids;
     };
@@ -181,11 +181,12 @@ pub(crate) fn apply_level_2_compartment_rules(model: &Model, issues: &mut Vec<Sb
     // The attribute rules, one pass in document order: 20501, 20502, 20503, 20504, 20506, 20510.
     // The reference resolution of 20504/20506 uses the first compartment of an identifier, the
     // reading the identifier-uniqueness rule (10301) reports otherwise.
-    let first_of_id: HashMap<String, usize> = facts
-        .iter()
-        .enumerate()
-        .filter_map(|(index, fact)| fact.id.as_ref().map(|id| (id.as_str().to_string(), index)))
-        .collect();
+    let mut first_of_id: HashMap<String, usize> = HashMap::new();
+    for (index, fact) in facts.iter().enumerate() {
+        if let Some(id) = fact.id.as_ref() {
+            first_of_id.entry(id.as_str().to_string()).or_insert(index);
+        }
+    }
     // The compartmentType identifiers of the model, from the container the crate carries no typed
     // class for (the same one the identifier walk reads).
     let compartment_type_ids: HashSet<String> = model
@@ -264,56 +265,68 @@ pub(crate) fn apply_level_2_compartment_rules(model: &Model, issues: &mut Vec<Sb
         }
     }
 
-    // 20505, the enclosure cycles: one report per cycle, on the first compartment of the cycle in
-    // document order, and every compartment of a reported cycle is marked so a tail that leads
-    // into it is not reported again. The walk is iterative (brief W6: a long chain must not
-    // overflow the stack).
+    // 20505, the enclosure cycles: one report per cycle, on the compartment of the cycle that
+    // comes first in document order, the reports in that order. The `outside` references form a
+    // functional graph (each compartment names at most one outside), so one walk from every
+    // compartment not yet visited finds each cycle exactly once, and every compartment is visited
+    // once in all: the walk stops at a compartment an earlier walk finished. The walk is
+    // iterative (brief W6: a long chain must not overflow the stack).
     if at_least_v2 {
-        let outside_of = |id: &str| -> Option<String> {
-            let index = first_of_id.get(id)?;
-            facts[*index].outside.clone()
-        };
-        let mut marked: HashSet<String> = HashSet::new();
-        for fact in &facts {
-            let Some(start) = fact.id.as_ref().map(|id| id.as_str().to_string()) else {
-                continue;
-            };
-            if marked.contains(&start) {
+        // 0 = not visited, 1 = on the current walk, 2 = finished.
+        let mut state = vec![0u8; facts.len()];
+        let mut cycles: Vec<Vec<usize>> = Vec::new();
+        for start in 0..facts.len() {
+            if state[start] != 0 || facts[start].id.is_none() {
                 continue;
             }
-            let mut path = vec![start.clone()];
-            let mut seen: HashSet<String> = HashSet::new();
-            seen.insert(start.clone());
-            let mut current = start.clone();
-            let mut cycle: Option<Vec<String>> = None;
-            while path.len() <= facts.len() {
-                let Some(next) = outside_of(&current) else {
+            let mut path: Vec<usize> = Vec::new();
+            let mut current = start;
+            loop {
+                state[current] = 1;
+                path.push(current);
+                let next = facts[current]
+                    .outside
+                    .as_ref()
+                    .and_then(|outside| first_of_id.get(outside).copied());
+                let Some(next) = next else {
                     break;
                 };
-                if next == start {
-                    cycle = Some(path);
-                    break;
+                match state[next] {
+                    0 => current = next,
+                    1 => {
+                        // The walk closed on itself: the cycle is the path from `next` on.
+                        let position = path.iter().position(|it| *it == next).unwrap();
+                        cycles.push(path[position..].to_vec());
+                        break;
+                    }
+                    _ => break,
                 }
-                if marked.contains(&next) || !seen.insert(next.clone()) {
-                    break;
-                }
-                path.push(next.clone());
-                current = next;
             }
-            if let Some(cycle) = cycle {
-                let chain = cycle.join(" -> ");
-                let message = format!(
-                    "The <compartment> ('{}') encloses itself through a chain of 'outside' \
-                     references: {chain} -> {}.",
-                    cycle[0], cycle[0],
-                );
-                // The report sits on the first compartment of the cycle, the reading the suite's
-                // documents state (their line numbers point at it).
-                if let Some(index) = first_of_id.get(&cycle[0]).copied() {
-                    issues.push(SbmlIssue::new("20505", &facts[index].element, &message));
-                }
-                marked.extend(cycle);
+            for index in path {
+                state[index] = 2;
             }
+        }
+        // Each cycle starts at its first compartment in document order, and the reports follow
+        // that order.
+        for cycle in &mut cycles {
+            let first = (0..cycle.len()).min_by_key(|it| cycle[*it]).unwrap();
+            cycle.rotate_left(first);
+        }
+        cycles.sort_by_key(|cycle| cycle[0]);
+        for cycle in cycles {
+            let ids: Vec<String> = cycle
+                .iter()
+                .map(|index| facts[*index].id.as_ref().unwrap().as_str().to_string())
+                .collect();
+            let chain = ids.join(" -> ");
+            let message = format!(
+                "The <compartment> ('{}') encloses itself through a chain of 'outside' \
+                 references: {chain} -> {}.",
+                ids[0], ids[0],
+            );
+            // The report sits on the first compartment of the cycle, the reading the suite's
+            // documents state (their line numbers point at it).
+            issues.push(SbmlIssue::new("20505", &facts[cycle[0]].element, &message));
         }
     }
 }
@@ -572,6 +585,51 @@ mod tests {
             Vec::<String>::new(),
             "L2V1: the rule is stated from Version 2 on"
         );
+    }
+
+    /// Rule 20505 reports each cycle on its first compartment in document order and in that order,
+    /// even when a walk from an earlier compartment reaches a later cycle first: here the tail `x`
+    /// leads into the `c`/`d` cycle, and the self-loop `a` still reports first.
+    #[test]
+    fn the_outside_cycles_report_in_document_order() {
+        let document = l2(
+            "4",
+            &compartments(
+                r#"<compartment id="x" outside="c"/><compartment id="a" outside="a"/>
+                   <compartment id="c" outside="d"/><compartment id="d" outside="c"/>"#,
+            ),
+        );
+        let sbml = Sbml::read_str(&document).expect("the test document is well-formed XML");
+        let starts: Vec<String> = sbml
+            .validate()
+            .expect("validation runs")
+            .iter()
+            .filter(|issue| issue.rule() == "20505")
+            .map(|issue| issue.message().to_string())
+            .collect();
+        assert_eq!(starts.len(), 2, "{starts:?}");
+        assert!(starts[0].contains("('a')"), "{starts:?}");
+        assert!(
+            starts[1].contains("('c')") && starts[1].contains("c -> d -> c"),
+            "{starts:?}"
+        );
+    }
+
+    /// A duplicated compartment identifier resolves to the first compartment that carries it (the
+    /// second is rule 10301's report): `y` names `z`, and the first `z` is zero-dimensional, so
+    /// 20506 reports.
+    #[test]
+    fn a_duplicated_identifier_resolves_to_its_first_compartment() {
+        let document = l2(
+            "4",
+            &compartments(
+                r#"<compartment id="z" spatialDimensions="0"/>
+                   <compartment id="z" spatialDimensions="3"/>
+                   <compartment id="y" outside="z"/>"#,
+            ),
+        );
+        let rules = spec_rules(&document);
+        assert!(rules.contains(&"20506".to_string()), "{rules:?}");
     }
 
     /// Rule 20506, in the direction the text states: a zero-dimensional compartment cannot act as
