@@ -1,5 +1,6 @@
-//! The units of mathematical formulas, and the twelve rules that compare them: `10501`, `10503`,
-//! `10511` to `10514`, `10521` to `10524`, `10541` and `10542`.
+//! The units of mathematical formulas, and the twenty-two rules that compare them: `10501`,
+//! `10503`, `10511` to `10514`, `10521` to `10524`, `10531` to `10534`, `10541`, `10542`, `10551`
+//! and `10561` to `10565`.
 //!
 //! # What this module computes
 //!
@@ -15,7 +16,7 @@
 //!   piecewise branches, the `delay` second argument, the dimensionless-only operators, and the
 //!   `power`/`root` exponent conditions.
 //! * `10503` - the kinetic laws of a model share one unit (Level 3 only).
-//! * `10511` to `10514`, `10521` to `10524` - the right-hand side of an [`AssignmentRule`](crate::core::AssignmentRule) or an
+//! * `10511` to `10514`, `10521` to `10524` - the right-hand side of an [`AssignmentRule`] or an
 //!   [`InitialAssignment`] whose `variable`/`symbol` names a compartment, a species, a parameter
 //!   or a species reference, must be consistent with that object's unit (dimensionless for the
 //!   stoichiometry rules).
@@ -23,6 +24,17 @@
 //!   (Level 3: `extentUnits`/`timeUnits`; Level 2: substance per time, mole per second).
 //! * `10542` - for every species a reaction consumes or produces, `extentUnits` times the
 //!   species' conversion factor is consistent with the species' `substanceUnits` (Level 3 only).
+//! * `10531` to `10534` - the right-hand side of a [`RateRule`] whose
+//!   `variable` names a compartment, a species, a parameter or a species reference must be
+//!   consistent with that object's unit per the unit of time (Level 3: the written `timeUnits`,
+//!   absent nothing; Level 2: the predefined `time` unit, second unless a unit definition
+//!   redefines it, the Level 2 model carrying no `timeUnits` attribute). `10534` is Level 3 only.
+//! * `10551` - an [`Event`](crate::core::Event) `delay` formula carries the unit of time.
+//! * `10561` to `10564` - an [`EventAssignment`] whose `variable`
+//!   names a compartment, a species, a parameter or a species reference must be consistent with
+//!   that object's unit (the stoichiometry rules dimensionless). `10564` is Level 3 only.
+//! * `10565` - an Event `priority` formula is dimensionless (Level 3 only: the `priority` element
+//!   is a Level 3 class).
 //!
 //! The checks run as the `formula-units` phase of a validation call, once per model and per model
 //! definition, with one [`UnitResolver`] and one [`ModelUnits`] per model (task brief 3.3). Every
@@ -86,6 +98,22 @@
 //!   finding that the reference implementation compares dimensions there.
 //! * `10514`, `10524`: **dimensionless** - the stoichiometry unit is dimensionless by definition
 //!   (`sec:speciesreferences-units`); `is_dimensionless` is the check.
+//! * `10531`, `10532`, `10533`, `10561`, `10562`, `10563`: **dimensions** - every suite document
+//!   of the family (Level 3 and Level 2 alike) states its mismatch in the dimensions and no
+//!   fail document is factor-only, so the suite does not separate the two comparisons and the
+//!   reports-less reading wins, as for the assignment-target rules above.
+//! * `10534`, `10564`: **dimensionless** (against the unit of time for `10534`) - the same
+//!   stoichiometry reading as `10514`/`10524`; the suite's fail documents mismatch in the
+//!   dimensions (`mole` against `1/second`, `mole` against dimensionless).
+//! * `10565`: **dimensionless** - the priority is a number the simulator orders events by; the
+//!   suite's fail document puts a concentration in it and its pass documents a ratio of two
+//!   concentrations.
+//! * `10551`: **the full units** (`equal_within_tolerance`) - the only rule of the family whose
+//!   own suite documents separate the comparisons: every fail document of `10551` mismatches in
+//!   the factor alone (a delay in minutes against `timeUnits="second"` or `"hour"`, at Level 3 and
+//!   at Level 2), and every pass document carries identical units (including the custom `time`
+//!   definition against a parameter in seconds). The text agrees: the delay unit "should be
+//!   identical to" the model's time unit.
 //! * `10501`'s dimensionless conditions (the exponent of `power`, the arguments of the
 //!   transcendental operators, the fallback of `power`/`root`): `is_dimensionless`.
 //!
@@ -93,7 +121,7 @@
 //!
 //! The exponent (or degree) must be a constant: a literal `cn` with its arithmetic, or a `ci`
 //! naming a parameter written `constant="true"` with a readable value, or - as the suite's
-//! `10541-fail-01-10`/`-15` pin - a `ci` whose identifier an [`AssignmentRule`](crate::core::AssignmentRule) binds to such a
+//! `10541-fail-01-10`/`-15` pin - a `ci` whose identifier an [`AssignmentRule`] binds to such a
 //! value (the chain is followed to a bounded depth). With the exponent `n/d` in lowest terms:
 //!
 //! * an integer exponent allows any base unit (`power` case (1); oracle `q13` silent);
@@ -121,6 +149,44 @@
 //! whose radicand is a bare `cn`. Case (3) requires the radicand to be dimensionless, the
 //! radicand is undeclared, and the text gives no report for a degree that is not a number; the
 //! reference implementation reports the shape under its own "not an integer" opinion.
+//!
+//! # The rate-rule and event targets (W7.4)
+//!
+//! `10531` to `10534` read a [`RateRule`] the way `10511` to `10514` read an
+//! [`AssignmentRule`] - the `variable` attribute per class, each class
+//! its own report - but the target is the named object's unit **per the unit of time**: the
+//! compartment's size, the species' quantity, the parameter's units, and for `10534` the
+//! dimensionless stoichiometry over the time unit. The unit of time is the model's written
+//! `timeUnits` at Level 3 (absent, nothing: brief 3.4, as for `10541` and the `delay` csymbol), and
+//! the predefined `time` unit at Level 2 (second, unless a unit definition named `time`
+//! redefines it), whose model carries no `timeUnits` attribute at any version.
+//!
+//! `10561` to `10564` read an [`EventAssignment`] the same way,
+//! without the time: the compartment's size, the species' quantity, the parameter's declared units,
+//! and the dimensionless stoichiometry for `10564`. One report per violating assignment - the
+//! suite's `10561-fail-02-02` and `10562-fail-02-01` expect two, from two violating assignments in
+//! two events. An event carries no local parameters at any level (the Level 2 and Level 3 schemas
+//! give `Event` no `listOfParameters`), so its formulas are walked in the default scope, as the
+//! trigger and delay already were.
+//!
+//! **`10562`'s target is the species' quantity, not its "size".** The Level 3 text says "the unit
+//! of that species' size", but it cites `sec:eventassignment` (4.12.5), which says the assignment
+//! resets "a species' quantity", and every Level 2 text says "species' quantity". The suite decides
+//! between the two readings: its pass documents assign `mole/litre` - the quantity of a
+//! concentration species - and pass, which the literal "size" reading (litre) would report. The
+//! text's own reference resolves the typo; the check follows it.
+//!
+//! **`10551` compares the full units** (see the comparison section above): the delay is not "some
+//! unit of time" but the model's time unit, factor included.
+//!
+//! **The Level 2 predefined role identifiers.** A Level 2 unit string may name one of the five
+//! predefined roles (`substance`, `volume`, `area`, `length`, `time`, Table `tab:predefined`),
+//! whose default units are mole, litre, metre squared, metre and second; a [`UnitDefinition`](crate::core::UnitDefinition)
+//! of the same name redefines the role, and the resolver answers that first. The Level 2 branch of
+//! the rate-rule and event rules resolves them through `l2_unit`; the Level 3 branch does not need
+//! them (Level 3 has no role identifiers). The Level 2 compartment size also takes the default its
+//! `spatialDimensions` names (the attribute defaults to 3, `tab:comp-size-units`): volume, area or
+//! length, and a zero-dimensional compartment has no size units, so its species read Unknown.
 //!
 //! # What stays silent, and why
 //!
@@ -150,8 +216,10 @@
 //! # The level and version gating
 //!
 //! Each check runs for the levels and versions whose text states it (task brief 4.3): `10501`,
-//! `10511` to `10513`, `10521` to `10523` and `10541` for Level 2 Versions 2 to 5 and both Level 3
-//! versions; `10503`, `10514`, `10524` and `10542` for Level 3 Versions 1 and 2 only. The Level 2
+//! `10511` to `10513`, `10521` to `10523`, `10531` to `10533`, `10541` and `10551` for Level 2
+//! Versions 2 to 5 and both Level 3 versions; `10503`, `10514`, `10524`, `10534`, `10542`, `10564`
+//! and `10565` for Level 3 Versions 1 and 2 only; `10561` to `10563` for Level 2 Versions 3 to 5
+//! (no Version 2 text) and both Level 3 versions. The Level 2
 //! branches have no suite documents the harness reads (it skips Level 2); their evidence is the
 //! text and the reference implementation (oracle `f-10541-l2`: substance per time is mole per
 //! second at Level 2), and W9 re-studies them when the levels turn on.
@@ -172,8 +240,8 @@ use crate::core::validation::units::{
     CanonicalUnit, ResolvedUnit, UnitResolver, EXPONENT_ABSOLUTE_TOLERANCE,
 };
 use crate::core::{
-    Compartment, InitialAssignment, KineticLaw, Model, Rule, RuleTypes, SimpleSpeciesReference,
-    Species,
+    AssignmentRule, Compartment, EventAssignment, InitialAssignment, KineticLaw, Model, RateRule,
+    Rule, RuleTypes, SimpleSpeciesReference, Species,
 };
 use crate::math::MathSymbol;
 use crate::xml::{OptionalSbmlProperty, OptionalXmlChild, XmlElement, XmlProperty, XmlWrapper};
@@ -250,7 +318,7 @@ const FIRST_ARGUMENT_OPERATORS: &[&str] = &["abs", "floor", "ceiling", "rem", "m
 /// the species rule to fire on the arithmetic result).
 const LOGICAL_OPERATORS: &[&str] = &["and", "or", "xor", "not", "implies"];
 
-/// The checks of one model: every formula's unit, the twelve rule comparisons, and the two
+/// The checks of one model: every formula's unit, the twenty-two rule comparisons, and the two
 /// model-level passes (`10503`, `10542`).
 ///
 /// The caller runs this once per model and per model definition (task brief 3.3); the
@@ -263,7 +331,7 @@ pub(crate) fn check_formula_units(
     check.tick()?;
     let element = model.xml_element();
     let level_version = document_level_version_or_base(element);
-    // No rule of the twelve is stated for Level 2 Version 1 (the coverage matrix has no V1
+    // No rule of the twenty-two is stated for Level 2 Version 1 (the coverage matrix has no V1
     // rows), so nothing runs there.
     if matches!(level_version, LevelVersion::L2V1) {
         return Ok(());
@@ -387,6 +455,18 @@ struct ModelUnits {
     /// The parameters written `constant="true"` whose `value` reads as a number: the rational
     /// and whether it is an integer (the exponent of `power`/`root`).
     constant_values: HashMap<String, ((i128, i128), bool)>,
+    /// The Level 2 size of every compartment, with the defaults the text of `10531`/`10561`
+    /// states (the written `units`, else the `spatialDimensions` default). Empty at Level 3,
+    /// whose `compartments` map already carries the size (the two readings differ: the Level 3
+    /// size inherits the model attribute and has no `spatialDimensions` default of its own).
+    l2_compartments: HashMap<String, ResolvedUnit>,
+    /// The Level 2 quantity of every species: its substance (the written `substanceUnits`, else
+    /// the default `substance` = mole), over the size of its compartment unless the species is
+    /// written `hasOnlySubstanceUnits="true"` (the attribute defaults to false). Empty at Level 3.
+    l2_species_quantity: HashMap<String, ResolvedUnit>,
+    /// The written `units` of every Level 2 parameter, with the predefined role identifiers
+    /// resolved. Empty at Level 3.
+    l2_parameters: HashMap<String, ResolvedUnit>,
 }
 
 impl ModelUnits {
@@ -455,11 +535,16 @@ impl ModelUnits {
                 if species.contains_key(&id) {
                     continue;
                 }
-                let substance_unit =
-                    match written(&s.substance_units()).or_else(|| substance.clone()) {
-                        Some(value) => resolver.resolve_unit_string(&value),
+                // A written but malformed `substanceUnits` establishes nothing rather than
+                // inheriting the model's: the type check owns the malformed attribute.
+                let substance_unit = match written(&s.substance_units()) {
+                    Some(value) => resolver.resolve_unit_string(&value),
+                    None if s.substance_units().is_set() => ResolvedUnit::Unknown,
+                    None => match &substance {
+                        Some(value) => resolver.resolve_unit_string(value),
                         None => ResolvedUnit::Unknown,
-                    };
+                    },
+                };
                 // The quantity: substance, over the size of the species' compartment when the
                 // species is read as a concentration. `hasOnlySubstanceUnits` is required at
                 // Level 3 and absent at Level 2, where its default is false (concentration).
@@ -576,6 +661,89 @@ impl ModelUnits {
             }
         }
 
+        // The Level 2 facts (the module documentation, "The rate-rule and event targets"): the
+        // predefined role identifiers and the compartment defaults the Level 2 texts of `10531`
+        // to `10533` and `10561` to `10563` state. Level 3 leaves all three empty.
+        let mut l2_compartments = HashMap::new();
+        let mut l2_species_quantity = HashMap::new();
+        let mut l2_parameters = HashMap::new();
+        if level_version.level() == 2 {
+            if let Some(list) = model.compartments().get() {
+                for compartment in list.iter() {
+                    let Some(id) = written_id(&compartment.id()) else {
+                        continue;
+                    };
+                    if l2_compartments.contains_key(&id) {
+                        continue; // the duplicate is the uniqueness rules' report (brief 3.5)
+                    }
+                    l2_compartments.insert(id, l2_compartment_size(&resolver, &compartment));
+                }
+            }
+            if let Some(list) = model.species().get() {
+                for s in list.iter() {
+                    let Some(id) = written_id(&s.id()) else {
+                        continue;
+                    };
+                    if l2_species_quantity.contains_key(&id) {
+                        continue;
+                    }
+                    // The substance: the written `substanceUnits`, else the default `substance`
+                    // (= mole, Table `tab:predefined`). The quantity: the substance itself when
+                    // the species has only substance units, else the substance over the size of
+                    // the species' compartment (`hasOnlySubstanceUnits` defaults to false).
+                    // A written but malformed `substanceUnits` establishes nothing rather than
+                    // taking the default.
+                    let substance = match written(&s.substance_units()) {
+                        Some(value) => l2_unit(&resolver, &value),
+                        None if s.substance_units().is_set() => ResolvedUnit::Unknown,
+                        None => l2_unit(&resolver, "substance"),
+                    };
+                    let has_only = match XmlProperty::get_checked(&s.has_only_substance_units()) {
+                        Ok(Some(has_only)) => has_only,
+                        Ok(None) => false,
+                        Err(_) => {
+                            // The type check owns a malformed attribute.
+                            l2_species_quantity.insert(id, ResolvedUnit::Unknown);
+                            continue;
+                        }
+                    };
+                    if has_only {
+                        l2_species_quantity.insert(id, substance);
+                        continue;
+                    }
+                    let size = XmlProperty::get_checked(&s.compartment())
+                        .ok()
+                        .flatten()
+                        .and_then(|id| l2_compartments.get(id.as_str()).cloned());
+                    let quantity = match (substance.known(), size) {
+                        (Some(substance), Some(size)) if size.is_known() => {
+                            match substance.divide(size.known().unwrap()) {
+                                Some(unit) => ResolvedUnit::Known(unit),
+                                None => ResolvedUnit::Unknown,
+                            }
+                        }
+                        _ => ResolvedUnit::Unknown,
+                    };
+                    l2_species_quantity.insert(id, quantity);
+                }
+            }
+            if let Some(list) = model.parameters().get() {
+                for parameter in list.iter() {
+                    let Some(id) = written_id(&parameter.id()) else {
+                        continue;
+                    };
+                    if l2_parameters.contains_key(&id) {
+                        continue;
+                    }
+                    let units = match written(&parameter.units()) {
+                        Some(value) => l2_unit(&resolver, &value),
+                        None => ResolvedUnit::Unknown,
+                    };
+                    l2_parameters.insert(id, units);
+                }
+            }
+        }
+
         ModelUnits {
             resolver,
             level_version,
@@ -590,6 +758,9 @@ impl ModelUnits {
             functions,
             assignment_math,
             constant_values,
+            l2_compartments,
+            l2_species_quantity,
+            l2_parameters,
         }
     }
 
@@ -650,8 +821,14 @@ fn compartment_size_units(
     compartment: &Compartment,
     level_version: LevelVersion,
 ) -> ResolvedUnit {
-    if let Ok(Some(units)) = XmlProperty::get_checked(&compartment.units()) {
-        return resolver.resolve_unit_string(units.as_str());
+    // A written `units` that does not read as an identifier reads as absent (`SId`'s reading);
+    // it still establishes no size rather than falling back to the default: the type check owns
+    // the malformed attribute.
+    match XmlProperty::get_checked(&compartment.units()) {
+        Ok(Some(units)) => return resolver.resolve_unit_string(units.as_str()),
+        Ok(None) if compartment.units().is_set() => return ResolvedUnit::Unknown,
+        Ok(None) => {}
+        Err(_) => return ResolvedUnit::Unknown,
     }
     if level_version.level() != 3 {
         return ResolvedUnit::Unknown;
@@ -690,6 +867,64 @@ fn written_of(property: &OptionalSbmlProperty<'_, SId>) -> Option<String> {
         Ok(Some(id)) => Some(id.as_str().to_string()),
         _ => None,
     }
+}
+
+/// The unit a Level 2 document gives a unit string: the resolver's answer when there is one (a
+/// predefined base token the version admits, or a [`UnitDefinition`](crate::core::UnitDefinition)
+/// of the model - which is how a model redefines a role), and otherwise the default unit of one of
+/// the five Level 2 predefined roles (Table `tab:predefined`: `substance` = mole, `volume` =
+/// litre, `area` = square metre, `length` = metre, `time` = second). Anything else is Unknown.
+fn l2_unit(resolver: &UnitResolver, token: &str) -> ResolvedUnit {
+    let resolved = resolver.resolve_unit_string(token);
+    if let ResolvedUnit::Known(unit) = resolved {
+        return ResolvedUnit::Known(unit);
+    }
+    let (base, exponent) = match token {
+        "substance" => ("mole", 1.0),
+        "volume" => ("litre", 1.0),
+        "area" => ("metre", 2.0),
+        "length" => ("metre", 1.0),
+        "time" => ("second", 1.0),
+        _ => return ResolvedUnit::Unknown,
+    };
+    let ResolvedUnit::Known(base) = resolver.resolve_unit_string(base) else {
+        return ResolvedUnit::Unknown;
+    };
+    match base.pow(exponent) {
+        Some(unit) => ResolvedUnit::Known(unit),
+        None => ResolvedUnit::Unknown,
+    }
+}
+
+/// The Level 2 size of a compartment: the written `units` (role identifiers resolved), and when
+/// the attribute is absent the default its `spatialDimensions` names (Table `tab:comp-size-units`:
+/// 3 = volume, 2 = area, 1 = length; the attribute defaults to 3 at Level 2). A zero-dimensional
+/// compartment has no size units, and any other value establishes nothing (brief 3.4).
+fn l2_compartment_size(resolver: &UnitResolver, compartment: &Compartment) -> ResolvedUnit {
+    // A written `units` that does not read as an identifier reads as absent (`SId`'s reading);
+    // it still establishes no size rather than falling back to the default: the type check owns
+    // the malformed attribute.
+    match XmlProperty::get_checked(&compartment.units()) {
+        Ok(Some(units)) => return l2_unit(resolver, units.as_str()),
+        Ok(None) if compartment.units().is_set() => return ResolvedUnit::Unknown,
+        Ok(None) => {}
+        Err(_) => return ResolvedUnit::Unknown,
+    }
+    let dimensions = match XmlProperty::get_checked(&compartment.spatial_dimensions()) {
+        Ok(Some(dimensions)) => dimensions,
+        Ok(None) => 3.0,                        // the Level 2 schema default
+        Err(_) => return ResolvedUnit::Unknown, // the type check owns a malformed attribute
+    };
+    let token = if (dimensions - 3.0).abs() <= EXPONENT_ABSOLUTE_TOLERANCE {
+        "volume"
+    } else if (dimensions - 2.0).abs() <= EXPONENT_ABSOLUTE_TOLERANCE {
+        "area"
+    } else if (dimensions - 1.0).abs() <= EXPONENT_ABSOLUTE_TOLERANCE {
+        "length"
+    } else {
+        return ResolvedUnit::Unknown;
+    };
+    l2_unit(resolver, token)
 }
 
 /// The unit of a species' conversion factor, or `None` when no factor is declared: the written
@@ -1698,25 +1933,31 @@ fn check_rule(walker: &mut Walker<'_>, rule: &RuleTypes, level_version: LevelVer
     let Some(math) = math.get() else {
         return;
     };
-    // The target comparisons of `10511` to `10514` are stated for the `AssignmentRule` only:
-    // a `RateRule` whose variable names a compartment, a species, a parameter or a species
-    // reference is the `10531` to `10534` family, whose texts state different target units
-    // (quantity per time) and are not this stage's.
-    let variable: Option<crate::xml::RequiredSbmlProperty<'_, SId>> = match rule {
-        RuleTypes::Assignment(rule) => Some(rule.variable()),
-        _ => None,
-    };
+    // The target comparisons: the `AssignmentRule` reads `10511` to `10514`, the `RateRule`
+    // `10531` to `10534` (the module documentation, "The rate-rule and event targets").
     let math_element = math.xml_element();
     let scope = Scope::default();
     let units = walker.unit_of(math_element, &scope);
+    match rule {
+        RuleTypes::Assignment(rule) => check_assignment_target(walker, rule, &units, level_version),
+        RuleTypes::Rate(rule) => check_rate_target(walker, rule, &units, level_version),
+        _ => {}
+    }
+}
 
-    let Some(variable) = variable else {
+/// The target comparisons of `10511` to `10514`: the right-hand side of an
+/// [`AssignmentRule`] against the unit of the object its `variable`
+/// names, read per class as the texts state it.
+fn check_assignment_target(
+    walker: &mut Walker<'_>,
+    rule: &AssignmentRule,
+    units: &ResolvedUnit,
+    level_version: LevelVersion,
+) {
+    let Some(target) = written_id(&rule.variable()) else {
         return;
     };
-    let Some(target) = written_id(&variable) else {
-        return;
-    };
-    let element = rule_element_of(rule);
+    let element = rule.xml_element().clone();
     let facts = &walker.facts;
 
     // 10511: the variable names a compartment.
@@ -1782,12 +2023,113 @@ fn check_rule(walker: &mut Walker<'_>, rule: &RuleTypes, level_version: LevelVer
     }
 }
 
-fn rule_element_of(rule: &RuleTypes) -> XmlElement {
-    match rule {
-        RuleTypes::Assignment(rule) => rule.xml_element().clone(),
-        RuleTypes::Rate(rule) => rule.xml_element().clone(),
-        RuleTypes::Algebraic(rule) => rule.xml_element().clone(),
-        RuleTypes::Other(rule) => rule.xml_element().clone(),
+/// The target comparisons of `10531` to `10534`: the right-hand side of a
+/// [`RateRule`] against the unit of the object its `variable` names, per
+/// the unit of time (the module documentation, "The rate-rule and event targets"). The `variable`
+/// is read per class, as the texts state it; each report compares dimensions, the reading every
+/// suite document of the family supports. The unit of time is the model's written `timeUnits` at
+/// Level 3 (absent, nothing - brief 3.4, as for `10541`) and the predefined `time` unit at
+/// Level 2 (second unless redefined), whose model carries no `timeUnits` attribute; with it
+/// unknown, no target is established and nothing reports.
+fn check_rate_target(
+    walker: &mut Walker<'_>,
+    rule: &RateRule,
+    units: &ResolvedUnit,
+    level_version: LevelVersion,
+) {
+    let Some(target) = written_id(&rule.variable()) else {
+        return;
+    };
+    let element = rule.xml_element().clone();
+    let facts = &walker.facts;
+    let time = if level_version.level() == 3 {
+        facts.time_unit.clone()
+    } else {
+        l2_unit(&facts.resolver, "time")
+    };
+    let Some(time) = time.known() else {
+        return;
+    };
+
+    // 10531: the variable names a compartment - the size per time.
+    let size = if level_version.level() == 2 {
+        facts.l2_compartments.get(&target)
+    } else {
+        facts.compartments.get(&target)
+    };
+    if let Some(size) = size.and_then(|unit| unit.known()) {
+        if let (Some(actual), Some(expected)) = (units.known(), size.divide(time)) {
+            if !actual.dimensions_equal(&expected) {
+                let message =
+                    "The units of the math expression of a rateRule whose variable names \
+                     a compartment must be consistent with the units of that compartment's size \
+                     per the unit of time, and they are not."
+                        .to_string();
+                walker
+                    .issues
+                    .push(SbmlIssue::new("10531", &element, message));
+            }
+        }
+    }
+    // 10532: the variable names a species - the quantity per time.
+    let quantity = if level_version.level() == 2 {
+        facts.l2_species_quantity.get(&target)
+    } else {
+        facts.species.get(&target).map(|species| &species.quantity)
+    };
+    if let Some(quantity) = quantity.and_then(|unit| unit.known()) {
+        if let (Some(actual), Some(expected)) = (units.known(), quantity.divide(time)) {
+            if !actual.dimensions_equal(&expected) {
+                let message =
+                    "The units of the math expression of a rateRule whose variable names \
+                     a species must be consistent with the units of that species' quantity per \
+                     the unit of time, and they are not."
+                        .to_string();
+                walker
+                    .issues
+                    .push(SbmlIssue::new("10532", &element, message));
+            }
+        }
+    }
+    // 10533: the variable names a parameter - the declared units per time.
+    let declared = if level_version.level() == 2 {
+        facts.l2_parameters.get(&target)
+    } else {
+        facts.parameters.get(&target)
+    };
+    if let Some(declared) = declared.and_then(|unit| unit.known()) {
+        if let (Some(actual), Some(expected)) = (units.known(), declared.divide(time)) {
+            if !actual.dimensions_equal(&expected) {
+                let message =
+                    "The units of the math expression of a rateRule whose variable names \
+                     a parameter must be consistent with the units declared for that parameter's \
+                     value per the unit of time, and they are not."
+                        .to_string();
+                walker
+                    .issues
+                    .push(SbmlIssue::new("10533", &element, message));
+            }
+        }
+    }
+    // 10534: the variable names a species reference - the dimensionless stoichiometry per time
+    // (Level 3 only, the only version whose text states it).
+    if facts.species_references.contains(&target)
+        && matches!(level_version, LevelVersion::L3V1 | LevelVersion::L3V2)
+    {
+        if let (Some(actual), Some(expected)) =
+            (units.known(), CanonicalUnit::dimensionless().divide(time))
+        {
+            if !actual.dimensions_equal(&expected) {
+                let message =
+                    "The units of the math expression of a rateRule whose variable names \
+                     a species reference must be consistent with the unit derived from \
+                     dimensionless per the unit of time, and they are not."
+                        .to_string();
+                walker
+                    .issues
+                    .push(SbmlIssue::new("10534", &element, message));
+            }
+        }
     }
 }
 
@@ -1872,8 +2214,14 @@ fn check_initial_assignment(
     }
 }
 
-/// The formulas of one event: the trigger, the delay and the event assignments carry `10501`.
+/// The formulas of one event: the trigger, the delay, the priority and the event assignments
+/// carry `10501`; the delay additionally carries `10551` (its units against the unit of time),
+/// the priority `10565` (dimensionless, Level 3 only - the element is a Level 3 class), and each
+/// event assignment `10561` to `10564` (the unit of the object its `variable` names). An event
+/// carries no local parameters at any level (the Level 2 and Level 3 schemas give `Event` no
+/// `listOfParameters`), so every formula is walked in the default scope.
 fn check_event(walker: &mut Walker<'_>, event: &crate::core::Event) {
+    let level_version = walker.facts.level_version;
     let scope = Scope::default();
     if let Some(trigger) = event.trigger().get() {
         if let Some(math) = trigger.math().get() {
@@ -1881,14 +2229,182 @@ fn check_event(walker: &mut Walker<'_>, event: &crate::core::Event) {
         }
     }
     if let Some(delay) = event.delay().get() {
+        let delay_element = delay.xml_element().clone();
         if let Some(math) = delay.math().get() {
-            walker.unit_of(math.xml_element(), &scope);
+            let units = walker.unit_of(math.xml_element(), &scope);
+            check_10551(walker, &delay_element, &units, event, level_version);
+        }
+    }
+    if let Some(priority) = event.priority().get() {
+        let priority_element = priority.xml_element().clone();
+        if let Some(math) = priority.math().get() {
+            let units = walker.unit_of(math.xml_element(), &scope);
+            // 10565: the priority is dimensionless (Level 3 only).
+            if matches!(level_version, LevelVersion::L3V1 | LevelVersion::L3V2) {
+                if let Some(actual) = units.known() {
+                    if !actual.is_dimensionless() {
+                        let message = "The units of the math expression of a priority must be \
+                             dimensionless, and they are not."
+                            .to_string();
+                        walker
+                            .issues
+                            .push(SbmlIssue::new("10565", &priority_element, message));
+                    }
+                }
+            }
         }
     }
     if let Some(assignments) = event.event_assignments().get() {
         for assignment in assignments.iter() {
+            let assignment_element = assignment.xml_element().clone();
             if let Some(math) = assignment.math().get() {
-                walker.unit_of(math.xml_element(), &scope);
+                let units = walker.unit_of(math.xml_element(), &scope);
+                check_event_assignment(
+                    walker,
+                    &assignment,
+                    &assignment_element,
+                    &units,
+                    level_version,
+                );
+            }
+        }
+    }
+}
+
+/// `10551`: the units of a delay formula against the unit of time, the full units (the suite's
+/// fail documents mismatch in the factor alone). The unit of time is the model's written
+/// `timeUnits` at Level 3 (absent, nothing - brief 3.4); at Level 2 Version 2 the event's own
+/// `timeUnits` attribute (the schema carries it until Version 3), and otherwise the predefined
+/// `time` unit (second unless a unit definition redefines it) - the Level 2 model carries no
+/// `timeUnits` attribute at any version.
+fn check_10551(
+    walker: &mut Walker<'_>,
+    delay_element: &XmlElement,
+    units: &ResolvedUnit,
+    event: &crate::core::Event,
+    level_version: LevelVersion,
+) {
+    let time = match level_version {
+        LevelVersion::L2V2 => match event.xml_element().get_attribute("timeUnits") {
+            Some(value) => l2_unit(&walker.facts.resolver, &value),
+            None => l2_unit(&walker.facts.resolver, "time"),
+        },
+        level if level.level() == 2 => l2_unit(&walker.facts.resolver, "time"),
+        _ => walker.facts.time_unit.clone(),
+    };
+    if let (Some(actual), Some(expected)) = (units.known(), time.known()) {
+        if !actual.equal_within_tolerance(expected) {
+            let message =
+                "The units of the math expression of a delay must be identical to the units of \
+                 time the model states, and they are not."
+                    .to_string();
+            walker
+                .issues
+                .push(SbmlIssue::new("10551", delay_element, message));
+        }
+    }
+}
+
+/// The target comparisons of `10561` to `10564`: an [`EventAssignment`]
+/// against the unit of the object its `variable` names, read per class as the texts state it. One
+/// report per violating assignment. `10562`'s target is the species' quantity (the module
+/// documentation resolves the Level 3 text's "size"); the comparison is the dimensions, the
+/// reading every suite document of the family supports.
+fn check_event_assignment(
+    walker: &mut Walker<'_>,
+    assignment: &EventAssignment,
+    element: &XmlElement,
+    units: &ResolvedUnit,
+    level_version: LevelVersion,
+) {
+    let Some(target) = written_id(&assignment.variable()) else {
+        return;
+    };
+    let facts = &walker.facts;
+    let l2 = level_version.level() == 2;
+    // 10561 to 10563 are stated from Level 2 Version 3 on (no Version 2 text).
+    let l2_stated = l2 && level_version >= LevelVersion::L2V3;
+
+    // 10561: the variable names a compartment - its size.
+    if l2_stated || !l2 {
+        let size = if l2 {
+            facts.l2_compartments.get(&target)
+        } else {
+            facts.compartments.get(&target)
+        };
+        if let Some(size) = size.and_then(|unit| unit.known()) {
+            if let Some(actual) = units.known() {
+                if !actual.dimensions_equal(size) {
+                    let message =
+                        "The units of the math expression of an eventAssignment whose variable \
+                         names a compartment must be consistent with the units of that \
+                         compartment's size, and they are not."
+                            .to_string();
+                    walker
+                        .issues
+                        .push(SbmlIssue::new("10561", element, message));
+                }
+            }
+        }
+    }
+    // 10562: the variable names a species - its quantity.
+    if l2_stated || !l2 {
+        let quantity = if l2 {
+            facts.l2_species_quantity.get(&target)
+        } else {
+            facts.species.get(&target).map(|species| &species.quantity)
+        };
+        if let Some(quantity) = quantity.and_then(|unit| unit.known()) {
+            if let Some(actual) = units.known() {
+                if !actual.dimensions_equal(quantity) {
+                    let message =
+                        "The units of the math expression of an eventAssignment whose variable \
+                         names a species must be consistent with the units of that species' \
+                         quantity, and they are not."
+                            .to_string();
+                    walker
+                        .issues
+                        .push(SbmlIssue::new("10562", element, message));
+                }
+            }
+        }
+    }
+    // 10563: the variable names a parameter - the units declared for its value.
+    if l2_stated || !l2 {
+        let declared = if l2 {
+            facts.l2_parameters.get(&target)
+        } else {
+            facts.parameters.get(&target)
+        };
+        if let Some(declared) = declared.and_then(|unit| unit.known()) {
+            if let Some(actual) = units.known() {
+                if !actual.dimensions_equal(declared) {
+                    let message =
+                        "The units of the math expression of an eventAssignment whose variable \
+                         names a parameter must be consistent with the units declared for that \
+                         parameter's value, and they are not."
+                            .to_string();
+                    walker
+                        .issues
+                        .push(SbmlIssue::new("10563", element, message));
+                }
+            }
+        }
+    }
+    // 10564: the variable names a species reference - the stoichiometry is dimensionless
+    // (Level 3 only).
+    if facts.species_references.contains(&target)
+        && matches!(level_version, LevelVersion::L3V1 | LevelVersion::L3V2)
+    {
+        if let Some(actual) = units.known() {
+            if !actual.is_dimensionless() {
+                let message =
+                    "The units of the math expression of an eventAssignment whose variable names \
+                     a species reference must be dimensionless, and they are not."
+                        .to_string();
+                walker
+                    .issues
+                    .push(SbmlIssue::new("10564", element, message));
             }
         }
     }
@@ -2938,10 +3454,759 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
+    // 10531 to 10534: the rate-rule targets (quantity per time)
+    // ------------------------------------------------------------------
+
+    /// `10531`: a rate rule over a compartment reports when its right-hand side is not the
+    /// compartment's size per the unit of time; the size per time reports nothing.
+    #[test]
+    fn the_rate_rule_over_a_compartment_reports_size_per_time() {
+        let document = |rhs: &str| {
+            l3(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false"/></listOfCompartments>
+                       <listOfParameters>
+                         <parameter id="p" value="1" units="{rhs}" constant="false"/>
+                         <parameter id="t" value="1" units="second" constant="false"/>
+                       </listOfParameters>
+                       <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> p </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#
+                ),
+            )
+        };
+        let breaking = document("ampere");
+        assert_eq!(rule_ids(&breaking), vec!["10531".to_string()]);
+
+        let passing = document("litre");
+        assert!(
+            !reports(&passing, "10531"),
+            "litre per second is the size per time: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// `10532`: a rate rule over a species reports when its right-hand side is not the species'
+    /// quantity per the unit of time.
+    #[test]
+    fn the_rate_rule_over_a_species_reports_quantity_per_time() {
+        let document = |rhs: &str| {
+            l3(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false"/></listOfCompartments>
+                       <listOfSpecies><species id="s1" compartment="c" substanceUnits="mole" boundaryCondition="false" hasOnlySubstanceUnits="true" constant="false" initialAmount="1"/></listOfSpecies>
+                       <listOfParameters>
+                         <parameter id="p" value="1" units="{rhs}" constant="false"/>
+                         <parameter id="t" value="1" units="second" constant="false"/>
+                       </listOfParameters>
+                       <listOfRules><rateRule variable="s1"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> p </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#
+                ),
+            )
+        };
+        let breaking = document("ampere");
+        assert_eq!(rule_ids(&breaking), vec!["10532".to_string()]);
+
+        let passing = document("mole");
+        assert!(
+            !reports(&passing, "10532"),
+            "mole per second is the quantity per time: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// `10533`: a rate rule over a parameter reports when its right-hand side is not the
+    /// parameter's declared units per the unit of time.
+    #[test]
+    fn the_rate_rule_over_a_parameter_reports_declared_units_per_time() {
+        let document = |rhs: &str| {
+            l3(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<listOfParameters>
+                         <parameter id="p" value="1" units="ampere" constant="false"/>
+                         <parameter id="q" value="1" units="{rhs}" constant="false"/>
+                         <parameter id="t" value="1" units="second" constant="false"/>
+                       </listOfParameters>
+                       <listOfRules><rateRule variable="p"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> q </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#
+                ),
+            )
+        };
+        let breaking = document("litre");
+        assert_eq!(rule_ids(&breaking), vec!["10533".to_string()]);
+
+        let passing = document("ampere");
+        assert!(
+            !reports(&passing, "10533"),
+            "ampere per second is the declared units per time: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// `10534`: a rate rule over a species reference reports when its right-hand side is not the
+    /// dimensionless stoichiometry per the unit of time.
+    #[test]
+    fn the_rate_rule_over_a_species_reference_reports_per_time() {
+        let document = |rhs: &str| {
+            l3(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false"/></listOfCompartments>
+                       <listOfSpecies><species id="s1" compartment="c" substanceUnits="mole" boundaryCondition="false" hasOnlySubstanceUnits="true" constant="false" initialAmount="1"/></listOfSpecies>
+                       <listOfParameters>
+                         <parameter id="p" value="1" units="{rhs}" constant="false"/>
+                         <parameter id="t" value="1" units="second" constant="false"/>
+                       </listOfParameters>
+                       <listOfReactions><reaction id="R" reversible="false">
+                         <listOfReactants><speciesReference species="s1" stoichiometry="1" constant="false" id="sr"/></listOfReactants>
+                       </reaction></listOfReactions>
+                       <listOfRules><rateRule variable="sr"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> p </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#
+                ),
+            )
+        };
+        let breaking = document("mole");
+        assert_eq!(rule_ids(&breaking), vec!["10534".to_string()]);
+
+        let passing = document("dimensionless");
+        assert!(
+            !reports(&passing, "10534"),
+            "dimensionless per second is the stoichiometry per time: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // 10551 and 10561 to 10565: the event targets
+    // ------------------------------------------------------------------
+
+    /// An event with a trigger over two dimensionless constants, so only the formula under test
+    /// reports. `parts` are the delay, priority and event-assignment pieces.
+    fn event_document(version: &str, attributes: &str, pieces: &str) -> String {
+        l3(
+            version,
+            attributes,
+            &format!(
+                r#"<listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false"/></listOfCompartments>
+                   <listOfParameters>
+                     <parameter id="dummy_p_1" value="1" units="dimensionless" constant="true"/>
+                     <parameter id="dummy_p_2" value="1" units="dimensionless" constant="true"/>
+                     {pieces}
+                   </listOfParameters>
+                   <listOfEvents><event useValuesFromTriggerTime="true">
+                     <trigger initialValue="true" persistent="true">
+                       <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><ci> dummy_p_1 </ci><ci> dummy_p_2 </ci></apply></math>
+                     </trigger>
+                   </event></listOfEvents>"#
+            ),
+        )
+    }
+
+    /// `10551`: the delay formula must carry the model's time unit - the full units, so a factor
+    /// alone (minutes against second) reports and the same unit reports nothing.
+    #[test]
+    fn the_delay_formula_reports_when_its_units_differ_from_the_model_time() {
+        let with_delay = |delay_units: &str| {
+            let mut doc = event_document(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(r#"<parameter id="p" value="1" units="{delay_units}" constant="false"/>"#),
+            );
+            doc = doc.replace(
+                "</event></listOfEvents>",
+                r#"<delay><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></delay></event></listOfEvents>"#,
+            );
+            doc = doc.replace(
+                "<listOfCompartments>",
+                r#"<listOfUnitDefinitions><unitDefinition id="minutes"><listOfUnits><unit kind="second" exponent="1" scale="0" multiplier="60"/></listOfUnits></unitDefinition></listOfUnitDefinitions><listOfCompartments>"#,
+            );
+            doc
+        };
+        let breaking = with_delay("minutes");
+        assert_eq!(rule_ids(&breaking), vec!["10551".to_string()]);
+
+        let passing = with_delay("second");
+        assert!(
+            !reports(&passing, "10551"),
+            "the model's time unit reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// `10561`: an event assignment over a compartment reports when its formula is not the
+    /// compartment's size.
+    #[test]
+    fn the_event_assignment_over_a_compartment_reports_its_size_mismatch() {
+        let document = |rhs: &str| {
+            let mut doc = event_document(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(r#"<parameter id="p" value="1" units="{rhs}" constant="false"/>"#),
+            );
+            doc = doc.replace(
+                "</event></listOfEvents>",
+                r#"<listOfEventAssignments><eventAssignment variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></eventAssignment></listOfEventAssignments></event></listOfEvents>"#,
+            );
+            doc
+        };
+        let breaking = document("ampere");
+        assert_eq!(rule_ids(&breaking), vec!["10561".to_string()]);
+
+        let passing = document("litre");
+        assert!(
+            !reports(&passing, "10561"),
+            "the size unit itself reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// `10562`: an event assignment over a species reports when its formula is not the species'
+    /// quantity - and the quantity, not the compartment's size, is the target (the module
+    /// documentation resolves the Level 3 text's "size"): a concentration species assigned its
+    /// quantity (mole per litre) passes where the literal "size" reading (litre) would report.
+    #[test]
+    fn the_event_assignment_over_a_species_reports_its_quantity_mismatch() {
+        let document = |num: &str| {
+            let mut doc = event_document(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<parameter id="p" value="1" units="{num}" constant="false"/>
+                       <parameter id="litre" value="1" units="litre" constant="false"/>"#
+                ),
+            );
+            doc = doc.replace(
+                "</event></listOfEvents>",
+                r#"<listOfEventAssignments><eventAssignment variable="s1"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> p </ci><ci> litre </ci></apply></math></eventAssignment></listOfEventAssignments></event></listOfEvents>"#,
+            );
+            doc = doc.replace(
+                "<listOfCompartments>",
+                r#"<listOfSpecies><species id="s1" compartment="c" substanceUnits="mole" boundaryCondition="false" hasOnlySubstanceUnits="false" constant="false" initialConcentration="1"/></listOfSpecies><listOfCompartments>"#,
+            );
+            doc
+        };
+        // The quantity of a concentration species is mole per litre; ampere per litre is not.
+        let breaking = document("ampere");
+        assert_eq!(rule_ids(&breaking), vec!["10562".to_string()]);
+
+        // mole per litre IS the quantity, and passes - the suite's pass documents pin this.
+        let passing = document("mole");
+        assert!(
+            !reports(&passing, "10562"),
+            "the species' quantity reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// `10563`: an event assignment over a parameter reports when its formula is not the
+    /// parameter's declared units.
+    #[test]
+    fn the_event_assignment_over_a_parameter_reports_its_declared_mismatch() {
+        let document = |rhs: &str| {
+            let mut doc = event_document(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<parameter id="p" value="1" units="ampere" constant="false"/>
+                       <parameter id="q" value="1" units="{rhs}" constant="false"/>"#
+                ),
+            );
+            doc = doc.replace(
+                "</event></listOfEvents>",
+                r#"<listOfEventAssignments><eventAssignment variable="p"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> q </ci></math></eventAssignment></listOfEventAssignments></event></listOfEvents>"#,
+            );
+            doc
+        };
+        let breaking = document("litre");
+        assert_eq!(rule_ids(&breaking), vec!["10563".to_string()]);
+
+        let passing = document("ampere");
+        assert!(
+            !reports(&passing, "10563"),
+            "the declared units report nothing: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// `10564`: an event assignment over a species reference must be dimensionless.
+    #[test]
+    fn the_event_assignment_over_a_species_reference_must_be_dimensionless() {
+        let document = |rhs: &str| {
+            let mut doc = event_document(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(r#"<parameter id="p" value="1" units="{rhs}" constant="false"/>"#),
+            );
+            doc = doc.replace(
+                "<listOfCompartments>",
+                r#"<listOfSpecies><species id="s1" compartment="c" substanceUnits="mole" boundaryCondition="false" hasOnlySubstanceUnits="true" constant="false" initialAmount="1"/></listOfSpecies><listOfCompartments>"#,
+            );
+            doc = doc.replace(
+                "<listOfEvents>",
+                r#"<listOfReactions><reaction id="R" reversible="false"><listOfReactants><speciesReference species="s1" stoichiometry="1" constant="false" id="sr"/></listOfReactants></reaction></listOfReactions><listOfEvents>"#,
+            );
+            doc = doc.replace(
+                "</event></listOfEvents>",
+                r#"<listOfEventAssignments><eventAssignment variable="sr"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></eventAssignment></listOfEventAssignments></event></listOfEvents>"#,
+            );
+            doc
+        };
+        let breaking = document("mole");
+        assert_eq!(rule_ids(&breaking), vec!["10564".to_string()]);
+
+        let passing = document("dimensionless");
+        assert!(
+            !reports(&passing, "10564"),
+            "dimensionless reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// `10565`: the priority must be dimensionless.
+    #[test]
+    fn the_priority_must_be_dimensionless() {
+        let document = |rhs: &str| {
+            let mut doc = event_document(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(r#"<parameter id="p" value="1" units="{rhs}" constant="false"/>"#),
+            );
+            doc = doc.replace(
+                "</event></listOfEvents>",
+                r#"<priority><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></priority></event></listOfEvents>"#,
+            );
+            doc
+        };
+        let breaking = document("mole");
+        assert_eq!(rule_ids(&breaking), vec!["10565".to_string()]);
+
+        let passing = document("dimensionless");
+        assert!(
+            !reports(&passing, "10565"),
+            "dimensionless reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // The function-body unit propagation the rate-rule and event rules consume
+    // ------------------------------------------------------------------
+
+    /// A rate rule reads the units its function call supplies: the body `divide(x, y)` is
+    /// instantiated with the argument units, so the call reports through the rate-rule target when
+    /// the arguments mismatch and reports nothing when they match.
+    #[test]
+    fn a_rate_rule_reads_the_units_its_function_call_supplies() {
+        let document = |num: &str| {
+            l3(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<listOfFunctionDefinitions>
+                         <functionDefinition id="f"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                           <lambda><bvar><ci> x </ci></bvar><bvar><ci> y </ci></bvar>
+                           <apply><divide/><ci> x </ci><ci> y </ci></apply>
+                         </lambda></math></functionDefinition>
+                       </listOfFunctionDefinitions>
+                       <listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false"/></listOfCompartments>
+                       <listOfParameters>
+                         <parameter id="p" value="1" units="{num}" constant="false"/>
+                         <parameter id="t" value="1" units="second" constant="false"/>
+                       </listOfParameters>
+                       <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                         <apply><ci> f </ci><ci> p </ci><ci> t </ci></apply>
+                       </math></rateRule></listOfRules>"#
+                ),
+            )
+        };
+        let breaking = document("ampere");
+        assert_eq!(rule_ids(&breaking), vec!["10531".to_string()]);
+
+        let passing = document("litre");
+        assert!(
+            !reports(&passing, "10531"),
+            "the call supplies litre per second: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// A recursive function call answers Unknown through the guard, so the rate-rule target has
+    /// nothing to compare and stays silent (the recursion never terminates the walk).
+    #[test]
+    fn a_recursive_function_call_stays_silent_through_the_guard() {
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            r#"<listOfFunctionDefinitions>
+                 <functionDefinition id="f"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                   <lambda><bvar><ci> x </ci></bvar>
+                   <apply><times/><ci> x </ci><apply><ci> f </ci><ci> x </ci></apply></apply>
+                 </lambda></math></functionDefinition>
+               </listOfFunctionDefinitions>
+               <listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false"/></listOfCompartments>
+               <listOfParameters><parameter id="p" value="1" units="litre" constant="false"/></listOfParameters>
+               <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <apply><ci> f </ci><ci> p </ci></apply>
+               </math></rateRule></listOfRules>"#,
+        );
+        assert!(
+            !reports(&document, "10531"),
+            "the recursive call is Unknown, so nothing reports: {:?}",
+            rule_ids(&document)
+        );
+    }
+
+    /// A body unit that no call argument supports stays Unknown: the body multiplies its argument
+    /// by a parameter that declares no units, so the call is Unknown whatever the argument is and
+    /// the rate-rule target stays silent - while the same right-hand side without the call reports.
+    #[test]
+    fn a_body_unit_no_call_argument_supports_stays_unknown() {
+        let via_call = l3(
+            "2",
+            r#"timeUnits="second""#,
+            r#"<listOfFunctionDefinitions>
+                 <functionDefinition id="f"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                   <lambda><bvar><ci> x </ci></bvar>
+                   <apply><times/><ci> x </ci><ci> q </ci></apply>
+                 </lambda></math></functionDefinition>
+               </listOfFunctionDefinitions>
+               <listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false"/></listOfCompartments>
+               <listOfParameters>
+                 <parameter id="p" value="1" units="litre" constant="false"/>
+                 <parameter id="q" value="1" constant="false"/>
+               </listOfParameters>
+               <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <apply><ci> f </ci><ci> p </ci></apply>
+               </math></rateRule></listOfRules>"#,
+        );
+        assert!(
+            !reports(&via_call, "10531"),
+            "the undeclared factor makes the call Unknown: {:?}",
+            rule_ids(&via_call)
+        );
+
+        // The control: the same right-hand side without the call reports litre against litre per
+        // second, so the silence above is the Unknown, not an inert check.
+        let control = l3(
+            "2",
+            r#"timeUnits="second""#,
+            r#"<listOfCompartments><compartment id="c" spatialDimensions="3" units="litre" constant="false"/></listOfCompartments>
+               <listOfParameters><parameter id="p" value="1" units="litre" constant="false"/></listOfParameters>
+               <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></rateRule></listOfRules>"#,
+        );
+        assert_eq!(rule_ids(&control), vec!["10531".to_string()]);
+    }
+
+    // ------------------------------------------------------------------
+    // The Level 2 branches (oracle-calibrated; the harness skips Level 2)
+    // ------------------------------------------------------------------
+
+    /// An L2 event shell: a trigger over two dimensionless constants, a clean filler parameter
+    /// `q` (dimensionless) and the species/compartment the targets read. `interior` is everything
+    /// between the trigger and the event's close - the delay, if any, and the single
+    /// `listOfEventAssignments` the Level 2 schema requires; `pieces` go inside the parameter list.
+    fn event_l2(version: &str, interior: &str, pieces: &str) -> String {
+        l2(
+            version,
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="litre" constant="false"/></listOfCompartments>
+                   <listOfSpecies><species id="s1" compartment="c" initialConcentration="0" substanceUnits="mole"/></listOfSpecies>
+                   <listOfParameters>
+                     <parameter id="dummy_p_1" value="1" units="dimensionless"/>
+                     <parameter id="dummy_p_2" value="1" units="dimensionless"/>
+                     <parameter id="q" value="1" units="dimensionless"/>
+                     {pieces}
+                   </listOfParameters>
+                   <listOfEvents><event>
+                     <trigger><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><ci> dummy_p_1 </ci><ci> dummy_p_2 </ci></apply></math></trigger>
+                     {interior}
+                   </event></listOfEvents>"#
+            ),
+        )
+    }
+
+    /// The Level 2 rate rule reads the compartment's size - and with no written `units`, the
+    /// default its (absent) `spatialDimensions` names: 3, volume, litre - per the fixed Level 2
+    /// second (the Level 2 model carries no `timeUnits`).
+    #[test]
+    fn the_level_2_rate_rule_reads_the_compartment_default() {
+        let document = |rhs: &str| {
+            l2(
+                "5",
+                &format!(
+                    r#"<listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
+                       <listOfParameters>
+                         <parameter id="p" value="1" units="{rhs}"/>
+                         <parameter id="t" value="1" units="second"/>
+                       </listOfParameters>
+                       <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> p </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#
+                ),
+            )
+        };
+        let breaking = document("ampere");
+        assert!(
+            reports(&breaking, "10531"),
+            "ampere per second is not the default litre per second: {:?}",
+            rule_ids(&breaking)
+        );
+        let passing = document("litre");
+        assert!(
+            !reports(&passing, "10531"),
+            "litre per second is the default size per time: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// The Level 2 delay compares the full units against the predefined second: minutes (factor 60)
+    /// reports where seconds report nothing (the suite's Level 2 fail documents pin the factor).
+    #[test]
+    fn the_level_2_delay_compares_the_full_units() {
+        let with_delay = |delay_units: &str| {
+            let doc = event_l2(
+                "5",
+                r#"<delay><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></delay>
+                   <listOfEventAssignments><eventAssignment variable="q"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> q </ci></math></eventAssignment></listOfEventAssignments>"#,
+                &format!(r#"<parameter id="p" value="1" units="{delay_units}"/>"#),
+            );
+            // The minutes definition sits in its own list, not the parameter list.
+            doc.replace("<listOfCompartments>", r#"<listOfUnitDefinitions><unitDefinition id="minutes"><listOfUnits><unit kind="second" exponent="1" scale="0" multiplier="60"/></listOfUnits></unitDefinition></listOfUnitDefinitions><listOfCompartments>"#)
+        };
+        let breaking = with_delay("minutes");
+        assert!(
+            reports(&breaking, "10551"),
+            "minutes is not the Level 2 second: {:?}",
+            rule_ids(&breaking)
+        );
+        let passing = with_delay("second");
+        assert!(
+            !reports(&passing, "10551"),
+            "the Level 2 second reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// The Level 2 event assignment over a species reads its quantity: the substance over the
+    /// compartment's size (`hasOnlySubstanceUnits` defaults to false, a concentration), and the
+    /// default `substance` is mole.
+    #[test]
+    fn the_level_2_event_assignment_reads_the_species_quantity() {
+        let document = |num: &str| {
+            event_l2(
+                "5",
+                r#"<listOfEventAssignments><eventAssignment variable="s1"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> p </ci><ci> litre </ci></apply></math></eventAssignment></listOfEventAssignments>"#,
+                &format!(
+                    r#"<parameter id="p" value="1" units="{num}"/>
+                       <parameter id="litre" value="1" units="litre"/>"#
+                ),
+            )
+        };
+        let breaking = document("ampere");
+        assert!(
+            reports(&breaking, "10562"),
+            "ampere per litre is not the mole per litre quantity: {:?}",
+            rule_ids(&breaking)
+        );
+        let passing = document("mole");
+        assert!(
+            !reports(&passing, "10562"),
+            "mole per litre is the quantity: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// A Level 2 species written `hasOnlySubstanceUnits="true"` has its substance as its quantity:
+    /// an event assignment of moles to it reports nothing, and one of moles per litre reports.
+    #[test]
+    fn the_level_2_substance_only_species_reads_its_substance() {
+        let document = |math: &str| {
+            event_l2(
+                "4",
+                &format!(
+                    r#"<listOfEventAssignments><eventAssignment variable="s1"><math xmlns="http://www.w3.org/1998/Math/MathML">{math}</math></eventAssignment></listOfEventAssignments>"#
+                ),
+                r#"<parameter id="p" value="1" units="mole"/>
+                   <parameter id="litre" value="1" units="litre"/>"#,
+            )
+            .replace(
+                r#"substanceUnits="mole"/>"#,
+                r#"substanceUnits="mole" hasOnlySubstanceUnits="true"/>"#,
+            )
+        };
+        let passing = document("<ci> p </ci>");
+        assert!(
+            !reports(&passing, "10562"),
+            "moles are the quantity of a substance-only species: {:?}",
+            rule_ids(&passing)
+        );
+        let breaking = document("<apply><divide/><ci> p </ci><ci> litre </ci></apply>");
+        assert!(
+            reports(&breaking, "10562"),
+            "moles per litre are not the quantity of a substance-only species: {:?}",
+            rule_ids(&breaking)
+        );
+    }
+
+    /// A Level 2 model may redefine the predefined `time` unit: the delay and the rate rule are
+    /// then compared against that definition (here minutes), not against the second.
+    #[test]
+    fn the_level_2_time_unit_follows_its_redefinition() {
+        let minutes = r#"<listOfUnitDefinitions><unitDefinition id="time"><listOfUnits><unit kind="second" exponent="1" scale="0" multiplier="60"/></listOfUnits></unitDefinition></listOfUnitDefinitions><listOfCompartments>"#;
+        let with_delay = |delay_units: &str| {
+            event_l2(
+                "4",
+                r#"<delay><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></delay>
+                   <listOfEventAssignments><eventAssignment variable="q"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> q </ci></math></eventAssignment></listOfEventAssignments>"#,
+                &format!(r#"<parameter id="p" value="1" units="{delay_units}"/>"#),
+            )
+            .replace("<listOfCompartments>", minutes)
+        };
+        let passing = with_delay("time");
+        assert!(
+            !reports(&passing, "10551"),
+            "a delay in the redefined time unit reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+        let breaking = with_delay("second");
+        assert!(
+            reports(&breaking, "10551"),
+            "a delay in seconds is not the redefined minute: {:?}",
+            rule_ids(&breaking)
+        );
+
+        let rate = |time_units: &str| {
+            l2(
+                "4",
+                &format!(
+                    r#"<listOfCompartments><compartment id="c" units="litre" constant="false"/></listOfCompartments>
+                       <listOfParameters>
+                         <parameter id="v" value="1" units="litre"/>
+                         <parameter id="t" value="1" units="{time_units}"/>
+                       </listOfParameters>
+                       <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> v </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#
+                ),
+            )
+            .replace("<listOfCompartments>", minutes)
+        };
+        let passing = rate("time");
+        assert!(
+            !reports(&passing, "10531"),
+            "litre per redefined time unit reports nothing: {:?}",
+            rule_ids(&passing)
+        );
+    }
+
+    /// A malformed compartment `units` establishes no size: the walk does not fall back to the
+    /// `spatialDimensions` default (Level 2) or the model attribute (Level 3), so a rate rule over
+    /// the compartment reports nothing under `10531`.
+    #[test]
+    fn a_malformed_compartment_unit_establishes_no_size() {
+        let rule = r#"<listOfParameters>
+                        <parameter id="v" value="1" units="litre" constant="false"/>
+                        <parameter id="t" value="1" units="second" constant="true"/>
+                      </listOfParameters>
+                      <listOfRules><rateRule variable="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci> v </ci><ci> t </ci></apply></math></rateRule></listOfRules>"#;
+        let level_2 = l2(
+            "4",
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="1bad" spatialDimensions="1" constant="false"/></listOfCompartments>{rule}"#
+            ),
+        );
+        assert!(
+            !reports(&level_2, "10531"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_2)
+        );
+        let level_3 = l3(
+            "2",
+            r#"timeUnits="second" lengthUnits="metre""#,
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="1bad" spatialDimensions="1" constant="false"/></listOfCompartments>{rule}"#
+            ),
+        );
+        assert!(
+            !reports(&level_3, "10531"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_3)
+        );
+    }
+
+    /// A malformed species `substanceUnits` establishes no quantity: the walk does not fall back
+    /// to the default `substance` (Level 2) or the model's `substanceUnits` (Level 3).
+    #[test]
+    fn a_malformed_species_unit_establishes_no_quantity() {
+        let assignment = r#"<listOfEventAssignments><eventAssignment variable="s1"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></eventAssignment></listOfEventAssignments>"#;
+        let level_2 = event_l2(
+            "4",
+            assignment,
+            r#"<parameter id="p" value="1" units="ampere"/>"#,
+        )
+        .replace(r#"substanceUnits="mole""#, r#"substanceUnits="1bad""#);
+        assert!(
+            !reports(&level_2, "10562"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_2)
+        );
+        let level_3 = l3(
+            "2",
+            r#"timeUnits="second" substanceUnits="mole""#,
+            &format!(
+                r#"<listOfCompartments><compartment id="c" units="litre" spatialDimensions="3" constant="true" size="1"/></listOfCompartments>
+                   <listOfSpecies><species id="s1" compartment="c" substanceUnits="1bad" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false" initialAmount="1"/></listOfSpecies>
+                   <listOfParameters>
+                     <parameter id="dummy_p_1" value="1" units="dimensionless" constant="true"/>
+                     <parameter id="p" value="1" units="ampere" constant="true"/>
+                   </listOfParameters>
+                   <listOfEvents><event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><ci> dummy_p_1 </ci><ci> dummy_p_1 </ci></apply></math></trigger>
+                     {assignment}
+                   </event></listOfEvents>"#
+            ),
+        );
+        assert!(
+            !reports(&level_3, "10562"),
+            "a malformed unit is the type check's report: {:?}",
+            rule_ids(&level_3)
+        );
+        let control = level_3.replace(r#"substanceUnits="1bad""#, r#"substanceUnits="mole""#);
+        assert!(
+            reports(&control, "10562"),
+            "the same assignment over a mole species reports: {:?}",
+            rule_ids(&control)
+        );
+    }
+
+    /// `10564` is Level 3 only; the Level 2 event-assignment-over-a-species-reference shape stays
+    /// silent (its text states nothing at Level 2). (`10534` is a rate rule, and `10565` has no
+    /// Level 2 `priority` element to walk.)
+    #[test]
+    fn the_level_3_only_event_rules_stay_silent_at_level_2() {
+        // An L2 event assignment over a species reference: 10564 has no Level 2 text.
+        let document = event_l2(
+            "5",
+            r#"<listOfEventAssignments><eventAssignment variable="sr"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> p </ci></math></eventAssignment></listOfEventAssignments>"#,
+            r#"<parameter id="p" value="1" units="mole"/>"#,
+        )
+        .replace(
+            "<listOfEvents>",
+            r#"<listOfReactions><reaction id="R" reversible="false"><listOfReactants><speciesReference species="s1" stoichiometry="1"/></listOfReactants></reaction></listOfReactions><listOfEvents>"#,
+        )
+        .replace(
+            r#"<speciesReference species="s1" stoichiometry="1"/>"#,
+            r#"<speciesReference species="s1" stoichiometry="1" id="sr"/>"#,
+        );
+        assert!(
+            !reports(&document, "10564"),
+            "10564 has no Level 2 text: {:?}",
+            rule_ids(&document)
+        );
+    }
+
+    // ------------------------------------------------------------------
     // The level and version gating
     // ------------------------------------------------------------------
 
-    /// The Level 2 Version 1 documents state no rule of the twelve: the shapes stay silent.
+    /// The Level 2 Version 1 documents state no rule of the twenty-two: the shapes stay silent.
     #[test]
     fn the_level_2_version_1_documents_stay_silent() {
         let document = l2(
@@ -2952,13 +4217,15 @@ mod tests {
         );
         for id in [
             "10501", "10503", "10511", "10512", "10513", "10514", "10521", "10522", "10523",
-            "10524", "10541", "10542",
+            "10524", "10531", "10532", "10533", "10534", "10541", "10542", "10551", "10561",
+            "10562", "10563", "10564", "10565",
         ] {
             assert!(!reports(&document, id), "L2V1 stays silent on {id}");
         }
     }
 
-    /// `10503`, `10514`, `10524` and `10542` are Level 3 only: the Level 2 shapes of the same
+    /// `10503`, `10514`, `10524`, `10534`, `10542`, `10564` and `10565` are Level 3 only: the
+    /// Level 2 shapes of the same
     /// rules stay silent (their Level 2 texts state nothing).
     #[test]
     fn the_level_3_only_rules_stay_silent_at_level_2() {
@@ -3008,7 +4275,7 @@ mod tests {
         );
     }
 
-    /// A profile that excludes every rule of the phase skips it: the twelve ids out of the
+    /// A profile that excludes every rule of the phase skips it: the twenty-two ids out of the
     /// profile leave the breaking document silent without running the walk.
     #[test]
     fn a_profile_that_excludes_every_rule_of_the_phase_skips_it() {
@@ -3026,7 +4293,8 @@ mod tests {
         let mut profile = ValidationProfile::complete();
         for id in [
             "10501", "10503", "10511", "10512", "10513", "10514", "10521", "10522", "10523",
-            "10524", "10541", "10542",
+            "10524", "10531", "10532", "10533", "10534", "10541", "10542", "10551", "10561",
+            "10562", "10563", "10564", "10565",
         ] {
             profile = profile.without_rule(id);
         }
