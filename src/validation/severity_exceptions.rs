@@ -150,10 +150,11 @@ pub(crate) static SEVERITY_EXCEPTIONS: &[SeverityException] = &[
     // The unit-consistency family (`105xx`): validation rules of the Level 2 appendices, Errors
     // of Level 2 Versions 2 and 3, Warnings from Version 4 on (the rows carry the Level 3
     // values: Consistency, Warning). `10561` to `10563` state no Version 2 text, so their
-    // exceptions start at Version 3, as their checks do. The Level 2 Version 1 documents of the
-    // family stay silent: no Version 1 text states any of these rules (the checks gate to
-    // Version 2 and later), and the suite's Version 1 expectations of them are known
-    // differences rather than exceptions.
+    // exceptions start at Version 3, as their checks do. The checks run at Level 2 Version 1
+    // too (its prose states the unit requirements without the rule numbers): the rules whose
+    // suite Version 1 documents expect an Error carry a Version 1 row (`L2_V1_TO_V3`), and the
+    // rest need none - `10501`'s Version 1 documents expect the Warning its row carries, and
+    // `10521` to `10523` cannot fire there, because Version 1 has no initial assignments.
     SeverityException::severity("10501", L2_V2_V3, SbmlIssueSeverity::Error),
     SeverityException::category("10501", L2_ALL, RuleCategory::Validation),
     SeverityException::severity("10511", L2_V1_TO_V3, SbmlIssueSeverity::Error),

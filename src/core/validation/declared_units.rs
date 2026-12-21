@@ -537,8 +537,9 @@ fn check_species(
     }
 }
 
-/// The Level 2 versions whose texts state `20507` to `20509` and `20608` (Version 2 on: the
-/// Version 1 text is absent from the coverage matrix, and W9 owns the Version 1 documents).
+/// The Level 2 versions whose texts state `20507` to `20509` and `20608`: every one of them,
+/// Version 1 included - its prose states the requirements without the rule numbers, and the
+/// suite's Version 1 documents pin the reports (the module documentation gives the reading).
 fn level_version_matches_l2(level_version: LevelVersion) -> bool {
     matches!(
         level_version,
