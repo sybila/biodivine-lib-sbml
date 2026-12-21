@@ -185,6 +185,13 @@ use crate::{SbmlIssue, SbmlResult};
 /// stack. The cap answers Unknown - silence, not a report.
 const MAX_CALL_CHAIN: usize = 512;
 
+/// How many function bodies the walk of one model may walk in total. A body is walked once per
+/// call, so a chain of definitions whose bodies each call the next more than once grows the walk
+/// exponentially in the chain's length, which the depth cap alone does not bound. Past the budget
+/// a call answers Unknown - silence, not a report - like the depth cap. No realistic model comes
+/// near it.
+const MAX_BODY_WALKS: usize = 100_000;
+
 /// How deep the walk of an `assignmentRule` chain follows when it resolves the identifier of a
 /// `power`/`root` exponent to a constant value (the `10541-fail-01-10` shape).
 const MAX_ASSIGNMENT_CHAIN: usize = 16;
@@ -263,6 +270,7 @@ pub(crate) fn check_formula_units(
         facts: &facts,
         issues,
         visiting: Vec::new(),
+        body_walks: 0,
     };
 
     // The rules: 10501 over every formula, and the target comparisons of 10511 to 10514.
@@ -747,6 +755,8 @@ struct Walker<'a> {
     facts: &'a ModelUnits,
     issues: &'a mut Vec<SbmlIssue>,
     visiting: Vec<String>,
+    /// The function bodies walked so far, against [`MAX_BODY_WALKS`].
+    body_walks: usize,
 }
 
 impl Walker<'_> {
@@ -846,7 +856,7 @@ impl Walker<'_> {
             return self.power_unit(element, &args, &arg_units, scope);
         }
         if operator_name == "root" {
-            return self.root_unit(element, &args, scope);
+            return self.root_unit(element, &args, &arg_units, scope);
         }
         if FIRST_ARGUMENT_OPERATORS.contains(&operator_name.as_str()) {
             return arg_units.first().cloned().unwrap_or(ResolvedUnit::Unknown);
@@ -869,10 +879,11 @@ impl Walker<'_> {
         ResolvedUnit::Unknown
     }
 
-    /// Recommendation 1: the arguments of the same-units operators. The comparison is the full
-    /// units (the reference implementation reports a factor-only mismatch); the known arguments
-    /// are compared pairwise, an undeclared argument is skipped, and a conflict makes the result
-    /// Unknown so that nothing outside the construct inherits a unit the text does not give it.
+    /// Recommendation 1: the arguments of the same-units operators. The comparison is of the
+    /// dimensions, not the factors (the module documentation records the evidence for that
+    /// reading); the known arguments are compared pairwise, an undeclared argument is skipped, and
+    /// a conflict makes the result Unknown so that nothing outside the construct inherits a unit
+    /// the text does not give it.
     fn same_unit_operator(
         &mut self,
         element: &XmlElement,
@@ -971,7 +982,10 @@ impl Walker<'_> {
             // police that `ci` own the shape).
             return ResolvedUnit::Unknown;
         };
-        if self.visiting.contains(&name) || self.visiting.len() >= MAX_CALL_CHAIN {
+        if self.visiting.contains(&name)
+            || self.visiting.len() >= MAX_CALL_CHAIN
+            || self.body_walks >= MAX_BODY_WALKS
+        {
             return ResolvedUnit::Unknown;
         }
         let Some(lambda) = lambda_of_function(&definition) else {
@@ -994,6 +1008,7 @@ impl Walker<'_> {
             locals: None,
             bindings: Some(&bindings),
         };
+        self.body_walks += 1;
         self.visiting.push(name);
         let result = self.unit_of(&body, &function_scope);
         self.visiting.pop();
@@ -1121,8 +1136,9 @@ impl Walker<'_> {
             Exponent::NotConstant => {
                 // The exponent's own unit: it must be dimensionless when it is known, and a
                 // known non-dimensionless exponent is the report (the `10501-fail-01-37`/`-64`
-                // shape).
-                let unit = self.unit_of(&args[1], scope);
+                // shape). The caller walked every argument already, so the unit is read from
+                // `arg_units`: a second walk would report the exponent's own issues twice.
+                let unit = &arg_units[1];
                 if let Some(unit) = unit.known() {
                     if !unit.is_dimensionless() {
                         self.report_power(
@@ -1155,13 +1171,15 @@ impl Walker<'_> {
         &mut self,
         element: &XmlElement,
         args: &[XmlElement],
+        arg_units: &[ResolvedUnit],
         scope: &Scope<'_>,
     ) -> ResolvedUnit {
-        // `<apply><root/>[<degree>...</degree>]<radicand/></apply>`
+        // `<apply><root/>[<degree>...</degree>]<radicand/></apply>`. The caller walked every
+        // argument already, so the radicand's unit is read from `arg_units` by position.
         let (degree_element, radicand) = match args.len() {
-            1 => (None, &args[0]),
-            2 if args[0].tag_name() == "degree" => (Some(&args[0]), &args[1]),
-            2 => (None, &args[1]),
+            1 => (None, 0),
+            2 if args[0].tag_name() == "degree" => (Some(&args[0]), 1),
+            2 => (None, 1),
             _ => return ResolvedUnit::Unknown,
         };
         let degree = match degree_element {
@@ -1171,7 +1189,7 @@ impl Walker<'_> {
             },
             None => Exponent::Constant((2, 1), None),
         };
-        let radicand_unit = self.unit_of(radicand, scope);
+        let radicand_unit = arg_units[radicand].clone();
         match degree {
             Exponent::Constant((numerator, denominator), _unit) => {
                 // root(n, a) = a^(1/n): the exponents of the radicand over the degree.
@@ -2099,6 +2117,74 @@ mod tests {
         assert!(
             !reports(&document, "10501"),
             "the recursive call stays silent: {:?}",
+            rule_ids(&document)
+        );
+    }
+
+    /// A mismatch inside the exponent of a `power` or the radicand of a `root` is reported once:
+    /// the operator reads the unit the walk already computed instead of walking the argument a
+    /// second time.
+    #[test]
+    fn a_mismatch_inside_a_power_or_root_argument_is_reported_once() {
+        let document = |math: &str| {
+            l3(
+                "2",
+                r#"timeUnits="second""#,
+                &format!(
+                    r#"<listOfParameters>
+                         <parameter id="d" value="1" units="dimensionless" constant="false"/>
+                         <parameter id="p" value="1" units="metre" constant="false"/>
+                         <parameter id="q" value="1" units="litre" constant="false"/>
+                       </listOfParameters>
+                       <listOfRules>
+                         <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">{math}</math></algebraicRule>
+                       </listOfRules>"#
+                ),
+            )
+        };
+        let mismatch = "<apply><plus/><ci> p </ci><ci> q </ci></apply>";
+        let power = document(&format!("<apply><power/><ci> d </ci>{mismatch}</apply>"));
+        assert_eq!(rule_ids(&power), vec!["10501".to_string()]);
+        let root = document(&format!("<apply><root/>{mismatch}</apply>"));
+        assert_eq!(rule_ids(&root), vec!["10501".to_string()]);
+    }
+
+    /// A chain of function definitions whose bodies each call the next one twice would walk an
+    /// exponential number of bodies; the walk budget bounds it, and past the budget the calls
+    /// are silent.
+    #[test]
+    fn an_exponential_chain_of_calls_is_bounded() {
+        let depth = 40;
+        let mut functions = String::new();
+        for index in 0..depth {
+            functions += &format!(
+                r#"<functionDefinition id="f{index}"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                     <lambda><bvar><ci> x </ci></bvar>
+                     <apply><plus/><apply><ci> f{next} </ci><ci> x </ci></apply><apply><ci> f{next} </ci><ci> x </ci></apply></apply>
+                   </lambda></math></functionDefinition>"#,
+                next = index + 1
+            );
+        }
+        functions += &format!(
+            r#"<functionDefinition id="f{depth}"><math xmlns="http://www.w3.org/1998/Math/MathML">
+                 <lambda><bvar><ci> x </ci></bvar><ci> x </ci></lambda></math></functionDefinition>"#
+        );
+        let document = l3(
+            "2",
+            r#"timeUnits="second""#,
+            &format!(
+                r#"<listOfFunctionDefinitions>{functions}</listOfFunctionDefinitions>
+                   <listOfParameters><parameter id="p" value="1" units="metre" constant="false"/></listOfParameters>
+                   <listOfRules>
+                     <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">
+                       <apply><ci> f0 </ci><ci> p </ci></apply>
+                     </math></algebraicRule>
+                   </listOfRules>"#
+            ),
+        );
+        assert!(
+            !reports(&document, "10501"),
+            "the bounded walk is silent: {:?}",
             rule_ids(&document)
         );
     }
