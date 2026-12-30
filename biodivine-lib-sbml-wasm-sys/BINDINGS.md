@@ -215,14 +215,17 @@ lists the standalone `mathOperatorNames()` / `mathConstantNames()` exports retur
   },
   "attributes": [
     { "name": "compartment", "js": "compartment", "type": "SIdRef", "required": true,
-      "package": "core", "refKind": "SId", "refTargets": ["Compartment"],
-      "refTargetPackage": "" }   // a reference attribute (task A4): the table row's
-                                    // targets, resolved to manifest class names
+      "package": "core", "namespace": null, "refKind": "SId",
+      "refTargets": ["Compartment"], "refTargetPackage": "" }  // a reference attribute
+                                    // (task A4): the table row's targets, resolved to
+                                    // manifest class names; written unprefixed
     { "name": "speciesType", "js": "speciesType", "type": "SIdRef", "required": false,
-      "package": "multi", "refKind": "SId", "refTargets": ["SpeciesType"],
-      "refTargetPackage": "multi" }  // the origin: this attribute comes from the multi
+      "package": "multi", "namespace": "multi", "refKind": "SId",
+      "refTargets": ["SpeciesType"], "refTargetPackage": "multi" }  // the origin: this
+                                    // attribute comes from the multi package, and is
+                                    // written `multi:speciesType`
     { "name": "initialAmount", "js": "initialAmount", "type": "double", "required": false,
-      "package": "core" }         // a plain value: no refKind, no refTargets
+      "package": "core", "namespace": null }  // a plain value: no refKind, no refTargets
     // an enumeration: { "type": { "type": "enum", "name": "Sign", "values": ["…"] } }
   ],
   "children": [ { "name": "kineticLaw", "class": "KineticLaw", "package": "core",
@@ -251,6 +254,17 @@ The conventions the workbench manifest consumers must honour:
   plus `mathml` for the MathML element layer — `mathml` is not an SBML package, so a
   consumer gates only the SBML names on package declarations and shows `mathml` members
   unconditionally.
+* **An attribute's `namespace` is the prefix it is written with**, read from the same
+  `NS_*` constant as its `package` — but stated, not derived from it. It is the package
+  prefix for a package attribute (`"multi"` for `speciesType`, written
+  `multi:speciesType` even when `name` is the bare local name), and `null` for an
+  attribute written unprefixed, in no namespace: every core attribute (including a core
+  attribute of a package view, whose `package` is the view's module) and every MathML
+  attribute. The one attribute whose namespace is neither its package nor `null` is the
+  MathML `cn`'s `units`: package `mathml`, namespace `"sbml"`, written `sbml:units` in
+  the SBML core namespace. `xsi:type` states `"xsi"` (its name already carries the
+  prefix). To write an attribute, take the local name (the part of `name` after the `:`
+  when `name` is prefixed) and prefix it with `namespace` when that is not `null`.
 * **Reference attributes are marked from the library's reference table** (task A4). An
   attribute whose (element tag, attribute name) pair is a row of the library's
   `references` table (spec section 6.2) carries a `refKind` — `"SId"`, `"UnitSId"` or
