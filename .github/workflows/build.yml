@@ -99,7 +99,7 @@ jobs:
   # repository's CI), nor that the interpreter the runner ships is the one a user has - the tests
   # link whatever `python3-dev` the runner image resolves to.
   #
-  # It fetches `biodivine-lib-xml-dom` from GitHub (tag `v0.2.0`,
+  # It fetches `biodivine-lib-xml-dom` from GitHub (tag `v0.2.1`,
   # `biodivine-lib-sbml-py-sys/Cargo.toml`) on every run, so a GitHub outage reddens this job for a
   # reason that is not this repository's.
   gates:

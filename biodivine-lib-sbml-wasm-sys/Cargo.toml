@@ -24,7 +24,7 @@ biodivine-lib-sbml = { path = ".." }
 # The XML layer types the generic element wrapper names (`Element`, `QualifiedName`, ...). The
 # workspace `[patch.crates-io]` pins this to the same release the library uses, so both sides share
 # one copy of the XML DOM.
-biodivine-lib-xml-dom = "0.2.0"
+biodivine-lib-xml-dom = "0.2.1"
 wasm-bindgen = "0.2"
 # The `js-sys` version line is 0.3 (it pairs with `wasm-bindgen` 0.2, exactly like `web-sys`).
 js-sys = "0.3"
