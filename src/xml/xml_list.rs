@@ -569,6 +569,10 @@ mod tests {
             list.push(Compartment::from(parameter.xml_element().clone()))
         }));
         assert!(pushed.is_err());
+        let inserted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            list.insert(0, Compartment::from(parameter.xml_element().clone()))
+        }));
+        assert!(inserted.is_err());
         assert_eq!(list.len(), 2);
     }
 

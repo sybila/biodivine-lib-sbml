@@ -1093,6 +1093,47 @@ fn an_empty_list_keeps_the_sequence_semantics() {
     });
 }
 
+/// `pop` takes the last item, and an index (negative counting from the end) takes that
+/// item; `clear` empties a non-empty list, and a deletion past the end raises.
+#[test]
+fn a_list_pops_and_clears_its_items() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(&module, COMPARTMENTS);
+        let list = document
+            .getattr("model")
+            .unwrap()
+            .getattr("compartments")
+            .unwrap();
+        assert_eq!(ids(&list), ["c1", "c2", "c3"]);
+
+        let popped = list.call_method0("pop").unwrap();
+        assert_eq!(id_of(&popped), "c3");
+        assert_eq!(ids(&list), ["c1", "c2"]);
+
+        let popped = list.call_method1("pop", (0,)).unwrap();
+        assert_eq!(id_of(&popped), "c1");
+        assert_eq!(ids(&list), ["c2"]);
+
+        let popped = list.call_method1("pop", (-1,)).unwrap();
+        assert_eq!(id_of(&popped), "c2");
+        assert_eq!(list.len().unwrap(), 0);
+
+        let document = read(&module, COMPARTMENTS);
+        let list = document
+            .getattr("model")
+            .unwrap()
+            .getattr("compartments")
+            .unwrap();
+        let error = list.del_item(5).expect_err("past the end");
+        assert!(error.is_instance_of::<pyo3::exceptions::PyIndexError>(py));
+        assert_eq!(ids(&list), ["c1", "c2", "c3"]);
+        list.call_method0("clear").unwrap();
+        assert_eq!(list.len().unwrap(), 0);
+        assert_eq!(ids(&list), Vec::<String>::new());
+    });
+}
+
 #[test]
 fn the_math_expression_is_a_writable_property() {
     Python::attach(|py| {
