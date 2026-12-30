@@ -16,7 +16,7 @@ use std::marker::PhantomData;
 /// ## Example
 ///
 /// ```rust
-/// use biodivine_lib_sbml::core::Compartment;
+/// use biodivine_lib_sbml::core::{Compartment, SId};
 /// use biodivine_lib_sbml::xml::{XmlChildDefault, XmlWrapper};
 /// use biodivine_lib_sbml::Sbml;
 ///
@@ -24,8 +24,8 @@ use std::marker::PhantomData;
 /// let model = document.model().get_or_create();
 /// let compartments = model.compartments().get_or_create();
 /// let xml = document.xml_element().document();
-/// compartments.push(Compartment::new(xml.clone(), true));
-/// compartments.push(Compartment::new(xml, false));
+/// compartments.push(Compartment::new(xml.clone(), &SId::try_from("c1").unwrap(), true));
+/// compartments.push(Compartment::new(xml, &SId::try_from("c2").unwrap(), false));
 /// assert_eq!(compartments.len(), 2);
 ///
 /// for compartment in &compartments {
@@ -320,9 +320,7 @@ mod tests {
     use super::XmlList;
     use crate::core::Compartment;
     use crate::xml::XmlElement;
-    use crate::xml::{
-        OptionalXmlChild, RequiredXmlProperty, XmlChild, XmlDefault, XmlProperty, XmlWrapper,
-    };
+    use crate::xml::{OptionalXmlChild, RequiredXmlProperty, XmlChild, XmlWrapper};
     use crate::Sbml;
 
     /// A list of children inserts, removes, pushes and pops its items, and the items keep their
@@ -347,12 +345,11 @@ mod tests {
         assert_eq!(compartment1.id().get().as_str(), "comp1");
 
         // A second compartment, built in the same document, joins the list after the first.
-        let compartment2: Compartment = Compartment::default(compartment1.xml_element().document());
-        compartment2
-            .constant()
-            .set_raw("false".to_string())
-            .unwrap();
-        compartment2.id().set_raw("comp2".to_string()).unwrap();
+        let compartment2 = Compartment::new(
+            compartment1.xml_element().document(),
+            &crate::core::sbase::sid("comp2"),
+            false,
+        );
         content.insert(1, compartment2.clone());
         assert_eq!(content.len(), 2);
         assert_eq!(
@@ -448,8 +445,7 @@ mod tests {
         // Positions are item positions: an insertion at 1 lands directly before the item at 1, and
         // the children that are not items stay where they were.
         let document_handle = list.xml_element().document();
-        let c = Compartment::new(document_handle.clone(), true);
-        c.id().set(&crate::core::sbase::sid("c"));
+        let c = Compartment::new(document_handle.clone(), &crate::core::sbase::sid("c"), true);
         list.insert(1, c);
         assert_eq!(ids(&list), ["a", "c", "b"]);
         let removed = list.remove(0);

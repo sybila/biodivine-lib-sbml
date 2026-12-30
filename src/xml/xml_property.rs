@@ -35,10 +35,9 @@ pub(crate) fn resolve_attribute_name(
 /// use biodivine_lib_sbml::Sbml;
 ///
 /// let document = Sbml::default();
-/// let compartment = Compartment::new(document.xml_element().document(), true);
+/// let compartment = Compartment::new(document.xml_element().document(), &SId::try_from("cell").unwrap(), true);
 /// let id = compartment.id();
-/// assert!(!id.is_set());
-/// id.set(&SId::try_from("cell").unwrap());
+/// assert!(id.is_set());
 /// assert_eq!(id.get().as_str(), "cell");
 /// id.clear().unwrap();
 /// assert!(!id.is_set());

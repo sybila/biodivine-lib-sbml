@@ -249,3 +249,62 @@ fn a_bounding_box_takes_its_position_under_the_slot_name() {
     assert_eq!(position.xml_element().tag_name(), "position");
     assert_eq!(position.x().get(), 5.0);
 }
+
+/// The core constructors of the three types whose `id` is required take that `id` and write it,
+/// so an object built through its constructor alone carries the attribute validation requires.
+/// Before `Compartment::new` took an `id` (and before `UnitDefinition` and
+/// `FunctionDefinition` had a `new` at all), a model built only from constructors reported a
+/// missing required `id` on each of them.
+#[test]
+fn the_id_bearing_core_constructors_fill_their_required_id() {
+    use biodivine_lib_sbml::core::{Compartment, FunctionDefinition, UnitDefinition};
+
+    let sbml = Sbml::default();
+    let doc = doc_of(&sbml);
+    let model = sbml.model().get_or_create();
+
+    model
+        .compartments()
+        .get_or_create()
+        .push(Compartment::new(doc.clone(), &id("cell"), true));
+    model
+        .unit_definitions()
+        .get_or_create()
+        .push(UnitDefinition::new(doc.clone(), &id("myUnit")));
+    model
+        .function_definitions()
+        .get_or_create()
+        .push(FunctionDefinition::new(doc.clone(), &id("myFunc")));
+
+    let read = round_trip(&sbml);
+    let model = read.model().get().unwrap();
+    let compartment = model.compartments().get().unwrap().get(0);
+    assert_eq!(compartment.id().get(), id("cell"));
+    assert!(compartment.constant().get());
+    assert_eq!(
+        model.unit_definitions().get().unwrap().get(0).id().get(),
+        id("myUnit")
+    );
+    assert_eq!(
+        model
+            .function_definitions()
+            .get()
+            .unwrap()
+            .get(0)
+            .id()
+            .get(),
+        id("myFunc")
+    );
+
+    let missing_id: Vec<String> = read
+        .validate()
+        .expect("No cancellation trigger is registered.")
+        .into_iter()
+        .filter(|issue| issue.message().contains("missing required attribute [id]"))
+        .map(|issue| format!("{}: {}", issue.rule(), issue.message()))
+        .collect();
+    assert!(
+        missing_id.is_empty(),
+        "constructor-built objects must carry their required id: {missing_id:?}"
+    );
+}

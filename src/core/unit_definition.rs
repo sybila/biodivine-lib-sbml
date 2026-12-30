@@ -2,7 +2,7 @@ use crate::constants::namespaces::NS_SBML_CORE;
 use crate::core::sbase::SbmlUtils;
 use crate::core::{SId, Unit};
 use crate::xml::{
-    Document, OptionalSbmlChild, RequiredSbmlProperty, XmlDefault, XmlElement, XmlList,
+    Document, OptionalSbmlChild, RequiredSbmlProperty, RequiredXmlProperty, XmlElement, XmlList,
 };
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
@@ -27,6 +27,13 @@ use sbml_macros::{SBase, XmlWrapper};
 pub struct UnitDefinition(XmlElement);
 
 impl UnitDefinition {
+    /// Creates a new `<unitDefinition>` element with the given `id`.
+    pub fn new(document: Document, id: &SId) -> Self {
+        let obj = UnitDefinition::new_empty(document);
+        obj.id().set(id);
+        obj
+    }
+
     /// The `id` attribute of this `<unitDefinition>` element: the identifier unit references name.
     ///
     /// The attribute is required (rule `20419`), so this accessor shadows the optional
@@ -40,11 +47,5 @@ impl UnitDefinition {
     /// The `listOfUnits` child of this `<unitDefinition>` element, as a list of [`Unit`].
     pub fn units(&self) -> OptionalSbmlChild<'_, XmlList<Unit>> {
         self.optional_sbml_child("listOfUnits")
-    }
-}
-
-impl XmlDefault for UnitDefinition {
-    fn default(document: Document) -> Self {
-        UnitDefinition::new_empty(document)
     }
 }

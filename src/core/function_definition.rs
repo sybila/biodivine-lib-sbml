@@ -3,8 +3,8 @@ use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::math::{Math, MathNode};
 use crate::xml::{
-    Document, OptionalChild, OptionalSbmlChild, OptionalXmlChild, RequiredSbmlProperty, XmlDefault,
-    XmlElement,
+    Document, OptionalChild, OptionalSbmlChild, OptionalXmlChild, RequiredSbmlProperty,
+    RequiredXmlProperty, XmlElement,
 };
 use embed_doc_image::embed_doc_image;
 use sbml_macros::{SBase, XmlWrapper};
@@ -29,6 +29,13 @@ use sbml_macros::{SBase, XmlWrapper};
 pub struct FunctionDefinition(XmlElement);
 
 impl FunctionDefinition {
+    /// Creates a new `<functionDefinition>` element with the given `id`.
+    pub fn new(document: Document, id: &SId) -> Self {
+        let obj = FunctionDefinition::new_empty(document);
+        obj.id().set(id);
+        obj
+    }
+
     /// Try to find an instance of a [FunctionDefinition] element for the given child element.
     ///
     /// The child can be any SBML tag, as long as one of its transitive parents is a
@@ -76,11 +83,5 @@ impl FunctionDefinition {
     /// `self.math().set(Math::new(document, node))`.
     pub fn math_node(&self) -> Option<MathNode> {
         self.math().get().map(|it| it.node())
-    }
-}
-
-impl XmlDefault for FunctionDefinition {
-    fn default(document: Document) -> Self {
-        FunctionDefinition::new_empty(document)
     }
 }

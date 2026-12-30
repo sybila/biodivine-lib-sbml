@@ -1676,14 +1676,20 @@ mod tests {
         function_defs_list
             .name()
             .set_some(&"FunDefsListNAME".to_string());
-        function_defs_list.push(FunctionDefinition::default(model.xml_element().document()));
-        function_defs_list.push(FunctionDefinition::default(model.xml_element().document()));
-        function_defs_list.push(FunctionDefinition::default(model.xml_element().document()));
+        function_defs_list.push(FunctionDefinition::new(
+            model.xml_element().document(),
+            &sid("functionDef1"),
+        ));
+        function_defs_list.push(FunctionDefinition::new(
+            model.xml_element().document(),
+            &sid("functionDef2"),
+        ));
+        function_defs_list.push(FunctionDefinition::new(
+            model.xml_element().document(),
+            &sid("functionDef3"),
+        ));
 
-        function_defs_list.get(0).id().set(&sid("functionDef1"));
-        function_defs_list.get(1).id().set(&sid("functionDef2"));
         let fd_top = function_defs_list.top();
-        fd_top.id().set(&sid("functionDef3"));
         fd_top
             .math()
             .set(Math::default(model.xml_element().document()));
@@ -1703,14 +1709,20 @@ mod tests {
         unit_defs_list
             .name()
             .set_some(&"UnitDefsListNAME".to_string());
-        unit_defs_list.push(UnitDefinition::default(model.xml_element().document()));
-        unit_defs_list.push(UnitDefinition::default(model.xml_element().document()));
-        unit_defs_list.push(UnitDefinition::default(model.xml_element().document()));
+        unit_defs_list.push(UnitDefinition::new(
+            model.xml_element().document(),
+            &sid("unitDef1"),
+        ));
+        unit_defs_list.push(UnitDefinition::new(
+            model.xml_element().document(),
+            &sid("unitDef2"),
+        ));
+        unit_defs_list.push(UnitDefinition::new(
+            model.xml_element().document(),
+            &sid("unitDef3_Length"),
+        ));
 
-        unit_defs_list.get(0).id().set(&sid("unitDef1"));
-        unit_defs_list.get(1).id().set(&sid("unitDef2"));
         let ud_top = unit_defs_list.top();
-        ud_top.id().set(&sid("unitDef3_Length"));
         ud_top.name().set_some(&"unitDef3_Length".to_string());
 
         // set default list of units for unit definition
@@ -1734,21 +1746,26 @@ mod tests {
         let compartments = compartments.get().unwrap();
         compartments.id().set_some(&sid("CompsListID"));
         compartments.name().set_some(&"CompsListNAME".to_string());
-        compartments.push(Compartment::default(model.xml_element().document()));
-        compartments.push(Compartment::default(model.xml_element().document()));
-        compartments.push(Compartment::default(model.xml_element().document()));
-
-        compartments.get(0).id().set(&sid("compartment1"));
-        compartments.get(0).constant().set(&false);
-        compartments.get(1).id().set(&sid("compartment2"));
-        compartments.get(1).constant().set(&false);
+        compartments.push(Compartment::new(
+            model.xml_element().document(),
+            &sid("compartment1"),
+            false,
+        ));
+        compartments.push(Compartment::new(
+            model.xml_element().document(),
+            &sid("compartment2"),
+            false,
+        ));
+        compartments.push(Compartment::new(
+            model.xml_element().document(),
+            &sid("compartment3"),
+            true,
+        ));
 
         let comp_top = compartments.top();
-        comp_top.id().set(&sid("compartment3"));
         comp_top.spatial_dimensions().set_some(&3.0);
         comp_top.size().set_some(&1.0);
         comp_top.units().set_some(&sid("volume"));
-        comp_top.constant().set(&true);
     }
 
     /// Fills the model with three species in the three compartments, the last one with every attribute.

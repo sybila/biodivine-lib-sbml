@@ -5,7 +5,7 @@ use crate::multi::CompartmentReference;
 use crate::r#dyn::SpatialComponent;
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty,
-    XmlDefault, XmlElement, XmlList,
+    XmlElement, XmlList,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -14,17 +14,12 @@ use sbml_macros::{SBase, XmlWrapper};
 #[sbml_object(name = "compartment", namespace = NS_SBML_CORE)]
 pub struct Compartment(XmlElement);
 
-impl XmlDefault for Compartment {
-    fn default(document: Document) -> Self {
-        Compartment::new(document, true)
-    }
-}
-
 impl Compartment {
-    /// Creates a new `<compartment>` element with the given `is_constant`.
-    pub fn new(document: Document, is_constant: bool) -> Self {
+    /// Creates a new `<compartment>` element with the given `id`, `constant`.
+    pub fn new(document: Document, id: &SId, constant: bool) -> Self {
         let cmp = Compartment::new_empty(document);
-        cmp.constant().set(&is_constant);
+        cmp.id().set(id);
+        cmp.constant().set(&constant);
         cmp
     }
 

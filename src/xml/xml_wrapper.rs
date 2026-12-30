@@ -16,7 +16,7 @@ use biodivine_lib_xml_dom::Document;
 /// the XML of the object through the element:
 ///
 /// ```rust
-/// use biodivine_lib_sbml::core::Compartment;
+/// use biodivine_lib_sbml::core::{Compartment, SId};
 /// use biodivine_lib_sbml::xml::{RequiredXmlProperty, XmlWrapper};
 /// use biodivine_lib_sbml::Sbml;
 ///
@@ -25,7 +25,7 @@ use biodivine_lib_xml_dom::Document;
 /// }
 ///
 /// let document = Sbml::default();
-/// let compartment = Compartment::new(document.xml_element().document(), true);
+/// let compartment = Compartment::new(document.xml_element().document(), &SId::try_from("cell").unwrap(), true);
 /// assert_eq!(tag_name_of(&compartment), "compartment");
 ///
 /// // Both wrappers refer to the same XML element.
@@ -42,14 +42,14 @@ use biodivine_lib_xml_dom::Document;
 /// and two equal-looking elements are not:
 ///
 /// ```rust
-/// use biodivine_lib_sbml::core::Compartment;
+/// use biodivine_lib_sbml::core::{Compartment, SId};
 /// use biodivine_lib_sbml::xml::XmlWrapper;
 /// use biodivine_lib_sbml::Sbml;
 ///
 /// let document = Sbml::default();
-/// let compartment = Compartment::new(document.xml_element().document(), true);
+/// let compartment = Compartment::new(document.xml_element().document(), &SId::try_from("cell").unwrap(), true);
 /// let same = Compartment::from(compartment.xml_element().clone());
-/// let twin = Compartment::new(document.xml_element().document(), true);
+/// let twin = Compartment::new(document.xml_element().document(), &SId::try_from("cell").unwrap(), true);
 /// assert_eq!(compartment, same);
 /// assert_ne!(compartment, twin);
 /// ```
