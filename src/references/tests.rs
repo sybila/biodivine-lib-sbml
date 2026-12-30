@@ -277,9 +277,9 @@ fn the_coverage_figures_are_the_tables_figures() {
     assert_eq!(per_kind.get(&ReferenceKind::SId), Some(&73));
     assert_eq!(per_kind.get(&ReferenceKind::UnitSId), Some(&18));
     assert_eq!(per_kind.get(&ReferenceKind::MetaId), Some(&13));
-    assert_eq!(per_basis.get("Checked"), Some(&61));
+    assert_eq!(per_basis.get("Checked"), Some(&71));
     assert_eq!(per_basis.get("SpecRule"), Some(&7));
-    assert_eq!(per_basis.get("SpecRequirement"), Some(&36));
+    assert_eq!(per_basis.get("SpecRequirement"), Some(&26));
     assert_eq!(
         not_rewritten, 17,
         "The comp chain rows are the only ones not rewritten"
@@ -307,6 +307,11 @@ fn the_coverage_figures_are_the_tables_figures() {
 /// SCOPE - the rows below are every reference check of the crate that resolves a reference
 /// attribute to a target, read from the sources named per group:
 ///
+///  * `src/core/validation/reference_rules.rs` - the core `SIdRef` pairs (rules `20216`,
+///    `20601`, `20617`, `20801`, `20901`, `20902`, `21107`, `21111`, `21211`); the variable
+///    targets are stated in their Level 3 set, as the table states them, and the
+///    constant-target companions (`20705`, `20903`, `20904`, `21212`) are not listed, as
+///    `Checked` cites the rule that resolves the reference;
 ///  * `src/qual/validation/{qualitative_species,qual_input,qual_output}.rs` - the `check_reference`
 ///    family for the Qualitative Models package;
 ///  * `src/layout/validation/mod.rs` - the same family for the Layout package, its glyph
@@ -333,6 +338,67 @@ struct ValidatorRefCheck {
 }
 
 const VALIDATOR_REFERENCE_CHECKS: &[ValidatorRefCheck] = &[
+    // --- the core SIdRef pairs (src/core/validation/reference_rules.rs) ---
+    ValidatorRefCheck {
+        rule: "20216",
+        class: "model",
+        attribute: "conversionFactor",
+        targets: Some(&["parameter"]),
+    },
+    ValidatorRefCheck {
+        rule: "20601",
+        class: "species",
+        attribute: "compartment",
+        targets: Some(&["compartment"]),
+    },
+    ValidatorRefCheck {
+        rule: "20617",
+        class: "species",
+        attribute: "conversionFactor",
+        targets: Some(&["parameter"]),
+    },
+    ValidatorRefCheck {
+        rule: "20801",
+        class: "initialAssignment",
+        attribute: "symbol",
+        targets: Some(&["compartment", "species", "parameter", "speciesReference"]),
+    },
+    ValidatorRefCheck {
+        rule: "20901",
+        class: "assignmentRule",
+        attribute: "variable",
+        targets: Some(&["compartment", "species", "parameter", "speciesReference"]),
+    },
+    ValidatorRefCheck {
+        rule: "20902",
+        class: "rateRule",
+        attribute: "variable",
+        targets: Some(&["compartment", "species", "parameter", "speciesReference"]),
+    },
+    ValidatorRefCheck {
+        rule: "21107",
+        class: "reaction",
+        attribute: "compartment",
+        targets: Some(&["compartment"]),
+    },
+    ValidatorRefCheck {
+        rule: "21111",
+        class: "speciesReference",
+        attribute: "species",
+        targets: Some(&["species"]),
+    },
+    ValidatorRefCheck {
+        rule: "21111",
+        class: "modifierSpeciesReference",
+        attribute: "species",
+        targets: Some(&["species"]),
+    },
+    ValidatorRefCheck {
+        rule: "21211",
+        class: "eventAssignment",
+        attribute: "variable",
+        targets: Some(&["compartment", "species", "parameter", "speciesReference"]),
+    },
     // --- the core unit-identifier references (rule 10313) ---
     ValidatorRefCheck {
         rule: "10313",
@@ -801,9 +867,10 @@ fn the_table_and_the_validator_agree_on_every_cited_pair() {
 }
 
 /// The core `SIdRef` pairs: the Arrays pass reads the list the specification's `arrays-20114`
-/// names (`SIDREF_ATTRIBUTES`) and resolves the values of those pairs; every pair of that list is
-/// a row of the table, and the table's only core `SId` row beyond the list is the
-/// `modifierSpeciesReference` pair the appendix leaves out.
+/// names (`SIDREF_ATTRIBUTES`) and resolves the values of those pairs for its own rules; every
+/// pair of that list is a `Checked` row of the table, resolved by the core reference family
+/// under its own rule, and the table's only core `SId` row beyond the list is the
+/// `modifierSpeciesReference` pair the appendix leaves out (also `Checked` under `21111`).
 #[test]
 fn the_core_sid_pairs_agree_with_the_arrays_appendix_list() {
     for (class, attributes) in SIDREF_ATTRIBUTES {
@@ -818,8 +885,8 @@ fn the_core_sid_pairs_agree_with_the_arrays_appendix_list() {
                 class
             );
             assert!(
-                matches!(entry.basis, ReferenceBasis::SpecRequirement(_)),
-                "{}.{attribute} is a core pair: the crate does not resolve it",
+                matches!(entry.basis, ReferenceBasis::Checked(_)),
+                "{}.{attribute} is a core pair: the core reference family resolves it",
                 class
             );
         }
@@ -902,6 +969,88 @@ fn the_core_unit_reference_rules_fire_and_keep() {
         r#"<listOfUnitDefinitions><unitDefinition id="second" name="second"><listOfUnits><unit kind="second" exponent="1" scale="0" multiplier="1"/></listOfUnits></unitDefinition></listOfUnitDefinitions><listOfParameters>"#,
     );
     assert_rules_silent(&kept, &["10313"]);
+}
+
+/// The core `SIdRef` family: 20216, 20601, 20617, 20801, 20901, 20902, 21107, 21111 and 21211.
+/// Every reference of the family dangles in the broken document and names a permitted target
+/// in the kept one (the constant `parameter` `p` for the two `conversionFactor` attributes,
+/// the `compartment` `c` for the two `compartment` attributes, and one class per variable
+/// target: the `initialAssignment` names the compartment `c`, the `assignmentRule` the
+/// non-constant parameter `q`, the `rateRule` the species `s` and the `eventAssignment` the
+/// non-constant species reference `sr`, so each class of the widened variable-target set is
+/// exercised). The constant-target companions (`20705`, `20903`, `20904`, `21212`) stay
+/// silent in both documents, and the test asserts it: the broken references name nothing,
+/// and the kept targets have the `constant` value their rules require. The document is
+/// Level 3 Version 1: `fast` is a Version 1 reaction attribute, and the dangling values are
+/// letter-only SIds, so the type check leaves every typed view usable and the reference
+/// family is the walk that answers.
+#[test]
+fn the_core_sid_reference_rules_fire_and_keep() {
+    let broken = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+             <model id="m" conversionFactor="ghostmodel">
+               <listOfCompartments>
+                 <compartment id="c" constant="true"/>
+               </listOfCompartments>
+               <listOfParameters>
+                 <parameter id="p" value="1" constant="true"/>
+                 <parameter id="q" value="1" constant="false"/>
+               </listOfParameters>
+               <listOfSpecies>
+                 <species id="s" compartment="ghostspecies" conversionFactor="ghostfactor"
+                          hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+               </listOfSpecies>
+               <listOfReactions>
+                 <reaction id="r" reversible="true" fast="false" compartment="ghostreaction">
+                   <listOfReactants>
+                     <speciesReference id="sr" species="ghostreactant" constant="false"/>
+                   </listOfReactants>
+                   <listOfModifiers>
+                     <modifierSpeciesReference species="ghostmodifier"/>
+                   </listOfModifiers>
+                 </reaction>
+               </listOfReactions>
+               <listOfInitialAssignments>
+                 <initialAssignment symbol="ghostinitial"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></initialAssignment>
+               </listOfInitialAssignments>
+               <listOfRules>
+                 <assignmentRule variable="ghostassignment"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></assignmentRule>
+                 <rateRule variable="ghostrate"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></rateRule>
+               </listOfRules>
+               <listOfEvents>
+                 <event id="e" useValuesFromTriggerTime="true">
+                   <trigger persistent="true" initialValue="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></trigger>
+                   <listOfEventAssignments>
+                     <eventAssignment variable="ghostevent"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></eventAssignment>
+                   </listOfEventAssignments>
+                 </event>
+               </listOfEvents>
+             </model>
+           </sbml>"#;
+    let rules = [
+        "20216", "20601", "20617", "20801", "20901", "20902", "21107", "21111", "21211",
+    ];
+    let companions = ["20705", "20903", "20904", "21212"];
+    assert_rules_fire(broken, &rules);
+    assert_rules_silent(broken, &companions);
+    let kept = broken
+        .replace(
+            r#"conversionFactor="ghostmodel""#,
+            r#"conversionFactor="p""#,
+        )
+        .replace(r#"compartment="ghostspecies""#, r#"compartment="c""#)
+        .replace(
+            r#"conversionFactor="ghostfactor""#,
+            r#"conversionFactor="p""#,
+        )
+        .replace(r#"compartment="ghostreaction""#, r#"compartment="c""#)
+        .replace(r#"species="ghostreactant""#, r#"species="s""#)
+        .replace(r#"species="ghostmodifier""#, r#"species="s""#)
+        .replace(r#"symbol="ghostinitial""#, r#"symbol="c""#)
+        .replace(r#"variable="ghostassignment""#, r#"variable="q""#)
+        .replace(r#"variable="ghostrate""#, r#"variable="s""#)
+        .replace(r#"variable="ghostevent""#, r#"variable="sr""#);
+    assert_rules_silent(&kept, &rules);
+    assert_rules_silent(&kept, &companions);
 }
 
 /// The Qualitative Models family: qual-20308, qual-20508 and qual-20607.

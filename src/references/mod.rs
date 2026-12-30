@@ -27,13 +27,15 @@
 //!
 //! # How the table was reconciled with the validator
 //!
-//! The validator resolves references in six places, each with its own shape: the shared
-//! `check_reference` family of the Qualitative Models, Layout and Flux Balance Constraints
-//! packages, the distributions pass, the dynamic-structures pass, the Multi pass, and the
-//! Arrays pass (which resolves the core `SIdRef` pairs the specification's `arrays-20114` names).
-//! None of them publishes its pairs as data. The table therefore does not try to be generated
-//! from the validator; it **cites its basis per row** ([`crate::references::table::ReferenceBasis`]) and the agreement test
-//! of this module's `tests` holds the two together:
+//! The validator resolves references in several places, each with its own shape: the core
+//! reference family of `src/core/validation/reference_rules.rs`, the shared `check_reference`
+//! family of the Qualitative Models, Layout and Flux Balance Constraints packages, the
+//! distributions pass, the dynamic-structures pass, the Multi pass, and the Arrays pass (which
+//! resolves the core `SIdRef` pairs the specification's `arrays-20114` names for its own
+//! `arrays-20115`/`arrays-20303` rules). None of them publishes its pairs as data. The table
+//! therefore does not try to be generated from the validator; it **cites its basis per row**
+//! ([`crate::references::table::ReferenceBasis`]) and the agreement test of this module's `tests`
+//! holds the two together:
 //!
 //!  * a [`crate::references::table::ReferenceBasis::Checked`] row names the rule ids under which the crate resolves the
 //!    reference. The test asserts every such id is in [`crate::validation::RuleSet::CORE`],
@@ -42,15 +44,13 @@
 //!    validator counterpart moved or disappeared fails the test;
 //!  * the core `SIdRef` pairs have a second counterpart the test uses: the Arrays pass reads the
 //!    list `SIDREF_ATTRIBUTES` (the pairs the specification's `arrays-20114` names) and resolves
-//!    their values; the test asserts every pair of that list is a row of the table. The table's
-//!    rows beyond that list (`modifierSpeciesReference`, the `conversionFactor` pairs, the
-//!    `reaction` `compartment` of Level 2, the unit-identifier references) are the table's own
-//!    statements, with their basis in the crate's documentation or in the specification;
+//!    their values for its own rules; the test asserts every pair of that list is a `Checked`
+//!    row of the table. The table's only core `SId` row beyond that list is the
+//!    `modifierSpeciesReference` pair, also `Checked` under `21111`;
 //!  * a [`crate::references::table::ReferenceBasis::SpecRule`] row cites the specification rule whose sentence states the
 //!    reference without the crate resolving it, and a [`crate::references::table::ReferenceBasis::SpecRequirement`] row
-//!    states the requirement in words (the core pairs: their rule ids are among the core rules
-//!    the crate lists as missing, and this crate carries no specification checkout to confirm
-//!    an id against, so no id is cited).
+//!    states the requirement in words (the pairs the crate does not resolve and whose rule id
+//!    its documentation does not cite, so no id is cited).
 //!
 //! # What the table covers, and what it does not
 //!
@@ -63,10 +63,10 @@
 //! The table has **104 rows** at the time of writing: core 23 (21 core-class rows plus the two
 //! MathML `units` rows), `comp` 24, `multi` 18 (17 multi-class rows plus the `ci`
 //! `multi:speciesReference` row), `layout` 17, `fbc` 7, `distrib` 6, `dyn` 3, `qual` 3,
-//! `groups` 2, `arrays` 1. By kind: 73 `SId`, 18 `UnitSId`, 13 `MetaId`. By basis: 61 rows the
+//! `groups` 2, `arrays` 1. By kind: 73 `SId`, 18 `UnitSId`, 13 `MetaId`. By basis: 71 rows the
 //! validator resolves (`Checked`), 7 that cite a specification rule the crate does not resolve
-//! (`SpecRule`), 36 that state the requirement in words (`SpecRequirement`, the core pairs and
-//! the rows whose rule id this crate's documentation does not cite). 17 rows are not rewritten -
+//! (`SpecRule`), 26 that state the requirement in words (`SpecRequirement`, the rows whose
+//! rule id this crate's documentation does not cite). 17 rows are not rewritten -
 //! all of them the `comp` chain references. The `references::tests` module derives every one of
 //! these figures from the table, so they cannot drift from it.
 //!
@@ -102,9 +102,6 @@
 //!  * **`externalModelDefinition`'s `comp:modelRef`** is not a row: its value names the model
 //!    inside the *referenced document*, not an object of the enclosing model, so it is neither a
 //!    reference site nor something a rename of this model may touch.
-//!  * **`Species.conversionFactor` and `Model.conversionFactor`** name a constant Parameter (the
-//!    crate's core documentation states it, core specification section 4.2.6); the crate does
-//!    not resolve them, and the table's target list is the one class the documentation names.
 //!  * **unit references and the MathML `units` attribute**: the crate's 10313 Math path reads
 //!    the `units` attribute on `ci` elements while the specification places it on `cn` (rule
 //!    10220 permits it there only). Both rows are in the table - the `cn` row as `SpecRule`, the

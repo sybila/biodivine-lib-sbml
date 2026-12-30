@@ -11,11 +11,12 @@
 //! # How the table was reconciled with the validator
 //!
 //! The crate's validator resolves references in a handful of packages, each with its own shape:
-//! the `check_reference` family of `crate::validation` (Qualitative Models, Layout, Flux Balance
-//! Constraints), the distributions pass, the dynamic-structures pass, the Multi pass and the
-//! Arrays pass. None of them publishes its pairs as data, so a table built by reading the checks
-//! would be a second source of truth that nothing reconciles. This table therefore **cites its
-//! basis per row** ([`ReferenceBasis`]):
+//! the core reference family of `src/core/validation/reference_rules.rs`, the `check_reference`
+//! family of `crate::validation` (Qualitative Models, Layout, Flux Balance Constraints), the
+//! distributions pass, the dynamic-structures pass, the Multi pass and the Arrays pass. None of
+//! them publishes its pairs as data, so a table built by reading the checks would be a second
+//! source of truth that nothing reconciles. This table therefore **cites its basis per row**
+//! ([`ReferenceBasis`]):
 //!
 //!  * [`ReferenceBasis::Checked`] names the rule ids under which the crate's validator resolves
 //!    the reference. Every such id is in the crate's rule table
@@ -26,17 +27,17 @@
 //!  * [`ReferenceBasis::SpecRule`] names the specification rule that states the reference, for a
 //!    pair the crate's validator does **not** resolve (its rule id may or may not be in the rule
 //!    table; the crate simply never emits it).
-//!  * [`ReferenceBasis::SpecRequirement`] states the requirement in words, for the core pairs:
-//!    the specification requires them, but their rule ids are among the core rules the crate
-//!    lists as missing in `spec-coverage/rules.csv`, and this crate does not carry a checkout of
-//!    the specification to confirm an id against, so no id is cited.
+//!  * [`ReferenceBasis::SpecRequirement`] states the requirement in words, for a pair the
+//!    crate's validator does **not** resolve and whose rule id the crate's documentation does
+//!    not cite, so no id is cited.
 //!
 //! The core `SIdRef` pairs have one more validator counterpart that the agreement test uses: the
 //! Arrays pass reads the list of the core `SIdRef` attributes the specification's `arrays-20114`
 //! names (`SIDREF_ATTRIBUTES` in `src/arrays/validation/mod.rs`) and resolves their values for
-//! rules `arrays-20115` and `arrays-20303`. The test asserts that every pair of that list is a
-//! row of this table; the table's remaining core rows (the `modifierSpeciesReference` pair, the
-//! unit-identifier references) are listed there as table-only rows with their basis.
+//! its own rules `arrays-20115` and `arrays-20303`. The test asserts that every pair of that
+//! list is a `Checked` row of this table (the core reference family resolves them under their
+//! own rules); the table's only core `SId` row beyond that list is the
+//! `modifierSpeciesReference` pair, also `Checked` under `21111`.
 //!
 //! # What the table does not cover
 //!
@@ -90,9 +91,8 @@ pub enum ReferenceBasis {
     /// in the rule table, because the crate never emits it.
     SpecRule(&'static str),
     /// The specification requires the reference, stated in words because no rule id is cited:
-    /// the id would be one of the core rules the crate lists as missing in
-    /// `spec-coverage/rules.csv`, and this crate does not carry a specification checkout to
-    /// confirm an id against.
+    /// the crate's validator does not resolve the pair and the crate's documentation does not
+    /// cite a rule id for it.
     SpecRequirement(&'static str),
 }
 
@@ -193,71 +193,67 @@ pub const REFERENCE_TABLE: &[ReferenceEntry] = &[
     // ------------------------------------------------------------------------------------------
     // Core. The `SIdRef` pairs are the ones the specification's arrays appendix names
     // (rule `arrays-20114`, the list the Arrays pass reads as `SIDREF_ATTRIBUTES`) plus the
-    // `modifierSpeciesReference` pair the appendix leaves out, and the three attributes the
-    // crate's own documentation states a target for beyond the appendix (the two
-    // `conversionFactor` attributes and the Level 2 `reaction` `compartment`). None of them is
-    // resolved by the crate's validator (their rules are missing in `spec-coverage/rules.csv`),
-    // so every one is a `SpecRequirement` row.
+    // `modifierSpeciesReference` pair the appendix leaves out. The core reference family
+    // (`src/core/validation/reference_rules.rs`) resolves every one of them, so every row is
+    // `Checked` under the existence rule of its attribute. The constant-target companions of
+    // the same attributes (`20903`, `20904`, `21212` for the variable targets, `20705` for
+    // the two `conversionFactor` attributes) are checked by the same functions, but `Checked`
+    // cites the rule that resolves the reference itself, as the `arrays-20204` row cites the
+    // existence rule and not `arrays-20205`, the condition on the parameter it names.
+    //
+    // The four variable-target rows (`assignmentRule` and `rateRule` `variable`,
+    // `initialAssignment` `symbol`, `eventAssignment` `variable`) state the Level 3 target
+    // set: a Compartment, a Species, a Parameter or a SpeciesReference. The Level 2 texts of
+    // the same rules leave the `SpeciesReference` class out, and the Level 3 Version 2 texts
+    // additionally admit the package identifiers with mathematical meaning
+    // (`src/core/validation/reference_rules.rs` states both); a static row cannot state a
+    // level-dependent set, so it states the Level 3 set the validator uses for a Level 3
+    // document. The `reaction` `compartment` row is a Level 3 rule (`21107`) of the same
+    // shape; the Level 2 specification states no such attribute.
     // ------------------------------------------------------------------------------------------
     ReferenceEntry {
         class: "assignmentRule",
         class_package: "",
         attribute: "variable",
         attribute_package: "",
-        targets: Some(&["species", "parameter"]),
+        targets: Some(&["compartment", "species", "parameter", "speciesReference"]),
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "The Level 3 Version 2 core specification requires the attribute to name a Species, \
-             a Parameter or an InitialAssignment of the enclosing model; the crate does not \
-             resolve it, and the target list states the two classes the crate's own documentation \
-             and the arrays appendix agree on.",
-        ),
+        basis: ReferenceBasis::Checked(&["20901"]),
     },
     ReferenceEntry {
         class: "rateRule",
         class_package: "",
         attribute: "variable",
         attribute_package: "",
-        targets: Some(&["species", "parameter"]),
+        targets: Some(&["compartment", "species", "parameter", "speciesReference"]),
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "The Level 3 Version 2 core specification requires the attribute to name a Species, \
-             a Parameter or an InitialAssignment of the enclosing model; the crate does not \
-             resolve it.",
-        ),
+        basis: ReferenceBasis::Checked(&["20902"]),
     },
     ReferenceEntry {
         class: "initialAssignment",
         class_package: "",
         attribute: "symbol",
         attribute_package: "",
-        targets: Some(&["species", "parameter"]),
+        targets: Some(&["compartment", "species", "parameter", "speciesReference"]),
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "The Level 3 Version 2 core specification requires the attribute to name a Species, \
-             a Parameter or an InitialAssignment of the enclosing model; the crate does not \
-             resolve it.",
-        ),
+        basis: ReferenceBasis::Checked(&["20801"]),
     },
     ReferenceEntry {
         class: "eventAssignment",
         class_package: "",
         attribute: "variable",
         attribute_package: "",
-        targets: Some(&["species"]),
+        targets: Some(&["compartment", "species", "parameter", "speciesReference"]),
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "The Level 3 Version 2 core specification requires the attribute to name a Species \
-             of the enclosing model; the crate does not resolve it.",
-        ),
+        basis: ReferenceBasis::Checked(&["21211"]),
     },
     ReferenceEntry {
         class: "species",
@@ -268,10 +264,7 @@ pub const REFERENCE_TABLE: &[ReferenceEntry] = &[
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "The Level 3 Version 2 core specification requires the attribute to name a \
-             Compartment of the enclosing model; the crate does not resolve it.",
-        ),
+        basis: ReferenceBasis::Checked(&["20601"]),
     },
     ReferenceEntry {
         class: "species",
@@ -282,11 +275,7 @@ pub const REFERENCE_TABLE: &[ReferenceEntry] = &[
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "The crate's core documentation (the `conversionFactor` section of the Model page, \
-             Level 3 Version 2 core specification section 4.2.6) requires the attribute to name \
-             a constant Parameter of the enclosing model; the crate does not resolve it.",
-        ),
+        basis: ReferenceBasis::Checked(&["20617"]),
     },
     ReferenceEntry {
         class: "speciesReference",
@@ -297,10 +286,7 @@ pub const REFERENCE_TABLE: &[ReferenceEntry] = &[
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "The Level 3 Version 2 core specification requires the attribute to name a Species \
-             of the enclosing model; the crate does not resolve it.",
-        ),
+        basis: ReferenceBasis::Checked(&["21111"]),
     },
     ReferenceEntry {
         class: "modifierSpeciesReference",
@@ -311,12 +297,10 @@ pub const REFERENCE_TABLE: &[ReferenceEntry] = &[
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "The Level 3 Version 2 core specification requires the attribute to name a Species \
-             of the enclosing model, as on a SpeciesReference; the arrays appendix's list (rule \
-             `arrays-20114`) leaves the modifier pair out, so this is a table-only row beyond \
-             that list, and the crate does not resolve it.",
-        ),
+        // The arrays appendix's list (rule `arrays-20114`) leaves the modifier pair out, so
+        // this is a table-only row beyond that list; the validator resolves it under `21111`
+        // like the `speciesReference` pair.
+        basis: ReferenceBasis::Checked(&["21111"]),
     },
     ReferenceEntry {
         class: "model",
@@ -327,12 +311,7 @@ pub const REFERENCE_TABLE: &[ReferenceEntry] = &[
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "The crate's core documentation (the `conversionFactor` section of the Model page, \
-             Level 3 Version 2 core specification section 4.2.6) requires the attribute to name \
-             a constant Parameter of the model; the arrays appendix names the pair (rule \
-             `arrays-20114`); the crate does not resolve it.",
-        ),
+        basis: ReferenceBasis::Checked(&["20216"]),
     },
     ReferenceEntry {
         class: "reaction",
@@ -343,11 +322,7 @@ pub const REFERENCE_TABLE: &[ReferenceEntry] = &[
         target_package: "",
         kind: ReferenceKind::SId,
         rewritten: true,
-        basis: ReferenceBasis::SpecRequirement(
-            "A Level 2 attribute the crate types for lifted Level 2 documents; the arrays \
-             appendix names the pair (rule `arrays-20114`). The Level 3 Version 2 core \
-             specification has no such attribute, and the crate does not resolve it.",
-        ),
+        basis: ReferenceBasis::Checked(&["21107"]),
     },
     // The unit-identifier references of rule 10313: the crate resolves the `units` attribute of
     // the core classes and of MathML under 10313 (a UnitDefinition identifier or a predefined
