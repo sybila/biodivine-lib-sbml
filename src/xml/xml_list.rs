@@ -1,5 +1,6 @@
 use crate::core::SBase;
 use crate::xml::{XmlElement, XmlWrapper};
+use biodivine_lib_xml_dom::XmlError;
 use std::marker::PhantomData;
 
 /// [XmlList] is a generic implementation of [XmlWrapper] that represents a typed list of
@@ -71,6 +72,29 @@ impl<Type: XmlWrapper> From<XmlElement> for XmlList<Type> {
     }
 }
 
+/// The error a checked insertion into an [`XmlList`] produces.
+///
+/// [`XmlList::insert_checked`] and [`XmlList::push_checked`] fail in the two ways an insertion
+/// can: the value is not an item of the list, so it would never read back as one, or the DOM
+/// refuses to attach it to the list tag (it belongs to another document, it is the document root,
+/// or attaching it would create a cycle). Every failure leaves the document unchanged.
+#[non_exhaustive]
+#[derive(Debug, thiserror::Error)]
+pub enum XmlListError {
+    /// The value is not an item of the list ([`XmlWrapper::is_list_item`]), which it would then
+    /// never read back as.
+    #[error("The element `{element}` is not an item of the list `{list}`.")]
+    NotAnItem {
+        /// The fully qualified name of the refused value.
+        element: String,
+        /// The fully qualified name of the list tag.
+        list: String,
+    },
+    /// The DOM refused to attach the value to the list tag.
+    #[error(transparent)]
+    Xml(#[from] XmlError),
+}
+
 impl<Type: XmlWrapper> XmlWrapper for XmlList<Type> {
     fn xml_element(&self) -> &XmlElement {
         &self.element
@@ -96,23 +120,16 @@ impl<Type: XmlWrapper> XmlList<Type> {
             .filter(|it| Type::is_list_item(it))
     }
 
-    /// Map the position of an item to the position of its node among all the children of the
-    /// list (which include text, comments and the children that are not items).
-    ///
-    /// Returns `None` if the list has no item at that position.
-    fn remap_index(&self, mut item_index: usize) -> Option<usize> {
-        for (node_index, child) in self.element.element().children().iter().enumerate() {
-            let is_item = child
-                .as_element()
-                .is_some_and(|it| Type::is_list_item(&XmlElement::new(it)));
-            if is_item {
-                if item_index == 0 {
-                    return Some(node_index);
-                }
-                item_index -= 1;
-            }
+    /// Whether `value` may be inserted into this list: it has to read back as one of its items.
+    fn check_item(&self, value: &XmlElement) -> Result<(), XmlListError> {
+        if Type::is_list_item(value) {
+            Ok(())
+        } else {
+            Err(XmlListError::NotAnItem {
+                element: value.full_name(),
+                list: self.element.full_name(),
+            })
         }
-        None
     }
 
     /// Get the element of this list at the position specified by `index`.
@@ -140,67 +157,126 @@ impl<Type: XmlWrapper> XmlList<Type> {
     ///
     /// Panics if `value` is not an item of this list ([`XmlWrapper::is_list_item`]), which it
     /// would then never read back as, or if it cannot be attached to the list tag (it is the
-    /// document root, or it belongs to another document).
+    /// document root, or it belongs to another document). Use
+    /// [`XmlList::insert_checked`] to handle either failure without panicking.
     pub fn insert(&self, index: usize, value: Type) {
+        self.insert_checked(index, value)
+            .unwrap_or_else(|error| panic!("{error}"));
+    }
+
+    /// Insert a new element into the list at the given position, without panicking.
+    ///
+    /// The element is placed before the item at `index`, or after every child of the list when
+    /// `index` is the length of the list (or more), exactly as [`XmlList::insert`] places it.
+    /// Inserting an item that is already in the list moves it: the element is placed before
+    /// the item at `index` in the list as it stands, not at a position counted after the
+    /// move.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`XmlListError::NotAnItem`] if `value` is not an item of this list
+    /// ([`XmlWrapper::is_list_item`]), which it would then never read back as, and
+    /// [`XmlListError::Xml`] if the DOM refuses to attach it to the list tag (it belongs to
+    /// another document, it is the document root, or attaching it would create a cycle).
+    /// The document is unchanged when an error is returned.
+    pub fn insert_checked(&self, index: usize, value: Type) -> Result<(), XmlListError> {
         let value: XmlElement = value.into();
-        assert!(
-            Type::is_list_item(&value),
-            "The element `{}` is not an item of the list `{}`.",
-            value.full_name(),
-            self.element.full_name(),
-        );
-        let index = self
-            .remap_index(index)
-            .unwrap_or_else(|| self.element.element().children().len());
-        self.element
-            .element()
-            .insert_child(index, value.into_element().node());
+        self.check_item(&value)?;
+        let child = value.into_element().node();
+        let parent = self.element.element();
+        // Placing the value before the item at `index` (rather than at a child position
+        // counted before the insertion) is what makes moving an item that is already in
+        // this list land before that item: the DOM resolves the sibling after detaching
+        // the value from wherever it was.
+        match self.get_checked(index) {
+            Some(sibling) => {
+                parent.insert_before_checked(sibling.xml_element().element().node(), child)
+            }
+            None => parent.append_child_checked(child),
+        }
+        .map_err(XmlListError::Xml)
     }
 
     /// Remove an element at the given position and return the removed value.
     ///
     /// # Panics
     ///
-    /// Panics if `index >= len`.
+    /// Panics if `index >= len`. Use [`XmlList::remove_checked`] to handle that without
+    /// panicking.
     pub fn remove(&self, index: usize) -> Type {
-        let Some(element) = self.items().nth(index) else {
-            panic!("Item at position {index} does not exist.");
-        };
+        self.remove_checked(index)
+            .unwrap_or_else(|| panic!("Item at position {index} does not exist."))
+    }
+
+    /// Remove an element at the given position and return the removed value, or `None`
+    /// if `index >= len`.
+    pub fn remove_checked(&self, index: usize) -> Option<Type> {
+        let element = self.items().nth(index)?;
         element.element().detach();
-        Type::from(element)
+        Some(Type::from(element))
     }
 
     /// Append an element at the end of the list, as a stack pushes.
     ///
     /// # Panics
     ///
-    /// Panics if `value` cannot be attached to the list tag.
+    /// Panics if `value` is not an item of this list or cannot be attached to the list
+    /// tag. Use [`XmlList::push_checked`] to handle either failure without panicking.
     pub fn push(&self, value: Type) {
-        self.insert(self.len(), value)
+        self.push_checked(value)
+            .unwrap_or_else(|error| panic!("{error}"));
+    }
+
+    /// Append an element at the end of the list, as a stack pushes, without panicking.
+    ///
+    /// # Errors
+    ///
+    /// As [`XmlList::insert_checked`]: [`XmlListError::NotAnItem`] if `value` is not an
+    /// item of this list, and [`XmlListError::Xml`] if the DOM refuses to attach it to
+    /// the list tag. The document is unchanged when an error is returned.
+    pub fn push_checked(&self, value: Type) -> Result<(), XmlListError> {
+        let value: XmlElement = value.into();
+        self.check_item(&value)?;
+        self.element
+            .element()
+            .append_child_checked(value.into_element().node())
+            .map_err(XmlListError::Xml)
     }
 
     /// Remove the element at the end of the list and return it, as a stack pops.
     ///
     /// # Panics
     ///
-    /// Panics if the list is already empty.
+    /// Panics if the list is already empty. Use [`XmlList::pop_checked`] to handle that
+    /// without panicking.
     pub fn pop(&self) -> Type {
-        let Some(index) = self.len().checked_sub(1) else {
-            panic!("Cannot pop an element from an empty XML list.")
-        };
-        self.remove(index)
+        self.pop_checked()
+            .unwrap_or_else(|| panic!("Cannot pop an element from an empty XML list."))
+    }
+
+    /// Remove the element at the end of the list and return it, as a stack pops, or
+    /// `None` if the list is already empty.
+    pub fn pop_checked(&self) -> Option<Type> {
+        let element = self.items().last()?;
+        element.element().detach();
+        Some(Type::from(element))
     }
 
     /// Read the element at the end of the list without removing it, as a stack peeks.
     ///
     /// # Panics
     ///
-    /// Panics if the list is already empty.
+    /// Panics if the list is already empty. Use [`XmlList::top_checked`] to handle that
+    /// without panicking.
     pub fn top(&self) -> Type {
-        let Some(index) = self.len().checked_sub(1) else {
-            panic!("Cannot read the top element of an empty XML list.")
-        };
-        self.get(index)
+        self.top_checked()
+            .unwrap_or_else(|| panic!("Cannot read the top element of an empty XML list."))
+    }
+
+    /// Read the element at the end of the list without removing it, as a stack peeks, or
+    /// `None` if the list is already empty.
+    pub fn top_checked(&self) -> Option<Type> {
+        self.items().last().map(Type::from)
     }
 
     /// Get the number of items contained in the list.
@@ -317,10 +393,12 @@ impl<'a, Type: XmlWrapper> IntoIterator for &'a XmlList<Type> {
 
 #[cfg(test)]
 mod tests {
-    use super::XmlList;
+    use super::{XmlList, XmlListError};
     use crate::core::Compartment;
     use crate::xml::XmlElement;
-    use crate::xml::{OptionalXmlChild, RequiredXmlProperty, XmlChild, XmlWrapper};
+    use crate::xml::{
+        OptionalXmlChild, RequiredXmlProperty, XmlChild, XmlChildDefault, XmlWrapper,
+    };
     use crate::Sbml;
 
     /// A list of children inserts, removes, pushes and pops its items, and the items keep their
@@ -567,5 +645,143 @@ mod tests {
         let uncertainties = parameters.get(0).xml_element().child_elements()[0].clone();
         let untyped = XmlList::<XmlElement>::from(uncertainties);
         assert_eq!(untyped.len(), 2);
+    }
+
+    /// The checked removals answer `None` on an empty list and out of range instead of
+    /// panicking, while the panicking forms keep panicking; once an item is there, the
+    /// checked forms read and remove it exactly as the panicking ones do.
+    #[test]
+    fn the_checked_removals_answer_none_instead_of_panicking() {
+        let document = Sbml::default();
+        let model = document.model().get_or_create();
+        let list = model.compartments().get_or_create();
+        assert!(list.is_empty());
+        assert!(list.remove_checked(0).is_none());
+        assert!(list.remove_checked(5).is_none());
+        assert!(list.pop_checked().is_none());
+        assert!(list.top_checked().is_none());
+
+        assert!(
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { list.get(5) })).is_err()
+        );
+        assert!(
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { list.remove(0) })).is_err()
+        );
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { list.pop() })).is_err());
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { list.top() })).is_err());
+        assert!(list.is_empty());
+
+        let compartment = Compartment::new(
+            document.xml_element().document(),
+            &crate::core::sbase::sid("only"),
+            true,
+        );
+        list.push_checked(compartment).unwrap();
+        assert_eq!(
+            list.top_checked().unwrap().id().get().as_str(),
+            "only",
+            "top reads without removing"
+        );
+        assert_eq!(list.len(), 1);
+        assert!(list.remove_checked(1).is_none());
+        assert_eq!(list.pop_checked().unwrap().id().get().as_str(), "only");
+        assert!(list.pop_checked().is_none());
+        assert!(list.is_empty());
+    }
+
+    /// A checked insertion refuses a value built in another document and a value that is
+    /// not an item of the list, leaving the list and the refused value unchanged.
+    #[test]
+    fn the_checked_insertions_refuse_foreign_and_non_item_values() {
+        let document = mixed_list("");
+        let list = document
+            .model()
+            .get()
+            .unwrap()
+            .compartments()
+            .get()
+            .unwrap();
+        assert_eq!(ids(&list), ["a", "b"]);
+
+        let other = Sbml::default();
+        let foreign = Compartment::new(
+            other.xml_element().document(),
+            &crate::core::sbase::sid("foreign"),
+            true,
+        );
+        assert!(matches!(
+            list.push_checked(foreign.clone()),
+            Err(XmlListError::Xml(_))
+        ));
+        assert!(matches!(
+            list.insert_checked(0, foreign.clone()),
+            Err(XmlListError::Xml(_))
+        ));
+        assert_eq!(ids(&list), ["a", "b"]);
+        assert!(
+            foreign.xml_element().parent().is_none(),
+            "the refused value stays detached in its own document"
+        );
+
+        let parameter = crate::core::Parameter::new(
+            list.xml_element().document(),
+            &crate::core::sbase::sid("q"),
+            true,
+        );
+        let not_an_item = Compartment::from(parameter.xml_element().clone());
+        assert!(matches!(
+            list.push_checked(not_an_item.clone()),
+            Err(XmlListError::NotAnItem { .. })
+        ));
+        assert!(matches!(
+            list.insert_checked(1, not_an_item),
+            Err(XmlListError::NotAnItem { .. })
+        ));
+        assert_eq!(ids(&list), ["a", "b"]);
+    }
+
+    /// Checked insertions place an item before the item at the index, append past the end,
+    /// and move an item that is already in the list before the item at the index.
+    #[test]
+    fn the_checked_insertions_place_and_move_items() {
+        let document = mixed_list("");
+        let list = document
+            .model()
+            .get()
+            .unwrap()
+            .compartments()
+            .get()
+            .unwrap();
+        let document_handle = list.xml_element().document();
+        let new = |id: &str| {
+            Compartment::new(document_handle.clone(), &crate::core::sbase::sid(id), true)
+        };
+
+        // An index past the end appends, as `insert` does; an index in range goes before
+        // the item at that position.
+        list.insert_checked(99, new("c")).unwrap();
+        assert_eq!(ids(&list), ["a", "b", "c"]);
+        list.insert_checked(0, new("d")).unwrap();
+        assert_eq!(ids(&list), ["d", "a", "b", "c"]);
+        list.insert_checked(2, new("e")).unwrap();
+        assert_eq!(ids(&list), ["d", "a", "e", "b", "c"]);
+
+        // Moving `b` (at position 3) to position 1 puts it before `a`, the item at
+        // position 1 as the list stands, and moving `d` to position 4 puts it before
+        // `c`; inserting an item before itself changes nothing.
+        list.insert_checked(1, list.get(3)).unwrap();
+        assert_eq!(ids(&list), ["d", "b", "a", "e", "c"]);
+        list.insert_checked(4, list.get(0)).unwrap();
+        assert_eq!(ids(&list), ["b", "a", "e", "d", "c"]);
+        list.insert_checked(1, list.get(1)).unwrap();
+        assert_eq!(ids(&list), ["b", "a", "e", "d", "c"]);
+
+        // The checked stack ends agree with the panicking ones on a non-empty list.
+        list.push_checked(new("f")).unwrap();
+        assert_eq!(list.top_checked().unwrap().id().get().as_str(), "f");
+        assert_eq!(list.pop_checked().unwrap().id().get().as_str(), "f");
+        assert_eq!(list.remove_checked(0).unwrap().id().get().as_str(), "b");
+        assert_eq!(ids(&list), ["a", "e", "d", "c"]);
+        assert!(list.remove_checked(4).is_none());
     }
 }
