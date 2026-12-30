@@ -25,6 +25,7 @@ type Reference = (
 type Renamed = (
     PyElement,
     Option<String>,
+    Option<String>,
     &'static str,
     String,
     String,
@@ -129,6 +130,7 @@ fn rename_site(site: RenameSite) -> Renamed {
     (
         site.element.element().clone().into(),
         site.attribute,
+        site.namespace,
         kind,
         site.old,
         site.new,

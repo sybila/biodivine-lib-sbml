@@ -1315,7 +1315,7 @@ for _path, _name, _members in (
     ("math::infix::PrintedFormula", "PrintedFormula", ("text", "is_losslessly_editable")),
     ("references::scan::ReferenceSite", "ReferenceSite", ("element", "attribute", "namespace", "kind", "value")),
     ("references::scan::ReferenceSiteKind", "ReferenceSiteKind", ("Attribute", "MathIdentifier")),
-    ("references::rename::RenameSite", "RenameSite", ("element", "attribute", "kind", "old", "new", "rewritten")),
+    ("references::rename::RenameSite", "RenameSite", ("element", "attribute", "namespace", "kind", "old", "new", "rewritten")),
     ("references::rename::RenameSiteKind", "RenameSiteKind", ("Declaration", "Attribute", "MathIdentifier")),
     ("references::rename::RenameError", "RenameError", ("InvalidNewId", "AlreadyTaken", "Unknown")),
     ("references::table::ReferenceEntry", "ReferenceEntry", ("class", "class_package", "attribute", "attribute_package", "targets", "target_package", "kind", "rewritten", "basis")),

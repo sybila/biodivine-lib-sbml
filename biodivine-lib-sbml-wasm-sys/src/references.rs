@@ -39,6 +39,7 @@
 //!   "kind": "declaration",     // or "attribute" | "mathIdentifier"
 //!   "class": "parameter", "classNamespace": "…",
 //!   "attribute": "id",         // the attribute's local name, or null for a <ci> text site
+//!   "attributeNamespace": null, // the attribute's namespace URL, or null
 //!   "path": "…", "nodeId": "…",
 //!   "old": "p80", "new": "zzP80",
 //!   "rewritten": true          // false: the comp chain reference the v1 rename lists but does
@@ -46,9 +47,9 @@
 //! }
 //! ```
 //!
-//! The rename sites carry no `attributeNamespace` or `refKind`: the library's `RenameSite`
-//! reports the attribute's local name but not its namespace, and the bridge does not re-derive
-//! either. The reference sites carry no `old`/`new`/`rewritten`, and the rename sites no `value`.
+//! The rename sites carry no `refKind`: the library's `RenameSite` reports the attribute's
+//! local name and namespace, but not the identifier space of the reference. The reference sites
+//! carry no `old`/`new`/`rewritten`, and the rename sites no `value`.
 //!
 //! # The failure shape
 //!
@@ -199,6 +200,14 @@ fn rename_site_object(site: &biodivine_lib_sbml::references::RenameSite) -> JsVa
         "attribute",
         &match &site.attribute {
             Some(attribute) => JsValue::from_str(attribute),
+            None => JsValue::NULL,
+        },
+    );
+    set(
+        &entry,
+        "attributeNamespace",
+        &match &site.namespace {
+            Some(namespace) => JsValue::from_str(namespace),
             None => JsValue::NULL,
         },
     );

@@ -378,6 +378,12 @@ fn the_comp_chain_reference_is_listed_and_not_rewritten() {
                     Some("p80"),
                     "the listed site keeps its value"
                 );
+                assert!(
+                    string_field(&site, "attributeNamespace")
+                        .unwrap_or_default()
+                        .contains("comp"),
+                    "the listed site says the attribute is a `comp:idRef`"
+                );
             }
             _ => panic!(
                 "unexpected site: {} {} {:?} rewritten={}",
@@ -501,9 +507,19 @@ fn the_metaid_scan_and_rename_follow_the_same_shape() {
             declaration += 1;
             assert_eq!(string_field(&site, "class").as_deref(), Some("rateRule"));
             assert_eq!(string_field(&site, "attribute").as_deref(), Some("metaid"));
+            assert!(
+                string_field(&site, "attributeNamespace").is_none(),
+                "the core `metaid` declaration is in no namespace"
+            );
         } else {
             listed += 1;
             assert_eq!(string_field(&site, "class").as_deref(), Some("deletion"));
+            assert!(
+                string_field(&site, "attributeNamespace")
+                    .unwrap_or_default()
+                    .contains("comp"),
+                "the listed site says the attribute is a `comp:metaIdRef`"
+            );
         }
     }
     assert_eq!(declaration, 1);
