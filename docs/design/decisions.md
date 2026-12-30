@@ -988,13 +988,13 @@ and a rename that moves a declaration and its references in one call. Four decis
 the module page states each of them where a caller meets it.
 
 **The table cites its basis per row; the agreement test holds the two sources together.** The
-crate's validator resolves references in six places, each with its own shape, and none of them
-publishes its pairs as data. Generating the table from the validator would mean refactoring six
+crate's validator resolves references in several places, each with its own shape, and none of them
+publishes its pairs as data. Generating the table from the validator would mean refactoring those
 call sites into one shared data structure - a change to the validation layer that the workbench
 task does not own - so the table is data of its own, and every row cites its basis: the rule ids
 the crate resolves the reference under (`Checked`), a specification rule the crate does not resolve
-(`SpecRule`), or the requirement in words (`SpecRequirement`, the core pairs, whose rule ids are
-among the missing ones and cannot be confirmed without a specification checkout). The agreement
+(`SpecRule`), or the requirement in words (`SpecRequirement`, the pairs the crate does not resolve
+and whose rule id its documentation does not cite). The agreement
 test states the validator's reference checks as data too - each row citing the source that
 resolves it - and asserts the two agree in both directions, pair for pair and target for target;
 per package family, a broken and a kept document prove the cited rules fire and do not. A table row
