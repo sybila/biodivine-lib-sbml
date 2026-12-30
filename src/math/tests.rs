@@ -428,6 +428,61 @@ fn the_number_forms_write_their_type_and_separator() {
     }
 }
 
+/// The parts of a `cn` are read split at the `sep`, trimmed, and `payload` is the trimmed
+/// concatenation.
+#[test]
+fn the_cn_tokens_split_at_the_sep_and_trim() {
+    fn parse_cn(source: &str) -> Cn {
+        let document = Document::parse_string(source).expect("The probe is well-formed XML.");
+        let element = XmlElement::new(document.root().expect("a root"));
+        match MathNode::try_from_element(element).expect("the probe is a `cn` node") {
+            MathNode::Cn(cn) => cn,
+            other => panic!("the probe is a `cn`, found {}", other.element_name()),
+        }
+    }
+
+    // A two-token number: the split is what `payload` cannot keep.
+    let rational = parse_cn(&format!(
+        "<cn xmlns=\"{URL_MATHML}\" type=\"rational\">1<sep/>2</cn>"
+    ));
+    assert_eq!(rational.tokens(), ["1", "2"]);
+    assert_eq!(rational.payload(), "12");
+
+    let e_notation = parse_cn(&format!(
+        "<cn xmlns=\"{URL_MATHML}\" type=\"e-notation\"> 12 <sep/> 3 </cn>"
+    ));
+    assert_eq!(e_notation.tokens(), ["12", "3"]);
+    // `payload` trims only the ends: the whitespace around the `sep` stays in the text.
+    assert_eq!(e_notation.payload(), "12  3");
+
+    // A plain number reads trimmed, like `Ci::symbol`.
+    let integer = parse_cn(&format!(
+        "<cn xmlns=\"{URL_MATHML}\" type=\"integer\"> 4 </cn>"
+    ));
+    assert_eq!(integer.payload(), "4");
+    assert_eq!(integer.tokens(), ["4"]);
+
+    // Writing two parts puts a `sep` between them, and reading them back trims again.
+    let document = probe();
+    let node = MathNode::rational(document, 1, 3);
+    let cn = match &node {
+        MathNode::Cn(cn) => cn,
+        other => panic!("a number is a `cn` node, found {}", other.element_name()),
+    };
+    cn.set_tokens(&[" 12 ", " 3 "]);
+    assert_eq!(node.to_string(), "<cn type=\"rational\"> 12 <sep/> 3 </cn>");
+    assert_eq!(cn.tokens(), ["12", "3"]);
+    assert_eq!(cn.payload(), "12  3");
+
+    // One token replaces a two-token number, and an empty slice removes the content.
+    cn.set_tokens(&["42"]);
+    assert_eq!(node.to_string(), "<cn type=\"rational\">42</cn>");
+    assert_eq!(cn.tokens(), ["42"]);
+    cn.set_tokens(&[]);
+    assert_eq!(cn.tokens(), [""]);
+    assert_eq!(cn.payload(), "");
+}
+
 /// A `csymbol` denotes its symbol through `definitionURL`, and it is written the way the schema
 /// describes the element.
 #[test]

@@ -146,11 +146,25 @@ impl MathNode {
         })
     }
 
-    /// The text of a `cn` node (the number as the document spells it); `null` for any other node.
+    /// The text of a `cn` node (the number as the document spells it, with surrounding
+    /// whitespace removed); `null` for any other node. The text of a two-token number is
+    /// concatenated, so the position of its `sep` element is not kept here; use
+    /// [`cnTokens`](MathNode::cn_tokens) for the two parts.
     #[wasm_bindgen(js_name = cnValue)]
     pub fn cn_value(&self) -> Result<Option<String>, ValueFailure> {
         Ok(match self.this()? {
             RustMathNode::Cn(cn) => Some(cn.payload()),
+            _ => None,
+        })
+    }
+
+    /// The parts of a `cn` node, split at its `sep` elements, each with surrounding whitespace
+    /// removed: one part for a plain number, two for a `rational` or `e-notation` number;
+    /// `null` for any other node.
+    #[wasm_bindgen(js_name = cnTokens)]
+    pub fn cn_tokens(&self) -> Result<Option<Vec<String>>, ValueFailure> {
+        Ok(match self.this()? {
+            RustMathNode::Cn(cn) => Some(cn.tokens()),
             _ => None,
         })
     }

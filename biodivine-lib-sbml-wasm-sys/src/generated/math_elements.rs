@@ -525,11 +525,16 @@ impl Cn {
 
 #[wasm_bindgen]
 impl Cn {
-    /// The number as it is written in the document, with its internal whitespace and sep elements
-    /// preserved (a rational or e-notation payload is two tokens).
+    /// The number as it is written in the document, with surrounding whitespace removed.
     ///
-    /// The value is the text content of the element. Reading it does not interpret the number: a
-    /// consumer that needs a number has to apply the numeric type of the model itself.
+    /// The value is the text content of the element with the surrounding whitespace removed, like
+    /// Ci::symbol and Csymbol::symbol: MathML does not give leading and trailing whitespace
+    /// in a token element significance. The text of a rational or e-notation number is
+    /// concatenated, so the position of its sep element is not kept here; use Cn::tokens for
+    /// the two parts of such a number.
+    ///
+    /// Reading it does not interpret the number: a consumer that needs a number has to apply the
+    /// numeric type of the model itself.
     #[wasm_bindgen(js_name = payload)]
     pub fn payload(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
         Ok(<String as crate::values::WasmValue>::to_js(
@@ -540,8 +545,7 @@ impl Cn {
     /// Replace the number with a single text node holding payload.
     ///
     /// This removes the sep element of a rational or e-notation number, so a caller that
-    /// changes the payload of such a number writes the whole rewritten payload (including the
-    /// separator) itself.
+    /// changes the payload of such a number writes the two parts with Cn::set_tokens instead.
     ///
     /// `null` and `undefined` are not values of the type: they throw an `SbmlValueError`
     /// like any other value the type does not accept.
@@ -551,6 +555,34 @@ impl Cn {
             .map_err(|message| ValueFailure::new("setPayload", None, message))?;
         self.this()?.set_payload(&parsed);
         Ok(())
+    }
+
+    /// Replace the number with tokens, joined by sep elements.
+    ///
+    /// One token writes a plain number; two tokens write a rational or e-notation number, as
+    /// <cn type="rational">1<sep/>2</cn> for &["1", "2"]. The previous content of the element
+    /// (text, a comment, child elements) is replaced, and an empty slice removes all content. The
+    /// type attribute is not changed: writing two tokens of a number whose type is real or
+    /// integer produces a document the validation layer reports, like any other hand-written
+    /// content model violation.
+    #[wasm_bindgen(js_name = setTokens)]
+    pub fn set_tokens(&self, value: Vec<String>) -> Result<(), ValueFailure> {
+        let value: Vec<&str> = value.iter().map(|it| it.as_str()).collect();
+        self.this()?.set_tokens(&value);
+        Ok(())
+    }
+
+    /// The parts of the number, split at its sep elements, each with surrounding whitespace
+    /// removed.
+    ///
+    /// A plain number (real or integer) has one part; a rational or e-notation number has
+    /// two, the first and second numbers around the sep. The split is at every sep child of the
+    /// element, whatever the type attribute says, so a document that breaks the content model is
+    /// still read part by part; a child that is neither text nor a sep contributes nothing.
+    /// Cn::payload is the same text concatenated, without the split.
+    #[wasm_bindgen(js_name = tokens)]
+    pub fn tokens(&self) -> Result<Vec<String>, ValueFailure> {
+        Ok(self.this()?.tokens())
     }
 
     /// The value of the type attribute; missing means CnType::Real in MathML, but this

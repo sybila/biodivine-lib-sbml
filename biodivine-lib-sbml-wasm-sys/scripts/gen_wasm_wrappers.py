@@ -680,6 +680,8 @@ def plan_accessor(item: ps.Item, class_names: set[str]) -> MemberPlan | tuple[bo
         return MemberPlan(item, "math-nodes")
     if re.search(r"->\s*Vec<XmlElement>", signature):
         return MemberPlan(item, "xml-node-list")
+    if re.search(r"->\s*Vec<String>\s*$", signature):
+        return MemberPlan(item, "string-list")
     match = re.search(r"->\s*XmlList<([A-Za-z_0-9]+)>", signature)
     if match is not None and match.group(1) in class_names:
         return MemberPlan(item, "class-list", {"inner": match.group(1), "source": "xml-list"})
@@ -706,6 +708,8 @@ def plan_accessor(item: ps.Item, class_names: set[str]) -> MemberPlan | tuple[bo
     if len(parameters) == 1:
         parameter = parameters[0]
         parameter_type = parameter.partition(":")[2].strip().lstrip("&").strip()
+        if name.startswith("set_") and parameter_type == "[&str]":
+            return MemberPlan(item, "string-list-set")
         if parameter_type == "str":
             return MemberPlan(item, "value-set", {"value": "String", "rust": "&str"})
         if parameter_type in KNOWN_VALUE_TYPES:
@@ -1432,7 +1436,7 @@ class WasmGenerator:
             return lines
         if plan.kind in {"value-get", "value-optional-get", "value-count", "value-set"}:
             return self.render_value_member(plan, js_name, js, docs)
-        if plan.kind in {"class-list", "class-optional", "class-param", "xml-node-list", "node-param", "void"}:
+        if plan.kind in {"class-list", "class-optional", "class-param", "xml-node-list", "node-param", "void", "string-list", "string-list-set"}:
             return self.render_typed_member(plan, js_name, js, docs)
         raise UnknownMember(item.path, f"cannot render the plan kind `{plan.kind}`")
 
@@ -1710,6 +1714,22 @@ class WasmGenerator:
                 f"#[wasm_bindgen(js_name = {js})]",
                 f"pub fn {name}(&self) -> Result<(), ValueFailure> {{",
                 f"    self.this()?.{name}();",
+                "    Ok(())",
+                "}",
+            ]
+        if plan.kind == "string-list":
+            return (docs or [f"/// The `{name}` values, as strings."]) + [
+                f"#[wasm_bindgen(js_name = {js})]",
+                f"pub fn {name}(&self) -> Result<Vec<String>, ValueFailure> {{",
+                f"    Ok({self.call(item)})",
+                "}",
+            ]
+        if plan.kind == "string-list-set":
+            return (docs or [f"/// Sets the `{name}` values."]) + [
+                f"#[wasm_bindgen(js_name = {js})]",
+                f"pub fn {name}(&self, value: Vec<String>) -> Result<(), ValueFailure> {{",
+                "    let value: Vec<&str> = value.iter().map(|it| it.as_str()).collect();",
+                f"    self.this()?.{name}(&value);",
                 "    Ok(())",
                 "}",
             ]

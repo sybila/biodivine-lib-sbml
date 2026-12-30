@@ -1102,6 +1102,15 @@ class Generator:
     }}
 '''
             return
+        if returns == "Vec<String>":
+            member.code = f'''
+    /// The `{name}` value of this object.
+    #[getter]
+    fn {name}(&self) -> Vec<String> {{
+        {call}
+    }}
+'''
+            return
         class_name = self.generated_class(returns)
         if class_name is not None:
             member.code = f'''
@@ -2184,6 +2193,16 @@ def parameter_conversion(parameter: str) -> tuple[str, str, str, bool, bool] | N
         if optional:
             return ("Option<String>", f"{name}: Option<String>", f"{name}", True, False)
         return ("String", f"{name}: &str", f"{name}.to_string()", False, reference)
+    if inner == "[&str]":
+        # A slice of string slices (`Cn::set_tokens`): Python holds a list of strings, and the
+        # converted value is the slice of borrowed strings the Rust call takes by reference.
+        return (
+            "Vec<String>",
+            f"{name}: Vec<String>",
+            f"{name}.iter().map(|it| it.as_str()).collect::<Vec<_>>()",
+            False,
+            True,
+        )
     if inner.startswith("XmlList<"):
         item = inner[len("XmlList<") : -1]
         item = CLASS_RUST_PATHS.get(item, item)
