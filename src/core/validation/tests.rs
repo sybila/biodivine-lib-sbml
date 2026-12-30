@@ -232,6 +232,26 @@ fn a_required_child_of_another_namespace_is_missing() {
     assert_eq!(count(&issues, "fbc-20506", "objective"), 1, "{issues:?}");
 }
 
+/// Stray character data in element-only MathML content is reported under rule 10202, once
+/// per element, instead of validating silently and vanishing from the typed tree: `<math>3</math>`
+/// has no children in the typed view, and `<apply><plus/>3<ci>…</ci></apply>` prints as
+/// `«unsupported»`, yet both used to validate with zero issues.
+#[test]
+fn stray_character_data_in_a_formula_is_reported() {
+    let issues = validate(&initial_value("3"));
+    assert_eq!(count(&issues, "10202", "math"), 1, "{issues:?}");
+
+    let issues = validate(&initial_value("<apply><plus/>3<ci>p</ci></apply>"));
+    assert_eq!(count(&issues, "10202", "apply"), 1, "{issues:?}");
+
+    // Whitespace between elements is formatting, and a `cn` payload is text: both stay silent.
+    let issues = validate(&initial_value(
+        "<apply>\n  <plus/>\n  <cn type=\"integer\">3</cn>\n</apply>",
+    ));
+    assert_eq!(count(&issues, "10202", "apply"), 0, "{issues:?}");
+    assert_eq!(count(&issues, "10202", "math"), 0, "{issues:?}");
+}
+
 /// A `<math>` outside the MathML namespace is one mistake, so rule 10201 reports it and the rule
 /// that requires the child does not.
 #[test]

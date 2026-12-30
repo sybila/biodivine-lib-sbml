@@ -6,6 +6,7 @@ use crate::constants::element::{
     MATHML_BINARY_OPERATORS, MATHML_PACKAGE_DEFINITION_URLS, MATHML_PACKAGE_PERMITTED_ELEMENTS,
     MATHML_UNARY_OPERATORS,
 };
+use crate::constants::namespaces::URL_MATHML;
 use crate::core::validation::{
     apply_rule_10313, get_allowed_children, is_level_3_version_1, matches_unit_sid_pattern,
 };
@@ -27,7 +28,7 @@ const DELAY_SYMBOL_URL: &str = "http://www.sbml.org/sbml/symbols/delay";
 
 impl Math {
     /// ### Applies rules:
-    ///  - **[10202](Math::apply_rule_10202)** - Validates list of permitted elements within [Math] element, plus the elements a declared package adds to it.
+    ///  - **[10202](Math::apply_rule_10202)** - Validates list of permitted elements within [Math] element, plus the elements a declared package adds to it, and reports non-whitespace character data in element-only content.
     ///  - **[10203](Math::apply_rule_10203)** - Ensures *encoding* attribute correct placement.
     ///  - **[10204](Math::apply_rule_10204)** - Ensures *definitionURL* attribute correct placement.
     ///  - **[10205](Math::apply_rule_10205)** - Ensures *definitionURL* attribute correct value.
@@ -130,33 +131,42 @@ impl Math {
     /// permission, and the prohibition the document broke is this rule's. The message names the set
     /// the document would have permitted, so a reader of an Arrays document learns that `vector` and
     /// `selector` are legal without opening the specification.
+    ///
+    /// The same rule answers for character data in element-only content. Every permitted element
+    /// except `ci`, `cn`, `csymbol` and `annotation` (whose payload is text) and `annotation-xml`
+    /// (whose payload is arbitrary markup) holds elements only: the SBML MathML schema gives
+    /// `math`, `apply`, `lambda` and the rest element-only content, and the operators and constants
+    /// are empty. Non-whitespace character data directly inside such an element is therefore not
+    /// content the typed tree can hold, so it is reported here, once per element, instead of
+    /// vanishing from the formula. Whitespace between elements is formatting and stays silent.
     pub(crate) fn apply_rule_10202(&self, issues: &mut Vec<SbmlIssue>) {
         let allowed_children = get_allowed_children(self.xml_element());
 
         // Built at most once per formula, and only when a child is not a core element, so a document
         // that uses no element of a package never pays for it.
+        let build_permitted = || {
+            let mut permitted = allowed_children.to_vec();
+            for extension in MATHML_PACKAGE_PERMITTED_ELEMENTS {
+                // A package extends the rule only for the documents that declare it, which is
+                // the condition core rule 10202 states and the one the Distributions extension of
+                // rule 10205 reads: the namespace is declared on the `<sbml>` element and a
+                // `required` attribute stands beside it in that namespace, whatever its value.
+                let Some(document) = Sbml::try_for_child_element(self.xml_element()) else {
+                    continue;
+                };
+                if document.declared_package_prefix(extension.package).is_ok() {
+                    permitted.extend_from_slice(extension.permitted);
+                }
+            }
+            permitted
+        };
         let mut permitted: Option<Vec<&'static str>> = None;
         for child in self.xml_element().recursive_child_elements() {
             let child_tag_name = child.tag_name();
             if allowed_children.contains(&child_tag_name.as_str()) {
                 continue;
             }
-            let permitted = permitted.get_or_insert_with(|| {
-                let mut permitted = allowed_children.to_vec();
-                for extension in MATHML_PACKAGE_PERMITTED_ELEMENTS {
-                    // A package extends the rule only for the documents that declare it, which is
-                    // the condition core rule 10202 states and the one the Distributions extension of
-                    // rule 10205 reads: the namespace is declared on the `<sbml>` element and a
-                    // `required` attribute stands beside it in that namespace, whatever its value.
-                    let Some(document) = Sbml::try_for_child_element(self.xml_element()) else {
-                        continue;
-                    };
-                    if document.declared_package_prefix(extension.package).is_ok() {
-                        permitted.extend_from_slice(extension.permitted);
-                    }
-                }
-                permitted
-            });
+            let permitted = permitted.get_or_insert_with(&build_permitted);
             if permitted.contains(&child_tag_name.as_str()) {
                 continue;
             }
@@ -165,6 +175,58 @@ impl Math {
                  {permitted:?}"
             );
             issues.push(SbmlIssue::new("10202", &child, message));
+        }
+
+        // Character data directly inside an element-only element: the candidates are collected
+        // first, in document order, and the permitted set is built only when one exists. An
+        // element outside the permitted set is already reported above, so its character data is
+        // not reported a second time; the `annotation-xml` payload and any non-MathML subtree
+        // are not formula content and are not descended into.
+        const TEXT_BEARING: &[&str] = &["ci", "cn", "csymbol", "annotation"];
+        let mut stray_text: Vec<(XmlElement, String)> = Vec::new();
+        let mut pending = vec![self.xml_element().clone()];
+        while let Some(element) = pending.pop() {
+            if element.namespace_url() != URL_MATHML || (element.tag_name() == "annotation-xml") {
+                continue;
+            }
+            for child in element.child_elements().into_iter().rev() {
+                pending.push(child);
+            }
+            let name = element.tag_name();
+            if TEXT_BEARING.contains(&name.as_str()) {
+                continue;
+            }
+            let stray = element
+                .element()
+                .node()
+                .children()
+                .into_iter()
+                .find_map(|child| {
+                    child
+                        .text()
+                        .map(|text| text.as_str().trim().to_string())
+                        .or_else(|| child.cdata().map(|cdata| cdata.as_str().trim().to_string()))
+                        .filter(|text| !text.is_empty())
+                });
+            if let Some(text) = stray {
+                stray_text.push((element, text));
+            }
+        }
+        if !stray_text.is_empty() {
+            let permitted = permitted.get_or_insert_with(&build_permitted);
+            for (element, text) in stray_text {
+                let name = element.tag_name();
+                // The permitted set is the children of `<math>`, so it does not name `math`
+                // itself; the root is element-only by the same schema and is checked above.
+                if name != "math" && !permitted.contains(&name.as_str()) {
+                    continue;
+                }
+                let message = format!(
+                    "Character data '{text}' inside <{name}> is not permitted: <{name}> has \
+                     element-only content, so the text has no place in the formula."
+                );
+                issues.push(SbmlIssue::new("10202", &element, message));
+            }
         }
     }
 
@@ -1520,6 +1582,114 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// ### Rule 10202: character data in element-only content
+    /// `<math>3</math>` and `<apply><plus/>3<ci>x</ci></apply>` are not legal MathML: `math`
+    /// and `apply` hold elements only, and Content MathML has no implicit `cn` for stray text.
+    /// The typed tree drops the text, so the check reports it under 10202, once per element,
+    /// instead of letting the document validate as clean.
+    #[test]
+    fn stray_character_data_in_element_only_content_is_reported() {
+        // Text directly inside the root.
+        let reports = math_element_reports(&document_with_math("", "3"));
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("<math>"), "{}", reports[0]);
+        assert!(reports[0].contains("'3'"), "{}", reports[0]);
+
+        // Text between the operator and an argument of an `apply` (the issue's second example).
+        let reports =
+            math_element_reports(&document_with_math("", "<apply><plus/>3<ci>V</ci></apply>"));
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("<apply>"), "{}", reports[0]);
+
+        // Nested containers and an empty operator element are element-only as well.
+        for (expression, element) in [
+            (
+                "<piecewise><piece><cn>1</cn>oops<true/></piece></piecewise>",
+                "<piece>",
+            ),
+            ("<apply><plus>3</plus><cn>1</cn></apply>", "<plus>"),
+            (
+                "<lambda>oops<bvar><ci>x</ci></bvar><ci>x</ci></lambda>",
+                "<lambda>",
+            ),
+            ("<degree>2<cn>3</cn></degree>", "<degree>"),
+        ] {
+            let reports = math_element_reports(&document_with_math("", expression));
+            assert_eq!(reports.len(), 1, "{expression}: {reports:?}");
+            assert!(reports[0].contains(element), "{expression}: {}", reports[0]);
+        }
+
+        // Two stray parents report in document order, once each.
+        let reports = math_element_reports(&document_with_math(
+            "",
+            "<apply><plus/>3<ci>V</ci><apply><times/>4<cn>1</cn></apply></apply>",
+        ));
+        assert_eq!(reports.len(), 2, "{reports:?}");
+        assert!(reports[0].contains("<apply>"), "{}", reports[0]);
+        assert!(reports[1].contains("<apply>"), "{}", reports[1]);
+
+        // CDATA is character data too.
+        let reports = math_element_reports(&document_with_math("", "<![CDATA[3]]>"));
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("<math>"), "{}", reports[0]);
+    }
+
+    /// ### Rule 10202: character data that is legal stays silent
+    /// Whitespace between elements is formatting, and the text payloads of `ci`, `cn`,
+    /// `csymbol` and `annotation` are the content of those elements. The `annotation-xml`
+    /// payload is arbitrary markup, so nothing inside it is formula content either.
+    #[test]
+    fn legal_text_and_whitespace_are_not_reported() {
+        for expression in [
+            "<apply>\n  <plus/>\n  <ci> V </ci>\n  <cn type=\"integer\">3</cn>\n</apply>",
+            "<apply><plus/><ci>V</ci><cn type=\"rational\">1<sep/>2</cn></apply>",
+            "<apply><csymbol encoding=\"text\" definitionURL=\"http://www.sbml.org/sbml/symbols/time\">time</csymbol><ci>V</ci></apply>",
+            "<semantics><ci>V</ci><annotation encoding=\"text\">hello</annotation></semantics>",
+            "<semantics><ci>V</ci><annotation-xml encoding=\"text\">hello</annotation-xml></semantics>",
+            "<semantics><ci>V</ci><annotation-xml encoding=\"text\"><apply>stray</apply></annotation-xml></semantics>",
+        ] {
+            assert!(
+                math_element_reports(&document_with_math("", expression)).is_empty(),
+                "{expression}"
+            );
+        }
+    }
+
+    /// ### Rule 10202: character data of a disallowed or foreign element is not a second report
+    /// A `<matrix>` is already reported for the element itself, so its text is not reported
+    /// again; an element in another namespace is not a MathML element at all.
+    #[test]
+    fn character_data_of_a_disallowed_or_foreign_element_is_not_reported_twice() {
+        let reports = math_element_reports(&document_with_math("", "<matrix>3</matrix>"));
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("matrix"), "{}", reports[0]);
+
+        let reports = math_element_reports(&document_with_math(
+            "",
+            r#"<foo:apply xmlns:foo="urn:foo">3</foo:apply>"#,
+        ));
+        assert!(reports.is_empty(), "{reports:?}");
+    }
+
+    /// ### Rule 10202: character data in a package element follows the package declaration
+    /// A `vector` of a declared Arrays document is a permitted element-only element, so text
+    /// inside it is reported; without the declaration the element itself is the report.
+    #[test]
+    fn stray_character_data_in_a_vector_follows_the_arrays_declaration() {
+        let declared = document_with_math(
+            &format!(r#"xmlns:arrays="{ARRAYS}" arrays:required="true""#),
+            "<vector>3<cn>1</cn></vector>",
+        );
+        let reports = math_element_reports(&declared);
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("<vector>"), "{}", reports[0]);
+
+        let undeclared =
+            math_element_reports(&document_with_math("", "<vector>3<cn>1</cn></vector>"));
+        assert_eq!(undeclared.len(), 1, "{undeclared:?}");
+        assert!(undeclared[0].contains("vector"), "{}", undeclared[0]);
     }
 
     /// The issues of a document read from a fixture, which is how the qual tests read theirs.
