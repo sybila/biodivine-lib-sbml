@@ -4,6 +4,7 @@
 //! The infix bridge is task A3; what pins here is the tree: the kind of every node on a path, the
 //! children and the parent, the payload of the leaf kinds, and the serialisation of a subtree.
 
+use biodivine_lib_sbml_wasm_sys::generated::math_elements::Cn;
 use biodivine_lib_sbml_wasm_sys::{math::MathNode, SbmlDocument};
 use wasm_bindgen_test::wasm_bindgen_test;
 
@@ -117,6 +118,45 @@ fn a_constant_leaf_reports_its_name() {
     // The serialisation of the subtree is MathML again.
     let xml = cn.to_xml_string().unwrap();
     assert!(xml.contains("<cn"), "the `cn` serialises: {xml}");
+    document.free();
+}
+
+#[wasm_bindgen_test]
+fn cn_tokens_split_a_two_token_number_at_the_sep() {
+    let mut document = SbmlDocument::read(CHOLESTEROL).unwrap();
+    let rational = MathNode::parse_infix(&document, "rational(1, 2)").unwrap();
+    assert_eq!(
+        rational.cn_tokens().unwrap(),
+        Some(vec!["1".to_string(), "2".to_string()])
+    );
+    assert_eq!(rational.cn_value().unwrap(), Some("12".to_string()));
+
+    let e_notation = MathNode::parse_infix(&document, "12e3").unwrap();
+    assert_eq!(
+        e_notation.cn_tokens().unwrap(),
+        Some(vec!["12".to_string(), "3".to_string()])
+    );
+    assert_eq!(e_notation.cn_value().unwrap(), Some("123".to_string()));
+
+    let plain = MathNode::parse_infix(&document, "42").unwrap();
+    assert_eq!(plain.cn_tokens().unwrap(), Some(vec!["42".to_string()]));
+    assert_eq!(plain.cn_value().unwrap(), Some("42".to_string()));
+
+    // A node that is not a `cn` answers `null` for both.
+    let identifier = MathNode::parse_infix(&document, "x").unwrap();
+    assert!(identifier.cn_tokens().unwrap().is_none());
+    assert!(identifier.cn_value().unwrap().is_none());
+
+    // The generated `Cn` class reads the same split, and `setTokens` writes the `sep` back.
+    let cn = Cn::from_library(rational.element().unwrap().rust().unwrap());
+    assert_eq!(cn.tokens().unwrap(), ["1", "2"]);
+    cn.set_tokens(vec!["3".to_string(), "4".to_string()])
+        .unwrap();
+    assert_eq!(cn.tokens().unwrap(), ["3", "4"]);
+    assert_eq!(
+        rational.cn_tokens().unwrap(),
+        Some(vec!["3".to_string(), "4".to_string()])
+    );
     document.free();
 }
 

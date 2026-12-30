@@ -446,6 +446,83 @@ fn a_mathml_formula_is_built_and_read_back() {
 }
 
 #[test]
+fn a_cn_reads_its_parts_split_at_the_sep() {
+    Python::attach(|py| {
+        let module = module(py);
+        let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+            <model><listOfCompartments><compartment id="c" constant="true"/></listOfCompartments></model>
+        </sbml>"#;
+        let document = module
+            .getattr("Sbml")
+            .unwrap()
+            .call_method1("read_str", (source,))
+            .unwrap();
+        let xml_document = document
+            .getattr("element")
+            .unwrap()
+            .call_method0("document")
+            .unwrap();
+        let math_node = module.getattr("MathNode").unwrap();
+        let cn_class = module.getattr("Cn").unwrap();
+        let tokens_of = |cn: &Bound<'_, PyAny>| -> Vec<String> {
+            cn.getattr("tokens")
+                .unwrap()
+                .extract::<Vec<String>>()
+                .unwrap()
+        };
+        let payload_of = |cn: &Bound<'_, PyAny>| -> String {
+            cn.getattr("payload").unwrap().extract::<String>().unwrap()
+        };
+
+        // A two-token number: the split `tokens` keeps is what `payload` concatenates away.
+        let rational = math_node
+            .call_method1("rational", (&xml_document, 1, 2))
+            .unwrap();
+        let cn = cn_class
+            .call_method1("try_from_element", (rational.getattr("element").unwrap(),))
+            .unwrap();
+        assert_eq!(tokens_of(&cn), ["1", "2"]);
+        assert_eq!(payload_of(&cn), "12");
+
+        let e_notation = math_node
+            .call_method1("e_notation", (&xml_document, 1.5, -3))
+            .unwrap();
+        let cn = cn_class
+            .call_method1(
+                "try_from_element",
+                (e_notation.getattr("element").unwrap(),),
+            )
+            .unwrap();
+        assert_eq!(tokens_of(&cn), ["1.5", "-3"]);
+        assert_eq!(payload_of(&cn), "1.5-3");
+
+        // A plain number reads trimmed, like `Ci.symbol`.
+        let padded = math_node
+            .call_method1("cn", (&xml_document, " 4 "))
+            .unwrap();
+        let cn = cn_class
+            .call_method1("try_from_element", (padded.getattr("element").unwrap(),))
+            .unwrap();
+        assert_eq!(payload_of(&cn), "4");
+        assert_eq!(tokens_of(&cn), ["4"]);
+
+        // Writing two parts puts a `sep` between them; writing one removes it.
+        cn.call_method1(
+            "set_tokens",
+            (pyo3::types::PyList::new(py, ["12", "3"]).unwrap(),),
+        )
+        .unwrap();
+        assert_eq!(tokens_of(&cn), ["12", "3"]);
+        cn.call_method1(
+            "set_tokens",
+            (pyo3::types::PyList::new(py, ["42"]).unwrap(),),
+        )
+        .unwrap();
+        assert_eq!(tokens_of(&cn), ["42"]);
+    });
+}
+
+#[test]
 fn a_malformed_value_raises_instead_of_panicking() {
     Python::attach(|py| {
         let module = module(py);

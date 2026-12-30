@@ -338,11 +338,25 @@ sbml_class! {
         self.inner.payload()
     }
 
+    /// The `tokens` value of this object.
+    #[getter]
+    fn tokens(&self) -> Vec<String> {
+        self.inner.tokens()
+    }
+
     /// Sets the `payload` of this object.
     #[pyo3(signature = (payload))]
     fn set_payload(&self, payload: &str) -> PyResult<()> {
         let payload = payload.to_string();
         self.inner.set_payload(&payload);
+        Ok(())
+    }
+
+    /// Sets the `tokens` of this object.
+    #[pyo3(signature = (tokens))]
+    fn set_tokens(&self, tokens: Vec<String>) -> PyResult<()> {
+        let tokens = tokens.iter().map(|it| it.as_str()).collect::<Vec<_>>();
+        self.inner.set_tokens(&tokens);
         Ok(())
     }
 }

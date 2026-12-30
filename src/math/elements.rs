@@ -299,22 +299,88 @@ impl Cn {
         SbmlUnits::new(self.xml_element())
     }
 
-    /// The number as it is written in the document, with its internal whitespace and `sep` elements
-    /// preserved (a rational or `e-notation` payload is two tokens).
+    /// The number as it is written in the document, with surrounding whitespace removed.
     ///
-    /// The value is the text content of the element. Reading it does not interpret the number: a
-    /// consumer that needs a number has to apply the numeric type of the model itself.
+    /// The value is the text content of the element with the surrounding whitespace removed, like
+    /// [`Ci::symbol`] and [`Csymbol::symbol`]: MathML does not give leading and trailing whitespace
+    /// in a token element significance. The text of a `rational` or `e-notation` number is
+    /// concatenated, so the position of its `sep` element is not kept here; use [`Cn::tokens`] for
+    /// the two parts of such a number.
+    ///
+    /// Reading it does not interpret the number: a consumer that needs a number has to apply the
+    /// numeric type of the model itself.
     pub fn payload(&self) -> String {
-        self.xml_element().text_content()
+        self.xml_element().interpreted_text()
+    }
+
+    /// The parts of the number, split at its `sep` elements, each with surrounding whitespace
+    /// removed.
+    ///
+    /// A plain number (`real` or `integer`) has one part; a `rational` or `e-notation` number has
+    /// two, the first and second numbers around the `sep`. The split is at every `sep` child of the
+    /// element, whatever the `type` attribute says, so a document that breaks the content model is
+    /// still read part by part; a child that is neither text nor a `sep` contributes nothing.
+    /// [`Cn::payload`] is the same text concatenated, without the split.
+    pub fn tokens(&self) -> Vec<String> {
+        let mut tokens = Vec::new();
+        let mut current = String::new();
+        for child in self.xml_element().element().node().children() {
+            if let Some(text) = child.text() {
+                current.push_str(text.as_str());
+                continue;
+            }
+            let Some(child) = child.as_element() else {
+                continue;
+            };
+            if !child.has_name("sep", Some(NS_MATHML.1)) {
+                continue;
+            }
+            tokens.push(std::mem::take(&mut current).trim().to_string());
+        }
+        tokens.push(current.trim().to_string());
+        tokens
     }
 
     /// Replace the number with a single text node holding `payload`.
     ///
     /// This removes the `sep` element of a `rational` or `e-notation` number, so a caller that
-    /// changes the payload of such a number writes the whole rewritten payload (including the
-    /// separator) itself.
+    /// changes the payload of such a number writes the two parts with [`Cn::set_tokens`] instead.
     pub fn set_payload(&self, payload: &str) {
         self.xml_element().set_text_content(payload);
+    }
+
+    /// Replace the number with `tokens`, joined by `sep` elements.
+    ///
+    /// One token writes a plain number; two tokens write a `rational` or `e-notation` number, as
+    /// `<cn type="rational">1<sep/>2</cn>` for `&["1", "2"]`. The previous content of the element
+    /// (text, a comment, child elements) is replaced, and an empty slice removes all content. The
+    /// `type` attribute is not changed: writing two tokens of a number whose `type` is `real` or
+    /// `integer` produces a document the validation layer reports, like any other hand-written
+    /// content model violation.
+    pub fn set_tokens(&self, tokens: &[&str]) {
+        let element = self.xml_element();
+        let Some((first, rest)) = tokens.split_first() else {
+            for child in element.element().children() {
+                child.detach();
+            }
+            return;
+        };
+        element.set_text_content(first);
+        let document = element.document();
+        for token in rest {
+            let sep = Sep::from(XmlElement::new_qualified_undeclared(
+                document.clone(),
+                Sep::ELEMENT_NAME,
+                Sep::ELEMENT_NAMESPACE,
+            ));
+            element
+                .element()
+                .append_child(sep.xml_element().element().node());
+            let text = document
+                .create_text(token)
+                .expect("A number token is valid XML text.");
+            element.element().append_child(text);
+        }
     }
 }
 
