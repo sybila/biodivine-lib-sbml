@@ -528,10 +528,11 @@ sbml_class! {
 
     /// The `new` constructor of the Rust API.
     #[staticmethod]
-    #[pyo3(signature = (document, is_constant))]
-    fn new(document: &PyDocument, is_constant: bool) -> PyResult<PyCompartment> {
+    #[pyo3(signature = (document, id, constant))]
+    fn new(document: &PyDocument, id: &str, constant: bool) -> PyResult<PyCompartment> {
         let document = document.rust_document().clone();
-        Ok(PyCompartment::from(biodivine_lib_sbml::core::Compartment::new(document, is_constant)))
+        let id = SId::try_from(id).map_err(value_err)?;
+        Ok(PyCompartment::from(biodivine_lib_sbml::core::Compartment::new(document, &id, constant)))
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -805,14 +806,6 @@ sbml_class! {
                 Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
             }
         }
-    }
-
-    /// Creates a detached `<Compartment>` element of `document` (the `XmlDefault` constructor).
-    #[staticmethod]
-    fn default(document: &PyDocument) -> PyCompartment {
-        PyCompartment::from(<biodivine_lib_sbml::core::Compartment as XmlDefault>::default(
-            document.rust_document().clone(),
-        ))
     }
 }
 
@@ -1551,6 +1544,15 @@ sbml_class! {
         PyFunctionDefinition::from(biodivine_lib_sbml::core::FunctionDefinition::new_empty(document.rust_document().clone()))
     }
 
+    /// The `new` constructor of the Rust API.
+    #[staticmethod]
+    #[pyo3(signature = (document, id))]
+    fn new(document: &PyDocument, id: &str) -> PyResult<PyFunctionDefinition> {
+        let document = document.rust_document().clone();
+        let id = SId::try_from(id).map_err(value_err)?;
+        Ok(PyFunctionDefinition::from(biodivine_lib_sbml::core::FunctionDefinition::new(document, &id)))
+    }
+
     /// The [`FunctionDefinition`] that is a (transitive) parent of `element`, or `None`.
     #[staticmethod]
     fn for_child_element(element: &PyElement) -> Option<PyFunctionDefinition> {
@@ -1686,14 +1688,6 @@ sbml_class! {
                 Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
             }
         }
-    }
-
-    /// Creates a detached `<FunctionDefinition>` element of `document` (the `XmlDefault` constructor).
-    #[staticmethod]
-    fn default(document: &PyDocument) -> PyFunctionDefinition {
-        PyFunctionDefinition::from(<biodivine_lib_sbml::core::FunctionDefinition as XmlDefault>::default(
-            document.rust_document().clone(),
-        ))
     }
 }
 
@@ -4964,6 +4958,15 @@ sbml_class! {
         PyUnitDefinition::from(biodivine_lib_sbml::core::UnitDefinition::new_empty(document.rust_document().clone()))
     }
 
+    /// The `new` constructor of the Rust API.
+    #[staticmethod]
+    #[pyo3(signature = (document, id))]
+    fn new(document: &PyDocument, id: &str) -> PyResult<PyUnitDefinition> {
+        let document = document.rust_document().clone();
+        let id = SId::try_from(id).map_err(value_err)?;
+        Ok(PyUnitDefinition::from(biodivine_lib_sbml::core::UnitDefinition::new(document, &id)))
+    }
+
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
@@ -5072,13 +5075,5 @@ sbml_class! {
                 Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
             }
         }
-    }
-
-    /// Creates a detached `<UnitDefinition>` element of `document` (the `XmlDefault` constructor).
-    #[staticmethod]
-    fn default(document: &PyDocument) -> PyUnitDefinition {
-        PyUnitDefinition::from(<biodivine_lib_sbml::core::UnitDefinition as XmlDefault>::default(
-            document.rust_document().clone(),
-        ))
     }
 }
