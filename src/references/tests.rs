@@ -973,11 +973,15 @@ fn the_core_unit_reference_rules_fire_and_keep() {
 
 /// The core `SIdRef` family: 20216, 20601, 20617, 20801, 20901, 20902, 21107, 21111 and 21211.
 /// Every reference of the family dangles in the broken document and names a permitted target
-/// in the kept one (the `species` `s` for the variable targets, the constant `parameter` `p`
-/// for the two `conversionFactor` attributes, the `compartment` `c` for the two `compartment`
-/// attributes). The constant-target companions stay silent in both: the broken references name
-/// nothing, and the kept targets have the `constant` value their rules require. The document
-/// is Level 3 Version 1: `fast` is a Version 1 reaction attribute, and the dangling values are
+/// in the kept one (the constant `parameter` `p` for the two `conversionFactor` attributes,
+/// the `compartment` `c` for the two `compartment` attributes, and one class per variable
+/// target: the `initialAssignment` names the compartment `c`, the `assignmentRule` the
+/// non-constant parameter `q`, the `rateRule` the species `s` and the `eventAssignment` the
+/// non-constant species reference `sr`, so each class of the widened variable-target set is
+/// exercised). The constant-target companions (`20705`, `20903`, `20904`, `21212`) stay
+/// silent in both documents, and the test asserts it: the broken references name nothing,
+/// and the kept targets have the `constant` value their rules require. The document is
+/// Level 3 Version 1: `fast` is a Version 1 reaction attribute, and the dangling values are
 /// letter-only SIds, so the type check leaves every typed view usable and the reference
 /// family is the walk that answers.
 #[test]
@@ -989,6 +993,7 @@ fn the_core_sid_reference_rules_fire_and_keep() {
                </listOfCompartments>
                <listOfParameters>
                  <parameter id="p" value="1" constant="true"/>
+                 <parameter id="q" value="1" constant="false"/>
                </listOfParameters>
                <listOfSpecies>
                  <species id="s" compartment="ghostspecies" conversionFactor="ghostfactor"
@@ -997,7 +1002,7 @@ fn the_core_sid_reference_rules_fire_and_keep() {
                <listOfReactions>
                  <reaction id="r" reversible="true" fast="false" compartment="ghostreaction">
                    <listOfReactants>
-                     <speciesReference species="ghostreactant" constant="false"/>
+                     <speciesReference id="sr" species="ghostreactant" constant="false"/>
                    </listOfReactants>
                    <listOfModifiers>
                      <modifierSpeciesReference species="ghostmodifier"/>
@@ -1015,7 +1020,7 @@ fn the_core_sid_reference_rules_fire_and_keep() {
                  <event id="e" useValuesFromTriggerTime="true">
                    <trigger persistent="true" initialValue="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></trigger>
                    <listOfEventAssignments>
-                     <eventAssignment variable="ghosrtevent"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></eventAssignment>
+                     <eventAssignment variable="ghostevent"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></eventAssignment>
                    </listOfEventAssignments>
                  </event>
                </listOfEvents>
@@ -1024,7 +1029,9 @@ fn the_core_sid_reference_rules_fire_and_keep() {
     let rules = [
         "20216", "20601", "20617", "20801", "20901", "20902", "21107", "21111", "21211",
     ];
+    let companions = ["20705", "20903", "20904", "21212"];
     assert_rules_fire(broken, &rules);
+    assert_rules_silent(broken, &companions);
     let kept = broken
         .replace(
             r#"conversionFactor="ghostmodel""#,
@@ -1038,11 +1045,12 @@ fn the_core_sid_reference_rules_fire_and_keep() {
         .replace(r#"compartment="ghostreaction""#, r#"compartment="c""#)
         .replace(r#"species="ghostreactant""#, r#"species="s""#)
         .replace(r#"species="ghostmodifier""#, r#"species="s""#)
-        .replace(r#"symbol="ghostinitial""#, r#"symbol="s""#)
-        .replace(r#"variable="ghostassignment""#, r#"variable="s""#)
+        .replace(r#"symbol="ghostinitial""#, r#"symbol="c""#)
+        .replace(r#"variable="ghostassignment""#, r#"variable="q""#)
         .replace(r#"variable="ghostrate""#, r#"variable="s""#)
-        .replace(r#"variable="ghosrtevent""#, r#"variable="s""#);
+        .replace(r#"variable="ghostevent""#, r#"variable="sr""#);
     assert_rules_silent(&kept, &rules);
+    assert_rules_silent(&kept, &companions);
 }
 
 /// The Qualitative Models family: qual-20308, qual-20508 and qual-20607.
