@@ -1287,7 +1287,8 @@ fn package_id_attribute(element: &XmlElement, prefix: &str) -> Option<SId> {
 mod tests {
 
     use super::{package_mathematical_identifiers, MATHEMATICAL_IDENTIFIER_EXTENSIONS};
-    use crate::xml::{OptionalXmlChild, XmlWrapper};
+    use crate::math::Math;
+    use crate::xml::{Document, OptionalXmlChild, SbmlObject, XmlElement, XmlWrapper};
     use crate::{Sbml, SbmlIssue};
 
     /// The Distributions examples of the specification repository, in `test-inputs/distrib/`.
@@ -1690,6 +1691,47 @@ mod tests {
             math_element_reports(&document_with_math("", "<vector>3<cn>1</cn></vector>"));
         assert_eq!(undeclared.len(), 1, "{undeclared:?}");
         assert!(undeclared[0].contains("vector"), "{}", undeclared[0]);
+    }
+
+    /// ### Rule 10202, outside an `<sbml>` document
+    /// `Math::validate` only runs inside an SBML document, but the permitted-set builder of
+    /// rule 10202 also answers for a formula whose root is not `<sbml>`: there is no package
+    /// declaration to extend the core set with, so a disallowed element and stray character
+    /// data are reported against the core set alone.
+    #[test]
+    fn rule_10202_reports_a_formula_outside_an_sbml_document() {
+        let reports_of = |source: &str| {
+            let document = Document::parse_string(source).expect("the probe is well-formed XML");
+            let math_element = XmlElement::new(document.root().expect("the probe has a root"))
+                .child_elements()
+                .into_iter()
+                .find(|it| it.tag_name() == "math")
+                .expect("the probe holds a math element");
+            let math = Math::try_from_element(math_element).expect("the element is a Math");
+            let mut issues = Vec::new();
+            math.apply_rule_10202(&mut issues);
+            issues
+        };
+        let issues = reports_of(
+            r#"<probe><math xmlns="http://www.w3.org/1998/Math/MathML"><matrix>3</matrix></math></probe>"#,
+        );
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].rule(), "10202");
+        assert!(
+            issues[0].message().contains("matrix"),
+            "{}",
+            issues[0].message()
+        );
+        let issues = reports_of(
+            r#"<probe><math xmlns="http://www.w3.org/1998/Math/MathML">3</math></probe>"#,
+        );
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].rule(), "10202");
+        assert!(
+            issues[0].message().contains("<math>"),
+            "{}",
+            issues[0].message()
+        );
     }
 
     /// The issues of a document read from a fixture, which is how the qual tests read theirs.
