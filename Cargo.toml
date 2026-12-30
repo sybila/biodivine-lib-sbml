@@ -3,7 +3,7 @@ name = "biodivine-lib-sbml"
 # Make sure to also update version number in the install example in README.md (checked by tests/doc_sync.rs).
 version = "0.3.1"
 edition = "2021"
-# `biodivine-lib-xml-dom` 0.2.0 requires 1.95, so that is the floor of this crate as well. The CI
+# `biodivine-lib-xml-dom` 0.2.1 requires 1.95, so that is the floor of this crate as well. The CI
 # workflow's `min-rust-version` matches this value, and clippy reads it as its `msrv`.
 rust-version = "1.95"
 description = "Read, edit and validate SBML (Systems Biology Markup Language) documents."
@@ -95,7 +95,7 @@ phf = { version = "0.11.2", features = ["macros"] }
 strum = "0.26"
 strum_macros = "0.26"
 regex = "1.10.3"
-biodivine-lib-xml-dom = "0.2.0"
+biodivine-lib-xml-dom = "0.2.1"
 cancel-this = { version = "0.6", default-features = false }
 thiserror = "2"
 # Published as `biodivine-lib-sbml-macros` (the name `sbml-macros` is taken on crates.io); the
@@ -114,4 +114,4 @@ sbml-test-suite = { path = "sbml-test-suite" }
 # affect the published crate (a `[patch]` is never published), and the tag has to follow the
 # version above.
 [patch.crates-io]
-biodivine-lib-xml-dom = { git = "https://github.com/sybila/biodivine-lib-xml-dom", tag = "v0.2.0" }
+biodivine-lib-xml-dom = { git = "https://github.com/sybila/biodivine-lib-xml-dom", tag = "v0.2.1" }

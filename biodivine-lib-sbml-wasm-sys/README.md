@@ -25,7 +25,7 @@ biodivine-lib-sbml-wasm-sys = { path = "../../biodivine-lib-sbml/biodivine-lib-s
 
 Once the bindings are merged upstream, switch to a `git` dependency pinned to a tag. Note that the
 library workspace's `[patch.crates-io]` for `biodivine-lib-xml-dom` does **not** apply to a
-downstream workspace; the workbench resolves `biodivine-lib-xml-dom` 0.2.0 from crates.io, which is
+downstream workspace; the workbench resolves `biodivine-lib-xml-dom` 0.2.1 from crates.io, which is
 the same release.
 
 ## The flattening rules
